@@ -1,0 +1,15 @@
+/* Marguerite brand tokens — generated 2026-11. Consume these instead of raw hex. */
+:root {
+  --mq-ink: #0B0E14;
+  --mq-ink-raised: #12161F;
+  --mq-paper: #F7F7F8;
+  --mq-petal: #E9F0FF;
+  --mq-blue: #1A56DB;
+  --mq-blue-bright: #60A5FA;
+  --mq-strike: #F56600;
+
+  --mq-icon-radius: 22.3%;
+  --mq-clear-space: 0.25; /* × mark height */
+  --mq-min-mark: 16px;
+  --mq-min-lockup: 240px;
+}

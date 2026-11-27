@@ -4,37 +4,104 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>服务档位与 MIT 边界 — Marguerite</title>
-<meta name="description" content="Marguerite 商业咨询与支持服务示例档位；Rust/Python 内核依旧 MIT。">
-<link rel="icon" href="assets/brand/logo-mark.svg" type="image/svg+xml">
+<meta name="description" content="Marguerite 的服务档位与 MIT 边界：内核使用 MIT 许可证；Creator/Pro 支持自助月付，团队/企业为候补与合同登记，商业支持与成员工作区尚未启用。">
+<!-- canonical 用相对路径：正式域名与 site-config.js 的 siteBaseUrl 未定，定下后由部署注入绝对地址，避免写死第三方域名。 -->
+<link rel="canonical" href="license.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="服务档位与 MIT 边界 — Marguerite">
+<meta property="og:description" content="Marguerite 的服务档位与 MIT 边界：内核使用 MIT 许可证；Creator/Pro 支持自助月付，团队/企业为候补与合同登记，商业支持与成员工作区尚未启用。">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="服务档位与 MIT 边界 — Marguerite">
+<meta name="twitter:description" content="Marguerite 的服务档位与 MIT 边界：内核使用 MIT 许可证；Creator/Pro 支持自助月付，团队/企业为候补与合同登记，商业支持与成员工作区尚未启用。">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"服务档位与 MIT 边界 — Marguerite","description":"Marguerite 的服务档位与 MIT 边界：内核使用 MIT 许可证；Creator/Pro 支持自助月付，团队/企业为候补与合同登记，商业支持与成员工作区尚未启用。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"Marguerite"}}</script>
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
 <link rel="stylesheet" href="styles.css">
 <script>document.documentElement.classList.add('js');</script>
+  <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
+<style>
+  /* 自助购买区（W1）：只写布局与状态色，价格、币种与可购买性全部由接口返回。 */
+  .license-buy{margin:0 0 2.4rem;padding:1.35rem;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);}
+  .license-buy h2{font-size:1.2rem;margin:0 0 .5rem;}
+  .license-buy__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem;margin:1rem 0 0;}
+  .license-buy__card{display:flex;flex-direction:column;gap:.65rem;padding:1.1rem;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);}
+  .license-buy__card h3{font-size:1.05rem;margin:0;}
+  .license-buy__price{font:700 1.45rem/1.2 var(--font-mono);color:var(--accent);}
+  .license-buy__meta{margin:0;color:var(--text-2);font-size:.88rem;line-height:1.6;}
+  .license-buy__card .btn{justify-content:center;margin-top:auto;}
+  .license-buy__status{margin:1rem 0 0;min-height:1.4em;color:var(--text-2);font-size:.9rem;line-height:1.6;}
+  .license-buy__status[data-state="error"]{color:var(--text);}
+  .license-buy__status[data-state="ok"]{color:var(--accent);}
+  .license-buy__pay{margin-top:1rem;padding:1rem;border:1px dashed var(--border-2);border-radius:var(--r);}
+  .license-buy__qr{display:block;width:auto;height:auto;max-width:15rem;margin:.6rem 0;background:#fff;padding:.5rem;border-radius:.6rem;}
+  .license-buy__code{display:block;margin:.5rem 0;padding:.6rem .7rem;border:1px solid var(--border-2);border-radius:var(--r-sm);background:var(--bg);color:var(--text);font-family:var(--font-mono);font-size:.8rem;overflow-wrap:anywhere;white-space:pre-wrap;}
+  .license-buy__pay .btn{margin-right:.6rem;}
+</style>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
 <header class="nav">
-  <div class="notice" data-notice data-campaign-mount><p class="notice__text">静态展示页；服务价格均为示例，暂不开通支付。</p></div>
+  <div class="notice" data-notice data-campaign-mount><p class="notice__text">价格与权益以后台返回为准；Creator/Pro 可自助月付（账户余额或已配置的第三方通道），团队/企业仅登记候补或合同咨询。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
   <div class="nav__inner">
-    <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__pic" src="assets/brand/logo-mark.svg" alt="" width="24" height="24"><span class="brand__name">MARGUERITE</span></a>
-    <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="license.html">服务档位</a><a href="market.html">市场</a><a href="download.html">下载</a></nav>
+    <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
 </header>
 <main id="main">
-  <section class="band" id="license" aria-labelledby="licenseTitle">
+  <section class="band band--license" id="license" aria-labelledby="licenseTitle">
     <div class="wrap">
       <header class="sec-head">
-        <p class="sec-index">LICENSE &amp; SERVICES</p>
         <h1 class="sec-title" id="licenseTitle">软件自由使用，服务明码标边界</h1>
-        <p class="sec-take">四档均为示例配置；个人非商用永久免费，不受活动影响。</p>
+        <p class="sec-take">本地功能永久免费；云端推理是可选服务，按订阅额度开通。个人付费档可自助月付；团队/企业为候补与合同登记，不开放自助下单。</p>
       </header>
-      <aside class="license-mit"><strong>MIT 红线：Rust/Python 内核依旧 MIT，任何人可自由编译使用；付费买的是商业咨询、技术支持、私有市场空间、授权证明，不是软件本体。</strong></aside>
-      <p class="license-honest">所有金额都是示例值，待所有者确认。暂未开通支付、订单、发票或兑换核销；本页不构成报价或合同。</p>
-      <p class="license-honest"><strong>组织成员边界：</strong>成员数按自然人成员数计：≤20 人（含 20）归小型组织；&gt;20 人归企业；不按账号数/席位浮动，也不按并发数。</p>
+      <aside class="license-mit"><strong>MIT 红线：Rust/Python 内核使用 MIT 许可证；源码仓库当前尚未公开，公开后任何人可自行编译。付费不买软件本体：付费项是云端推理额度与授权档；商业咨询、技术支持、组织成员工作区尚未启用，不随档位发放。</strong></aside>
+      <p class="license-honest">金额与可购买性由后台接口返回，以按钮和账户中心实际订单状态为准；余额不足会直接拒绝，不生成待支付死单。</p>
+      <p class="license-honest"><strong>组织能力边界：</strong>成员邀请、席位与共享工作区尚未提供；团队档只登记候补，企业档只做合同咨询，后台都会拒绝自助下单。人数分档（≤20 人、&gt;20 人）只是字段说明。</p>
+
+      <!-- 自助购买区：档位、价格、币种与可购买性由 /api/license-tiers 与 /api/plans 运行时读取。 -->
+      <section class="license-buy" data-license-buy aria-labelledby="licenseBuyTitle">
+        <h2 id="licenseBuyTitle">自助购买（个人付费档）</h2>
+        <p class="license-buy__meta">按钮只对后台标记为可自助购买的个人档出现；团队 / 企业档保持「候补 / 合同咨询」，这里不提供自助下单。金额与可购买性以接口返回为准，页面不写价格。</p>
+        <div class="license-buy__grid" data-license-buy-grid></div>
+        <p class="license-buy__status" data-license-buy-status role="status" aria-live="polite" data-state="loading">正在读取档位与登录状态…</p>
+        <div class="license-buy__pay" data-license-buy-pay hidden></div>
+      </section>
+
       <div data-license-tiers></div>
+      <p class="license-honest"><strong>保留键说明：</strong><code>support.commercial</code>（商业支持）在能力目录里恒为未启用，也不随任何档位签发。<code>organization.workspace</code> 只表示组织可见性资产，成员邀请与共享工作区尚未提供；两者都不应当作当前可用能力。</p>
+      <noscript><p class="license-honest">档位与价格由后台接口渲染，这个页面需要启用 JavaScript。启用后会按接口返回的档位与金额展示；接口不可用时只显示失败原因。</p></noscript>
+
+      <!-- 预登记：只在 /api/health 可用时由 pricing.js 取消 hidden。 -->
+      <div class="tier-apply" id="licenseApply" data-tier-apply hidden>
+        <h3>服务预登记</h3>
+        <p>这张表单写入后台的 applications 表，只登记意向；提交不等于开通服务、也不产生订单或付款。提交成功后会返回一个申请编号。</p>
+        <form data-apply-form novalidate>
+          <label for="applyEmail">邮箱<input id="applyEmail" type="email" name="email" autocomplete="email" maxlength="300" required></label>
+          <label for="applyReason">用途（可选）<textarea id="applyReason" name="reason" rows="3" maxlength="2000"></textarea></label>
+          <button class="btn btn--solid" type="submit">提交预登记</button>
+        </form>
+        <p class="tier-apply__result" data-apply-result aria-live="polite"></p>
+      </div>
     </div>
   </section>
 </main>
-<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="index.html">返回首页</a> · <a href="market.html">资产市场</a> · <a href="download.html">下载</a></p></div></footer>
-<script src="site-config.js" defer></script>
+<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="index.html">返回首页</a> · <a href="market.html">商品市场</a> · <a href="assets.html">资产库</a> · <a href="download.html">下载</a></p></div></footer>
 <script src="pricing.js" defer></script>
+<script src="license.js" defer></script>
+<script src="main.js" defer></script>
+<script src="site-auth.js" defer></script>
+<script src="assets/brand-bloom.js" defer></script>
+  <script src="assets/nav/nav.js" defer></script>
 </body>
 </html>

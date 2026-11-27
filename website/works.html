@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作品专区 — Marguerite</title>
+<meta name="description" content="Marguerite 作品专区：先体验再购买。交互影像、字体、设计、音乐与数字收藏，支持分享体验、买断收藏与商用授权。">
+<link rel="canonical" href="works.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:title" content="作品专区 — Marguerite">
+<meta property="og:description" content="先体验，再决定。分享体验、买断收藏与商用授权。">
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="assets/ecosystem/ecosystem.css">
+  <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
+</head>
+<body class="eco-body" data-eco-page="works">
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="eco-nav">
+  <div class="eco-nav__inner">
+    <a class="eco-brand" href="index.html" aria-label="Marguerite 首页"><img class="eco-brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" decoding="async"><img class="eco-brand__mark" src="assets/brand/svg/marguerite-mark-dark.svg" alt="" width="32" height="32" decoding="async"></a>
+    <nav class="eco-nav__links" aria-label="生态导航">
+      <a href="ecosystem.html">生态市场</a>
+      <a href="games.html">游戏专区</a>
+      <a href="works.html" aria-current="page">作品专区</a>
+      <a href="works.html#wall">作品墙</a>
+      <a href="control.html">控制台</a>
+      <a href="legal.html">协议中心</a>
+      <a href="download.html">下载</a>
+    </nav>
+    <div class="eco-nav__actions">
+      <button class="eco-btn eco-btn--sm eco-btn--ghost" type="button" data-eco-wallet-open><span data-eco-wallet>钱包</span></button>
+      <span data-eco-auth></span>
+      <button class="eco-btn eco-btn--sm eco-btn--primary" type="button" data-eco-creator>发布作品</button>
+      <button class="eco-btn eco-btn--sm eco-btn--ghost" type="button" data-eco-menu aria-label="打开菜单">菜单</button>
+    </div>
+  </div>
+  <nav class="eco-nav__links" data-eco-mobile hidden style="padding:0 24px 16px;flex-wrap:wrap">
+    <a href="ecosystem.html">生态市场</a><a href="games.html">游戏专区</a><a href="works.html">作品专区</a><a href="works.html#wall">作品墙</a><a href="control.html">控制台</a><a href="legal.html">协议中心</a><a href="download.html">下载</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="eco-hero">
+    <div class="eco-wrap eco-works-hero">
+      <div>
+        <div class="eco-eyebrow">Works · 作品墙与授权</div>
+        <h1 class="eco-h1 eco-h1--works">看作品，<br>分享，<em>留下评价。</em></h1>
+        <p class="eco-lede">交互影像、字体、设计、音乐、数字收藏与实验作品。可以免费分享体验，也可以买断收藏或授权商用。作者自行托管体验链接，平台负责许可、协议与争议处理。</p>
+        <div class="eco-actions">
+          <a class="eco-btn eco-btn--primary" href="#works">开始浏览</a>
+          <button class="eco-btn eco-btn--ghost" type="button" data-eco-creator>发布作品</button>
+          <span class="eco-mode" data-eco-mode data-mode="loading"><i></i>正在连接目录…</span>
+        </div>
+        <div class="eco-stats" data-eco-stats></div>
+      </div>
+      <div class="eco-work-mosaic eco-reveal" aria-hidden="true">
+        <div class="eco-work-tile eco-cover--noir" data-num="01"><span>作品墙 · 三维展廊</span></div>
+        <div class="eco-work-tile eco-cover--moss" data-num="02"><span>分享 · 链接与评价</span></div>
+        <div class="eco-work-tile eco-cover--indigo" data-num="03"><span>许可 · 购买后交付</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Three.js 创意作品墙：目录来自 /api/eco/catalog，空态不造作品。
+       拖动旋转 / 滚轮缩放；点击卡片打开交付、许可、分享与已购评价。 -->
+  <section class="eco-section eco-section--tight eco-wall-section" id="wall">
+    <div class="eco-wrap">
+      <div class="eco-section__head eco-reveal">
+        <div>
+          <div class="eco-kicker">Creative Wall · 三维作品墙</div>
+          <h2 class="eco-h2">拖动看作品，<br>点击看交付与许可。</h2>
+          <p class="eco-sub">作品从后台目录实时进入展廊。拖动旋转、滚轮拉近，点击卡片看交付与许可；分享链接给朋友，已购买可以在面板里留下评价。</p>
+        </div>
+        <div class="eco-wall__actions">
+          <button class="eco-btn eco-btn--primary" type="button" data-eco-creator>发布作品</button>
+          <a class="eco-btn eco-btn--ghost" href="#works">列表浏览</a>
+        </div>
+      </div>
+
+      <div class="eco-wall" data-wall>
+        <canvas class="eco-wall__canvas" data-wall-canvas aria-label="Marguerite 三维作品墙，可拖动旋转并点击作品"></canvas>
+        <div class="eco-wall__hud">
+          <span data-wall-status>正在读取 /api/eco/catalog…</span>
+          <span>THREE.JS · LIVE CATALOG</span>
+        </div>
+        <div class="eco-wall__hint" aria-hidden="true">拖动旋转 · 滚轮缩放 · 点击卡片</div>
+        <div class="eco-wall__empty" data-wall-empty hidden>
+          <strong>作品墙还没接到目录</strong>
+          <span data-wall-empty-text>启动同源后台后，已上架作品会出现在这里；没有作品就保持空态，不摆假卡片。</span>
+          <a class="eco-btn eco-btn--ghost eco-btn--sm" href="#works">先看作品列表</a>
+        </div>
+        <aside class="eco-wall__panel" data-wall-panel hidden aria-live="polite">
+          <button class="eco-wall__close" type="button" data-wall-close aria-label="关闭作品面板">×</button>
+          <div data-wall-panel-body></div>
+        </aside>
+      </div>
+      <p class="eco-wall__note">作品由作者自行托管体验链接；平台负责目录、许可、协议与争议处理。评价只对已购买用户开放，不伪造热度。</p>
+    </div>
+  </section>
+
+  <section class="eco-section" id="works">
+    <div class="eco-wrap">
+      <div class="eco-section__head eco-reveal">
+        <div>
+          <div class="eco-kicker">Collection</div>
+          <h2 class="eco-h2">作品分区</h2>
+          <p class="eco-sub">免费体验、买断收藏、商用授权三种路径。每个作品都标明体验方式、授权范围与文件托管方。</p>
+        </div>
+        <div class="eco-tabs" role="tablist" aria-label="作品类型">
+          <button class="eco-tab" type="button" role="tab" aria-selected="true" data-eco-work-tab="">全部</button>
+          <button class="eco-tab" type="button" role="tab" aria-selected="false" data-eco-work-tab="free">免费体验</button>
+          <button class="eco-tab" type="button" role="tab" aria-selected="false" data-eco-work-tab="one_time">买断收藏</button>
+          <button class="eco-tab" type="button" role="tab" aria-selected="false" data-eco-work-tab="subscription">订阅</button>
+        </div>
+      </div>
+      <div class="eco-toolbar eco-reveal">
+        <label class="eco-search"><span aria-hidden="true">⌕</span><input type="search" placeholder="搜索作品、作者或标签…" data-eco-search aria-label="搜索作品"></label>
+        <select class="eco-select" data-eco-sort aria-label="排序">
+          <option value="featured">默认顺序</option>
+          <option value="newest">最近发布</option>
+          <option value="price_asc">价格从低到高</option>
+        </select>
+      </div>
+      <div class="eco-grid eco-reveal" data-eco-grid aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="eco-section eco-section--tight">
+    <div class="eco-wrap">
+      <div class="eco-section__head eco-reveal">
+        <div>
+          <div class="eco-kicker">Ownership</div>
+          <h2 class="eco-h2">体验、收藏与商用，是三件事</h2>
+          <p class="eco-sub">不把“看过”当成“拥有”，也不把“买断”偷偷扩成“商用”。每种权利单独标价、单独授权。</p>
+        </div>
+      </div>
+      <div class="eco-rights eco-reveal">
+        <article class="eco-right-card">
+          <div class="eco-kicker">Experience</div>
+          <h3>分享体验</h3>
+          <ul>
+            <li>作者可免费开放体验链接，平台只做展示与举报处理</li>
+            <li>体验不等于获得源文件、商用权或二次分发权</li>
+            <li>体验页可收集反馈，但不强制注册</li>
+            <li>作者可随时关闭体验链接，已购用户不受影响</li>
+          </ul>
+        </article>
+        <article class="eco-right-card eco-right-card--seller">
+          <div class="eco-kicker">Collect</div>
+          <h3>买断收藏</h3>
+          <ul>
+            <li>获得个人、非独占、不可转售的收藏许可</li>
+            <li>包含作者承诺的源文件、更新与授权书</li>
+            <li>默认 3 台设备，可在个人中心解绑</li>
+            <li>7 天内未实质使用可退款</li>
+          </ul>
+        </article>
+        <article class="eco-right-card eco-right-card--platform">
+          <div class="eco-kicker">Commercial</div>
+          <h3>商用授权</h3>
+          <ul>
+            <li>按项目、地域、期限与分发量单独定价</li>
+            <li>授权书随订单签发并同步到桌面端</li>
+            <li>不得转授权、不得用于违法或侵权内容</li>
+            <li>超出授权范围须补差价或重新签约</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="eco-section">
+    <div class="eco-wrap">
+      <div class="eco-cta eco-reveal">
+        <div>
+          <h2>作品被看见，<br>成就感才落地。</h2>
+          <p>平台记录每一次体验、收藏与授权；作者能看到真实交付与结算，买家能拿到可验证的许可。没有虚假播放量，也没有暗箱分成。</p>
+        </div>
+        <div class="eco-cta__actions">
+          <button class="eco-btn eco-btn--primary" type="button" data-eco-creator>发布作品</button>
+          <a class="eco-btn eco-btn--ghost" href="legal.html#agreement-ip">阅读知识产权规则</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="eco-foot">
+  <div class="eco-wrap">
+    <div class="eco-foot__grid">
+      <div><div class="eco-foot__brand"><img class="eco-foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="200" height="47" loading="lazy" decoding="async"></div><p class="eco-foot__note">作品专区：体验、收藏与商用授权分开定价；平台不存储文件，交付链接由作者维护。</p></div>
+      <div><h4>市场</h4><a href="ecosystem.html">生态市场</a><a href="games.html">游戏专区</a><a href="works.html">作品专区</a><a href="works.html#wall">作品墙</a></div>
+      <div><h4>规则</h4><a href="legal.html">协议中心</a><a href="legal.html#agreement-buyer">买家协议</a><a href="legal.html#agreement-ip">知识产权</a></div>
+      <div><h4>桌面端</h4><a href="pro.html">产品介绍</a><a href="download.html">下载</a><a href="control.html">控制台 / API</a><a href="docs.html">文档</a></div>
+    </div>
+    <div class="eco-foot__bottom"><span>© 2026 Marguerite Works</span><span>体验不等于拥有 · 授权随订单签发 · 争议可追溯</span></div>
+  </div>
+</footer>
+
+<script src="assets/ecosystem/ecosystem.js" defer></script>
+<script src="assets/brand-bloom.js" defer></script>
+<script type="module" src="assets/three/wall.js"></script>
+  <script src="assets/nav/nav.js" defer></script>
+</body>
+</html>

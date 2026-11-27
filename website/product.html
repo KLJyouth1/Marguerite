@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>商品详情 — Marguerite</title>
+<meta name="description" content="Marguerite 商品详情：档位、席位、设备上限与赠品来自市场后台；未接通支付前不产生订单。">
+<!-- canonical 用相对路径：正式域名与 site-config.js 的 siteBaseUrl 未定，定下后由部署注入绝对地址，避免写死第三方域名。 -->
+<link rel="canonical" href="product.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="商品详情 — Marguerite">
+<meta property="og:description" content="Marguerite 商品详情：档位、席位、设备上限与赠品来自市场后台；未接通支付前不产生订单。">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="商品详情 — Marguerite">
+<meta name="twitter:description" content="Marguerite 商品详情：档位、席位、设备上限与赠品来自市场后台；未接通支付前不产生订单。">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"商品详情 — Marguerite","description":"Marguerite 商品详情：档位、席位、设备上限与赠品来自市场后台；未接通支付前不产生订单。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"Marguerite"}}</script>
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js');</script>
+<style>
+  /* 本页补充样式：只复用 styles.css 的 :root 令牌，不另起设计系统。 */
+  [hidden]{display:none!important;}
+
+  .pd-status{margin:0 0 1.6rem;font-size:.86rem;line-height:1.7;color:var(--text-3);}
+  .pd-status[data-state="live"]{color:var(--text-2);}
+
+  /* ---- 骨架屏 ---- */
+  .pd-skel{max-width:64rem;}
+  .pd-skel-line{height:14px;border-radius:999px;background:var(--surface-2);animation:pulse 2s ease-in-out infinite;}
+  .pd-skel-line--title{height:34px;max-width:26rem;margin:0 0 1rem;}
+  .pd-skel-line--sm{max-width:14rem;margin-bottom:1.6rem;}
+  .pd-skel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;}
+  .pd-skel-card{height:15rem;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);animation:pulse 2s ease-in-out infinite;}
+
+  /* ---- 详情 ---- */
+  .pd-detail{max-width:64rem;}
+  .pd-badges{display:flex;flex-wrap:wrap;gap:.45rem;margin:0 0 1rem;}
+  .pd-badge{display:inline-flex;align-items:center;padding:.15rem .6rem;border:1px solid var(--accent-glow);border-radius:999px;
+    background:var(--accent-faint);color:var(--accent);font-family:var(--font-mono);font-size:.7rem;letter-spacing:.1em;}
+  .pd-badge--muted{border-color:var(--border-2);background:var(--surface);color:var(--text-2);letter-spacing:.04em;}
+  .pd-title{font-size:clamp(1.7rem, 1.2rem + 2vw, 2.6rem);font-weight:800;letter-spacing:-.02em;margin:0 0 .8rem;overflow-wrap:anywhere;}
+  .pd-summary{max-width:var(--measure);margin:0 0 1.6rem;font-size:1.02rem;line-height:1.75;color:var(--text-2);white-space:pre-line;}
+
+  .pd-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:1px;margin:0 0 1.2rem;
+    border:1px solid var(--border);border-radius:var(--r);overflow:hidden;background:var(--border);}
+  .pd-meta__cell{padding:.9rem 1.1rem;background:var(--surface);}
+  .pd-meta dt{font-family:var(--font-mono);font-size:.68rem;letter-spacing:.16em;color:var(--text-3);margin-bottom:.35rem;}
+  .pd-meta dd{margin:0;font-size:.95rem;color:var(--text);overflow-wrap:anywhere;}
+
+  .pd-section{margin-top:2.6rem;}
+  .pd-section__title{margin:0 0 1.1rem;font-size:1.15rem;font-weight:700;letter-spacing:-.01em;}
+
+  /* ---- 档位卡片 ---- */
+  .pd-tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:1rem;}
+  .pd-tier{display:flex;flex-direction:column;gap:.7rem;padding:1.4rem;border:1px solid var(--border);border-radius:var(--r-lg);
+    background:linear-gradient(180deg,var(--surface),var(--bg));}
+  .pd-tier__head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.5rem .9rem;}
+  .pd-tier__name{margin:0;font-size:1.05rem;font-weight:700;letter-spacing:-.01em;}
+  .pd-tier__price{margin:0;font-family:var(--font-mono);font-size:1.3rem;font-weight:700;letter-spacing:-.02em;color:var(--accent);}
+  .pd-tier__scope{margin:0;font-size:.78rem;color:var(--text-3);}
+  .pd-spec{display:grid;grid-template-columns:auto 1fr;gap:.4rem .9rem;margin:0;padding:.8rem 0;
+    border-top:1px solid var(--border);border-bottom:1px solid var(--border);font-size:.86rem;}
+  .pd-spec dt{color:var(--text-3);}
+  .pd-spec dd{margin:0;color:var(--text-2);}
+  .pd-tier__k{margin:0;font-family:var(--font-mono);font-size:.68rem;letter-spacing:.16em;color:var(--text-3);}
+  .pd-features{display:grid;gap:.4rem;margin:0;font-size:.9rem;line-height:1.6;color:var(--text-2);}
+  .pd-features li{position:relative;padding-left:1rem;}
+  .pd-features li::before{content:"";position:absolute;left:0;top:.66em;width:5px;height:5px;border-radius:50%;background:var(--accent);}
+  .pd-perks{display:grid;gap:.55rem;margin:0;font-size:.88rem;}
+  .pd-perk{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .5rem;padding:.6rem .7rem;
+    border:1px dashed var(--border-2);border-radius:var(--r-sm);background:var(--surface-2);color:var(--text-2);}
+  .pd-perk__name{color:var(--text);font-weight:600;}
+  .pd-perk__meta{font-family:var(--font-mono);font-size:.7rem;color:var(--text-3);}
+  .pd-perk__note{flex-basis:100%;font-size:.78rem;line-height:1.6;color:var(--text-3);}
+  .pd-buy{width:100%;justify-content:center;margin-top:auto;}
+  .pd-buy__note{margin:0;min-height:1.4em;font-size:.82rem;line-height:1.55;color:var(--text-3);}
+  .pd-buy__note[data-state="on"]{color:var(--accent);}
+
+  /* ---- 版本 ---- */
+  .pd-versions{display:grid;gap:.8rem;margin:0;padding:0;list-style:none;}
+  .pd-version{padding:1rem 1.15rem;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);}
+  .pd-version__head{display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem;margin-bottom:.4rem;}
+  .pd-version__no{font-family:var(--font-mono);font-size:.95rem;color:var(--text);overflow-wrap:anywhere;}
+  .pd-version__tag{padding:.02rem .45rem;border-radius:999px;background:var(--accent);color:var(--on-accent);
+    font-family:var(--font-mono);font-size:.62rem;letter-spacing:.12em;}
+  .pd-version__time{margin-left:auto;font-size:.76rem;color:var(--text-3);}
+  .pd-version__log{margin:0;font-size:.9rem;line-height:1.7;color:var(--text-2);white-space:pre-line;overflow-wrap:anywhere;}
+  .pd-version__meta{margin:.4rem 0 0;font-family:var(--font-mono);font-size:.72rem;color:var(--text-3);overflow-wrap:anywhere;}
+
+  /* ---- 列表（无 id 参数时） ---- */
+  .pd-catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(19rem,1fr));gap:1rem;}
+  .pd-card{display:flex;flex-direction:column;gap:.55rem;padding:1.3rem;border:1px solid var(--border);border-radius:var(--r-lg);
+    background:linear-gradient(180deg,var(--surface),var(--bg));
+    transition:transform var(--t) var(--ease),border-color var(--t) var(--ease),box-shadow var(--t) var(--ease);}
+  .pd-card:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:var(--shadow);}
+  .pd-card__title{margin:0;font-size:1.1rem;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere;}
+  .pd-card__summary{margin:0;font-size:.9rem;line-height:1.65;color:var(--text-2);overflow-wrap:anywhere;}
+  .pd-card__foot{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.4rem .8rem;margin-top:auto;
+    padding-top:.7rem;border-top:1px solid var(--border);font-size:.78rem;color:var(--text-3);}
+  .pd-card__price{font-family:var(--font-mono);font-size:.86rem;color:var(--accent);}
+  .pd-empty{padding:1.2rem;border:1px dashed var(--border-2);border-radius:var(--r);color:var(--text-2);}
+  .pd-detail > .pd-empty{margin-top:2.4rem;}
+
+  /* ---- 错误 / 不存在 ---- */
+  .pd-state{max-width:38rem;padding:2rem;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);}
+  .pd-state--error{border-style:dashed;border-color:var(--border-2);}
+  .pd-code{margin:0 0 .8rem;font-family:var(--font-mono);font-size:2.4rem;font-weight:700;line-height:1;letter-spacing:-.04em;color:var(--text-3);}
+  .pd-state__title{margin:0 0 .6rem;font-size:1.15rem;font-weight:700;}
+  .pd-state__text{margin:0 0 1.2rem;font-size:.92rem;line-height:1.7;color:var(--text-2);}
+  .pd-state__actions{display:flex;flex-wrap:wrap;gap:.7rem;margin:0;}
+
+  @media (max-width:768px){
+    .pd-tiers,.pd-catalog,.pd-skel-grid,.pd-meta{grid-template-columns:1fr;}
+    .pd-tiers .pd-tier{min-width:0;}
+    .pd-state{padding:1.4rem;}
+    .pd-version__time{margin-left:0;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .pd-skel-line,.pd-skel-card{animation:none;}
+    .pd-card:hover{transform:none;}
+  }
+</style>
+  <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+  <div class="notice" data-notice data-campaign-mount><p class="notice__text">商品详情与价格来自市场后台；未接通支付前不会产生订单。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
+  <div class="nav__inner">
+    <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
+<main id="main">
+  <section class="band" id="productView" aria-labelledby="viewTitle">
+    <div class="wrap">
+      <header class="sec-head">
+        <h1 class="sec-title" id="viewTitle">市场商品</h1>
+        <p class="sec-take">只列已上架的商品；价格、席位与赠品全部来自市场接口，未接通支付前不产生订单。</p>
+      </header>
+
+      <p class="pd-status" data-status aria-live="polite" hidden></p>
+      <noscript><p class="pd-empty">这个页面靠市场接口渲染，需要启用 JavaScript。</p></noscript>
+
+      <div class="pd-skel" data-loading role="status" aria-live="polite">
+        <span class="sr-only">正在读取市场接口…</span>
+        <div class="pd-skel-line pd-skel-line--title" aria-hidden="true"></div>
+        <div class="pd-skel-line pd-skel-line--sm" aria-hidden="true"></div>
+        <div class="pd-skel-grid" aria-hidden="true"><div class="pd-skel-card"></div><div class="pd-skel-card"></div></div>
+      </div>
+
+      <div class="pd-state pd-state--error" data-error role="alert" hidden>
+        <h2 class="pd-state__title" tabindex="-1" data-error-title>加载失败</h2>
+        <p class="pd-state__text" data-error-text>没有拿到市场接口的响应。</p>
+        <p class="pd-state__actions"><button class="btn btn--solid" type="button" data-retry>重试</button><a class="btn btn--ghost" href="market.html">回到商品市场</a></p>
+      </div>
+
+      <div class="pd-state" data-not-found hidden>
+        <p class="pd-code" aria-hidden="true">404</p>
+        <h2 class="pd-state__title" tabindex="-1" data-not-found-title>商品不存在或未上架</h2>
+        <p class="pd-state__text" data-not-found-text>市场接口没有返回这件商品。</p>
+        <p class="pd-state__actions"><a class="btn btn--ghost" href="market.html">回到商品市场</a></p>
+      </div>
+
+      <div data-detail hidden></div>
+
+      <div data-catalog hidden>
+        <div class="pd-catalog" data-catalog-list></div>
+        <p class="pd-empty" data-catalog-empty hidden>接口已连通，但当前没有已上架商品。这里不补占位条目。</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="index.html">返回首页</a> · <a href="market.html">商品市场</a> · <a href="assets.html">资产库</a> · <a href="license.html">服务档位</a> · <a href="download.html">下载</a></p></div></footer>
+<script>
+(function () {
+  'use strict';
+
+  /* 品类徽章：后台 slot 枚举 → 中文。未知值如实标注，不猜。 */
+  var SLOT_LABELS = {
+    skill: '技能',
+    tool: '工具',
+    mcp: 'MCP 插件',
+    agent: '智能体',
+    agent_team: '智能体团队',
+    connector: '连接器',
+    theme: '主题',
+    desktop_build: '桌面构建',
+    desktop_source: '桌面源码'
+  };
+  var SCOPE_LABELS = { personal: '个人授权', team: '团队授权', enterprise: '企业授权' };
+  var PERK_LABELS = { consumable: '消耗型', entitlement: '权益型' };
+  var AUTHOR_LABELS = { individual: '个人作者', team: '团队作者', organization: '组织作者' };
+  var MODE_LABELS = { official: '官方资产', third_party: '第三方资产' };
+
+  var REQUEST_TIMEOUT_MS = 8000;
+  var CENTS_PER_UNIT = 100;
+  var CATALOG_PAGE_SIZE = 50;
+  var BYTE_STEP = 1024;
+  var BYTE_UNITS = ['B', 'KB', 'MB', 'GB'];
+
+  var VIEW_SELECTORS = {
+    loading: '[data-loading]',
+    error: '[data-error]',
+    notFound: '[data-not-found]',
+    detail: '[data-detail]',
+    catalog: '[data-catalog]'
+  };
+
+  var mode = 'catalog';
+  var productId = '';
+  var requestToken = 0;
+
+  function q(selector) { return document.querySelector(selector); }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  /* 单一部署：官网与 /api 同源，不再读取构建期 siteBaseUrl。 */
+  function apiBase() {
+    return '';
+  }
+
+  /* 单次请求：404 / 超时 / 非 2xx / 非 JSON / 不可达分开报，不合并成「暂无数据」。 */
+  function request(path, token) {
+    if (typeof fetch !== 'function') return Promise.reject({ kind: 'unsupported' });
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var options = { cache: 'no-store', headers: { Accept: 'application/json' } };
+    if (token) options.headers.Authorization = 'Bearer ' + token;
+    var timer = null;
+    return new Promise(function (resolve, reject) {
+      if (controller) {
+        options.signal = controller.signal;
+        timer = setTimeout(function () { controller.abort(); reject({ kind: 'timeout' }); }, REQUEST_TIMEOUT_MS);
+      }
+      fetch(apiBase() + path, options).then(function (response) {
+        if (timer) clearTimeout(timer);
+        if (response.status === 404) { reject({ kind: 'not_found', status: 404 }); return; }
+        if (!response.ok) { reject({ kind: 'http', status: response.status }); return; }
+        response.json().then(function (body) {
+          resolve(body);
+        }, function () {
+          reject({ kind: 'invalid', status: response.status });
+        });
+      }, function () {
+        if (timer) clearTimeout(timer);
+        reject({ kind: 'unreachable' });
+      });
+    });
+  }
+
+  function failureText(error) {
+    var kind = error && error.kind;
+    if (kind === 'unsupported') return '当前浏览器不支持 fetch，无法读取市场接口。';
+    if (kind === 'file') return '当前以 file:// 直接打开，浏览器不允许请求市场接口；请通过本地静态服务或后台域名访问。';
+    if (kind === 'timeout') return '请求超时：市场接口在限定时间内没有返回。';
+    if (kind === 'not_found') return '市场接口返回 404：本站没有部署市场后台。';
+    if (kind === 'http') return '市场接口返回 HTTP ' + (error.status || '未知') + '。';
+    if (kind === 'invalid') return '市场接口返回的不是可解析的 JSON。';
+    if (kind === 'shape') return '市场接口返回的数据结构不符合预期。';
+    if (kind === 'unreachable') return '请求失败：可能离线、被跨域拦截，或后台没有启动。';
+    return '未知错误：没有拿到可用的响应。';
+  }
+
+  function setView(name) {
+    Object.keys(VIEW_SELECTORS).forEach(function (key) {
+      var node = q(VIEW_SELECTORS[key]);
+      if (node) node.hidden = key !== name;
+    });
+    var section = document.getElementById('productView');
+    if (section) section.setAttribute('aria-busy', name === 'loading' ? 'true' : 'false');
+  }
+
+  function setStatus(text, state) {
+    var node = q('[data-status]');
+    if (!node) return;
+    node.textContent = text || '';
+    node.hidden = !text;
+    if (state) node.setAttribute('data-state', state);
+    else node.removeAttribute('data-state');
+  }
+
+  function setHeading(kicker, title) {
+    var kickerNode = q('[data-kicker]');
+    var titleNode = q('#viewTitle');
+    if (kickerNode) kickerNode.textContent = kicker;
+    if (titleNode) titleNode.textContent = title;
+  }
+
+  function focusHeading(selector) {
+    var node = q(selector);
+    if (!node) return;
+    try { node.focus(); } catch (error) { /* 焦点失败不影响内容 */ }
+  }
+
+  function slotLabel(slot) {
+    return SLOT_LABELS[slot] || '未分类';
+  }
+
+  function formatPrice(cents, currency) {
+    var code = typeof currency === 'string' && currency ? currency : 'CNY';
+    if (typeof cents !== 'number' || !isFinite(cents)) return '价格待定';
+    var amount = cents / CENTS_PER_UNIT;
+    try {
+      return new Intl.NumberFormat('zh-CN', {
+        style: 'currency',
+        currency: code,
+        minimumFractionDigits: 2
+      }).format(amount);
+    } catch (error) {
+      return amount.toFixed(2) + ' ' + code;
+    }
+  }
+
+  function formatCount(value, unit) {
+    if (typeof value !== 'number' || !isFinite(value)) return '未说明';
+    return String(value) + (unit || '');
+  }
+
+  function formatBytes(size) {
+    if (typeof size !== 'number' || !isFinite(size) || size <= 0) return '';
+    var value = size;
+    var unit = 0;
+    while (value >= BYTE_STEP && unit < BYTE_UNITS.length - 1) {
+      value = value / BYTE_STEP;
+      unit += 1;
+    }
+    return (unit === 0 ? String(value) : value.toFixed(1)) + ' ' + BYTE_UNITS[unit];
+  }
+
+  function formatDate(value) {
+    if (!value) return '未提供';
+    var text = String(value);
+    var date = new Date(text);
+    if (isNaN(date.getTime())) return text;
+    try {
+      return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' }).format(date);
+    } catch (error) {
+      return text;
+    }
+  }
+
+  /* ---------------- 列表视图（没有 id 参数） ---------------- */
+
+  function renderCatalog(body) {
+    var items = body && Array.isArray(body.items) ? body.items.filter(function (item) {
+      return item && typeof item.id === 'string' && item.id;
+    }) : [];
+    var list = q('[data-catalog-list]');
+    var empty = q('[data-catalog-empty]');
+    if (list) list.textContent = '';
+    if (empty) empty.hidden = items.length > 0;
+
+    items.forEach(function (item) {
+      if (list) list.appendChild(catalogCard(item));
+    });
+
+    setHeading('MARKET / CATALOG', '市场商品');
+    document.title = '市场商品 — Marguerite';
+    setView('catalog');
+    setStatus(items.length
+      ? '数据来自 /api/market/catalog：当前列出 ' + items.length + ' 件已上架商品，点开任意一件查看档位与版本。'
+      : '数据来自 /api/market/catalog：当前 0 件已上架商品。', 'live');
+    if (empty) {
+      empty.textContent = '';
+      empty.appendChild(document.createTextNode(items.length ? '接口已连通，但当前没有已上架商品。这里不补占位条目。' : '还没有已上架商品：审核通过并上架后会出现在这里。'));
+      if (!items.length) {
+        var home = el('a', '', '回到首页');
+        home.href = 'index.html';
+        empty.appendChild(document.createTextNode(' '));
+        empty.appendChild(home);
+      }
+    }
+  }
+
+  function catalogCard(item) {
+    var card = document.createElement('a');
+    card.className = 'pd-card';
+    card.href = 'product.html?id=' + encodeURIComponent(item.id);
+    card.setAttribute('aria-label', (item.title || '未命名商品') + '：查看详情');
+
+    var badges = el('p', 'pd-badges');
+    badges.appendChild(el('span', 'pd-badge', slotLabel(item.slot)));
+    card.appendChild(badges);
+
+    card.appendChild(el('h2', 'pd-card__title', item.title || '未命名商品'));
+    card.appendChild(el('p', 'pd-card__summary', item.summary || '作者没有提供简介。'));
+
+    var foot = el('div', 'pd-card__foot');
+    var author = el('span', '', item.author_name ? '作者 ' + item.author_name : '作者未提供');
+    var tierCount = typeof item.tier_count === 'number' ? item.tier_count : 0;
+    /* 列表接口不带 currency，这里不猜币种：只报档位数量，价格进详情页按接口渲染。 */
+    var price = el('span', 'pd-card__price', tierCount > 0 ? tierCount + ' 个档位' : '尚无档位');
+    foot.appendChild(author);
+    foot.appendChild(price);
+    card.appendChild(foot);
+    return card;
+  }
+
+  /* ---------------- 详情视图 ---------------- */
+
+  function renderDetail(product) {
+    var root = q('[data-detail]');
+    if (!root) return;
+    root.textContent = '';
+
+    var article = el('article', 'pd-detail');
+
+    var badges = el('p', 'pd-badges');
+    badges.appendChild(el('span', 'pd-badge', slotLabel(product.slot)));
+    if (product.license_mode) {
+      badges.appendChild(el('span', 'pd-badge pd-badge--muted', MODE_LABELS[product.license_mode] || '授权方式未说明'));
+    }
+    if (product.current_version) {
+      badges.appendChild(el('span', 'pd-badge pd-badge--muted', '当前 ' + product.current_version));
+    }
+    article.appendChild(badges);
+
+    article.appendChild(el('h2', 'pd-title', product.title || '未命名商品'));
+    article.appendChild(el('p', 'pd-summary', product.summary || '作者没有提供简介。'));
+
+    var meta = el('dl', 'pd-meta');
+    meta.appendChild(metaCell('作者', product.author_name || '未提供'));
+    meta.appendChild(metaCell('作者类型', AUTHOR_LABELS[product.author_kind] || '未说明'));
+    meta.appendChild(metaCell('品类', slotLabel(product.slot)));
+    meta.appendChild(metaCell('当前版本', product.current_version || '未提供'));
+    var minClient = (product.version && product.version.min_client) ||
+      (Array.isArray(product.versions) && product.versions[0] && product.versions[0].min_client) || '';
+    meta.appendChild(metaCell('最低桌面端版本', minClient || '未提供'));
+    /* 契约 §4：首次上架 = first_published_at，最近上架 = published_at，两者不可混用。 */
+    meta.appendChild(metaCell('首次上架', formatDate(product.first_published_at)));
+    meta.appendChild(metaCell('最近上架', formatDate(product.published_at)));
+    article.appendChild(meta);
+
+    article.appendChild(purchaseSection());
+    article.appendChild(tiersSection(product.tiers));
+    article.appendChild(versionsSection(product.versions));
+
+    var note = el('p', 'pd-empty');
+    note.textContent = '本页不生成订单、不收款：价格、席位与赠品都按接口返回原样展示，接口没给的字段写「未说明」。';
+    article.appendChild(note);
+
+    root.appendChild(article);
+
+    setHeading('MARKET / PRODUCT', '商品详情');
+    document.title = (product.title || '商品详情') + ' — Marguerite 市场';
+    setView('detail');
+    setStatus('数据来自 /api/market/products/' + encodeURIComponent(productId) + '；价格与权益以接口返回为准。', 'live');
+    loadPurchase(product);
+  }
+
+  function metaCell(term, value) {
+    var cell = el('div', 'pd-meta__cell');
+    cell.appendChild(el('dt', '', term));
+    cell.appendChild(el('dd', '', value));
+    return cell;
+  }
+
+  /* ---------------- 购买状态（契约 §8 六态；suspended 为后端防御态） ---------------- */
+  var PURCHASE_STATES = {
+    not_purchased: { title: '选择档位后购买', primary: '立即购买', disabled: true },
+    purchased_inactive: { title: '已购买，请在桌面端激活设备', primary: '查看激活指引', activate: true },
+    active: { title: '许可有效，可正常使用', primary: '下载 / 打开桌面端', download: true },
+    update_available: { title: '有新版本可用', primary: '获取新版本', download: true },
+    refund_pending: { title: '退款申请已提交，等待平台处理', primary: '退款处理中', disabled: true },
+    revoked: { title: '许可已吊销，不能继续使用或下载', primary: '许可已吊销', disabled: true, rebuy: true },
+    suspended: { title: '已暂停，请联系平台', primary: '不能继续使用', disabled: true }
+  };
+  var BUYER_TOKEN_KEY = 'marguerite.market.buyer_token';
+
+  function purchaseSection() {
+    var section = el('section', 'pd-section');
+    section.setAttribute('aria-labelledby', 'pdPurchaseTitle');
+    var title = el('h3', 'pd-section__title', '购买状态与许可');
+    title.id = 'pdPurchaseTitle';
+    section.appendChild(title);
+    var body = el('div', 'pm-card');
+    body.setAttribute('data-purchase', '');
+    section.appendChild(body);
+    return section;
+  }
+
+  function buyerToken() {
+    try {
+      return window.localStorage.getItem(BUYER_TOKEN_KEY) || '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  function loadPurchase(product) {
+    var body = q('[data-purchase]');
+    if (!body) return;
+    body.textContent = '';
+    var token = buyerToken();
+    if (!token) {
+      renderPurchaseUnavailable(body, product, '没有买家令牌（' + BUYER_TOKEN_KEY + '），无法读取 /api/market/purchases/status');
+      return;
+    }
+    body.appendChild(el('p', 'pm-card__summary', '正在读取 /api/market/purchases/status…'));
+    request('/api/market/purchases/status?product_id=' + encodeURIComponent(product.id), token).then(function (status) {
+      if (!status || typeof status !== 'object' || !status.state) {
+        renderPurchaseUnavailable(body, product, '购买态接口返回的数据结构不符合预期');
+        return;
+      }
+      renderPurchase(body, product, status);
+    }, function (error) {
+      renderPurchaseUnavailable(body, product, '购买态接口失败：' + failureText(error));
+    });
+  }
+
+  /* 接不到买家令牌或接口未通：整块写「购买态未接入」，但保留未购态展示，不隐藏整块。 */
+  function renderPurchaseUnavailable(body, product, reason) {
+    body.textContent = '';
+    var head = el('p', 'pm-card__k');
+    head.appendChild(el('span', 'pm-badge pm-badge--muted', '购买态未接入'));
+    body.appendChild(head);
+    body.appendChild(el('h4', 'pm-card__title', '选择档位后购买'));
+    body.appendChild(el('p', 'pm-card__summary', reason + '。下面保留未购态展示：档位、赠品与购买按钮照常显示；本页不显示许可编号或下载。'));
+    var download = product && product.download && typeof product.download === 'object' ? product.download : null;
+    if (download && download.reason) {
+      body.appendChild(el('p', 'pm-card__summary', '下载原因（接口原文）：' + download.reason));
+    }
+    var foot = el('div', 'pm-card__foot');
+    var buy = el('button', 'btn btn--ghost', '立即购买（支付未接通）');
+    buy.type = 'button';
+    buy.disabled = true;
+    foot.appendChild(buy);
+    body.appendChild(foot);
+  }
+
+  function renderPurchase(body, product, status) {
+    body.textContent = '';
+    var ui = PURCHASE_STATES[status.state] || { title: status.state_description || '状态未说明', primary: '状态未说明', disabled: true };
+
+    var head = el('p', 'pm-card__k');
+    head.appendChild(el('span', 'pm-badge', status.state_label || status.state || '状态未说明'));
+    if (status.state === 'suspended') head.appendChild(el('span', 'pm-badge pm-badge--muted', '后端防御态'));
+    body.appendChild(head);
+    body.appendChild(el('h4', 'pm-card__title', status.state_description || ui.title));
+
+    /* 契约 §4/#4：有新版本时必须给出「已购 A → 最新 B」的明确对照。 */
+    var version = status.version && typeof status.version === 'object' ? status.version : {};
+    if (status.state === 'update_available') {
+      var purchased = version.purchased || '未提供';
+      body.appendChild(el('p', 'pm-card__summary', '已购 ' + purchased + ' → 最新 ' + (version.latest || '未提供')));
+    } else if (version.purchased) {
+      body.appendChild(el('p', 'pm-card__summary', '已购版本 ' + version.purchased + ' · 最新 ' + (version.latest || '未提供')));
+    }
+
+    /* 契约 #3：download.reason 是给用户看的原因，必须显示（只认购买态接口，不拿公开详情的兜底）。 */
+    var download = status.download && typeof status.download === 'object' ? status.download : null;
+    var downloadReason = download && download.reason ? download.reason : '';
+    if (downloadReason) body.appendChild(el('p', 'pm-card__summary', '下载原因（接口原文）：' + downloadReason));
+
+    if (status.order && typeof status.order === 'object') {
+      var orderDl = el('dl', 'pm-meta');
+      orderDl.id = 'pdPurchaseOrder';
+      appendRow(orderDl, '订单号', status.order.order_no || '未提供');
+      appendRow(orderDl, '订单金额', formatPrice(status.order.amount_cents, status.order.currency));
+      appendRow(orderDl, '订单状态', status.order.status || '未提供');
+      appendRow(orderDl, '支付时间', formatDate(status.order.paid_at));
+      body.appendChild(orderDl);
+    }
+
+    if (status.license && typeof status.license === 'object') {
+      var licenseDl = el('dl', 'pm-meta');
+      appendRow(licenseDl, '许可状态', status.license.status || '未提供');
+      appendRow(licenseDl, '许可版本', status.license.version || '未提供');
+      appendRow(licenseDl, '设备', (status.license.activated_devices == null ? '未提供' : status.license.activated_devices) +
+        ' / ' + (status.license.max_devices == null ? '未提供' : status.license.max_devices));
+      appendRow(licenseDl, '签发时间', formatDate(status.license.issued_at));
+      if (status.license.revoked_at) appendRow(licenseDl, '吊销时间', formatDate(status.license.revoked_at));
+      if (status.license.revoke_reason) appendRow(licenseDl, '吊销原因', status.license.revoke_reason);
+      body.appendChild(licenseDl);
+    }
+
+    var refund = status.refund && typeof status.refund === 'object' ? status.refund : null;
+    if (refund && refund.status && refund.status !== 'none') {
+      var refundDl = el('dl', 'pm-meta');
+      appendRow(refundDl, '退款状态', refund.status);
+      if (refund.requested_at) appendRow(refundDl, '申请时间', formatDate(refund.requested_at));
+      if (refund.note) appendRow(refundDl, '申请理由', refund.note);
+      if (refund.refunded_at) appendRow(refundDl, '退款时间', formatDate(refund.refunded_at));
+      if (refund.reason) appendRow(refundDl, '退款原因', refund.reason);
+      body.appendChild(refundDl);
+    }
+
+    /* files 只在校验通过的已购态返回；public 响应没有这段，不渲染空值。 */
+    var files = status.files && typeof status.files === 'object' ? status.files : null;
+    if (files) {
+      var fileDl = el('dl', 'pm-meta');
+      appendRow(fileDl, '可下载版本', files.version || '未提供');
+      appendRow(fileDl, '文件名', files.filename || '未提供');
+      appendRow(fileDl, '大小', formatBytes(files.size) || '未提供');
+      appendRow(fileDl, 'SHA-256', files.sha256 || '未提供');
+      appendRow(fileDl, '扫描状态', files.scan_status || '未提供');
+      body.appendChild(fileDl);
+    }
+
+    var foot = el('div', 'pm-card__foot');
+    var primary;
+    if (ui.activate && status.license && status.license.id) {
+      primary = el('a', 'btn btn--solid', ui.primary);
+      primary.href = 'activate.html?license=' + encodeURIComponent(status.license.id);
+    } else if (ui.download && download && download.available === true) {
+      primary = el('a', 'btn btn--solid', ui.primary);
+      primary.href = apiBase() + '/api/market/products/' + encodeURIComponent(product.id) + '/download';
+    } else {
+      primary = el('button', 'btn btn--ghost', ui.primary);
+      primary.type = 'button';
+      primary.disabled = true;
+    }
+    foot.appendChild(primary);
+
+    if (ui.rebuy) {
+      var rebuy = el('a', 'btn btn--ghost', '重新购买');
+      rebuy.href = 'market.html';
+      foot.appendChild(rebuy);
+    } else if (status.order) {
+      var orderLink = el('a', 'btn btn--ghost', '查看订单');
+      orderLink.href = '#pdPurchaseOrder';
+      foot.appendChild(orderLink);
+    }
+    body.appendChild(foot);
+  }
+
+  function appendRow(list, term, value) {
+    list.appendChild(el('dt', '', term));
+    list.appendChild(el('dd', '', value === undefined || value === null || value === '' ? '未提供' : value));
+  }
+
+  function tiersSection(tiers) {
+    var section = el('section', 'pd-section');
+    section.setAttribute('aria-labelledby', 'pdTiersTitle');
+    var title = el('h3', 'pd-section__title', '档位与授权');
+    title.id = 'pdTiersTitle';
+    section.appendChild(title);
+
+    var list = Array.isArray(tiers) ? tiers : [];
+    if (!list.length) {
+      section.appendChild(el('p', 'pd-empty', '这件商品还没有登记档位，因此没有可购买项。'));
+      return section;
+    }
+
+    var grid = el('div', 'pd-tiers');
+    list.forEach(function (tier, index) {
+      grid.appendChild(tierCard(tier, index));
+    });
+    section.appendChild(grid);
+    return section;
+  }
+
+  function tierCard(tier, index) {
+    var card = el('article', 'pd-tier');
+
+    var head = el('div', 'pd-tier__head');
+    head.appendChild(el('h4', 'pd-tier__name', tier.name || '未命名档位'));
+    head.appendChild(el('p', 'pd-tier__price', formatPrice(tier.price_cents, tier.currency)));
+    card.appendChild(head);
+
+    card.appendChild(el('p', 'pd-tier__scope', SCOPE_LABELS[tier.license_scope] || '授权范围未说明'));
+
+    var spec = el('dl', 'pd-spec');
+    spec.appendChild(el('dt', '', '席位'));
+    spec.appendChild(el('dd', '', formatCount(tier.seats, ' 个')));
+    spec.appendChild(el('dt', '', '设备上限'));
+    spec.appendChild(el('dd', '', formatCount(tier.max_devices, ' 台')));
+    card.appendChild(spec);
+
+    var features = Array.isArray(tier.features) ? tier.features.filter(Boolean) : [];
+    if (features.length) {
+      card.appendChild(el('p', 'pd-tier__k', '包含能力'));
+      var featureList = el('ul', 'pd-features');
+      features.forEach(function (feature) {
+        featureList.appendChild(el('li', '', feature));
+      });
+      card.appendChild(featureList);
+    }
+
+    var grants = Array.isArray(tier.model_grants) ? tier.model_grants.filter(Boolean) : [];
+    if (grants.length) {
+      card.appendChild(el('p', 'pd-tier__k', '买后解锁哪些模型'));
+      var details = Array.isArray(tier.model_grants_detail) ? tier.model_grants_detail : [];
+      var grantList = el('ul', 'pd-features');
+      grants.forEach(function (modelId) {
+        var detail = null;
+        for (var i = 0; i < details.length; i += 1) {
+          if (details[i] && details[i].id === modelId) { detail = details[i]; break; }
+        }
+        /* 接口没给展示名时显式写「模型名称未接入」，只列 id，不编一个名字出来。 */
+        var named = detail && detail.source !== 'missing' && detail.display_name;
+        var text = named ? detail.display_name + '（' + modelId + '）' : modelId + '：模型名称未接入';
+        if (detail && detail.vendor) text += ' · ' + detail.vendor;
+        grantList.appendChild(el('li', '', text));
+      });
+      card.appendChild(grantList);
+    }
+
+    var perks = Array.isArray(tier.perks) ? tier.perks.filter(Boolean) : [];
+    if (perks.length) {
+      card.appendChild(el('p', 'pd-tier__k', '赠品'));
+      var perkList = el('ul', 'pd-perks');
+      perks.forEach(function (perk) {
+        perkList.appendChild(perkItem(perk));
+      });
+      card.appendChild(perkList);
+    }
+
+    var noteId = 'pdBuyNote' + index;
+    var buy = el('button', 'btn btn--solid pd-buy', '购买流程未接入');
+    buy.type = 'button';
+    buy.setAttribute('aria-describedby', noteId);
+    var note = el('p', 'pd-buy__note', '点击不会跳转，也不会生成订单。');
+    note.id = noteId;
+    note.setAttribute('role', 'status');
+    note.setAttribute('aria-live', 'polite');
+
+    buy.addEventListener('click', function () {
+      note.textContent = '购买流程未接入：本页不生成订单，也不跳转结算。';
+      note.setAttribute('data-state', 'on');
+    });
+
+    card.appendChild(buy);
+    card.appendChild(note);
+    return card;
+  }
+
+  function perkItem(perk) {
+    var item = el('li', 'pd-perk');
+    item.appendChild(el('span', 'pd-perk__name', perk.name || '未命名赠品'));
+
+    var bits = [];
+    if (perk.kind && PERK_LABELS[perk.kind]) bits.push(PERK_LABELS[perk.kind]);
+    if (typeof perk.quantity === 'number' && isFinite(perk.quantity)) bits.push('数量 ' + perk.quantity);
+    if (typeof perk.validity_days === 'number' && perk.validity_days > 0) bits.push('有效 ' + perk.validity_days + ' 天');
+    if (bits.length) item.appendChild(el('span', 'pd-perk__meta', bits.join(' · ')));
+    if (perk.note) item.appendChild(el('span', 'pd-perk__note', perk.note));
+    return item;
+  }
+
+  function versionsSection(versions) {
+    var section = el('section', 'pd-section');
+    section.setAttribute('aria-labelledby', 'pdVersionsTitle');
+    var title = el('h3', 'pd-section__title', '版本记录');
+    title.id = 'pdVersionsTitle';
+    section.appendChild(title);
+
+    var list = Array.isArray(versions) ? versions : [];
+    if (!list.length) {
+      section.appendChild(el('p', 'pd-empty', '作者还没有上传公开版本。'));
+      return section;
+    }
+
+    var grid = el('ol', 'pd-versions');
+    list.forEach(function (version, index) {
+      grid.appendChild(versionItem(version, index));
+    });
+    section.appendChild(grid);
+    return section;
+  }
+
+  function versionItem(version, index) {
+    var item = el('li', 'pd-version');
+    var head = el('div', 'pd-version__head');
+    head.appendChild(el('b', 'pd-version__no', version.version || '未标版本'));
+    if (index === 0) head.appendChild(el('span', 'pd-version__tag', '最新'));
+    head.appendChild(el('span', 'pd-version__time', formatDate(version.created_at)));
+    item.appendChild(head);
+
+    item.appendChild(el('p', 'pd-version__log', version.changelog || '这一版没有填写更新说明。'));
+
+    var bits = [];
+    if (version.min_client) bits.push('最低桌面端 ' + version.min_client);
+    if (version.filename) bits.push(version.filename);
+    var size = formatBytes(version.size);
+    if (size) bits.push(size);
+    if (bits.length) item.appendChild(el('p', 'pd-version__meta', bits.join(' · ')));
+    return item;
+  }
+
+  /* ---------------- 三态 ---------------- */
+
+  function showError(error) {
+    var text = q('[data-error-text]');
+    if (text) text.textContent = failureText(error);
+    document.title = '加载失败 — Marguerite 市场';
+    setStatus('');
+    setView('error');
+    focusHeading('[data-error-title]');
+  }
+
+  function showNotFound() {
+    var text = q('[data-not-found-text]');
+    if (text) text.textContent = '市场接口返回 404：这件商品不存在、已下架，或从未上架。链接可能已失效。';
+    document.title = '商品不存在 — Marguerite 市场';
+    setStatus('');
+    setView('notFound');
+    focusHeading('[data-not-found-title]');
+  }
+
+  /* ---------------- 加载 ---------------- */
+
+  function load() {
+    var token = ++requestToken;
+    setView('loading');
+    setStatus('');
+
+    if (window.location.protocol === 'file:') {
+      showError({ kind: 'file' });
+      return;
+    }
+
+    var path = mode === 'detail'
+      ? '/api/market/products/' + encodeURIComponent(productId)
+      : '/api/market/catalog?page_size=' + CATALOG_PAGE_SIZE;
+
+    request(path).then(function (body) {
+      if (token !== requestToken) return;
+      if (mode === 'detail') {
+        if (!body || typeof body !== 'object' || !body.id) { showError({ kind: 'shape' }); return; }
+        renderDetail(body);
+        return;
+      }
+      if (!body || !Array.isArray(body.items)) { showError({ kind: 'shape' }); return; }
+      renderCatalog(body);
+    }, function (error) {
+      if (token !== requestToken) return;
+      if (mode === 'detail' && error && error.kind === 'not_found') {
+        showNotFound();
+        return;
+      }
+      showError(error);
+    });
+  }
+
+  function boot() {
+    var retry = q('[data-retry]');
+    if (retry) retry.addEventListener('click', load);
+
+    var params = null;
+    try {
+      params = new URLSearchParams(window.location.search);
+    } catch (error) {
+      params = null;
+    }
+    var rawId = params ? (params.get('id') || params.get('product')) : '';
+    productId = rawId ? String(rawId).trim() : '';
+    mode = productId ? 'detail' : 'catalog';
+    load();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+}());
+</script>
+<script src="main.js" defer></script>
+<script src="site-auth.js" defer></script>
+<script src="assets/brand-bloom.js" defer></script>
+  <script src="assets/nav/nav.js" defer></script>
+</body>
+</html>

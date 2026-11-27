@@ -15,6 +15,9 @@
     '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>';
   var RESET = 1800;
+  /* 时序常量：都是「等动画/等事件」的兜底值，集中命名，避免散落魔数。 */
+  var SEND_CLICK_DELAY_MS = 700;
+  var REDUCED_MOTION_CLICK_DELAY_MS = 90;
 
   /* ---- 移动端菜单 ---- */
   var toggle = document.getElementById('navToggle');
@@ -63,10 +66,12 @@
     if (!code) return;
     var src = code.textContent;
     if (!src || !src.trim()) return;
+    /* 可复制的不一定是命令：发布页地址也放在代码块里。名词取自 data-copy-noun，缺省仍是「命令」。 */
+    var noun = pre.getAttribute('data-copy-noun') || '命令';
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'copy';
-    btn.setAttribute('aria-label', '复制这段命令');
+    btn.setAttribute('aria-label', '复制这段' + noun);
     setState(btn, '复制', ICON_COPY, 'idle');
     var live = document.createElement('span');
     live.className = 'sr-only';
@@ -77,8 +82,8 @@
     btn.addEventListener('click', function () {
       if (timer) { window.clearTimeout(timer); timer = null; }
       copyText(src).then(function (ok) {
-        if (ok) { setState(btn, '已复制', ICON_DONE, 'done'); live.textContent = '命令已复制到剪贴板'; }
-        else { setState(btn, '复制失败', ICON_COPY, 'fail'); live.textContent = '复制失败，请手动选择命令文本'; }
+        if (ok) { setState(btn, '已复制', ICON_DONE, 'done'); live.textContent = noun + '已复制到剪贴板'; }
+        else { setState(btn, '复制失败', ICON_COPY, 'fail'); live.textContent = '复制失败，请手动选择' + noun + '文本'; }
         timer = window.setTimeout(function () {
           setState(btn, '复制', ICON_COPY, 'idle'); live.textContent = ''; timer = null;
         }, RESET);
@@ -116,7 +121,7 @@
   (function dock() {
     var el = document.querySelector('[data-dock]');
     if (!el) return;
-    var mq = window.matchMedia('(max-width:1023px)');
+    var mq = window.matchMedia('(max-width:1024px)');
     var zones = ['film', 'demo', 'download'].map(function (id) { return document.getElementById(id); });
     var foot = document.querySelector('.foot');
     if (foot) zones.push(foot);
@@ -162,7 +167,7 @@
       window.setTimeout(function () {
         send.click();
         try { input.focus({ preventScroll: true }); } catch (err) { input.focus(); }
-      }, reduce ? 90 : 700);
+      }, reduce ? REDUCED_MOTION_CLICK_DELAY_MS : SEND_CLICK_DELAY_MS);
     });
   })();
 
@@ -673,6 +678,15 @@
   var countEl = document.querySelector('[data-proof-count]');
   if (!toggle || !panel || !list) return;
 
+  // 2026-11-11：9 组台账标记（[data-proof]）已随长内容迁到 docs.html；本页没有标记时，
+  // 打开面板只能得到 0 行空表 —— 那是「控件在、功能不在」。没有标记就整体隐藏按钮与证据条，
+  // 不伪造空表；标记回到本页时会自动恢复（判据只看 DOM，不写死页面名）。
+  if (!document.querySelector('[data-proof]')) {
+    toggle.hidden = true;
+    if (bar) bar.hidden = true;
+    return;
+  }
+
   var META = {
     views: { t: '控制台视图', cmd: 'ls webui/src/views/*.vue | wc -l', src: 'webui/src/views/' },
     'core-modules': { t: '内核子系统模块', cmd: 'ls -d core/src/*/ | wc -l', src: 'core/src/' },
@@ -777,20 +791,7 @@
   }
 })();
 
-/* ============================================================================
-   2026-11-01 · 首屏背景视频（三段无缝轮播）
-   ---------------------------------------------------------------------------
-   规则（与页面上写的一样）：
-   · 默认**静音**自动播放 —— 页面不该一进来就出声；
-   · 「背景声」按钮是用户显式选择，才解除静音；
-   · 自动播放被浏览器策略拒绝、或用户开了「减少动态效果」时，保留 poster 静帧，
-     视频不抢流量也不抢性能；
-   · 滚出视口 / 标签页不可见时暂停，回来再播。
-
-   无缝的做法：两个 <video> 叠放。当前段播到结尾时，备用段**早已缓冲好**（preload=auto
-   + 提前赋 src），直接 play() 然后交叉淡入（900ms opacity 过渡），最后把两个元素的
-   角色对调并释放上一段。没有黑帧，也没有「等下载」的空档。
-   ========================================================================== */
+/* 用户暂停优先于滚动与标签页恢复；减少动态效果默认静止，只允许用户主动播放。 */
 (function () {
   var active = document.querySelector('[data-hero-video]');
   var standby = document.querySelector('[data-hero-standby]');
@@ -810,27 +811,37 @@
     'assets/video/band.mp4',
   ];
   var CLIP_NAMES = ['品牌片', '深海鱼群', '瀑布'];
+  var SWAP_READY_TIMEOUT_MS = 4000;
 
   var clipIdx = 0;
   var userWantsSound = false;
   var swapping = false;
+  var cancelSwap = null;
+  var motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var userPaused = motionQuery.matches;
+  var inView = !window.IntersectionObserver;
+  var pauseButton = document.querySelector('[data-hero-pause]');
+  var pauseLabel = pauseButton ? pauseButton.querySelector('[data-hero-pause-label]') : null;
+  var pauseIcon = pauseButton ? pauseButton.querySelector('[data-pause-icon]') : null;
+  var playIcon = pauseButton ? pauseButton.querySelector('[data-play-icon]') : null;
 
   // 暴露给自检脚本：轮播清单必须恰好三段（网站自检会断言这个数）
   window.MARGUERITE_HERO_CLIPS = CLIPS.slice();
 
-  function reduced() {
-    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function canPlay() {
+    return !userPaused && inView && !document.hidden && !document.body.classList.contains('splash-lock');
   }
 
-  // 指示器：第几段 / 共几段（01 / 03）
   var nowLabel = document.querySelector('[data-hero-now-label]');
   var nowCount = document.querySelector('[data-hero-now-count]');
   function paintNow() {
-    if (nowLabel) nowLabel.textContent = '正在播放 · ' + CLIP_NAMES[clipIdx];
-    if (nowCount) {
-      var n = String(clipIdx + 1).padStart(2, '0');
-      nowCount.textContent = n + ' / ' + String(CLIPS.length).padStart(2, '0');
-    }
+    var playing = canPlay() && !active.paused && !active.ended;
+    var text = (playing ? '正在播放：' : '背景已暂停：') + CLIP_NAMES[clipIdx];
+    if (nowLabel && nowLabel.textContent !== text) nowLabel.textContent = text;
+    if (pauseIcon) pauseIcon.toggleAttribute('hidden', !playing);
+    if (playIcon) playIcon.toggleAttribute('hidden', playing);
+    if (pauseLabel) pauseLabel.textContent = playing ? '暂停背景' : '继续背景';
+    if (nowCount) nowCount.textContent = String(clipIdx + 1) + ' / ' + String(CLIPS.length);
   }
 
   function applySound(v) {
@@ -839,114 +850,110 @@
   }
 
   function playActive() {
-    // 开屏还在放的时候别起第二路视频：两路解码互相抢带宽，而且观众也看不见
-    if (document.body.classList.contains('splash-lock')) {
-      document.addEventListener('splash:done', function () { playActive(); }, { once: true });
+    if (!canPlay()) {
+      if (cancelSwap) cancelSwap();
+      active.pause();
+      if (standby) standby.pause();
+      paintNow();
       return;
     }
-    if (reduced()) { active.pause(); return; }
+    if (swapping) return;
+    if (active.ended) { rotate(); return; }
     var p = active.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(function () { /* 被策略拒绝 → 静帧兜底，不报错 */ });
-    }
+    if (p && typeof p.catch === 'function') p.catch(paintNow);
   }
 
-  // 提前把下一段塞进备用位，让浏览器在后台缓冲。
-  // ⚠️ 但**不要**在首屏就拉：品牌片 16.7 MB + 环境片 6.7 MB 会把首屏初始下载推高，
-  // 实测自检脚本连页面都等不到 load 事件。所以策略是：
-  //   · 当前片够长（>60s）→ 立刻预载下一段（时间充裕）；
-  //   · 当前片短（30s）→ 播到离片尾 12s 再预载，留出缓冲时间。
-  var preloadedFor = -1;
-  function preloadNext(force) {
-    if (!standby) return;
-    var nextIdx = (clipIdx + 1) % CLIPS.length;
-    var next = CLIPS[nextIdx];
-    if (!force && preloadedFor === nextIdx) return;
-    if (standby.getAttribute('src') !== next) {
-      standby.setAttribute('src', next);
-      standby.load();
-    }
+  // 接近片尾再预载，避免与首屏当前片争抢带宽。
+  function preloadNext() {
+    if (!standby || !canPlay() || swapping) return;
+    var next = CLIPS[(clipIdx + 1) % CLIPS.length];
+    if (standby.getAttribute('src') === next) return;
+    standby.setAttribute('src', next);
+    standby.load();
     applySound(standby);
-    preloadedFor = nextIdx;
   }
 
-  function watchForNext() {
-    active.addEventListener('timeupdate', function onTick() {
-      var d = active.duration;
-      if (!isFinite(d) || d <= 0) return;
-      if (d - active.currentTime <= 12) {
-        active.removeEventListener('timeupdate', onTick);
-        preloadNext(true);
-      }
-    });
+  function watchForNext(event) {
+    if (event.currentTarget !== active) return;
+    var d = active.duration;
+    if (isFinite(d) && d > 0 && d - active.currentTime <= 12) preloadNext();
   }
 
-  function rotate() {
-    if (swapping || !standby) return;
+  function rotate(event) {
+    if ((event && event.currentTarget !== active) || swapping || !standby || !canPlay()) return;
     swapping = true;
-    // 兜底：预载没赶上（短片被手动结束、或网络慢）时先赋 src 再播，
-    // 否则会把「空 video」淡入进来 —— 表现就是首屏整块变黑。
+    active.pause();
     var nextIdx = (clipIdx + 1) % CLIPS.length;
-    var nextSrc = CLIPS[nextIdx];
-    if (standby.getAttribute('src') !== nextSrc) {
-      standby.setAttribute('src', nextSrc);
-      standby.load();
+    var nextVideo = standby;
+    if (nextVideo.getAttribute('src') !== CLIPS[nextIdx]) {
+      nextVideo.setAttribute('src', CLIPS[nextIdx]);
+      nextVideo.load();
     }
-    applySound(standby);
+    applySound(nextVideo);
 
     var done = false;
-    function swapIn() {
-      if (done) return;
+    var timer;
+    function cleanup() {
       done = true;
-      standby.classList.add('is-on');
-      active.classList.remove('is-on');
-      var prev = active;
-      active = standby;
-      standby = prev;
-      clipIdx = nextIdx;
-      // 释放上一段，避免两个大文件同时驻留
-      prev.removeAttribute('src');
-      prev.load();
-      prev.classList.remove('is-on');
-      active.addEventListener('ended', rotate);
-      watchForNext();
-      if (active.duration > 60) preloadNext(true);
-      paintNow();
+      window.clearTimeout(timer);
+      nextVideo.removeEventListener('playing', swapIn);
+      nextVideo.removeEventListener('timeupdate', tick);
+      cancelSwap = null;
       swapping = false;
     }
-
-    // 关键：等**真的有帧**再淡入。只等 play() 的 Promise 会在「已开始解码但首帧未出」
-    // 时提前换场，于是淡入了一个还没画面的元素（自检里表现为 src 为空 / 整块黑）。
-    standby.addEventListener('playing', swapIn, { once: true });
-    var tick = function () {
-      if (standby.currentTime > 0.04 || standby.readyState >= 2) {
-        standby.removeEventListener('timeupdate', tick);
-        swapIn();
-      }
-    };
-    standby.addEventListener('timeupdate', tick);
-
-    var p = standby.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(function () { swapping = false; done = true; });
+    function cancel() {
+      if (done) return;
+      cleanup();
+      nextVideo.pause();
+      paintNow();
     }
-    // 4s 还没就绪：放弃这次切段，保持当前画面（不黑屏、不跳帧）
-    window.setTimeout(function () {
-      if (!done) {
-        standby.removeEventListener('timeupdate', tick);
-        swapping = false;
-      }
-    }, 4000);
+    function swapIn() {
+      if (done) return;
+      if (!canPlay()) { cancel(); return; }
+      cleanup();
+      var prev = active;
+      active = nextVideo;
+      standby = prev;
+      clipIdx = nextIdx;
+      active.classList.add('is-on');
+      prev.classList.remove('is-on');
+      prev.removeAttribute('src');
+      prev.load();
+      paintNow();
+    }
+    function tick() {
+      if (!nextVideo.paused && (nextVideo.currentTime > 0.04 || nextVideo.readyState >= 2)) swapIn();
+    }
+
+    cancelSwap = cancel;
+    nextVideo.addEventListener('playing', swapIn);
+    nextVideo.addEventListener('timeupdate', tick);
+    timer = window.setTimeout(cancel, SWAP_READY_TIMEOUT_MS);
+    var p = nextVideo.play();
+    if (p && typeof p.catch === 'function') p.catch(cancel);
   }
 
-  // 双保险：HTML 的 muted 属性 + JS 显式置位（Safari 对未 mute 的自动播放一律拒绝）
-  applySound(active);
-  if (standby) applySound(standby);
-  active.addEventListener('ended', rotate);
-  watchForNext();
+  [active, standby].filter(Boolean).forEach(function (video) {
+    applySound(video);
+    video.addEventListener('ended', rotate);
+    video.addEventListener('timeupdate', watchForNext);
+    video.addEventListener('playing', paintNow);
+    video.addEventListener('pause', paintNow);
+    video.addEventListener('error', paintNow);
+  });
+  if (pauseButton) {
+    pauseButton.addEventListener('click', function () {
+      userPaused = swapping || (!active.paused && !active.ended);
+      playActive();
+    });
+  }
+  document.addEventListener('splash:done', playActive);
+  motionQuery.addEventListener('change', function () {
+    if (motionQuery.matches) userPaused = true;
+    playActive();
+    if (band && motionQuery.matches) band.pause();
+  });
   paintNow();
-  // 只有当前片够长时才立刻预载下一段
-  if (active.duration > 60) preloadNext(true);
   playActive();
 
   if (btn) {
@@ -968,29 +975,26 @@
     band.muted = true;
     band.defaultMuted = true;
     band.volume = 0;
-    var bp = band.play();
-    if (bp && typeof bp.catch === 'function') bp.catch(function () {});
+    if (!motionQuery.matches && !document.hidden) {
+      var bp = band.play();
+      if (bp && typeof bp.catch === 'function') bp.catch(function () {});
+    } else band.pause();
   }
 
-  // 滚出视口就停：首屏视频有几十 MB，没必要在下面几节还在播
+  // 滚出视口就停：视频再小也不该在下面几节白解码
   if (window.IntersectionObserver) {
     var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (e.isIntersecting) { if (!reduced()) { active.play().catch(function () {}); } }
-        else active.pause();
-      });
+      inView = entries[0].isIntersecting && entries[0].intersectionRatio >= 0.05;
+      playActive();
     }, { threshold: 0.05 });
-    io.observe(active);
+    io.observe(active.parentElement);
   }
 
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) {
-      active.pause();
-      if (standby) standby.pause();
-      if (band) band.pause();
-    } else {
-      playActive();
-      if (band && !reduced()) { var bp2 = band.play(); if (bp2 && bp2.catch) bp2.catch(function () {}); }
+    playActive();
+    if (band) {
+      if (document.hidden || motionQuery.matches) band.pause();
+      else { var bp2 = band.play(); if (bp2 && bp2.catch) bp2.catch(function () {}); }
     }
   });
 })();
@@ -1002,10 +1006,19 @@
    splash.mp4；播完走收尾：整幅画面从四周圆形收缩（淡墨压边）→ 收成一枚星光点 → 消失。
    规则：
    · 默认静音（浏览器策略 + 礼貌）；同一次会话只放一次，?splash=1 强制重看；
-   · 「减少动态效果」直接跳过 —— 全屏且不可控的动画对这类用户是伤害；
+   · 「减少动态效果」保留视频真实首帧，并在移动端同样按 3 秒时间轴退出；
    · 跳过按钮 1s 后出现，Esc 也能跳；收尾过程中重复触发被忽略。
    ========================================================================== */
 (function () {
+  /* 时序常量：开屏收尾/兜底的「等动画/等事件」值。必须定义在本 IIFE 内 ——
+     曾误放在文件首个 IIFE 里，跨作用域引用抛 ReferenceError，
+     导致 8s/16s 兜底与 700ms 收尾兜底整体失效（开屏卡住、页面滑不动）。 */
+  var SPLASH_MOBILE_MS = 3600;
+  var SPLASH_DESKTOP_MS = 4600;
+  var SPLASH_SKIP_DELAY_MS = 900;
+  var SPLASH_REMOVE_FALLBACK_MS = 700;
+  var MOBILE_SPLASH_GUARD_MS = 8000;
+  var DESKTOP_SPLASH_GUARD_MS = 16000;
   var splash = document.querySelector('[data-splash]');
   if (!splash) return;
 
@@ -1017,6 +1030,12 @@
   var force = params.get('splash') === '1';
   var disabled = params.get('splash') === '0';
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var mobile = window.matchMedia('(max-width: 767px)');
+  var connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  var lowPower = mobile.matches && ((navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
+    (navigator.deviceMemory && navigator.deviceMemory <= 4) || !!(connection && connection.saveData));
+  var staticFrame = reduced || lowPower;
+  var splashObserver = null;
   var seen = false;
   try { seen = sessionStorage.getItem(KEY) === '1'; } catch (e) { /* 隐私模式忽略 */ }
 
@@ -1027,24 +1046,76 @@
 
   function remove() {
     if (!splash.parentNode) return;
+    if (splashObserver) splashObserver.disconnect();
     splash.remove();
     unlock();
   }
 
-  function finish() {
+  function finish(onMobileClock) {
     if (splash.classList.contains('is-closing')) return;
+    var mobileTimed = onMobileClock === true && mobile.matches;
     try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
+    if (mobileTimed) {
+      splash.classList.add('is-mobile-timed', 'is-closing', 'is-star', 'is-done');
+      if (window.Element && Element.prototype.animate) {
+        var fade = splash.animate(
+          [{ opacity: 1 }, { opacity: 0 }],
+          { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }
+        );
+        fade.onfinish = remove;
+        // 页面在后台时动画会被节流，onfinish 可能永不回调；兜底 700ms 必须收尾，
+        // 否则 body.splash-lock 永久生效 = 页面滑不动。remove() 幂等（查 parentNode）。
+        window.setTimeout(remove, SPLASH_REMOVE_FALLBACK_MS);
+      } else {
+        var onFadeEnd = function (event) {
+          if (event.target !== splash || event.propertyName !== 'opacity') return;
+          splash.removeEventListener('transitionend', onFadeEnd);
+          remove();
+        };
+        splash.addEventListener('transitionend', onFadeEnd);
+      }
+      return;
+    }
     splash.classList.add('is-closing');
     window.setTimeout(function () { splash.classList.add('is-star'); }, 820);
     window.setTimeout(function () { splash.classList.add('is-done'); }, 1500);
     window.setTimeout(remove, 2050);
   }
 
+  function resumeIfAllowed() {
+    if (staticFrame || document.hidden || splash.classList.contains('is-closing')) return;
+    var promise = video.play();
+    if (promise && typeof promise.catch === 'function') promise.catch(function () {});
+  }
+
   // 对外暴露：自检脚本要在不看 13s 动画的前提下验证收尾状态
   window.MARGUERITE_SPLASH = { present: true, finish: finish };
 
-  if (disabled || reduced || (seen && !force)) {
-    remove();          // 不放：直接进页面（保留 poster 兜底也不需要）
+  if (disabled || (seen && !force) || (reduced && !force)) {
+    // 2026-11-14：注释一直写着「减少动态效果时不放开屏」，但旧代码只把视频
+    // 冻在首帧，桌面端要等 16s 兜底才解锁——首屏在纯黑遮罩下停 16 秒。
+    // 现在 reduced 直接收掉，和文档承诺一致；?splash=1 仍可强制重看。
+    remove();
+    return;
+  }
+
+  // 2026-11-23：开屏改为品牌母版 + 量子粒子现场合成，不再依赖旧版 logo 视频。
+  // 没有 video 时走一条独立时序：跳过按钮 0.9s 出现，桌面 4.6s / 移动 3.6s 自动收尾。
+  if (!video) {
+    splash.classList.add('is-static-frame');
+    var staticGuard = window.setTimeout(function () { finish(true); }, mobile.matches ? SPLASH_MOBILE_MS : SPLASH_DESKTOP_MS);
+    window.setTimeout(function () { if (skip) skip.hidden = false; }, SPLASH_SKIP_DELAY_MS);
+    if (skip) skip.addEventListener('click', function () {
+      window.clearTimeout(staticGuard);
+      finish();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') finish();
+    });
+    var finishOnTouch = function () { if (mobile.matches) finish(); };
+    document.addEventListener('pointerdown', finishOnTouch, { passive: true });
+    document.addEventListener('touchstart', finishOnTouch, { passive: true });
+    document.addEventListener('wheel', finishOnTouch, { passive: true });
     return;
   }
 
@@ -1052,19 +1123,103 @@
   video.defaultMuted = true;
   video.volume = 0;
 
-  var guard = window.setTimeout(finish, 16000);   // ended 不触发的兜底
+  // 移动端用真实 duration 计算速率；桌面不进入此函数，playbackRate 保持 1。
+  function setMobilePlaybackRate() {
+    if (!mobile.matches) return;
+    var duration = video.duration;
+    if (isFinite(duration) && duration > 0) {
+      video.playbackRate = Math.max(video.playbackRate || 1, duration / 3);
+    }
+  }
+  video.addEventListener('loadedmetadata', setMobilePlaybackRate);
+
+  // 静态降级没有 ended 事件，用 rAF 等待同一 2.64s 淡出起点；正常路径不靠定时器。
+  function watchStaticClock() {
+    if (!mobile.matches) return;
+    var started = performance.now();
+    function frame(now) {
+      if (!splash.parentNode || splash.classList.contains('is-closing')) return;
+      if (now - started >= 2700) finish(true);
+      else window.requestAnimationFrame(frame);
+    }
+    window.requestAnimationFrame(frame);
+  }
+
+  if (staticFrame) {
+    splash.classList.add('is-static-frame');
+    video.pause();
+    if (video.readyState >= 1) video.currentTime = 0;
+    else video.addEventListener('loadedmetadata', function () { video.currentTime = 0; video.pause(); }, { once: true });
+    watchStaticClock();
+  } else if (mobile.matches) {
+    var playMobile = function () {
+      setMobilePlaybackRate();
+      if (video.requestVideoFrameCallback) {
+        var onVideoFrame = function () {
+          if (splash.classList.contains('is-closing')) return;
+          if (isFinite(video.duration) && video.duration > 0 &&
+              video.duration - video.currentTime <= video.playbackRate * 0.3) finish(true);
+          else video.requestVideoFrameCallback(onVideoFrame);
+        };
+        video.requestVideoFrameCallback(onVideoFrame);
+      }
+      var p = video.play();
+      if (p && typeof p.catch === 'function') p.catch(function () { video.pause(); watchStaticClock(); });
+    };
+    if (video.readyState >= 1) playMobile();
+    else video.addEventListener('loadedmetadata', playMobile, { once: true });
+  } else {
+    var p = video.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(function () { /* 被策略拒绝：停在 poster，到点仍会收尾 */ });
+    }
+  }
+
+  // 两端都必须有绝对兜底：视频 stall / 解码失败 / requestVideoFrameCallback 缺失时，
+  // 媒体事件永不触发，而 body.splash-lock 只有收尾才会解除 —— 没有兜底就是
+  // 「开屏卡住、页面滑不动」（真机 2026-11-11 用户反馈）。桌面沿用 16s；
+  // 移动端目标 3s，给 8s 上限，慢网也不至于把已播完的片子截断。
+  var guard = window.setTimeout(function () { finish(true); }, mobile.matches ? MOBILE_SPLASH_GUARD_MS : DESKTOP_SPLASH_GUARD_MS);
+  // 把 300ms 淡出包含在视频 3 秒总时长内，而不是 ended 后再追加 300ms。
+  video.addEventListener('timeupdate', function () {
+    if (!mobile.matches || staticFrame || splash.classList.contains('is-closing')) return;
+    if (!isFinite(video.duration) || video.duration <= 0) return;
+    if (video.duration - video.currentTime <= video.playbackRate * 0.3) finish(true);
+  });
   video.addEventListener('ended', function () {
     window.clearTimeout(guard);
-    finish();
+    finish(mobile.matches);
   });
-  var p = video.play();
-  if (p && typeof p.catch === 'function') {
-    p.catch(function () { /* 被策略拒绝：停在 poster，到点仍会收尾 */ });
-  }
+  // 媒体源 404 / 解码失败时不会有 ended，也不会再有 timeupdate —— 直接走收尾。
+  video.addEventListener('error', function () {
+    window.clearTimeout(guard);
+    finish(true);
+  });
 
   window.setTimeout(function () { if (skip) skip.hidden = false; }, 1000);
   if (skip) skip.addEventListener('click', finish);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') finish();
   });
+
+  // 首次触摸 / 滚轮走原有关闭序列；被动监听，不拦原生滚动。
+  function finishOnMobile() { if (mobile.matches) finish(); }
+  document.addEventListener('pointerdown', finishOnMobile, { passive: true });
+  document.addEventListener('touchstart', finishOnMobile, { passive: true });
+  document.addEventListener('wheel', finishOnMobile, { passive: true });
+
+  // splash 也要在后台暂停；此前只有 hero/band 有 visibilitychange。
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) video.pause();
+    else resumeIfAllowed();
+  });
+  if (window.IntersectionObserver) {
+    splashObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) resumeIfAllowed();
+        else video.pause();
+      });
+    }, { threshold: 0.05 });
+    splashObserver.observe(splash);
+  }
 })();

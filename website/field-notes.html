@@ -4,26 +4,54 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>案例复盘与开发史 — Marguerite</title>
-<meta name="description" content="原首页六个案例复盘与一个人的工作台开发史。">
-<link rel="icon" href="assets/brand/logo-mark.svg" type="image/svg+xml">
+<meta name="description" content="六个真实问题的排查复盘，以及 Marguerite 从零到可用工作台的开发史。">
+<!-- canonical 用相对路径：正式域名与 site-config.js 的 siteBaseUrl 未定，定下后由部署注入绝对地址，避免写死第三方域名。 -->
+<link rel="canonical" href="field-notes.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="案例复盘与开发史 — Marguerite">
+<meta property="og:description" content="六个真实问题的排查复盘，以及 Marguerite 从零到可用工作台的开发史。">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="案例复盘与开发史 — Marguerite">
+<meta name="twitter:description" content="六个真实问题的排查复盘，以及 Marguerite 从零到可用工作台的开发史。">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"案例复盘与开发史 — Marguerite","description":"六个真实问题的排查复盘，以及 Marguerite 从零到可用工作台的开发史。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"Marguerite"}}</script>
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
 <link rel="stylesheet" href="styles.css">
 <script>document.documentElement.classList.add('js');</script>
+  <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
-<header class="nav"><div class="notice" data-notice data-campaign-mount><p class="notice__text">原首页内容已迁移到本页；所有内部跳转均可在离线状态使用。</p></div><div class="nav__inner"><a class="brand" href="index.html"><img class="brand__pic" src="assets/brand/logo-mark.svg" alt="" width="24" height="24"><span class="brand__name">MARGUERITE</span></a><nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="license.html">服务档位</a><a href="market.html">市场</a><a href="download.html">下载</a></nav></div></header>
+<header class="nav">
+  <div class="notice" data-notice data-campaign-mount><p class="notice__text">六个真实问题的排查复盘，以及 Marguerite 从零到可用工作台的开发史。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
+  <div class="nav__inner">
+    <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
 <main id="main">
+  <h1 class="sr-only">案例复盘与开发史</h1>
   <section class="band" id="cases" aria-labelledby="casesTitle">
     <div class="wrap">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">CASE FILES · FIELD NOTES</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="casesTitle">六个查了很久的问题，和它们真正的根因</h2>
         <p class="sec-take">每一例都留了能在你本机复现的命令，不是一段故事。</p>
         <p class="sec-dek">每一例都附工作区结构、任务节点、留下的产物，以及一条能在本机复现的命令。这里展示的不是「用了什么工具」，而是「怎么把一个问题查到底」。</p>
       </header>
 
       <div class="cf">
-        <details class="cf__item reveal-up" open>
+        <details class="cf__item" open>
           <summary class="cf__sum">
             <span class="cf__no">01</span>
             <span class="cf__head"><b class="cf__t">健康引擎被自己的限流判死</b><span class="cf__s">症状：端到端测试偶发变红，一红就连带十几例跳过</span></span>
@@ -64,7 +92,7 @@ webui/e2e/settings-modal.spec.ts</pre>
           </div>
         </details>
 
-        <details class="cf__item reveal-up">
+        <details class="cf__item">
           <summary class="cf__sum">
             <span class="cf__no">02</span>
             <span class="cf__head"><b class="cf__t">桌宠发灰：渐变贴图有一半是死区</b><span class="cf__s">症状：兽形皮肤在真机上整只泛白，没有体积感</span></span>
@@ -105,7 +133,7 @@ webui/src/components/pet/petSpec.test.ts</pre>
           </div>
         </details>
 
-        <details class="cf__item reveal-up">
+        <details class="cf__item">
           <summary class="cf__sum">
             <span class="cf__no">03</span>
             <span class="cf__head"><b class="cf__t">点「允许」，什么也没发生</b><span class="cf__s">症状：卡片推得到、点下去没反应；重连后挂起的卡片还会自己折叠</span></span>
@@ -149,7 +177,7 @@ pyengine/src/opensquilla/gateway/app.py</pre>
           </div>
         </details>
 
-        <details class="cf__item reveal-up">
+        <details class="cf__item">
           <summary class="cf__sum">
             <span class="cf__no">04</span>
             <span class="cf__head"><b class="cf__t">未绑定项目时，凭据目录就是工作区</b><span class="cf__s">症状：没有——这正是它危险的地方</span></span>
@@ -191,7 +219,7 @@ core/src/guard/trust.rs</pre>
           </div>
         </details>
 
-        <details class="cf__item reveal-up">
+        <details class="cf__item">
           <summary class="cf__sum">
             <span class="cf__no">05</span>
             <span class="cf__head"><b class="cf__t">门禁漏了自己的一项</b><span class="cf__s">症状：文档写 18 项检查，全量模式实际只调度 17 项</span></span>
@@ -232,7 +260,7 @@ scripts/check-readme-claims.py
           </div>
         </details>
 
-        <details class="cf__item reveal-up">
+        <details class="cf__item">
           <summary class="cf__sum">
             <span class="cf__no">06</span>
             <span class="cf__head"><b class="cf__t">点完「允许」，整条对话消失了</b><span class="cf__s">症状：结果行连同气泡一起不见，页面回到「暂无消息」，角标却还挂着一条待审</span></span>
@@ -280,8 +308,7 @@ webui/e2e/approval-card.spec.ts</pre>
 
   <section class="band band--story" id="story" aria-labelledby="storyTitle">
     <div class="wrap story">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">STORY · 一个人的开发史</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="storyTitle">一个人的工作台开发史</h2>
         <p class="sec-take">三年一个人的账，连做错的部分一起算。</p>
         <p class="sec-dek">三年，一个人，从「写代码」到「造一台自己愿意每天打开的工作台」。这一页不讲卖点，只讲账。</p>
@@ -289,32 +316,32 @@ webui/e2e/approval-card.spec.ts</pre>
 
       <div class="story__grid">
         <ol class="chapters">
-          <li class="chap reveal-up">
+          <li class="chap">
             <span class="chap__year">2023</span>
             <div class="chap__body">
               <h3>一个人接活</h3>
               <p>写业务、带项目、上课。工具换了一茬又一茬，结论却越来越清楚：每个助手都只懂你正打开的那一个窗口——切走就忘，关掉就散，换台机器就等于从零开始。</p>
             </div>
           </li>
-          <li class="chap reveal-up">
+          <li class="chap">
             <span class="chap__year">2024</span>
             <div class="chap__body">
               <h3>把能试的都试了</h3>
               <p>国内外的对话模型、IDE、Agent 工作台、编辑器插件，接进来、拆开看、再换下一个。自己也拉过 LoRA 配置调模型，给每个助手写过一套 skills 和智能体，最后都散在各自的文件夹里。归档中还躺着当年拆过的东西：<code>archived-claude-code-source</code>、<code>archived-LLaMA-Factory</code>、<code>archived-hermes-telegram</code>、<code>agentpot</code>、<code>gui-agent</code>。试到最后发现：没有一个能留下「我的过程」。</p>
             </div>
           </li>
-          <li class="chap reveal-up">
+          <li class="chap">
             <span class="chap__year">2025</span>
             <div class="chap__body">
               <h3>从零写内核</h3>
               <p>第一版 agent 循环、第一套工具协议、第一个 MCP 子进程。目标也从「能用」改成了「可复核」：每一步要有回执，每个结论要能复跑，断网也要能开工。</p>
             </div>
           </li>
-          <li class="chap reveal-up">
+          <li class="chap">
             <span class="chap__year">2026</span>
             <div class="chap__body">
               <h3>收口，不阉割</h3>
-              <p>32 天里从 0.2.7 走到 0.2.17，把 <strong>204.9 MB 离线 WebView2</strong>、<strong>209.6 MB 内置 Python 3.12</strong> 一起塞进安装包。门禁不在这个安装包里 —— 它在仓库里跑：此后调度扩到 47 项；2026-11-07 尚未完成当前 47 项的完整清洁复跑，因此本页不宣称全绿。有人说这是过度设计；他只回一句：我自己每天也要用这台机器。</p>
+              <p>32 天里从 0.2.7 走到 0.2.17，把 <strong>204.9 MB 离线 WebView2</strong>、<strong>209.6 MB 内置 Python 3.12</strong> 一起塞进安装包。门禁不在这个安装包里 —— 它在仓库里跑：此后调度扩到 43 项；2026-11-14 尚未完成当前 43 项的完整清洁复跑，因此本页不宣称全绿。有人说这是过度设计；他只回一句：我自己每天也要用这台机器。</p>
             </div>
           </li>
         </ol>
@@ -333,13 +360,13 @@ webui/e2e/approval-card.spec.ts</pre>
                 <stop offset="1" stop-color="#050b11"/>
               </linearGradient>
               <radialGradient id="stGlow" cx=".5" cy=".5" r=".5">
-                <stop offset="0" stop-color="#2dd4bf" stop-opacity=".3"/>
-                <stop offset=".45" stop-color="#2dd4bf" stop-opacity=".1"/>
-                <stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/>
+                <stop offset="0" stop-color="#60A5FA" stop-opacity=".3"/>
+                <stop offset=".45" stop-color="#60A5FA" stop-opacity=".1"/>
+                <stop offset="1" stop-color="#60A5FA" stop-opacity="0"/>
               </radialGradient>
               <radialGradient id="stHalo" cx=".5" cy=".5" r=".5">
-                <stop offset="0" stop-color="#5eead4" stop-opacity=".22"/>
-                <stop offset="1" stop-color="#5eead4" stop-opacity="0"/>
+                <stop offset="0" stop-color="#93C5FD" stop-opacity=".22"/>
+                <stop offset="1" stop-color="#93C5FD" stop-opacity="0"/>
               </radialGradient>
               <linearGradient id="stDesk" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0" stop-color="#0a1016"/>
@@ -375,15 +402,15 @@ webui/e2e/approval-card.spec.ts</pre>
             <rect x="196" y="202" width="208" height="154" rx="10" fill="#060b10" stroke="#1a2731"/>
             <rect x="204" y="210" width="192" height="138" rx="4" fill="#03080c"/>
             <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="7.6" fill="#7f8f9d">
-              <text x="212" y="226"><tspan fill="#2dd4bf">fn</tspan> main() {</text>
-              <text x="212" y="241">  <tspan fill="#2dd4bf">let</tspan> run = gate.open(</text>
+              <text x="212" y="226"><tspan fill="#60A5FA">fn</tspan> main() {</text>
+              <text x="212" y="241">  <tspan fill="#60A5FA">let</tspan> run = gate.open(</text>
               <text x="212" y="256">    <tspan fill="#93c5fd">&quot;marguerite&quot;</tspan>);</text>
               <text x="212" y="271">  run.step(|s| s.exec()?);</text>
               <text x="212" y="286">  memory.persist(run.trace);</text>
               <text x="212" y="301">}</text>
               <text x="212" y="322" fill="#4b5b68">// 02:47，still here</text>
             </g>
-            <rect class="scene__caret" x="219" y="294" width="4.5" height="9" fill="#2dd4bf" opacity=".8"/>
+            <rect class="scene__caret" x="219" y="294" width="4.5" height="9" fill="#60A5FA" opacity=".8"/>
             <path d="M288 356h24v66h-24z" fill="#0a1016"/>
             <rect x="256" y="422" width="88" height="8" rx="4" fill="#0c141b"/>
 
@@ -404,9 +431,9 @@ webui/e2e/approval-card.spec.ts</pre>
             <path d="M120 378c9 7 27 7 36 0" stroke="#16222c" fill="none" opacity=".8"/>
 
             <!-- 屏幕光贴着头、耳机与肩的边缘 -->
-            <path d="M172 280c8 10 12 24 10 36" stroke="#2dd4bf" stroke-opacity=".45" stroke-width="2" fill="none" stroke-linecap="round"/>
-            <path d="M187 305c3 8 3 15 0 21" stroke="#2dd4bf" stroke-opacity=".35" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-            <path d="M192 386c12 5 22 13 28 24" stroke="#2dd4bf" stroke-opacity=".3" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <path d="M172 280c8 10 12 24 10 36" stroke="#60A5FA" stroke-opacity=".45" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <path d="M187 305c3 8 3 15 0 21" stroke="#60A5FA" stroke-opacity=".35" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+            <path d="M192 386c12 5 22 13 28 24" stroke="#60A5FA" stroke-opacity=".3" stroke-width="2" fill="none" stroke-linecap="round"/>
 
             <!-- 桌面：画在人之后，桌沿正好把人切在胸口——这才像「坐在桌前」 -->
             <rect x="0" y="430" width="420" height="12" fill="url(#stDesk)"/>
@@ -414,19 +441,19 @@ webui/e2e/approval-card.spec.ts</pre>
             <!-- 桌角的杯子，还冒着热气 -->
             <path d="M40 400h26v22a8 8 0 0 1-8 8H48a8 8 0 0 1-8-8Z" fill="#0b1219" stroke="#1c2935"/>
             <path d="M66 405c7 0 7 12 0 12" fill="none" stroke="#1c2935"/>
-            <path d="M48 394c-3-4 3-6 0-10M56 392c-3-4 3-6 0-10" stroke="#2dd4bf" stroke-opacity=".18" fill="none" stroke-linecap="round"/>
+            <path d="M48 394c-3-4 3-6 0-10M56 392c-3-4 3-6 0-10" stroke="#60A5FA" stroke-opacity=".18" fill="none" stroke-linecap="round"/>
 
             <!-- 空气里的尘 -->
-            <circle cx="96" cy="212" r="1.1" fill="#5eead4" opacity=".28"/>
-            <circle cx="322" cy="150" r=".9" fill="#5eead4" opacity=".2"/>
-            <circle cx="372" cy="356" r="1" fill="#5eead4" opacity=".16"/>
+            <circle cx="96" cy="212" r="1.1" fill="#93C5FD" opacity=".28"/>
+            <circle cx="322" cy="150" r=".9" fill="#93C5FD" opacity=".2"/>
+            <circle cx="372" cy="356" r="1" fill="#93C5FD" opacity=".16"/>
           </svg>
           <figcaption>02:47 · 房间里只剩这一块光。</figcaption>
         </figure>
       </div>
 
 
-      <div class="price reveal-up">
+      <div class="price">
         <div class="price__item">
           <b class="price__n">约三万美元</b>
           <span class="price__l">三年里直接付给模型与 API 的账单<span class="price__tag">自述</span></span>
@@ -441,9 +468,9 @@ webui/e2e/approval-card.spec.ts</pre>
         </div>
       </div>
 
-      <p class="price__note reveal-up">token 数不是账单：三万美元 ÷ 每百万 token 零点七五美元 ≈ 400 亿，实际单价随模型、缓存命中与国内低价通道上下浮动，真实值在 300–600 亿之间。</p>
+      <p class="price__note">token 数不是账单：三万美元 ÷ 每百万 token 零点七五美元 ≈ 400 亿，实际单价随模型、缓存命中与国内低价通道上下浮动，真实值在 300–600 亿之间。</p>
 
-      <figure class="curve reveal-up">
+      <figure class="curve">
         <figcaption class="curve__cap">提交最密集的两小时是 <b>21:00–23:00</b>，凌晨 2 点仍有提交。</figcaption>
         <div class="curve__bars" role="img" aria-label="提交时段分布：21 点与 22 点各 8 次为最高，19 点到 23 点集中了大部分提交，凌晨 0 点 3 次、2 点 1 次">
           <span style="--h:37%"><i></i><b>00</b></span>
@@ -474,32 +501,32 @@ webui/e2e/approval-card.spec.ts</pre>
         <p class="curve__note">本仓库截至 0.2.17 的 54 次提交时段分布（2026-08 → 2026-10，按提交者本地时间），只作样本。作息一度是 08:00 干到凌晨 03:30；后来进了几次医院，改成 05:00 起、23:30 收——不是变自律了，是身体先投了反对票。出门吃饭、在外游玩，包里永远开着一台远程桌面。</p>
       </figure>
 
-      <div class="tried reveal-up">
+      <div class="tried">
         <p class="tried__t">这三年真正接进过这台工作台的模型入口（以代码为准）</p>
         <ul class="tried__list">
           <li>DeepSeek</li><li>Ollama</li><li>OpenAI</li><li>Anthropic</li><li>Gemini</li>
           <li>Qwen</li><li>Kimi</li><li>豆包</li><li>混元</li><li>智谱 GLM</li>
           <li>Moonshot</li><li>Mistral</li><li>SiliconFlow</li><li>OpenRouter</li>
         </ul>
-        <p class="tried__note">14 个 provider id，在 <code>core/src</code> 里逐个查得到；不是广告位，也没有排除谁。</p>
+        <p class="tried__note">14 个 provider id，在 <code>core/src</code> 里逐个查得到；不是广告位，也没有排除谁。这些是桌面工作台接过的外部入口，不等于云端推理服务的上游清单；云端目录只呈现 Marguerite 身份，上游模型与供应商只在管理员审计侧保留。</p>
       </div>
 
-      <div class="ledger reveal-up">
-        <div class="ledger__i"><b class="ledger__n">416,019<em> 行</em></b><span class="ledger__l">Rust · 691 个文件</span></div>
-        <div class="ledger__i"><b class="ledger__n">402,269<em> 行</em></b><span class="ledger__l">前端 · 1,452 个文件</span></div>
-        <div class="ledger__i"><b class="ledger__n">471,206<em> 行</em></b><span class="ledger__l">Python · 1,046 个文件</span></div>
-        <div class="ledger__i"><b class="ledger__n">1,631<em> 份</em></b><span class="ledger__l">技能文档（随仓库发布）</span></div>
-        <div class="ledger__i"><b class="ledger__n">37<em> 个</em></b><span class="ledger__l">工具模块</span></div>
+      <div class="ledger">
+        <div class="ledger__i"><b class="ledger__n">495,594<em> 行</em></b><span class="ledger__l">Rust · 767 个文件</span></div>
+        <div class="ledger__i"><b class="ledger__n">468,405<em> 行</em></b><span class="ledger__l">前端 · 1,661 个文件</span></div>
+        <div class="ledger__i"><b class="ledger__n">496,665<em> 行</em></b><span class="ledger__l">Python · 1,091 个文件</span></div>
+        <div class="ledger__i"><b class="ledger__n">1,664<em> 份</em></b><span class="ledger__l">技能文档（随仓库发布）</span></div>
+        <div class="ledger__i"><b class="ledger__n">44<em> 个</em></b><span class="ledger__l">工具模块</span></div>
         <div class="ledger__i"><b class="ledger__n">69<em> 个</em></b><span class="ledger__l">GitHub 仓库，最早的一个在 2025-06</span></div>
       </div>
 
-      <blockquote class="story__quote reveal-up">
+      <blockquote class="story__quote">
         <p>我不做阉割版，因为我自己就是那个每天要打开它的人。</p>
         <span class="story__by">MARGUERITE · 作者</span>
       </blockquote>
 
-      <p class="story__meta reveal-up">
-        数据口径：代码行数、文件数、技能数量、工具模块与提交时段来自本仓库实测（2026-11-07），只数<strong>随仓库发布</strong>的那一份（被 <code>.gitignore</code> 的目录不计）；
+      <p class="story__meta">
+        数据口径：代码行数、文件数、技能数量、工具模块与提交时段来自本仓库实测（2026-11-14），只数<strong>随仓库发布</strong>的那一份（被 <code>.gitignore</code> 的目录不计）；
         这些数字由 <code>python scripts/check-website-claims.py</code> 逐条重跑对账，漂一处就红；并行会话持续写入时，它们只是最后一次校验瞬间的快照，后续实时值无法持续证实。三年、3 万美元、就医与作息为作者自述；
         token 数为按混合单价反推的估算，不是账单。故事板块不写没发生过的事。
       </p>
@@ -507,10 +534,12 @@ webui/e2e/approval-card.spec.ts</pre>
   </section>
 
 </main>
-<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><p class="brand__name">MARGUERITE</p><p class="foot__tag">原首页内容迁移页，事实未删。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">市场</a></li></ul></nav></div></footer>
-<script src="site-config.js" defer></script>
+<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><img class="foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="lazy" decoding="async"><p class="foot__tag">本地优先的桌面 AI Agent 工作台。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">商品市场</a></li><li><a href="assets.html">资产库</a></li></ul></nav></div></footer>
 <script src="pricing.js" defer></script>
 <script src="motion.js" defer></script>
 <script src="main.js" defer></script>
+<script src="site-auth.js" defer></script>
+<script src="assets/brand-bloom.js" defer></script>
+  <script src="assets/nav/nav.js" defer></script>
 </body>
 </html>

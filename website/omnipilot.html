@@ -4,19 +4,47 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OmniPilot 本地体验模型 — Marguerite</title>
-<meta name="description" content="原首页 OmniPilot 模型说明、评测、下载与限制。">
-<link rel="icon" href="assets/brand/logo-mark.svg" type="image/svg+xml">
+<meta name="description" content="OmniPilot 1.5B 本地判断模型：能力范围、评测数据、下载入口与已知限制。">
+<!-- canonical 用相对路径：正式域名与 site-config.js 的 siteBaseUrl 未定，定下后由部署注入绝对地址，避免写死第三方域名。 -->
+<link rel="canonical" href="omnipilot.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="OmniPilot 本地体验模型 — Marguerite">
+<meta property="og:description" content="OmniPilot 1.5B 本地判断模型：能力范围、评测数据、下载入口与已知限制。">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="OmniPilot 本地体验模型 — Marguerite">
+<meta name="twitter:description" content="OmniPilot 1.5B 本地判断模型：能力范围、评测数据、下载入口与已知限制。">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"OmniPilot 本地体验模型 — Marguerite","description":"OmniPilot 1.5B 本地判断模型：能力范围、评测数据、下载入口与已知限制。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"Marguerite"}}</script>
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
 <link rel="stylesheet" href="styles.css">
 <script>document.documentElement.classList.add('js');</script>
+  <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
-<header class="nav"><div class="notice" data-notice data-campaign-mount><p class="notice__text">原首页内容已迁移到本页；所有内部跳转均可在离线状态使用。</p></div><div class="nav__inner"><a class="brand" href="index.html"><img class="brand__pic" src="assets/brand/logo-mark.svg" alt="" width="24" height="24"><span class="brand__name">MARGUERITE</span></a><nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="license.html">服务档位</a><a href="market.html">市场</a><a href="download.html">下载</a></nav></div></header>
+<header class="nav">
+  <div class="notice" data-notice data-campaign-mount><p class="notice__text">OmniPilot 是本地判断模型，下载与限制都写在这一页。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
+  <div class="nav__inner">
+    <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
 <main id="main">
+  <h1 class="sr-only">OmniPilot 本地体验模型</h1>
   <section class="band band--alt band--local" id="local-model" aria-labelledby="lmTitle">
     <div class="wrap">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">LOCAL MODEL · 自研本地体验模型</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="lmTitle">一个 1.5B 的判断模型，专门管「下一步该用哪个工具」</h2>
         <p class="sec-dek">
           OmniPilot 不是又一个聊天助手，而是工作台前面的判断层：六域路由、工具选择、判是非、打分、该不该弃答。
@@ -25,7 +53,7 @@
       </header>
 
       <div class="lm__grid">
-        <div class="lm__body reveal-up">
+        <div class="lm__body">
           <p class="lm__lede">它只做五件事，每件都能被单独打分：</p>
           <ol class="lm__five">
             <li><b>选工具域</b><span>browser / code / office / media / system / blender</span></li>
@@ -40,7 +68,7 @@
           </p>
         </div>
 
-        <aside class="lm__card reveal-up" aria-label="模型卡片">
+        <aside class="lm__card" aria-label="模型卡片">
           <div class="lm__row"><span class="lm__k">BASE</span><span class="lm__v"><b>Qwen2.5-1.5B-Instruct</b> · Apache-2.0 · 32k 上下文</span></div>
           <div class="lm__row"><span class="lm__k">TUNING</span><span class="lm__v">4-bit QLoRA · r=16 / α=32 · 可训练 <b>4,358,144</b>（0.2815%）</span></div>
           <div class="lm__row"><span class="lm__k">DATA</span><span class="lm__v">15 个任务族 · <b>4,327</b> 训练 + 227 验证 · 2 epochs · seed 20261017</span></div>
@@ -50,7 +78,7 @@
         </aside>
       </div>
 
-      <div class="lm__eval reveal-up">
+      <div class="lm__eval">
         <p class="lm__cap">同批评测集、同一次跑完的宏平均（Jev 三接口，1,460 条）。<b>16d 与 17 打平</b>——这一版不是「刷分」发布。</p>
         <div class="lm__bars" role="img" aria-label="宏平均对比：omnipilot17 0.3936，omnipilot16d 0.3937，omnipilot16c 0.3766，未微调基座 0.3060">
           <div class="lm__bar"><span>omnipilot17 · V0.17-C</span><i class="lm__track"><b style="--w:78.7%"></b></i><em>0.3936</em></div>
@@ -63,9 +91,10 @@
           但 <code>nli_score</code> 0.087、<code>nli_mnli</code> 0.143 低于基座，<code>grounded</code> 在 17 / 16c 上只有 0.100。
           这些红条在仓库里原样列着，没有藏。
         </p>
+        <p class="lm__note"><b>身份边界：</b>这是可下载的本地开放权重实验模型，不是云端推理服务的上游实现。云端目录、<code>/v1/models</code>、响应头与错误体只呈现 Marguerite 身份；真实上游模型与供应商只留在管理员审计侧。</p>
       </div>
 
-      <div class="lm__dl reveal-up">
+      <div class="lm__dl">
         <h3 class="lm__h">下载 · 全部在 GitHub Releases（v0.17-C，2026-10-19）</h3>
         <div class="lm__cards">
           <a class="lm__dlc" href="https://github.com/KLJyouth1/KLJyouth-office-Modle/releases/download/v0.17-C/KLJyouth-office-V0.17-C-q4_K_M.gguf" rel="noopener">
@@ -94,7 +123,7 @@
         </p>
       </div>
 
-      <div class="lm__use reveal-up">
+      <div class="lm__use">
         <div class="lm__use-copy">
           <h3 class="lm__h">在工作台里接上它</h3>
           <p>
@@ -111,7 +140,7 @@ ollama run  KLJyouth-office-V0.17-C
 # 否则推理分布与训练不一致，字母概率会失真</code></pre>
       </div>
 
-      <div class="lm__proto reveal-up">
+      <div class="lm__proto">
         <h3 class="lm__h">云端与自建端点，协议由你选</h3>
         <p>
           模型选择器 → 自定义：填 <code>base_url</code>、模型名与密钥，再选协议——OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 三选一。
@@ -124,7 +153,7 @@ ollama run  KLJyouth-office-V0.17-C
         </p>
       </div>
 
-      <div class="lm__limits reveal-up">
+      <div class="lm__limits">
         <h3 class="lm__h">这一版做不到什么</h3>
         <ul>
           <li><b>4 GB 显存是硬边界。</b>本地只训得动 ≤1.5B；7B 及以上的本地训练在这台机器上不可行，工作台只做接入与编排。</li>
@@ -138,10 +167,12 @@ ollama run  KLJyouth-office-V0.17-C
   </section>
 
 </main>
-<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><p class="brand__name">MARGUERITE</p><p class="foot__tag">原首页内容迁移页，事实未删。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">市场</a></li></ul></nav></div></footer>
-<script src="site-config.js" defer></script>
+<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><img class="foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="lazy" decoding="async"><p class="foot__tag">本地优先的桌面 AI Agent 工作台。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">商品市场</a></li><li><a href="assets.html">资产库</a></li></ul></nav></div></footer>
 <script src="pricing.js" defer></script>
 <script src="motion.js" defer></script>
 <script src="main.js" defer></script>
+<script src="site-auth.js" defer></script>
+<script src="assets/brand-bloom.js" defer></script>
+  <script src="assets/nav/nav.js" defer></script>
 </body>
 </html>

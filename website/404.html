@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>页面不存在 — Marguerite</title>
+<meta name="description" content="这个地址不在 Marguerite 官网里。下面是几个可以确定存在的入口。">
+<meta name="robots" content="noindex">
+<!-- canonical 依赖部署配置：正式域名确定前 website/site-config.js 的 siteBaseUrl 为空，
+     这里既不写相对 canonical（404 不该被收录），也不写死第三方域名。定下域名后由部署注入。 -->
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
+</head>
+<body id="top">
+
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="nav">
+  <div class="nav__inner">
+    <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <a class="btn btn--solid nav__home" href="index.html">返回首页</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="band" aria-labelledby="notFoundTitle">
+    <div class="wrap">
+      <header class="sec-head">
+        <h1 class="sec-title" id="notFoundTitle">这一页不在站点里</h1>
+        <p class="sec-take">地址可能写错了，或者这一页在合并成单一官网时被并进了别的页面。下面是确定存在的入口。</p>
+      </header>
+
+      <div class="index-list">
+        <a class="index-row" href="index.html"><h2>首页</h2><p>产品定位、真实界面、能力边界与下载入口。</p></a>
+        <a class="index-row" href="pro.html"><h2>模型与 Token</h2><p>模型阵容、订阅方案与 Token 口径。</p></a>
+        <a class="index-row" href="license.html"><h2>服务档位</h2><p>五档服务、MIT 红线与预登记。</p></a>
+        <a class="index-row" href="market.html"><h2>商品市场</h2><p>已上架商品，以及哪些环节还没接通。</p></a>
+        <a class="index-row" href="docs.html"><h2>技术规格</h2><p>九项能力、四入口、证据与 FAQ。</p></a>
+        <a class="index-row" href="download.html"><h2>下载与校验</h2><p>安装包、离线 WebView2 与 SHA256。</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="index.html">返回首页</a> · <a href="license.html">服务档位</a> · <a href="market.html">商品市场</a> · <a href="download.html">下载</a></p></div></footer>
+
+<script src="assets/brand-bloom.js" defer></script>
+</body>
+</html>

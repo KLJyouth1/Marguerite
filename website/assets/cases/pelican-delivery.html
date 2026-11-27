@@ -1,0 +1,1236 @@
+<!doctype html>
+<html lang="zh-CN" data-zcode-design>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>鹈鹕送鱼 · 车筐里有三条鱼，海鸥也知道</title>
+<style>
+:root{
+  /* 画面：丝网印刷海报的五色油墨 + 纸底 */
+  --paper:#f4ead2;
+  --paper-hover:#eadfc2;
+  --ink:#1c2a36;
+  --ink-hover:#2c3f50;
+  --ink-soft:#3d4d5a;
+  --sky:#a9d9dc;
+  --sun:#f2b544;
+  --cloud:#f9f2e2;
+  --far:#8cc6cb;
+  --sea-far:#6cbac1;
+  --sea:#2d8a96;
+  --wave:#cdeeea;
+  --sand:#eeda9f;
+  --coping:#d6bd83;
+  --paving:#e7d4a6;
+  --paving-line:#cfb67c;
+  --feather:#fdf8ec;
+  --feather-shade:#e4dbc5;
+  --feather-line:#c9bc9c;
+  --beak:#f0a02e;
+  --accent:#c8361b;
+  --accent-ink:#9c2610;
+  --bike:#1f7f8c;
+  --rim:#d5dde0;
+  --wicker:#c98b3f;
+  --wicker-dark:#8a5a26;
+  --fish:#a9c7d6;
+  --fish-dark:#5a8ea6;
+  --gull-grey:#9db1bd;
+  --gull-grey-dark:#8497a3;
+  /* 字体：标题用本机思源宋体 Heavy，其余用 Noto Sans SC */
+  --font-display:"Source Han Serif SC Heavy","Noto Serif SC Black","Noto Serif SC","Songti SC","STSong","SimSun",serif;
+  --font-body:"Noto Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  /* 字号 */
+  --fs-display:clamp(40px,min(6.4vw,9.6vh),92px);
+  --fs-h2:32px;
+  --fs-body:17px;
+  --fs-small:14px;
+  --fs-caption:12px;
+  /* 间距、圆角、动效 */
+  --gx:clamp(16px,3.4vw,48px);
+  --gy:clamp(16px,4.4vh,40px);
+  --sp-1:4px;--sp-2:8px;--sp-3:16px;--sp-4:24px;
+  --radius:8px;
+  --dur-fast:100ms;
+  --dur:150ms;
+  --ease:cubic-bezier(.2,0,0,1);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  background:var(--paper);color:var(--ink);
+  font:400 var(--fs-body)/1.5 var(--font-body);
+  overflow:hidden;-webkit-font-smoothing:antialiased;
+}
+[hidden]{display:none!important}
+.stage{
+  position:relative;height:100vh;height:100dvh;overflow:hidden;isolation:isolate;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer;
+}
+.scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.grain{
+  position:absolute;inset:0;pointer-events:none;opacity:.38;background-size:200px 200px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .11 0 0 0 0 .16 0 0 0 0 .21 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- 画面里的油墨 ---------- */
+.sky{fill:var(--sky)}
+.sun-disc{fill:var(--sun)}
+.sun-ring{fill:none;stroke:var(--sun);stroke-width:3}
+.sun-ring.r2{opacity:.45}
+.cloud{fill:var(--cloud)}
+.far{fill:var(--far)}
+.sea-far{fill:var(--sea-far)}
+.sea{fill:var(--sea)}
+.sand{fill:var(--sand)}
+.coping{fill:var(--coping)}
+.paving{fill:var(--paving)}
+.wave{fill:none;stroke:var(--wave);stroke-linecap:round}
+.rail{fill:var(--ink)}
+.post{stroke:var(--ink);stroke-width:3.5}
+.paving-line{stroke:var(--paving-line);stroke-width:3}
+.paving-edge{fill:var(--paving-line)}
+.chevron{fill:none;stroke:var(--paper);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.ink{fill:var(--ink)}
+.crank{stroke-width:6.5;stroke-linecap:round}
+.lamp-glass{fill:var(--sun);stroke:var(--ink);stroke-width:3.5;stroke-linejoin:round}
+.feather{fill:var(--feather)}
+.feather-shade{fill:var(--feather-shade)}
+.beak{fill:var(--beak)}
+.accent{fill:var(--accent)}
+.paperfill{fill:var(--paper)}
+.stroked{stroke:var(--ink);stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
+.thin{stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.feather-line{fill:none;stroke:var(--feather-line);stroke-width:2.6;stroke-linecap:round}
+.shadow{opacity:.14}
+.tyre{fill:none;stroke:var(--ink);stroke-width:10}
+.rimc{fill:none;stroke:var(--rim);stroke-width:4.5}
+.spoke{stroke:var(--ink);stroke-width:1.7;opacity:.9}
+.fenders-o{fill:none;stroke:var(--ink);stroke-width:11;stroke-linecap:round}
+.fenders{fill:none;stroke:var(--bike);stroke-width:6;stroke-linecap:round}
+.frame-o{fill:none;stroke:var(--ink);stroke-width:12;stroke-linecap:round;stroke-linejoin:round}
+.frame-c{fill:none;stroke:var(--bike);stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+.line{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.grip{stroke:var(--ink);stroke-width:11}
+.strut{stroke:var(--ink);stroke-width:4}
+.chain{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-dasharray:5 3.5}
+.ring-o{fill:none;stroke:var(--ink);stroke-width:4}
+.wicker{fill:var(--wicker)}
+.wicker-dark{fill:var(--wicker-dark)}
+.weave{fill:none;stroke:var(--wicker-dark);stroke-width:2.2;stroke-linecap:round}
+.thigh-o{stroke:var(--ink);stroke-width:29}
+.thigh{stroke:var(--feather);stroke-width:21}
+.shank-o{stroke:var(--ink);stroke-width:13}
+.shank{stroke:var(--beak);stroke-width:7.5}
+.neck-o{fill:none;stroke:var(--ink);stroke-width:46;stroke-linecap:round}
+.neck{fill:none;stroke:var(--feather);stroke-width:37;stroke-linecap:round}
+.brow{fill:none;stroke:var(--ink);stroke-width:4.5;stroke-linecap:round}
+.eye-ring{stroke:var(--ink);stroke-width:3}
+.beak-line{fill:none;stroke:var(--ink);stroke-width:1.8;opacity:.55;stroke-linecap:round}
+.mouth{fill:var(--accent-ink)}
+.far-side{filter:brightness(.8) saturate(.9)}
+.fish-body{fill:var(--fish);stroke:var(--ink);stroke-width:3;stroke-linejoin:round}
+.fish-dark{fill:var(--fish-dark)}
+.fish-eye{fill:var(--ink)}
+.gull-body{fill:var(--feather);stroke:var(--ink);stroke-width:3.4;stroke-linejoin:round}
+.gull-tail{fill:var(--gull-grey);stroke:var(--ink);stroke-width:3;stroke-linejoin:round}
+.gull-wing{fill:var(--gull-grey);stroke:var(--ink);stroke-width:3;stroke-linejoin:round}
+.gull-wing.far-wing{fill:var(--gull-grey-dark);stroke-width:0}
+.gull-covert{fill:var(--feather)}
+.gull-tip{fill:var(--ink)}
+.gull-legs{stroke:var(--beak);stroke-width:3.2;stroke-linecap:round;fill:none}
+.gull-beak{fill:var(--beak);stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round}
+.gull-dot{fill:var(--accent)}
+.gull-eye{fill:var(--ink)}
+.mark{fill:var(--accent);stroke:var(--ink);stroke-width:3.5;stroke-linejoin:round}
+.mark-plain{fill:var(--ink)}
+.bubble-box{fill:var(--paper);stroke:var(--ink);stroke-width:4;stroke-linejoin:round}
+.bubble-text{font:700 27px var(--font-body);fill:var(--ink);letter-spacing:.02em}
+.bell-word{font:700 24px var(--font-body);fill:var(--ink);paint-order:stroke;stroke:var(--paper);stroke-width:6;stroke-linejoin:round}
+.bell-wave{fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round}
+.puff{fill:var(--cloud);stroke:var(--ink);stroke-width:2.4;opacity:.8}
+.skid{stroke:var(--ink);stroke-width:6;stroke-linecap:round;opacity:.32}
+
+/* ---------- 报头 ---------- */
+.masthead{position:absolute;left:var(--gx);top:var(--gy);z-index:2;pointer-events:none;max-width:min(620px,64vw)}
+.eyebrow{margin:0;font:500 var(--fs-caption)/1.4 var(--font-body);letter-spacing:.18em;color:var(--ink-soft)}
+.title{
+  margin:var(--sp-2) 0 var(--sp-1);
+  font:900 var(--fs-display)/1.04 var(--font-display);
+  letter-spacing:-.02em;
+}
+.tagline{margin:0;font-weight:400}
+.stamp{
+  /* 让开标题（4 个 display 字）和副标题（约 262px）里较宽的那一个 */
+  position:absolute;left:calc(var(--gx) + max(var(--fs-display) * 3.92, 262px) + 28px);top:calc(var(--gy) + 6px);z-index:2;
+  width:120px;height:120px;color:var(--accent-ink);transform:rotate(-9deg);pointer-events:none;
+}
+.stamp .ring{fill:none;stroke:currentColor;stroke-width:3.2}
+.stamp .seal{font:900 34px var(--font-display);fill:currentColor}
+.stamp .line{font:500 12.4px var(--font-body);letter-spacing:.22em;fill:currentColor}
+
+/* ---------- 卡片 ---------- */
+.card{
+  position:absolute;z-index:3;right:var(--gx);top:clamp(150px,25vh,232px);
+  width:min(372px,calc(100vw - 32px));
+  background:var(--paper);border:2.5px solid var(--ink);border-radius:var(--radius);
+  padding:var(--sp-4);box-shadow:7px 7px 0 var(--ink);
+  opacity:0;transform:translateY(10px);
+  transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease);
+}
+.card.is-in{opacity:1;transform:none}
+.card-title{margin:0 0 var(--sp-2);font:900 var(--fs-h2)/1.2 var(--font-display);letter-spacing:-.01em}
+.card-text{margin:0 0 var(--sp-3);color:var(--ink-soft)}
+
+/* ---------- 底栏 ---------- */
+.bar{
+  position:absolute;left:0;right:0;bottom:0;z-index:2;
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--sp-4);
+  min-height:92px;padding:var(--sp-3) var(--gx);background:var(--paper);border-top:2px solid var(--ink);
+}
+.tally{display:inline-flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-small);letter-spacing:.02em;white-space:nowrap}
+.tally-icons{display:inline-flex;gap:6px}
+.minifish{width:28px;height:22px;overflow:visible}
+.minifish .fish-body{stroke-width:2.6;transition:opacity var(--dur) var(--ease)}
+.minifish.is-gone .fish-body{fill:none;stroke:var(--ink-soft);opacity:.6}
+.caption{
+  margin:0;text-align:center;font-weight:500;min-height:1.5em;
+  transition:opacity var(--dur) var(--ease);
+}
+.caption.is-out{opacity:0}
+.controls{display:inline-flex;gap:var(--sp-2)}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);
+  height:44px;padding:0 var(--sp-3);border:2px solid var(--ink);border-radius:999px;
+  background:var(--paper);color:var(--ink);
+  font:500 var(--fs-body)/1 var(--font-body);letter-spacing:.02em;white-space:nowrap;cursor:pointer;
+  transition:transform var(--dur-fast) var(--ease),background-color var(--dur-fast) var(--ease);
+}
+.btn:hover{background:var(--paper-hover)}
+.btn:active,.btn.is-pressed{transform:translateY(2px) scale(.97)}
+.btn:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.btn-primary{background:var(--ink);color:var(--paper)}
+.btn-primary:hover{background:var(--ink-hover)}
+.ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+kbd{
+  font:500 var(--fs-caption)/1 var(--font-body);border:1.5px solid currentColor;border-radius:5px;
+  padding:4px 6px 3px;opacity:.78;
+}
+
+@media (max-width:680px){
+  .masthead{max-width:calc(100vw - 128px)}
+  .title{font-size:clamp(40px,12.5vw,56px)}
+  .tagline{font-size:var(--fs-small);max-width:22em}
+  .stamp{width:80px;height:80px;left:auto;right:calc(var(--gx) + 8px);top:var(--gy)}
+  .stamp .line{display:none}
+  .card{left:var(--gx);right:var(--gx);width:auto;top:clamp(196px,27vh,300px)}
+  .bar{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;gap:var(--sp-1) var(--sp-2);padding-top:var(--sp-2);padding-bottom:var(--sp-3)}
+  .caption{grid-column:1/-1;grid-row:1;text-align:left}
+  .tally{grid-column:1;grid-row:2}
+  .controls{grid-column:2;grid-row:2;justify-self:end;gap:6px}
+  .controls .btn{padding:0 12px}
+  .controls .btn:not(.btn-primary){width:44px;padding:0}
+  .controls .btn:not(.btn-primary) .btn-label,.controls kbd{display:none}
+  .minifish{width:24px}
+  .tally{gap:6px}
+  .tally-icons{gap:4px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:.01ms!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<main class="stage" id="stage">
+  <svg class="scene" id="scene" role="img" aria-labelledby="sceneTitle sceneDesc" preserveAspectRatio="xMidYMid slice">
+    <title id="sceneTitle">鹈鹕送鱼</title>
+    <desc id="sceneDesc">海滨公路上，一只戴红围巾的鹈鹕骑着自行车，车筐里装着三条鱼。海鸥一次次俯冲下来，把鱼叼走。</desc>
+    <g id="bg"></g>
+    <g id="perch"></g>
+    <g id="rider"></g>
+    <g id="gulls"></g>
+    <g id="fx"></g>
+    <g id="gullProto" style="display:none" aria-hidden="true">
+      <g class="wing-group">
+        <path class="gull-wing far-wing" d="M 6 -9 C -4 -22 -24 -42 -48 -58 C -50 -46 -42 -26 -26 -8 C -18 0 -6 2 6 -9 Z"/>
+      </g>
+      <path class="gull-tail" d="M -20 -5 L -42 -3 L -38 8 L -18 8 Z"/>
+      <g class="gull-legs"><path d="M -4 11 L -7 25 M 4 11 L 4 25"/><path d="M -14 25 L -1 25 M 0 25 L 11 25"/></g>
+      <path class="gull-body" d="M -26 2 C -22 -10 6 -15 22 -9 C 34 -5 37 5 24 10 C 8 16 -14 16 -26 2 Z"/>
+      <path class="gull-beak" d="M 33 -12 L 58 -6 L 33 -3 Z"/>
+      <circle class="gull-dot" cx="51" cy="-6.4" r="2"/>
+      <circle class="gull-body" cx="26" cy="-10" r="10.5"/>
+      <circle class="gull-eye" cx="29" cy="-12.5" r="1.9"/>
+      <g class="gull-fish" style="display:none" transform="translate(58 -6) rotate(96) scale(.8)">
+        <path class="fish-body" d="M 25 0 C 21 -9 9 -13 -3 -10 L -23 -19 C -18 -8 -18 8 -23 19 L -3 10 C 9 13 21 9 25 0 Z"/>
+        <path class="fish-dark" d="M 19 -5 C 11 -9 3 -10 -3 -9 L -3 -2 C 4 -4 12 -4 19 -5 Z"/>
+      </g>
+      <g class="wing-group">
+        <path class="gull-covert" d="M 5 -9 C -1 -17 -9 -25 -17 -31 C -13 -21 -7 -11 1 -5 Z"/>
+        <path class="gull-tip" d="M -31 -36 C -37 -44 -42 -51 -48 -58 C -49.5 -50 -46 -38 -39 -27 Z"/>
+        <path class="gull-wing" d="M 6 -9 C -4 -22 -24 -42 -48 -58 C -50 -46 -42 -26 -26 -8 C -18 0 -6 2 6 -9 Z"/>
+      </g>
+    </g>
+  </svg>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="masthead">
+    <p class="eyebrow">海滨公路 · 午后 · 晴</p>
+    <h1 class="title">鹈鹕送鱼</h1>
+    <p class="tagline">车筐里有三条鱼，海鸥也知道。</p>
+  </header>
+
+  <svg class="stamp" viewBox="0 0 120 120" aria-hidden="true">
+    <circle class="ring" cx="60" cy="60" r="57"/>
+    <text class="line" x="60" y="24" text-anchor="middle">海风速递</text>
+    <text class="seal" x="60" y="76" text-anchor="middle">鲜</text>
+    <text class="line" x="60" y="106" text-anchor="middle">当日达</text>
+  </svg>
+
+  <section class="card" id="startCard" hidden aria-labelledby="startTitle">
+    <h2 class="card-title" id="startTitle">要开演了</h2>
+    <p class="card-text">你的系统设了“减少动态效果”，画面先停在第一帧。点一下才开始播。</p>
+    <button class="btn btn-primary" id="playBtn" type="button">
+      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4l9 6-9 6z"/></svg>
+      播放动画
+    </button>
+  </section>
+
+  <section class="card" id="endCard" hidden aria-labelledby="endTitle">
+    <h2 class="card-title" id="endTitle">筐空了。</h2>
+    <p class="card-text" id="endText">三尾鲜鱼，一尾不剩，全在海鸥嘴里。</p>
+    <button class="btn btn-primary" id="replayBtn" type="button">
+      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 10a6.5 6.5 0 1 1-2.3-4.98"/><path d="M16.5 3.6v4.2h-4.2"/></svg>
+      再来一筐
+    </button>
+  </section>
+
+  <footer class="bar" id="bar">
+    <div class="tally" id="tally">
+      <span class="tally-icons" id="tallyIcons" aria-hidden="true">
+        <svg class="minifish" viewBox="-26 -22 54 44"><path class="fish-body" d="M 25 0 C 21 -9 9 -13 -3 -10 L -23 -19 C -18 -8 -18 8 -23 19 L -3 10 C 9 13 21 9 25 0 Z"/></svg>
+        <svg class="minifish" viewBox="-26 -22 54 44"><path class="fish-body" d="M 25 0 C 21 -9 9 -13 -3 -10 L -23 -19 C -18 -8 -18 8 -23 19 L -3 10 C 9 13 21 9 25 0 Z"/></svg>
+        <svg class="minifish" viewBox="-26 -22 54 44"><path class="fish-body" d="M 25 0 C 21 -9 9 -13 -3 -10 L -23 -19 C -18 -8 -18 8 -23 19 L -3 10 C 9 13 21 9 25 0 Z"/></svg>
+      </span>
+      <span id="tallyText">筐里 3 尾</span>
+    </div>
+    <p class="caption" id="caption" role="status" aria-live="polite">今天这一单：三尾鲜鱼，送到灯塔下的小馆。</p>
+    <div class="controls">
+      <button class="btn" id="pauseBtn" type="button">
+        <svg class="ico ico-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5v11M13 4.5v11"/></svg>
+        <svg class="ico ico-play" viewBox="0 0 20 20" aria-hidden="true" hidden><path d="M6.5 4l9 6-9 6z"/></svg>
+        <span class="btn-label" id="pauseLabel">暂停</span>
+      </button>
+      <button class="btn btn-primary" id="bellBtn" type="button">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a4.6 4.6 0 0 0-4.6 4.6c0 3-1 4.7-2 5.9h13.2c-1-1.2-2-2.9-2-5.9A4.6 4.6 0 0 0 10 3z"/><path d="M8.3 16.2a1.8 1.8 0 0 0 3.4 0"/></svg>
+        摇车铃
+        <kbd>空格</kbd>
+      </button>
+      <button class="btn" id="restartBtn" type="button">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 10a6.5 6.5 0 1 1-2.3-4.98"/><path d="M16.5 3.6v4.2h-4.2"/></svg>
+        <span class="btn-label">重来</span>
+      </button>
+    </div>
+  </footer>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const TAU = Math.PI * 2, DEG = Math.PI / 180;
+  // 场景单位：车轮半径 84 单位 ≈ 0.34 米，所以 1 单位 ≈ 4 毫米
+  const WHEEL_R = 84, GEAR = 1.4, CRANK = 36;
+  const CRUISE = 470;                                   // 巡航速度，单位/秒
+  const BB = [-4, -78], HIP = [-26, -266], THIGH = 109, SHANK = 109;
+  const BASKET = { x: 170, y: -267 }, SLOTS = [-28, 0, 28];
+  const FISH_D = 'M 25 0 C 21 -9 9 -13 -3 -10 L -23 -19 C -18 -8 -18 8 -23 19 L -3 10 C 9 13 21 9 25 0 Z';
+  const FISH_BACK = 'M 19 -5 C 11 -9 3 -10 -3 -9 L -3 -2 C 4 -4 12 -4 19 -5 Z';
+
+  // ---------- 小工具 ----------
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mod = (a, n) => ((a % n) + n) % n;
+  const f1 = n => Math.round(n * 10) / 10;
+  const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const outCubic = t => { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); };
+  const approach = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
+  function seeded(seed) {
+    let s = (seed * 2654435761) >>> 0 || 1;
+    return () => {
+      s = (s + 0x6D2B79F5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function make(name, attrs, parent) {
+    const n = document.createElementNS(NS, name);
+    if (attrs) for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  const bez = (p, t) => {
+    const m = 1 - t, a = m * m * m, b = 3 * m * m * t, c = 3 * m * t * t, d = t * t * t;
+    return [a * p[0][0] + b * p[1][0] + c * p[2][0] + d * p[3][0], a * p[0][1] + b * p[1][1] + c * p[2][1] + d * p[3][1]];
+  };
+  const bezV = (p, t) => {
+    const m = 1 - t, a = 3 * m * m, b = 6 * m * t, c = 3 * t * t;
+    return [a * (p[1][0] - p[0][0]) + b * (p[2][0] - p[1][0]) + c * (p[3][0] - p[2][0]),
+            a * (p[1][1] - p[0][1]) + b * (p[2][1] - p[1][1]) + c * (p[3][1] - p[2][1])];
+  };
+
+  // ---------- DOM ----------
+  const stage = $('#stage'), scene = $('#scene'), bg = $('#bg');
+  const bar = $('#bar'), caption = $('#caption'), tallyText = $('#tallyText'), tallyIcons = $$('#tallyIcons .minifish');
+  const pauseBtn = $('#pauseBtn'), pauseLabel = $('#pauseLabel'), bellBtn = $('#bellBtn'), restartBtn = $('#restartBtn');
+  const startCard = $('#startCard'), endCard = $('#endCard'), playBtn = $('#playBtn'), replayBtn = $('#replayBtn');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // ---------- 全局状态 ----------
+  const S = {
+    t: 0, dist: 0, speed: 0, crank: 0.7, kick: 0, kickV: 0, bell: -1,
+    fish: [true, true, true], wave: 0, phase: 'idle',
+    saved: 0, scared: 0, lurch: 0, brake: false, skidFrom: 0, brakeV: 0
+  };
+
+  // ---------- 视口：横屏定高、竖屏定宽，地平线以上的天空随屏幕长高 ----------
+  const env = { vw: 1600, vh: 900, gy: 738, ax: 480, s: 1, horizon: 398, portrait: false };
+  const Y = {};
+
+  function fit() {
+    const W = stage.clientWidth || window.innerWidth, H = stage.clientHeight || window.innerHeight;
+    const a = W / Math.max(1, H);
+    env.portrait = a < 1;
+    env.vw = env.portrait ? 800 : 900 * a;
+    env.vh = env.portrait ? 900 / a : 900;
+    env.s = H / env.vh;
+    env.gy = env.vh - (bar.offsetHeight + 66) / env.s;
+    env.ax = env.vw * (env.portrait ? 0.34 : 0.3);
+    scene.setAttribute('viewBox', `0 0 ${f1(env.vw)} ${f1(env.vh)}`);
+    layout();
+  }
+
+  function layout() {
+    const { vw, vh, gy } = env;
+    Y.horizon = gy - 340; Y.seaMid = gy - 268; Y.sea = gy - 192; Y.beach = gy - 160; Y.coping = gy - 142;
+    const full = (r, y, h) => {
+      r.setAttribute('x', 0); r.setAttribute('y', f1(y));
+      r.setAttribute('width', f1(vw + 1)); r.setAttribute('height', f1(h));
+    };
+    full(R.sky, -2, Y.horizon + 3);
+    full(R.seaFar, Y.horizon, Y.seaMid - Y.horizon + 1);
+    full(R.sea, Y.seaMid, Y.sea - Y.seaMid + 1);
+    full(R.sand, Y.sea, Y.beach - Y.sea + 1);
+    full(R.coping, Y.beach, Y.coping - Y.beach + 1);
+    full(R.copingEdge, Y.beach - 1.5, 2.5);
+    full(R.paving, Y.coping, vh - Y.coping + 2);
+    full(R.pavingEdge, Y.coping, 2);
+    full(R.railTop, Y.beach - 82, 6);
+    full(R.railMid, Y.beach - 44, 3.5);
+    R.sun.setAttribute('transform', `translate(${f1(vw - (env.portrait ? 170 : 236))} ${f1(env.portrait ? 500 : 196)})`);
+    for (const L of layers) L.y = (L.yKey === 'gy' ? gy : Y[L.yKey]) + L.dy;
+    rider.setAttribute('transform', `translate(${f1(env.ax)} ${f1(gy)})`);
+    rebuild();
+  }
+
+  // ---------- 背景：按世界坐标分块，滚动时只换块号，远近层各有各的速度 ----------
+  const layers = [];
+  function tiled(tileW, factor, drift, draw, yKey, dy) {
+    const g = make('g', {}, bg);
+    const L = { g, tileW, factor, drift, draw, slots: [], k0: null, y: 0, yKey, dy };
+    layers.push(L);
+    return L;
+  }
+  function rebuild() {
+    for (const L of layers) {
+      const n = Math.ceil((env.vw + L.tileW) / L.tileW) + 1;
+      while (L.slots.length < n) L.slots.push(make('g', { transform: `translate(${L.slots.length * L.tileW} 0)` }, L.g));
+      while (L.slots.length > n) L.slots.pop().remove();
+      L.k0 = null;
+    }
+  }
+  function place(L, pos) {
+    const off = mod(pos, L.tileW), k0 = Math.floor(pos / L.tileW);
+    if (k0 !== L.k0) {
+      L.k0 = k0;
+      L.slots.forEach((s, i) => { s.innerHTML = ''; L.draw(s, k0 + i); });
+    }
+    L.g.setAttribute('transform', `translate(${f1(-off)} ${f1(L.y)})`);
+  }
+
+  const R = {};
+  function buildStatic() {
+    R.sky = make('rect', { class: 'sky' }, bg);
+    R.sun = make('g', {}, bg);
+    make('circle', { class: 'sun-ring r2', r: 134 }, R.sun);
+    make('circle', { class: 'sun-ring', r: 114 }, R.sun);
+    make('circle', { class: 'sun-disc', r: 94 }, R.sun);
+
+    tiled(1900, 0.015, 9, (g, k) => {                 // 云
+      const r = seeded(k * 13 + 1);
+      for (let i = 0; i < 4; i++) cloud(g, 80 + r() * 1560, Y.horizon * (0.88 - r() * 0.72) - Y.horizon, 0.7 + r() * 0.8);
+    }, 'horizon', 0);
+
+    tiled(3200, 0.03, 0, g => {                       // 远处的海岬和灯塔（这一单的目的地）
+      make('path', { class: 'far', d: 'M 520 0 C 720 -16 880 -50 1090 -46 C 1280 -42 1440 -18 1720 0 Z' }, g);
+      const lh = make('g', { transform: 'translate(1096 -46)' }, g);
+      make('path', { class: 'paperfill thin', d: 'M -9 0 L -6.5 -52 L 6.5 -52 L 9 0 Z' }, lh);
+      make('path', { class: 'ink', d: 'M -7.7 -12 L 7.7 -12 L 7.2 -23 L -7.2 -23 Z M -6.9 -34 L 6.9 -34 L 6.6 -43 L -6.6 -43 Z' }, lh);
+      make('rect', { class: 'accent', x: -8, y: -64, width: 16, height: 12, rx: 1.5 }, lh);
+      make('path', { class: 'ink', d: 'M -10.5 -64 L 0 -74 L 10.5 -64 Z' }, lh);
+      make('path', { class: 'far', d: 'M 2240 0 C 2320 -26 2420 -30 2540 0 Z' }, g);
+    }, 'horizon', 0);
+
+    R.seaFar = make('rect', { class: 'sea-far' }, bg);
+    tiled(1400, 0.12, 4, (g, k) => waves(g, seeded(k * 17 + 3), 1400, [18, 38, 60, 84], 20, 10, 30, 2.4, 0.7), 'horizon', 0);
+    tiled(1900, 0.17, 3, (g, k) => {                  // 帆船
+      const r = seeded(k * 29 + 5), s = 0.8 + r() * 0.5;
+      boat(make('g', { transform: `translate(${f1(240 + r() * 1400)} 46) scale(${f1(s)})` }, g));
+    }, 'horizon', 0);
+    R.sea = make('rect', { class: 'sea' }, bg);
+    tiled(1100, 0.3, 9, (g, k) => waves(g, seeded(k * 23 + 9), 1100, [16, 38, 62], 13, 24, 64, 3.6, 0.9), 'seaMid', 0);
+    R.sand = make('rect', { class: 'sand' }, bg);
+    tiled(1500, 0.5, 0, (g, k) => {                   // 沙滩：遮阳伞和搁浅的小船
+      const r = seeded(k * 37 + 11);
+      for (let i = 0; i < 3; i++) parasol(g, 90 + r() * 1320, i % 2 ? 'bike' : 'accent');
+      if (k % 3 !== 1) make('path', { class: 'ink', d: `M ${f1(400 + r() * 700)} -4 q 26 12 60 0 l -8 7 h -44 Z` }, g);
+    }, 'beach', 0);
+    R.coping = make('rect', { class: 'coping' }, bg);
+    R.copingEdge = make('rect', { class: 'ink' }, bg);
+    R.railTop = make('rect', { class: 'rail' }, bg);
+    R.railMid = make('rect', { class: 'rail' }, bg);
+    tiled(59, 1, 0, (g, k) => make('path', { class: 'post', d: 'M 29.5 0 V -80' }, g), 'beach', 0);
+    R.paving = make('rect', { class: 'paving' }, bg);
+    R.pavingEdge = make('rect', { class: 'paving-edge' }, bg);
+    tiled(150, 1, 0, g => make('path', { class: 'paving-line', d: `M 75 0 V ${f1(env.vh - Y.coping + 2)}` }, g), 'coping', 0);
+    tiled(740, 1, 0, g => make('path', { class: 'chevron', d: 'M -12 -11 L 2 0 L -12 11 M 6 -11 L 20 0 L 6 11' }, g), 'gy', 48);
+    tiled(620, 1, 0, (g, k) => {                      // 路灯，隔一盏放一张长椅
+      if (k % 2 === 0) bench(g, 360);
+      lamp(g, 70);
+    }, 'gy', -150);
+  }
+
+  function cloud(g, x, y, s) {
+    make('path', { class: 'cloud', transform: `translate(${f1(x)} ${f1(y)}) scale(${f1(s)})`,
+      d: 'M 16 0 A 17 17 0 0 1 8 -33 A 28 28 0 0 1 58 -55 A 37 37 0 0 1 124 -48 A 29 29 0 0 1 150 0 Z' }, g);
+  }
+  function waves(g, r, w, rows, perRow, minLen, maxLen, width, op) {
+    let d = '';
+    for (const y of rows) for (let i = 0; i < perRow; i++) d += `M${f1(r() * w)} ${y}h${f1(minLen + r() * (maxLen - minLen))}`;
+    make('path', { class: 'wave', d, 'stroke-width': width, opacity: op }, g);
+  }
+  function boat(g) {
+    make('path', { class: 'paperfill', d: 'M 0 -2 L 0 -40 L 19 -4 Z M -3 -4 L -3 -32 L -17 -4 Z' }, g);
+    make('path', { class: 'ink line', d: 'M 0 -2 V -40', 'stroke-width': 2.4 }, g);
+    make('path', { class: 'ink', d: 'M -20 0 L 20 0 L 13 8 L -14 8 Z' }, g);
+  }
+  function parasol(g, x, cls) {
+    const p = make('g', { transform: `translate(${f1(x)} -3)` }, g);
+    make('path', { class: 'ink line', d: 'M 0 0 V -21', 'stroke-width': 2.6 }, p);
+    make('path', { class: cls + ' thin', d: 'M -17 -19 A 17 17 0 0 1 17 -19 Z' }, p);
+  }
+  function lamp(g, x) {
+    const p = make('g', { transform: `translate(${x} 0)` }, g);
+    make('path', { class: 'ink', d: 'M -8 0 L -4 -16 L -3.5 -250 L 3.5 -250 L 4 -16 L 8 0 Z' }, p);
+    make('path', { class: 'lamp-glass', d: 'M -13 -250 L 13 -250 L 9.5 -280 L -9.5 -280 Z' }, p);
+    make('path', { class: 'ink', d: 'M -16 -280 L 16 -280 L 0 -294 Z' }, p);
+    make('circle', { class: 'ink', cx: 0, cy: -297, r: 3 }, p);
+  }
+  function bench(g, x) {
+    make('path', { class: 'ink', transform: `translate(${x} 0)`,
+      d: 'M -34 -30 H 34 V -36 H -34 Z M -34 -46 H 34 V -52 H -34 Z M -30 -36 H -26 V -47 H -30 Z M 26 -36 H 30 V -47 H 26 Z M -28 -30 H -23 V 0 H -28 Z M 24 -30 H 29 V 0 H 24 Z' }, g);
+  }
+
+  // ---------- 鹈鹕和自行车（车身坐标：原点在两轮落地点中点，向上为负） ----------
+  const rider = $('#rider');
+  const RD = {};
+  const FOOT = 'M -8 -12 C -4 -18 4 -18 9 -13 L 31 -5 C 27 -2 22 -1 18 -2 L 28 2 C 24 5 17 4 10 1 L 16 6 C 10 8 1 5 -10 0 Z';
+  const WING = 'M 24 -370 C 56 -362 76 -334 66 -304 C 63 -292 60 -280 56 -268 L 62 -262 L 60 -246 L 50 -256 L 46 -240 L 38 -256 L 34 -244 L 26 -260 L 20 -252 L 16 -268 C 2 -278 -22 -288 -46 -300 C -66 -316 -58 -350 -30 -362 C -12 -369 8 -371 24 -370 Z';
+  const FRAME = 'M -124 -84 L -4 -78 M -124 -84 L -46 -226 M -4 -78 L -46 -226 L 98 -232 M -4 -78 L 110 -196 L 98 -232 M 110 -196 L 128 -84';
+  const FENDERS = 'M -202.8 -38.5 A 91 91 0 0 1 -108.2 -173.6 M 75.9 -158.6 A 91 91 0 0 1 206.8 -38.5';
+
+  const basketFish = i => `<g class="bfish" transform="translate(${BASKET.x + SLOTS[i]} ${BASKET.y - 36}) rotate(112) scale(.95)"><path class="fish-body" d="${FISH_D}"/><path class="fish-dark" d="${FISH_BACK}"/><circle class="fish-eye" cx="17" cy="-2" r="2.2"/></g>`;
+  const wheel = x => `<g class="wheel" transform="translate(${x} -84)"><circle class="tyre" r="79"/><circle class="rimc" r="70"/><g class="spokes"><rect class="accent" x="-4" y="-52" width="8" height="14" rx="2"/></g><circle class="ink" r="9"/><circle class="rimc" r="3"/></g>`;
+  const leg = cls => `<g class="leg ${cls}">
+      <line class="ink crank" x1="${BB[0]}" y1="${BB[1]}" x2="32" y2="-78"/>
+      <rect class="ink pedal" x="-14" y="-3" width="28" height="6" rx="3"/>
+      <path class="line thigh-o"/><path class="line thigh"/>
+      <path class="line shank-o"/><path class="line shank"/>
+      <path class="beak stroked foot" d="${FOOT}"/>
+    </g>`;
+
+  const RIDER = `
+    <ellipse class="ink shadow" cx="2" cy="5" rx="158" ry="10"/>
+    ${leg('far-side')}
+    ${wheel(-124)}${wheel(128)}
+    <path class="fenders-o" d="${FENDERS}"/>
+    <path class="fenders" d="${FENDERS}"/>
+    <g class="frame">
+      <path class="frame-o" d="${FRAME}"/>
+      <path class="frame-c" d="${FRAME}"/>
+      <path class="ink line" d="M -46 -226 L -57 -248"/>
+      <path class="ink" d="M -84 -246 C -88 -254 -72 -258 -56 -256 C -40 -254 -26 -250 -18 -244 C -28 -240 -58 -238 -76 -241 Z"/>
+      <path class="chain" d="M -4 -99 L -124 -92 M -4 -57 L -124 -76"/>
+      <circle class="ring-o" cx="-4" cy="-78" r="20"/>
+      <path class="ink line" d="M 98 -232 L 92 -256"/>
+      <path class="ink line" d="M 92 -256 C 90 -265 78 -268 66 -263 L 44 -257"/>
+      <path class="ink grip line" d="M 60 -261 L 44 -257"/>
+      <path class="strut line" d="M 206 -240 L 130 -90 M 138 -240 L 108 -196"/>
+    </g>
+    <g class="basket">
+      <path class="wicker-dark" d="M 126 -294 L 214 -294 L 206 -242 L 134 -242 Z"/>
+      ${basketFish(0)}${basketFish(1)}${basketFish(2)}
+      <path class="wicker stroked" d="M 122 -298 L 218 -298 L 208 -236 L 132 -236 Z"/>
+      <path class="weave" d="M 124.6 -282 L 215.4 -282 M 127.2 -266 L 212.8 -266 M 129.7 -250 L 210.3 -250 M 148 -293 L 152 -241 M 170 -293 L 170 -241 M 192 -293 L 188 -241"/>
+      <path class="wicker-dark stroked" d="M 118 -302 L 222 -302 L 221 -291 L 119 -291 Z"/>
+    </g>
+    <g class="bird">
+      <path class="feather-shade stroked" d="M -84 -330 C -104 -336 -130 -348 -150 -364 C -148 -342 -140 -322 -126 -306 C -114 -296 -100 -294 -90 -298 Z"/>
+      <path class="feather stroked" d="M -98 -300 C -112 -338 -76 -380 -16 -382 C 44 -384 90 -350 92 -306 C 93 -274 64 -250 8 -248 C -44 -246 -84 -262 -98 -300 Z"/>
+      <path class="feather-shade" d="M -92 -296 C -82 -268 -44 -251 6 -250 C 56 -249 86 -270 90 -302 C 72 -284 30 -275 -16 -277 C -52 -279 -78 -285 -92 -296 Z"/>
+      <g class="scarf-tails">
+        <path class="accent stroked tail-b"/>
+        <path class="accent stroked tail-a"/>
+      </g>
+      <path class="neck-o"/><path class="neck"/>
+      <path class="accent stroked" d="M 20 -396 L 62 -382 L 66 -367 L 24 -381 Z"/>
+      <circle class="accent stroked" cx="22" cy="-389" r="9.5"/>
+      <g class="head">
+        <path class="feather stroked" d="M -15 -22 C -21 -30 -30 -35 -40 -34 C -45 -33.5 -45 -30 -41 -29 C -35 -27 -30 -24 -27 -20 C -32 -21 -38 -20 -42 -17 C -45 -15 -43 -12 -39 -12 C -34 -12 -30 -10 -27 -7 C -21 -10 -17 -15 -15 -22 Z"/>
+        <g class="pouch"><path class="mouth"/><path class="accent stroked" d="M 18 12 C 64 14 110 20 152 31 C 128 46 92 62 62 60 C 34 58 20 40 18 12 Z"/></g>
+        <path class="beak stroked" d="M 22 -18 C 70 -14 120 2 156 22 C 161 26 159 33 152 31 C 110 20 64 14 24 12 Z"/>
+        <path class="beak-line" d="M 34 -8 C 74 -4 116 8 146 22"/>
+        <circle class="feather stroked" r="29"/>
+        <circle class="beak" cx="6" cy="-7" r="12.5"/>
+        <g class="eye"><circle class="paperfill eye-ring" r="8"/><circle class="ink pupil" cx="1.5" cy="0" r="4.3"/></g>
+        <path class="brow" d="M -6 -21 L 14 -13"/>
+      </g>
+      <path class="feather-line" d="M 44 -346 C 34 -324 10 -306 -18 -294 M 52 -330 C 40 -312 22 -300 0 -292"/>
+      <path class="feather stroked wing" d="${WING}"/>
+    </g>
+    ${leg('near')}
+    <g class="bell-wrap">
+      <g class="bell-wave" style="display:none">
+        <path class="bell-wave arc1"/><path class="bell-wave arc2"/>
+        <text class="bell-word" x="150" y="-350" text-anchor="middle">叮铃</text>
+      </g>
+      <g class="bell"><path class="beak stroked" d="M -10 0 A 10 10 0 0 1 10 0 Z"/><rect class="ink" x="-12" y="-1" width="24" height="4" rx="2"/></g>
+    </g>`;
+
+  function buildRider() {
+    rider.innerHTML = RIDER;
+    let spokes = '';
+    for (let i = 0; i < 12; i++) {
+      const a = i * TAU / 12, c = Math.cos(a), s = Math.sin(a);
+      spokes += `M${f1(c * 11)} ${f1(s * 11)}L${f1(c * 67)} ${f1(s * 67)}`;
+    }
+    RD.spokes = $$('.spokes', rider);
+    for (const s of RD.spokes) make('path', { class: 'spoke', d: spokes }, s);
+    RD.legs = $$('.leg', rider).map(g => ({
+      crank: $('.crank', g), pedal: $('.pedal', g), foot: $('.foot', g),
+      thigh: [$('.thigh-o', g), $('.thigh', g)], shank: [$('.shank-o', g), $('.shank', g)]
+    }));
+    RD.chain = $('.chain', rider);
+    RD.basket = $('.basket', rider);
+    RD.fish = $$('.bfish', rider);
+    RD.bird = $('.bird', rider);
+    RD.neck = $('.neck', rider); RD.neckO = $('.neck-o', rider);
+    RD.head = $('.head', rider); RD.pouch = $('.pouch', rider); RD.mouth = $('.mouth', rider);
+    RD.eye = $('.eye', rider); RD.pupil = $('.pupil', rider); RD.brow = $('.brow', rider);
+    RD.tails = [$('.tail-a', rider), $('.tail-b', rider)];
+    RD.wing = $('.wing', rider);
+    RD.bell = $('.bell', rider); RD.bellWave = $('.bell-wave', rider);
+    RD.arcs = $$('.bell-wave path', rider); RD.bellWord = $('.bell-word', rider);
+  }
+
+  // 两段骨骼的反向运动学：已知髋和脚踝，求膝盖（朝前弯）
+  function ik(hx, hy, ax, ay, l1, l2) {
+    let dx = ax - hx, dy = ay - hy, d = Math.hypot(dx, dy);
+    const m = (l1 + l2) * 0.995;
+    if (d > m) { dx *= m / d; dy *= m / d; d = m; }
+    const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    const ux = dx / d, uy = dy / d;
+    return [hx + a * ux + h * uy, hy + a * uy - h * ux];
+  }
+
+  function drawLeg(L, ang) {
+    const px = BB[0] + CRANK * Math.cos(ang), py = BB[1] + CRANK * Math.sin(ang);
+    const move = `translate(${f1(px)} ${f1(py)})`;
+    L.crank.setAttribute('x2', f1(px)); L.crank.setAttribute('y2', f1(py));
+    L.pedal.setAttribute('transform', move); L.foot.setAttribute('transform', move);
+    const k = ik(HIP[0], HIP[1], px - 3, py - 12, THIGH, SHANK);
+    const th = `M ${HIP[0]} ${HIP[1]} L ${f1(k[0])} ${f1(k[1])}`;
+    const sh = `M ${f1(k[0])} ${f1(k[1])} L ${f1(px - 3)} ${f1(py - 12)}`;
+    L.thigh.forEach(p => p.setAttribute('d', th));
+    L.shank.forEach(p => p.setAttribute('d', sh));
+  }
+
+  // ---------- 表情与姿态 ----------
+  const POSES = {
+    ride:  { h: [80, -462], r: 0,   c1: [34, -398], c2: [58, -428], open: 0,    wide: 0, lid: 0,    brow: 0 },
+    down:  { h: [108, -398], r: 48, c1: [60, -372], c2: [84, -378], open: 0.08, wide: 0, lid: 0,    brow: 0 },
+    up:    { h: [66, -480], r: -22, c1: [26, -398], c2: [44, -440], open: 0.3,  wide: 1, lid: 0,    brow: 0 },
+    shock: { h: [70, -474], r: -8,  c1: [30, -402], c2: [52, -438], open: 1,    wide: 1, lid: 0,    brow: 0 },
+    angry: { h: [92, -452], r: 12,  c1: [36, -396], c2: [66, -420], open: 0.6,  wide: 0, lid: 0.25, brow: 1 },
+    sag:   { h: [92, -424], r: 26,  c1: [40, -384], c2: [68, -400], open: 0.1,  wide: 0, lid: 0.6,  brow: 0 }
+  };
+  const P = Object.assign(JSON.parse(JSON.stringify(POSES.ride)), { target: POSES.ride, blinkIn: 2.5, blink: 0, wing: 0, wingOn: 0 });
+
+  function updatePelican(dt) {
+    const t = P.target, k = 1 - Math.exp(-dt * 13);
+    for (const key of ['h', 'c1', 'c2']) {
+      P[key][0] += (t[key][0] - P[key][0]) * k;
+      P[key][1] += (t[key][1] - P[key][1]) * k;
+    }
+    for (const key of ['r', 'open', 'wide', 'brow']) P[key] += (t[key] - P[key]) * k;
+    P.blinkIn -= dt;
+    if (P.blinkIn <= 0) { P.blinkIn = 2.6 + Math.random() * 3.2; P.blink = 0.14; }
+    if (P.blink > 0) P.blink -= dt;
+    P.lid = approach(P.lid, Math.max(t.lid, P.blink > 0 ? 1 : 0), 38, dt);
+    P.wing = approach(P.wing, P.wingOn, 11, dt);
+    S.lurch = approach(S.lurch, S.brake && S.speed > 20 ? 1 : 0, 7, dt);
+  }
+
+  // 围巾尾巴：沿方向 u 的带子，叠一道向后跑的正弦波；车速越低越往下垂
+  function ribbon(kx, ky, len, aFly, aHang, phase, w0, w1, flow, t) {
+    const a = lerp(aHang, aFly, flow) * DEG, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
+    const amp = 2.5 + 13 * flow, N = 9, top = [], bot = [];
+    const at = s => {
+      const off = amp * Math.pow(s, 0.85) * Math.sin(s * len * 0.048 - t * 10 + phase);
+      return [kx + ux * len * s + nx * off, ky + uy * len * s + ny * off, lerp(w0, w1, s) / 2];
+    };
+    for (let i = 0; i < N; i++) {
+      const p = at(i / (N - 1));
+      top.push(`${f1(p[0] + nx * p[2])} ${f1(p[1] + ny * p[2])}`);
+      bot.push(`${f1(p[0] - nx * p[2])} ${f1(p[1] - ny * p[2])}`);
+    }
+    const n = at(0.86);
+    return `M${top.join('L')}L${f1(n[0])} ${f1(n[1])}L${bot.reverse().join('L')}Z`;
+  }
+
+  function renderBird() {
+    const flow = clamp(S.speed / CRUISE * 1.25, 0, 1);
+    const bob = -2.4 * (1 - Math.cos(S.crank * 2)) / 2 * flow;
+    RD.bird.setAttribute('transform', `translate(0 ${f1(bob)}) rotate(${f1(S.lurch * 7)} -56 -250)`);
+
+    const hr = P.r + 1.6 * Math.sin(S.crank * 2) * flow, a = hr * DEG, c = Math.cos(a), s = Math.sin(a);
+    const n3x = P.h[0] - 4 * c - 8 * s, n3y = P.h[1] - 4 * s + 8 * c;
+    const nd = `M 46 -352 C ${f1(P.c1[0])} ${f1(P.c1[1])} ${f1(P.c2[0])} ${f1(P.c2[1])} ${f1(n3x)} ${f1(n3y)}`;
+    RD.neck.setAttribute('d', nd); RD.neckO.setAttribute('d', nd);
+    RD.head.setAttribute('transform', `translate(${f1(P.h[0])} ${f1(P.h[1])}) rotate(${f1(hr)})`);
+
+    // 喉囊绕颌关节下垂，张开的口腔画在上喙下缘和下颌之间
+    const phi = P.open * 24 * DEG, pc = Math.cos(phi), ps = Math.sin(phi);
+    RD.pouch.setAttribute('transform', `rotate(${f1(phi / DEG)} 18 12)`);
+    const rot = (x, y) => `${f1(18 + (x - 18) * pc - (y - 12) * ps)} ${f1(12 + (x - 18) * ps + (y - 12) * pc)}`;
+    RD.mouth.setAttribute('d', `M 24 12 C 64 14 110 20 152 31 C ${rot(110, 20)} ${rot(64, 14)} 18 12 Z`);
+    RD.mouth.style.opacity = P.open > 0.04 ? f1(Math.min(1, P.open * 3)) : 0;
+
+    RD.eye.setAttribute('transform', `translate(7 -7) scale(1 ${f1(Math.max(0.08, 1 - P.lid))})`);
+    RD.pupil.setAttribute('r', f1(4.3 * (1 - 0.45 * P.wide)));
+    RD.brow.style.opacity = f1(P.brow);
+
+    let wa = -170 * P.wing;                             // 举到头顶旁边挥，别挡住自己的嘴
+    if (P.wing > 0.05) wa += 10 * Math.sin(S.t * 24) * P.wing;
+    RD.wing.setAttribute('transform', `rotate(${f1(wa)} 24 -368)`);
+
+    RD.tails[0].setAttribute('d', ribbon(22, -389, 128, 196, 100, 0, 18, 6, flow, S.t));
+    RD.tails[1].setAttribute('d', ribbon(22, -389, 104, 172, 82, 1.7, 16, 5, flow, S.t));
+  }
+
+  function renderBell() {
+    const age = S.bell < 0 ? 99 : S.t - S.bell;
+    if (age < 0.55) {
+      const b = 1 - age / 0.55;
+      RD.bell.setAttribute('transform', `translate(84 -268) rotate(${f1(26 * Math.sin(age * 44) * b)} 0 3)`);
+    } else RD.bell.setAttribute('transform', 'translate(84 -268)');
+    if (age >= 0.7) { RD.bellWave.style.display = 'none'; return; }
+    const p = age / 0.7;
+    RD.bellWave.style.display = '';
+    RD.arcs.forEach((arc, i) => {
+      const r = (i ? 26 : 15) + 20 * p;
+      arc.setAttribute('d', `M ${f1(84 + r * Math.cos(-1.25))} ${f1(-274 + r * Math.sin(-1.25))} A ${f1(r)} ${f1(r)} 0 0 1 ${f1(84 + r * Math.cos(-0.3))} ${f1(-274 + r * Math.sin(-0.3))}`);
+      arc.style.opacity = f1(1 - p);
+    });
+    RD.bellWord.setAttribute('y', f1(-350 - 16 * p));
+    RD.bellWord.style.opacity = f1(1 - p * p);
+  }
+
+  function renderRider() {
+    const wd = f1((S.dist / WHEEL_R) / DEG % 360);
+    for (const s of RD.spokes) s.setAttribute('transform', `rotate(${wd})`);
+    drawLeg(RD.legs[0], S.crank + Math.PI);
+    drawLeg(RD.legs[1], S.crank);
+    RD.chain.setAttribute('stroke-dashoffset', f1(-S.crank * 20));
+    RD.basket.setAttribute('transform', `translate(0 ${f1(S.kick * 5)})`);
+    RD.fish.forEach((f, i) => { f.style.display = S.fish[i] ? '' : 'none'; });
+    renderBird();
+    renderBell();
+  }
+
+  // ---------- 海鸥 ----------
+  const gullLayer = $('#gulls'), perchLayer = $('#perch'), fxLayer = $('#fx'), proto = $('#gullProto');
+  const gulls = [], perchers = [], freeFish = [], puffs = [], notes = [];
+  let skid = null;
+  // 每种飞行状态下的 [扑翼频率 Hz, 扑翼幅度 °]
+  const FLAP = { approach: [2.4, 24], hover: [3.6, 40], dip: [3.2, 30], lift: [3.8, 44], escape: [3.9, 44], flee: [4.4, 46], empty: [3.6, 40] };
+
+  function tuning() {
+    const w = S.wave - 1;                                // 一波比一波快，摇铃的窗口越来越短
+    return { Ta: Math.max(1.1, 2.0 - 0.13 * w), Th: Math.max(0.42, 0.95 - 0.09 * w), Td: Math.max(0.34, 0.5 - 0.02 * w), Tl: Math.max(0.46, 0.78 - 0.05 * w), Te: 1.5 };
+  }
+  const lastFish = () => { for (let i = S.fish.length - 1; i >= 0; i--) if (S.fish[i]) return i; return -1; };
+
+  function newGull(layer) {
+    const el = proto.cloneNode(true);
+    el.removeAttribute('id'); el.removeAttribute('style'); el.removeAttribute('aria-hidden');
+    layer.appendChild(el);
+    const w = $$('.wing-group', el);
+    const g = { el, far: w[0], near: w[1], legs: $('.gull-legs', el), fish: $('.gull-fish', el),
+      state: 'approach', st: 0, dur: tuning(), x: env.vw - env.ax - BASKET.x + 90, y: -350, from: [0, 0],
+      vx: 0, vy: 0, tilt: 0, sx: -1, sx0: -1, k: 1.3, phase: Math.random() * TAU, slot: -1 };
+    g.legs.style.display = 'none';
+    gulls.push(g);
+    return g;
+  }
+
+  // 俯冲终点：让喙尖正好碰到筐里最右边那尾鱼的尾巴
+  function dipPoint(g) {
+    const slot = lastFish();
+    const tx = slot >= 0 ? SLOTS[slot] + 9 : 0, ty = slot >= 0 ? -55 : -24;
+    const a = -0.64, c = Math.cos(a), s = Math.sin(a), lx = -g.k * 58, ly = -g.k * 6;
+    return [tx - (lx * c - ly * s), ty - (lx * s + ly * c)];
+  }
+  function tipScreen(g) {
+    const c = Math.cos(g.tilt), s = Math.sin(g.tilt), x = g.sx * g.k * 58, y = -g.k * 6;
+    return [env.ax + BASKET.x + g.x + x * c - y * s, env.gy + BASKET.y + g.y + x * s + y * c];
+  }
+
+  function grab(g) {
+    g.slot = lastFish();
+    S.fish[g.slot] = false;
+    g.fish.style.display = '';
+    S.kickV -= 11;
+    updateTally();
+  }
+  function dropFish(g) {
+    const p = tipScreen(g), el = make('g', {}, fxLayer);
+    el.innerHTML = `<path class="fish-body" d="${FISH_D}"/><path class="fish-dark" d="${FISH_BACK}"/><circle class="fish-eye" cx="17" cy="-2" r="2.2"/>`;
+    freeFish.push({ el, x: p[0], y: p[1], vx: g.vx * 0.6, vy: -140, rot: 0, slot: g.slot });
+    g.fish.style.display = 'none';
+    g.slot = -1;
+  }
+  function startle(g) {
+    g.state = 'flee'; g.st = 0; g.from = [g.x, g.y]; g.sx0 = g.sx;
+    popMark(BASKET.x + g.x + 14, BASKET.y + g.y - 78, 8, 0.85, true);
+  }
+  function scareAll() {
+    const hit = { scared: 0, saved: 0 };
+    for (const g of gulls) {
+      if (g.state === 'approach' || g.state === 'hover' || g.state === 'dip' || g.state === 'empty') { startle(g); S.scared++; hit.scared++; }
+      else if (g.state === 'lift') { dropFish(g); startle(g); S.saved++; hit.saved++; }
+    }
+    return hit;
+  }
+
+  function updateGulls(dt) {
+    const R = env.vw - env.ax - BASKET.x;               // 车筐到画面右缘的距离
+    for (let i = gulls.length - 1; i >= 0; i--) {
+      const g = gulls[i], d = g.dur, px = g.x, py = g.y;
+      g.st += dt;
+      let next = null, tiltTo = g.tilt, snap = false;
+      switch (g.state) {
+        case 'approach': {
+          const u = outCubic(g.st / d.Ta), p = [[R + 90, -350], [R * 0.55 + 180, -380], [500, -30], [240, -96]];
+          const pos = bez(p, u), v = bezV(p, u);
+          g.x = pos[0]; g.y = pos[1];
+          tiltTo = clamp(Math.atan2(-v[1], -v[0]), -0.6, 0.7);
+          if (g.st >= d.Ta) next = 'hover';
+          break;
+        }
+        case 'hover': {
+          g.x = 240 + Math.sin(g.st * 5.1) * 7;
+          g.y = -96 + Math.sin(g.st * 7.3) * 6;
+          tiltTo = 0.2;
+          if (g.st >= d.Th) { next = 'dip'; g.from = [g.x, g.y]; }
+          break;
+        }
+        case 'dip': {
+          const e = smooth(g.st / d.Td), c = dipPoint(g);
+          g.x = lerp(g.from[0], c[0], e);
+          g.y = lerp(g.from[1], c[1], e) - 18 * Math.sin(Math.PI * e);
+          g.tilt = tiltTo = lerp(0.2, -0.64, e); snap = true;
+          if (g.st >= d.Td) {
+            if (lastFish() >= 0) { grab(g); next = 'lift'; onStolen(); }
+            else next = 'empty';
+            g.from = [g.x, g.y];
+          }
+          break;
+        }
+        case 'empty': {
+          g.tilt = tiltTo = -0.64; snap = true;          // 筐是空的：愣一下再走
+          if (g.st >= 0.45) startle(g);
+          break;
+        }
+        case 'lift': {
+          const u = outCubic(g.st / d.Tl), m = 1 - u, p = [g.from, [70, -230], [250, -175]];
+          g.x = m * m * p[0][0] + 2 * m * u * p[1][0] + u * u * p[2][0];
+          g.y = m * m * p[0][1] + 2 * m * u * p[1][1] + u * u * p[2][1];
+          g.sx = lerp(-1, 1, smooth(g.st / 0.26));        // 在筐边原地掉头
+          g.tilt = tiltTo = -0.62; snap = true;
+          if (g.st >= d.Tl) { next = 'escape'; g.from = [g.x, g.y]; }
+          break;
+        }
+        case 'escape': {
+          const u = Math.pow(clamp(g.st / d.Te, 0, 1), 1.5), p = [g.from, [430, -330], [660, -560], [R + 130, -640]];
+          const pos = bez(p, u), v = bezV(p, u);
+          g.x = pos[0]; g.y = pos[1];
+          tiltTo = clamp(Math.atan2(-v[1], v[0]), -0.9, 0.5);
+          if (g.st >= d.Te) g.el.remove();
+          break;
+        }
+        case 'flee': {
+          const u = clamp(g.st / 0.95, 0, 1), e = u * u, f = g.from;
+          const p = [f, [f[0] + 150, f[1] - 170], [f[0] + 430, f[1] - 350], [R + 130, f[1] - 430]];
+          const pos = bez(p, e), v = bezV(p, e);
+          g.x = pos[0]; g.y = pos[1];
+          g.sx = lerp(g.sx0, 1, smooth(g.st / 0.22));
+          tiltTo = clamp(Math.atan2(-v[1], v[0]), -0.9, 0.5);
+          if (g.st >= 0.95) g.el.remove();
+          break;
+        }
+      }
+      if (next) { g.state = next; g.st = 0; }
+      g.tilt = snap ? tiltTo : approach(g.tilt, tiltTo, 11, dt);
+      if (dt > 0) { g.vx = (g.x - px) / dt; g.vy = (g.y - py) / dt; }
+
+      const flap = FLAP[g.state] || FLAP.approach;
+      g.phase += TAU * flap[0] * dt;
+      const wing = -10 + flap[1] * Math.sin(g.phase);
+      g.near.setAttribute('transform', `rotate(${f1(wing)})`);
+      g.far.setAttribute('transform', `rotate(${f1(wing * 0.9 + 10)})`);
+      g.el.setAttribute('transform', `translate(${f1(env.ax + BASKET.x + g.x)} ${f1(env.gy + BASKET.y + g.y + 2.6 * Math.sin(g.phase))}) rotate(${f1(g.tilt / DEG)}) scale(${f1(g.sx * g.k)} ${g.k})`);
+    }
+    for (let i = gulls.length - 1; i >= 0; i--) if (!gulls[i].el.isConnected) gulls.splice(i, 1);
+  }
+
+  function updateFreeFish(dt) {
+    const bx = env.ax + BASKET.x, by = env.gy + BASKET.y;
+    for (let i = freeFish.length - 1; i >= 0; i--) {
+      const f = freeFish[i];
+      f.vy += 2800 * dt;
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      f.x += (bx + SLOTS[f.slot] - f.x) * Math.min(1, 7 * dt);
+      f.vx *= Math.exp(-3 * dt);
+      f.rot += 320 * dt;
+      if (f.y >= by - 36 && f.vy > 0) {                   // 掉回筐里
+        f.el.remove(); freeFish.splice(i, 1);
+        S.fish[f.slot] = true; S.kickV += 17; updateTally(); plop();
+        if (S.phase === 'play' && !gulls.length) sendGull(1.5);
+        continue;
+      }
+      f.el.setAttribute('transform', `translate(${f1(f.x)} ${f1(f.y)}) rotate(${f1(f.rot / DEG % 360)}) scale(.95)`);
+    }
+  }
+
+  // 结尾：三只海鸥叼着鱼，落在前面的栏杆上（宽屏一字排开，窄屏上下两根横杆错开）
+  function perchGulls() {
+    const R = env.vw - env.ax - BASKET.x, narrow = R < 560, s = clamp((R - 200) / 3, 60, 92);
+    const spots = narrow ? [[R - 70, 0], [R - 150, 1], [R - 226, 0]] : [[R - 110 - 2 * s, 0], [R - 110 - s, 0], [R - 110, 0]];
+    for (const [x, row] of spots) {
+      const g = newGull(perchLayer);
+      gulls.pop();
+      g.sx = -1; g.k = narrow ? 1.12 : 1.3; g.x = x; g.y = -9 + row * 38;
+      g.legs.style.display = ''; g.fish.style.display = '';
+      g.near.setAttribute('transform', 'rotate(-56)');
+      g.far.setAttribute('transform', 'rotate(-63)');
+      perchers.push(g);
+    }
+  }
+  function renderPerchers() {
+    perchers.forEach((g, i) => {
+      g.el.setAttribute('transform', `translate(${f1(env.ax + BASKET.x + g.x)} ${f1(env.gy + BASKET.y + g.y + 1.4 * Math.sin(S.t * 2.6 + i * 2))}) rotate(${f1(-30 + 3 * Math.sin(S.t * 3.1 + i))}) scale(${-g.k} ${g.k})`);
+    });
+  }
+
+  // ---------- 特效：尘土、惊叹号、气泡 ----------
+  function puff(x, y, vx, vy, r) {
+    const el = make('circle', { class: 'puff', r }, fxLayer);
+    puffs.push({ el, x, y, vx, vy, r, life: 0, max: 0.55 });
+  }
+  function updatePuffs(dt) {
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const p = puffs[i];
+      p.life += dt;
+      if (p.life >= p.max) { p.el.remove(); puffs.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 50 * dt; p.r += 80 * dt;
+      p.el.setAttribute('transform', `translate(${f1(p.x)} ${f1(p.y)})`);
+      p.el.setAttribute('r', f1(p.r));
+      p.el.style.opacity = f1(0.85 * (1 - p.life / p.max));
+    }
+  }
+  function popMark(ox, oy, rot, sc, plain) {
+    const el = make('g', {}, fxLayer), cls = plain ? 'mark-plain' : 'mark';
+    el.innerHTML = `<path class="${cls}" d="M -6 -32 L 6 -32 L 3.5 -4 L -3.5 -4 Z"/><circle class="${cls}" cy="6" r="4.6"/>`;
+    notes.push({ el, ox, oy, rot, sc, age: 0, life: 1.5, ax: 0, ay: 0 });
+  }
+  function bubble(text, ox, oy, life) {
+    const el = make('g', {}, fxLayer), w = text.length * 28 + 40, h = 52;
+    el.innerHTML = `<path class="bubble-box" d="M 22 ${h - 2} L 14 ${h + 20} L 40 ${h - 2} Z"/><rect class="bubble-box" width="${w}" height="${h}" rx="15"/><text class="bubble-text" x="${w / 2}" y="36" text-anchor="middle">${text}</text>`;
+    notes.push({ el, ox, oy, rot: 0, sc: 1, age: 0, life, ax: 18, ay: h + 20 });
+  }
+  function updateNotes(dt) {
+    for (let i = notes.length - 1; i >= 0; i--) {
+      const n = notes[i];
+      n.age += dt;
+      if (n.age >= n.life) { n.el.remove(); notes.splice(i, 1); continue; }
+      const s = n.sc * (n.age < 0.22 ? outCubic(n.age / 0.22) * 1.18 : 1.18 - 0.18 * smooth((n.age - 0.22) / 0.14));
+      n.el.setAttribute('transform', `translate(${f1(env.ax + n.ox)} ${f1(env.gy + n.oy)}) rotate(${n.rot}) translate(${-n.ax} ${-n.ay}) scale(${f1(s)})`);
+      n.el.style.opacity = f1(n.age > n.life - 0.3 ? (n.life - n.age) / 0.3 : 1);
+    }
+  }
+
+  // ---------- 声音：只在摇铃时用振荡器合成，不加载任何音频 ----------
+  let ac = null;
+  function audio() {
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    return ac;
+  }
+  function tone(freq, gain, dur, t0, sweepTo) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq, t0);
+    if (sweepTo) o.frequency.exponentialRampToValueAtTime(sweepTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+  function ding() {
+    if (!audio()) return;
+    const t = ac.currentTime;
+    for (const off of [0, 0.14]) { tone(2793, 0.07, 0.5, t + off); tone(3729, 0.035, 0.3, t + off); tone(1865, 0.02, 0.6, t + off); }
+  }
+  function plop() { if (ac) tone(520, 0.09, 0.16, ac.currentTime, 150); }
+
+  // ---------- 刹车：后轮在地上拖出一条黑印，扬起尘土 ----------
+  let brakePuff = 0, skidFade = 0;
+  function updateSkid(dt) {
+    if (!skid) return;
+    const x = env.ax - 124;
+    if (S.brake && S.speed > 0) {
+      skid.setAttribute('x1', f1(x - (S.dist - S.skidFrom)));
+      skid.setAttribute('x2', f1(x));
+      skid.setAttribute('y1', f1(env.gy + 2)); skid.setAttribute('y2', f1(env.gy + 2));
+      brakePuff -= dt;
+      if (S.speed > 40 && brakePuff <= 0) {
+        brakePuff = 0.06;
+        puff(x + 6, env.gy - 6, -S.speed * (0.3 + Math.random() * 0.25), -(20 + Math.random() * 60), 7 + Math.random() * 5);
+        puff(x - 30, env.gy - 2, -S.speed * 0.45, -(10 + Math.random() * 40), 6 + Math.random() * 4);
+      }
+    } else {
+      skidFade += dt;
+      skid.style.opacity = f1(0.32 * clamp(1 - (skidFade - 1.6) / 1.4, 0, 1));
+      if (skidFade > 3) { skid.remove(); skid = null; }
+    }
+  }
+
+  // ---------- 剧情调度（时间都走场景时钟，暂停时一并停住） ----------
+  const timers = [];
+  function after(sec, fn) { timers.push({ at: S.t + sec, fn }); }
+  function runTimers() {
+    for (let i = 0; i < timers.length; i++) {
+      if (S.t >= timers[i].at) { const fn = timers[i].fn; timers.splice(i--, 1); fn(); }
+    }
+  }
+  function say(text) {
+    if (caption.textContent === text) return;
+    caption.classList.add('is-out');
+    window.setTimeout(() => { caption.textContent = text; caption.classList.remove('is-out'); }, 150);
+  }
+  function updateTally() {
+    tallyText.textContent = `筐里 ${S.fish.filter(Boolean).length} 尾`;
+    tallyIcons.forEach((f, i) => f.classList.toggle('is-gone', !S.fish[i]));
+  }
+
+  function sendGull(delay) {
+    S.wave++;
+    after(delay, () => {
+      if (S.phase !== 'play') return;
+      newGull(gullLayer);
+      if (S.wave === 1) say('海鸥也盯上了。铃声能吓住它。');
+      if (S.wave >= 3 && Math.random() < 0.4) {            // 从第三波起，偶尔两只一起来
+        S.wave++;
+        after(1.1, () => { if (S.phase === 'play' && gulls.length < 2) newGull(gullLayer); });
+      }
+    });
+  }
+
+  function onStolen() {
+    const left = S.fish.filter(Boolean).length;
+    if (left > 0) {
+      say(left === 2 ? '第一尾，没了。' : '第二尾，也没了。');
+      after(0.9, () => { if (S.phase === 'play') P.target = POSES.down; });     // 低头看一眼：还有
+      after(2.0, () => { if (S.phase === 'play') P.target = POSES.ride; });
+      sendGull(2.4);
+    } else if (!freeFish.length) after(0.7, finale);                           // 等正在掉落的鱼落定
+  }
+
+  function finale() {
+    S.phase = 'finale';
+    gulls.forEach(g => { if (g.state !== 'escape' && g.state !== 'flee') startle(g); });
+    P.target = POSES.down;
+    say('……鱼呢？');
+    after(1.1, () => {
+      P.target = POSES.shock;
+      bubble('嘎？！', 150, -492, 1.5);
+      popMark(-6, -512, -14, 1.15); popMark(26, -542, 6, 1.3); popMark(60, -516, 20, 1.1);
+    });
+    after(1.9, () => { P.target = POSES.up; });
+    after(2.5, beginBrake);
+    after(3.5, () => {
+      P.target = POSES.angry; P.wingOn = 1;
+      bubble('还我鱼——！', 150, -474, 2.6);
+    });
+    after(3.7, perchGulls);
+    after(6.6, () => { P.target = POSES.sag; P.wingOn = 0; showEnd(); });
+  }
+
+  function beginBrake() {
+    S.brake = true; S.brakeV = S.speed; S.skidFrom = S.dist; skidFade = 0;
+    skid = make('line', { class: 'skid' }, fxLayer);
+  }
+
+  function showEnd() {
+    const m = Math.round(S.dist * 0.004);
+    $('#endText').textContent = `三尾鲜鱼，一尾不剩，全在海鸥嘴里。这一路护住 ${S.saved} 次、吓跑 ${S.scared} 只，骑了 ${m} 米。`;
+    endCard.hidden = false;
+    requestAnimationFrame(() => endCard.classList.add('is-in'));
+    replayBtn.focus();
+  }
+
+  // ---------- 主循环 ----------
+  function step(dt) {
+    S.t += dt;
+    if (S.brake) S.speed = Math.max(0, S.speed - S.brakeV * S.brakeV / 600 * dt);   // 匀减速，约 300 单位后停稳
+    else S.speed = approach(S.speed, S.phase === 'idle' ? 0 : CRUISE, 2.4, dt);
+    S.dist += S.speed * dt;
+    if (S.speed > 0) S.crank += S.speed * dt / WHEEL_R / GEAR;
+    if ((S.brake || S.speed < 1) && dt > 0) S.crank = approach(S.crank, Math.round(S.crank / Math.PI) * Math.PI, 5, dt);   // 停车时脚踏回到水平
+    S.kickV += (-S.kick * 240 - S.kickV * 9) * dt;
+    S.kick += S.kickV * dt;
+    runTimers();
+    updatePelican(dt);
+    updateGulls(dt);
+    updateFreeFish(dt);
+    updatePuffs(dt);
+    updateNotes(dt);
+    updateSkid(dt);
+    for (const L of layers) place(L, S.dist * L.factor + S.t * L.drift);
+    renderRider();
+    renderPerchers();
+  }
+
+  let playing = false, raf = 0, last = 0;
+  function frame(ts) {
+    if (!playing) return;
+    const dt = clamp((ts - last) / 1000, 0, 0.05);
+    last = ts;
+    step(dt);
+    raf = requestAnimationFrame(frame);
+  }
+  function setPausedUI(paused) {
+    $('.ico-pause', pauseBtn).hidden = paused;
+    $('.ico-play', pauseBtn).hidden = !paused;
+    pauseLabel.textContent = paused ? '播放' : '暂停';
+    pauseBtn.setAttribute('aria-label', paused ? '播放动画' : '暂停动画');
+  }
+  function play() {
+    if (playing) return;
+    playing = true;
+    last = performance.now();
+    setPausedUI(false);
+    raf = requestAnimationFrame(frame);
+  }
+  function pause() {
+    playing = false;
+    cancelAnimationFrame(raf);
+    setPausedUI(true);
+  }
+
+  function clearScene() {
+    timers.length = 0;
+    for (const list of [gulls, perchers]) { list.forEach(g => g.el.remove()); list.length = 0; }
+    for (const list of [freeFish, puffs, notes]) { list.forEach(n => n.el.remove()); list.length = 0; }
+    if (skid) { skid.remove(); skid = null; }
+  }
+  function start() {
+    clearScene();
+    Object.assign(S, { t: 0, dist: 0, speed: 0, crank: 0.7, kick: 0, kickV: 0, bell: -1, fish: [true, true, true], wave: 0,
+      phase: 'play', brake: false, saved: 0, scared: 0, lurch: 0 });
+    P.target = POSES.ride; P.wingOn = 0;
+    endCard.hidden = true; endCard.classList.remove('is-in');
+    updateTally();
+    say('今天这一单：三尾鲜鱼，送到灯塔下的小馆。');
+    sendGull(3.4);
+  }
+
+  function ring() {
+    if (!playing) return;
+    if (S.bell >= 0 && S.t - S.bell < 0.9) return;          // 车铃摇一下要 0.9 秒才回位
+    S.bell = S.t;
+    ding();
+    bellBtn.classList.add('is-pressed');
+    window.setTimeout(() => bellBtn.classList.remove('is-pressed'), 160);
+    if (S.phase !== 'play') return;
+    const hit = scareAll();
+    if (hit.saved) say('叮铃！海鸥嘴一松，鱼掉回了筐里。');
+    else if (hit.scared) say('叮铃！海鸥吓得掉头就飞。');
+  }
+
+  // ---------- 操作 ----------
+  bellBtn.addEventListener('click', ring);
+  pauseBtn.addEventListener('click', () => playing ? pause() : play());
+  restartBtn.addEventListener('click', () => { start(); play(); });
+  replayBtn.addEventListener('click', () => { start(); play(); });
+  playBtn.addEventListener('click', () => { startCard.hidden = true; start(); play(); });
+  stage.addEventListener('pointerdown', e => { if (!e.target.closest('button, .card')) ring(); });
+  document.addEventListener('keydown', e => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const onControl = e.target instanceof Element && e.target.closest('button, a, input, textarea, select, [contenteditable]');
+    if (e.code === 'Space' || e.code === 'KeyB') {
+      if (onControl && e.code === 'Space') return;           // 焦点在按钮上时，空格交给按钮
+      e.preventDefault(); ring();
+    } else if (e.code === 'KeyP') { e.preventDefault(); playing ? pause() : play(); }
+    else if (e.code === 'KeyR') { e.preventDefault(); start(); play(); }
+  });
+
+  // ---------- 启动 ----------
+  buildStatic();
+  buildRider();
+  window.addEventListener('resize', () => { fit(); if (!playing) step(0); });
+  const onMotionPref = () => { if (reduceMotion.matches && playing) pause(); };
+  if (reduceMotion.addEventListener) reduceMotion.addEventListener('change', onMotionPref);
+  fit();
+  if (reduceMotion.matches) {
+    // 尊重“减少动态效果”：停在第一帧，等用户点了才播
+    setPausedUI(true);
+    const g = newGull(gullLayer);
+    g.state = 'hover'; g.x = 240; g.y = -96; g.tilt = 0.2;
+    step(0);
+    startCard.hidden = false;
+    requestAnimationFrame(() => startCard.classList.add('is-in'));
+  } else {
+    start();
+    play();
+  }
+})();
+</script>
+</body>
+</html>

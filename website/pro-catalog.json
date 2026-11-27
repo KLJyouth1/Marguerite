@@ -1,0 +1,162 @@
+{
+  "_readme": "已停用：pro.js 不再读取本文件，后台不可达时页面保持空态。本文件仅留作历史对照，不得作为报价或权益来源。",
+  "vendor": {
+    "name": "Marguerite",
+    "cloud": "Marguerite Inference Cloud",
+    "region": "cn-east-1"
+  },
+  "rights": [
+    { "key": "workbench.file_intel", "name": "文件智能", "category": "workbench", "description": "载入、改写、追问、折叠与二次加工本地文件" },
+    { "key": "workbench.memory", "name": "分层记忆", "category": "workbench", "description": "工作记忆 / 会话记忆 / 长期记忆三层落盘与检索" },
+    { "key": "workbench.kb", "name": "知识库", "category": "workbench", "description": "文档摄入、切片与语义检索" },
+    { "key": "workbench.llmlab", "name": "LLM 实验台", "category": "workbench", "description": "分词、前向与采样可视化，可复现实验参数" },
+    { "key": "workbench.ttc", "name": "TTC 预算推理", "category": "workbench", "description": "按预算分配推理算力并回读用量" },
+    { "key": "workbench.agentloop", "name": "Agent 循环", "category": "workbench", "description": "工具调用、事件流与中断恢复" },
+    { "key": "workbench.experts", "name": "专家团", "category": "workbench", "description": "多角色并行分析、团队编排与汇总" },
+    { "key": "workbench.research", "name": "深度研究", "category": "workbench", "description": "多源检索、证据归并与结论草稿" },
+    { "key": "workbench.harness", "name": "工具编排", "category": "workbench", "description": "Harness 适配器注册、派发与结果校验" },
+    { "key": "cloud.key", "name": "云端密钥", "category": "cloud", "description": "签发可撤销的网关密钥，按密钥计量" },
+    { "key": "cloud.shared", "name": "共享推理通道", "category": "cloud", "description": "使用平台共享通道，按优先级排队" },
+    { "key": "cloud.priority_queue", "name": "优先队列", "category": "cloud", "description": "高峰期优先调度，降低排队时间" },
+    { "key": "cloud.dedicated", "name": "独享通道", "category": "cloud", "description": "独立通道与独立配额，不与共享池争抢" },
+    { "key": "market.public", "name": "公开资产", "category": "market", "description": "浏览与使用公开市场资产" },
+    { "key": "market.private", "name": "私有资产", "category": "market", "description": "读取并下载私有市场资产" },
+    { "key": "support.community", "name": "社区支持", "category": "support", "description": "社区答疑与版本公告" },
+    { "key": "support.priority", "name": "优先工单", "category": "support", "description": "工作日优先响应工单" },
+    { "key": "support.sla", "name": "SLA 与专属技术经理", "category": "support", "description": "合同化响应时限与专属技术对接" },
+    { "key": "governance.org", "name": "组织工作区", "category": "governance", "description": "成员、席位与组织可见性资产" },
+    { "key": "governance.audit", "name": "审计与导出", "category": "governance", "description": "操作审计、用量导出与对账" },
+    { "key": "governance.sso", "name": "SSO 与目录同步", "category": "governance", "description": "企业身份接入与成员目录同步" }
+  ],
+  "plans": [
+    {
+      "code": "free", "name": "本地版", "tagline": "工作台全功能跑在你自己机器上",
+      "price": { "currency": "CNY", "monthly_minor": 0, "yearly_minor": 0 },
+      "token_quota": 0, "rpm": 0, "concurrency": 0, "seats": 1, "key_limit": 0,
+      "model_ids": [], "badge": "永久免费", "highlight": false, "sort_order": 10, "active": true,
+      "rights": ["workbench.file_intel", "workbench.memory", "workbench.kb", "workbench.llmlab", "workbench.ttc", "market.public", "support.community"]
+    },
+    {
+      "code": "creator", "name": "创作者", "tagline": "个人开发者的第一份云端额度",
+      "price": { "currency": "CNY", "monthly_minor": 4900, "yearly_minor": 49000 },
+      "token_quota": 5000000, "rpm": 120, "concurrency": 3, "seats": 1, "key_limit": 2,
+      "model_ids": ["marguerite-chat-lite", "marguerite-chat-pro"], "badge": "最受欢迎", "highlight": true, "sort_order": 20, "active": true,
+      "rights": ["workbench.file_intel", "workbench.memory", "workbench.kb", "workbench.llmlab", "workbench.ttc", "workbench.agentloop", "cloud.key", "cloud.shared", "market.public", "market.private", "support.community"]
+    },
+    {
+      "code": "pro", "name": "专业", "tagline": "把专家团、深度研究与工具编排全部打开",
+      "price": { "currency": "CNY", "monthly_minor": 16900, "yearly_minor": 169000 },
+      "token_quota": 25000000, "rpm": 300, "concurrency": 8, "seats": 1, "key_limit": 5,
+      "model_ids": ["marguerite-chat-lite", "marguerite-chat-pro", "marguerite-reasoning-pro"], "badge": "", "highlight": false, "sort_order": 30, "active": true,
+      "rights": ["workbench.file_intel", "workbench.memory", "workbench.kb", "workbench.llmlab", "workbench.ttc", "workbench.agentloop", "workbench.experts", "workbench.research", "workbench.harness", "cloud.key", "cloud.shared", "cloud.priority_queue", "market.public", "market.private", "support.community", "support.priority"]
+    },
+    {
+      "code": "studio", "name": "工作室", "tagline": "小团队共享一套额度与组织工作区",
+      "price": { "currency": "CNY", "monthly_minor": 69900, "yearly_minor": 699000 },
+      "token_quota": 120000000, "rpm": 1000, "concurrency": 20, "seats": 5, "key_limit": 20,
+      "model_ids": ["*"], "badge": "", "highlight": false, "sort_order": 40, "active": true,
+      "rights": ["workbench.file_intel", "workbench.memory", "workbench.kb", "workbench.llmlab", "workbench.ttc", "workbench.agentloop", "workbench.experts", "workbench.research", "workbench.harness", "cloud.key", "cloud.shared", "cloud.priority_queue", "market.public", "market.private", "support.community", "support.priority", "governance.org", "governance.audit"]
+    },
+    {
+      "code": "enterprise", "name": "企业", "tagline": "独享通道、合同 SLA 与身份治理",
+      "price": { "currency": "CNY", "monthly_minor": 0, "yearly_minor": 0 },
+      "token_quota": 600000000, "rpm": 3000, "concurrency": 64, "seats": 50, "key_limit": -1,
+      "model_ids": ["*"], "badge": "按需报价", "highlight": false, "sort_order": 50, "active": true,
+      "rights": ["workbench.file_intel", "workbench.memory", "workbench.kb", "workbench.llmlab", "workbench.ttc", "workbench.agentloop", "workbench.experts", "workbench.research", "workbench.harness", "cloud.key", "cloud.shared", "cloud.priority_queue", "cloud.dedicated", "market.public", "market.private", "support.community", "support.priority", "support.sla", "governance.org", "governance.audit", "governance.sso"]
+    }
+  ],
+  "models": [
+    {
+      "id": "marguerite-chat-lite", "object": "model", "owned_by": "marguerite",
+      "display_name": "Marguerite M Lite", "family": "M", "vendor": "Marguerite",
+      "version": "2026.11", "release_stage": "stable", "release_date": "2026-11-05",
+      "context_window": 131072, "max_output": 8192,
+      "capabilities": ["stream", "tools", "json"],
+      "summary": "低延迟通用对话，适合批量改写、摘要与结构化抽取。",
+      "highlights": ["首 token 延迟优先", "支持工具调用", "按量计费，无起订量"],
+      "pricing": { "currency": "CNY", "input_micros_per_mtok": 800000, "output_micros_per_mtok": 2400000, "cached_input_micros_per_mtok": 200000 },
+      "available": true, "sort_order": 10
+    },
+    {
+      "id": "marguerite-chat-pro", "object": "model", "owned_by": "marguerite",
+      "display_name": "Marguerite M Pro", "family": "M", "vendor": "Marguerite",
+      "version": "2026.11", "release_stage": "ga", "release_date": "2026-11-08",
+      "context_window": 262144, "max_output": 16384,
+      "capabilities": ["stream", "tools", "json", "vision"],
+      "summary": "长上下文旗舰，覆盖读长文档、跨文件改写与多模态输入。",
+      "highlights": ["262K 上下文", "视觉输入", "工具与 JSON 双模式"],
+      "pricing": { "currency": "CNY", "input_micros_per_mtok": 2000000, "output_micros_per_mtok": 8000000, "cached_input_micros_per_mtok": 500000 },
+      "available": true, "sort_order": 20
+    },
+    {
+      "id": "marguerite-reasoning-pro", "object": "model", "owned_by": "marguerite",
+      "display_name": "Marguerite R1", "family": "R", "vendor": "Marguerite",
+      "version": "2026.11", "release_stage": "ga", "release_date": "2026-10-22",
+      "context_window": 200000, "max_output": 32768,
+      "capabilities": ["stream", "tools", "reasoning"],
+      "summary": "深度推理模型，面向代码审查、方案推演与长链路规划。",
+      "highlights": ["推理链可控预算", "长程规划", "适合 Agent 主控"],
+      "pricing": { "currency": "CNY", "input_micros_per_mtok": 4000000, "output_micros_per_mtok": 16000000, "cached_input_micros_per_mtok": 1000000 },
+      "available": true, "sort_order": 30
+    },
+    {
+      "id": "marguerite-m2", "object": "model", "owned_by": "marguerite",
+      "display_name": "Marguerite M2", "family": "M", "vendor": "Marguerite",
+      "version": "2026.12-preview", "release_stage": "preview", "release_date": "2026-12-01",
+      "context_window": 393216, "max_output": 24576,
+      "capabilities": ["stream", "tools", "json", "vision", "reasoning"],
+      "summary": "下一代统一模型，长上下文与推理合并到同一入口。",
+      "highlights": ["384K 上下文", "推理与对话同价档", "灰度开放"],
+      "pricing": { "currency": "CNY", "input_micros_per_mtok": 3000000, "output_micros_per_mtok": 12000000, "cached_input_micros_per_mtok": 800000 },
+      "available": false, "sort_order": 40
+    },
+    {
+      "id": "marguerite-v2-vision", "object": "model", "owned_by": "marguerite",
+      "display_name": "Marguerite V2 Vision", "family": "V", "vendor": "Marguerite",
+      "version": "2026.11", "release_stage": "ga", "release_date": "2026-11-01",
+      "context_window": 131072, "max_output": 8192,
+      "capabilities": ["stream", "vision", "json"],
+      "summary": "截图理解、界面还原与图表读数，专为桌面工作台优化。",
+      "highlights": ["界面元素识别", "图表转表格", "多图批量输入"],
+      "pricing": { "currency": "CNY", "input_micros_per_mtok": 3000000, "output_micros_per_mtok": 12000000, "cached_input_micros_per_mtok": 900000 },
+      "available": false, "sort_order": 50
+    }
+  ],
+  "packs": [
+    {
+      "id": "pack_trial", "name": "体验包", "subtitle": "先跑通一条完整链路",
+      "tokens": 2000000, "bonus_tokens": 200000, "total_tokens": 2200000,
+      "price_minor": 900, "currency": "CNY", "unit_price_micros_per_mtok": 4090909,
+      "validity_days": 365, "scope": "individual", "badge": "",
+      "perks": ["首次充值可用", "额度永久有效", "支持全部在售模型"], "active": true, "sort_order": 10
+    },
+    {
+      "id": "pack_standard", "name": "标准包", "subtitle": "个人开发者的主力包",
+      "tokens": 10000000, "bonus_tokens": 1000000, "total_tokens": 11000000,
+      "price_minor": 3900, "currency": "CNY", "unit_price_micros_per_mtok": 3545455,
+      "validity_days": 365, "scope": "individual", "badge": "",
+      "perks": ["含 10% 赠送额度", "支持流式与工具调用", "可开发票"], "active": true, "sort_order": 20
+    },
+    {
+      "id": "pack_pro", "name": "专业包", "subtitle": "长上下文与推理模型",
+      "tokens": 50000000, "bonus_tokens": 7000000, "total_tokens": 57000000,
+      "price_minor": 17900, "currency": "CNY", "unit_price_micros_per_mtok": 3140351,
+      "validity_days": 365, "scope": "individual", "badge": "省 15%",
+      "perks": ["含 14% 赠送额度", "优先队列", "用量按日导出"], "active": true, "sort_order": 30
+    },
+    {
+      "id": "pack_team", "name": "团队包", "subtitle": "多人共享同一额度池",
+      "tokens": 200000000, "bonus_tokens": 40000000, "total_tokens": 240000000,
+      "price_minor": 65900, "currency": "CNY", "unit_price_micros_per_mtok": 2745833,
+      "validity_days": 365, "scope": "organization", "badge": "团队首选",
+      "perks": ["含 20% 赠送额度", "组织额度池", "成员用量拆分"], "active": true, "sort_order": 40
+    },
+    {
+      "id": "pack_scale", "name": "规模包", "subtitle": "高并发生产负载",
+      "tokens": 1000000000, "bonus_tokens": 250000000, "total_tokens": 1250000000,
+      "price_minor": 299900, "currency": "CNY", "unit_price_micros_per_mtok": 2399200,
+      "validity_days": 365, "scope": "organization", "badge": "规模价",
+      "perks": ["含 25% 赠送额度", "独享通道可选", "专属技术对接"], "active": true, "sort_order": 50
+    }
+  ]
+}

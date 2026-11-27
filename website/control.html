@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>后台、API 与已购权益 — Marguerite</title>
+<meta name="description" content="Marguerite 官网同源后台入口：运营后台、账户与已购权益、公开目录接口和许可接口。这里直接写明每个入口做什么、怎么用。">
+<link rel="canonical" href="control.html">
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="assets/ecosystem/ecosystem.css">
+  <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
+</head>
+<body class="eco-body" data-eco-page="control">
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="eco-nav">
+  <div class="eco-nav__inner">
+    <a class="eco-brand" href="index.html" aria-label="Marguerite 首页"><img class="eco-brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" decoding="async"><img class="eco-brand__mark" src="assets/brand/svg/marguerite-mark-dark.svg" alt="" width="32" height="32" decoding="async"></a>
+    <nav class="eco-nav__links" aria-label="生态导航">
+      <a href="ecosystem.html">生态市场</a>
+      <a href="games.html">游戏专区</a>
+      <a href="works.html">作品专区</a>
+      <a href="works.html#wall">作品墙</a>
+      <a href="download.html">下载</a>
+      <a href="control.html" aria-current="page">控制台</a>
+    </nav>
+    <div class="eco-nav__actions">
+      <a class="eco-btn eco-btn--sm eco-btn--ghost" href="/account/">账户 / 权益</a>
+      <a class="eco-btn eco-btn--sm eco-btn--primary" href="/admin/login">运营后台</a>
+      <button class="eco-btn eco-btn--sm eco-btn--ghost" type="button" data-eco-menu aria-label="打开菜单">菜单</button>
+    </div>
+  </div>
+  <nav class="eco-nav__links" data-eco-mobile hidden style="padding:0 24px 16px;flex-wrap:wrap">
+    <a href="ecosystem.html">生态市场</a><a href="games.html">游戏专区</a><a href="works.html">作品专区</a><a href="works.html#wall">作品墙</a><a href="legal.html">协议中心</a><a href="download.html">下载</a><a href="pro.html">桌面端</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="eco-hero" style="padding-bottom:28px">
+    <div class="eco-wrap">
+      <div class="eco-eyebrow">Console / API / Entitlements</div>
+      <h1 class="eco-h1" style="max-width:16ch">这里是后台、API<br>和<em>已购权益</em>的入口。</h1>
+      <p class="eco-lede">Marguerite 是本地优先的桌面 AI Agent 工作台，官网负责产品说明、市场目录、交付、许可与账户。这个页面只做索引：运营后台、账户中心、目录接口和许可接口由同一个 FastAPI 服务提供。</p>
+      <div class="eco-actions">
+        <a class="eco-btn eco-btn--primary" href="/admin/login">进入管理员登录</a>
+        <a class="eco-btn eco-btn--ghost" href="/account/">查看我的权益</a>
+        <a class="eco-btn eco-btn--ghost" href="account.html">我的订单 / 我的许可 / 我的设备</a>
+        <a class="eco-btn eco-btn--ghost" href="pro.html#plans">API / 套餐</a>
+      </div>
+      <p class="eco-hint" style="margin-top:16px">后台和账户页需要登录；目录、档位与健康检查是公开只读接口。未登录或未购买时，接口会返回明确状态，不用前端假数据顶替。</p>
+    </div>
+  </section>
+
+  <section class="eco-section eco-section--tight">
+    <div class="eco-wrap">
+      <div class="eco-section__head eco-reveal">
+        <div>
+          <div class="eco-kicker">Use it directly</div>
+          <h2 class="eco-h2">四个入口，四种用法</h2>
+          <p class="eco-sub">不绕术语：想改站、看订单、查权益，或者把目录接进自己的系统，就按这里的路径走。</p>
+        </div>
+      </div>
+      <div class="eco-rights eco-reveal">
+        <article class="eco-right-card">
+          <div class="eco-kicker">01 / OPERATIONS</div>
+          <h3>运营后台</h3>
+          <p>审核商品与游戏、处理订单和退款、配置支付与站点公告、查看审计日志。</p>
+          <ul>
+            <li>入口：<a href="/admin/login">/admin/login</a>（生态、市场、网关与商业后台已收进同一总控台）</li>
+            <li>两步验证：管理员账号口令 → 上传 168 位唯一密钥文件；只完成第一步不能读取后台</li>
+            <li>普通买家账户没有后台权限；未授权访问后台页面返回 404 并写入审计</li>
+            <li>这里改的是服务端数据库，刷新官网就能看到</li>
+          </ul>
+        </article>
+        <article class="eco-right-card">
+          <div class="eco-kicker">02 / ACCOUNT</div>
+          <h3>账户与已购权益</h3>
+          <p>买家登录后查看订单、已购资产、许可、设备和可下载内容；退款与争议也从这里追溯。</p>
+          <ul>
+            <li>入口：<a href="/account/">/account/</a></li>
+            <li>没登录就先注册；购买前仍需逐项同意协议</li>
+            <li>订单支付成功后签发许可，桌面端同步安装队列</li>
+          </ul>
+        </article>
+        <article class="eco-right-card eco-right-card--seller">
+          <div class="eco-kicker">03 / API</div>
+          <h3>目录与许可接口</h3>
+          <p>同源只读接口给页面和外部集成使用；不要把静态页里的价格或权益当成真值。</p>
+          <ul>
+            <li><code>/api/health</code>：服务状态</li>
+            <li><code>/api/license-tiers</code>：档位与权益</li>
+            <li><code>/api/eco/catalog?kind=work</code>：作品 / 游戏目录</li>
+            <li><code>/api/store/catalog</code>：模型与套餐目录</li>
+          </ul>
+          <p class="eco-hint" style="margin-top:12px">把路径拼到当前域名后，用浏览器或 HTTP 客户端直接请求。公开接口只读；下单、发布、评价等写操作要登录并带同源会话。</p>
+        </article>
+        <article class="eco-right-card eco-right-card--platform">
+          <div class="eco-kicker">04 / DESKTOP</div>
+          <h3>API 售卖与桌面端</h3>
+          <p>模型、Token 与套餐在「模型与方案」页；登录后由账户中心统一看到额度、订单和设备。</p>
+          <ul>
+            <li><a href="pro.html#plans">模型与套餐</a>：API 使用边界</li>
+            <li><a href="license.html">授权档位</a>：个人 / 商用 / 组织</li>
+            <li><a href="download.html">下载桌面端</a>：安装后同步权益</li>
+          </ul>
+        </article>
+      </div>
+      <p class="eco-wall__note">边界：这些接口和页面只负责展示、下单、签发许可与同步；平台不存储作者的作品/游戏文件，交付链接始终由作者托管。</p>
+    </div>
+  </section>
+</main>
+
+<footer class="eco-foot">
+  <div class="eco-wrap">
+    <div class="eco-foot__grid">
+      <div><div class="eco-foot__brand"><img class="eco-foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="200" height="47" loading="lazy" decoding="async"></div><p class="eco-foot__note">后台、账户、目录、许可与 API 套餐都在同一套服务里；页面展示不替代接口裁决。</p></div>
+      <div><h4>市场</h4><a href="ecosystem.html">生态市场</a><a href="games.html">游戏专区</a><a href="works.html">作品专区</a><a href="works.html#wall">作品墙</a></div>
+      <div><h4>账户</h4><a href="/account/">账户与权益</a><a href="/admin/login">运营后台</a><a href="pro.html#plans">API / 套餐</a><a href="license.html">授权档位</a></div>
+      <div><h4>规则</h4><a href="legal.html">协议中心</a><a href="download.html">下载</a><a href="docs.html">文档</a></div>
+    </div>
+    <div class="eco-foot__bottom"><span>© 2026 Marguerite Control</span><span>同源后台 · 公开只读接口 · 权益以账户中心为准</span></div>
+  </div>
+</footer>
+
+<script src="assets/brand-bloom.js" defer></script>
+<script>
+(function () {
+  var button = document.querySelector('[data-eco-menu]');
+  var menu = document.querySelector('[data-eco-mobile]');
+  if (!button || !menu) return;
+  button.addEventListener('click', function () {
+    menu.hidden = !menu.hidden;
+    button.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
+  });
+}());
+</script>
+  <script src="assets/nav/nav.js" defer></script>
+</body>
+</html>

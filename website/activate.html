@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>许可激活 — Marguerite</title>
+<meta name="description" content="Marguerite 许可激活页：用浏览器指纹调用后台接口并原样展示签出的许可令牌与同步令牌。">
+<!-- canonical 用相对路径：正式域名与 site-config.js 的 siteBaseUrl 未定，定下后由部署注入绝对地址，避免写死第三方域名。 -->
+<link rel="canonical" href="activate.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="许可激活 — Marguerite">
+<meta property="og:description" content="Marguerite 许可激活页：用浏览器指纹调用后台接口并原样展示签出的许可令牌与同步令牌。">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="许可激活 — Marguerite">
+<meta name="twitter:description" content="Marguerite 许可激活页：用浏览器指纹调用后台接口并原样展示签出的许可令牌与同步令牌。">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"许可激活 — Marguerite","description":"Marguerite 许可激活页：用浏览器指纹调用后台接口并原样展示签出的许可令牌与同步令牌。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"Marguerite"}}</script>
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js');</script>
+<style>
+.flow{display:grid;gap:1.1rem;max-width:56rem;}
+.flow[hidden],.flow [hidden],.pm-card[hidden]{display:none;}
+.flow__actions{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;}
+.flow__note{margin:0;font-size:.86rem;line-height:1.7;color:var(--text-2);overflow-wrap:anywhere;}
+.flow__warn{margin:0;padding:.85rem 1rem;border:1px dashed var(--accent-glow);border-radius:var(--r-sm);background:var(--accent-faint);color:var(--text);font-size:.88rem;line-height:1.7;}
+.flow__code{display:block;margin:0;padding:.75rem .85rem;border:1px solid var(--border-2);border-radius:var(--r-sm);background:var(--bg);color:var(--text);font-family:var(--font-mono);font-size:.8rem;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap;}
+.flow__list{margin:0;padding-left:1.15rem;list-style:disc;display:grid;gap:.4rem;font-size:.88rem;line-height:1.7;color:var(--text-2);overflow-wrap:anywhere;}
+.flow__link{color:var(--accent);text-decoration:underline;text-underline-offset:3px;}
+.flow__link:hover{color:var(--accent-2);}
+.flow__hint{margin:0;font-size:.78rem;line-height:1.6;color:var(--text-3);}
+.flow .tier-apply{margin-top:0;}
+.flow .tier-apply p.flow__warn{color:var(--text);font-size:.88rem;margin-bottom:1rem;}
+.flow .tier-apply p.flow__hint{color:var(--text-3);font-size:.78rem;}
+.flow .tier-apply__result[data-state="fail"]{color:var(--st-no);}
+.flow .pm-missing{margin-top:.4rem;}
+.flow .tier-apply input:disabled,.flow .btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none;}
+@media (max-width:700px){.flow__actions .btn{width:100%;justify-content:center;}}
+</style>
+  <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+  <div class="notice" data-notice data-campaign-mount><p class="notice__text">激活页只做沙箱演示：指纹是浏览器指纹，不是可信设备标识。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
+  <div class="nav__inner">
+    <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
+<main id="main">
+  <section class="band" id="activate" aria-labelledby="activateTitle">
+    <div class="wrap">
+      <header class="sec-head">
+        <h1 class="sec-title" id="activateTitle">许可激活：令牌真的签出来才显示</h1>
+        <p class="sec-take">把许可 ID 和下单邮箱填进来，就能激活这台设备。没签出令牌就写失败；没验过就写无效。</p>
+      </header>
+
+      <p class="backend-status" data-activate-status data-state="loading" role="status" aria-live="polite">正在计算浏览器指纹…</p>
+
+      <div class="flow">
+        <article class="pm-card">
+          <p class="pm-card__k"><span class="pm-badge">设备指纹</span><span class="pm-badge pm-badge--muted">sha256 · 前 40 位十六进制</span></p>
+          <h2 class="pm-card__title">这串指纹只用于本站演示</h2>
+          <p class="flow__warn">指纹 = sha256(<code>navigator.userAgent + screen.width + screen.height + navigator.language</code>) 的十六进制前 40 位，在浏览器本地用 <code>crypto.subtle.digest</code> 计算。它是<b>浏览器指纹</b>：换浏览器、改缩放或改语言都会变，也能被伪造；<b>仅用于本站激活演示，不是可信设备标识</b>。</p>
+          <dl class="pm-meta">
+            <dt>指纹（40 位）</dt><dd><code class="flow__code" data-fingerprint>计算中…</code></dd>
+            <dt>参与计算的原文</dt><dd><code class="flow__code" data-fingerprint-raw>—</code></dd>
+          </dl>
+          <p class="flow__hint" data-fingerprint-hint>这串值会随激活请求一起提交，用于把许可绑定到这台设备。</p>
+          <div class="flow__actions" data-fp-actions hidden>
+            <button class="btn btn--ghost btn--sm" type="button" data-fp-retry>重新计算指纹</button>
+          </div>
+        </article>
+
+        <div class="tier-apply">
+          <h3>激活信息</h3>
+          <p>许可 ID 来自沙箱支付结果（结算页支付成功后会显示）。买家邮箱必须与下单邮箱一致，否则接口返回 403 <code>LICENSE_BUYER_MISMATCH</code>。</p>
+          <form data-activate-form novalidate>
+            <label for="licenseId">许可 ID（必填）
+              <input id="licenseId" type="text" name="license_id" maxlength="120" autocomplete="off" placeholder="mkt_lic_…" required>
+            </label>
+            <label for="buyerEmail">买家邮箱（必填）
+              <input id="buyerEmail" type="email" name="buyer_email" maxlength="200" autocomplete="email" placeholder="name@example.com" required>
+            </label>
+            <label for="deviceName">设备名（可选）
+              <input id="deviceName" type="text" name="device_name" maxlength="120" autocomplete="off" placeholder="例如：办公室台式机">
+            </label>
+            <p class="flow__hint">网页读不到桌面端版本，激活请求里的版本号固定为 0.0.0。如果后台要求更高版本，这里会原样显示服务端返回的提示，不假装成功。</p>
+            <button class="btn btn--solid" type="submit" data-activate-submit disabled>激活许可</button>
+          </form>
+          <p class="tier-apply__result" data-activate-result aria-live="polite"></p>
+        </div>
+
+        <article class="pm-card" data-activation hidden>
+          <p class="pm-card__k"><span class="pm-badge">激活成功</span></p>
+          <h2 class="pm-card__title">拿到令牌后填入桌面端</h2>
+          <p class="flow__warn">把 <code>license_token</code> 填入桌面端 <b>设置 → 运行时 → 授权</b>；<code>desktop_sync_token</code> 供桌面端同步设备状态。两者都是本机凭据，别贴到公开渠道。</p>
+          <dl class="pm-meta">
+            <dt>许可 / 商品</dt><dd data-lic-scope>—</dd>
+            <dt>档位</dt><dd data-lic-tier>—</dd>
+            <dt>设备</dt><dd data-lic-device>—</dd>
+            <dt>离线宽限</dt><dd data-lic-grace>—</dd>
+            <dt>更新判定</dt><dd data-lic-update>—</dd>
+            <dt>水印码 / 密钥</dt><dd data-lic-watermark>—</dd>
+          </dl>
+          <p class="flow__note">license_token</p>
+          <code class="flow__code" data-license-token>—</code>
+          <div class="flow__actions">
+            <button class="btn btn--ghost btn--sm" type="button" data-copy="license">复制 license_token</button>
+          </div>
+          <p class="flow__note">desktop_sync_token</p>
+          <code class="flow__code" data-sync-token>—</code>
+          <div class="flow__actions">
+            <button class="btn btn--ghost btn--sm" type="button" data-copy="sync">复制 desktop_sync_token</button>
+          </div>
+        </article>
+
+        <article class="pm-card" data-verify-panel>
+          <p class="pm-card__k"><span class="pm-badge">验签</span><span class="pm-badge pm-badge--muted">同一设备指纹</span></p>
+          <h2 class="pm-card__title">按真实结果写「有效 / 无效」</h2>
+          <p class="flow__note">验签带上刚拿到的 <code>license_token</code> 与本页指纹。接口返回 200 才写有效；4xx / 5xx 写无效并给原因码。</p>
+          <div class="flow__actions">
+            <button class="btn btn--ghost" type="button" data-verify disabled>验签</button>
+          </div>
+          <p class="tier-apply__result" data-verify-result aria-live="polite">先完成激活，拿到 license_token 后才能验签。本页不会用假令牌伪造通过。</p>
+          <ul class="flow__list" data-verify-list></ul>
+        </article>
+
+        <section class="pm-missing" aria-labelledby="codesTitle">
+          <h2 class="pm-missing__title" id="codesTitle">常见失败原因码（原样来自接口）</h2>
+          <p class="pm-missing__intro">下面这些是服务端真实会返回的原因码；页面只做解释，不改变结果。</p>
+          <ul class="pm-missing__list">
+            <li><code>LICENSE_NOT_FOUND</code>：许可 ID 不存在（检查是否把订单 ID 当成许可 ID）。</li>
+            <li><code>LICENSE_BUYER_MISMATCH</code>：邮箱与许可登记的买家不一致。</li>
+            <li><code>LICENSE_NOT_ACTIVE</code>：许可已吊销或暂停。</li>
+            <li><code>LICENSE_DEVICE_LIMIT</code>：已绑定其他设备且达到上限。</li>
+            <li><code>LICENSE_DEVICE_MISMATCH</code> / <code>LICENSE_DEVICE_NOT_ACTIVATED</code>：验签时的指纹与该许可绑定的设备不一致，或该设备还没激活。</li>
+            <li><code>MARKET_UPDATE_REQUIRED</code>：上报的客户端版本低于强制更新下限。</li>
+            <li><code>LICENSE_SIGNING_NOT_CONFIGURED</code>：服务端没有配置授权签名密钥（503），此时无法激活或许可验签。</li>
+            <li><code>DEVICE_FINGERPRINT_REQUIRED</code> / <code>NETWORK</code> / <code>TIMEOUT</code>：指纹没提交成功，或请求根本没到接口。</li>
+          </ul>
+        </section>
+
+        <p class="flow__note">还没有许可 ID？<a class="flow__link" href="checkout.html">去结算页</a>走一遍沙箱下单与支付，支付成功后会显示许可 ID。</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="index.html">返回首页</a> · <a href="market.html">商品市场</a> · <a href="download.html">下载</a></p></div></footer>
+<script>
+(function () {
+  'use strict';
+
+  // 网页读不到桌面端版本，按接口默认值上报；后台强制更新下限更高时会返回 426。
+  var CLIENT_VERSION = '0.0.0';
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  function $(selector) { return document.querySelector(selector); }
+  function textOr(value, fallback) {
+    return value === undefined || value === null || value === '' ? fallback : String(value);
+  }
+  /* 单一部署：官网与 /api 同源，不再读取构建期 siteBaseUrl。 */
+  function apiBase() {
+    return '';
+  }
+  function readBody(response) {
+    return response.text().then(function (raw) {
+      var data = null;
+      if (raw) { try { data = JSON.parse(raw); } catch (error) { data = null; } }
+      if (!response.ok) {
+        throw {
+          code: data && data.code ? String(data.code) : 'HTTP_' + response.status,
+          message: data && data.error ? String(data.error) : '接口返回 HTTP ' + response.status,
+          status: response.status
+        };
+      }
+      if (data === null) throw { code: 'BAD_JSON', message: '接口返回的不是 JSON', status: response.status };
+      return data;
+    });
+  }
+  function request(path, body) {
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (controller) controller.abort(); }, 12000);
+    var init = {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { accept: 'application/json' },
+      signal: controller ? controller.signal : undefined
+    };
+    if (body !== undefined) {
+      init.headers['content-type'] = 'application/json';
+      init.body = JSON.stringify(body);
+    }
+    return fetch(apiBase() + path, init).then(function (response) {
+      clearTimeout(timer);
+      return readBody(response);
+    }, function (error) {
+      clearTimeout(timer);
+      var aborted = error && error.name === 'AbortError';
+      throw {
+        code: aborted ? 'TIMEOUT' : 'NETWORK',
+        message: aborted
+          ? '请求超时（12 秒）'
+          : '网络请求失败：同源接口未启动、跨域被拒或站点基地址不对'
+      };
+    });
+  }
+  function setStatus(text, state) {
+    var node = $('[data-activate-status]');
+    if (!node) return;
+    node.textContent = text;
+    node.hidden = false;
+    node.setAttribute('data-state', state || '');
+  }
+  function setResult(selector, text, state) {
+    var node = $(selector);
+    if (!node) return;
+    node.textContent = text;
+    node.setAttribute('data-state', state || '');
+  }
+  function show(node, visible) {
+    var target = typeof node === 'string' ? $(node) : node;
+    if (!target) return;
+    target.hidden = !visible;
+  }
+  function focusQuietly(node) {
+    if (!node || typeof node.focus !== 'function') return;
+    try { node.focus({ preventScroll: true }); } catch (error) { try { node.focus(); } catch (inner) { /* 焦点失败不算错误 */ } }
+  }
+  function epochText(seconds) {
+    var value = Number(seconds);
+    if (!isFinite(value) || value <= 0) return '未提供';
+    try {
+      return new Date(value * 1000).toLocaleString('zh-CN');
+    } catch (error) {
+      return String(seconds);
+    }
+  }
+  function graceText(seconds) {
+    var value = Number(seconds);
+    if (!isFinite(value) || value < 0) return '未提供';
+    if (value >= 86400) return (value / 86400).toFixed(1) + ' 天（' + value + ' 秒）';
+    if (value >= 3600) return (value / 3600).toFixed(1) + ' 小时（' + value + ' 秒）';
+    return value + ' 秒';
+  }
+  function updateText(update) {
+    if (!update || typeof update !== 'object') return '接口未返回更新判定';
+    if (update.blocking === true) {
+      return '强制更新（' + textOr(update.reason, '原因未说明') + '）：上报版本低于下限，本次请求被拒。';
+    }
+    if (update.required === true) {
+      return '建议更新：min_client=' + textOr(update.min_client, '未提供') + '，当前不阻断。';
+    }
+    return '无需更新（min_client=' + textOr(update.min_client, '未提供') + '）';
+  }
+  function listOf(values) {
+    if (!Array.isArray(values) || !values.length) return '';
+    return values.map(function (value) { return String(value); }).join('、');
+  }
+
+  var query = null;
+  try { query = new URLSearchParams(window.location.search || ''); } catch (error) { query = null; }
+  var productId = query ? (query.get('product') || '').trim() : '';
+  var prefill = query ? (query.get('license') || '').trim() : '';
+  var state = { fingerprint: '', token: '', syncToken: '', submitting: false, verifying: false, computing: false };
+
+  function rawFingerprint() {
+    var width = typeof window.screen !== 'undefined' ? window.screen.width : '';
+    var height = typeof window.screen !== 'undefined' ? window.screen.height : '';
+    return (navigator.userAgent || '') + width + height + (navigator.language || '');
+  }
+
+  function loadFingerprint() {
+    if (state.computing) return;
+    state.computing = true;
+    var fingerprintNode = $('[data-fingerprint]');
+    var rawNode = $('[data-fingerprint-raw]');
+    var submit = $('[data-activate-submit]');
+    var retry = $('[data-fp-actions]');
+    var raw = rawFingerprint();
+    if (rawNode) rawNode.textContent = raw;
+    if (fingerprintNode) fingerprintNode.textContent = '计算中…';
+    if (submit) submit.disabled = true;
+    show(retry, false);
+    setStatus('正在用 crypto.subtle.digest(SHA-256) 计算浏览器指纹…', 'loading');
+    $('[data-fingerprint-hint]').textContent = '这串值会随激活请求一起提交，用于把许可绑定到这台设备。';
+
+    var failure = function (code, message) {
+      state.fingerprint = '';
+      state.computing = false;
+      if (fingerprintNode) fingerprintNode.textContent = '不可用';
+      if (submit) submit.disabled = true;
+      show(retry, true);
+      $('[data-fingerprint-hint]').textContent = code + ' · ' + message;
+      setStatus('指纹计算失败：' + code + '。没有指纹就不会提交激活（不伪造一个）。', 'error');
+    };
+
+    if (!(window.crypto && window.crypto.subtle && typeof window.crypto.subtle.digest === 'function')) {
+      failure('CRYPTO_SUBTLE_UNAVAILABLE', '当前上下文没有 crypto.subtle：请用 https 或 localhost 打开本页，file:// 与普通 http 下浏览器不提供 WebCrypto。');
+      return;
+    }
+    if (typeof window.TextEncoder !== 'function') {
+      failure('TEXTENCODER_UNAVAILABLE', '当前浏览器没有 TextEncoder，无法把指纹原文编码成字节。');
+      return;
+    }
+    window.crypto.subtle.digest('SHA-256', new window.TextEncoder().encode(raw)).then(function (buffer) {
+      var bytes = new Uint8Array(buffer);
+      var hex = '';
+      for (var index = 0; index < bytes.length; index += 1) {
+        hex += (bytes[index] < 16 ? '0' : '') + bytes[index].toString(16);
+      }
+      state.fingerprint = hex.slice(0, 40);
+      state.computing = false;
+      if (fingerprintNode) fingerprintNode.textContent = state.fingerprint;
+      if (submit) submit.disabled = false;
+      show(retry, true);
+      setStatus('指纹已就绪（40 位十六进制，来自浏览器本地计算）', 'live');
+    }, function (error) {
+      failure('CRYPTO_DIGEST_FAILED', 'crypto.subtle.digest 失败：' + (error && error.message ? String(error.message) : '未知错误'));
+    });
+  }
+
+  function renderActivation(data) {
+    var license = data && data.license && typeof data.license === 'object' ? data.license : {};
+    var token = data && data.license_token ? String(data.license_token) : '';
+    var syncToken = data && data.desktop_sync_token ? String(data.desktop_sync_token) : '';
+    state.token = token;
+    state.syncToken = syncToken;
+    show('[data-activation]', true);
+
+    $('[data-license-token]').textContent = token || '接口未返回 license_token';
+    $('[data-sync-token]').textContent = syncToken || '接口未返回 desktop_sync_token';
+    $('[data-lic-scope]').textContent = '许可 ' + textOr(license.lid, '未返回') + ' · 商品 ' + textOr(license.pid, '未返回');
+    $('[data-lic-tier]').textContent = textOr(license.tier, '未提供');
+    $('[data-lic-device]').textContent = textOr(data.device_id, '接口未返回 device_id')
+      + (license.dvh ? ' · 设备哈希前缀 ' + String(license.dvh).slice(0, 12) : '');
+    $('[data-lic-grace]').textContent = graceText(data.offline_grace_seconds);
+    $('[data-lic-update]').textContent = updateText(data.update);
+    $('[data-lic-watermark]').textContent = textOr(license.wm, '未提供') + ' / ' + textOr(data.key_id, '未提供');
+
+    var verifyButton = $('[data-verify]');
+    if (verifyButton) verifyButton.disabled = !token;
+    var verifyList = $('[data-verify-list]');
+    if (verifyList) verifyList.textContent = '';
+    var verifyResult = $('[data-verify-result]');
+    if (verifyResult) {
+      verifyResult.textContent = token
+        ? '已拿到 license_token，可以点「验签」用同一指纹复核。'
+        : '接口没有返回 license_token，无法验签。';
+      verifyResult.setAttribute('data-state', token ? 'ok' : 'fail');
+    }
+  }
+
+  function submitActivation(event) {
+    event.preventDefault();
+    if (state.submitting) return;
+    var licenseNode = $('#licenseId');
+    var emailNode = $('#buyerEmail');
+    var nameNode = $('#deviceName');
+    var licenseId = licenseNode ? licenseNode.value.trim() : '';
+    var email = emailNode ? emailNode.value.trim() : '';
+    var deviceName = nameNode ? nameNode.value.trim() : '';
+
+    if (!licenseId) {
+      setResult('[data-activate-result]', '请填许可 ID（mkt_lic_…）；它来自沙箱支付结果，不是订单号。', 'fail');
+      focusQuietly(licenseNode);
+      return;
+    }
+    if (!email) {
+      setResult('[data-activate-result]', '请填买家邮箱：必须与下单邮箱一致。', 'fail');
+      focusQuietly(emailNode);
+      return;
+    }
+    if (!EMAIL_RE.test(email)) {
+      setResult('[data-activate-result]', '邮箱格式不像邮箱：需要形如 name@example.com 的地址。', 'fail');
+      focusQuietly(emailNode);
+      return;
+    }
+    if (!state.fingerprint) {
+      setResult('[data-activate-result]', '指纹还没算出来，因此没有提交激活。请先修好上面的指纹错误再试。', 'fail');
+      return;
+    }
+
+    state.submitting = true;
+    var button = $('[data-activate-submit]');
+    if (button) { button.disabled = true; button.textContent = '激活请求中…'; }
+    setResult('[data-activate-result]', '正在请求 /api/market/licenses/{id}/activate…', '');
+    request('/api/market/licenses/' + encodeURIComponent(licenseId) + '/activate', {
+      buyer_email: email,
+      device_fingerprint: state.fingerprint,
+      device_name: deviceName,
+      client_version: CLIENT_VERSION
+    }).then(function (data) {
+      renderActivation(data || {});
+      setResult('[data-activate-result]', '激活成功：接口返回了 license_token。下一步把它填进桌面端 设置 → 运行时 → 授权。', 'ok');
+      setStatus('数据源：/api/market/licenses/{id}/activate · 激活成功', 'live');
+      if (button) { button.disabled = false; button.textContent = '重新激活'; }
+    }, function (error) {
+      var code = error && error.code ? String(error.code) : 'UNKNOWN';
+      var message = error && error.message ? String(error.message) : '未知错误';
+      setResult('[data-activate-result]', '激活失败：' + code + ' · ' + message + '。没有令牌就没有成功，本页不伪造 license_token。', 'fail');
+      setStatus('数据源：/api/market/licenses/{id}/activate · 失败（' + code + '）', 'error');
+      if (button) { button.disabled = false; button.textContent = '重试激活'; }
+    }).then(function () { state.submitting = false; });
+  }
+
+  function verify() {
+    if (state.verifying) return;
+    if (!state.token) {
+      setResult('[data-verify-result]', '没有 license_token，无法验签。先完成激活。', 'fail');
+      return;
+    }
+    if (!state.fingerprint) {
+      setResult('[data-verify-result]', '指纹不可用，无法验签。', 'fail');
+      return;
+    }
+    state.verifying = true;
+    var button = $('[data-verify]');
+    if (button) { button.disabled = true; button.textContent = '验签中…'; }
+    var list = $('[data-verify-list]');
+    list.textContent = '';
+    setResult('[data-verify-result]', '正在请求 /api/market/licenses/verify…', '');
+
+    var body = {
+      license_token: state.token,
+      device_fingerprint: state.fingerprint,
+      client_version: CLIENT_VERSION
+    };
+    if (productId) body.product_id = productId;
+
+    request('/api/market/licenses/verify', body).then(function (data) {
+      var rows = [];
+      rows.push('许可 ID：' + textOr(data && data.license_id, '未提供'));
+      rows.push('商品 ID：' + textOr(data && data.product_id, '未提供'));
+      rows.push('档位：' + textOr(data && data.tier, '未提供'));
+      rows.push('离线截止：' + epochText(data && data.offline_until));
+      rows.push('完整性：' + textOr(data && data.integrity_status, '未提供'));
+      rows.push('解锁模型：' + (listOf(data && data.models) || '接口未返回'));
+      rows.push('解锁能力：' + (listOf(data && data.features) || '接口未返回'));
+      rows.push('更新判定：' + updateText(data && data.update));
+      rows.forEach(function (text) {
+        var item = document.createElement('li');
+        item.textContent = text;
+        list.appendChild(item);
+      });
+      setResult('[data-verify-result]', '有效（valid）：接口返回 200，令牌签名、设备指纹与许可状态都通过。', 'ok');
+    }, function (error) {
+      var code = error && error.code ? String(error.code) : 'UNKNOWN';
+      var message = error && error.message ? String(error.message) : '未知错误';
+      var item = document.createElement('li');
+      item.textContent = '原因码：' + code + ' · ' + message;
+      list.appendChild(item);
+      setResult('[data-verify-result]', '无效（invalid）：' + code + ' · ' + message + '。这是接口的真实结果，本页没有改成通过。', 'fail');
+    }).then(function () {
+      state.verifying = false;
+      if (button) { button.disabled = false; button.textContent = '再验一次'; }
+    });
+  }
+
+  function fallbackCopy(text) {
+    var area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '-1000px';
+    document.body.appendChild(area);
+    area.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (error) { ok = false; }
+    document.body.removeChild(area);
+    return ok;
+  }
+
+  function copy(kind, button) {
+    var text = kind === 'license' ? state.token : state.syncToken;
+    var done = function (ok) {
+      button.textContent = ok ? '已复制' : '复制失败';
+      button.setAttribute('data-state', ok ? 'done' : 'fail');
+      setTimeout(function () {
+        button.textContent = kind === 'license' ? '复制 license_token' : '复制 desktop_sync_token';
+        button.removeAttribute('data-state');
+      }, 1600);
+    };
+    if (!text) { done(false); return; }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
+      return;
+    }
+    done(fallbackCopy(text));
+  }
+
+  function boot() {
+    var licenseNode = $('#licenseId');
+    var emailNode = $('#buyerEmail');
+    if (licenseNode && prefill) {
+      licenseNode.value = prefill;
+      focusQuietly(emailNode);
+    } else if (licenseNode) {
+      focusQuietly(licenseNode);
+    }
+
+    if (prefill) {
+      $('[data-activate-result]').textContent = '已从链接带入许可 ID：' + prefill + '。确认邮箱与下单邮箱一致后再激活。';
+    } else if (query) {
+      $('[data-activate-result]').textContent = '链接没有带 ?license=，可以手动填写许可 ID。';
+    }
+    if (!query) {
+      setResult('[data-activate-result]', '浏览器不支持 URLSearchParams：链接参数读不到，请手动填写许可 ID。', 'fail');
+    }
+    loadFingerprint();
+  }
+
+  var form = $('[data-activate-form]');
+  if (form) form.addEventListener('submit', submitActivation);
+  var verifyButton = $('[data-verify]');
+  if (verifyButton) verifyButton.addEventListener('click', verify);
+  var retry = $('[data-fp-retry]');
+  if (retry) retry.addEventListener('click', loadFingerprint);
+  var copyButtons = document.querySelectorAll('[data-copy]');
+  for (var index = 0; index < copyButtons.length; index += 1) {
+    (function (button) {
+      button.addEventListener('click', function () { copy(button.getAttribute('data-copy'), button); });
+    }(copyButtons[index]));
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+}());
+</script>
+<script src="main.js" defer></script>
+<script src="site-auth.js" defer></script>
+<script src="assets/brand-bloom.js" defer></script>
+  <script src="assets/nav/nav.js" defer></script>
+</body>
+</html>

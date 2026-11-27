@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雾岛 · 交互叙事原型</title>
+<style>
+  :root{--ink:#e9e4d8;--dim:#8b877d;--bg:#0d1112;--panel:#151b1c;--line:#2a3231;--accent:#9fd3c7;--warm:#e0b080}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:radial-gradient(120% 90% at 50% 0%,#1a2424 0%,var(--bg) 55%,#080b0b 100%);color:var(--ink);font-family:ui-serif,"Songti SC",Georgia,serif;display:flex;flex-direction:column;min-height:100vh}
+  header{display:flex;justify-content:space-between;align-items:center;padding:18px 28px;border-bottom:1px solid var(--line);font-family:ui-sans-serif,"PingFang SC",sans-serif;font-size:12px;letter-spacing:.12em;color:var(--dim)}
+  header b{color:var(--accent);font-weight:500;letter-spacing:.28em}
+  #stage{flex:1;display:grid;place-items:center;padding:28px}
+  .card{width:min(760px,100%);background:linear-gradient(180deg,rgba(30,40,39,.7),rgba(15,20,20,.9));border:1px solid var(--line);padding:clamp(24px,5vw,52px);position:relative;box-shadow:0 40px 90px rgba(0,0,0,.45)}
+  .card:before{content:"";position:absolute;inset:10px;border:1px solid rgba(159,211,199,.08);pointer-events:none}
+  .kicker{font-family:ui-sans-serif;font-size:11px;letter-spacing:.32em;color:var(--dim);margin-bottom:18px}
+  h1{font-size:clamp(28px,4.4vw,46px);line-height:1.15;margin:0 0 20px;font-weight:600}
+  p{line-height:1.95;color:#c8c3b8;font-size:clamp(15px,1.5vw,17px);margin:0 0 14px}
+  .choices{display:grid;gap:10px;margin-top:26px}
+  button{all:unset;cursor:pointer;border:1px solid var(--line);padding:14px 18px;color:var(--ink);font-family:ui-sans-serif,"PingFang SC",sans-serif;font-size:14px;transition:.2s;display:flex;gap:12px;align-items:center}
+  button:hover{border-color:var(--accent);background:rgba(159,211,199,.06);transform:translateX(3px)}
+  button span{color:var(--accent);font-family:ui-monospace,monospace;font-size:11px}
+  .meta{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);font-family:ui-sans-serif;font-size:11px;color:var(--dim);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .end{color:var(--warm)}
+  .bar{height:2px;background:var(--line);margin-bottom:24px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--warm));width:0;transition:width .6s}
+  footer{padding:16px 28px;text-align:center;font-family:ui-sans-serif;font-size:11px;color:#5f6663;border-top:1px solid var(--line)}
+  @media(max-width:560px){header{padding:14px 18px}#stage{padding:14px}.card{padding:24px}button{padding:12px 14px}}
+</style>
+</head>
+<body>
+<header><b>MARGUERITE WORKS</b><span>雾岛 / MIST ISLAND · 约 15 分钟</span></header>
+<div id="stage"><main class="card" id="card"></main></div>
+<footer>进度仅保存在本机浏览器 · 免费体验作品 · 由 Marguerite 官方工坊发布</footer>
+<script>
+const scenes = {
+  start: {
+    kicker: "第一夜 · 潮声",
+    title: "你在岛上醒来，口袋里有一张被水泡软的纸。",
+    body: [
+      "纸上只剩三个字：别回头。",
+      "你不记得自己怎么来的。窗外是雾，雾里有灯。屋子里有两个人：一个在修收音机，一个在煮汤。"
+    ],
+    choices: [
+      ["去问修收音机的人", "radio"],
+      ["去问煮汤的人", "soup"],
+      ["先看那张纸的背面", "paper"]
+    ]
+  },
+  paper: {
+    kicker: "第一夜 · 纸背",
+    title: "背面是一行很小的字：你每天都会忘记。",
+    body: ["字迹是你自己的。墨迹还没有完全干。", "你抬头，看见墙上的日历被人撕到同一天，撕痕有厚厚一叠。"],
+    choices: [["去问修收音机的人", "radio"], ["去问煮汤的人", "soup"]]
+  },
+  radio: {
+    kicker: "第一夜 · 收音机",
+    title: "“你又醒了。”他没有抬头。",
+    body: ["他说你每晚都会问同一个问题，而他们每晚都要决定要不要告诉你。", "“岛上没有船。至少，白天没有。”"],
+    choices: [["问他昨晚发生了什么", "lastnight"], ["去问煮汤的人", "soup"], ["回到窗边", "window"]]
+  },
+  soup: {
+    kicker: "第一夜 · 汤",
+    title: "“喝完再说。”她把碗推过来。",
+    body: ["汤是咸的，里面有一种你叫不出名字的叶子。", "“你每次都不喝完。每次都说，留着明天。”"],
+    choices: [["问她为什么不离开", "why"], ["去问修收音机的人", "radio"], ["把汤喝完", "drink"]]
+  },
+  why: {
+    kicker: "第一夜 · 原因",
+    title: "“因为雾外面，什么都没有。”",
+    body: ["她说这话时没有看你，而是在看窗外那盏灯。", "灯每隔十二秒闪一次。你数了三遍，都是十二秒。"],
+    choices: [["问她灯是谁点的", "light"], ["去问修收音机的人", "radio"]]
+  },
+  lastnight: {
+    kicker: "第一夜 · 昨晚",
+    title: "“你去了灯塔。然后你回来了，但不记得。”",
+    body: ["他调到一个没有声音的频道，指针停在最左边。", "“如果你今晚还去，我会把门锁上。”"],
+    choices: [["答应他，留下", "stay"], ["等他睡着再走", "sneak"]]
+  },
+  window: {
+    kicker: "第一夜 · 窗",
+    title: "雾里有一艘没有灯的船。",
+    body: ["船停在离岸不远的地方，没有锚，也没有人。", "你看了很久，船没有动。你眨了一次眼，它近了一点。"],
+    choices: [["叫醒他们", "wake"], ["一个人去岸边", "shore"]]
+  },
+  drink: {
+    kicker: "第一夜 · 喝完",
+    title: "碗底有一把钥匙。",
+    body: ["钥匙是温的。她看着你，像在等一个她已经听过很多次的答案。", "“这次，你要用它吗？”"],
+    choices: [["去灯塔", "lighthouse"], ["把钥匙放回碗里", "stay"]]
+  },
+  light: {
+    kicker: "第一夜 · 灯",
+    title: "“灯是你点的。”",
+    body: ["她说，你每晚都去灯塔，把灯点亮，然后回来忘记。", "“我们不知道你在等谁。也许你自己知道。”"],
+    choices: [["去灯塔", "lighthouse"], ["留下，等天亮", "stay"]]
+  },
+  wake: {
+    kicker: "第一夜 · 叫醒",
+    title: "你回头时，两个人都不在。",
+    body: ["收音机还在响，汤还在冒气。门从外面被锁上了。", "窗台上的雾凝成水，沿着玻璃往下流，像有人在写字。"],
+    choices: [["从窗户出去", "shore"], ["等他们回来", "stay"]]
+  },
+  shore: {
+    kicker: "第一夜 · 岸",
+    title: "船比你想象中更近。",
+    body: ["船舷上刻着你的名字，刻痕很旧。", "你伸手去摸，船身轻轻一震，雾里传来第二声潮。"],
+    choices: [["上船", "boat"], ["回头看岛上的灯", "lighthouse"]]
+  },
+  sneak: {
+    kicker: "第一夜 · 门",
+    title: "门没有锁。",
+    body: ["你走出去，雾立刻合上。身后没有房子，只有一盏灯在很远的地方亮着。", "你忽然想起纸上的字：别回头。"],
+    choices: [["继续走", "lighthouse"], ["回头", "turn"]]
+  },
+  lighthouse: {
+    kicker: "第一夜 · 灯塔",
+    title: "塔顶有一本签到簿。",
+    body: ["每一页都是同一个日期，同一个签名。最后一页空着，笔放在旁边。", "灯没有亮。你听见楼下有人上楼。"],
+    choices: [["签下名字，点亮灯", "ending_light"], ["躲起来", "ending_hide"], ["把签到簿带走", "ending_book"]]
+  },
+  boat: {
+    kicker: "第一夜 · 船",
+    title: "船里坐着一个人，背对着你。",
+    body: ["他穿着你的外套。他没有回头，只说了一句：“你迟到了。”", "雾散开一条缝，远处是另一座岛。"],
+    choices: [["坐下", "ending_sea"], ["下船", "ending_return"]]
+  },
+  turn: {
+    kicker: "第一夜 · 回头",
+    title: "身后是你自己。",
+    body: ["他站在雾里，手里拿着一张被水泡软的纸。", "他对你说：“别回头。”然后你醒了。"],
+    choices: [["重新开始", "start"]]
+  },
+  stay: {
+    kicker: "第一夜 · 留下",
+    title: "天亮时，雾没有散。",
+    body: ["但你已经不记得昨晚问过什么。", "她端来一碗汤，说：“喝完再说。”"],
+    choices: [["重新开始", "start"]]
+  },
+  ending_light: {
+    kicker: "结局 01 · 守灯人",
+    title: "灯亮了。雾里出现第二条船。",
+    body: ["你没有回头。你听见身后有人叫你，但声音越来越远。", "从这一夜起，岛上多了一个守灯的人。"],
+    ending: "守灯人 / END-01",
+    choices: [["重新开始", "start"]]
+  },
+  ending_hide: {
+    kicker: "结局 02 · 楼梯",
+    title: "上楼的人停在门口，没有进来。",
+    body: ["你听见他放下一样东西，又下楼。天亮后，门口多了一碗还温着的汤。", "你始终没有看清他的脸。"],
+    ending: "楼梯 / END-02",
+    choices: [["重新开始", "start"]]
+  },
+  ending_book: {
+    kicker: "结局 03 · 带走",
+    title: "你带着签到簿离开，岛开始在身后缩小。",
+    body: ["翻开最后一页，上面已经有了你的名字。日期是明天。", "你终于知道，自己不是第一次离开。"],
+    ending: "带走 / END-03",
+    choices: [["重新开始", "start"]]
+  },
+  ending_sea: {
+    kicker: "结局 04 · 迟到",
+    title: "船开了。你始终没有看见他的脸。",
+    body: ["第二座岛和第一座一模一样。岸上站着两个人，一个在修收音机，一个在煮汤。", "他们抬头看你，像第一次见到你。"],
+    ending: "迟到 / END-04",
+    choices: [["重新开始", "start"]]
+  },
+  ending_return: {
+    kicker: "结局 05 · 下船",
+    title: "你回到岸上，雾已经散了。",
+    body: ["房子不见了。只有一张纸落在沙上：别回头。", "你把纸捡起来，放进口袋。口袋里还有一张。"],
+    ending: "下船 / END-05",
+    choices: [["重新开始", "start"]]
+  }
+};
+
+const params = new URLSearchParams(location.search);
+let current = params.get("s") && scenes[params.get("s")] ? params.get("s") : "start";
+const visited = new Set();
+const card = document.getElementById("card");
+
+function render(key) {
+  current = key;
+  const s = scenes[key];
+  visited.add(key);
+  const pct = Math.min(100, Math.round(visited.size / 12 * 100));
+  card.innerHTML = "";
+  const bar = document.createElement("div");
+  bar.className = "bar";
+  bar.innerHTML = `<i style="width:${pct}%"></i>`;
+  card.appendChild(bar);
+  const kicker = document.createElement("div");
+  kicker.className = "kicker";
+  kicker.textContent = s.kicker;
+  card.appendChild(kicker);
+  const h = document.createElement("h1");
+  h.textContent = s.title;
+  card.appendChild(h);
+  s.body.forEach(t => {
+    const p = document.createElement("p");
+    p.textContent = t;
+    card.appendChild(p);
+  });
+  if (s.ending) {
+    const p = document.createElement("p");
+    p.className = "end";
+    p.textContent = "结局编号：" + s.ending + " · 你已经走过 " + visited.size + " 个场景";
+    card.appendChild(p);
+    try {
+      const seen = JSON.parse(localStorage.getItem("mist_endings") || "[]");
+      if (!seen.includes(s.ending)) { seen.push(s.ending); localStorage.setItem("mist_endings", JSON.stringify(seen)); }
+    } catch (e) {}
+  }
+  const box = document.createElement("div");
+  box.className = "choices";
+  s.choices.forEach(([label, next], i) => {
+    const b = document.createElement("button");
+    b.innerHTML = `<span>0${i + 1}</span>${label}`;
+    b.onclick = () => render(next);
+    box.appendChild(b);
+  });
+  card.appendChild(box);
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const endings = (() => { try { return JSON.parse(localStorage.getItem("mist_endings") || "[]").length; } catch (e) { return 0; } })();
+  meta.innerHTML = `<span>已发现结局 ${endings} / 5</span><span>${s.ending ? "本夜结束" : "选择会改变你看见的岛"}</span>`;
+  card.appendChild(meta);
+  history.replaceState(null, "", "?s=" + encodeURIComponent(key));
+}
+
+render(current);
+</script>
+</body>
+</html>

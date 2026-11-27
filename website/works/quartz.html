@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>石英 · 运营仪表盘原型</title>
+<style>
+  :root{--bg:#0b0e12;--panel:#12171d;--panel2:#171d25;--line:#232c36;--text:#e8edf3;--dim:#8b97a6;--jade:#67d6b4;--amber:#e9b872;--rose:#e08a9b;--blue:#78b7ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:ui-sans-serif,"PingFang SC",system-ui,sans-serif}
+  .app{display:grid;grid-template-columns:224px 1fr;min-height:100vh}
+  aside{border-right:1px solid var(--line);padding:22px 16px;background:#0d1116;position:sticky;top:0;height:100vh}
+  .brand{display:flex;align-items:center;gap:10px;font-family:ui-serif,Georgia,serif;font-size:18px;letter-spacing:.06em;margin-bottom:26px}
+  .dot{width:9px;height:9px;background:var(--jade);border-radius:50%;box-shadow:0 0 16px var(--jade)}
+  nav a{display:flex;justify-content:space-between;padding:9px 10px;color:var(--dim);text-decoration:none;font-size:13px;border-radius:6px;margin-bottom:2px}
+  nav a.on,nav a:hover{background:#182028;color:var(--text)}
+  nav span{font-size:10px;color:#55606d}
+  .user{position:absolute;bottom:20px;left:16px;right:16px;font-size:11px;color:var(--dim);border-top:1px solid var(--line);padding-top:14px}
+  main{padding:26px 30px 40px;max-width:1400px}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:22px}
+  h1{font-family:ui-serif,Georgia,serif;font-size:30px;margin:0 0 6px;font-weight:600}
+  .sub{color:var(--dim);font-size:12px}
+  .actions{display:flex;gap:8px}
+  .btn{border:1px solid var(--line);background:var(--panel);color:var(--text);padding:8px 13px;border-radius:6px;font-size:12px;cursor:pointer}
+  .btn.pri{background:var(--jade);color:#06201a;border-color:var(--jade);font-weight:700}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+  .kpi{background:var(--panel);border:1px solid var(--line);padding:16px 16px 14px;border-radius:10px;position:relative;overflow:hidden}
+  .kpi:after{content:"";position:absolute;right:-30px;top:-30px;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle,rgba(103,214,180,.14),transparent 70%)}
+  .kpi small{color:var(--dim);font-size:11px;letter-spacing:.06em}
+  .kpi b{display:block;font-family:ui-serif,Georgia,serif;font-size:30px;margin:8px 0 4px;font-weight:600}
+  .kpi em{font-style:normal;font-size:11px;color:var(--jade)}
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:12px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .panel h2{font-size:13px;margin:0 0 4px;font-weight:600}
+  .panel p.note{color:var(--dim);font-size:11px;margin:0 0 16px}
+  .chart{height:210px;display:flex;align-items:flex-end;gap:7px;padding-top:12px;border-bottom:1px solid var(--line)}
+  .bar{flex:1;background:linear-gradient(180deg,var(--jade),rgba(103,214,180,.18));border-radius:3px 3px 0 0;position:relative;min-height:4px;transition:.5s}
+  .bar:hover:after{content:attr(data-v);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#0a0d10;border:1px solid var(--line);padding:3px 6px;font-size:10px;white-space:nowrap;border-radius:3px}
+  .x{display:flex;gap:7px;margin-top:6px;color:#59636f;font-size:9px}
+  .x span{flex:1;text-align:center}
+  .funnel{display:grid;gap:8px;margin-top:10px}
+  .stage{display:grid;grid-template-columns:82px 1fr 44px;align-items:center;gap:10px;font-size:11px;color:var(--dim)}
+  .track{height:22px;background:#0d1218;border-radius:4px;overflow:hidden}
+  .fill{height:100%;background:linear-gradient(90deg,rgba(120,183,255,.85),rgba(103,214,180,.85));border-radius:4px}
+  .num{text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+  th{text-align:left;color:var(--dim);font-weight:500;font-size:10px;letter-spacing:.08em;padding:8px;border-bottom:1px solid var(--line)}
+  td{padding:10px 8px;border-bottom:1px solid #1b222b;color:#cbd4de}
+  .tag{font-size:10px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+  .tag.up{color:var(--jade);border-color:rgba(103,214,180,.3);background:rgba(103,214,180,.07)}
+  .tag.warn{color:var(--amber);border-color:rgba(233,184,114,.3);background:rgba(233,184,114,.07)}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .cohort{display:grid;grid-template-columns:52px repeat(6,1fr);gap:4px;font-size:10px;margin-top:12px}
+  .cell{aspect-ratio:1.7;display:grid;place-items:center;border-radius:3px;color:#06120f;font-variant-numeric:tabular-nums}
+  .insight{font-family:ui-serif,Georgia,serif;font-size:15px;line-height:1.9;color:#c9d3df}
+  .insight b{color:var(--jade);font-weight:600}
+  .toggle{display:flex;gap:6px;margin-bottom:8px}
+  .toggle button{background:transparent;border:1px solid var(--line);color:var(--dim);padding:4px 9px;border-radius:999px;font-size:10px;cursor:pointer}
+  .toggle button.on{color:var(--text);border-color:var(--jade)}
+  @media(max-width:1000px){.app{grid-template-columns:1fr}aside{position:static;height:auto}.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><span class="dot"></span>石英 / QUARTZ</div>
+    <nav id="nav">
+      <a class="on" href="#overview">总览 <span>01</span></a>
+      <a href="#growth">增长 <span>02</span></a>
+      <a href="#revenue">收入 <span>03</span></a>
+      <a href="#retention">留存 <span>04</span></a>
+      <a href="#funnel">漏斗 <span>05</span></a>
+      <a href="#products">商品 <span>06</span></a>
+      <a href="#team">权限 <span>07</span></a>
+    </nav>
+    <div class="user">示例工作区 · 数据在浏览器内计算<br>最后刷新 <span id="clock"></span></div>
+  </aside>
+  <main>
+    <div class="top">
+      <div><h1>运营总览</h1><div class="sub">过去 30 天 · 所有指标可回溯到事件表 · 无外部统计脚本</div></div>
+      <div class="actions">
+        <div class="toggle" id="range"><button class="on" data-d="30">30 天</button><button data-d="14">14 天</button><button data-d="7">7 天</button></div>
+        <button class="btn" id="export">导出 CSV</button>
+        <button class="btn pri" id="refresh">刷新</button>
+      </div>
+    </div>
+
+    <section class="kpis" id="overview">
+      <div class="kpi"><small>月度经常性收入</small><b id="mrr">¥—</b><em id="mrrD">—</em></div>
+      <div class="kpi"><small>付费转化率</small><b id="cvr">—</b><em id="cvrD">—</em></div>
+      <div class="kpi"><small>授权激活率</small><b id="act">—</b><em id="actD">—</em></div>
+      <div class="kpi"><small>退款率</small><b id="ref">—</b><em id="refD">—</em></div>
+    </section>
+
+    <section class="grid">
+      <div class="panel" id="revenue">
+        <h2>收入与订单</h2><p class="note">按日聚合 · 柱高为收入，悬停查看数值</p>
+        <div class="chart" id="chart"></div>
+        <div class="x" id="axis"></div>
+      </div>
+      <div class="panel">
+        <h2>转化漏斗</h2><p class="note">从访问到授权激活，掉点最大的一步需要解释</p>
+        <div class="funnel" id="funnel"></div>
+      </div>
+    </section>
+
+    <section class="cols">
+      <div class="panel" id="retention">
+        <h2>30 日留存 cohort</h2><p class="note">按首次购买周分组 · 颜色越深留存越高</p>
+        <div class="cohort" id="cohort"></div>
+      </div>
+      <div class="panel" id="growth">
+        <h2>本周结论</h2><p class="note">只写可验证的结论，不写“表现良好”</p>
+        <div class="insight" id="insight"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="products" style="margin-top:12px">
+      <h2>商品表现</h2><p class="note">按净收入排序 · 退款率高于 5% 标记风险</p>
+      <table id="table"><thead><tr><th>商品</th><th>类目</th><th>销量</th><th>净收入</th><th>退款率</th><th>趋势</th></tr></thead><tbody></tbody></table>
+    </section>
+  </main>
+</div>
+<script>
+const seed = 20261121;
+function rnd(n){ let x = Math.sin(seed + n * 97.13) * 10000; return x - Math.floor(x); }
+function fmt(n){ return "¥" + n.toLocaleString("zh-CN"); }
+let days = 30;
+let data = [];
+
+function build() {
+  data = [];
+  for (let i = 0; i < days; i++) {
+    const base = 2600 + i * 90 + Math.sin(i / 3) * 420;
+    const revenue = Math.round(base + rnd(i) * 900);
+    const orders = Math.max(8, Math.round(revenue / 168));
+    data.push({ d: i + 1, revenue, orders });
+  }
+}
+function render() {
+  build();
+  const total = data.reduce((s, x) => s + x.revenue, 0);
+  const orders = data.reduce((s, x) => s + x.orders, 0);
+  document.getElementById("mrr").textContent = fmt(total);
+  document.getElementById("mrrD").textContent = "+" + (7.4 + rnd(days) * 3).toFixed(1) + "% vs 上一周期";
+  document.getElementById("cvr").textContent = (3.6 + rnd(days + 2) * 0.9).toFixed(1) + "%";
+  document.getElementById("cvrD").textContent = orders + " 笔订单";
+  document.getElementById("act").textContent = (78.2 + rnd(days + 3) * 5).toFixed(1) + "%";
+  document.getElementById("actD").textContent = "设备绑定后 24h 内";
+  document.getElementById("ref").textContent = (1.8 + rnd(days + 4) * 0.8).toFixed(1) + "%";
+  document.getElementById("refD").textContent = "低于 3% 目标线";
+
+  const max = Math.max(...data.map(x => x.revenue));
+  const chart = document.getElementById("chart");
+  chart.innerHTML = "";
+  const axis = document.getElementById("axis");
+  axis.innerHTML = "";
+  data.forEach((x, i) => {
+    const b = document.createElement("div");
+    b.className = "bar";
+    b.style.height = Math.max(4, x.revenue / max * 100) + "%";
+    b.dataset.v = fmt(x.revenue) + " · " + x.orders + " 单";
+    chart.appendChild(b);
+    if (i % Math.ceil(days / 7) === 0) {
+      const s = document.createElement("span");
+      s.textContent = "D" + x.d;
+      axis.appendChild(s);
+    }
+  });
+
+  const stages = [["访问", 100, 48210], ["注册", 38, 18320], ["加购", 17, 8194], ["下单", 9.4, 4532], ["支付", 7.1, 3423], ["激活", 5.6, 2701]];
+  const f = document.getElementById("funnel");
+  f.innerHTML = "";
+  stages.forEach(([name, pct, n]) => {
+    const row = document.createElement("div");
+    row.className = "stage";
+    row.innerHTML = `<span>${name}</span><div class="track"><div class="fill" style="width:${pct}%"></div></div><span class="num">${n.toLocaleString()}</span>`;
+    f.appendChild(row);
+  });
+
+  const cohort = document.getElementById("cohort");
+  cohort.innerHTML = "";
+  cohort.appendChild(document.createElement("span"));
+  for (let i = 0; i < 6; i++) { const h = document.createElement("span"); h.textContent = "W" + i; h.style.color = "#59636f"; cohort.appendChild(h); }
+  for (let r = 0; r < 5; r++) {
+    const label = document.createElement("span");
+    label.textContent = "第 " + (r + 1) + " 周";
+    label.style.color = "#59636f";
+    cohort.appendChild(label);
+    for (let c = 0; c < 6; c++) {
+      const v = c === 0 ? 100 : Math.max(4, Math.round(62 * Math.pow(0.72, c) + rnd(r * 9 + c) * 9));
+      const cell = document.createElement("div");
+      cell.className = "cell";
+      cell.style.background = `rgba(103,214,180,${0.12 + v / 130})`;
+      cell.textContent = v + "%";
+      cohort.appendChild(cell);
+    }
+  }
+
+  document.getElementById("insight").innerHTML =
+    `本周期 <b>${fmt(total)}</b> 收入中，<b>${Math.round(orders * 0.31)}</b> 笔来自“设计稿”类目，客单价高于均值 <b>18%</b>。<br><br>` +
+    `漏斗最大掉点在“加购 → 下单”（<b>-45%</b>），与结算页协议勾选和支付方式缺失有关；建议先补齐支付方式，再动价格。<br><br>` +
+    `退款率 <b>${(1.8 + rnd(days + 4) * 0.8).toFixed(1)}%</b>，低于 3% 目标线；本周不需要做退款专项。`;
+
+  const rows = [
+    ["落地页设计稿 · 花房", "设计稿", 214, 189420, "1.2%", "up"],
+    ["代码审计流水线", "工作流", 168, 166320, "0.8%", "up"],
+    ["深研编排器", "智能体", 142, 183180, "2.1%", "up"],
+    ["Git 安全扫描器", "工具", 96, 152640, "1.4%", "up"],
+    ["终端主题 · 极光", "主题", 88, 16720, "6.2%", "warn"],
+    ["桌宠 · 露米", "智能体", 71, 41890, "3.8%", "warn"]
+  ];
+  const tbody = document.querySelector("#table tbody");
+  tbody.innerHTML = rows.map(([name, cat, sales, net, refund, trend]) =>
+    `<tr><td>${name}</td><td><span class="tag">${cat}</span></td><td>${sales}</td><td>${fmt(net)}</td><td><span class="tag ${trend}">${refund}</span></td><td>${trend === "up" ? "↑ 稳定" : "→ 观察"}</td></tr>`
+  ).join("");
+
+  document.getElementById("clock").textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+}
+
+document.getElementById("range").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  document.querySelectorAll("#range button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+  days = Number(b.dataset.d);
+  render();
+});
+document.getElementById("refresh").onclick = render;
+document.getElementById("export").onclick = () => {
+  const csv = "day,revenue_cents,orders\n" + data.map(x => `${x.d},${x.revenue},${x.orders}`).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = "quartz-metrics.csv";
+  a.click();
+};
+render();
+</script>
+</body>
+</html>

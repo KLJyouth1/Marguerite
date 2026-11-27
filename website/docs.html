@@ -4,19 +4,46 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>技术规格与可验证证据 — Marguerite</title>
-<meta name="description" content="原首页技术规格、演示、能力、FAQ 与证据内容。">
-<link rel="icon" href="assets/brand/logo-mark.svg" type="image/svg+xml">
+<meta name="description" content="Marguerite 的技术规格、九项能力、演示与可逐项核对的交付证据。">
+<!-- canonical 用相对路径：正式域名与 site-config.js 的 siteBaseUrl 未定，定下后由部署注入绝对地址，避免写死第三方域名。 -->
+<link rel="canonical" href="docs.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="技术规格与可验证证据 — Marguerite">
+<meta property="og:description" content="Marguerite 的技术规格、九项能力、演示与可逐项核对的交付证据。">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="技术规格与可验证证据 — Marguerite">
+<meta name="twitter:description" content="Marguerite 的技术规格、九项能力、演示与可逐项核对的交付证据。">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"技术规格与可验证证据 — Marguerite","description":"Marguerite 的技术规格、九项能力、演示与可逐项核对的交付证据。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"Marguerite"}}</script>
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
 <link rel="stylesheet" href="styles.css">
 <script>document.documentElement.classList.add('js');</script>
+  <link rel="stylesheet" href="assets/nav/nav.css">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
-<header class="nav"><div class="notice" data-notice data-campaign-mount><p class="notice__text">原首页内容已迁移到本页；所有内部跳转均可在离线状态使用。</p></div><div class="nav__inner"><a class="brand" href="index.html"><img class="brand__pic" src="assets/brand/logo-mark.svg" alt="" width="24" height="24"><span class="brand__name">MARGUERITE</span></a><nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="license.html">服务档位</a><a href="market.html">市场</a><a href="download.html">下载</a></nav></div></header>
+<header class="nav">
+  <div class="notice" data-notice data-campaign-mount><p class="notice__text">技术规格、能力边界与证据都在这一页，全部可以离线读完。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
+  <div class="nav__inner">
+    <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
 <main id="main">
+  <h1 class="sr-only">技术规格与可验证证据</h1>
   <section class="band band--film" id="film" aria-labelledby="filmTitle">
     <div class="wrap">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">THE FILM · 85 SECONDS</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="filmTitle">鼓点落下的地方，画面才切</h2>
         <p class="sec-take">这一节可以只看画面；时间轴怎么来的，写在下面两行。</p>
         <p class="sec-dek">
@@ -31,10 +58,10 @@
           <!-- ACT 0 · hook -->
           <div class="act act--hook" data-act="hook" data-start="0" data-end="6.13">
             <div class="hook__mark">
-              <img src="assets/brand/logo-mark.svg" alt="" width="76" height="76" loading="lazy" decoding="async">
+              <img src="assets/brand/svg/marguerite-mark-dark.svg" alt="" width="76" height="76" loading="lazy" decoding="async">
             </div>
-            <p class="act__eyebrow" data-ver>MARGUERITE · 0.2.22</p>
-            <h3 class="act__big">A DESK THAT<br>THINKS WITH YOU</h3>
+            <p class="act__eyebrow" data-ver>MARGUERITE · 0.2.25</p>
+            <div class="act__big">A DESK THAT<br>THINKS WITH YOU</div>
             <p class="act__sub">本地优先的桌面 Agent 工作台</p>
           </div>
 
@@ -190,12 +217,11 @@
       <span class="pitch__scrim"></span>
     </div>
     <div class="wrap">
-      <div class="pitch__hero reveal-up">
+      <div class="pitch__hero">
         <div class="pitch__copy">
           <header class="sec-head">
-            <p class="sec-index">THE SPEC SHEET / 002</p>
             <h2 class="sec-title" id="pitchTitle">一台只为你干活的机器</h2>
-            <p class="sec-take">永久免费、零账号、零上传——你付出去的只是一次安装。</p>
+            <p class="sec-take">本地功能永久免费、无需账号、内容不上传——你付出去的只是一次安装。</p>
             <p class="sec-dek">
               图里是真实界面，不是渲染图。下面每一行都能在仓库里复核：MIT 协议、17.6 MB 的下载器、
               回环端口、六种界面语言。广告位最容易说的话是「更好用」，这里只写能被指认的东西。
@@ -203,7 +229,7 @@
           </header>
           <div class="pitch__price">
             <b>永久免费</b>
-            <span>MIT 协议 · 没有订阅制<br><em>也没有「升级解锁」的按钮</em></span>
+            <span>MIT 协议 · 本地功能不设订阅<br><em>云端推理可选；Creator/Pro 可自助月付，团队/企业仅登记</em></span>
           </div>
           <div class="pitch__cta">
             <a class="btn btn--solid" href="download.html#download">下载桌面端</a>
@@ -212,7 +238,7 @@
         </div>
 
         <div class="pitch__shot">
-          <span class="pitch__badge"><b>0.2.22</b> · Windows x64</span>
+          <span class="pitch__badge"><b>0.2.25</b> · Windows x64</span>
           <div class="pitch__shotframe">
             <picture><source type="image/webp" srcset="assets/ui/chat.webp"><img src="assets/ui/chat.png" alt="Marguerite 聊天界面实录：真实会话、工具回执与模型选择" width="1440" height="900" loading="lazy" decoding="async"></picture>
           </div>
@@ -228,8 +254,8 @@
         </div>
       </div>
 
-      <div class="pitch__stats reveal-up">
-        <div class="pstat"><b>免费</b><span>MIT 协议 · 没有订阅制</span></div>
+      <div class="pitch__stats">
+        <div class="pstat"><b>免费</b><span>MIT 协议 · 本地功能不收费</span></div>
         <div class="pstat"><b>17.6<small> MB</small></b><span>专用下载器（MargueriteDownloader.exe）</span></div>
         <div class="pstat"><b>0<small> 个</small></b><span>对外开放的端口</span></div>
         <div class="pstat"><b>6<small> 种</small></b><span>界面语言</span></div>
@@ -262,21 +288,20 @@
         </article>
       </div>
 
-      <div class="pitch__spec reveal-up" role="group" aria-label="产品规格">
+      <div class="pitch__spec" role="group" aria-label="产品规格">
         <div class="pspec__row"><span>形态</span><b>单个 Rust 可执行文件 · CLI / TUI / 桌面 / Web 四入口同源，换界面不换引擎</b></div>
         <div class="pspec__row"><span>平台</span><b>Windows x64 · 安装包内置离线 WebView2，安装过程不需要联网</b></div>
         <div class="pspec__row"><span>界面语言</span><b>简体中文 / English / 日本語 / Deutsch / Español / Français（六语键位对齐）</b></div>
         <div class="pspec__row"><span>网络边界</span><b>回环 <code>127.0.0.1:18790</code> · 对外开放端口 0 个 · 局域网访问被拒</b></div>
         <div class="pspec__row"><span>数据落点</span><b>会话 / 台账 / 记忆写在本地目录 · 无账号体系 · 不上传文件</b></div>
-        <div class="pspec__row"><span>授权</span><b>MIT License · 0.2.22</b></div>
+        <div class="pspec__row"><span>授权</span><b>MIT License · 0.2.25</b></div>
       </div>
     </div>
   </section>
 
   <section class="band band--alt" id="onepager" aria-labelledby="opTitle">
     <div class="wrap">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">ONE PAGER · 三段就够</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="opTitle">一次排查，最后只留一页纸</h2>
         <p class="sec-take">根因、证据、下一步——过程可以很长，交付物应该只有三段。</p>
         <p class="sec-dek">
@@ -285,7 +310,7 @@
         </p>
       </header>
 
-      <div class="op reveal-up">
+      <div class="op">
         <ol class="op__steps">
           <li>
             <b>01</b>
@@ -335,8 +360,7 @@
 
   <section class="band" id="entries" aria-labelledby="entriesTitle">
     <div class="wrap">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">ONE ENGINE · FOUR ENTRIES</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="entriesTitle">一个引擎，四个入口</h2>
         <p class="sec-take">界面换四套、引擎只有一套——本页所有「一致」都来自这一点。</p>
         <p class="sec-dek">
@@ -345,7 +369,7 @@
         </p>
       </header>
 
-      <div class="entries__tabs reveal-up" role="tablist" aria-label="四个入口">
+      <div class="entries__tabs" role="tablist" aria-label="四个入口">
         <button class="entries__tab is-active" type="button" role="tab" id="tab-cli" aria-controls="entry-cli" aria-selected="true"><i>01</i>CLI 命令行</button>
         <button class="entries__tab" type="button" role="tab" id="tab-tui" aria-controls="entry-tui" aria-selected="false"><i>02</i>TUI 终端工作台</button>
         <button class="entries__tab" type="button" role="tab" id="tab-gui" aria-controls="entry-gui" aria-selected="false"><i>03</i>桌面端</button>
@@ -426,32 +450,31 @@
 
   <section class="band band--alt" id="shots" aria-labelledby="shotsTitle">
     <div class="wrap">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">REAL INTERFACE</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="shotsTitle">不是渲染图，是实录</h2>
         <p class="sec-take">每一张都是本机真跑后的截图，可以直接拿去跟你的屏幕比对。</p>
         <p class="sec-dek">聊天与设置都在「玛格丽特·星夜」主题、星夜壁纸、桌宠在位的前提下截取。滚动时镜头缓慢推近，细节留在原处。</p>
       </header>
 
       <div class="shots shots--wide">
-        <figure class="shot shot--desktop zoom-shot reveal-up">
+        <figure class="shot shot--desktop zoom-shot">
           <div class="shot__bar" aria-hidden="true"><span></span><span></span><span></span></div>
           <picture><source type="image/webp" srcset="assets/ui/chat.webp"><img src="assets/ui/chat.png" alt="Marguerite 聊天界面：工具回执、思考过程与模型选择" loading="lazy" width="1440" height="900"></picture>
           <figcaption>聊天 · 工具回执与过程可见</figcaption>
         </figure>
 
-        <figure class="shot shot--desktop zoom-shot reveal-up">
+        <figure class="shot shot--desktop zoom-shot">
           <div class="shot__bar" aria-hidden="true"><span></span><span></span><span></span></div>
           <picture><source type="image/webp" srcset="assets/ui/settings.webp"><img src="assets/ui/settings.png" alt="Marguerite 设置页：主题、语言与声音" loading="lazy" width="1440" height="900"></picture>
           <figcaption>设置 · 主题与语言即时生效</figcaption>
         </figure>
 
-        <figure class="shot shot--half zoom-shot reveal-up">
+        <figure class="shot shot--half zoom-shot">
           <picture><source type="image/webp" srcset="assets/ui/wallpaper.webp"><img src="assets/ui/wallpaper.png" alt="壁纸中心：六款预设与遮罩强度" loading="lazy" width="1440" height="900"></picture>
           <figcaption>壁纸中心 · 六款预设与可读性遮罩</figcaption>
         </figure>
 
-        <figure class="shot shot--half zoom-shot reveal-up">
+        <figure class="shot shot--half zoom-shot">
           <picture><source type="image/webp" srcset="assets/ui/pet.webp"><img src="assets/ui/pet.png" alt="桌宠页：可切换的立体桌宠" loading="lazy" width="1440" height="900"></picture>
           <figcaption>桌宠 · 独立皮肤与整卡拖动</figcaption>
         </figure>
@@ -461,15 +484,14 @@
 
   <section class="band" id="demo" aria-labelledby="demoTitle">
     <div class="wrap">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">OPERATION DEMO</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="demoTitle">打字、点击、生成，一气呵成</h2>
         <p class="sec-take">这块输入框是真的，不信就打一行字试试。</p>
         <p class="sec-dek">下面这块是真的输入框：你可以自己打字，也可以点「示例」。发送后按真实节奏流式生成，并先落一条工具回执。</p>
       </header>
 
       <div class="demo">
-        <div class="demo__window reveal-up">
+        <div class="demo__window">
           <div class="demo__topbar">
             <span class="dot"></span><span class="dot"></span><span class="dot"></span>
             <span class="demo__path">marguerite / chat</span>
@@ -487,8 +509,8 @@
             <div class="demo__row">
               <div class="demo__chips" aria-hidden="true">
                 <span class="chip">标准方案</span>
-                <span class="chip chip--ghost">deepseek</span>
-                <span class="chip chip--ghost">8</span>
+                <span class="chip chip--ghost">Marguerite</span>
+                <span class="chip chip--ghost">Pro</span>
               </div>
               <button class="btn btn--solid btn--sm" type="button" data-demo-send>发送</button>
             </div>
@@ -497,10 +519,10 @@
 
         <div class="demo__side">
           <ol class="demo__steps">
-            <li class="reveal-up"><b>01 · 真实输入</b><span>原生 textarea，可输入、可换行、Ctrl+Enter 发送。</span></li>
-            <li class="reveal-up"><b>02 · 工具先行</b><span>先落一条工具回执（搜索 4 条来源 · 2.1s），再给出结论。</span></li>
-            <li class="reveal-up"><b>03 · 流式生成</b><span>按 12 字/秒流式写入，块状光标跟随。</span></li>
-            <li class="reveal-up"><b>04 · 诚实边界</b><span>本演示在浏览器内运行，不联网、不发送内容；真实产品里的结果来自你自己的模型与工具。</span></li>
+            <li><b>01 · 真实输入</b><span>原生 textarea，可输入、可换行、Ctrl+Enter 发送。</span></li>
+            <li><b>02 · 工具先行</b><span>先落一条工具回执（搜索 4 条来源 · 2.1s），再给出结论。</span></li>
+            <li><b>03 · 流式生成</b><span>按 12 字/秒流式写入，块状光标跟随。</span></li>
+            <li><b>04 · 诚实边界</b><span>本演示在浏览器内运行，不联网、不发送内容；真实产品里的结果来自你自己的模型与工具。</span></li>
           </ol>
           <p class="demo__foot">想换一句？直接改上面的输入框，或按 <kbd>示例</kbd>。</p>
           <button class="btn btn--ghost btn--sm" type="button" data-demo-example>示例：再给一版更短的</button>
@@ -511,14 +533,13 @@
 
   <section class="band band--alt" id="compare" aria-labelledby="cmpTitle">
     <div class="wrap">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">WHY DIFFERENT</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="cmpTitle">三种形态，三种代价</h2>
         <p class="sec-take">三种形态真正的差别不在功能表，而在「谁掌握你的数据」。</p>
         <p class="sec-dek">不比参数，只比「东西在哪里跑、过程能不能看见、结果能不能复核」。</p>
       </header>
 
-      <div class="cmp reveal-up" role="table" aria-label="形态对比">
+      <div class="cmp" role="table" aria-label="形态对比">
         <div class="cmp__head" role="row">
           <span role="columnheader">维度</span>
           <span role="columnheader" class="cmp__us">Marguerite</span>
@@ -561,7 +582,7 @@
       </p>
 
       <!-- 5 Whys：把「为什么」问到能做决定的那一层；每一层都带可伪证条件 -->
-      <div class="why reveal-up" data-proof="why-chain">
+      <div class="why" data-proof="why-chain">
         <header class="why__hd">
           <p class="why__k">5 WHYS · 问到能做决定为止</p>
           <h3 class="why__t">为什么是工作台，而不是又一个聊天框？</h3>
@@ -591,7 +612,7 @@
             <div class="why__body">
               <p class="why__q"><b>为什么</b>要靠机制而不是承诺？</p>
               <p class="why__a">因为承诺不可执行，机制会拦人。门禁红了就不许说完成；契约里声明了但没实现的方法，构建直接失败；被跳过的检查永远不算通过。</p>
-              <p class="why__e"><span class="why__tag">机制</span>47 项全量门禁 · RPC 契约守卫 · RPC 方法 512 条 · 幽灵声明 0 条</p>
+              <p class="why__e"><span class="why__tag">机制</span>43 项全量门禁 · RPC 契约守卫 · RPC 方法 541 条 · 幽灵声明 0 条</p>
               <p class="why__f">可伪证：摘掉脚本，任意一项红都不会再有人知道。</p>
             </div>
           </li>
@@ -621,15 +642,14 @@
 
   <section class="band" id="capabilities" aria-labelledby="capTitle">
     <div class="wrap">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">CAPABILITIES</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="capTitle">一个核心，九项硬功夫</h2>
         <p class="sec-take">九项全在代码里，没有一项写「即将支持」。</p>
         <p class="sec-dek">不是功能清单，是写进代码、能在你自己机器上验证的事实——每张卡都标注了它住在仓库哪个目录。</p>
       </header>
 
       <div class="cards">
-        <article class="card reveal-up">
+        <article class="card">
           <span class="card__icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
           </span>
@@ -638,16 +658,16 @@
           <p class="card__where"><code>core/</code> · <code>gui/src-tauri/</code></p>
         </article>
 
-        <article class="card reveal-up">
+        <article class="card">
           <span class="card__icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
           </span>
           <h3 class="card__title">本地优先网关</h3>
           <p class="card__body">内嵌网关默认只监听 <code>127.0.0.1:18790</code>。局域网内其他机器扫不到，你的代码不为了「检索」离开这台机器。</p>
-          <p class="card__where"><code>core/src/gateway/</code> · 512 条 RPC 方法声明</p>
+          <p class="card__where"><code>core/src/gateway/</code> · 541 条 RPC 方法声明</p>
         </article>
 
-        <article class="card reveal-up">
+        <article class="card">
           <span class="card__icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
           </span>
@@ -656,7 +676,7 @@
           <p class="card__where"><code>core/src/memory/</code></p>
         </article>
 
-        <article class="card reveal-up">
+        <article class="card">
           <span class="card__icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
           </span>
@@ -665,7 +685,7 @@
           <p class="card__where"><code>core/src/governance/</code> · PlanGate</p>
         </article>
 
-        <article class="card reveal-up">
+        <article class="card">
           <span class="card__icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           </span>
@@ -674,7 +694,7 @@
           <p class="card__where"><code>core/src/orchestration/</code> · <code>team.members</code></p>
         </article>
 
-        <article class="card reveal-up">
+        <article class="card">
           <span class="card__icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
           </span>
@@ -683,7 +703,7 @@
           <p class="card__where"><code>core/src/plan/</code> · <code>plans.run.advance</code></p>
         </article>
 
-        <article class="card reveal-up">
+        <article class="card">
           <span class="card__icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
           </span>
@@ -692,7 +712,7 @@
           <p class="card__where"><code>core/src/terminal/</code> · <code>core/src/sandbox/</code></p>
         </article>
 
-        <article class="card reveal-up">
+        <article class="card">
           <span class="card__icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/><path d="m10 13 2 2 4-4"/></svg>
           </span>
@@ -701,7 +721,7 @@
           <p class="card__where"><code>core/src/gateway/artifacts.rs</code> · <code>artifacts.*</code></p>
         </article>
 
-        <article class="card reveal-up">
+        <article class="card">
           <span class="card__icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>
           </span>
@@ -715,14 +735,13 @@
 
   <section class="band band--alt band--tactics" id="tactics" aria-labelledby="tacTitle">
     <div class="wrap">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">TACTICAL REHEARSAL · 战术推演</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="tacTitle">开火之前，先让失败发生一次</h2>
         <p class="sec-take">把主智能体、专家团、子智能体、蜂群的组合，先放进一台可复现的推演机里跑一遍。</p>
         <p class="sec-dek">协作不是人越多越好。同一张任务 DAG，换一种拓扑，失败概率、耗时与 token 账单会走向相反的方向。下面每一种拓扑都对应 <code>core/src/tactics/</code> 里可执行的模型；交互台只演示机制，不产生可引用数字。</p>
       </header>
 
-      <div class="tac reveal-up">
+      <div class="tac">
         <div class="tac__main">
           <div class="tac__tabs" role="tablist" aria-label="协作拓扑">
             <button class="tac__tab is-active" type="button" role="tab" id="topoSolo" aria-selected="true" aria-controls="tacStage" data-topo="solo"><b>Solo</b><span>单人</span></button>
@@ -777,27 +796,27 @@
 
   <section class="band band--alt" id="discipline" aria-labelledby="discTitle">
     <div class="wrap">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">ENGINEERING DISCIPLINE</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="discTitle">纪律不是口号，是会拦你合并的脚本</h2>
         <p class="sec-take">守卫红了就不许说「完成」——这句靠脚本执行，不靠自觉。</p>
-        <p class="sec-dek">十四道架构守卫在每次 <code>npm run typecheck</code> 时全部执行，任何一道变红都不许声称「完成」。这一节的每个数字都是源码树实测。</p>
+        <p class="sec-dek">十六道架构守卫在每次 <code>npm run typecheck</code> 时全部执行，任何一道变红都不许声称「完成」。这一节的每个数字都是源码树实测。</p>
       </header>
 
       <div class="stats">
-        <div class="stat reveal-up" data-proof="views"><b class="stat__n"><span data-count="53">53</span></b><span class="stat__l">控制台视图（webui/src/views）</span><code class="stat__c">ls webui/src/views/*.vue</code></div>
-        <div class="stat reveal-up" data-proof="core-modules"><b class="stat__n"><span data-count="72">72</span></b><span class="stat__l">内核子系统模块（core/src）</span><code class="stat__c">ls -d core/src/*/</code></div>
-        <div class="stat reveal-up" data-proof="tools"><b class="stat__n"><span data-count="76">76</span></b><span class="stat__l">内置工具（含终端/沙箱/工作台）</span><code class="stat__c">agent.selfcheck · tools.count</code></div>
-        <div class="stat reveal-up" data-proof="rpc"><b class="stat__n"><span data-count="512">512</span></b><span class="stat__l">RPC 方法声明 · 幽灵声明 0 条</span><code class="stat__c">npm run typecheck</code></div>
+        <div class="stat" data-proof="views"><b class="stat__n"><span data-count="56">56</span></b><span class="stat__l">控制台视图（webui/src/views）</span><code class="stat__c">ls webui/src/views/*.vue</code></div>
+        <div class="stat" data-proof="core-modules"><b class="stat__n"><span data-count="72">72</span></b><span class="stat__l">内核子系统模块（core/src）</span><code class="stat__c">ls -d core/src/*/</code></div>
+        <div class="stat" data-proof="tools"><b class="stat__n"><span data-count="76">76</span></b><span class="stat__l">内置工具（含终端/沙箱/工作台）</span><code class="stat__c">agent.selfcheck · tools.count</code></div>
+        <div class="stat" data-proof="rpc"><b class="stat__n"><span data-count="541">541</span></b><span class="stat__l">RPC 方法声明 · 幽灵声明 0 条</span><code class="stat__c">npm run typecheck</code></div>
       </div>
 
-      <div class="guards reveal-up" role="list" aria-label="十四道架构守卫">
+      <div class="guards" role="list" aria-label="十六道架构守卫">
         <span class="guard" role="listitem">架构分层</span>
         <span class="guard" role="listitem">聊天安全</span>
         <span class="guard" role="listitem">色板令牌</span>
         <span class="guard" role="listitem">动效时长</span>
         <span class="guard" role="listitem">圆角令牌</span>
         <span class="guard" role="listitem">主题契约</span>
+        <span class="guard" role="listitem">主题差异化</span>
         <span class="guard" role="listitem">主题作用域</span>
         <span class="guard" role="listitem">跨面板令牌</span>
         <span class="guard" role="listitem">i18n 六语全键对齐</span>
@@ -808,7 +827,7 @@
         <span class="guard" role="listitem">状态事件 kind 契约</span>
       </div>
 
-      <div class="native reveal-up">
+      <div class="native">
         <div class="native__hd">
           <p class="native__k">NATIVE HARDENING · 安装包防反编译</p>
           <h3 class="native__t">把 Python 侧车编译成原生码，也把没编的部分写清楚</h3>
@@ -834,19 +853,19 @@
       </div>
 
       <div class="cards cards--honest">
-        <article class="card reveal-up">
+        <article class="card">
           <h3 class="card__title">「未报告」纪律</h3>
           <p class="card__body">后端没给的字段，界面一律显示「未报告」——不用 0 冒充、不用猜测补位。空态必须给出真实原因（单选直答 / 尚未派活 / 读取失败），绝不静默。</p>
         </article>
-        <article class="card reveal-up">
+        <article class="card">
           <h3 class="card__title">「跳过 ≠ 通过」</h3>
           <p class="card__body">门禁脚本里被跳过的检查在汇总中单独列出，永远不计入通过；任何「完成」声明都必须挂着当轮新鲜的退出码 0。</p>
         </article>
-        <article class="card reveal-up">
+        <article class="card">
           <h3 class="card__title">硬编码棘轮</h3>
-          <p class="card__body">界面模板里的硬编码中文被棘轮基线锁死（当前 46 行）：只许降不许升，新文案必须走 i18n 六语言键。漏一个键，六语言对齐守卫直接变红。</p>
+          <p class="card__body">界面模板里的硬编码中文被棘轮基线锁死（当前 43 行）：只许降不许升，新文案必须走 i18n 六语言键。漏一个键，六语言对齐守卫直接变红。</p>
         </article>
-        <article class="card reveal-up">
+        <article class="card">
           <h3 class="card__title">实测先于声称</h3>
           <p class="card__body">2026-10-26 的独立审计结论原话：「这个应用比文档声称的完整得多」——审计同时发现文档里两项「待办」早已完成。照抄过期文档会返工，所以这里只写实测。</p>
         </article>
@@ -856,30 +875,29 @@
 
   <section class="band band--alt" id="trust" aria-labelledby="trustTitle">
     <div class="wrap">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">LOCAL FIRST · THREE PROMISES</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="trustTitle">本地优先，不是一句口号</h2>
         <p class="sec-take">这三条不需要你相信作者，只需要你打开终端。</p>
         <p class="sec-dek">三条都能在你自己的机器上当场验证，验证方式就写在卡片里。</p>
       </header>
 
       <div class="trust">
-        <article class="trust__card reveal-up">
+        <article class="trust__card">
           <p class="trust__k">01 · 回环</p>
           <h3 class="trust__t">网关只监听 127.0.0.1</h3>
           <p class="trust__d">内嵌网关默认绑定 <code>127.0.0.1:18790</code>，同一局域网里的其他机器扫不到这个端口。你的代码不为了「检索」离开这台机器。</p>
           <p class="trust__how">验证：另一台机器上 <code>telnet &lt;本机IP&gt; 18790</code>，连不上才对。</p>
         </article>
-        <article class="trust__card reveal-up">
+        <article class="trust__card">
           <p class="trust__k">02 · 离线</p>
           <h3 class="trust__t">断网也能装、能跑</h3>
           <p class="trust__d">安装包内含离线 WebView2，安装不需要联网。接本地模型时推理也完全离线；接云端提供方时才需要网络。</p>
           <p class="trust__how">验证：拔掉网线装一遍，装完直接打开。</p>
         </article>
-        <article class="trust__card reveal-up">
+        <article class="trust__card">
           <p class="trust__k">03 · 可复核</p>
           <h3 class="trust__t">每个数字都对应一条命令</h3>
-          <p class="trust__d">版本号 15 处同步、安装包 SHA256、47 项发版门禁——下面证据区的每个数字，都能在仓库里跑同一条命令复核。</p>
+          <p class="trust__d">版本号 15 处同步、安装包 SHA256、43 项发版门禁——下面证据区的每个数字，都能在仓库里跑同一条命令复核。</p>
           <p class="trust__how">验证：<code>bash scripts/verify.sh --clean --all</code>，全绿才算数；<br>本页的测试基线（通过数与失败数）和门禁项数另有 <code>python scripts/check-website-claims.py</code> 对 README 的质量闸门表逐条重测，漂一处就红；本页其余数字不在这条对账里，各自标自己的来源；本地模型那一节的数字对的是 v0.17-C 发布物与模型仓库 README。</p>
         </article>
       </div>
@@ -888,35 +906,34 @@
 
   <section class="band band--alt" id="evidence" aria-labelledby="evTitle">
     <div class="wrap">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">EVIDENCE</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="evTitle">可被验证，不是形容词</h2>
         <p class="sec-take">每个数字都对应一句命令；跑不出来，就算我们写错。</p>
         <p class="sec-dek">提交前必须全绿的门禁，每一条都对应一句能在本机跑的命令。</p>
       </header>
 
       <div class="stats">
-        <div class="stat reveal-up" data-proof="core-tests"><b class="stat__n"><span data-count="5594">5594</span></b><span class="stat__l">核心测试通过 · 7 失败 · 34 忽略</span><code class="stat__c">cargo test -p marguerite-core --lib</code></div>
-        <div class="stat reveal-up" data-proof="webui-tests"><b class="stat__n"><span data-count="5700">5700</span></b><span class="stat__l">控制台单测通过 · 10 失败 · 2 跳过</span><code class="stat__c">npm run test:unit</code></div>
-        <div class="stat reveal-up" data-proof="gate"><b class="stat__n"><span data-count="47">47</span></b><span class="stat__l">全量门禁检查项（当前调度）</span><code class="stat__c">scripts/verify.sh --all</code></div>
-        <div class="stat reveal-up" data-proof="cli-routes"><b class="stat__n"><span data-count="21">21</span></b><span class="stat__l">CLI 路由 · 三处同步</span><code class="stat__c">core/src/cli/program.rs</code></div>
+        <div class="stat" data-proof="core-tests"><b class="stat__n"><span data-count="5594">5594</span></b><span class="stat__l">核心测试通过 · 7 失败 · 34 忽略</span><code class="stat__c">cargo test -p marguerite-core --lib</code></div>
+        <div class="stat" data-proof="webui-tests"><b class="stat__n"><span data-count="6426">6426</span></b><span class="stat__l">控制台单测通过 · 0 失败 · 2 跳过</span><code class="stat__c">npm run test:unit</code></div>
+        <div class="stat" data-proof="gate"><b class="stat__n"><span data-count="43">43</span></b><span class="stat__l">全量门禁检查项（当前调度）</span><code class="stat__c">scripts/verify.sh --all</code></div>
+        <div class="stat" data-proof="cli-routes"><b class="stat__n"><span data-count="22">22</span></b><span class="stat__l">CLI 路由 · 三处同步</span><code class="stat__c">core/src/cli/program.rs</code></div>
       </div>
 
-      <div class="gate reveal-up">
+      <div class="gate">
         <div class="term term--gate" data-proof="gate">
-          <p class="term__line"><span class="term__ps1">$</span> 2026-11-06 分层复测（本轮未运行 verify.sh --clean --all）</p>
-          <p class="term__line">[FAIL] core tests · 5594 passed / 7 failed / 34 ignored（2026-11-06，exit 101）</p>
-          <p class="term__line">[FAIL] webui tests · 5700 passed / 10 failed / 2 skipped（2026-11-06，exit 1）</p>
+          <p class="term__line"><span class="term__ps1">$</span> 2026-11-24 官网数字复测（core/pyengine 沿用 2026-11-06 基线，本轮只复跑控制台单测与静态计数；未运行 verify.sh --clean --all）</p>
+          <p class="term__line">[FAIL] core tests · 5594 passed / 7 failed / 34 ignored（2026-11-06 基线，本轮未复跑）</p>
+          <p class="term__line">[PASS] webui tests · 6426 passed / 0 failed / 2 skipped（2026-11-24，exit 0）</p>
           <p class="term__line">[INFO] clippy --workspace · 本轮未复跑，当前结果无法证实</p>
           <p class="term__line">[FAIL] pyengine unit · 834 passed / 1 failed / 7 skipped（2026-11-06）</p>
           <p class="term__line">[INFO] pyengine gateway · 55% 后无 pytest 汇总，无法证实</p>
           <p class="term__line">[FAIL] pyengine 契约族 · 4445 passed / 12 failed / 391 skipped（2026-11-06）</p>
           <p class="term__line">[FAIL] pyengine collect · 20609 collected / 1 error（2026-11-06）</p>
           <p class="term__line term__ok">[PASS] workbench · 73 passed（2026-11-06，exit 0）</p>
-          <p class="term__line">[INFO] 当前 47 项完整干净门禁未运行，不宣称全绿</p>
+          <p class="term__line">[INFO] 当前 43 项完整干净门禁未运行，不宣称全绿</p>
         </div>
         <p class="gate__note">
-          2026-11-06 本轮只复跑分层测试与静态审计，未运行 <code>verify.sh --clean --all</code>，因此不对当前 47 项作全绿断言。core 实测 5594 通过 / 7 失败 / 34 忽略，webui 实测 5700 通过 / 10 失败 / 2 跳过；接线审计新增 9 个无发货消费端方法与 1 个孤儿模块，仍为红。
+          2026-11-24 本轮只复跑控制台单测与静态计数（代码行数、RPC 声明、门禁调度项数），未运行 <code>verify.sh --clean --all</code>，因此不对当前 43 项作全绿断言。core 沿用 2026-11-06 基线：5594 通过 / 7 失败 / 34 忽略；webui 本轮实测 6426 通过 / 0 失败 / 2 跳过。2026-11-06 的接线审计曾记下 9 个无发货消费端方法与 1 个孤儿模块，仍为红。
           「跳过 ≠ 通过」：被跳过的检查在汇总里单独列出，永远不计入通过。源码树在发布之后持续演进，收口口径始终是同一句话：<code>verify.sh</code> 全绿才算数。
         </p>
       </div>
@@ -925,50 +942,54 @@
 
   <section class="band" id="faq" aria-labelledby="faqTitle">
     <div class="wrap faq">
-      <header class="sec-head reveal-up">
-        <p class="sec-index">FAQ</p>
+      <header class="sec-head">
         <h2 class="sec-title" id="faqTitle">把该问的先问完</h2>
         <p class="sec-take">答案都指向文件或命令，没有一句「视情况而定」。</p>
-        <p class="sec-dek">八条，答案都对得上仓库里的文件或命令；没有把握的我们不写。</p>
+        <p class="sec-dek">九条，答案都对得上仓库里的文件或命令；没有把握的我们不写。</p>
       </header>
 
       <div class="faq__list">
-        <details class="faq__item reveal-up">
+        <details class="faq__item">
           <summary>一定要联网才能用吗？<span class="faq__mark" aria-hidden="true"></span></summary>
           <div class="faq__body"><p>安装不需要联网：安装包内含离线 WebView2，装完就能打开。运行时是否联网取决于你配置的模型——接本地模型可以完全离线，接云端提供方时才需要网络。</p></div>
         </details>
 
-        <details class="faq__item reveal-up">
+        <details class="faq__item">
+          <summary>云端模型背后是谁？<span class="faq__mark" aria-hidden="true"></span></summary>
+          <div class="faq__body"><p>对外只使用 Marguerite 的模型 ID、版本、上下文与价格。上游供应商、真实模型名与渠道信息只保留在管理员审计侧，不会出现在页面、<code>/v1/models</code>、响应头或错误体里。匿名化只约束身份元信息，不改变模型的任务能力、推理深度与工具调用。</p></div>
+        </details>
+
+        <details class="faq__item">
           <summary>我的内容会被发到哪里？<span class="faq__mark" aria-hidden="true"></span></summary>
           <div class="faq__body"><p>内嵌网关默认只绑定 <code>127.0.0.1:18790</code>，同一局域网里的其他机器也访问不到。本站页面本身不含第三方统计脚本——你在这一页上的所有操作都只发生在浏览器里。</p></div>
         </details>
 
-        <details class="faq__item reveal-up">
+        <details class="faq__item">
           <summary>为什么下载前要先播一段片头？<span class="faq__mark" aria-hidden="true"></span></summary>
-          <div class="faq__body"><p>下载器把「下载 → 校验 → 安装」串成一段能看懂的流程：专用更专业，避免安装包没下完就启动安装。安装包约 411 MB，内含离线 WebView2 与 Python 3.12。</p></div>
+          <div class="faq__body"><p>下载器把「下载 → 校验 → 安装」串成一段能看懂的流程：专用更专业，避免安装包没下完就启动安装。安装包约 421 MB，内含离线 WebView2 与 Python 3.12。</p></div>
         </details>
 
-        <details class="faq__item reveal-up">
+        <details class="faq__item">
           <summary>支持哪些系统？<span class="faq__mark" aria-hidden="true"></span></summary>
           <div class="faq__body"><p>目前提供的是 Windows x64 的桌面安装包。其他平台的进展以发布仓库里的实际产物为准，不做预告。</p></div>
         </details>
 
-        <details class="faq__item reveal-up">
+        <details class="faq__item">
           <summary>怎么确认安装包没被改过？<span class="faq__mark" aria-hidden="true"></span></summary>
           <div class="faq__body"><p>发布仓库会给出每个产物的 SHA256；下载器内建了同一个校验值，下载完成后可以直接对照。两者不一致就别装。</p></div>
         </details>
 
-        <details class="faq__item reveal-up">
+        <details class="faq__item">
           <summary>它是单智能体还是多智能体？<span class="faq__mark" aria-hidden="true"></span></summary>
           <div class="faq__body"><p>两者都是。简单问题单选直答；复杂任务会编排成团队 / 蜂群 / 专家团，每个成员的思考、工具调用与结论在看板上实时可见。产物落盘后进入「待审查」，由你确认通过或打回——最终决策权在人，不在自动流水线。</p></div>
         </details>
 
-        <details class="faq__item reveal-up">
+        <details class="faq__item">
           <summary>安装包里的 Python 源码会被直接读走吗？<span class="faq__mark" aria-hidden="true"></span></summary>
           <div class="faq__body"><p>多数侧车模块已编译为原生扩展：1,018 个模块里 858 个不再以 <code>.py</code> 形式发布，清单记录每个模块的源指纹与编译状态。剩下 160 个明文文件不是「漏了」：134 个是包存根、<code>runpy</code> 入口、按文件执行的技能脚本与需要读自身源码的模块，26 个是 Cython 对 PEP 695 <code>type</code> 别名及部分泛型语法的限制。它们逐名列在清单里，不宣称「全部加密」。资源闸门还会拒绝「声称已编译、旁边却躺着明文 <code>.py</code>」的目录。</p></div>
         </details>
 
-        <details class="faq__item reveal-up">
+        <details class="faq__item">
           <summary>可以自己从源码构建吗？<span class="faq__mark" aria-hidden="true"></span></summary>
           <div class="faq__body"><p>仓库还没对外开放构建。内核是 Rust（<code>cargo build --release -p marguerite-core</code>），桌面壳在仓库的 <code>gui/</code> 目录下，与内核共用同一个引擎；开放之后这条就是标准流程，现在先留个位置。</p></div>
         </details>
@@ -989,8 +1010,8 @@
           </linearGradient>
           <radialGradient id="moon" cx="50%" cy="50%" r="50%">
             <stop offset="0" stop-color="#EAF6FF" stop-opacity=".92"/>
-            <stop offset=".42" stop-color="#A9D3F2" stop-opacity=".22"/>
-            <stop offset="1" stop-color="#A9D3F2" stop-opacity="0"/>
+            <stop offset=".42" stop-color="#E9F0FF" stop-opacity=".22"/>
+            <stop offset="1" stop-color="#E9F0FF" stop-opacity="0"/>
           </radialGradient>
           <linearGradient id="ridge1" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="#12202C"/><stop offset="1" stop-color="#0A1219"/>
@@ -999,15 +1020,15 @@
             <stop offset="0" stop-color="#0C1620"/><stop offset="1" stop-color="#060B10"/>
           </linearGradient>
           <linearGradient id="glowWindow" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#FFD9A0"/><stop offset="1" stop-color="#D9A45B"/>
+            <stop offset="0" stop-color="#FF8A3D"/><stop offset="1" stop-color="#D9A45B"/>
           </linearGradient>
           <radialGradient id="lanternGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0" stop-color="#FFD9A0" stop-opacity=".85"/>
+            <stop offset="0" stop-color="#FF8A3D" stop-opacity=".85"/>
             <stop offset="1" stop-color="#D9A45B" stop-opacity="0"/>
           </radialGradient>
           <radialGradient id="flowerGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0" stop-color="#A9D3F2" stop-opacity=".28"/>
-            <stop offset="1" stop-color="#A9D3F2" stop-opacity="0"/>
+            <stop offset="0" stop-color="#E9F0FF" stop-opacity=".28"/>
+            <stop offset="1" stop-color="#E9F0FF" stop-opacity="0"/>
           </radialGradient>
           <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="18"/>
@@ -1046,7 +1067,7 @@
           <path d="M0 22 V64 M-26 43 H26" stroke="#0A1118" stroke-width="2.4" opacity=".8"/>
           <rect x="-26" y="22" width="52" height="42" rx="3" fill="url(#glowWindow)" opacity=".22" filter="url(#soft)"/>
           <rect x="46" y="-2" width="6" height="56" fill="#04070B"/>
-          <circle cx="49" cy="-10" r="4" fill="#FFD9A0"/>
+          <circle cx="49" cy="-10" r="4" fill="#FF8A3D"/>
           <circle cx="49" cy="-10" r="15" fill="url(#lanternGlow)" opacity=".5"/>
           <ellipse cx="0" cy="78" rx="120" ry="16" fill="url(#lanternGlow)" opacity=".22"/>
         </g>
@@ -1063,17 +1084,17 @@
           <circle cx="0" cy="-126" r="10.5" fill="#020407"/>
           <path d="M-12 -120 C -13 -134 -6 -142 0 -142 C 6 -142 13 -134 12 -120 C 6 -116 -6 -116 -12 -120 Z" fill="#020407"/>
           <!-- rim light (moon on the right) -->
-          <path d="M15 -110 C 22 -96 24 -76 21 -52" stroke="#A9D3F2" stroke-width="1.4" opacity=".3" fill="none"/>
-          <path d="M9 -134 C 13 -131 15 -127 16 -123" stroke="#A9D3F2" stroke-width="1" opacity=".35" fill="none"/>
+          <path d="M15 -110 C 22 -96 24 -76 21 -52" stroke="#E9F0FF" stroke-width="1.4" opacity=".3" fill="none"/>
+          <path d="M9 -134 C 13 -131 15 -127 16 -123" stroke="#E9F0FF" stroke-width="1" opacity=".35" fill="none"/>
           <!-- arm holding the lantern -->
           <path d="M11 -92 C 19 -86 23 -80 23 -72" stroke="#020407" stroke-width="8" stroke-linecap="round" fill="none"/>
           <!-- staff -->
           <line x1="-24" y1="-150" x2="-22" y2="-2" stroke="#020407" stroke-width="3"/>
-          <circle cx="-24" cy="-152" r="2.4" fill="#A9D3F2" opacity=".55"/>
+          <circle cx="-24" cy="-152" r="2.4" fill="#E9F0FF" opacity=".55"/>
           <!-- lantern -->
           <line x1="23" y1="-72" x2="23" y2="-64" stroke="#020407" stroke-width="1.3"/>
           <rect x="18" y="-64" width="10" height="13" rx="2" fill="#0B0F15" stroke="#020407" stroke-width="1.2"/>
-          <rect x="19.5" y="-62" width="7" height="9" rx="1" fill="#FFD9A0"/>
+          <rect x="19.5" y="-62" width="7" height="9" rx="1" fill="#FF8A3D"/>
           <circle cx="23" cy="-58" r="22" fill="url(#lanternGlow)" opacity=".6"/>
         </g>
 
@@ -1140,20 +1161,20 @@
             <g transform="translate(0 -6) scale(.52) rotate(320)"><use href="#petal" class="petal" style="--a:0;--i:15"/></g>
             <g transform="translate(0 -6) scale(.52) rotate(350)"><use href="#petal" class="petal" style="--a:0;--i:16"/></g>
           </g>
-          <circle class="flower__core" r="22" fill="#E8D9B8"/>
+          <circle class="flower__core" r="22" fill="#F56600"/>
           <circle class="flower__core" r="13" fill="#D9A45B" opacity=".95"/>
           <circle class="flower__core" r="5" fill="#F3EEE6" opacity=".9"/>
         </g>
       </svg>
 
       <div class="scene__copy">
-        <img class="scene__mark" src="assets/brand/logo-mark.svg" alt="" width="54" height="54" loading="lazy" decoding="async">
+        <img class="scene__mark" src="assets/brand/svg/marguerite-mark-dark.svg" alt="" width="54" height="54" loading="lazy" decoding="async">
         <h2 class="scene__title" id="brandTitle">MARGUERITE</h2>
         <p class="scene__tag">山顶补给站，有人守着。灯亮着，你就知道还能再来一次。</p>
         <div class="scene__actions">
           <a class="btn btn--solid" href="download.html#download">下载桌面端</a>
           <span class="btn btn--soon" aria-disabled="true">
-            源码敬请期待
+            私有仓库，暂不公开
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
           </span>
         </div>
@@ -1162,12 +1183,14 @@
   </section>
 
 </main>
-<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><p class="brand__name">MARGUERITE</p><p class="foot__tag">原首页内容迁移页，事实未删。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">市场</a></li></ul></nav></div></footer>
-<script src="site-config.js" defer></script>
+<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><img class="foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="lazy" decoding="async"><p class="foot__tag">本地优先的桌面 AI Agent 工作台。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">商品市场</a></li><li><a href="assets.html">资产库</a></li></ul></nav></div></footer>
 <script src="pricing.js" defer></script>
 <script src="motion.js" defer></script>
 <script src="main.js" defer></script>
 <script src="beat-map.js" defer></script>
 <script src="cine.js" defer></script>
+<script src="site-auth.js" defer></script>
+<script src="assets/brand-bloom.js" defer></script>
+  <script src="assets/nav/nav.js" defer></script>
 </body>
 </html>

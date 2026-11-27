@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的订单、许可与设备 — Marguerite</title>
+<meta name="description" content="Marguerite 买家自助页：登录后查看订单、已购许可与授权设备。金额、状态与时间只来自同源账户接口；未登录时显示登录引导，不显示错误堆栈。">
+<link rel="canonical" href="account.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="我的订单、许可与设备 — Marguerite">
+<meta property="og:description" content="登录后查看订单、已购许可与授权设备；金额与状态只来自同源账户接口，未登录时显示登录引导。">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="我的订单、许可与设备 — Marguerite">
+<meta name="twitter:description" content="登录后查看订单、已购许可与授权设备；金额与状态只来自同源账户接口。">
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js');</script>
+<link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
+<style>
+  /* 自助页只写布局与状态色：金额、币种、状态与时间全部由接口返回。 */
+  .account-band{padding-top:2.4rem;}
+  .account-section{margin:0 0 2.6rem;}
+  .account-section h2{font-size:1.25rem;margin:0 0 .4rem;}
+  .account-state{margin:0 0 1rem;min-height:1.4em;color:var(--text-2);font-size:.9rem;line-height:1.7;}
+  .account-state[data-state="error"]{color:var(--text);}
+  .account-state[data-state="empty"]{color:var(--text-3);}
+  .account-table{overflow-x:auto;}
+  .account-table .usage-table{min-width:44rem;}
+  .account-note{margin:0 0 1.6rem;color:var(--text-2);font-size:.95rem;line-height:1.7;}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+  <div class="nav__inner">
+    <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
+<main id="main">
+  <section class="band account-band" id="account" aria-labelledby="accountTitle">
+    <div class="wrap">
+      <header class="sec-head">
+        <h1 class="sec-title" id="accountTitle">我的订单、许可与设备</h1>
+        <p class="sec-take">三块数据分别来自 <code>/api/v1/account/orders</code>、<code>/api/v1/account/licenses</code> 与 <code>/api/v1/account/devices</code>。金额按接口返回的 <code>amount_minor</code> / <code>payable_minor</code> 与 <code>currency</code> 现场格式化，页面不写价格。</p>
+      </header>
+
+      <p class="account-note">未登录时接口返回 401，本页显示登录引导而不是错误堆栈；<a href="/account/?mode=login&amp;next=%2Faccount.html&amp;return=%2Faccount.html">先去登录</a>。接口未部署时如实显示状态码，不补示例数据。</p>
+
+      <section class="account-section" id="orders" aria-labelledby="ordersTitle">
+        <h2 id="ordersTitle">我的订单</h2>
+        <p class="account-state" data-account-state="orders" data-state="loading" role="status" aria-live="polite">正在读取订单…</p>
+        <div class="account-table" data-account-table="orders"></div>
+      </section>
+
+      <section class="account-section" id="licenses" aria-labelledby="licensesTitle">
+        <h2 id="licensesTitle">我的许可</h2>
+        <p class="account-state" data-account-state="licenses" data-state="loading" role="status" aria-live="polite">正在读取许可…</p>
+        <div class="account-table" data-account-table="licenses"></div>
+      </section>
+
+      <section class="account-section" id="devices" aria-labelledby="devicesTitle">
+        <h2 id="devicesTitle">我的设备</h2>
+        <p class="account-state" data-account-state="devices" data-state="loading" role="status" aria-live="polite">正在读取设备…</p>
+        <div class="account-table" data-account-table="devices"></div>
+      </section>
+
+      <noscript><p class="account-note">订单、许可与设备由同源接口渲染，这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因。</p></noscript>
+    </div>
+  </section>
+</main>
+<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="index.html">返回首页</a> · <a href="license.html">服务档位</a> · <a href="control.html">控制台 / API</a> · <a href="market.html">商品市场</a> · <a href="download.html">下载</a></p></div></footer>
+<script src="account.js" defer></script>
+<script src="site-auth.js" defer></script>
+<script src="assets/brand-bloom.js" defer></script>
+<script src="assets/nav/nav.js" defer></script>
+</body>
+</html>

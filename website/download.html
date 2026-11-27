@@ -4,25 +4,53 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>下载与校验 — Marguerite</title>
-<meta name="description" content="原首页下载入口、发布仓库与源码构建说明。">
-<link rel="icon" href="assets/brand/logo-mark.svg" type="image/svg+xml">
+<meta name="description" content="下载并校验 Marguerite 桌面端：Windows x64 安装包、离线 WebView2 与 SHA256 校验。">
+<!-- canonical 用相对路径：正式域名与 site-config.js 的 siteBaseUrl 未定，定下后由部署注入绝对地址，避免写死第三方域名。 -->
+<link rel="canonical" href="download.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="下载与校验 — Marguerite">
+<meta property="og:description" content="下载并校验 Marguerite 桌面端：Windows x64 安装包、离线 WebView2 与 SHA256 校验。">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="下载与校验 — Marguerite">
+<meta name="twitter:description" content="下载并校验 Marguerite 桌面端：Windows x64 安装包、离线 WebView2 与 SHA256 校验。">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"下载与校验 — Marguerite","description":"下载并校验 Marguerite 桌面端：Windows x64 安装包、离线 WebView2 与 SHA256 校验。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"Marguerite"}}</script>
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
 <link rel="stylesheet" href="styles.css">
 <script>document.documentElement.classList.add('js');</script>
+  <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
-<header class="nav"><div class="notice" data-notice data-campaign-mount><p class="notice__text">原首页内容已迁移到本页；所有内部跳转均可在离线状态使用。</p></div><div class="nav__inner"><a class="brand" href="index.html"><img class="brand__pic" src="assets/brand/logo-mark.svg" alt="" width="24" height="24"><span class="brand__name">MARGUERITE</span></a><nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="license.html">服务档位</a><a href="market.html">市场</a><a href="download.html">下载</a></nav></div></header>
+<header class="nav">
+  <div class="notice" data-notice data-campaign-mount><p class="notice__text">安装包内含离线 WebView2 与 Python 运行时，断网也能装。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
+  <div class="nav__inner">
+    <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
 <main id="main">
   <section class="band band--cta" id="download" aria-labelledby="dlTitle">
     <div class="wrap">
       <div class="cta">
-        <h2 class="cta__title reveal-up" id="dlTitle">先看一遍片头，再开始用</h2>
-        <p class="sec-take cta__take reveal-up">只有 Windows x64 经过真机验证，其余平台如实标注。</p>
-        <p class="cta__dek reveal-up">Windows x64 · 约 411 MB · 内含离线 WebView2 与 Python 3.12，断网也能装。</p>
+        <h1 class="cta__title" id="dlTitle">先看一遍片头，再开始用</h1>
+        <p class="sec-take cta__take">只有 Windows x64 经过真机验证，其余平台如实标注。</p>
+        <p class="cta__dek">Windows x64，约 421 MB，内含离线 WebView2 与 Python 3.12，断网也能装。正式版只有一个构建，不再分公测与内测。</p>
       </div>
 
       <div class="dl">
-        <article class="dl__card dl__card--primary reveal-up">
+        <article class="dl__card dl__card--primary">
           <p class="dl__k">推荐路径</p>
           <h3 class="dl__t">专用下载器</h3>
           <p class="dl__d">先完整播一遍片头，再打开安装界面。单文件 exe，内建 SHA256 校验。</p>
@@ -35,10 +63,10 @@
           </a>
         </article>
 
-        <article class="dl__card reveal-up">
-          <p class="dl__k">所有版本</p>
+        <article class="dl__card">
+          <p class="dl__k">正式版</p>
           <h3 class="dl__t">发布仓库</h3>
-          <p class="dl__d">历史安装包、SHA256 校验文件与更新记录都放在这里，按版本可查。</p>
+          <p class="dl__d">正式版安装包、SHA256 校验文件与更新记录都放在这里，按版本可查。</p>
           <p class="dl__m">github.com/KLJyouth1/Marguerite-Releases</p>
           <a class="btn btn--ghost"
              href="https://github.com/KLJyouth1/Marguerite-Releases/releases/latest"
@@ -48,26 +76,35 @@
           </a>
         </article>
 
-        <article class="dl__card reveal-up">
+        <article class="dl__card">
           <p class="dl__k">开发者</p>
           <h3 class="dl__t">从源码构建</h3>
-          <p class="dl__d">内核与桌面壳在同一个仓库，共用一套引擎。需要 Rust 工具链；仓库开放节奏还在准备，先留个位置。</p>
+          <p class="dl__d">内核与桌面壳在同一个仓库，共用一套引擎，构建需要 Rust 工具链。源码仓库目前是私有的，公开时间未定。</p>
           <pre class="code"><code>cargo build --release -p marguerite-core</code></pre>
           <span class="btn btn--soon" aria-disabled="true">
-            敬请期待
+            源码暂未公开
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
           </span>
         </article>
       </div>
-      <p class="dl__note reveal-up">配套本地模型：<a href="omnipilot.html#local-model">OmniPilot 1.5B 判断模型 · q4 940.4 MiB · 离线零 token 账单 →</a></p>
+      <div class="dl__verify">
+        <p><strong>安装包未做代码签名。</strong>当前 Windows 构建（如 <code>Marguerite_0.2.25_x64-setup-unsigned.exe</code>）没有 Authenticode 证书，首次运行时 SmartScreen 可能提示“Windows 已保护你的电脑”或“未知发布者”。确认文件来自本项目的 Releases 且哈希一致后，才选择“更多信息 → 仍要运行”。系统无法代你验证发布者，这是未签名构建的已知限制。</p>
+        <p>每个版本在发布页同时提供 <code>SHA256SUMS.txt</code> 与 <code>latest.json</code>。下载后在本机核对安装包哈希：</p>
+        <pre class="code"><code>Get-FileHash .\Marguerite_0.2.25_x64-setup-unsigned.exe -Algorithm SHA256</code></pre>
+        <p>把输出的哈希与同版本 <code>SHA256SUMS.txt</code> 中同名文件那一行比对；不一致就不要运行。哈希一致只说明文件与发布记录相符，不等于代码签名。应用内更新读取 <code>latest.json</code> 的版本、下载地址与更新签名，它和人工核对安装包哈希是两件事。</p>
+      </div>
+      <p class="dl__note">当前开发联调使用本地站点与本地构建；服务器和域名确定后，再生成并发布正式部署包与正式安装包。</p>
+      <p class="dl__note">配套本地模型：<a href="omnipilot.html#local-model">OmniPilot 1.5B 判断模型 · q4 940.4 MiB · 离线零 token 账单 →</a></p>
     </div>
   </section>
 
 </main>
-<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><p class="brand__name">MARGUERITE</p><p class="foot__tag">原首页内容迁移页，事实未删。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">市场</a></li></ul></nav></div></footer>
-<script src="site-config.js" defer></script>
+<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><img class="foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="lazy" decoding="async"><p class="foot__tag">本地优先的桌面 AI Agent 工作台。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">商品市场</a></li><li><a href="control.html">控制台 / API / 权益</a></li><li><a href="assets.html">资产库</a></li></ul></nav></div><p class="foot__status" data-backend-status data-backend-scope="status" hidden></p></footer>
 <script src="pricing.js" defer></script>
 <script src="motion.js" defer></script>
 <script src="main.js" defer></script>
+<script src="site-auth.js" defer></script>
+<script src="assets/brand-bloom.js" defer></script>
+  <script src="assets/nav/nav.js" defer></script>
 </body>
 </html>

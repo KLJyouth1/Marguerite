@@ -1,0 +1,448 @@
+/* ============================================================================
+   Marguerite · 分类聚合式父子导航
+   把官网 .nav__links / 生态页 .eco-nav__links / pro .bar__nav 统一替换为
+   四个父级 + 四栏索引面板；移动端复用原有菜单容器，注入分组折叠。
+   账户、钱包、创作者、后台按钮均保持原节点与原有事件绑定。
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var GROUPS = [
+    {
+      id: 'product',
+      no: '01',
+      en: 'PRODUCT',
+      label: '产品',
+      accent: '#60A5FA',
+      desc: '桌面工作台、推理入口与能力边界。先知道它是什么，再决定怎么用。',
+      links: [
+        { title: '产品总览', note: '桌面端、核心能力与适用场景', href: 'pro.html' },
+        { title: '模型与方案', note: '模型目录、Token 包与订阅权益', href: 'pro.html#plans' },
+        { title: '能力边界', note: '一个核心、四种入口，明确不做什么', href: 'index.html#capabilities' },
+        { title: '技术文档', note: 'API、架构、部署与可验证证据', href: 'docs.html' }
+      ]
+    },
+    {
+      id: 'market',
+      no: '02',
+      en: 'MARKET',
+      label: '市场',
+      accent: '#93C5FD',
+      desc: '技能、游戏、作品与三维作品墙。每一件都标明价格、许可与交付方式。',
+      links: [
+        { title: '生态市场', note: '技能、插件、主题与工作流目录', href: 'ecosystem.html' },
+        { title: '游戏专区', note: '官方游戏与玩家上架作品', href: 'games.html' },
+        { title: '作品专区', note: '创作者作品与交付说明', href: 'works.html' },
+        { title: '三维作品墙', note: '旋转、拖拽、分享与评论', href: 'works.html#wall' },
+        { title: '商品市场', note: '商品详情、价格与订单入口', href: 'market.html' }
+      ]
+    },
+    {
+      id: 'console',
+      no: '03',
+      en: 'CONSOLE',
+      label: '控制台',
+      accent: '#3B82F6',
+      desc: '账户、权益、后台与接口。该登录的登录，该只读的只读，不用假数据顶替。',
+      links: [
+        { title: '账户与权益', note: '登录、已购许可与下载', href: '/account/' },
+        { title: '运营后台', note: '审核、上架、订单与审计', href: '/admin/' },
+        { title: '控制与 API', note: '公开接口、健康检查与入口', href: 'control.html' },
+        { title: '服务档位', note: '五档服务与 MIT 边界', href: 'license.html' },
+        { title: '资产库', note: '已购资产与交付记录', href: 'assets.html' }
+      ]
+    },
+    {
+      id: 'trust',
+      no: '04',
+      en: 'TRUST',
+      label: '规则',
+      accent: '#F56600',
+      desc: '协议、下载校验与更新记录。规则写在前面，证据留在后面。',
+      links: [
+        { title: '协议中心', note: '用户、隐私、买家与卖家协议', href: 'legal.html' },
+        { title: '下载与校验', note: '安装包、哈希与离线 WebView2', href: 'download.html' },
+        { title: '更新日志', note: '版本变化与已知问题', href: 'changelog.html' },
+        { title: '开发记录', note: '设计取舍与实现证据', href: 'field-notes.html' }
+      ]
+    }
+  ];
+
+  var header = document.querySelector('header.nav, header.eco-nav, header.bar');
+  if (!header || header.getAttribute('data-mg-ready') === 'true') return;
+
+  var desktop = header.querySelector('.nav__links:not([data-eco-mobile]), .eco-nav__links:not([data-eco-mobile]), .bar__nav');
+  if (!desktop) return;
+
+  var mobile = header.querySelector('.nav__mobile, .eco-nav__links[data-eco-mobile]');
+  var existingToggle = header.querySelector('#navToggle, [data-eco-menu]');
+  var currentFile = currentFileName();
+  var currentGroup = resolveGroup();
+
+  header.setAttribute('data-mg-ready', 'true');
+  header.classList.add('mg-host');
+
+  /* ---- 顶层父级 ------------------------------------------------------- */
+  var nav = document.createElement('nav');
+  nav.className = 'mg-nav';
+  nav.setAttribute('aria-label', '分类导航');
+  nav.innerHTML = GROUPS.map(function (group) {
+    var current = group.id === currentGroup;
+    return '<button class="mg-nav__item' + (current ? ' is-current' : '') + '"' +
+      ' type="button" data-mg-parent="' + group.id + '"' +
+      ' aria-expanded="false" aria-controls="mgMega"' +
+      (current ? ' aria-current="page"' : '') + '>' +
+      '<span class="mg-nav__no">' + group.no + '</span>' +
+      '<span class="mg-nav__label">' + group.label + '</span>' +
+      '<svg class="mg-nav__chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m2.5 4.5 3.5 3 3.5-3"/></svg>' +
+      '</button>';
+  }).join('');
+
+  desktop.replaceWith(nav);
+
+  /* ---- 全宽索引面板 --------------------------------------------------- */
+  /* 用品牌母版的独立标，不在导航里重绘花瓣。 */
+  var daisy = '<img class="mg-mega__mark" src="assets/brand/svg/marguerite-mark-dark.svg" alt="" width="29" height="29" decoding="async">';
+
+  var mega = document.createElement('div');
+  mega.className = 'mg-mega';
+  mega.id = 'mgMega';
+  mega.setAttribute('aria-hidden', 'true');
+  mega.setAttribute('inert', '');
+  mega.innerHTML =
+    '<div class="mg-mega__inner">' +
+      '<div class="mg-mega__head">' +
+        '<div class="mg-mega__id">' + daisy +
+          '<div><span class="mg-mega__kicker">MARGUERITE / FIELD INDEX</span>' +
+          '<span class="mg-mega__name">分类目录</span></div>' +
+        '</div>' +
+        '<div class="mg-mega__meta"><span>四类入口 · 一条完整路径</span><kbd>ESC</kbd></div>' +
+      '</div>' +
+      '<div class="mg-mega__grid">' +
+        GROUPS.map(function (group) {
+          return '<section class="mg-group" data-mg-group="' + group.id + '" style="--mg-a:' + group.accent + '">' +
+            '<div class="mg-group__top"><span class="mg-group__no">' + group.no + '</span>' +
+            '<span class="mg-group__en">' + group.en + '</span></div>' +
+            '<h2 class="mg-group__title">' + group.label + '</h2>' +
+            '<p class="mg-group__desc">' + group.desc + '</p>' +
+            '<ul class="mg-group__links">' +
+              group.links.map(function (link) {
+                return '<li><a class="mg-group__link' + (isCurrent(link.href) ? ' is-current' : '') + '" href="' + link.href + '"' +
+                  (isCurrent(link.href) ? ' aria-current="page"' : '') + '>' +
+                  '<span class="mg-group__copy"><span class="mg-group__title-text">' + link.title + '</span>' +
+                  '<span class="mg-group__note">' + link.note + '</span></span>' +
+                  '<span class="mg-group__arrow" aria-hidden="true">↗</span></a></li>';
+              }).join('') +
+            '</ul>' +
+          '</section>';
+        }).join('') +
+      '</div>' +
+      '<div class="mg-mega__foot">' +
+        '<span>MARGUERITE · LOCAL-FIRST AGENT WORKBENCH</span>' +
+        '<span class="mg-mega__foot-links"><a href="download.html">下载桌面端</a><a href="/account/">账户</a><a href="/admin/">后台</a></span>' +
+      '</div>' +
+    '</div>';
+
+  header.appendChild(mega);
+
+  var scrim = document.createElement('div');
+  scrim.className = 'mg-scrim';
+  scrim.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(scrim);
+
+  var triggers = Array.prototype.slice.call(nav.querySelectorAll('[data-mg-parent]'));
+  var openTimer = null;
+  var closeTimer = null;
+
+  function setExpanded(open) {
+    triggers.forEach(function (trigger) {
+      trigger.setAttribute('aria-expanded', String(open && trigger === activeTrigger));
+      trigger.classList.toggle('is-open', open && trigger === activeTrigger);
+    });
+  }
+
+  var activeTrigger = null;
+
+  function openMega(groupId, trigger) {
+    window.clearTimeout(closeTimer);
+    activeTrigger = trigger || nav.querySelector('[data-mg-parent="' + groupId + '"]') || null;
+    if (!activeTrigger) return;
+    mega.dataset.spotlight = groupId;
+    mega.classList.add('is-open');
+    mega.removeAttribute('inert');
+    mega.setAttribute('aria-hidden', 'false');
+    scrim.classList.add('is-open');
+    header.classList.add('mg-is-open');
+    setExpanded(true);
+  }
+
+  function closeMega(restoreFocus) {
+    if (!mega.classList.contains('is-open')) return;
+    mega.classList.remove('is-open');
+    mega.setAttribute('aria-hidden', 'true');
+    mega.setAttribute('inert', '');
+    scrim.classList.remove('is-open');
+    header.classList.remove('mg-is-open');
+    setExpanded(false);
+    if (restoreFocus && activeTrigger) {
+      activeTrigger.focus({ preventScroll: true });
+    }
+    activeTrigger = null;
+  }
+
+  function scheduleClose() {
+    window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(function () {
+      if (header.matches(':focus-within') || mega.matches(':hover')) return;
+      closeMega(false);
+    }, 210);
+  }
+
+  triggers.forEach(function (trigger) {
+    var groupId = trigger.dataset.mgParent;
+
+    trigger.addEventListener('click', function (event) {
+      event.preventDefault();
+      if (mega.classList.contains('is-open') && mega.dataset.spotlight === groupId) {
+        closeMega(false);
+      } else {
+        openMega(groupId, trigger);
+      }
+    });
+
+    trigger.addEventListener('pointerenter', function () {
+      if (!window.matchMedia('(hover: hover)').matches) return;
+      window.clearTimeout(closeTimer);
+      if (!mega.classList.contains('is-open')) {
+        window.clearTimeout(openTimer);
+        openTimer = window.setTimeout(function () { openMega(groupId, trigger); }, 80);
+      } else {
+        activeTrigger = trigger;
+        mega.dataset.spotlight = groupId;
+        setExpanded(true);
+      }
+    });
+
+    trigger.addEventListener('pointerleave', function () {
+      window.clearTimeout(openTimer);
+    });
+
+    trigger.addEventListener('focus', function () {
+      window.clearTimeout(closeTimer);
+    });
+
+    trigger.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        openMega(groupId, trigger);
+        var first = mega.querySelector('.mg-group[data-mg-group="' + groupId + '"] .mg-group__link');
+        if (first) first.focus({ preventScroll: true });
+      }
+    });
+  });
+
+  mega.addEventListener('pointerenter', function () {
+    window.clearTimeout(closeTimer);
+  });
+
+  mega.addEventListener('pointerleave', function () {
+    scheduleClose();
+  });
+
+  mega.addEventListener('pointerover', function (event) {
+    var group = event.target.closest('.mg-group');
+    if (group) mega.dataset.spotlight = group.dataset.mgGroup;
+  });
+
+  header.addEventListener('pointerleave', scheduleClose);
+
+  header.addEventListener('focusout', function () {
+    window.setTimeout(function () {
+      if (!header.contains(document.activeElement)) closeMega(false);
+    }, 0);
+  });
+
+  function closeMobileMenu() {
+    if (!mobileHost) return;
+    mobileHost.hidden = true;
+    if (existingToggle) {
+      existingToggle.setAttribute('aria-expanded', 'false');
+      existingToggle.setAttribute('aria-label', '打开目录');
+    }
+    if (!mega.classList.contains('is-open')) scrim.classList.remove('is-open');
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+      closeMega(true);
+      closeMobileMenu();
+    }
+  });
+
+  document.addEventListener('click', function (event) {
+    if (!mega.classList.contains('is-open')) return;
+    if (!header.contains(event.target)) closeMega(false);
+  });
+
+  scrim.addEventListener('click', function () { closeMega(false); });
+
+  scrim.addEventListener('click', function () {
+    if (mobileHost && !mobileHost.hidden && !mega.classList.contains('is-open')) closeMobileMenu();
+  });
+
+  window.addEventListener('resize', function () {
+    if (window.innerWidth <= 1024) closeMega(false);
+  });
+
+  /* ---- 移动端：复用原菜单容器，注入分组折叠 ------------------------- */
+  var mobileHost = mobile;
+  var ownMobile = null;
+
+  if (!mobileHost && !existingToggle) {
+    var proSide = header.querySelector('.bar__side');
+    var proToggle = document.createElement('button');
+    proToggle.className = 'mg-toggle';
+    proToggle.type = 'button';
+    proToggle.setAttribute('aria-label', '打开目录');
+    proToggle.setAttribute('aria-expanded', 'false');
+    proToggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>目录</span>';
+    if (proSide) header.insertBefore(proToggle, proSide);
+    else header.appendChild(proToggle);
+
+    ownMobile = document.createElement('div');
+    ownMobile.className = 'mg-mobile-panel';
+    ownMobile.id = 'mgMobile';
+    ownMobile.hidden = true;
+    header.appendChild(ownMobile);
+    mobileHost = ownMobile;
+    existingToggle = proToggle;
+  }
+
+  if (mobileHost) {
+    mobileHost.classList.add('mg-mobile-host');
+    if (!mobileHost.id) mobileHost.id = 'mgMobile';
+    if (existingToggle) {
+      existingToggle.setAttribute('aria-controls', mobileHost.id);
+      existingToggle.setAttribute('aria-expanded', 'false');
+      existingToggle.setAttribute('aria-label', '打开目录');
+      if (existingToggle.hasAttribute('data-eco-menu')) existingToggle.textContent = '目录';
+      existingToggle.addEventListener('click', function () {
+        window.requestAnimationFrame(function () {
+          existingToggle.setAttribute('aria-expanded', String(!mobileHost.hidden));
+          existingToggle.setAttribute('aria-label', mobileHost.hidden ? '打开目录' : '关闭目录');
+          if (!mobileHost.hidden) scrim.classList.add('is-open');
+          else if (!mega.classList.contains('is-open')) scrim.classList.remove('is-open');
+        });
+      });
+    }
+
+    /* 原移动菜单里的平铺链接移除，保留账户区。 */
+    Array.prototype.slice.call(mobileHost.children).forEach(function (child) {
+      if (child.tagName === 'A') child.remove();
+    });
+
+    var mobileNav = document.createElement('div');
+    mobileNav.className = 'mg-mobile';
+    mobileNav.innerHTML = GROUPS.map(function (group) {
+      var open = group.id === currentGroup;
+      return '<details class="mg-mobile__group" data-mg-group="' + group.id + '" style="--mg-a:' + group.accent + '"' + (open ? ' open' : '') + '>' +
+        '<summary><span class="mg-mobile__no">' + group.no + '</span>' +
+        '<span class="mg-mobile__label">' + group.label + '</span>' +
+        '<span class="mg-mobile__en">' + group.en + '</span></summary>' +
+        '<div class="mg-mobile__body">' +
+          group.links.map(function (link) {
+            return '<a class="mg-mobile__link' + (isCurrent(link.href) ? ' is-current' : '') + '" href="' + link.href + '"' +
+              (isCurrent(link.href) ? ' aria-current="page"' : '') + '>' +
+              '<span><span class="mg-mobile__link-title">' + link.title + '</span>' +
+              '<span class="mg-mobile__link-note">' + link.note + '</span></span>' +
+              '<span class="mg-mobile__link-arrow" aria-hidden="true">↗</span></a>';
+          }).join('') +
+        '</div></details>';
+    }).join('');
+
+    var auth = mobileHost.querySelector('.nav__auth-mobile');
+    if (auth) mobileHost.insertBefore(mobileNav, auth);
+    else mobileHost.appendChild(mobileNav);
+
+    if (ownMobile) {
+      var utility = document.createElement('div');
+      utility.className = 'mg-mobile__utility';
+      utility.innerHTML = '<a href="/account/">账户 / 权益</a><a href="/admin/">运营后台</a><a href="download.html">下载桌面端</a>';
+      ownMobile.appendChild(utility);
+      existingToggle.addEventListener('click', function () {
+        ownMobile.hidden = !ownMobile.hidden;
+        existingToggle.setAttribute('aria-expanded', String(!ownMobile.hidden));
+        existingToggle.setAttribute('aria-label', ownMobile.hidden ? '打开目录' : '关闭目录');
+        if (!ownMobile.hidden) scrim.classList.add('is-open');
+        else if (!mega.classList.contains('is-open')) scrim.classList.remove('is-open');
+      });
+      scrim.addEventListener('click', function () {
+        if (!ownMobile.hidden) {
+          ownMobile.hidden = true;
+          existingToggle.setAttribute('aria-expanded', 'false');
+          existingToggle.setAttribute('aria-label', '打开目录');
+          scrim.classList.remove('is-open');
+        }
+      });
+    }
+
+    mobileHost.addEventListener('click', function (event) {
+      if (event.target.closest('a')) {
+        window.setTimeout(closeMobileMenu, 0);
+      }
+    });
+  }
+
+  /* ---- 当前页判定 ----------------------------------------------------- */
+  function currentFileName() {
+    var path = window.location.pathname.replace(/\\/g, '/').replace(/\/+$/, '');
+    if (!path) return 'index.html';
+    var file = path.split('/').pop();
+    return (file || 'index.html').toLowerCase();
+  }
+
+  function isCurrent(href) {
+    if (!href) return false;
+    if (href.charAt(0) === '/') {
+      var path = window.location.pathname.replace(/\/+$/, '') || '/';
+      var target = href.replace(/\/+$/, '') || '/';
+      return path === target || path.indexOf(target + '/') === 0;
+    }
+    var parts = href.split('#');
+    var file = (parts[0] || currentFile).toLowerCase();
+    var hash = parts[1] || '';
+    if (file !== currentFile) return false;
+    if (hash) return window.location.hash === '#' + hash;
+    return !window.location.hash;
+  }
+
+  function resolveGroup() {
+    var map = {
+      'index.html': 'product',
+      'pro.html': 'product',
+      'product.html': 'product',
+      'omnipilot.html': 'product',
+      'docs.html': 'product',
+      'ecosystem.html': 'market',
+      'games.html': 'market',
+      'works.html': 'market',
+      'market.html': 'market',
+      'control.html': 'console',
+      'license.html': 'console',
+      'assets.html': 'console',
+      'activate.html': 'console',
+      'checkout.html': 'console',
+      'account': 'console',
+      'admin': 'console',
+      'download.html': 'trust',
+      'legal.html': 'trust',
+      'changelog.html': 'trust',
+      'field-notes.html': 'trust'
+    };
+    if (map[currentFile]) return map[currentFile];
+    var found = GROUPS.filter(function (group) {
+      return group.links.some(function (link) { return isCurrent(link.href); });
+    })[0];
+    return found ? found.id : 'product';
+  }
+})();

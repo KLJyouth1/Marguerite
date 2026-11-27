@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>花房 · 品牌视觉系统</title>
+<style>
+  :root{--paper:#f4efe4;--ink:#18221d;--leaf:#2f5d4a;--coral:#df8a70;--line:#d8cebd;--muted:#6f7a72}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:ui-serif,"Songti SC",Georgia,serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 32px}
+  header{display:flex;justify-content:space-between;align-items:center;padding:26px 0;border-bottom:1px solid var(--line);font-family:ui-sans-serif,"PingFang SC",sans-serif;font-size:12px;letter-spacing:.12em}
+  .brand{display:flex;align-items:center;gap:10px;font-family:ui-serif;font-size:20px;letter-spacing:.2em}
+  .mark{width:26px;height:26px}
+  .hero{padding:90px 0 70px;display:grid;grid-template-columns:1.2fr .8fr;gap:48px;align-items:end}
+  .kicker{font-family:ui-sans-serif;font-size:11px;letter-spacing:.32em;color:var(--muted);margin-bottom:18px}
+  h1{font-size:clamp(46px,7vw,92px);line-height:.98;margin:0;font-weight:600;letter-spacing:-.02em}
+  h1 em{font-style:italic;color:var(--leaf)}
+  .lede{font-size:19px;line-height:1.9;color:#435148;max-width:480px;margin:26px 0 0}
+  .hero-card{aspect-ratio:4/5;background:var(--leaf);color:var(--paper);padding:30px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+  .hero-card svg{position:absolute;right:-40px;bottom:-40px;width:78%;opacity:.9}
+  .hero-card small{font-family:ui-sans-serif;font-size:10px;letter-spacing:.28em;opacity:.7}
+  .hero-card b{font-size:34px;font-weight:500;line-height:1.3;position:relative;z-index:1}
+  section{padding:60px 0;border-top:1px solid var(--line)}
+  .sec-head{display:flex;justify-content:space-between;gap:20px;align-items:baseline;margin-bottom:30px;flex-wrap:wrap}
+  h2{font-size:32px;margin:0;font-weight:600}
+  .sec-head p{max-width:420px;color:var(--muted);font-family:ui-sans-serif;font-size:13px;line-height:1.8;margin:0}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .tile{background:#faf6ec;border:1px solid var(--line);padding:26px;min-height:200px}
+  .tile b{display:block;font-size:20px;margin:12px 0 8px;font-weight:600}
+  .tile p{color:#536058;font-family:ui-sans-serif;font-size:13px;line-height:1.8;margin:0}
+  .num{font-family:ui-monospace;font-size:11px;color:var(--coral)}
+  .palette{display:grid;grid-template-columns:repeat(5,1fr);height:150px;border:1px solid var(--line)}
+  .swatch{display:flex;align-items:flex-end;padding:14px;font-family:ui-monospace;font-size:10px;letter-spacing:.04em}
+  .type-row{display:grid;grid-template-columns:180px 1fr;gap:24px;padding:22px 0;border-bottom:1px solid var(--line);align-items:baseline}
+  .type-row span{font-family:ui-sans-serif;font-size:11px;color:var(--muted);letter-spacing:.1em}
+  .specimen{font-size:clamp(28px,4vw,54px);line-height:1.1}
+  .apps{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}
+  .poster{background:var(--coral);color:#2a1712;padding:34px;min-height:360px;display:flex;flex-direction:column;justify-content:space-between}
+  .poster b{font-size:clamp(32px,4.5vw,58px);line-height:1.1;font-weight:500}
+  .pack{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .box{border:1px solid var(--line);background:#faf6ec;padding:22px;display:flex;flex-direction:column;justify-content:space-between;min-height:174px}
+  .box .dotmark{width:44px;height:44px;border-radius:50%;background:var(--leaf);position:relative}
+  footer{padding:40px 0 60px;border-top:1px solid var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:20px;font-family:ui-sans-serif;font-size:11px;color:var(--muted)}
+  @media(max-width:860px){.hero{grid-template-columns:1fr}.hero-card{max-width:420px}.grid{grid-template-columns:1fr}.apps{grid-template-columns:1fr}.palette{grid-template-columns:repeat(5,1fr);height:110px}.type-row{grid-template-columns:1fr;gap:8px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div class="brand"><svg class="mark" viewBox="0 0 64 64" fill="none"><g stroke="#2f5d4a" stroke-width="3"><path d="M32 33C27 25 27 16 32 8c5 8 5 17 0 25Z"/><path d="M32 33C27 25 27 16 32 8c5 8 5 17 0 25Z" transform="rotate(60 32 32)"/><path d="M32 33C27 25 27 16 32 8c5 8 5 17 0 25Z" transform="rotate(120 32 32)"/><path d="M32 33C27 25 27 16 32 8c5 8 5 17 0 25Z" transform="rotate(180 32 32)"/><path d="M32 33C27 25 27 16 32 8c5 8 5 17 0 25Z" transform="rotate(240 32 32)"/><path d="M32 33C27 25 27 16 32 8c5 8 5 17 0 25Z" transform="rotate(300 32 32)"/></g><circle cx="32" cy="34" r="4" fill="#df8a70"/></svg>花房</div><span>BRAND SYSTEM / 2026</span></header>
+
+  <section class="hero" style="border:0;padding-top:70px">
+    <div>
+      <div class="kicker">VISUAL IDENTITY · 38 PAGES</div>
+      <h1>让每一次出现，<br>都像<em>同一朵花</em>。</h1>
+      <p class="lede">一套从八瓣母题生长出来的视觉系统。克制，但不冷淡；有植物感，但不装饰过度。所有资产共用一套栅格与色阶。</p>
+    </div>
+    <div class="hero-card">
+      <small>GREENHOUSE / 01</small>
+      <b>在有限的<br>颜色里，<br>做无限的花。</b>
+      <svg viewBox="0 0 300 300" fill="none" stroke="#f4efe4" stroke-width="1.2" opacity=".8"><circle cx="150" cy="150" r="60"/><circle cx="150" cy="150" r="100"/><circle cx="150" cy="150" r="140"/><path d="M150 10v280M10 150h280"/></svg>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>母题</h2><p>八瓣花不是装饰，而是栅格：每一次旋转都落在 45° 的倍数上，缩放时保持同一视觉重量。</p></div>
+    <div class="grid">
+      <div class="tile"><span class="num">01 / MARK</span><b>八瓣网格</b><p>最小 16px 仍可辨识；负形与正形等重，单色印刷不需要改稿。</p></div>
+      <div class="tile"><span class="num">02 / RHYTHM</span><b>三段留白</b><p>标题、正文、落款之间固定 1:2:3 的呼吸比例，移动端只压缩字号，不压缩留白。</p></div>
+      <div class="tile"><span class="num">03 / VOICE</span><b>克制的肯定</b><p>少用形容词，多用动词。所有主张后面跟一个可核对的事实。</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>色彩</h2><p>奶油纸、墨绿、珊瑚与两种中性色。对比度全部通过 WCAG AA；珊瑚只用于强调，不用于大面积正文。</p></div>
+    <div class="palette">
+      <div class="swatch" style="background:#f4efe4;color:#18221d">#F4EFE4 / PAPER</div>
+      <div class="swatch" style="background:#18221d;color:#f4efe4">#18221D / INK</div>
+      <div class="swatch" style="background:#2f5d4a;color:#f4efe4">#2F5D4A / LEAF</div>
+      <div class="swatch" style="background:#df8a70;color:#2a1712">#DF8A70 / CORAL</div>
+      <div class="swatch" style="background:#d8cebd;color:#18221d">#D8CEBD / LINE</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>字体</h2><p>中文用宋体承担叙事，西文与数字用无衬线承担信息。标题不描边、不加阴影，只靠字号与留白建立层级。</p></div>
+    <div class="type-row"><span>DISPLAY / 宋体</span><div class="specimen">在有限的颜色里，<br>做无限的花。</div></div>
+    <div class="type-row"><span>BODY / 无衬线</span><div style="font-family:ui-sans-serif,'PingFang SC';font-size:17px;line-height:1.9;color:#435148;max-width:640px">规范不是限制，而是让新人第一天就能做对。所有模板都从真实场景倒推：门店、包装、社媒、演示与招聘。</div></div>
+    <div class="type-row"><span>DATA / 等宽</span><div style="font-family:ui-monospace;font-size:22px;letter-spacing:.04em">38 PAGES · 5 COLORS · 1 MARK</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>应用</h2><p>海报、包装与社媒共用同一套边距与落款位置。换尺寸时先换栅格，不拉伸元素。</p></div>
+    <div class="apps">
+      <div class="poster"><span style="font-family:ui-sans-serif;font-size:10px;letter-spacing:.3em">GREENHOUSE / SPRING</span><b>把春天<br>搬进房间。</b><span style="font-family:ui-sans-serif;font-size:11px">花房 · 城市植物商店 / 2026</span></div>
+      <div class="pack">
+        <div class="box"><div class="dotmark"></div><span style="font-family:ui-sans-serif;font-size:11px;color:var(--muted)">PACKAGE / 01</span></div>
+        <div class="box" style="background:var(--leaf);color:var(--paper)"><b style="font-size:24px;font-weight:500">花房</b><span style="font-family:ui-sans-serif;font-size:10px;letter-spacing:.2em">SEED KIT</span></div>
+        <div class="box" style="background:var(--coral)"><span style="font-family:ui-sans-serif;font-size:10px;letter-spacing:.2em">CARE CARD</span><b style="font-size:18px;font-weight:500">一周浇一次，<br>别忘了转盆。</b></div>
+        <div class="box"><div style="font-family:ui-monospace;font-size:11px;line-height:2;color:var(--muted)">SOCIAL / 1080×1350<br>STORY / 1080×1920<br>PRINT / 210×297</div></div>
+      </div>
+    </div>
+  </section>
+
+  <footer><span>花房 · 品牌视觉系统 / 38 页规范 / 可商用授权</span><span>Marguerite Works · 2026</span></footer>
+</div>
+</body>
+</html>

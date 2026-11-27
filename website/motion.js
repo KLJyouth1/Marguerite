@@ -122,11 +122,82 @@
     }
   }
 
-  /* 动态监听 reduced-motion 切换：降级时撤掉 JS 揭示态与毛玻璃 */
+  /* 5) 区块辉光：进入视口时扫过一次（todayai section highlight 移植）。
+       阈值 0.05 保证区块大部分进入才触发；一次性，不重复播放。 */
+  if (motionOn() && 'IntersectionObserver' in window) {
+    var glowBands = doc.querySelectorAll('.band.has-glow');
+    if (glowBands.length) {
+      var glowIO = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) { e.target.classList.add('in-view'); glowIO.unobserve(e.target); }
+        });
+      }, { threshold: 0.05 });
+      Array.prototype.forEach.call(glowBands, function (b) { glowIO.observe(b); });
+    }
+  }
+
+  /* 6) 聚光泛化 + 3D 倾斜（todayai cardSpotlight / tiltedCard 移植）
+       .spotlight 元素更新 --mx/--my 光斑位置，.tilt 元素更新 --rx/--ry 倾斜角。
+       单个 pointermove 统一处理，rAF 节流；离开元素时变量归零（CSS 回退到默认值）。
+       仅桌面细指针且未降级时启用；触屏不挂，避免拖动时卡片乱转。 */
+  if (motionOn() && fineMQ.matches) {
+    var hoverEls = doc.querySelectorAll('.spotlight, .tilt');
+    if (hoverEls.length) {
+      var hoverTarget = null;
+      var lastEvt = null;
+      var hoverPending = false;
+      function resetHoverVars(el) {
+        el.style.setProperty('--mx', '');
+        el.style.setProperty('--my', '');
+        el.style.setProperty('--rx', '');
+        el.style.setProperty('--ry', '');
+      }
+      function setHoverTarget(el) {
+        if (hoverTarget === el) return;
+        if (hoverTarget) resetHoverVars(hoverTarget);
+        hoverTarget = el;
+      }
+      function updateHover() {
+        hoverPending = false;
+        if (!hoverTarget || !lastEvt) return;
+        var r = hoverTarget.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) return;
+        if (hoverTarget.classList.contains('spotlight')) {
+          hoverTarget.style.setProperty('--mx', (lastEvt.clientX - r.left).toFixed(1) + 'px');
+          hoverTarget.style.setProperty('--my', (lastEvt.clientY - r.top).toFixed(1) + 'px');
+        }
+        if (hoverTarget.classList.contains('tilt')) {
+          var nx = Math.max(0, Math.min(1, (lastEvt.clientX - r.left) / r.width));
+          var ny = Math.max(0, Math.min(1, (lastEvt.clientY - r.top) / r.height));
+          // 鼠标在上缘 → rotateX 负（上沿前倾）；在右缘 → rotateY 负（右沿前倾）。幅度 ±4° 克制。
+          hoverTarget.style.setProperty('--rx', ((ny - 0.5) * 8).toFixed(2) + 'deg');
+          hoverTarget.style.setProperty('--ry', ((0.5 - nx) * 8).toFixed(2) + 'deg');
+        }
+      }
+      doc.addEventListener('pointermove', function (e) {
+        lastEvt = e;
+        var el = (e.target && e.target.closest) ? e.target.closest('.spotlight, .tilt') : null;
+        setHoverTarget(el);
+        if (!hoverPending) {
+          hoverPending = true;
+          requestAnimationFrame(updateHover);
+        }
+      }, { passive: true });
+    }
+  }
+
+  /* 7) 后台隐藏时暂停 CSS 动画（与 main.js 的媒体暂停互补，省电且避免后台空转） */
+  doc.addEventListener('visibilitychange', function () {
+    if (doc.hidden) doc.body.classList.add('is-hidden');
+    else doc.body.classList.remove('is-hidden');
+  });
+
+  /* 动态监听 reduced-motion 切换：降级时撤掉 JS 揭示态、悬停变量与毛玻璃 */
   if ('addEventListener' in reduceMQ) {
     reduceMQ.addEventListener('change', function () {
       if (reduceMQ.matches) {
         doc.body.classList.remove('motion');
+        if (hoverTarget) resetHoverVars(hoverTarget);
         if (nav) nav.classList.remove('is-stuck');
         if (aura) aura.style.transform = '';
         if (heroInner) heroInner.style.transform = '';

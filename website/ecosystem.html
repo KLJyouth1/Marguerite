@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生态市场 — Marguerite</title>
+<meta name="description" content="Marguerite 生态市场：技能、工具、插件、提示词、桌面主题、智能体、工作流与设计稿。外部链接交付，协议同意留痕，购买后同步到桌面端安装启用。">
+<link rel="canonical" href="ecosystem.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="生态市场 — Marguerite">
+<meta property="og:description" content="把能力挂上货架：技能、工具、插件、提示词、主题、智能体、工作流与设计稿。">
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="assets/ecosystem/ecosystem.css">
+  <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
+</head>
+<body class="eco-body" data-eco-page="market">
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="eco-nav">
+  <div class="eco-nav__inner">
+    <a class="eco-brand" href="index.html" aria-label="Marguerite 首页"><img class="eco-brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" decoding="async"><img class="eco-brand__mark" src="assets/brand/svg/marguerite-mark-dark.svg" alt="" width="32" height="32" decoding="async"></a>
+    <nav class="eco-nav__links" aria-label="生态导航">
+      <a href="ecosystem.html" aria-current="page">生态市场</a>
+      <a href="games.html">游戏专区</a>
+      <a href="works.html">作品专区</a>
+      <a href="works.html#wall">作品墙</a>
+      <a href="control.html">控制台</a>
+      <a href="legal.html">协议中心</a>
+      <a href="pro.html">桌面端</a>
+    </nav>
+    <div class="eco-nav__actions">
+      <button class="eco-btn eco-btn--sm eco-btn--ghost" type="button" data-eco-wallet-open><span data-eco-wallet>钱包</span></button>
+      <span data-eco-auth></span>
+      <button class="eco-btn eco-btn--sm eco-btn--primary" type="button" data-eco-creator>成为创作者</button>
+      <button class="eco-btn eco-btn--sm eco-btn--ghost" type="button" data-eco-menu aria-label="打开菜单">菜单</button>
+    </div>
+  </div>
+  <nav class="eco-nav__links" data-eco-mobile hidden style="padding:0 24px 16px;flex-wrap:wrap">
+    <a href="ecosystem.html">生态市场</a><a href="games.html">游戏专区</a><a href="works.html">作品专区</a><a href="works.html#wall">作品墙</a><a href="control.html">控制台</a><a href="legal.html">协议中心</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="eco-hero">
+    <div class="eco-wrap eco-hero__grid">
+      <div>
+        <div class="eco-eyebrow">Marguerite Ecosystem · B2B2C</div>
+        <h1 class="eco-h1">把你的能力，<br>变成别人的<em>日常</em>。</h1>
+        <p class="eco-lede">技能、工具、插件、提示词、桌面主题、智能体、工作流与设计稿，在同一条交付链上完成展示、协议、购买、许可与桌面端安装。平台不存储文件，只把规则、证据与结算做扎实。</p>
+        <div class="eco-actions">
+          <a class="eco-btn eco-btn--primary" href="#catalog">开始逛市场</a>
+          <button class="eco-btn eco-btn--ghost" type="button" data-eco-creator>上架我的作品</button>
+          <span class="eco-mode" data-eco-mode data-mode="loading"><i></i>正在连接目录…</span>
+        </div>
+        <div class="eco-stats" data-eco-stats></div>
+      </div>
+      <div class="eco-orbit" data-eco-orbit aria-label="生态分类图谱"></div>
+    </div>
+  </section>
+
+  <section class="eco-section eco-section--tight" id="catalog">
+    <div class="eco-wrap">
+      <div class="eco-section__head eco-reveal">
+        <div>
+          <div class="eco-kicker">Catalog</div>
+          <h2 class="eco-h2">十类能力，一条交付链</h2>
+          <p class="eco-sub">每个条目都标明类型、价格、许可与交付方式。外部链接由作者托管，平台负责审核、协议、许可与争议处理。</p>
+        </div>
+        <a class="eco-btn eco-btn--ghost eco-btn--sm" href="legal.html">购买前先读规则</a>
+      </div>
+      <div class="eco-filters eco-reveal" data-eco-filters aria-label="按类型筛选"></div>
+      <div class="eco-toolbar eco-reveal">
+        <label class="eco-search">
+          <span aria-hidden="true">⌕</span>
+          <input type="search" placeholder="搜索技能、主题、智能体或标签…" data-eco-search aria-label="搜索作品">
+        </label>
+        <select class="eco-select" data-eco-sort aria-label="排序">
+          <option value="featured">默认顺序</option>
+          <option value="newest">最近上架</option>
+          <option value="price_asc">价格从低到高</option>
+          <option value="price_desc">价格从高到低</option>
+        </select>
+        <select class="eco-select" data-eco-pricing aria-label="价格模式">
+          <option value="">全部价格</option>
+          <option value="free">免费</option>
+          <option value="one_time">买断</option>
+          <option value="subscription">订阅</option>
+          <option value="iap">内购</option>
+        </select>
+        <button class="eco-btn eco-btn--sm eco-btn--ghost" type="button" data-eco-featured-toggle aria-pressed="false">只看精选</button>
+      </div>
+      <div class="eco-grid eco-reveal" data-eco-grid aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="eco-section" data-eco-featured-section hidden>
+    <div class="eco-wrap">
+      <div class="eco-section__head eco-reveal">
+        <div>
+          <div class="eco-kicker">Curated</div>
+          <h2 class="eco-h2">本周精选</h2>
+          <p class="eco-sub">由编辑与真实交付数据共同挑选：看得到用途、边界与作者，不靠夸张标语。</p>
+        </div>
+      </div>
+      <div class="eco-grid eco-grid--featured eco-reveal" data-eco-featured></div>
+    </div>
+  </section>
+
+  <section class="eco-section">
+    <div class="eco-wrap">
+      <div class="eco-section__head eco-reveal">
+        <div>
+          <div class="eco-kicker">Rights</div>
+          <h2 class="eco-h2">买卖双方的底线，写在明面上</h2>
+          <p class="eco-sub">不是把风险藏进脚注，而是在下单前逐项确认。平台只做三件事：审核、许可、争议处理。</p>
+        </div>
+      </div>
+      <div class="eco-rights eco-reveal">
+        <article class="eco-right-card">
+          <div class="eco-kicker">Buyer</div>
+          <h3>买家得到什么</h3>
+          <ul>
+            <li>支付后立即获得许可，并同步到桌面端安装队列</li>
+            <li>默认个人、非独占、不可转售，最多 3 台设备</li>
+            <li>7 天内未实质使用可无理由退款</li>
+            <li>链接失效、描述严重不符或含恶意代码时可介入退款</li>
+            <li>每笔同意记录含协议版本、正文哈希与时间</li>
+          </ul>
+        </article>
+        <article class="eco-right-card eco-right-card--seller">
+          <div class="eco-kicker">Creator</div>
+          <h3>创作者保留什么</h3>
+          <ul>
+            <li>著作权归你，平台仅获得展示、推广与交付许可</li>
+            <li>默认分成 80%，交易完成且无争议后 T+7 结算</li>
+            <li>可自行定价、发版、下架与设置许可范围</li>
+            <li>外部链接与哈希由你维护，平台不转存文件</li>
+            <li>侵权投诉可提交反通知，避免误杀</li>
+          </ul>
+        </article>
+        <article class="eco-right-card eco-right-card--platform">
+          <div class="eco-kicker">Platform</div>
+          <h3>平台承担什么</h3>
+          <ul>
+            <li>身份、协议、订单、许可与账本的审计留痕</li>
+            <li>上架审核、侵权处理与恶意代码下架</li>
+            <li>积分单向买入、游戏产出上限和反作弊阈值</li>
+            <li>创作者结算与买家退款的可追溯账本</li>
+            <li>不提供存储、不代管文件、不站外诱导交易</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="eco-section eco-section--tight">
+    <div class="eco-wrap">
+      <div class="eco-section__head eco-reveal">
+        <div>
+          <div class="eco-kicker">Flow</div>
+          <h2 class="eco-h2">从看到，到用上</h2>
+        </div>
+      </div>
+      <div class="eco-steps eco-reveal">
+        <article class="eco-step"><h4>阅读与确认</h4><p>商品页写清交付方式、许可范围、退款条件与外部链接风险；购买前逐项同意协议。</p></article>
+        <article class="eco-step"><h4>下单与许可</h4><p>订单幂等、金额可追溯；支付成功后签发许可令牌并绑定账户与设备。</p></article>
+        <article class="eco-step"><h4>同步到桌面端</h4><p>桌面端拉取安装队列，按类型执行安装、启用或加入作品库；平台只给指令与许可。</p></article>
+        <article class="eco-step"><h4>售后与结算</h4><p>退款、争议、侵权投诉都落在同一账本；创作者按 T+7 结算，平台服务费透明。</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="eco-section">
+    <div class="eco-wrap">
+      <div class="eco-cta eco-reveal">
+        <div>
+          <h2>你负责作品，<br>我们负责把规则讲清楚。</h2>
+          <p>不抽走你的著作权，不替你托管文件，不把分成藏进复杂公式。默认 80% 归创作者，审核、许可、结算与争议处理由平台完成。</p>
+        </div>
+        <div class="eco-cta__actions">
+          <button class="eco-btn eco-btn--primary" type="button" data-eco-creator>提交作品</button>
+          <a class="eco-btn eco-btn--ghost" href="legal.html">阅读创作者协议</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="eco-foot">
+  <div class="eco-wrap">
+    <div class="eco-foot__grid">
+      <div>
+        <div class="eco-foot__brand"><img class="eco-foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="200" height="47" loading="lazy" decoding="async"></div>
+        <p class="eco-foot__note">本地优先的智能体工作台与创作者市场。平台不存储、不转存作品与游戏文件，交付链接由作者自行托管。</p>
+      </div>
+      <div><h4>市场</h4><a href="ecosystem.html">生态市场</a><a href="games.html">游戏专区</a><a href="works.html">作品专区</a><a href="works.html#wall">作品墙</a></div>
+      <div><h4>规则</h4><a href="legal.html">协议中心</a><a href="legal.html#agreement-buyer">买家协议</a><a href="legal.html#agreement-seller">创作者协议</a></div>
+      <div><h4>桌面端</h4><a href="pro.html">产品介绍</a><a href="download.html">下载</a><a href="control.html">控制台 / API</a><a href="docs.html">文档</a></div>
+    </div>
+    <div class="eco-foot__bottom"><span>© 2026 Marguerite Ecosystem</span><span>外部链接交付 · 协议同意留痕 · 许可与账本可审计</span></div>
+  </div>
+</footer>
+
+<script src="assets/ecosystem/ecosystem.js" defer></script>
+<script src="assets/brand-bloom.js" defer></script>
+  <script src="assets/nav/nav.js" defer></script>
+</body>
+</html>

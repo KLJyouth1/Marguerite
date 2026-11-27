@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>协议中心 — Marguerite</title>
+<meta name="description" content="Marguerite 协议中心：账户、隐私、买家、创作者、许可、退款、游戏与知识产权规则。注册、购买、发布与进入游戏前必须同意，并留下版本、哈希与时间证据。">
+<link rel="canonical" href="legal.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:title" content="协议中心 — Marguerite">
+<meta property="og:description" content="规则不是脚注：注册、购买、发布与进入游戏前必须同意的八份协议。">
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="assets/ecosystem/ecosystem.css">
+  <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
+</head>
+<body class="eco-body" data-eco-page="legal">
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="eco-nav">
+  <div class="eco-nav__inner">
+    <a class="eco-brand" href="index.html" aria-label="Marguerite 首页"><img class="eco-brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" decoding="async"><img class="eco-brand__mark" src="assets/brand/svg/marguerite-mark-dark.svg" alt="" width="32" height="32" decoding="async"></a>
+    <nav class="eco-nav__links" aria-label="生态导航">
+      <a href="ecosystem.html">生态市场</a>
+      <a href="games.html">游戏专区</a>
+      <a href="works.html">作品专区</a>
+      <a href="legal.html" aria-current="page">协议中心</a>
+      <a href="pro.html">桌面端</a>
+    </nav>
+    <div class="eco-nav__actions">
+      <span data-eco-auth></span>
+      <button class="eco-btn eco-btn--sm eco-btn--ghost" type="button" data-eco-menu aria-label="打开菜单">菜单</button>
+    </div>
+  </div>
+  <nav class="eco-nav__links" data-eco-mobile hidden style="padding:0 24px 16px;flex-wrap:wrap">
+    <a href="ecosystem.html">生态市场</a><a href="games.html">游戏专区</a><a href="works.html">作品专区</a><a href="legal.html">协议中心</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="eco-legal-hero">
+    <div class="eco-wrap">
+      <div class="eco-eyebrow">Terms · Contracts · Evidence</div>
+      <h1 class="eco-h1" style="max-width:16ch">规则不是<em>脚注</em>。</h1>
+      <p class="eco-lede">注册、购买、发布与进入游戏之前，你必须逐项阅读并同意对应协议。平台会记录协议版本、正文哈希、同意时间与上下文；这不是弹窗装饰，而是可审计的交付证据。</p>
+      <span class="eco-mode" data-eco-mode data-mode="loading"><i></i>正在读取协议版本…</span>
+    </div>
+  </section>
+
+  <section class="eco-section eco-section--tight">
+    <div class="eco-wrap">
+      <div class="eco-section__head eco-reveal">
+        <div>
+          <div class="eco-kicker">When Consent Is Required</div>
+          <h2 class="eco-h2">四个时刻，必须同意</h2>
+        </div>
+      </div>
+      <div class="eco-consent-flow eco-reveal">
+        <div class="eco-consent-node"><b>01 · REGISTER</b><h4>注册账户</h4><p>同意《账户与平台使用协议》《个人信息保护说明》，才能创建账户。</p></div>
+        <div class="eco-consent-node"><b>02 · PURCHASE</b><h4>购买作品</h4><p>同意账户、买家、许可、退款与知识产权五份协议，才能创建订单。</p></div>
+        <div class="eco-consent-node"><b>03 · PUBLISH</b><h4>发布作品</h4><p>同意账户、创作者与知识产权协议，才能提交审核与上架。</p></div>
+        <div class="eco-consent-node"><b>04 · GAME</b><h4>进入游戏</h4><p>同意账户、游戏、买家与退款协议，才能扣除积分入场。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="eco-section" id="agreements">
+    <div class="eco-wrap">
+      <div class="eco-section__head eco-reveal">
+        <div>
+          <div class="eco-kicker">Agreements</div>
+          <h2 class="eco-h2">八份协议，各自管什么</h2>
+          <p class="eco-sub">点击展开全文。版本更新后，旧同意不会自动升级；下一次购买或发布必须重新确认。</p>
+        </div>
+        <button class="eco-btn eco-btn--ghost eco-btn--sm" type="button" onclick="window.print()">打印 / 导出 PDF</button>
+      </div>
+      <div class="eco-legal-grid eco-reveal" data-eco-agreements aria-live="polite"></div>
+      <span id="agreement-user" class="eco-legal-anchor"></span>
+      <span id="agreement-privacy" class="eco-legal-anchor"></span>
+      <span id="agreement-buyer" class="eco-legal-anchor"></span>
+      <span id="agreement-seller" class="eco-legal-anchor"></span>
+      <span id="agreement-license" class="eco-legal-anchor"></span>
+      <span id="agreement-refund" class="eco-legal-anchor"></span>
+      <span id="agreement-game" class="eco-legal-anchor"></span>
+      <span id="agreement-ip" class="eco-legal-anchor"></span>
+    </div>
+  </section>
+
+  <section class="eco-section eco-section--tight">
+    <div class="eco-wrap">
+      <div class="eco-section__head eco-reveal">
+        <div>
+          <div class="eco-kicker">Evidence</div>
+          <h2 class="eco-h2">同意证据长什么样</h2>
+          <p class="eco-sub">每次同意都写入账本：谁、在什么上下文、同意了哪个版本、正文哈希是什么、什么时候、从哪个入口。</p>
+        </div>
+      </div>
+      <div class="eco-rights eco-reveal">
+        <article class="eco-right-card">
+          <div class="eco-kicker">Version</div>
+          <h3>版本号</h3>
+          <p>协议正文变更即升版本；旧版本会被标记失效，不会出现“同意了 A、实际执行 B”。</p>
+        </article>
+        <article class="eco-right-card eco-right-card--seller">
+          <div class="eco-kicker">SHA-256</div>
+          <h3>正文哈希</h3>
+          <p>同意时记录正文的 SHA-256。发生争议时，可证明当时展示的正文与你同意的正文一致。</p>
+        </article>
+        <article class="eco-right-card eco-right-card--platform">
+          <div class="eco-kicker">Context</div>
+          <h3>上下文与时间</h3>
+          <p>区分注册、购买、发布、游戏四个上下文，并记录时间、入口与脱敏后的请求证据。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="eco-section">
+    <div class="eco-wrap">
+      <div class="eco-cta eco-reveal">
+        <div>
+          <h2>看不懂的地方，<br>先问，再同意。</h2>
+          <p>协议不是用来劝退的。涉及退款、商用授权、外部链接风险、积分兑换与封禁的条款，都可以在购买前先确认。需要人工解释时，联系平台运营。</p>
+        </div>
+        <div class="eco-cta__actions">
+          <a class="eco-btn eco-btn--primary" href="ecosystem.html">返回生态市场</a>
+          <a class="eco-btn eco-btn--ghost" href="docs.html">查看文档</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="eco-foot">
+  <div class="eco-wrap">
+    <div class="eco-foot__grid">
+      <div><div class="eco-foot__brand"><img class="eco-foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="200" height="47" loading="lazy" decoding="async"></div><p class="eco-foot__note">协议中心：注册、购买、发布与进入游戏前必须同意；版本、哈希、上下文与时间全部留痕。</p></div>
+      <div><h4>市场</h4><a href="ecosystem.html">生态市场</a><a href="games.html">游戏专区</a><a href="works.html">作品专区</a></div>
+      <div><h4>规则</h4><a href="legal.html#agreement-user">账户协议</a><a href="legal.html#agreement-privacy">隐私说明</a><a href="legal.html#agreement-refund">退款规则</a></div>
+      <div><h4>桌面端</h4><a href="pro.html">产品介绍</a><a href="download.html">下载</a><a href="docs.html">文档</a></div>
+    </div>
+    <div class="eco-foot__bottom"><span>© 2026 Marguerite Legal</span><span>协议版本 2026-11-21 · 同意证据可审计</span></div>
+  </div>
+</footer>
+
+<script src="assets/ecosystem/ecosystem.js" defer></script>
+<script src="assets/brand-bloom.js" defer></script>
+  <script src="assets/nav/nav.js" defer></script>
+</body>
+</html>

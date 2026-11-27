@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>结算 — Marguerite</title>
+<meta name="description" content="Marguerite 结算页：金额只由市场接口的 price_cents 与 currency 渲染；支付渠道取自接口返回的可用渠道，没有可用渠道时给出替代路径。">
+<!-- canonical 用相对路径：正式域名与 site-config.js 的 siteBaseUrl 未定，定下后由部署注入绝对地址，避免写死第三方域名。 -->
+<link rel="canonical" href="checkout.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="结算 — Marguerite">
+<meta property="og:description" content="Marguerite 结算页：金额只由市场接口的 price_cents 与 currency 渲染；支付渠道取自接口返回的可用渠道，没有可用渠道时给出替代路径。">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="结算 — Marguerite">
+<meta name="twitter:description" content="Marguerite 结算页：金额只由市场接口的 price_cents 与 currency 渲染；支付渠道取自接口返回的可用渠道，没有可用渠道时给出替代路径。">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"结算 — Marguerite","description":"Marguerite 结算页：金额只由市场接口的 price_cents 与 currency 渲染；支付渠道取自接口返回的可用渠道，没有可用渠道时给出替代路径。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"Marguerite"}}</script>
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js');</script>
+<style>
+.flow{display:grid;gap:1.1rem;max-width:56rem;}
+.flow[hidden],.flow [hidden],.pm-card[hidden]{display:none;}
+.flow__actions{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;}
+.flow__note{margin:0;font-size:.86rem;line-height:1.7;color:var(--text-2);overflow-wrap:anywhere;}
+.flow__warn{margin:0;padding:.85rem 1rem;border:1px dashed var(--accent-glow);border-radius:var(--r-sm);background:var(--accent-faint);color:var(--text);font-size:.88rem;line-height:1.7;}
+.flow__code{display:block;margin:0;padding:.75rem .85rem;border:1px solid var(--border-2);border-radius:var(--r-sm);background:var(--bg);color:var(--text);font-family:var(--font-mono);font-size:.8rem;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap;}
+.flow__list{margin:0;padding-left:1.15rem;list-style:disc;display:grid;gap:.4rem;font-size:.88rem;line-height:1.7;color:var(--text-2);overflow-wrap:anywhere;}
+.flow__link{color:var(--accent);text-decoration:underline;text-underline-offset:3px;}
+.flow__link:hover{color:var(--accent-2);}
+.flow__hint{margin:0;font-size:.78rem;line-height:1.6;color:var(--text-3);}
+.flow .tier-apply{margin-top:0;}
+.flow .tier-apply p.flow__warn{color:var(--text);font-size:.88rem;margin-bottom:1rem;}
+.flow .tier-apply p.flow__hint{color:var(--text-3);font-size:.78rem;}
+.flow .tier-apply__result[data-state="fail"]{color:var(--st-no);}
+@media (max-width:700px){.flow__actions .btn{width:100%;justify-content:center;}}
+</style>
+  <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+  <div class="notice" data-notice data-campaign-mount><p class="notice__text">支付渠道由服务端接口返回后再展示；没有可用渠道时页面会明确说明，不会伪造支付成功。</p><button class="notice__close" type="button" data-notice-close aria-label="关闭公告"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
+  <div class="nav__inner">
+    <a class="brand" href="index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="index.html">首页</a><a href="ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="pro.html">产品</a><a href="license.html">服务档位</a><a href="market.html">商品市场</a><a href="assets.html">资产库</a><a href="docs.html">文档</a><a href="download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
+<main id="main">
+  <section class="band" id="checkout" aria-labelledby="checkoutTitle">
+    <div class="wrap">
+      <header class="sec-head">
+        <h1 class="sec-title" id="checkoutTitle">结算：金额只认接口，页面不写价格</h1>
+        <p class="sec-take">商品名、档位名与金额全部取自 <code>/api/market/products/{id}</code> 的 <code>tiers[]</code>；源码里没有价格字面量。支付渠道取自同一响应的 <code>payments.methods</code>，页面不写死 provider。</p>
+      </header>
+
+      <p class="backend-status" data-checkout-status data-state="loading" role="status" aria-live="polite">正在读取商品详情…</p>
+      <div class="pm-skel" data-checkout-skeleton aria-hidden="true"></div>
+
+      <div class="flow" data-checkout-missing hidden>
+        <article class="pm-card">
+          <p class="pm-card__k"><span class="pm-badge">无法结算</span></p>
+          <h2 class="pm-card__title" data-missing-title>参数不完整</h2>
+          <p class="flow__note" data-missing-detail>本页需要 <code>?product=&lt;商品 ID&gt;&amp;tier=&lt;档位 ID&gt;</code> 两个参数。</p>
+          <p class="flow__hint" data-missing-code hidden></p>
+          <div class="flow__actions">
+            <a class="btn btn--ghost" href="product.html" data-missing-back>回商品页重新选择档位</a>
+            <a class="flow__link" href="market.html">先逛商品市场</a>
+          </div>
+        </article>
+      </div>
+
+      <div class="flow" data-checkout-error hidden>
+        <article class="pm-card">
+          <p class="pm-card__k"><span class="pm-badge">读取失败</span></p>
+          <h2 class="pm-card__title">商品详情没读到</h2>
+          <p class="flow__note" data-error-detail>接口没有返回可用的商品详情。</p>
+          <div class="flow__actions">
+            <button class="btn btn--ghost" type="button" data-retry>重试读取</button>
+            <a class="flow__link" href="market.html">先去商品市场看看</a>
+          </div>
+        </article>
+      </div>
+
+      <div class="flow" data-checkout-unavailable hidden>
+        <article class="pm-card">
+          <p class="pm-card__k"><span class="pm-badge">无法支付</span></p>
+          <h2 class="pm-card__title">服务端没有返回可用的支付渠道</h2>
+          <p class="flow__note" data-unavailable-detail>接口 <code>/api/market/products/{id}</code> 的 <code>payments.methods</code> 为空：生产环境未接入微信支付（或商户配置不完整），沙箱渠道只在非生产环境提供。本页不会发起支付，也不会显示「支付成功」。</p>
+          <ul class="flow__list">
+            <li>改用服务档位页按年开通：<a class="flow__link" href="license.html">license.html</a>。</li>
+            <li>需要用其他方式付款时，请联系运营确认线下付款与开票方式。</li>
+          </ul>
+          <p class="flow__hint">金额与渠道都以接口返回为准，本页不补价格、不补渠道。</p>
+          <div class="flow__actions">
+            <a class="btn btn--ghost" href="market.html">先逛商品市场</a>
+          </div>
+        </article>
+      </div>
+
+      <div class="flow" data-checkout-panel hidden>
+        <article class="pm-card">
+          <p class="pm-card__k"><span class="pm-badge">订单摘要</span><span class="pm-badge pm-badge--muted">数量固定 1</span></p>
+          <h2 class="pm-card__title" data-sum-product>—</h2>
+          <dl class="pm-meta">
+            <dt>商品 ID</dt><dd data-sum-product-id>—</dd>
+            <dt>档位</dt><dd data-sum-tier>—</dd>
+            <dt>档位 ID</dt><dd data-sum-tier-id>—</dd>
+            <dt>金额</dt><dd data-sum-amount>—</dd>
+            <dt>支付渠道</dt><dd data-sum-channel>—</dd>
+            <dt>数量</dt><dd>1（固定）</dd>
+          </dl>
+          <p class="flow__note">金额由接口的 <code>price_cents</code> 与 <code>currency</code> 换算；支付渠道由接口的 <code>payments.methods</code> 决定，接口缺字段时这里写「未提供」，不补一个数或渠道。</p>
+        </article>
+
+        <div class="tier-apply">
+          <h3>买家邮箱</h3>
+          <p>订单与许可都绑定这个邮箱。激活时必须填同一个邮箱，否则 <code>/api/market/licenses/{id}/activate</code> 会返回 403。</p>
+          <form data-order-form novalidate>
+            <label for="buyerEmail">邮箱（必填）
+              <input id="buyerEmail" type="email" name="buyer_email" autocomplete="email" maxlength="200" required placeholder="name@example.com">
+            </label>
+            <p class="flow__warn" data-pay-channel-note>支付渠道：—</p>
+            <button class="btn btn--solid" type="submit" data-order-submit>提交订单</button>
+          </form>
+          <p class="tier-apply__result" data-order-result aria-live="polite"></p>
+        </div>
+
+        <article class="pm-card" data-order-created hidden>
+          <p class="pm-card__k"><span class="pm-badge">订单已创建</span><span class="pm-badge pm-badge--muted" data-order-status>—</span></p>
+          <h2 class="pm-card__title" data-order-no>—</h2>
+          <dl class="pm-meta">
+            <dt>订单 ID</dt><dd data-order-id>—</dd>
+            <dt>金额</dt><dd data-order-amount>—</dd>
+            <dt>接口说明</dt><dd data-order-note>—</dd>
+          </dl>
+          <p class="flow__warn" data-pay-channel-note>支付渠道：—</p>
+          <p class="flow__hint" data-order-replayed hidden></p>
+          <div class="flow__actions">
+            <button class="btn btn--ghost" type="button" data-pay>支付</button>
+          </div>
+          <p class="tier-apply__result" data-pay-result aria-live="polite"></p>
+        </article>
+
+        <article class="pm-card" data-pay-pending hidden>
+          <p class="pm-card__k"><span class="pm-badge">等待支付回调</span></p>
+          <h2 class="pm-card__title">用渠道二维码完成支付</h2>
+          <dl class="pm-meta">
+            <dt>支付渠道</dt><dd data-pending-provider>—</dd>
+            <dt>订单号</dt><dd data-pending-order-no>—</dd>
+          </dl>
+          <code class="flow__code" data-pending-code-url>—</code>
+          <p class="flow__note" data-pending-note>许可与赠品在渠道回调确认后发放；回调到达前本页不会显示「支付成功」，也不会展示许可 ID。</p>
+          <div class="flow__actions">
+            <a class="flow__link" data-pending-product-link href="product.html">回商品页查看购买态</a>
+          </div>
+        </article>
+
+        <article class="pm-card" data-paid hidden>
+          <p class="pm-card__k"><span class="pm-badge">支付结果</span></p>
+          <h2 class="pm-card__title">许可与赠品清单</h2>
+          <dl class="pm-meta">
+            <dt>许可 ID</dt><dd data-license-id>—</dd>
+            <dt>许可状态</dt><dd data-license-status>—</dd>
+            <dt>可激活设备数</dt><dd data-license-devices>—</dd>
+            <dt>解锁模型</dt><dd data-model-list>—</dd>
+          </dl>
+          <p class="flow__note">赠品来自接口的 <code>grants</code>；返回空数组时写「接口未返回赠品」，不补占位条目。</p>
+          <ul class="flow__list" data-grant-list></ul>
+          <p class="flow__hint" data-paid-note hidden></p>
+          <div class="flow__actions">
+            <a class="btn btn--solid" href="activate.html" data-activate-link>去激活许可</a>
+            <a class="flow__link" href="market.html">回商品市场</a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="index.html">返回首页</a> · <a href="market.html">商品市场</a> · <a href="download.html">下载</a></p></div></footer>
+<script>
+(function () {
+  'use strict';
+
+  var ORDER_STATUS = { created: '待支付', paid: '已支付', refunded: '已退款', closed: '已关闭' };
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  function $(selector) { return document.querySelector(selector); }
+  function textOr(value, fallback) {
+    return value === undefined || value === null || value === '' ? fallback : String(value);
+  }
+  function params() {
+    try { return new URLSearchParams(window.location.search || ''); } catch (error) { return null; }
+  }
+  /* 单一部署：官网与 /api 同源，不再读取构建期 siteBaseUrl。 */
+  function apiBase() {
+    return '';
+  }
+  function readBody(response) {
+    return response.text().then(function (raw) {
+      var data = null;
+      if (raw) { try { data = JSON.parse(raw); } catch (error) { data = null; } }
+      if (!response.ok) {
+        throw {
+          code: data && data.code ? String(data.code) : 'HTTP_' + response.status,
+          message: data && data.error ? String(data.error) : '接口返回 HTTP ' + response.status,
+          status: response.status
+        };
+      }
+      if (data === null) throw { code: 'BAD_JSON', message: '接口返回的不是 JSON', status: response.status };
+      return data;
+    });
+  }
+  function request(path, body) {
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (controller) controller.abort(); }, 12000);
+    var init = {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { accept: 'application/json' },
+      signal: controller ? controller.signal : undefined
+    };
+    if (body !== undefined) {
+      init.headers['content-type'] = 'application/json';
+      init.body = JSON.stringify(body);
+    }
+    return fetch(apiBase() + path, init).then(function (response) {
+      clearTimeout(timer);
+      return readBody(response);
+    }, function (error) {
+      clearTimeout(timer);
+      var aborted = error && error.name === 'AbortError';
+      throw {
+        code: aborted ? 'TIMEOUT' : 'NETWORK',
+        message: aborted
+          ? '请求超时（12 秒）'
+          : '网络请求失败：同源接口未启动、跨域被拒或站点基地址不对'
+      };
+    });
+  }
+
+  function setStatus(text, state) {
+    var node = $('[data-checkout-status]');
+    if (!node) return;
+    node.textContent = text;
+    node.hidden = false;
+    node.setAttribute('data-state', state || '');
+  }
+  function setResult(selector, text, state) {
+    var node = $(selector);
+    if (!node) return;
+    node.textContent = text;
+    node.setAttribute('data-state', state || '');
+  }
+  function show(node, visible) {
+    var target = typeof node === 'string' ? $(node) : node;
+    if (!target) return;
+    target.hidden = !visible;
+  }
+  function focusQuietly(node) {
+    if (!node || typeof node.focus !== 'function') return;
+    try { node.focus({ preventScroll: true }); } catch (error) { try { node.focus(); } catch (inner) { /* 焦点失败不算错误 */ } }
+  }
+  function formatAmount(cents, currency) {
+    var value = typeof cents === 'number' ? cents : Number(cents);
+    if (!isFinite(value) || value < 0) return '未提供（接口缺少 price_cents）';
+    var unit = currency ? String(currency) : '币种未说明';
+    var text = (value / 100).toFixed(2) + ' ' + unit;
+    return value === 0 ? text + '（接口返回的金额就是零）' : text;
+  }
+  function formatDevices(max) {
+    var value = Number(max);
+    return isFinite(value) && value > 0 ? String(value) + ' 台' : '未提供';
+  }
+  function idempotencyKey() {
+    var cryptoApi = window.crypto;
+    try {
+      if (cryptoApi && typeof cryptoApi.randomUUID === 'function') return cryptoApi.randomUUID();
+      if (cryptoApi && typeof cryptoApi.getRandomValues === 'function') {
+        var bytes = new Uint8Array(16);
+        cryptoApi.getRandomValues(bytes);
+        var hex = '';
+        for (var index = 0; index < bytes.length; index += 1) {
+          hex += (bytes[index] < 16 ? '0' : '') + bytes[index].toString(16);
+        }
+        return 'mkt_' + hex;
+      }
+    } catch (error) { /* 落到下面的空串，由调用方报错 */ }
+    return '';
+  }
+
+  var query = params();
+  var productId = query ? (query.get('product') || '').trim() : '';
+  var tierId = query ? (query.get('tier') || '').trim() : '';
+  var storageKey = productId && tierId ? 'marguerite.checkout.idempotency.' + productId + '.' + tierId : '';
+  var state = { detail: null, tier: null, order: null, key: '', methods: [], method: null, submitting: false, paying: false };
+
+  function reuseKey() {
+    if (state.key) return state.key;
+    var stored = '';
+    try { stored = storageKey ? window.sessionStorage.getItem(storageKey) || '' : ''; } catch (error) { stored = ''; }
+    if (!stored) {
+      stored = idempotencyKey();
+      try { if (stored && storageKey) window.sessionStorage.setItem(storageKey, stored); } catch (error) { /* 隐私模式下写不进去，退回内存值 */ }
+    }
+    state.key = stored;
+    return stored;
+  }
+
+  function findTier(tiers, wanted) {
+    if (!Array.isArray(tiers)) return null;
+    for (var index = 0; index < tiers.length; index += 1) {
+      var tier = tiers[index];
+      if (tier && (tier.id === wanted || tier.code === wanted)) return tier;
+    }
+    return null;
+  }
+
+  function showMissing(title, detail, code) {
+    show('[data-checkout-panel]', false);
+    show('[data-checkout-error]', false);
+    show('[data-checkout-unavailable]', false);
+    show('[data-checkout-skeleton]', false);
+    show('[data-checkout-missing]', true);
+    $('[data-missing-title]').textContent = title;
+    $('[data-missing-detail]').textContent = detail;
+    var codeNode = $('[data-missing-code]');
+    if (code) { codeNode.textContent = code; codeNode.hidden = false; } else { codeNode.hidden = true; }
+    if (productId) {
+      var back = $('[data-missing-back]');
+      if (back) back.href = 'product.html?id=' + encodeURIComponent(productId);
+    }
+  }
+
+  function showError(error) {
+    show('[data-checkout-panel]', false);
+    show('[data-checkout-missing]', false);
+    show('[data-checkout-unavailable]', false);
+    show('[data-checkout-skeleton]', false);
+    show('[data-checkout-error]', true);
+    var code = error && error.code ? String(error.code) : 'UNKNOWN';
+    var message = error && error.message ? String(error.message) : '未知错误';
+    $('[data-error-detail]').textContent = code + ' · ' + message + '。页面不显示虚构订单或状态。';
+    setStatus('数据源：/api/market/products/{id} · 读取失败', 'error');
+  }
+
+  function channelLabel() {
+    return state.method && state.method.label ? String(state.method.label) : '未提供';
+  }
+  function setChannelNotes(text) {
+    var nodes = document.querySelectorAll('[data-pay-channel-note]');
+    for (var index = 0; index < nodes.length; index += 1) nodes[index].textContent = text;
+  }
+  function showUnavailable(detail) {
+    show('[data-checkout-panel]', false);
+    show('[data-checkout-missing]', false);
+    show('[data-checkout-error]', false);
+    show('[data-checkout-skeleton]', false);
+    show('[data-checkout-unavailable]', true);
+    var node = $('[data-unavailable-detail]');
+    if (node && detail) node.textContent = detail;
+    setStatus('数据源：/api/market/products/{id} · 没有可用支付渠道', 'error');
+  }
+
+  function renderSummary(detail, tier) {
+    $('[data-sum-product]').textContent = textOr(detail && detail.title, '未命名商品');
+    $('[data-sum-product-id]').textContent = textOr(detail && detail.id, '未提供');
+    $('[data-sum-tier]').textContent = textOr(tier.name, '未命名档位');
+    $('[data-sum-tier-id]').textContent = textOr(tier.id, '未提供');
+    $('[data-sum-amount]').textContent = formatAmount(tier.price_cents, tier.currency);
+    $('[data-sum-channel]').textContent = channelLabel();
+    setChannelNotes('支付渠道：' + channelLabel() + '（由接口 payments.methods 返回）');
+    var button = $('[data-pay]');
+    if (button) button.textContent = '用「' + channelLabel() + '」支付';
+  }
+
+  function load() {
+    show('[data-checkout-panel]', false);
+    show('[data-checkout-missing]', false);
+    show('[data-checkout-error]', false);
+    show('[data-checkout-unavailable]', false);
+    show('[data-checkout-skeleton]', true);
+    setStatus('正在读取 /api/market/products/{id}…', 'loading');
+    request('/api/market/products/' + encodeURIComponent(productId)).then(function (detail) {
+      var tier = findTier(detail && detail.tiers, tierId);
+      if (!tier) {
+        setStatus('数据源：/api/market/products/{id} · 档位校验失败', 'error');
+        showMissing(
+          '这个商品下没有这个档位',
+          '接口返回的 tiers 里没有与链接中 tier 参数匹配的档位。请回商品页重新选择，本页不会用「最接近的档位」顶替。',
+          'tier=' + tierId
+        );
+        return;
+      }
+      var methods = detail && detail.payments && Array.isArray(detail.payments.methods)
+        ? detail.payments.methods.filter(function (item) { return item && item.provider; })
+        : [];
+      if (!methods.length) {
+        showUnavailable('接口 /api/market/products/{id} 的 payments.methods 为空或缺失：当前环境没有可用支付渠道（生产未接入微信支付，沙箱仅在非生产环境提供）。本页不会发起支付，也不会显示「支付成功」。');
+        return;
+      }
+      state.detail = detail;
+      state.tier = tier;
+      state.methods = methods;
+      state.method = methods[0];
+      show('[data-checkout-skeleton]', false);
+      renderSummary(detail, tier);
+      show('[data-checkout-panel]', true);
+      setResult('[data-order-result]', '', '');
+      setStatus('数据源：/api/market/products/{id} · 档位已校验（' + textOr(tier.id, '未提供 ID') + '），渠道：' + channelLabel(), 'live');
+      var email = $('#buyerEmail');
+      focusQuietly(email);
+    }, showError);
+  }
+
+  function setOrderBusy(busy) {
+    var button = $('[data-order-submit]');
+    if (!button) return;
+    button.disabled = busy;
+    button.textContent = busy ? '提交中…' : '提交订单';
+  }
+
+  function renderCreated(order) {
+    state.order = order;
+    /* 市场契约 §10：buyer_token 只在新建订单时返回一次；存到详情页读取的同一个键，刷新后仍能读到购买态。 */
+    if (order && typeof order.buyer_token === 'string' && order.buyer_token) {
+      try {
+        window.localStorage.setItem('marguerite.market.buyer_token', order.buyer_token);
+      } catch (error) {
+        /* 隐私模式可能禁用 localStorage；不阻断下单结果展示。 */
+      }
+    }
+    show('[data-order-created]', true);
+    $('[data-order-no]').textContent = textOr(order.order_no, '接口未返回订单号');
+    $('[data-order-id]').textContent = textOr(order.id, '未提供');
+    $('[data-order-status]').textContent = textOr(order.status, '未提供') + ' · ' + (ORDER_STATUS[order.status] || '状态未说明');
+    $('[data-order-amount]').textContent = formatAmount(order.amount_cents, order.currency);
+    $('[data-order-note]').textContent = textOr(order.payment_note, '接口未返回 payment_note');
+    var replayed = $('[data-order-replayed]');
+    if (order.replayed === true) {
+      replayed.textContent = '这条是幂等重放：同一邮箱 + 同一幂等键已存在订单，接口返回的是既有订单（replayed=true），没有新建第二单。';
+      replayed.hidden = false;
+    } else {
+      replayed.hidden = true;
+    }
+    var submit = $('[data-order-submit]');
+    if (submit) { submit.disabled = true; submit.textContent = '订单已创建'; }
+    $('[data-order-result]').textContent = '订单已创建，订单号 ' + textOr(order.order_no, '未返回') + '。下一步可以点「用「' + channelLabel() + '」支付」。';
+    $('[data-order-result]').setAttribute('data-state', 'ok');
+    show('[data-paid]', false);
+    show('[data-pay-pending]', false);
+  }
+
+  function submitOrder(event) {
+    event.preventDefault();
+    if (state.submitting || !state.tier) return;
+    var emailNode = $('#buyerEmail');
+    var email = emailNode ? emailNode.value.trim() : '';
+    if (!email) {
+      setResult('[data-order-result]', '请填买家邮箱：订单和许可都绑定它。', 'fail');
+      focusQuietly(emailNode);
+      return;
+    }
+    if (!EMAIL_RE.test(email)) {
+      setResult('[data-order-result]', '邮箱格式不像邮箱：需要形如 name@example.com 的地址。', 'fail');
+      focusQuietly(emailNode);
+      return;
+    }
+    var key = reuseKey();
+    if (!key) {
+      setResult('[data-order-result]', '浏览器没有可用的 crypto，生成不了幂等键，因此没有提交订单（不伪造 key）。请换用支持 crypto 的浏览器或 https / localhost。', 'fail');
+      return;
+    }
+    state.submitting = true;
+    setOrderBusy(true);
+    setResult('[data-order-result]', '正在提交订单…', '');
+    request('/api/market/orders', {
+      product_id: productId,
+      tier_id: tierId,
+      buyer_email: email,
+      idempotency_key: key
+    }).then(renderCreated, function (error) {
+      var code = error && error.code ? String(error.code) : 'UNKNOWN';
+      var message = error && error.message ? String(error.message) : '未知错误';
+      setResult('[data-order-result]', '下单失败：' + code + ' · ' + message + '。可直接重试；同一页面会话会复用同一个幂等键，重复提交不会建第二单。', 'fail');
+      setOrderBusy(false);
+    }).then(function () { state.submitting = false; });
+  }
+
+  function grantText(grant) {
+    var name = textOr(grant.name, textOr(grant.code, '未命名赠品'));
+    var parts = [name];
+    if (grant.quantity !== undefined && grant.quantity !== null) parts.push('×' + grant.quantity);
+    var extra = [];
+    if (grant.kind) extra.push('类型 ' + grant.kind);
+    if (grant.remaining !== undefined && grant.remaining !== null) extra.push('剩余 ' + grant.remaining);
+    if (grant.expires_at) extra.push('到期 ' + grant.expires_at);
+    return parts.join(' ') + (extra.length ? ' · ' + extra.join(' · ') : '');
+  }
+
+  function renderPending(data) {
+    var provider = (data && data.payment_provider) ? String(data.payment_provider) : (state.method ? state.method.provider : '未提供');
+    var payment = data && data.payment ? data.payment : {};
+    var payButton = $('[data-pay]');
+    if (payButton) { payButton.disabled = true; payButton.textContent = '已发起支付，等待回调'; }
+    $('[data-pending-provider]').textContent = provider + '（' + channelLabel() + '）';
+    $('[data-pending-order-no]').textContent = textOr(data && data.order && data.order.order_no, textOr(state.order && state.order.order_no, '未提供'));
+    $('[data-pending-code-url]').textContent = textOr(payment.code_url, '接口未返回渠道支付链接（code_url）');
+    var link = $('[data-pending-product-link]');
+    if (link) link.href = 'product.html?id=' + encodeURIComponent(productId);
+    var note = $('[data-pending-note]');
+    note.textContent = textOr(data && data.note, '许可与赠品在渠道回调确认后发放；回调到达前本页不会显示「支付成功」。');
+    show('[data-paid]', false);
+    show('[data-pay-pending]', true);
+    setResult('[data-pay-result]', '已向「' + provider + '」发起支付，等待回调发放权益；本页不显示「支付成功」。', 'ok');
+  }
+
+  function renderPaid(data) {
+    var provider = (data && data.payment_provider) ? String(data.payment_provider) : (state.method ? state.method.provider : '');
+    var license = data && data.license ? data.license : null;
+    if (!license || !license.id) {
+      /* 微信等需要回调的渠道：支付单已创建、权益尚未发放，不能显示「支付成功」。 */
+      renderPending(data);
+      return;
+    }
+    var licenseId = String(license.id);
+    var payButton = $('[data-pay]');
+    if (payButton) { payButton.disabled = true; payButton.textContent = '已支付'; }
+    show('[data-pay-pending]', false);
+    show('[data-paid]', true);
+    $('[data-license-id]').textContent = licenseId;
+    $('[data-license-status]').textContent = license.status ? String(license.status) : '未提供';
+    $('[data-license-devices]').textContent = formatDevices(license.max_devices);
+
+    var models = data && Array.isArray(data.unlocked_models) ? data.unlocked_models : [];
+    $('[data-model-list]').textContent = models.length
+      ? models.join('、')
+      : '接口未返回解锁模型（unlocked_models 为空）';
+
+    var list = $('[data-grant-list]');
+    list.textContent = '';
+    var grants = data && Array.isArray(data.grants) ? data.grants : [];
+    if (!grants.length) {
+      var empty = document.createElement('li');
+      empty.textContent = '接口未返回赠品（grants 为空数组）。本页不补占位赠品。';
+      list.appendChild(empty);
+    } else {
+      grants.forEach(function (grant) {
+        var item = document.createElement('li');
+        item.textContent = grantText(grant || {});
+        list.appendChild(item);
+      });
+    }
+
+    var note = $('[data-paid-note]');
+    var notes = [];
+    if (data && data.replayed === true) notes.push('这次是重复请求的回放（replayed=true）：许可与赠品沿用首次支付结果，没有二次发放。');
+    if (data && data.sandbox === true) notes.push('接口标记 sandbox=true：本次走的是沙箱渠道，没有真实收款。');
+    if (notes.length) { note.textContent = notes.join(' '); note.hidden = false; } else { note.hidden = true; }
+
+    var link = $('[data-activate-link]');
+    if (link) {
+      link.href = 'activate.html?license=' + encodeURIComponent(licenseId);
+      link.hidden = false;
+    }
+    setResult('[data-pay-result]', '接口已返回许可（渠道：' + textOr(provider, '未提供') + '）。下一步：带着许可 ID 去激活页，激活后再点「验签」。', 'ok');
+  }
+
+  function pay() {
+    if (state.paying || !state.order) return;
+    if (!state.order.id) {
+      setResult('[data-pay-result]', '接口没返回订单 id，无法请求支付。本页不会自己拼一个订单地址。', 'fail');
+      return;
+    }
+    if (!state.method || !state.method.provider) {
+      setResult('[data-pay-result]', '接口没有返回可用支付渠道（payments.methods 为空），本页不会猜一个 provider 去支付。', 'fail');
+      return;
+    }
+    var provider = String(state.method.provider);
+    state.paying = true;
+    var button = $('[data-pay]');
+    if (button) { button.disabled = true; button.textContent = '支付请求中…'; }
+    setResult('[data-pay-result]', '正在请求 /api/market/orders/{id}/pay（provider=' + provider + '）…', '');
+    request('/api/market/orders/' + encodeURIComponent(state.order.id) + '/pay', { provider: provider })
+      .then(renderPaid, function (error) {
+        var code = error && error.code ? String(error.code) : 'UNKNOWN';
+        var message = error && error.message ? String(error.message) : '未知错误';
+        setResult('[data-pay-result]', '支付失败（provider=' + provider + '）：' + code + ' · ' + message + '。没有伪造支付成功，也没有生成许可。', 'fail');
+        if (button) { button.disabled = false; button.textContent = '重试「' + channelLabel() + '」支付'; }
+      })
+      .then(function () { state.paying = false; });
+  }
+
+  function boot() {
+    if (!query) {
+      showMissing('浏览器不支持 URLSearchParams', '本页无法读取 ?product & tier 参数，请换用较新的浏览器。', '');
+      return;
+    }
+    if (!productId || !tierId) {
+      var missing = [];
+      if (!productId) missing.push('product');
+      if (!tierId) missing.push('tier');
+      setStatus('参数缺失：链接里没有 ' + missing.join(' / '), 'error');
+      showMissing(
+        '链接缺少结算参数',
+        '本页需要 ?product=<商品 ID>&tier=<档位 ID>。请从商品页选好档位再进来；本页不会自己编一个商品或档位。',
+        '缺少：' + missing.join('、')
+      );
+      return;
+    }
+    load();
+  }
+
+  var form = $('[data-order-form]');
+  if (form) form.addEventListener('submit', submitOrder);
+  var payButton = $('[data-pay]');
+  if (payButton) payButton.addEventListener('click', pay);
+  var retry = $('[data-retry]');
+  if (retry) retry.addEventListener('click', load);
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+}());
+</script>
+<script src="main.js" defer></script>
+<script src="site-auth.js" defer></script>
+<script src="assets/brand-bloom.js" defer></script>
+  <script src="assets/nav/nav.js" defer></script>
+</body>
+</html>
