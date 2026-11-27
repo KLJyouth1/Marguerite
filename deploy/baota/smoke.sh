@@ -3,7 +3,8 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 if [[ -x "$ROOT/.venv/bin/python" ]]; then PY="$ROOT/.venv/bin/python"; else PY="$ROOT/.venv/Scripts/python.exe"; fi
-BASE="http://127.0.0.1:18800"
+PORT_VALUE="$("$PY" -c 'from app.envfile import read_env; print(read_env().get("PORT", "18800"))')"
+BASE="http://127.0.0.1:${PORT_VALUE}"
 TOKEN="$("$PY" -c 'from app.envfile import read_env; print(read_env().get("ADMIN_TOKEN", ""))')"
 PASSED=0
 FAILED=0

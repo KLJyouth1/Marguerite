@@ -1,8 +1,8 @@
 # 官网不断站切换预案
 
-> 当前事实基线：GitHub Pages 正在发布主仓库 `master` 根目录的 `website/`，项目页为 `https://kljyouth1.github.io/Marguerite/`；Pages 未绑定自定义域名，目标域名当前未解析。本预案不改变这些事实，只给出切换顺序。
+> **单官网（2026-11-14）**：仓库只保留 `website/` 一份页面源码，也只保留服务器这一套部署；GitHub Pages 工作流已删除，不再维护第二份静态站。部署包的 `website/` 由服务器 nginx 直接托管，`app/` 与 `db/` 提供后端和 SQLite 数据层；页面运行时只读同源 `/api`。
 >
-> **迁移完成前，Pages 是唯一在线的官网。** GitHub Pages 只承载静态页；后台、授权接口、SMTP 与微信支付预留必须运行在服务器。部署包的 `static/` 由服务器 nginx 直接托管，不依赖 Pages；`app/` 与 `db/` 提供后端和 SQLite 数据层。迁移验证完成后才可以停用 Pages。
+> 若还需要从旧 Pages 地址迁移访客，按下方 DNS 与 HTTPS 步骤执行；这些步骤只处理域名与证书，不再涉及第二份页面或第二套构建。
 
 ## 0. 两条路径共同前置条件
 
@@ -47,7 +47,7 @@ bash start.sh
 bash smoke.sh
 ```
 
-通过标准：`SHA256SUMS` 全部 OK，`SMOKE_SUMMARY pass=7 fail=0 total=7`，退出码均为 0。nginx 直接托管 `static/`，同一站点的 `/api/` 与 `/admin/` 反代到 FastAPI，SQLite 初始化在 `data/site.db`。
+通过标准：`SHA256SUMS` 全部 OK，`SMOKE_SUMMARY pass=7 fail=0 total=7`，退出码均为 0。nginx 直接托管 `website/`，同一站点的 `/api/` 与 `/admin/` 反代到 FastAPI，SQLite 初始化在 `data/site.db`。
 
 ### A3. 签发 HTTPS 并做公网验证
 
@@ -57,11 +57,11 @@ DNS 已指向服务器后，在宝塔站点「SSL」使用 Let's Encrypt 签发�
 curl -fsS "https://${DOMAIN}/api/health"
 curl -fsSI "https://${DOMAIN}/index.html"
 curl -fsSI "https://${DOMAIN}/admin/"
-curl -fsSL "https://kljyouth1.github.io/Marguerite/index.html" -o /tmp/pages-index.html
-sha256sum static/index.html /tmp/pages-index.html
+curl -fsSL "https://${DOMAIN}/index.html" -o /tmp/site-index.html
+sha256sum website/index.html /tmp/site-index.html
 ```
 
-通过标准：健康接口含 `"status":"ok"` 与 `"db":"ok"`；静态页与后台均为有效 HTTPS；两个 `index.html` 的 SHA256 相同；`bash smoke.sh` 仍为 7/7。
+通过标准：健康接口含 `"status":"ok"` 与 `"db":"ok"`；静态页与后台均为有效 HTTPS；本地 `website/index.html` 与线上 `index.html` 的 SHA256 相同；`bash smoke.sh` 仍为 7/7。
 
 ### A4. 完成切换与回滚
 

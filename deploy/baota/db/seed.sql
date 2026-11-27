@@ -6,9 +6,9 @@ VALUES
     ('small_organization', '小型组织（≤20 人，含）', 19900, 'CNY', 'organization', '["组织资产可见性展示位", "不超过 20 名自然人成员"]', '["market.private.read", "market.private.download", "support.commercial", "organization.workspace"]', '按自然人成员数计，≤20 人（含）；价格待所有者确认；未提供组织/成员工作区功能', 1, 20, 30),
     ('enterprise', '企业（>20 人）', NULL, 'CNY', 'organization', '["小型组织档全部展示能力", "超过 20 名自然人成员"]', '["market.private.read", "market.private.download", "support.commercial", "organization.workspace"]', '按自然人成员数计，>20 人；价格待定，仅作授权展示；未提供组织/成员工作区功能', 21, NULL, 40);
 
-UPDATE license_tiers SET feature_keys_json='[]' WHERE id='personal_noncommercial';
-UPDATE license_tiers SET feature_keys_json='["market.private.read", "market.private.download", "support.commercial"]' WHERE id='personal_commercial';
-UPDATE license_tiers SET feature_keys_json='["market.private.read", "market.private.download", "support.commercial", "organization.workspace"]' WHERE id IN ('small_organization', 'enterprise');
+-- 注意：此处曾有三条无条件 UPDATE 回写 feature_keys_json。它们与上面 INSERT 的
+-- VALUES 完全重复，且在启动自动迁移时会把后台改过的档位权益冲掉，已移除。
+-- seed 只允许 INSERT OR IGNORE（见 app/site_migrate.py::_assert_seed_is_idempotent）。
 
 INSERT OR IGNORE INTO campaigns
     (id, title, start, end, visible_pages_json, scope, note, created_at)

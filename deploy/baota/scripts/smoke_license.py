@@ -14,13 +14,15 @@ sys.path.insert(0, str(ROOT))
 from app.envfile import read_env  # noqa: E402
 from app.licensing import verify_entitlement  # noqa: E402
 
+BASE_URL = f"http://127.0.0.1:{read_env().get('PORT', '18800')}"
+
 
 def call(method: str, path: str, payload: dict | None = None, token: str = "") -> tuple[int, dict]:
     body = None if payload is None else json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    request = urllib.request.Request(f"http://127.0.0.1:18800{path}", data=body, headers=headers, method=method)
+    request = urllib.request.Request(f"{BASE_URL}{path}", data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
             return response.status, json.loads(response.read())

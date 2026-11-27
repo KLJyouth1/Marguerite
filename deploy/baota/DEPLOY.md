@@ -4,11 +4,10 @@
 
 - **大陆服务器**对外提供网站必须先完成 **ICP 备案**；未备案域名在大陆机器上会被拦截或停站。**境外服务器**不需要 ICP 备案，但中国大陆访问延迟通常更高。
 - 备案未完成时，验收只能停在「本机/内网/直接 IP/临时子域预验收」，不得宣称目标域名已可对公网提供网站，也不得执行正式切换。
-- 当前线上官网由 GitHub Pages 发布主仓库 `master` 根目录的 `website/`，Pages `cname` 为空；目标域名当前为 NXDOMAIN。**迁移完成前，Pages 是唯一在线的官网。**不要把服务器预验收写成已切换。
-- GitHub Pages 只提供静态页；后台、授权接口、SMTP 与微信支付预留必须运行在服务器。部署包包含 `static/`（9 个既有页面及资源）、`app/`（FastAPI）与 `db/`（SQLite 结构及种子），由 **nginx 直接托管 `static/`**，不依赖 Pages。
-- 迁移完成后，Pages 可以停用；迁移前不要转 private。两条不断站路径、DNS/HTTPS 验证与回滚见 [`CUTOVER.md`](CUTOVER.md)。
+- **单官网（2026-11-14）**：仓库只保留 `website/` 一份页面源码，也只保留服务器这一套部署；GitHub Pages 工作流已删除。部署包包含 `website/`（页面与资源）、`app/`（FastAPI）与 `db/`（SQLite 结构及种子），由 **nginx 直接托管 `website/`**，同一个进程提供 `/api/*`、`/admin/` 与 `/account/`。
+- 页面运行时只读同源 `/api`：档位、活动、资产与健康状态都不再有静态副本，接口失败时显示真实失败原因。
 
-> 目标：解压到 `/www/wwwroot/marguerite-site` 后，由 nginx 直出 `static/`，同一个 FastAPI/Uvicorn 进程提供 `/api/*` 与 `/admin/`。默认 SQLite，bundle 下载后不依赖本服务，可完全离线运行。
+> 目标：解压到 `/www/wwwroot/marguerite-site` 后，由 nginx 直出 `website/`，同一个 FastAPI/Uvicorn 进程提供 `/api/*`、`/admin/` 与 `/account/`。默认 SQLite，bundle 下载后不依赖本服务，可完全离线运行。
 >
 > **验证边界**：本机没有宝塔面板，也没有 Linux 服务器、域名或 SSL 证书。因此下方宝塔 UI、Linux 运行、nginx、域名与 SSL 步骤均为**未在本机验证的操作文档**，不是部署事实。本机实际验证仅覆盖 Windows 全新临时目录中的解压、离线安装、启动、API、下载、反例与停止。
 
@@ -19,7 +18,36 @@
 - ZIP 自带 `wheels/`：通用纯 Python wheel、CP311 manylinux x86_64、CP311/CP314 Windows x86_64。安装命令使用 `--no-index`，不需要访问 PyPI。
 - 其他 CPU 架构或 Python 小版本没有对应 wheel；需另行执行一次 `pip download` 补齐，**这些平台未验证**。
 
-成功时你会看到：ZIP 内根目录直接包含 `app/`、`static/`、`db/`、`scripts/`、`wheels/`、`install.sh` 与 `DEPLOY.md`，没有多套后端或多个服务进程。
+成功时你会看到：ZIP 内根目录直接包含 `app/`、`website/`、`db/`、`scripts/`、`wheels/`、`install.sh` 与 `DEPLOY.md`，没有多套后端、多个静态目录或多个服务进程。
+
+### 1.1 打包前置条件（构建机门禁）
+
+`build_package.py` 在写 ZIP 之前会跑门禁，任何一条红都**直接拒绝打包**：不产新包、不覆盖已有 ZIP。**没有绕行开关**（没有 `--allow-plain-tree`、没有跳过参数）。
+
+**发布顺序只有这一版，以本节为准（第 1、2、4 步由 `main()` 判定，第 3 步是人工动作）：**
+
+1. `website/` 静置：连续 30 秒零写入。官网线还在写时，活动导出可能把半成品封进包。
+2. `pyengine/src`、`core/src` 冻结：连续 5 分钟零写入。源码还在写时比较指纹只是在测移动靶。
+3. 全量原生重编：`python scripts/compile_pyengine_native.py`。**这是人工步骤，门禁不会替你重编。**
+4. 校验：`NATIVE.json` 源码指纹一致（SHA-256 判据）+ 逐文件 `.pyd` 不落后（mtime 判据）+ 技能 `102/102/102`。
+5. 打包：`python deploy/baota/build_package.py`，输出 `pyd_stale=0 / pyengine_assets=… / skills=102/102/102 / fingerprint=…` 才算完成。
+
+只跑第 5 步等于跳过前四步的判定；门禁会以退出码 2 或 4 拒绝。
+
+遇到红时按下表定位到对应步骤，不要去找开关：
+
+| 退出码 | 门禁 | 红时的首行 | 怎么办 |
+|---|---|---|---|
+| `2` | 源码未冻结 | `[FAIL] 源码未冻结（最近写入 Ns 前，要求 ≥300s…）` | 回到第 2 步：`pyengine/src`、`core/src` 停写满 5 分钟。输出里逐条列出 `new/changed/removed`，按文件找写入手 |
+| `2` | 官网线未静置 | `[FAIL] website/ 未静置（最近写入 Ns 前…）` | 回到第 1 步：等 `website/` 停写满 30 秒再重试 |
+| `4` | 没有原生清单 | `[FAIL] 原生清单缺失：缺少 gui/src-tauri/resources/pyengine/NATIVE.json。本次拒绝打包（fail-closed）。` | 回到第 3 步重编，重编会写出该清单 |
+| `4` | 原生清单坏 | `[FAIL] 原生清单格式坏/字段缺/指纹为空：…` | 回到第 3 步重编生成。**不要手写或修补 `NATIVE.json`**；读不出来不等于没有原生运行态 |
+| `4` | 产物落后 | `[FAIL] 原生产物落后于源码：N 个 .pyd（mtime 判据），本次拒绝打包。` | 回到第 3 步重编后重试；逐条给出 `source`、`src_mtime`、`pyd_mtime`、`lag` |
+| `4` | 指纹不一致 | `[FAIL] 源码指纹不一致（SHA-256 判据）：NATIVE.json=… 当前源码=…` | 回到第 3 步重编后重试；指纹是 16 位，由 `pyengine/src/opensquilla` 下全部 `.py` 的路径与内容算出 |
+
+口径提醒：报「落后多少个」时必须写清判据。**`（mtime 判据）`** 是逐文件比较 `.py` 与对应 `.pyd` 的修改时间，数出来是「几个文件」；**`（SHA-256 判据）`** 是整体源码指纹比对，只有「一致 / 不一致」两种结果。两个数字不能互相替代，也不能拿来对账。
+
+全部通过时输出一行读数：`pyd_stale=0 / pyengine_assets=<n> / skills=102/102/102 / fingerprint=<16 位>`。
 
 ## 2. 上传与解压
 
@@ -71,7 +99,14 @@ bash start.sh
 bash smoke.sh
 ```
 
-成功时你会看到：7 行 `[PASS]` 与 `SMOKE_SUMMARY pass=7 fail=0 total=7`，脚本退出码为 0。第 7 项真实执行「创建授权用户 → 账号激活 → 在线续期 → Ed25519 验签」，不会打印 access token 或私钥。
+成功时你会看到：7 行 `[PASS]` 与 `SMOKE_SUMMARY pass=7 fail=0 total=7`，脚本退出码为 0。第 7 项真实执行「创建授权用户 → 账号激活 → 在线续期 → Ed25519 验签」，不会打印 access token 或私钥。`smoke.sh` 从 `.env` 读取 `PORT`，改过端口也会打到正确的实例。
+
+`start.sh` 的进程语义：
+
+- 启动前先探测端口；已被任何进程占用时**直接失败**（`[FAIL] 端口 18800 已被 pid=... 占用`，exit 3），不会启动第二个实例。
+- 启动后要求「本进程存活 + 健康检查通过 + 端口属于本进程」三条同时成立才算成功；任一不满足会终止进程、删除 `server.pid` 并 exit 1（日志末尾 20 行打印到 stderr）。
+- `server.pid` 记录的是**真正监听端口的 uvicorn 进程**，不是启动包装进程。
+- `stop.sh` 只有在进程结束且端口确认释放后才返回 0；否则 exit 1 并打印仍占用端口的 PID。
 
 ## 5. 宝塔「Python 项目」新建项目
 
@@ -97,12 +132,12 @@ bash smoke.sh
 
 ## 6. 绑定域名与静态站点
 
-1. **改域名只改 `.env` 的 `SITE_BASE_URL` 这一处**，不要全局搜索替换，也不要直接编辑 nginx 模板。默认为空，空值按请求的 `Host` 与 `X-Forwarded-Proto` 推导；支持 IP、端口与路径前缀。空、非法或填错均不阻止启动，只在后台提示。
-2. 执行 `.venv/bin/python scripts/render_nginx.py`（`install.sh` 与 `start.sh` 也会自动执行），从该值生成 `nginx-site.conf`；模板里的 `__MARGUERITE_SERVER_NAME__` 是唯一替换点。
-3. 在宝塔「网站」添加站点，绑定同一个 `SITE_BASE_URL` 中的域名；网站根目录设置为 `/www/wwwroot/marguerite-site/static`。
-4. 不需要 Node、npm 或前端构建。将生成的 `nginx-site.conf` 中对应 `location /api/` 与 `location /admin/` 两段合并到站点配置；根目录与 SSL 由宝塔管理，不要盲目覆盖整个配置。
+1. **改域名只改 `.env` 的 `SITE_BASE_URL` 这一处**，不要全局搜索替换，也不要直接编辑 nginx 模板。默认为空，空值按请求的 `Host` 与 `X-Forwarded-Proto` 推导；支持 IP、端口与路径前缀。空、非法或填错均不阻止启动，只在后台提示。改 `PORT` 同理：`render_nginx.py` 会把 `.env` 的端口写进反代上游。
+2. 执行 `.venv/bin/python scripts/render_nginx.py`（`install.sh` 与 `start.sh` 也会自动执行），从 `SITE_BASE_URL` 与 `PORT` 生成 `nginx-site.conf`；模板里的 `__MARGUERITE_SERVER_NAME__` 与 `__MARGUERITE_UPSTREAM_PORT__` 是仅有的两个替换点。
+3. 在宝塔「网站」添加站点，绑定同一个 `SITE_BASE_URL` 中的域名；网站根目录设置为 `/www/wwwroot/marguerite-site/website`。
+4. 不需要 Node、npm 或前端构建。将生成的 `nginx-site.conf` 中对应 `location /api/`、`location ^~ /admin/` 与 `location ^~ /account/` 三段合并到站点配置；根目录与 SSL 由宝塔管理，不要盲目覆盖整个配置。`^~` 用于阻止下面的静态资源正则抢走后台 CSS/JS。
 
-成功时你会看到：`https://你的域名/index.html` 返回官网静态页，`https://你的域名/api/health` 返回 JSON，`https://你的域名/admin/` 显示管理台登录页。
+成功时你会看到：`https://你的域名/index.html` 返回官网静态页，`https://你的域名/api/health` 返回 JSON，`https://你的域名/admin/` 显示管理台登录页，`https://你的域名/account/` 显示个人中心登录页。
 
 ## 7. SSL 与生产环境变量
 
@@ -124,7 +159,7 @@ COOKIE_SECURE=true
 
 ## 8. 伪静态 / 反向代理
 
-本包不是前端 history 路由 SPA，静态页使用 `try_files $uri $uri/ =404`，无需把所有请求 rewrite 到 `index.html`。仅 `/api/` 和 `/admin/` 反代到 `127.0.0.1:18800`。上传体积在 nginx 与后端都限制为 200 MiB。
+本包不是前端 history 路由 SPA，静态页使用 `try_files $uri $uri/ =404`，无需把所有请求 rewrite 到 `index.html`。仅 `/api/`、`/admin/` 和 `/account/` 反代到 `127.0.0.1:18800`；两个页面入口使用 `^~` 前缀，确保各自的 CSS/JS 不被静态资源正则拦截。上传体积在 nginx 与后端都限制为 200 MiB。
 
 成功时你会看到：不存在的静态文件返回 404；`/api/assets` 返回 JSON；大文件超过限制会被拒绝，而不是 nginx 413 后才到后端。
 
@@ -136,9 +171,24 @@ COOKIE_SECURE=true
 bash /www/wwwroot/marguerite-site/backup.sh
 ```
 
-脚本通过 SQLite backup API 生成一致性快照，打包 DB、上传目录与 JSON 副本，最多保留 7 份。
+脚本通过 SQLite backup API 生成一致性快照，打包 DB、上传目录、JSON 副本**与 `.env`**，最多保留 7 份。
 
-成功时你会看到：`backup_created=/www/wwwroot/marguerite-site/backups/marguerite-site-....tar.gz retained_max=7`，并且同目录旧备份不超过 7 份。
+成功时你会看到：`backup_created=/www/wwwroot/marguerite-site/backups/marguerite-site-....tar.gz retained_max=7 includes=site.db,uploads,data-json,.env`，并且同目录旧备份不超过 7 份。
+
+**`.env` 里有 `ADMIN_TOKEN`、`PRIVACY_SALT` 与 Ed25519 私钥，备份包等同于站点控制权**：只放在与站点同等级权限的位置，不要放进 `website/`、不要上传网盘/仓库、不要贴进日志或工单。
+
+### 9.1 还原步骤（按顺序）
+
+1. `bash stop.sh`，确认输出 `released=true`。
+2. 解包到临时目录：`mkdir -p /tmp/mg-restore && tar -xzf backups/marguerite-site-<时间>.tar.gz -C /tmp/mg-restore`。
+3. 先留后路：`cp -a .env .env.before-restore`、`cp -a data/site.db data/site.db.before-restore`。
+4. 覆盖数据（顺序无关，但必须整组一起）：`cp -a /tmp/mg-restore/site.db data/site.db`、`cp -a /tmp/mg-restore/uploads/. uploads/`、`cp -a /tmp/mg-restore/data-json/. data/`。
+5. 还原密钥与环境：`cp /tmp/mg-restore/.env .env && chmod 600 .env`。
+6. 对齐库结构：`.venv/bin/python scripts/migrate.py --export`。
+7. 启动并验收：`bash start.sh && bash smoke.sh`（应 7/7）。
+8. 清理：`rm -rf /tmp/mg-restore`。
+
+**密钥丢失的后果**：`.env` 不在备份里（或还原时漏掉）就等于换了身份——Ed25519 私钥变了，所有历史授权签名无法验签（只能重新签发）；`PRIVACY_SALT` 变了，既有 IP/UA 摘要与新记录对不上，审计无法串联；`ADMIN_TOKEN` 变了，外部集成全部 401。`bootstrap_auth.py` 只补缺失项，不会找回旧值。
 
 ## 10. 验收清单
 
@@ -149,7 +199,9 @@ bash /www/wwwroot/marguerite-site/backup.sh
 - [ ] 下载响应带 `Content-Disposition` 与 `X-Content-SHA256`；改坏库内摘要返回 409。
 - [ ] SMTP 未配置时发送返回 503 `SMTP_NOT_CONFIGURED`，发送记录写明失败原因。
 - [ ] 微信支付未配置时返回 503 `PAYMENT_NOT_CONFIGURED`；填全也只是预留，仍返回 501 `PAYMENT_NOT_IMPLEMENTED`。
-- [ ] `bash stop.sh` 后 PID 不再存在；面板托管时改由面板停止并核对进程。
+- [ ] `bash start.sh` 在端口已被占用时 exit 3 且不启动第二个实例；`server.pid` 等于端口占用者 PID。
+- [ ] `bash stop.sh` 输出 `released=true`，之后 `ss -ltnp | grep 18800` 无输出。
+- [ ] 备份包含 `.env`：`tar -tzf backups/marguerite-site-*.tar.gz | grep '^.env$'`。
 
 ## 11. MySQL 切换路径（未验证）
 
