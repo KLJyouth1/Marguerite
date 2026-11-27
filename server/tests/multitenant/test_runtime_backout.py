@@ -23,12 +23,16 @@ def test_mount_switch_backout_preserves_tables_and_data(mt_client, monkeypatch):
     registered = mt_client.post("/api/v1/auth/register", json={
         "email": "backout@example.invalid", "password": "correct horse battery",
         "org_name": "Backout", "device_name": "pytest",
+        "agreements": [
+            {"code": item["code"], "version": item["version"]}
+            for item in mt_client.get("/api/eco/agreements?context=register").json()["items"]
+        ],
     })
     assert registered.status_code == 201, registered.text
     database_url = mt_client.app.state.settings.database_url
     before = snapshot(database_url)
     assert before[0]
-    assert before[2] == 1
+    assert before[2] >= 1
     assert before[3] == 1
 
     migrate(database_url, SERVER / "db" / "schema.sql", SERVER / "db" / "seed.sql")

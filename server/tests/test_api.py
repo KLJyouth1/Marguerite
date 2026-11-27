@@ -37,6 +37,15 @@ def upload(client: TestClient, payload: bytes | None = None, asset_id: str = "of
     )
 
 
+def test_site_links_are_relative_and_available_without_auth(client: TestClient):
+    links = client.get("/api/site/links")
+    assert links.status_code == 200
+    assert links.json()["account_console"] == "/account/"
+    assert links.json()["admin_console"] == "/admin/"
+    assert links.json()["health"] == "/api/health"
+    assert links.json()["version"]
+
+
 def test_health_license_and_empty_assets(client: TestClient):
     health = client.get("/api/health")
     assert health.status_code == 200
@@ -47,10 +56,10 @@ def test_health_license_and_empty_assets(client: TestClient):
 
     tiers = client.get("/api/license-tiers")
     assert tiers.status_code == 200
-    assert len(tiers.json()) == 4
-    assert [tier["name"] for tier in tiers.json()] == ["个人非商用", "个人商用", "小型组织（≤20 人，含）", "企业（>20 人）"]
-    assert tiers.json()[2]["max_members"] == 20
-    assert tiers.json()[3]["min_members"] == 21
+    assert len(tiers.json()) == 5
+    assert [tier["name"] for tier in tiers.json()] == ["个人非商用", "个人商用", "专业", "小型组织（≤20 人，含）", "企业（>20 人）"]
+    assert tiers.json()[3]["max_members"] == 20
+    assert tiers.json()[4]["min_members"] == 21
     assert all("note" in tier and "features" in tier for tier in tiers.json())
 
     assets = client.get("/api/assets")
@@ -117,6 +126,40 @@ def test_campaign_validation_matches_site_rules(client: TestClient, auth_headers
     assert any(item["id"] == "campaign-test" for item in listed.json())
 
 
+def test_pages_whitelist_rebuilt_from_live_site(client: TestClient, auth_headers: dict[str, str],
+                                                monkeypatch):
+    from pathlib import Path
+
+    server = Path(__file__).resolve().parents[1]
+    config = server / "config" / "pages.json"
+    whitelist = json.loads(config.read_text(encoding="utf-8"))
+    live = {"/" + item.name for item in (server.parent / "website").glob("*.html")}
+    live.discard("/index.en.html")  # 已退役的重定向壳，不再是活动页
+    assert set(whitelist) == live
+    assert "/index.en.html" not in whitelist
+
+    # 切到仓库里的真实白名单，验证退役页与不存在的页都会被 422 拒绝。
+    monkeypatch.setattr(client.app.state.settings, "page_whitelist_file", config)
+    valid = {
+        "id": "campaign-whitelist",
+        "title": "白名单用例",
+        "start": "2026-11-01T00:00:00+08:00",
+        "end": "2026-12-01T00:00:00+08:00",
+        "page": "/pro.html",
+        "scope": "individual",
+        "note": "白名单用例",
+    }
+    retired = client.post("/api/admin/campaigns", headers=auth_headers,
+                          json=dict(valid, id="campaign-retired", page="/index.en.html"))
+    assert retired.status_code == 422
+    assert retired.json()["code"] == "VALIDATION_ERROR"
+    outside = client.post("/api/admin/campaigns", headers=auth_headers,
+                          json=dict(valid, id="campaign-outside", page="/not-a-page.html"))
+    assert outside.status_code == 422
+    accepted = client.post("/api/admin/campaigns", headers=auth_headers, json=valid)
+    assert accepted.status_code == 201, accepted.text
+
+
 def test_upload_download_and_real_stats(client: TestClient, auth_headers: dict[str, str]):
     payload = bundle_bytes()
     created = upload(client, payload)
@@ -170,6 +213,14 @@ def test_download_rejects_database_hash_mismatch(client: TestClient, tmp_path, a
 
 
 def test_health_returns_503_when_database_is_unavailable(tmp_path, monkeypatch):
+    """显式关闭自动迁移时，库不存在必须如实 503，而不是被悄悄建成空库。
+
+    默认 ``MARGUERITE_AUTO_MIGRATE=true`` 会为新库自动建表（见
+    ``tests/test_site_migrate.py``）；本用例只覆盖运维选择自行管理库结构
+    （``MARGUERITE_AUTO_MIGRATE=false``）时「数据库不可用 → 503」的分支，
+    防止健康检查把「连不上库」伪装成「服务正常」。
+    """
+    monkeypatch.setenv("MARGUERITE_AUTO_MIGRATE", "false")
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'missing' / 'site.db').as_posix()}")
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path / "uploads"))
     monkeypatch.setenv("PAGE_WHITELIST_FILE", str(tmp_path / "pages.json"))

@@ -27,10 +27,15 @@ def test_live_loopback_http_full_flow_and_failure_branches(mt_client):
                 break
             time.sleep(0.05)
         assert server.started
-        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10) as client:
+        # 回环 e2e 直连本机 127.0.0.1，trust_env=False 避免宿主代理环境变量干扰路由。
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10, trust_env=False) as client:
             registered = client.post("/api/v1/auth/register", json={
                 "email": "live@example.invalid", "password": "correct horse battery",
                 "org_name": "Live", "device_name": "live-test",
+                "agreements": [
+                    {"code": item["code"], "version": item["version"]}
+                    for item in client.get("/api/eco/agreements?context=register").json()["items"]
+                ],
             })
             assert registered.status_code == 201, registered.text
             org_id = registered.json()["memberships"][0]["org_id"]
@@ -57,7 +62,7 @@ def test_live_loopback_http_full_flow_and_failure_branches(mt_client):
             assert client.get(f"/api/v1/orgs/{org_id}/entitlements").json()[0]["status"] == "active"
             balance = client.get(f"/api/v1/orgs/{org_id}/quota/balances?unit=token")
             assert balance.status_code == 200, balance.text
-            assert balance.json()["granted"] == 10
+            assert balance.json()["granted"] == 3_000_000
 
             duplicate = client.post("/api/v1/payments/sandbox/callback", content=body, headers=headers)
             assert duplicate.status_code == 200
@@ -76,7 +81,7 @@ def test_live_loopback_http_full_flow_and_failure_branches(mt_client):
             assert client.get(f"/api/v1/orgs/{org_id}/orders/{bad_order['id']}").json()["status"] == "pending"
 
             insufficient = client.post(
-                f"/api/v1/orgs/{org_id}/quota/token/consume", json={"amount": 11, "usage_id": "live-over"},
+                f"/api/v1/orgs/{org_id}/quota/token/consume", json={"amount": 3_000_001, "usage_id": "live-over"},
                 headers={"X-CSRF-Token": csrf},
             )
             assert insufficient.status_code == 409

@@ -1,19 +1,30 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 
 from fastapi.testclient import TestClient
 
-from app.email_templates import render_email
+from app.email_templates import render_email, render_link_email
 from app.auth import hash_password
 from test_api import bundle_bytes, metadata, upload
+
+
+def verify_mfa(client: TestClient, pending: dict) -> dict:
+    verified = client.post(
+        "/api/admin/login/key",
+        json={"key": client.app.state.test_admin_key},
+        headers={"X-Admin-CSRF": pending["csrf_token"]},
+    )
+    assert verified.status_code == 200, verified.text
+    return verified.json()
 
 
 def login(client: TestClient) -> str:
     response = client.post("/api/admin/login", json={"password": "test-password"})
     assert response.status_code == 200, response.text
-    return response.json()["csrf_token"]
+    return verify_mfa(client, response.json())["csrf_token"]
 
 
 def test_session_cookie_login_and_csrf(client: TestClient):
@@ -62,13 +73,69 @@ def test_license_tier_edit_and_json_export(client: TestClient, auth_headers, tmp
         "currency": "CNY",
         "scope": "individual",
         "features": ["展示 A", "展示 B"],
-        "note": "示例，待所有者确认",
+        "note": "首版定价，可在后台调整",
     })
     assert response.status_code == 200
     tiers = client.get("/api/license-tiers").json()
     assert next(item for item in tiers if item["id"] == "personal_commercial")["price"] == 49
     exported = json.loads((tmp_path / "data" / "license-tiers.json").read_text(encoding="utf-8"))
     assert next(item for item in exported if item["id"] == "personal_commercial")["name"] == "个人 Pro 展示"
+
+
+def test_license_tier_feature_keys_are_writable_and_validated(client: TestClient, auth_headers):
+    """后台改档必须能改「门禁键」，否则只是改文案、不改行为。"""
+    base = {
+        "name": "个人商用",
+        "price": 39,
+        "currency": "CNY",
+        "scope": "individual",
+        "features": ["展示 A"],
+        "note": "首版定价，可在后台调整",
+    }
+    # 1) 不传 feature_keys：保持原值（老表单/老客户端兼容）
+    assert client.put("/api/admin/license-tiers/personal_commercial", headers=auth_headers, json=base).status_code == 200
+    row = next(item for item in client.get("/api/license-tiers").json() if item["id"] == "personal_commercial")
+    assert "market.private.read" in row["feature_keys"]
+
+    # 2) 传 feature_keys：真的写进 license_tiers.feature_keys_json
+    response = client.put(
+        "/api/admin/license-tiers/personal_commercial",
+        headers=auth_headers,
+        json=dict(base, feature_keys=["workbench.chat", "market.private.read"]),
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["feature_keys"] == ["workbench.chat", "market.private.read"]
+
+    # 3) 未知键必须 422，并且不落库
+    response = client.put(
+        "/api/admin/license-tiers/personal_commercial",
+        headers=auth_headers,
+        json=dict(base, feature_keys=["workbench.chat", "market.private.read", "market.typo"]),
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "FEATURE_KEY_UNKNOWN"
+    row = next(item for item in client.get("/api/license-tiers").json() if item["id"] == "personal_commercial")
+    assert row["feature_keys"] == ["workbench.chat", "market.private.read"]
+
+
+def test_tier_ladder_rejects_downgrade(client: TestClient, auth_headers):
+    """高档不能缺低档的权益：写坏阶梯必须 409 并指出具体键。"""
+    base = {
+        "name": "专业", "price": 59, "currency": "CNY", "scope": "individual",
+        "features": ["展示 A"], "note": "首版定价，可在后台调整",
+    }
+    # Pro 去掉 Creator 的 workbench.chat → Creator 有而 Pro 没有。
+    response = client.put(
+        "/api/admin/license-tiers/professional",
+        headers=auth_headers,
+        json=dict(base, feature_keys=["market.private.read"]),
+    )
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "TIER_LADDER_INVALID"
+    assert "workbench.chat" in response.json()["error"]
+    # 回滚：没有落库。
+    row = next(item for item in client.get("/api/license-tiers").json() if item["id"] == "professional")
+    assert "workbench.chat" in row["feature_keys"]
 
 
 def test_asset_review_queue_controls_public_visibility(client: TestClient, auth_headers):
@@ -84,15 +151,22 @@ def test_asset_review_queue_controls_public_visibility(client: TestClient, auth_
     assert client.get("/api/assets").json() == []
 
 
-def test_payment_placeholder_is_honest_and_masks_secret(client: TestClient, auth_headers):
-    response = client.post("/api/payments/wechat/orders", json={"amount": 100})
-    assert response.status_code == 503
-    assert response.json()["code"] == "PAYMENT_NOT_CONFIGURED"
+def test_payment_config_masks_secret_and_endpoint_requires_session(client: TestClient, auth_headers):
+    # 收银台下单接口自 2026-11 起是真实链路（站点会话 → 多租户微信 Native），
+    # 未登录必须是 401 而不是「先 503 再 501」的占位语义；该契约由
+    # tests/test_website_payment_adapter.py 逐条覆盖，这里只锁两点：
+    # 未登录不泄露任何支付配置状态，且后台配置面把密钥脱敏。
+    anonymous = client.post("/api/payments/wechat/orders", json={"plan_code": "cloud_starter"})
+    assert anonymous.status_code == 401
+    assert anonymous.json()["code"] == "SESSION_REQUIRED"
+    assert "mchid" not in json.dumps(anonymous.json())
+
     configured = client.put("/api/admin/payment", headers=auth_headers, json={
         "mchid": "example-mchid",
         "appid": "example-appid",
         "api_v3_key": "test-only-api-v3-key",
         "cert_path": "/example/nonexistent.pem",
+        "platform_cert_path": "/example/nonexistent-platform.pem",
         "cert_serial": "example-serial",
         "notify_url": "https://example.invalid/api/payments/wechat/notify",
     })
@@ -100,7 +174,25 @@ def test_payment_placeholder_is_honest_and_masks_secret(client: TestClient, auth
     visible = client.get("/api/admin/payment", headers=auth_headers).json()
     assert visible["api_v3_key_configured"] is True
     assert "test-only-api-v3-key" not in json.dumps(visible)
-    assert client.post("/api/payments/wechat/orders", json={"amount": 100}).status_code == 501
+
+
+def test_email_templates_render_branded_html_and_escape_values():
+    rendered = render_email("review_notification", "user@example.invalid", {
+        "status": "<b>通过</b>", "note": "请勿转发 & 保留证据",
+    })
+    assert "<b>通过</b>" not in rendered["html"]
+    assert "&lt;b&gt;通过&lt;/b&gt;" in rendered["html"]
+    assert "&amp;" in rendered["html"]
+    assert "Marguerite" in rendered["html"]
+    assert rendered["body"].startswith("你的申请审核结果")
+
+    link = render_link_email(
+        purpose="reset", recipient="user@example.invalid",
+        url="https://example.invalid/reset?token=a&next=/account", expires_minutes=30,
+    )
+    assert "https://example.invalid/reset?token=a&amp;next=/account" in link["html"]
+    assert "https://example.invalid/reset?token=a&next=/account" in link["body"]
+    assert "30 分钟" in link["html"]
 
 
 def test_smtp_unconfigured_logs_failures_and_templates(client: TestClient, auth_headers):
@@ -160,17 +252,67 @@ def test_invite_can_be_revoked(client: TestClient, auth_headers):
     assert response.json()["code"] == "INVITE_REVOKED"
 
 
+def test_payment_config_requires_owner_csrf_and_writes_audit(client: TestClient, auth_headers):
+    csrf = login(client)
+    payload = {"updates": {"HYPERSWITCH_KEY": "hs-test-secret-0001"}}
+    # cookie 会话写操作缺 CSRF 必须 403，且不得写 .env
+    missing = client.post("/api/admin/payment-config", json=payload)
+    assert missing.status_code == 403, missing.text
+    assert not os.path.exists(os.environ["SITE_ENV_FILE"]) or "HYPERSWITCH_KEY" not in open(
+        os.environ["SITE_ENV_FILE"], encoding="utf-8"
+    ).read()
+    try:
+        saved = client.post(
+            "/api/admin/payment-config",
+            headers={"X-Admin-CSRF": csrf},
+            json=payload,
+        )
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["updated_keys"] == ["HYPERSWITCH_KEY"]
+        assert "HYPERSWITCH_KEY=hs-test-secret-0001" in open(
+            os.environ["SITE_ENV_FILE"], encoding="utf-8"
+        ).read()
+        audit = client.get("/api/admin/audit", headers=auth_headers).json()
+        assert any(
+            item["action"] == "payment_config.update" and item["target"] == "payment-config"
+            for item in audit
+        )
+        # 状态读取只回脱敏值，绝不回传明文。
+        status = client.get("/api/admin/payment-config", headers=auth_headers)
+        assert status.status_code == 200
+        assert "hs-test-secret-0001" not in status.text
+    finally:
+        os.environ.pop("HYPERSWITCH_KEY", None)
+
+    database = client.app.state.settings.database_url.removeprefix("sqlite:///")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "INSERT INTO admin_users (id, username, password_hash, admin_role, created_at, key_hash, key_fingerprint, key_issued_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            ("operator-1", "operator", hash_password("operator-password"), "operator", "2026-11-22T00:00:00+08:00", hash_password(client.app.state.test_admin_key), "test-operator-key", "2026-11-22T00:00:00+08:00"),
+        )
+    operator = client.post("/api/admin/login", json={"username": "operator", "password": "operator-password"})
+    assert operator.status_code == 200
+    operator_session = verify_mfa(client, operator.json())
+    forbidden = client.post(
+        "/api/admin/payment-config",
+        headers={"X-Admin-CSRF": operator_session["csrf_token"]},
+        json={"updates": {"HYPERSWITCH_KEY": "hs-operator-attempt"}},
+    )
+    assert forbidden.status_code == 403, forbidden.text
+    assert forbidden.json()["code"] == "RBAC_FORBIDDEN"
+
+
 def test_reviewer_rbac_is_independent_from_license_tiers(client: TestClient):
     assert upload(client, asset_id="rbac-test").status_code == 201
     database = client.app.state.settings.database_url.removeprefix("sqlite:///")
     with sqlite3.connect(database) as connection:
         connection.execute(
-            "INSERT INTO admin_users (id, username, password_hash, admin_role, created_at) VALUES (?, ?, ?, ?, ?)",
-            ("reviewer-1", "reviewer", hash_password("reviewer-password"), "reviewer", "2026-11-03T00:00:00+08:00"),
+            "INSERT INTO admin_users (id, username, password_hash, admin_role, created_at, key_hash, key_fingerprint, key_issued_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            ("reviewer-1", "reviewer", hash_password("reviewer-password"), "reviewer", "2026-11-03T00:00:00+08:00", hash_password(client.app.state.test_admin_key), "test-reviewer-key", "2026-11-03T00:00:00+08:00"),
         )
     response = client.post("/api/admin/login", json={"username": "reviewer", "password": "reviewer-password"})
     assert response.status_code == 200
-    csrf = response.json()["csrf_token"]
+    csrf = verify_mfa(client, response.json())["csrf_token"]
     headers = {"X-Admin-CSRF": csrf}
     forbidden = client.put("/api/admin/payment", headers=headers, json={})
     assert forbidden.status_code == 403
@@ -179,7 +321,8 @@ def test_reviewer_rbac_is_independent_from_license_tiers(client: TestClient):
 
 
 def test_admin_console_is_served_without_node_and_audit_is_real(client: TestClient, auth_headers):
-    page = client.get("/admin")
+    login(client)
+    page = client.get("/admin", follow_redirects=True)
     assert page.status_code == 200
     assert "Marguerite" in page.text
     assert client.get("/admin/admin.js").status_code == 200

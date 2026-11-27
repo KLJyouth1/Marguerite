@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>玛格丽特模型网关 · 控制台</title>
+<link rel="stylesheet" href="/admin/shared-ui.css" />
+<link rel="stylesheet" href="./console.css" />
+  <link rel="stylesheet" href="/admin/console-nav.css">
+<link rel="stylesheet" href="/admin/console-atlas.css">
+</head>
+<body>
+<a class="au-skip" href="#rail">跳到功能菜单</a>
+<header class="topbar">
+  <div class="brand">
+    <span class="mark"></span>
+    <div>
+      <strong>玛格丽特模型网关</strong>
+      <small>Marguerite Model Gateway</small>
+    </div>
+  </div>
+  <div class="session">
+    <nav class="admin-crossnav" data-cross-nav data-current="gateway" style="margin-right:8px"></nav>
+    <label>组织 ID <input id="org-id" placeholder="org_..." autocomplete="off" /></label>
+    <label>管理令牌 <input id="admin-token" type="password" placeholder="ADMIN_TOKEN" autocomplete="off" /></label>
+    <button id="connect" class="btn primary">连接</button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="rail" id="rail">
+    <button data-tab="overview" class="active"><span>总览</span><em>Overview</em></button>
+    <button data-tab="channels"><span>渠道</span><em>Channels</em></button>
+    <button data-tab="quota"><span>配额</span><em>Quota</em></button>
+    <button data-tab="usage"><span>用量</span><em>Usage</em></button>
+    <button data-tab="logs"><span>日志</span><em>Logs</em></button>
+  </nav>
+
+  <main class="stage">
+    <section id="view-overview" class="view active">
+      <div class="view-head">
+        <div>
+          <h1>总览</h1>
+          <p>近 24 小时网关运行态：请求、Token、消费与账实差额；全部来自真实调用记录。</p>
+        </div>
+        <div class="view-actions">
+          <button class="btn" id="refresh-overview">刷新</button>
+        </div>
+      </div>
+      <div class="view-state" id="state-overview" role="status"></div>
+      <div class="nexus-hero">
+        <div class="nexus-grid" aria-hidden="true"></div>
+        <div class="nexus-orbit" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="nexus-copy">
+          <span class="nexus-chip">NEXUS · 实时运算中枢</span>
+          <strong id="overview-headline">等待连接</strong>
+          <small id="overview-subline">填入管理员令牌后开始汇总真实调用数据</small>
+        </div>
+      </div>
+      <div class="kpis" id="overview-kpis"></div>
+      <div class="overview-grid">
+        <div class="panel">
+          <h2>24 小时请求密度</h2>
+          <div class="nexus-bars" id="overview-bars" role="img" aria-label="近 24 小时请求数"></div>
+          <p class="hint" id="overview-bars-hint">按小时聚合请求日志（成功与失败都计入）。</p>
+        </div>
+        <div class="panel">
+          <h2>模型用量分布</h2>
+          <div class="nexus-ranks" id="overview-models"></div>
+          <p class="hint">按公开模型聚合 Token 与金额；上游身份只留在内部审计。</p>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>最近请求</h2>
+        <div class="au-scroll" tabindex="0" role="region" aria-label="最近请求">
+          <table id="overview-recent">
+            <thead><tr><th>时间</th><th>请求</th><th>模型</th><th>状态</th><th>Tokens</th><th>耗时</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-channels" class="view">
+      <div class="view-head">
+        <div>
+          <h1>渠道</h1>
+          <p>只存凭证引用或密文，不存明文；来源类型只允许自托管、BYOK、企业授权。</p>
+        </div>
+        <button class="btn primary" id="open-channel-form">新建渠道</button>
+      </div>
+      <div class="view-state" id="state-channels" role="status"></div>
+      <div class="kpis" id="channel-kpis"></div>
+      <div class="panel au-scroll" tabindex="0" role="region" aria-label="渠道表格">
+        <table id="channel-table">
+          <thead><tr><th>名称</th><th>来源</th><th>提供方</th><th>模型</th><th>凭证</th><th>健康</th><th>状态</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="view-quota" class="view">
+      <div class="view-head">
+        <div>
+          <h1>配额</h1>
+          <p>套餐 token 与钱包金额双账；预扣、结算、退还三段都可回查。</p>
+        </div>
+        <div class="view-actions">
+          <button class="btn" id="open-key-form">签发密钥</button>
+          <button class="btn" id="refresh-quota">刷新</button>
+        </div>
+      </div>
+      <div class="view-state" id="state-quota" role="status"></div>
+      <div class="kpis" id="quota-kpis"></div>
+      <div class="split">
+        <div class="panel">
+          <h2>充值</h2>
+          <form id="topup-form" class="form">
+            <label>金额（分）<input name="amount_minor" type="number" min="1" value="10000" required /></label>
+            <label>幂等键<input name="idempotency_key" placeholder="留空自动生成" /></label>
+            <button class="btn primary" type="submit">充值</button>
+          </form>
+          <p class="hint" id="topup-hint"></p>
+        </div>
+        <div class="panel">
+          <h2>Token 额度流水</h2>
+          <div class="au-scroll" tabindex="0" role="region" aria-label="额度流水表格"><table id="quota-ledger"><thead><tr><th>时间</th><th>原因</th><th>增量（token）</th><th>余额后（token）</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>钱包流水</h2>
+        <div class="au-scroll" tabindex="0" role="region" aria-label="钱包流水表格"><table id="wallet-ledger"><thead><tr><th>时间</th><th>原因</th><th>方向</th><th>金额（元）</th><th>余额后（元）</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="view-usage" class="view">
+      <div class="view-head">
+        <div>
+          <h1>用量</h1>
+          <p>每条用量都带真实上游、版本与来源；右侧对账是「用量金额 vs 钱包扣款」。</p>
+        </div>
+        <button class="btn" id="refresh-usage">刷新</button>
+      </div>
+      <div class="view-state" id="state-usage" role="status"></div>
+      <div class="kpis" id="usage-kpis"></div>
+      <div class="panel au-scroll" tabindex="0" role="region" aria-label="用量表格">
+        <table id="usage-table">
+          <thead><tr><th>时间</th><th>请求</th><th>公开模型</th><th>上游</th><th>来源</th><th>Tokens</th><th>金额（微）</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="view-logs" class="view">
+      <div class="view-head">
+        <div>
+          <h1>日志</h1>
+          <p>请求日志与审计日志分离；审计只追加。</p>
+        </div>
+        <button class="btn" id="refresh-logs">刷新</button>
+      </div>
+      <div class="view-state" id="state-logs" role="status"></div>
+      <div class="panel">
+        <h2>请求</h2>
+        <div class="au-scroll" tabindex="0" role="region" aria-label="请求日志表格">
+        <table id="request-table">
+          <thead><tr><th>时间</th><th>请求</th><th>模型</th><th>上游</th><th>状态</th><th>HTTP</th><th>Tokens</th><th>耗时</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>审计</h2>
+        <div class="au-scroll" tabindex="0" role="region" aria-label="审计日志表格">
+        <table id="audit-table">
+          <thead><tr><th>时间</th><th>操作者</th><th>动作</th><th>对象</th><th>详情</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="channel-dialog">
+  <form id="channel-form" method="dialog">
+    <div class="dialog-head">
+      <h2 id="channel-form-title">新建渠道</h2>
+      <button type="button" class="icon" id="close-channel-form">×</button>
+    </div>
+    <div class="grid-2">
+      <label>名称<input name="name" required placeholder="主推理渠道" /></label>
+      <label>类型<select name="kind" id="kind-select" required></select></label>
+      <label>上游提供方<input name="provider" required placeholder="your-provider" /></label>
+      <label>Base URL<input name="base_url" required placeholder="http://127.0.0.1:8000" /></label>
+      <label>凭证类型
+        <select name="credential_kind" id="credential-kind">
+          <option value="none">none</option>
+          <option value="env">env</option>
+          <option value="vault">vault</option>
+        </select>
+      </label>
+      <label>凭证引用<input name="credential_ref" placeholder="环境变量名（env）" /></label>
+      <label>凭证明文（只写不读）<input name="credential_secret" type="password" placeholder="vault 时填写，保存后不可回显" /></label>
+      <label>授权凭据编号<input name="authorization_ref" placeholder="licensed 必填：合同号/授权书编号" /></label>
+      <label>优先级<input name="priority" type="number" value="100" min="0" /></label>
+      <label>权重<input name="weight" type="number" value="1" min="1" /></label>
+    </div>
+    <label class="block">模型声明（JSON 数组）
+      <textarea name="models" rows="9" spellcheck="false"></textarea>
+    </label>
+    <div class="dialog-actions">
+      <span class="hint" id="channel-hint" role="alert"></span>
+      <button class="btn primary" type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="key-dialog">
+  <form id="key-form" method="dialog">
+    <div class="dialog-head">
+      <h2>签发密钥</h2>
+      <button type="button" class="icon" id="close-key-form">×</button>
+    </div>
+    <div class="grid-2">
+      <label>名称<input name="name" value="default" /></label>
+      <label>RPM 上限<input name="rpm" type="number" value="0" min="0" /></label>
+    </div>
+    <label class="block">允许的公开模型（逗号分隔，留空不限）
+      <input name="allowed_models" placeholder="marguerite-chat-pro, marguerite-code" />
+    </label>
+    <div class="dialog-actions">
+      <span class="hint" id="key-hint" role="alert"></span>
+      <button class="btn primary" type="submit">签发</button>
+    </div>
+    <pre id="key-result" class="secret"></pre>
+  </form>
+</dialog>
+
+<script src="/admin/shared-ui.js"></script>
+<script src="./console.js"></script>
+  <script src="/admin/console-nav.js"></script>
+</body>
+</html>

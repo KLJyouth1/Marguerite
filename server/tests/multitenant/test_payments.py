@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from app.billing import accounts
 from app.errors import ApiError
 from app.multitenant.payments import PaymentService, SandboxProvider
 from app.multitenant.quota import QuotaService
@@ -37,7 +38,7 @@ def test_duplicate_callback_delivers_entitlement_and_quota_once(db):
         assert connection.execute("SELECT COUNT(*) FROM mt_entitlements WHERE source_order_id=?", (order["id"],)).fetchone()[0] == 1
         assert connection.execute("SELECT COUNT(*) FROM mt_payment_events WHERE provider='sandbox'").fetchone()[0] == 1
         grants = connection.execute("SELECT unit,delta FROM mt_quota_ledger WHERE org_id=? ORDER BY unit", (identity["org"]["id"],)).fetchall()
-    assert [(row[0], row[1]) for row in grants] == [("edg_cache", 100), ("token", 10)]
+    assert [(row[0], row[1]) for row in grants] == [("edg_cache", 30_000_000), ("token", 3_000_000)]
 
 
 def test_different_paid_event_ids_still_do_not_deliver_twice(db):
@@ -66,6 +67,55 @@ def test_concurrent_same_idempotency_key_creates_one_order(db):
     assert {result["id"] for result in results} == {results[0]["id"]}
     with db.connection() as connection:
         assert connection.execute("SELECT COUNT(*) FROM mt_orders").fetchone()[0] == 1
+
+
+def test_failed_callback_releases_balance_hold(db):
+    identity = register(db, "failed-payment@example.invalid")
+    org_id = identity["org"]["id"]
+    at = 1_700_000_000_000
+    with db.transaction() as connection:
+        accounts.topup(connection, org_id=org_id, amount_minor=300, idempotency_key="seed-balance",
+                       actor_type="admin", actor_id="pytest", at_ms=at)
+    order = PaymentService(db, sandbox_secret=SECRET).create_order(
+        user_id=identity["user"]["id"], org_id=org_id, plan_code="cloud_starter",
+        provider="sandbox", idempotency_key="failed-order", base_url="http://127.0.0.1",
+        use_balance=True, now_ms=at,
+    )
+    assert order["balance_applied_minor"] == 300
+    assert order["status"] == "pending"
+
+    headers, body = SandboxProvider(SECRET).callback(order, "fail-1", "failed")
+    result = PaymentService(db, sandbox_secret=SECRET).process_callback(
+        "sandbox", headers, body, now_ms=at + 10,
+    )
+
+    assert result["order"]["status"] == "failed"
+    with db.connection() as connection:
+        # 失败是终态（cancel 不接受 failed），余额抵扣必须在回调内退回。
+        assert accounts.balance_of(connection, org_id)["balance_minor"] == 300
+
+
+def test_missing_sandbox_secret_fails_closed(db):
+    identity = register(db, "no-sandbox-secret@example.invalid")
+    with pytest.raises(ApiError) as caught:
+        PaymentService(db, sandbox_secret="").create_order(
+            user_id=identity["user"]["id"], org_id=identity["org"]["id"],
+            plan_code="cloud_starter", provider="sandbox", idempotency_key="no-secret",
+            base_url="http://127.0.0.1",
+        )
+    assert caught.value.code == "PAYMENT_NOT_CONFIGURED"
+
+
+def test_production_rejects_sandbox_order(db, monkeypatch):
+    monkeypatch.setenv("MARGUERITE_ENV", "production")
+    identity = register(db, "prod-sandbox@example.invalid")
+    with pytest.raises(ApiError) as caught:
+        PaymentService(db, sandbox_secret=SECRET).create_order(
+            user_id=identity["user"]["id"], org_id=identity["org"]["id"],
+            plan_code="cloud_starter", provider="sandbox", idempotency_key="prod-order",
+            base_url="http://127.0.0.1",
+        )
+    assert caught.value.code == "PAYMENT_NOT_CONFIGURED"
 
 
 def test_callback_rejects_bad_signature_without_changing_order(db):
@@ -105,6 +155,9 @@ def test_full_refund_revokes_entitlement_and_recovers_quota_once(db):
         ).fetchone()[0]
         events = connection.execute("SELECT COUNT(*) FROM mt_payment_events WHERE event_id='refund-1'").fetchone()[0]
     assert entitlement == "revoked"
-    assert tuple(balance) == (0, 4)
-    assert ledger_net == -4
+    # 旧断言是 (0,4) / ledger_net=-4：它锁定了「退款按 plan.quota 全量扣 granted」的旧口径，
+    # 结果 granted < consumed，余额变负并会吞掉下一次购买的额度。正确口径是只回收
+    # 未使用的 10-4=6，所以 granted 剩 4、consumed 保持 4，账本净额回到 0。
+    assert tuple(balance) == (4, 4)
+    assert ledger_net == 0
     assert events == 1

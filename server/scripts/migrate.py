@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+"""幂等初始化站点 SQLite 数据库。
+
+与启动自动迁移共用 ``app/site_migrate.py`` 的实现（避免双实现漂移）。
+手动执行仍有用：``--export`` 会把 campaigns/license-tiers 导出成可写 JSON 副本。
+"""
 from __future__ import annotations
 
 import argparse
@@ -11,49 +16,30 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.db import sqlite_path  # noqa: E402
-
-
-def sql_statements(text: str):
-    buffer = ""
-    for line in text.splitlines(keepends=True):
-        buffer += line
-        if sqlite3.complete_statement(buffer):
-            if buffer.strip():
-                yield buffer
-            buffer = ""
-    if buffer.strip():
-        raise sqlite3.Error("SQL 语句不完整")
-
-
-def ensure_added_columns(connection: sqlite3.Connection) -> None:
-    asset_columns = {row[1] for row in connection.execute("PRAGMA table_info(assets)")}
-    if "visibility" not in asset_columns:
-        connection.execute("ALTER TABLE assets ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'private', 'organization'))")
-    tier_columns = {row[1] for row in connection.execute("PRAGMA table_info(license_tiers)")}
-    if "feature_keys_json" not in tier_columns:
-        connection.execute("ALTER TABLE license_tiers ADD COLUMN feature_keys_json TEXT NOT NULL DEFAULT '[]'")
-    email_columns = {row[1] for row in connection.execute("PRAGMA table_info(email_messages)")}
-    if "base_url_snapshot" not in email_columns:
-        connection.execute("ALTER TABLE email_messages ADD COLUMN base_url_snapshot TEXT NOT NULL DEFAULT ''")
+from app.site_migrate import assert_site_schema, migrate_site_schema  # noqa: E402
 
 
 def migrate(database_url: str, schema_path: Path, seed_path: Path) -> None:
     path = sqlite_path(database_url)
     path.parent.mkdir(parents=True, exist_ok=True)
-    schema = schema_path.read_text(encoding="utf-8")
-    seed = seed_path.read_text(encoding="utf-8")
     connection = sqlite3.connect(path)
+    # 与 app.multitenant.db 的连接保持同一种行形状：迁移代码按列名读取，
+    # 这里不设 row_factory 会把列名读取退化成下标。
+    connection.row_factory = sqlite3.Row
     try:
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("BEGIN IMMEDIATE")
-        for statement in sql_statements(schema):
-            connection.execute(statement)
-        ensure_added_columns(connection)
+        migrate_site_schema(connection, schema_path=schema_path, seed_path=seed_path)
+        from app.marketplace.db import migrate_marketplace
+        from app.ecosystem.db import migrate_ecosystem
+
+        migrate_marketplace(connection)
+        migrate_ecosystem(connection)
         if os.environ.get("MARGUERITE_MULTITENANT_ENABLED", "false").lower() == "true":
             from app.multitenant.db import migrate_connection
+
             migrate_connection(connection)
-        for statement in sql_statements(seed):
-            connection.execute(statement)
+        assert_site_schema(connection)
         connection.commit()
     except Exception:
         connection.rollback()

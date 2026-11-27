@@ -8,8 +8,18 @@ from .resources import require_membership
 from .util import new_id, now_ms
 
 
+# 业务时区：配额周期与重置卡周期统一按 Asia/Shanghai（UTC+8）切分。
+# 中国大陆无夏令时，固定偏移即可与 rewards.period_bounds_for 保持完全一致；
+# 周期起点是北京时间自然日/周/月 00:00，对应 UTC 前一日 16:00。
+BUSINESS_TIMEZONE = "Asia/Shanghai"
+BUSINESS_TZ = timezone(timedelta(hours=8))
+# 配额数值的单位：mt_plans.token_quota 存的是原始 token 个数，不是「万/百万 token」。
+# 所有对外接口都必须带回这个字段，前端不得自行假设量级。
+TOKEN_QUOTA_UNIT = "token"
+
+
 def _datetime(at_ms: int) -> datetime:
-    return datetime.fromtimestamp(at_ms / 1000, timezone.utc)
+    return datetime.fromtimestamp(at_ms / 1000, BUSINESS_TZ)
 
 
 def _ms(value: datetime) -> int:
@@ -236,7 +246,12 @@ class QuotaService:
             ).fetchone()
             if balance is None:
                 continue
-            amount = plan[f"{prefix}_quota"]
+            # 退款只回收「未使用」的额度：按 granted 全量扣减会让 granted < consumed，
+            # 余额变负并吞掉下一次购买的额度。已消耗部分无法追回，只能留在账上。
+            unused = max(int(balance["granted"]) - int(balance["consumed"]), 0)
+            amount = min(int(plan[f"{prefix}_quota"]), unused)
+            if amount <= 0:
+                continue
             cursor = connection.execute(
                 """INSERT INTO mt_quota_ledger
                 (id,org_id,unit,period_start_ms,reason,source_type,source_id,
@@ -247,7 +262,7 @@ class QuotaService:
             if cursor.rowcount == 1:
                 updated = connection.execute(
                     """UPDATE mt_quota_balances SET granted=granted-?,updated_at_ms=?
-                    WHERE org_id=? AND unit=? AND period_start_ms=? AND granted>=?""",
+                    WHERE org_id=? AND unit=? AND period_start_ms=? AND granted-consumed>=?""",
                     (amount, at_ms, order["org_id"], unit, start, amount),
                 )
                 if updated.rowcount != 1:

@@ -11,6 +11,7 @@ from .util import new_id, now_ms
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 TTL_MS = 15 * 60 * 1000
 CLIENT_NAME_MAX_LENGTH = 200
+POLL_INTERVAL_SECONDS = 5
 
 
 class DeviceService:
@@ -27,13 +28,13 @@ class DeviceService:
                 (device_code_hash,user_code,client_name,status,user_id,org_id,base_url_snapshot,
                  interval_seconds,created_at_ms,expires_at_ms,verified_at_ms,consumed_at_ms)
                 VALUES(?,?,?,'pending',NULL,NULL,?,?,?,?,NULL,NULL)""",
-                (token_hash(raw), user_code, client_name[:CLIENT_NAME_MAX_LENGTH], base_url.rstrip("/"), 5, at, at + TTL_MS),
+                (token_hash(raw), user_code, client_name[:CLIENT_NAME_MAX_LENGTH], base_url.rstrip("/"), POLL_INTERVAL_SECONDS, at, at + TTL_MS),
             )
         verification_uri = f"{base_url.rstrip('/')}/api/v1/auth/device/verify"
         return {
             "device_code": raw, "user_code": user_code, "verification_uri": verification_uri,
             "verification_uri_complete": f"{verification_uri}?user_code={user_code}",
-            "expires_in": TTL_MS // 1000, "interval": 5,
+            "expires_in": TTL_MS // 1000, "interval": POLL_INTERVAL_SECONDS,
         }
 
     def verify(self, *, user_id: str, user_code: str, org_id: str, action: str) -> dict:

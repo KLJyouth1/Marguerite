@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>玛格丽特市场 · 审核台</title>
+<link rel="stylesheet" href="/admin/shared-ui.css" />
+<link rel="stylesheet" href="./console.css" />
+  <link rel="stylesheet" href="/admin/console-nav.css">
+<link rel="stylesheet" href="/admin/console-atlas.css">
+</head>
+<body>
+<a class="au-skip" href="#rail">跳到功能菜单</a>
+<header class="topbar">
+  <div class="brand">
+    <span class="mark"></span>
+    <div>
+      <strong>玛格丽特市场 · 审核台</strong>
+      <small>Marketplace Review Console</small>
+    </div>
+  </div>
+  <div class="session">
+    <nav class="admin-crossnav" data-cross-nav data-current="market" style="margin-right:8px"></nav>
+    <label>管理令牌 <input id="admin-token" type="password" placeholder="ADMIN_TOKEN" autocomplete="off" /></label>
+    <button id="connect" class="btn primary">连接</button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="rail" id="rail">
+    <button data-tab="queue" class="active"><span>审核队列</span><em>Review</em></button>
+    <button data-tab="products"><span>商品</span><em>Products</em></button>
+    <button data-tab="appeals"><span>申诉</span><em>Appeals</em></button>
+    <button data-tab="orders"><span>订单与分账</span><em>Ledger</em></button>
+    <button data-tab="ops"><span>中继与更新</span><em>Ops</em></button>
+  </nav>
+
+  <main class="stage">
+    <section id="view-queue" class="view active">
+      <div class="view-head">
+        <div>
+          <h1>审核队列</h1>
+          <p>材料一次性备案，驳回原因对上传者可见；通过后还需单独上架。</p>
+        </div>
+        <button class="btn" id="refresh-queue">刷新</button>
+      </div>
+      <div class="view-state" id="state-queue" role="status"></div>
+      <div class="kpis" id="queue-kpis"></div>
+      <div id="queue-list" class="stack"></div>
+    </section>
+
+    <section id="view-products" class="view">
+      <div class="view-head">
+        <div>
+          <h1>商品</h1>
+          <p>草稿 → 待审 → 通过 → 上架 → 下架；每次状态变化都追加事件。</p>
+        </div>
+        <div class="view-actions">
+          <select id="product-status-filter">
+            <option value="">全部状态</option>
+            <option value="pending_review">待审</option>
+            <option value="approved">已通过</option>
+            <option value="published">已上架</option>
+            <option value="rejected">已驳回</option>
+            <option value="delisted">已下架</option>
+            <option value="draft">草稿</option>
+          </select>
+          <button class="btn" id="refresh-products">刷新</button>
+        </div>
+      </div>
+      <div class="view-state" id="state-products" role="status"></div>
+      <div class="panel au-scroll" tabindex="0" role="region" aria-label="商品表格">
+        <table id="product-table">
+          <thead><tr><th>商品</th><th>品类</th><th>上传者</th><th>状态</th><th>版本</th><th>更新时间</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="view-appeals" class="view">
+      <div class="view-head">
+        <div>
+          <h1>申诉</h1>
+          <p>申诉通过后回到待审队列，不会直接上架。</p>
+        </div>
+        <button class="btn" id="refresh-appeals">刷新</button>
+      </div>
+      <div class="view-state" id="state-appeals" role="status"></div>
+      <div class="panel au-scroll" tabindex="0" role="region" aria-label="申诉表格">
+        <table id="appeal-table">
+          <thead><tr><th>商品</th><th>申诉说明</th><th>时间</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="view-orders" class="view">
+      <div class="view-head">
+        <div>
+          <h1>订单与分账</h1>
+          <p>每笔购买可追溯到订单、买方、卖方、分成与退款；退款写逆向分录，不改历史。</p>
+        </div>
+        <div class="view-actions">
+          <button class="btn" id="export-csv">导出 CSV</button>
+          <button class="btn" id="refresh-orders">刷新</button>
+        </div>
+      </div>
+      <div class="filters">
+        <label>商品 ID<input id="filter-product" placeholder="mkt_prd_..." /></label>
+        <label>作者 ID<input id="filter-author" placeholder="mkt_author_..." /></label>
+        <label>开始<input id="filter-from" placeholder="2026-11-01T00:00:00+08:00" /></label>
+        <label>结束<input id="filter-to" placeholder="2026-12-01T00:00:00+08:00" /></label>
+      </div>
+      <div class="view-state" id="state-orders" role="status"></div>
+      <div class="kpis" id="order-kpis"></div>
+      <div class="panel au-scroll" tabindex="0" role="region" aria-label="订单表格">
+        <table id="order-table">
+          <thead><tr><th>订单</th><th>商品</th><th>买方</th><th>金额</th><th>平台</th><th>作者</th><th>状态</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="view-ops" class="view">
+      <div class="view-head">
+        <div>
+          <h1>中继与更新</h1>
+          <p>上游渠道来源由平台所有者提供；这里只管理开关与更新门槛，不接真实转发。</p>
+        </div>
+        <button class="btn" id="refresh-ops">刷新</button>
+      </div>
+      <div class="view-state" id="state-ops" role="status"></div>
+      <div class="split">
+        <div class="panel">
+          <h2>中转站开关</h2>
+          <form id="relay-form" class="form">
+            <label class="check"><input type="checkbox" name="relay_enabled" /> 开启中继接口</label>
+            <label class="check"><input type="checkbox" name="require_license" /> 要求市场许可令牌</label>
+            <label class="check"><input type="checkbox" name="block_reverse_proxy" /> 标记反向代理风险</label>
+            <label class="check"><input type="checkbox" name="audit_only" /> 仅审计不转发</label>
+            <button class="btn primary" type="submit">保存开关</button>
+            <p class="hint" id="relay-hint" role="alert"></p>
+          </form>
+        </div>
+        <div class="panel">
+          <h2>强制更新门槛</h2>
+          <form id="update-form" class="form">
+            <label>建议版本<input name="min_client" placeholder="1.0.0" /></label>
+            <label>硬性下限<input name="hard_floor" placeholder="0.9.0" /></label>
+            <label>截止时间<input name="deadline" placeholder="2026-12-31T23:59:59+08:00" /></label>
+            <label>说明<input name="policy_note" placeholder="低于下限必须更新" /></label>
+            <button class="btn primary" type="submit">保存门槛</button>
+            <p class="hint" id="update-hint" role="alert"></p>
+          </form>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>上游渠道</h2>
+        <div class="au-scroll" tabindex="0" role="region" aria-label="中继渠道表格">
+        <table id="relay-table">
+          <thead><tr><th>名称</th><th>区域</th><th>上游引用</th><th>凭证引用</th><th>状态</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        </div>
+        <form id="channel-form" class="form inline">
+          <label>名称<input name="label" required placeholder="官方中转-A" /></label>
+          <label>区域<input name="region" value="cn" /></label>
+          <label>上游引用<input name="upstream_ref" placeholder="owner://relay-cn" /></label>
+          <label>凭证引用<input name="credential_ref" placeholder="env:RELAY_CN_KEY" /></label>
+          <button class="btn" type="submit">新增渠道</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="review-dialog">
+  <form id="review-form" method="dialog">
+    <div class="dialog-head">
+      <h2 id="review-title">审核</h2>
+      <button type="button" class="icon" id="close-review">×</button>
+    </div>
+    <div id="review-body"></div>
+    <div class="dialog-actions">
+      <span class="hint" id="review-hint"></span>
+      <button class="btn danger" type="button" id="submit-reject">驳回</button>
+      <button class="btn primary" type="button" id="submit-approve">通过</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="detail-dialog">
+  <div class="dialog-head">
+    <h2 id="detail-title">商品详情</h2>
+    <button type="button" class="icon" id="close-detail">×</button>
+  </div>
+  <div id="detail-body" class="detail-body"></div>
+</dialog>
+
+<script src="/admin/shared-ui.js"></script>
+<script src="./console.js"></script>
+  <script src="/admin/console-nav.js"></script>
+</body>
+</html>

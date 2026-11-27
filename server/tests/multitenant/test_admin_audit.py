@@ -6,12 +6,22 @@ from app.multitenant.payments import SandboxProvider
 def admin_headers(client):
     login = client.post("/api/admin/login", json={"username": "owner", "password": "test-password"})
     assert login.status_code == 200, login.text
-    return {"X-Admin-CSRF": login.json()["csrf_token"]}
+    pending = login.json()
+    verified = client.post(
+        "/api/admin/login/key", json={"key": client.app.state.test_admin_key},
+        headers={"X-Admin-CSRF": pending["csrf_token"]},
+    )
+    assert verified.status_code == 200, verified.text
+    return {"X-Admin-CSRF": verified.json()["csrf_token"]}
 
 
 def register_user(client, email="audit-owner@example.invalid"):
     response = client.post("/api/v1/auth/register", json={
         "email": email, "password": "correct horse battery", "org_name": "Audit Org", "device_name": "pytest",
+        "agreements": [
+            {"code": item["code"], "version": item["version"]}
+            for item in client.get("/api/eco/agreements?context=register").json()["items"]
+        ],
     })
     assert response.status_code == 201, response.text
     return response.json()
@@ -40,11 +50,11 @@ def test_price_campaign_and_manual_quota_changes_are_audited(mt_client):
     assert paid.status_code == 200, paid.text
 
     adjusted = mt_client.post(f"/api/v1/admin/orgs/{org_id}/quota/adjust", json={
-        "unit": "token", "delta": 5, "hard_limit": 15, "reason": "人工补偿",
+        "unit": "token", "delta": 5, "hard_limit": 3_000_005, "reason": "人工补偿",
     }, headers=headers)
     assert adjusted.status_code == 200, adjusted.text
-    assert adjusted.json()["granted"] == 15
-    assert adjusted.json()["hard_limit"] == 15
+    assert adjusted.json()["granted"] == 3_000_005
+    assert adjusted.json()["hard_limit"] == 3_000_005
 
     audit = mt_client.get("/api/v1/admin/audit", headers=headers)
     assert audit.status_code == 200, audit.text

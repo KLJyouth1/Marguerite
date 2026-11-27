@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex,nofollow" />
+<title>商业化运营台 · Marguerite</title>
+<link rel="stylesheet" href="/admin/shared-ui.css" />
+<link rel="stylesheet" href="./console.css" />
+  <link rel="stylesheet" href="/admin/console-nav.css">
+<link rel="stylesheet" href="/admin/console-atlas.css">
+</head>
+<body>
+<a class="skip" href="#stage">跳到主区</a>
+<header class="topbar">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"></span>
+    <div>
+      <strong>商业化运营台</strong>
+      <small>Marguerite Commerce Console</small>
+    </div>
+  </div>
+  <div class="session">
+    <nav class="admin-crossnav" data-cross-nav data-current="store" aria-label="其他后台"></nav>
+    <label class="field-inline">管理员 Token
+      <input id="admin-token" type="password" placeholder="ADMIN_TOKEN" autocomplete="off" spellcheck="false" />
+    </label>
+    <button id="connect" class="btn primary" type="button">连接</button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="rail" id="rail" aria-label="运营台功能">
+    <button type="button" data-view="overview" class="active"><span>概览</span><em>Overview</em></button>
+    <button type="button" data-view="models"><span>模型身份</span><em>Identity</em></button>
+    <button type="button" data-view="plans"><span>订阅权益</span><em>Entitlements</em></button>
+    <button type="button" data-view="packs"><span>Token 商品</span><em>Commerce</em></button>
+    <button type="button" data-view="orders"><span>发放记录</span><em>Ledger</em></button>
+  </nav>
+
+  <main id="stage" class="stage" tabindex="-1">
+    <section class="view active" id="view-overview">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">COMMERCE</p>
+          <h1>对外售卖的总览</h1>
+          <p>这里决定客户看到的模型名、版本、价格与权益；真实上游只留在网关控制台。</p>
+        </div>
+        <button class="btn" type="button" data-refresh>刷新</button>
+      </header>
+      <div id="overview-kpis" class="kpis"></div>
+      <div class="panel-grid">
+        <section class="panel">
+          <h2>可路由模型</h2>
+          <p class="hint">已配置渠道、能够真正承接请求的模型 ID。目录里没有的会自动显示为“未收录”。</p>
+          <div id="routable-models" class="chips"></div>
+        </section>
+        <section class="panel">
+          <h2>上线检查</h2>
+          <ul id="launch-checklist" class="checklist"></ul>
+        </section>
+      </div>
+    </section>
+
+    <section class="view" id="view-models">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">IDENTITY</p>
+          <h1>模型身份与版本</h1>
+          <p>对外模型名、展示名、版本号与价格都在这里定义。客户端回包只会出现这里写下的身份。</p>
+        </div>
+        <div class="view-actions">
+          <button class="btn" type="button" id="sync-models">从渠道同步</button>
+          <button class="btn primary" type="button" id="new-model">新建模型</button>
+        </div>
+      </header>
+      <div class="panel au-scroll">
+        <table id="model-table">
+          <thead>
+            <tr><th>模型 ID</th><th>对外名称</th><th>版本</th><th>阶段</th><th>上下文</th><th>输入/输出</th><th>状态</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="view" id="view-plans">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">ENTITLEMENTS</p>
+          <h1>订阅档与权益</h1>
+          <p>改这里就是改官网权益矩阵。每个勾选项都对应工作台或云端的一条真实能力。</p>
+        </div>
+        <button class="btn" type="button" data-refresh>刷新</button>
+      </header>
+      <div id="plan-grid" class="plan-grid"></div>
+    </section>
+
+    <section class="view" id="view-packs">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">TOKEN COMMERCE</p>
+          <h1>Token 商品</h1>
+          <p>额度包与订阅正交：包是预付额度，发放后进入组织当期 token 余额。</p>
+        </div>
+        <button class="btn primary" type="button" id="new-pack">新建商品</button>
+      </header>
+      <div class="panel au-scroll">
+        <table id="pack-table">
+          <thead>
+            <tr><th>商品</th><th>额度</th><th>价格</th><th>折合</th><th>适用</th><th>状态</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="view" id="view-orders">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">LEDGER</p>
+          <h1>发放记录</h1>
+          <p>每次发放都带幂等键；重复提交不会重复加额度。</p>
+        </div>
+        <button class="btn" type="button" data-refresh>刷新</button>
+      </header>
+      <div class="panel au-scroll">
+        <table id="order-table">
+          <thead><tr><th>时间</th><th>组织</th><th>商品</th><th>Token</th><th>金额</th><th>操作人</th><th>状态</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div id="state" class="view-state" role="status" aria-live="polite"></div>
+  </main>
+</div>
+
+<dialog id="dialog" class="dialog">
+  <form id="dialog-form" method="dialog">
+    <header>
+      <h2 id="dialog-title">编辑</h2>
+      <button class="icon" type="button" data-close aria-label="关闭">×</button>
+    </header>
+    <div id="dialog-body" class="dialog-body"></div>
+    <footer>
+      <button class="btn" type="button" data-close>取消</button>
+      <button class="btn primary" type="submit">保存</button>
+    </footer>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/admin/shared-ui.js"></script>
+<script src="./console.js"></script>
+  <script src="/admin/console-nav.js"></script>
+</body>
+</html>

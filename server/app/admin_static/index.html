@@ -1,38 +1,370 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <title>Marguerite 官网管理台</title>
+  <meta name="color-scheme" content="light dark">
+  <title>运营总控台 · Marguerite</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('mg.site.theme');
+        var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = saved === 'dark' || saved === 'light' ? saved : (dark ? 'dark' : 'light');
+      } catch (_) { document.documentElement.dataset.theme = 'light'; }
+    })();
+  </script>
+  <link rel="stylesheet" href="/admin/shared-ui.css">
   <link rel="stylesheet" href="./admin.css">
+  <link rel="stylesheet" href="/admin/console-nav.css">
+<link rel="stylesheet" href="/admin/console-atlas.css">
 </head>
 <body>
-  <main id="login-view" class="login-shell">
-    <form id="login-form" class="login-card">
-      <p class="eyebrow">MARGUERITE SITE</p>
-      <h1>官网管理台</h1>
-      <p>使用首次启动时仅打印一次的管理员口令。口令不以明文落盘。</p>
-      <label>管理员口令<input id="password" type="password" required autocomplete="current-password"></label>
-      <button type="submit">登录</button>
-      <p id="login-error" class="error" role="alert"></p>
-    </form>
+  <a class="au-skip" href="#view-content">跳到内容</a>
+
+  <main id="login-view" class="auth-shell">
+    <section class="auth-art" aria-label="Marguerite 运营总控台">
+      <div class="auth-art__grid" aria-hidden="true"></div>
+      <div class="auth-art__orb" aria-hidden="true">
+        <svg viewBox="0 0 520 520" fill="none" focusable="false">
+          <circle cx="260" cy="260" r="206" stroke="currentColor" stroke-opacity=".18"/>
+          <circle cx="260" cy="260" r="154" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="2 7"/>
+          <circle cx="260" cy="260" r="96" stroke="currentColor" stroke-opacity=".2"/>
+          <circle cx="260" cy="260" r="5" fill="currentColor" fill-opacity=".8"/>
+          <path d="M260 54v34M260 432v34M54 260h34M432 260h34" stroke="currentColor" stroke-opacity=".35"/>
+          <path d="M260 106a154 154 0 0 1 133 77" stroke="currentColor" stroke-width="1.5" stroke-opacity=".72"/>
+          <circle cx="393" cy="183" r="4" fill="currentColor"/>
+          <path d="M260 164a96 96 0 0 0-83 48" stroke="currentColor" stroke-width="1.5" stroke-opacity=".5"/>
+        </svg>
+      </div>
+
+      <div class="auth-art__top">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <div>
+          <strong>MARGUERITE</strong>
+          <small>OPERATIONS CONTROL</small>
+        </div>
+      </div>
+
+      <div class="auth-art__copy">
+        <p class="eyebrow">OPERATIONS / 2026</p>
+        <h1>把官网的每一次<br><em>改动</em>留在账上。</h1>
+        <p>活动、授权、资产、邮件与商业数据，共用一套可回读的事实。这里不做估算，也不把失败写成成功。</p>
+      </div>
+
+      <dl class="auth-art__meta">
+        <div><dt>数据源</dt><dd>SQLite · 实时回读</dd></div>
+        <div><dt>会话</dt><dd>30 分钟 · CSRF 校验</dd></div>
+        <div><dt>审计</dt><dd>站点与商业分表</dd></div>
+      </dl>
+    </section>
+
+    <section class="auth-panel">
+      <form id="login-form" class="login-card">
+        <header class="login-card__head">
+          <p class="eyebrow">SECURE ENTRY</p>
+          <h1>运营总控台</h1>
+          <p>模型接入、上架、套餐、星辰、订单、用户与成本，在同一个工作台完成。</p>
+        </header>
+
+        <label class="field">
+          <span>管理员口令</span>
+          <span class="input-shell">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <input id="password" type="password" required autocomplete="current-password" placeholder="输入管理员口令">
+          </span>
+        </label>
+
+        <button class="btn btn--primary btn--block" type="submit">
+          进入运营台
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+        <p id="login-error" class="form-error" role="alert"></p>
+
+        <div class="login-card__foot">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>会话 cookie · HttpOnly · SameSite=Lax</span>
+        </div>
+        <nav class="admin-crossnav login-card__nav" data-cross-nav data-current="site" aria-label="其他后台"></nav>
+      </form>
+    </section>
   </main>
+
   <div id="admin-view" class="admin-shell" hidden>
-    <aside>
-      <div class="brand"><span>M</span><div><b>Marguerite</b><small>官网管理台</small></div></div>
-      <nav id="nav"></nav>
-      <button id="logout" class="quiet">退出登录</button>
+    <aside class="rail">
+      <div class="rail__brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <div><strong>Marguerite</strong><small>运营总控台</small></div>
+      </div>
+
+      <div class="rail__context">
+        <span>WORKSPACE</span>
+        <b>模型 / 商业 / 用户</b>
+      </div>
+
+      <nav id="nav" class="rail__nav" aria-label="后台功能"></nav>
+
+      <div class="rail__foot">
+        <div class="rail__user">
+          <span class="rail__avatar" aria-hidden="true">M</span>
+          <div><strong>站点管理员</strong><small id="rail-role">owner</small></div>
+        </div>
+        <button id="logout" class="rail__logout" type="button" title="退出登录">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-3"/><path d="M9 12h12M17 8l4 4-4 4"/></svg>
+          退出
+        </button>
+      </div>
     </aside>
-    <main class="workspace">
-      <header><div><p class="eyebrow">OPERATIONS</p><h1 id="view-title"></h1></div><span id="session-badge">Session 已验证</span></header>
-      <section id="view-description" class="description"></section>
-      <section id="view-fields"></section>
-      <section id="view-actions"></section>
-      <section id="view-content"></section>
-    </main>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar__crumb">
+          <span>运营总控台</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          <b id="crumb-current">概览</b>
+        </div>
+
+        <div class="topbar__actions">
+          <button id="palette-open" class="search-trigger" type="button" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+            <span>搜索功能</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换深浅色" title="切换深浅色">
+            <svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg>
+            <svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></svg>
+          </button>
+          <a class="icon-btn" href="/account/" title="个人中心" aria-label="个人中心">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg>
+          </a>
+          <button id="logout-top" class="icon-btn topbar__logout" type="button" title="退出登录" aria-label="退出登录">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-3"/><path d="M9 12h12M17 8l4 4-4 4"/></svg>
+          </button>
+          <nav class="topbar__crossnav" data-cross-nav data-current="site" aria-label="其他后台"></nav>
+          <span id="session-badge" class="session-badge"><i aria-hidden="true"></i>Session 已验证</span>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <header class="view-head">
+          <div class="view-head__copy">
+            <p id="view-eyebrow" class="eyebrow">OVERVIEW</p>
+            <h1 id="view-title">运营概览</h1>
+            <p id="view-description" class="description"></p>
+          </div>
+        </header>
+        <div id="view-actions" class="view-actions"></div>
+
+        <section id="view-fields" class="view-fields"></section>
+        <section id="eco-bridge" class="eco-bridge" hidden>
+          <header class="eco-bridge__head">
+            <div>
+              <p class="eco-bridge__eyebrow">ECOSYSTEM MARKET · B2B2C</p>
+              <h2>生态市场</h2>
+              <p>技能 / 工具 / 插件 / 提示词 / 主题 / Agent / 工作流 / 设计稿 / 游戏 / 作品 的交易、许可与结算。</p>
+            </div>
+            <nav class="eco-bridge__links" aria-label="生态相关入口">
+              <a href="/ecosystem.html" target="_blank" rel="noopener">生态市场 ↗</a>
+              <a href="/games.html" target="_blank" rel="noopener">游戏专区 ↗</a>
+              <a href="/legal.html" target="_blank" rel="noopener">协议中心 ↗</a>
+            </nav>
+          </header>
+          <div class="eco-bridge__metrics" id="eco-bridge-metrics" aria-live="polite"></div>
+        </section>
+        <section id="pay-bridge" class="eco-bridge" hidden>
+          <header class="eco-bridge__head">
+            <div>
+              <p class="eco-bridge__eyebrow">PAYMENT CHANNELS · 预留接口</p>
+              <h2>支付渠道配置</h2>
+              <p>微信支付 / 支付宝 / Hyperswitch 的商户号、AppID、密钥与回调地址。填写后写入服务器 .env，需要重启生效；密钥绝不回传明文。</p>
+            </div>
+          </header>
+          <form id="pay-bridge-form" class="pay-fields" autocomplete="off">
+            <div class="pay-fields__group">
+              <strong>微信支付</strong>
+              <label>商户号<input name="WECHAT_MCHID" placeholder="1900000109"></label>
+              <label>AppID<input name="WECHAT_APPID" placeholder="wx1234567890"></label>
+              <label>APIv3 密钥<input name="WECHAT_APIV3_KEY" type="password" placeholder="32 位 APIv3 key"></label>
+              <label>证书序列号<input name="WECHAT_CERT_SERIAL" placeholder="证书序列号"></label>
+              <label>回调地址<input name="WECHAT_NOTIFY_URL" placeholder="https://域名/api/payments/wechat/callback"></label>
+            </div>
+            <div class="pay-fields__group">
+              <strong>支付宝</strong>
+              <label>AppID<input name="ALIPAY_APPID" placeholder="2021000000000"></label>
+              <label>私钥文件路径<input name="ALIPAY_PRIVATE_KEY_PATH" placeholder="/www/wwwroot/…/alipay_key.pem"></label>
+              <label>回调地址<input name="ALIPAY_NOTIFY_URL" placeholder="https://域名/api/payments/alipay/callback"></label>
+            </div>
+            <div class="pay-fields__group">
+              <strong>Hyperswitch</strong>
+              <label>服务地址<input name="HYPERSWITCH_BASE_URL" placeholder="https://api.hyperswitch.io"></label>
+              <label>API Key<input name="HYPERSWITCH_KEY" type="password" placeholder="发布密钥"></label>
+            </div>
+            <div class="pay-fields__actions">
+              <button class="btn btn--primary" type="submit" id="pay-bridge-save">保存配置</button>
+              <span id="pay-bridge-status" class="pay-fields__status" role="status"></span>
+            </div>
+          </form>
+        </section>
+        <section id="view-content" class="view-content" aria-live="polite"></section>
+      </main>
+    </div>
   </div>
+
+  <style>
+    .eco-bridge { margin: 0 0 18px; padding: 18px; border: 1px solid rgba(125,125,140,.28); border-radius: 12px; background: linear-gradient(135deg, rgba(45,212,191,.07), rgba(139,108,255,.05)); }
+    .eco-bridge__head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .eco-bridge__eyebrow { margin: 0 0 6px; font-size: 10px; letter-spacing: .18em; color: #0d9488; font-weight: 700; }
+    .eco-bridge__head h2 { margin: 0 0 4px; font-size: 18px; }
+    .eco-bridge__head p { margin: 0; font-size: 12.5px; opacity: .72; max-width: 58ch; }
+    .eco-bridge__links { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+    .eco-bridge__links a { padding: 6px 12px; border: 1px solid rgba(125,125,140,.32); border-radius: 999px; font-size: 12px; text-decoration: none; }
+    .eco-bridge__links a:hover { border-color: #0d9488; color: #0d9488; }
+    .eco-bridge__metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+    .eco-bridge__metric { padding: 12px 14px; border: 1px solid rgba(125,125,140,.22); border-radius: 10px; background: rgba(255,255,255,.55); }
+    [data-theme="dark"] .eco-bridge__metric { background: rgba(255,255,255,.04); }
+    .eco-bridge__metric small { display: block; font-size: 10px; letter-spacing: .08em; opacity: .6; }
+    .eco-bridge__metric b { font-size: 20px; font-variant-numeric: tabular-nums; }
+    .eco-bridge__metric b.warn { color: #b45309; }
+    .eco-bridge__metric b.ok { color: #0d9488; }
+    .eco-bridge__error { margin-top: 12px; font-size: 12px; color: #b45309; }
+    .pay-fields { margin-top: 14px; display: grid; gap: 14px; }
+    .pay-fields__group { display: grid; gap: 8px; padding: 12px; border: 1px solid rgba(125,125,140,.22); border-radius: 10px; background: rgba(255,255,255,.45); }
+    [data-theme="dark"] .pay-fields__group { background: rgba(255,255,255,.03); }
+    .pay-fields__group strong { font-size: 12px; }
+    .pay-fields__group label { display: grid; gap: 3px; font-size: 11px; opacity: .8; }
+    .pay-fields__group input { min-height: 32px; padding: 0 10px; border: 1px solid rgba(125,125,140,.35); border-radius: 8px; font-size: 12.5px; font-family: inherit; background: rgba(255,255,255,.7); color: inherit; }
+    [data-theme="dark"] .pay-fields__group input { background: rgba(0,0,0,.25); }
+    .pay-fields__actions { display: flex; align-items: center; gap: 12px; }
+    .pay-fields__status { font-size: 12px; opacity: .75; }
+    /* 旧版独立运营/支付桥已并入原生视图；DOM 保留只为兼容脚本，不再占版面。 */
+    #eco-bridge, #pay-bridge { display: none !important; }
+  </style>
+
+  <script>
+    (function () {
+      'use strict';
+      function show() {
+        var bridge = document.getElementById('eco-bridge');
+        if (!bridge || !window.AdminUI) return;
+        bridge.hidden = false;
+        var host = document.getElementById('eco-bridge-metrics');
+        var token = sessionStorage.getItem('mg.admin.preview');
+        fetch('/api/eco/admin/summary', { headers: token ? { Authorization: 'Bearer ' + token } : { accept: 'application/json' }, credentials: 'same-origin' })
+          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (data) {
+            var metrics = [
+              ['生态 GMV', '¥' + Number(data.gmv || 0).toLocaleString('zh-CN'), ''],
+              ['已支付订单', Number(data.orders || 0).toLocaleString('zh-CN'), ''],
+              ['已上架作品', Number(data.active_listings || 0).toLocaleString('zh-CN'), 'ok'],
+              ['待审核', Number(data.pending_review || 0).toLocaleString('zh-CN'), (data.pending_review || 0) > 0 ? 'warn' : ''],
+              ['异常对局', Number(data.flagged_runs || 0).toLocaleString('zh-CN'), (data.flagged_runs || 0) > 0 ? 'warn' : ''],
+              ['创作者分成', (10000 - Number(data.commission_bps || 2000)) / 100 + '%', ''],
+            ];
+            host.innerHTML = metrics.map(function (m) {
+              return '<div class="eco-bridge__metric"><small>' + window.AdminUI.esc(m[0]) + '</small><b class="' + m[2] + '">' + window.AdminUI.esc(m[1]) + '</b></div>';
+            }).join('');
+          })
+          .catch(function (error) {
+            host.innerHTML = '<p class="eco-bridge__error">生态数据暂不可用（' + window.AdminUI.esc(String(error.message || error)) + '）；入口仍可用。</p>';
+          });
+      }
+      // 只在后台真正登录（admin-view 可见）后才拉取生态数据，
+      // 避免登录页就发出必然 401 的请求。
+      function arm() {
+        var shell = document.getElementById('admin-view');
+        if (!shell) return;
+        if (!shell.hidden) { show(); return; }
+        var observer = new MutationObserver(function () {
+          if (!shell.hidden) { observer.disconnect(); show(); }
+        });
+        observer.observe(shell, { attributes: true, attributeFilter: ['hidden'] });
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arm);
+      else arm();
+    })();
+
+    (function () {
+      'use strict';
+      // 支付渠道配置卡：登录后读取脱敏状态并在保存时写入服务器 .env。
+      function loadPay() {
+        var form = document.getElementById('pay-bridge-form');
+        var status = document.getElementById('pay-bridge-status');
+        if (!form) return;
+        document.getElementById('pay-bridge').hidden = false;
+        fetch('/api/admin/payment-config', { credentials: 'same-origin', headers: { accept: 'application/json' } })
+          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (data) {
+            var ready = [];
+            Object.keys(data.channels || {}).forEach(function (channel) {
+              if (data.channels[channel].ready) ready.push(channel);
+            });
+            status.textContent = ready.length
+              ? '已配置渠道：' + ready.join('、') + '（密钥已脱敏，不可见）'
+              : '尚未配置任何支付渠道；沙箱支付仍可用于验收。';
+          })
+          .catch(function () { status.textContent = '状态读取失败，仍可填写并保存。'; });
+        form.addEventListener('submit', function (event) {
+          event.preventDefault();
+          var updates = {};
+          Array.prototype.forEach.call(form.elements, function (input) {
+            if (input.name && input.value.trim()) updates[input.name] = input.value.trim();
+          });
+          if (!Object.keys(updates).length) { status.textContent = '没有填写任何字段。'; return; }
+          var save = document.getElementById('pay-bridge-save');
+          save.disabled = true;
+          var headers = { accept: 'application/json', 'content-type': 'application/json' };
+          var csrf = window.AdminUI && window.AdminUI.getCsrf ? window.AdminUI.getCsrf() : '';
+          if (csrf) headers['X-Admin-CSRF'] = csrf;
+          fetch('/api/admin/payment-config', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: headers,
+            body: JSON.stringify({ updates: updates })
+          }).then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          }).then(function (data) {
+            save.disabled = false;
+            status.textContent = '已保存 ' + data.updated_keys.length + ' 个字段；重启服务后生效。';
+            form.reset();
+          }).catch(function (error) {
+            save.disabled = false;
+            status.textContent = '保存失败：' + (error.message || '网络错误');
+          });
+        });
+      }
+      function armPay() {
+        var shell = document.getElementById('admin-view');
+        if (!shell) return;
+        if (!shell.hidden) { loadPay(); return; }
+        var observer = new MutationObserver(function () {
+          if (!shell.hidden) { observer.disconnect(); loadPay(); }
+        });
+        observer.observe(shell, { attributes: true, attributeFilter: ['hidden'] });
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', armPay);
+      else armPay();
+    })();
+  </script>
+
+  <div id="palette" class="palette" hidden>
+    <div class="palette__scrim" data-palette-close></div>
+    <div class="palette__box" role="dialog" aria-modal="true" aria-label="搜索后台功能">
+      <div class="palette__search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+        <input id="palette-input" type="search" placeholder="输入功能名，例如 订单、授权、邮件" autocomplete="off">
+        <kbd>Esc</kbd>
+      </div>
+      <div id="palette-list" class="palette__list" role="listbox"></div>
+      <p class="palette__hint">↑ ↓ 选择 · Enter 打开 · Esc 关闭</p>
+    </div>
+  </div>
+
   <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/admin/shared-ui.js"></script>
   <script src="./admin.js"></script>
+  <script src="/admin/console-nav.js"></script>
 </body>
 </html>

@@ -5,30 +5,46 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import json
+import logging
+import os
 import re
 import sqlite3
+from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from . import buyer_identity
 from .asset_auth import READ, asset_allowed, authorize_asset, credential_features
-from .auth import ensure_owner, require_admin, require_roles
+from .auth import (
+    ensure_owner, front_account_allows_admin, log_admin_surface_denied,
+    lookup_admin_identity, require_admin, require_roles,
+)
+from .envfile import read_env, update_env
 from .audit import write_asset_access_audit, write_audit
-from .config import ROOT, Settings
+from .billing.admin_api import router as billing_admin_router
+from .config import ROOT, Settings, mail_status
 from .db import connect
 from .errors import ApiError
 from .extended import router as extended_router
 from .license_api import router as license_router
+from .multitenant.db import Database
 from .security import BundleError, MAX_UPLOAD_BYTES, CHUNK_BYTES, scan_bundle, sha256_file, validate_original_filename
+from .site_migrate import assert_site_schema, migrate_site_schema
 from .storage import campaign_dict, export_campaigns, export_license_tiers, tier_dict
+from .tier_public import public_tiers
 
 TZ_UTC_8 = timezone(timedelta(hours=8))
 SHANGHAI_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?\+08:00$")
 ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+
+# HARDCODED-CONSTANTS
+# 网关库连接忙等上限（毫秒）。
+GATEWAY_BUSY_TIMEOUT_MS = 30_000
 
 
 def now_shanghai() -> str:
@@ -44,6 +60,12 @@ def parse_shanghai_time(value: str) -> datetime:
         raise ValueError("不是真实存在的日历时间") from exc
 
 
+class PaymentConfigInput(BaseModel):
+    """支付渠道预留配置：密钥写入本机 .env，只在保存时接受、读取时脱敏。"""
+    model_config = ConfigDict(str_strip_whitespace=True)
+    updates: dict[str, str] = Field(default_factory=dict)
+
+
 class CampaignInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -55,6 +77,20 @@ class CampaignInput(BaseModel):
     visible_pages: list[str] | None = None
     scope: Literal["individual", "organization", "all"]
     note: str = Field(default="", max_length=1000)
+    # 官网活动位（2026-11-14）：描述、CTA、折扣全部由后台写入 campaigns 表。
+    description: str = Field(default="", max_length=1000)
+    cta_label: str = Field(default="", max_length=40)
+    cta_url: str = Field(default="", max_length=500)
+    discount_percent: int = Field(default=0, ge=0, le=100)
+    discount_code: str = Field(default="", max_length=40)
+    discount_note: str = Field(default="", max_length=200)
+
+    @field_validator("cta_url")
+    @classmethod
+    def validate_cta_url(cls, value: str) -> str:
+        if not value or value.startswith("/") or value.startswith(("https://", "http://")):
+            return value
+        raise ValueError("CTA 链接必须是站内路径（/ 开头）或 http(s) 链接")
 
     @field_validator("start", "end")
     @classmethod
@@ -132,32 +168,125 @@ def _audit(connection: sqlite3.Connection, request: Request, action: str, target
 
 
 def _save_campaign(connection: sqlite3.Connection, payload: CampaignInput, settings: Settings, request: Request, update: bool = False):
-    values = (payload.title, payload.start, payload.end, json.dumps(payload.visible_pages, ensure_ascii=False), payload.scope, payload.note)
+    values = (
+        payload.title, payload.start, payload.end,
+        json.dumps(payload.visible_pages, ensure_ascii=False), payload.scope, payload.note,
+        payload.description, payload.cta_label, payload.cta_url,
+        payload.discount_percent, payload.discount_code, payload.discount_note,
+    )
+    columns = ("title=?, start=?, end=?, visible_pages_json=?, scope=?, note=?, "
+               "description=?, cta_label=?, cta_url=?, discount_percent=?, discount_code=?, discount_note=?")
     if update:
         cursor = connection.execute(
-            "UPDATE campaigns SET title=?, start=?, end=?, visible_pages_json=?, scope=?, note=? WHERE id=?",
+            f"UPDATE campaigns SET {columns} WHERE id=?",
             (*values, payload.id),
         )
         if cursor.rowcount == 0:
             raise ApiError(404, "CAMPAIGN_NOT_FOUND", "活动不存在")
     else:
         connection.execute(
-            "INSERT INTO campaigns (id, title, start, end, visible_pages_json, scope, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO campaigns (id, title, start, end, visible_pages_json, scope, note, "
+            "description, cta_label, cta_url, discount_percent, discount_code, discount_note, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (payload.id, *values, now_shanghai()),
         )
-    _audit(connection, request, "campaign.update" if update else "campaign.create", payload.id, "updated" if update else "created", {"visible_pages": payload.visible_pages, "scope": payload.scope})
+    _audit(connection, request, "campaign.update" if update else "campaign.create", payload.id, "updated" if update else "created", {"visible_pages": payload.visible_pages, "scope": payload.scope, "discount_percent": payload.discount_percent, "has_cta": bool(payload.cta_label and payload.cta_url)})
     connection.commit()
     export_campaigns(connection, settings.campaigns_json_file)
 
 
+def _run_startup_migrations(settings: Settings, gateway_database: Database) -> None:
+    """一次启动内完成站点表 + ``mt_*`` + ``gw_*`` + ``market_*`` 的幂等迁移。
+
+    站点表（18 张）过去只能靠 ``server/scripts/migrate.py`` 手动建立，新库首启
+    必然撞上 ``no such table``。现在并入启动路径；``MARGUERITE_AUTO_MIGRATE=false``
+    可显式关闭（保留「健康检查不建库」的旧语义，供运维自行管理库结构）。
+
+    站点层与市场层只支持 SQLite（``app.db.sqlite_path`` 拒绝其它 scheme），
+    因此非 SQLite 部署只迁移多租户层与网关层，并用 warning 明确告知缺口 ——
+    静默跳过会让「站点 API 全 500」长期无人发现。
+    """
+    if not settings.database_url.startswith("sqlite:///"):
+        logging.warning(
+            "站点层/市场层未迁移：DATABASE_URL 非 sqlite:///（仅支持 SQLite）。"
+            "多租户层与网关层继续迁移。"
+        )
+        gateway_database.migrate()
+        from .commerce import migrate_storefront
+        from .gateway import migrate_gateway
+
+        migrate_gateway(gateway_database)
+        migrate_storefront(gateway_database)
+        return
+    db_path = Path(settings.database_url.removeprefix("sqlite:///"))
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(connect(settings.database_url)) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            migrate_site_schema(connection)
+            assert_site_schema(connection)
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+    gateway_database.migrate()
+    from .commerce import migrate_storefront
+    from .gateway import migrate_gateway
+
+    migrate_gateway(gateway_database)
+    migrate_storefront(gateway_database)
+    from .marketplace import migrate_marketplace
+    from .ecosystem import migrate_ecosystem
+
+    with closing(connect(settings.database_url)) as connection:
+        migrate_marketplace(connection)
+        migrate_ecosystem(connection)
+        # 买家身份映射表（P0-1）：站点账号 / 桌面授权 / 市场订单以规范化邮箱关联，
+        # 只建表不迁移数据；历史行在首次被引用时 lazy 回填。
+        buyer_identity.ensure_schema(connection)
+        connection.commit()
+
+
 def create_app() -> FastAPI:
     settings = Settings()
-    ensure_owner(settings)
+    auto_migrate = os.environ.get("MARGUERITE_AUTO_MIGRATE", "true").strip().lower() != "false"
+    gateway_database = Database(settings.database_url, busy_timeout_ms=GATEWAY_BUSY_TIMEOUT_MS)
+    if auto_migrate:
+        _run_startup_migrations(settings, gateway_database)
+    # ensure_owner 直接写 admin_users，必须在建表之后执行，否则新库首启必炸。
+    # 库不可用时不能连带启动失败：健康检查应如实返回 503，而不是整个进程起不来。
+    try:
+        ensure_owner(settings)
+    except sqlite3.OperationalError as exc:
+        logging.error(
+            "管理员账号初始化跳过：数据库不可用（%s）；/api/health 将返回 503，恢复后请重启服务",
+            exc,
+        )
     app = FastAPI(title="Marguerite Site API", version=settings.version, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
+    app.state.gateway_db = gateway_database if auto_migrate else None
+    # 启动自检（2026-11-14）：邮件配置错误必须在启动日志里可见，
+    # 不能让「注册成功但验证邮件永远不到」成为静默故障。
+    app.state.mail_status = mail_status()
+    _mail = app.state.mail_status
+    if not _mail["mode_valid"] or (_mail["mode"] == "smtp" and not _mail["ready"]):
+        logging.error("邮件配置不可用：%s", _mail["detail"])
+    elif not _mail["delivers_mail"]:
+        logging.warning("邮件未真实投递：%s", _mail["detail"])
+    if settings.admin_token:
+        logging.warning(
+            "ADMIN_TOKEN 已启用：它只作为服务端/CLI 管理 API 的兼容令牌，"
+            "不能打开 /admin、/eco-admin 等控制台页面；生产环境建议留空并只用管理员两因子登录。"
+        )
 
     @app.exception_handler(ApiError)
-    async def api_error_handler(_: Request, exc: ApiError):
+    async def api_error_handler(request: Request, exc: ApiError):
+        # /v1 面遵循 OpenAI 错误结构，便于兼容客户端读取原因码；其余接口保持后台统一结构。
+        if request.url.path.startswith("/v1/"):
+            return JSONResponse(
+                status_code=exc.status_code,
+                content={"error": {"message": exc.message, "type": "invalid_request_error", "code": exc.code}},
+            )
         return JSONResponse(status_code=exc.status_code, content={"ok": False, "code": exc.code, "error": exc.message})
 
     @app.exception_handler(RequestValidationError)
@@ -168,9 +297,24 @@ def create_app() -> FastAPI:
     async def http_error_handler(_: Request, exc: HTTPException):
         return JSONResponse(status_code=exc.status_code, content={"ok": False, "code": "HTTP_ERROR", "error": str(exc.detail)})
 
+    @app.get("/api/site/links")
+    def site_links():
+        """官网与服务端同源部署时，由后端声明可用的控制台入口。
+
+        静态站（GitHub Pages）访问本接口会得到 404，前端据此保持入口隐藏，
+        不在没有后端的站点上渲染一个必然 404 的链接。
+        """
+        return {
+            "account_console": "/account/",
+            "admin_console": "/admin/",
+            "health": "/api/health",
+            "version": settings.version,
+        }
+
     @app.get("/api/health")
     def health():
-        body = {"status": "ok", "version": settings.version, "db": "ok", "time": now_shanghai()}
+        body = {"status": "ok", "version": settings.version, "db": "ok", "time": now_shanghai(),
+                "mail": mail_status()}
         try:
             with closing(connect(settings.database_url)) as connection:
                 connection.execute("SELECT 1").fetchone()
@@ -179,6 +323,56 @@ def create_app() -> FastAPI:
             body["db"] = "unavailable"
             return JSONResponse(status_code=503, content=body)
         return body
+
+    @app.get("/api/session")
+    def public_session(request: Request):
+        """官网顶栏用的公开会话探测：未登录返回匿名态，不返回 401。"""
+        if not settings.multitenant_enabled:
+            return {"authenticated": False, "auth": "anonymous", "auth_source": "",
+                    "user": None, "memberships": [], "reason": "multitenant_disabled"}
+        from .multitenant.api import session_snapshot
+
+        return session_snapshot(request)
+
+    # ---------------- 支付渠道配置（预留接口填写框） ----------------
+    PAYMENT_CHANNELS = {
+        "wechat": ("WECHAT_MCHID", "WECHAT_APPID", "WECHAT_APIV3_KEY", "WECHAT_CERT_SERIAL", "WECHAT_NOTIFY_URL"),
+        "alipay": ("ALIPAY_APPID", "ALIPAY_PRIVATE_KEY_PATH", "ALIPAY_NOTIFY_URL"),
+        "hyperswitch": ("HYPERSWITCH_BASE_URL", "HYPERSWITCH_KEY"),
+    }
+
+    @app.get("/api/admin/payment-config")
+    def payment_config_status(_: dict = Depends(require_admin)):
+        current = read_env()
+        channels = {}
+        for channel, keys in PAYMENT_CHANNELS.items():
+            entries = {}
+            for key in keys:
+                value = current.get(key, "")
+                entries[key] = {"configured": bool(value), "masked": (value[:4] + "…" + value[-2:]) if len(value) > 8 else ("已填写" if value else "")}
+            channels[channel] = {"ready": all(bool(current.get(key)) for key in keys), "fields": entries}
+        return {"channels": channels, "note": "密钥只写入本机 .env，绝不回传明文；保存后须重启服务生效。"}
+
+    @app.post("/api/admin/payment-config")
+    def payment_config_save(
+        payload: PaymentConfigInput,
+        request: Request,
+        _: dict = Depends(require_roles("owner")),
+    ):
+        allowed = {key for keys in PAYMENT_CHANNELS.values() for key in keys}
+        updates = {key: value for key, value in payload.updates.items() if key in allowed and value}
+        if not updates:
+            raise ApiError(422, "PAYMENT_CONFIG_EMPTY", "没有可写入的支付配置字段")
+        update_env(updates)
+        logging.info("支付渠道配置已更新：keys=%s", sorted(updates.keys()))
+        with closing(connect(settings.database_url)) as connection:
+            write_audit(
+                connection, request, "payment_config.update", "payment-config",
+                "success", {"updated_keys": sorted(updates.keys())},
+                object_type="payment_config",
+            )
+            connection.commit()
+        return {"updated_keys": sorted(updates.keys()), "restart_required": True}
 
     @app.get("/api/campaigns")
     def campaigns(at: str | None = None, page: str = "/index.html", scope: Literal["individual", "organization", "all"] = "all"):
@@ -200,8 +394,7 @@ def create_app() -> FastAPI:
     @app.get("/api/license-tiers")
     def license_tiers():
         with closing(connect(settings.database_url)) as connection:
-            rows = connection.execute("SELECT * FROM license_tiers ORDER BY sort_order").fetchall()
-        return [tier_dict(row) for row in rows]
+            return public_tiers(connection)
 
     @app.get("/api/assets")
     def assets(
@@ -219,7 +412,11 @@ def create_app() -> FastAPI:
         try:
             if visibility is None:
                 features = credential_features(request, settings, optional=True)
-                allowed = [item for item in ("public", "private", "organization") if asset_allowed(features, item, "read")]
+                tier_visibility = getattr(request.state, "asset_visibility", ["public"])
+                allowed = [
+                    item for item in ("public", "private", "organization")
+                    if item in tier_visibility and asset_allowed(features, item, "read")
+                ]
                 clauses.append("visibility IN (" + ",".join("?" for _ in allowed) + ")")
                 params.extend(allowed)
             else:
@@ -435,12 +632,200 @@ def create_app() -> FastAPI:
             campaigns_active = connection.execute("SELECT COUNT(*) FROM campaigns WHERE start<=? AND end>=?", (moment, moment)).fetchone()[0]
         return {"assets_total": assets_total, "downloads_total": downloads_total, "campaigns_active": campaigns_active, "source": "sqlite"}
 
+    @app.get("/api/plans")
+    def public_plans():
+        """公开档位目录：价格 + 周期赠送 + 设备上限（官网定价页与个人中心共用）。"""
+        with closing(connect(settings.database_url)) as connection:
+            rows = connection.execute(
+                """SELECT p.code,p.name,p.price_minor,p.currency,p.token_quota,
+                          p.quota_period,p.monthly_stars,p.monthly_reset_cards,p.max_devices,
+                          p.device_limit_policy,p.reset_card_period,p.reset_card_interval,
+                          t.name AS tier_name,t.id AS tier_id
+                FROM mt_plans p LEFT JOIN license_tiers t ON t.id=p.tier_id
+                WHERE p.active=1 ORDER BY p.price_minor ASC, p.code"""
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    @app.get("/api/recharge-bonuses")
+    def public_recharge_bonuses():
+        """当前生效的「充值送」规则；官网定价页与收银台据此解释到账权益。"""
+        moment = int(datetime.now(TZ_UTC_8).timestamp() * 1000)
+        with closing(connect(settings.database_url)) as connection:
+            rows = connection.execute(
+                """SELECT id,name,min_amount_minor,bonus_stars,bonus_cards,
+                          stackable,per_user_limit,starts_at_ms,ends_at_ms
+                FROM mt_recharge_bonuses
+                WHERE active=1 AND starts_at_ms<=? AND ends_at_ms>?
+                ORDER BY min_amount_minor ASC, priority DESC""",
+                (moment, moment),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     app.include_router(extended_router)
     app.include_router(license_router)
+    app.include_router(billing_admin_router)
+    from .admin_ops import router as admin_ops_router
+    app.include_router(admin_ops_router)
+    from .admin_access_api import router as admin_access_router
+    app.include_router(admin_access_router)
+    from .commerce import router as commerce_router
+    from .gateway import router as gateway_router
+    from .marketplace import router as market_router
+    from .ecosystem import router as eco_router
+
+    app.include_router(gateway_router)
+    app.include_router(commerce_router)
+    app.include_router(market_router)
+    app.include_router(eco_router)
     if settings.multitenant_enabled:
         from .multitenant.api import router as multitenant_router
         app.include_router(multitenant_router, prefix="/api/v1")
-    app.mount("/admin", StaticFiles(directory=ROOT / "app" / "admin_static", html=True), name="admin-console")
+        # 买家自助（W2）：与 mt 路由同一 /api/v1 前缀与同一会话解析。
+        from .account_api import router as account_router
+        app.include_router(account_router, prefix="/api/v1")
+    # 统一管理员入口：/admin/login 是公开的第一因子页面；/admin/key 只接受
+    # 已通过口令的待验证会话；/admin、/eco-admin、/market-admin、/store-admin、
+    # /gateway 以及它们的静态文件在未完成两因子时一律返回普通 404。
+    admin_static_root = ROOT / "app" / "admin_static"
+    # 登录页不是公开页：必须先在前台 /account/?mode=login 建立账户会话。
+    admin_login_paths = {"/admin/login", "/admin/login/", "/admin/login.html"}
+    admin_public_assets = {
+        "/admin/auth.css", "/admin/auth.js",
+        # 个人中心共用同一套目录导航；这两个资源只含样式与公开链接，
+        # 不含后台数据。允许公开加载，运营分组本身由前端在管理员
+        # 两因子完成前隐藏（mgc-ops-locked）。
+        "/admin/console-nav.css", "/admin/console-atlas.css", "/admin/console-nav.js",
+    }
+    admin_key_paths = {"/admin/key", "/admin/key/", "/admin/key.html"}
+    admin_console_prefixes = ("/admin", "/eco-admin", "/market-admin", "/store-admin", "/gateway")
+
+    @app.middleware("http")
+    async def admin_surface_gate(request: Request, call_next):
+        path = request.url.path
+        # API 层不返回 404（保留 401/403 语义），但未授权/未完成二次验证的
+        # 管理 API 探测同样落审计，便于发现暴力尝试与 AI agent 越权。
+        if path.startswith("/api/admin/") and not path.startswith("/api/admin/login"):
+            try:
+                api_identity = lookup_admin_identity(request)
+            except Exception:
+                api_identity = None
+            if api_identity is None:
+                log_admin_surface_denied(settings, request, "admin_api_without_session")
+            elif not api_identity["mfa_verified"]:
+                log_admin_surface_denied(settings, request, "admin_api_pending_mfa")
+            return await call_next(request)
+        if not any(path == prefix or path.startswith(prefix + "/") for prefix in admin_console_prefixes):
+            return await call_next(request)
+        if path in admin_login_paths:
+            if not front_account_allows_admin(request):
+                log_admin_surface_denied(settings, request, "admin_login_without_front_account")
+                return JSONResponse({"detail": "Not Found"}, status_code=404)
+            return await call_next(request)
+        if path in admin_public_assets:
+            return await call_next(request)
+        # 控制台 HTML/静态资源只认浏览器 cookie 会话；ADMIN_TOKEN 只留给
+        # 服务端/CLI 管理 API，不能作为绕过二次验证直接打开 /admin 的通道。
+        if request.headers.get("authorization", "").lower().startswith("bearer "):
+            log_admin_surface_denied(settings, request, "bearer_not_allowed_on_console")
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        try:
+            identity = lookup_admin_identity(request)
+        except Exception:
+            identity = None
+        if path in admin_key_paths:
+            if identity is not None:
+                return await call_next(request)
+            log_admin_surface_denied(settings, request, "key_page_without_password_session")
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        if identity is None:
+            log_admin_surface_denied(settings, request, "console_without_session")
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        if not identity["mfa_verified"]:
+            # 第一因子已完成：只允许去密钥页，不暴露后台 HTML/静态资源。
+            if path in {"/admin", "/admin/", "/admin/index.html"}:
+                from starlette.responses import RedirectResponse
+                return RedirectResponse(url="/admin/key", status_code=303)
+            log_admin_surface_denied(settings, request, "console_pending_mfa")
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        return await call_next(request)
+
+    @app.get("/admin/login", include_in_schema=False)
+    def admin_login_page():
+        return FileResponse(admin_static_root / "login.html")
+
+    @app.get("/admin/key", include_in_schema=False)
+    def admin_key_page():
+        return FileResponse(admin_static_root / "key.html")
+
+    # 旧独立控制台只保留地址兼容：完成两因子后统一跳到 /admin 的原生视图，
+    # 不再维护第二套导航与布局。未完成两因子时仍由上面的中间件返回 404。
+    legacy_consoles = {
+        "/gateway": "/admin/?view=models",
+        "/market-admin": "/admin/?view=eco",
+        "/store-admin": "/admin/?view=plans",
+        "/eco-admin": "/admin/?view=eco",
+    }
+    def _legacy_redirect(target: str):
+        def _redirect() -> RedirectResponse:
+            return RedirectResponse(target, status_code=303)
+        return _redirect
+
+    def _legacy_nested(target: str):
+        def _redirect(_legacy_rest: str) -> RedirectResponse:
+            return RedirectResponse(target, status_code=303)
+        return _redirect
+
+    for legacy_path, target in legacy_consoles.items():
+        handler = _legacy_redirect(target)
+        nested = _legacy_nested(target)
+        app.add_api_route(legacy_path, handler, methods=["GET"], include_in_schema=False)
+        app.add_api_route(f"{legacy_path}/", handler, methods=["GET"], include_in_schema=False)
+        # 旧控制台的 index.html 与静态资源也回落到统一后台，避免绕过导航直开第二套页面。
+        app.add_api_route(f"{legacy_path}/{{_legacy_rest:path}}", nested, methods=["GET"], include_in_schema=False)
+
+    app.mount("/admin", StaticFiles(directory=admin_static_root, html=True), name="admin-console")
+    app.mount("/account", StaticFiles(directory=ROOT / "app" / "account_static", html=True), name="account-center")
+    app.mount("/gateway", StaticFiles(directory=ROOT / "app" / "gateway" / "console", html=True), name="gateway-console")
+    app.mount("/market-admin", StaticFiles(directory=ROOT / "app" / "marketplace" / "console", html=True), name="market-console")
+    app.mount("/eco-admin", StaticFiles(directory=ROOT / "app" / "ecosystem" / "console", html=True), name="eco-console")
+    app.mount("/store-admin", StaticFiles(directory=ROOT / "app" / "commerce" / "console", html=True), name="store-console")
+    # 单官网（2026-11-14）：站点由本站同源托管。
+    #
+    # 不用 app.mount("/", StaticFiles(...))：Starlette 的根挂载会截获「目录缺尾斜杠」
+    # 的 307 与「方法不匹配」的 405（实测 /admin 变 404、禁用多租户后的
+    # POST /api/v1/auth/register 从 404 变 405）。这里用一条显式兜底路由：
+    # 先补目录尾斜杠，再按白名单扩展名发文件，其余一律 404，保持既有路由语义。
+    console_roots = ("admin", "account", "gateway", "market-admin", "store-admin", "eco-admin")
+    site_extensions = {
+        ".html", ".js", ".css", ".json", ".png", ".jpg", ".jpeg", ".webp", ".svg",
+        ".ico", ".mp4", ".mp3", ".wav", ".ogg", ".woff", ".woff2", ".ttf", ".otf", ".txt",
+        # 3D 游戏与可视化资源：静态官网同时托管 /play/ 下的 WebGL 构建。
+        ".glb", ".gltf", ".bin", ".hdr", ".exr", ".ktx2", ".wasm", ".data", ".map",
+    }
+
+    @app.api_route(
+        "/{site_path:path}",
+        methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        include_in_schema=False,
+    )
+    def official_site(site_path: str, request: Request):
+        first = site_path.split("/", 1)[0]
+        if first in console_roots and not site_path.endswith("/"):
+            from starlette.responses import RedirectResponse
+
+            return RedirectResponse(url=f"/{site_path}/", status_code=307)
+        if request.method not in {"GET", "HEAD"}:
+            raise HTTPException(status_code=404, detail="Not Found")
+        root = settings.website_dir.resolve()
+        relative = site_path or "index.html"
+        target = (root / relative).resolve()
+        if target != root and root not in target.parents:
+            raise HTTPException(status_code=404, detail="Not Found")
+        if target.is_dir():
+            target = target / "index.html"
+        if target.suffix.lower() not in site_extensions or not target.is_file():
+            raise HTTPException(status_code=404, detail="Not Found")
+        return FileResponse(target)
     return app
 
 

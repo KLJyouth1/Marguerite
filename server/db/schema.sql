@@ -8,6 +8,12 @@ CREATE TABLE IF NOT EXISTS campaigns (
     visible_pages_json TEXT NOT NULL,
     scope TEXT NOT NULL CHECK (scope IN ('individual', 'organization', 'all')),
     note TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    cta_label TEXT NOT NULL DEFAULT '',
+    cta_url TEXT NOT NULL DEFAULT '',
+    discount_percent INTEGER NOT NULL DEFAULT 0,
+    discount_code TEXT NOT NULL DEFAULT '',
+    discount_note TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
 );
 
@@ -22,6 +28,13 @@ CREATE TABLE IF NOT EXISTS license_tiers (
     scope TEXT NOT NULL CHECK (scope IN ('individual', 'organization', 'all')),
     features_json TEXT NOT NULL,
     feature_keys_json TEXT NOT NULL DEFAULT '[]',
+    rpm INTEGER NOT NULL DEFAULT 0,
+    max_concurrency INTEGER NOT NULL DEFAULT 0,
+    allowed_models_json TEXT NOT NULL DEFAULT '[]',
+    asset_visibility_json TEXT NOT NULL DEFAULT '["public"]',
+    channel_scope TEXT NOT NULL DEFAULT 'none',
+    wallet_mode TEXT NOT NULL DEFAULT 'none',
+    key_limit INTEGER NOT NULL DEFAULT 0,
     note TEXT NOT NULL,
     min_members INTEGER,
     max_members INTEGER,
@@ -86,7 +99,11 @@ CREATE TABLE IF NOT EXISTS admin_users (
     password_hash TEXT NOT NULL,
     admin_role TEXT NOT NULL CHECK (admin_role IN ('owner', 'reviewer', 'operator')),
     created_at TEXT NOT NULL,
-    disabled_at TEXT
+    disabled_at TEXT,
+    key_hash TEXT NOT NULL DEFAULT '',
+    key_fingerprint TEXT NOT NULL DEFAULT '',
+    key_issued_at TEXT,
+    key_rotated_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS admin_sessions (
@@ -98,11 +115,19 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
     revoked_at TEXT,
     ip TEXT NOT NULL,
     user_agent TEXT NOT NULL,
+    mfa_verified_at TEXT,
     FOREIGN KEY (admin_user_id) REFERENCES admin_users(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_admin_sessions_user ON admin_sessions (admin_user_id, revoked_at, expires_at);
 CREATE INDEX IF NOT EXISTS idx_admin_sessions_expiry ON admin_sessions (expires_at, revoked_at);
+
+CREATE TABLE IF NOT EXISTS admin_login_limits (
+    key_hash TEXT PRIMARY KEY,
+    failure_count INTEGER NOT NULL DEFAULT 0,
+    first_failed_at TEXT NOT NULL,
+    locked_until TEXT
+);
 
 CREATE TABLE IF NOT EXISTS admin_audit (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -199,7 +224,10 @@ CREATE TABLE IF NOT EXISTS license_users (
     email TEXT NOT NULL COLLATE NOCASE UNIQUE,
     password_hash TEXT,
     created_at TEXT NOT NULL,
-    disabled_at TEXT
+    disabled_at TEXT,
+    -- 站点账号（mt_users）与桌面授权的显式桥接；历史授权行保持 NULL。
+    mt_user_id TEXT,
+    mt_org_id TEXT
 );
 
 CREATE TABLE IF NOT EXISTS licenses (
@@ -209,6 +237,8 @@ CREATE TABLE IF NOT EXISTS licenses (
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'revoked')),
     activated_at TEXT NOT NULL,
     revoked_at TEXT,
+    -- manual = 后台/邀请码授权；account = 由站点账号自动开通，可随套餐同步。
+    source TEXT NOT NULL DEFAULT 'manual',
     FOREIGN KEY (user_id) REFERENCES license_users(id),
     FOREIGN KEY (tier_id) REFERENCES license_tiers(id)
 );
@@ -224,3 +254,36 @@ CREATE TABLE IF NOT EXISTS activation_tokens (
 );
 
 CREATE INDEX IF NOT EXISTS idx_activation_tokens_user ON activation_tokens (user_id, revoked_at);
+
+-- 桌面设备码登录：与站点账号 / 组织授权绑定，不向桌面端发放网页会话。
+CREATE TABLE IF NOT EXISTS desktop_device_grants (
+    device_code_hash TEXT PRIMARY KEY,
+    user_code TEXT NOT NULL UNIQUE,
+    client_name TEXT NOT NULL,
+    client_ip TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL CHECK (status IN ('pending','approved','denied','consumed')),
+    user_id TEXT,
+    org_id TEXT,
+    base_url_snapshot TEXT NOT NULL,
+    interval_seconds INTEGER NOT NULL CHECK (interval_seconds > 0),
+    created_at_ms BIGINT NOT NULL,
+    expires_at_ms BIGINT NOT NULL,
+    verified_at_ms BIGINT,
+    consumed_at_ms BIGINT
+);
+
+CREATE TABLE IF NOT EXISTS desktop_devices (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    org_id TEXT NOT NULL,
+    license_user_id TEXT NOT NULL,
+    device_name TEXT NOT NULL,
+    activation_token_id TEXT NOT NULL,
+    created_at_ms BIGINT NOT NULL,
+    last_seen_at_ms BIGINT,
+    revoked_at_ms BIGINT,
+    FOREIGN KEY (license_user_id) REFERENCES license_users(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_desktop_devices_user ON desktop_devices (user_id, revoked_at_ms);
+CREATE INDEX IF NOT EXISTS idx_desktop_device_grants_expiry ON desktop_device_grants (status, expires_at_ms);

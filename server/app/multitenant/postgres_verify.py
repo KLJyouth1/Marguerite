@@ -14,12 +14,19 @@ from .auth import AuthService
 from .db import APPEND_ONLY_TABLES, SCHEMA, Database
 from .payments import PaymentService, SandboxProvider
 
+VERIFY_BUSY_TIMEOUT_MS = 30_000
+LOOPBACK_IP = "127.0.0.1"
+LOOPBACK_BASE_URL = "http://127.0.0.1"
+
 EXPECTED_TABLES = {
     "mt_schema_migrations", "mt_users", "mt_orgs", "mt_memberships", "mt_sessions",
     "mt_login_rate_limits", "mt_email_tokens", "mt_email_deliveries", "mt_resources",
     "mt_resource_shares", "mt_plans", "mt_campaigns", "mt_orders", "mt_payment_events",
     "mt_entitlements", "mt_quota_balances", "mt_quota_ledger", "mt_metering_ledger", "mt_audit_log",
-    "mt_device_grants", "mtq_deployment_actions", "mtq_calibration_baselines",
+    "mt_device_grants", "mt_accounts", "mt_ledger_entries", "mt_coupons", "mt_coupon_redemptions",
+    "mt_trials", "mt_referral_codes", "mt_referrals", "mt_feature_catalog", "mt_feature_grants",
+    "mt_feature_changes", "mt_order_transitions", "mt_fulfillment_receipts", "mt_refunds",
+    "mtq_deployment_actions", "mtq_calibration_baselines",
     "mtq_quality_receipts", "mtq_reuse_audit", "mtq_quality_budget_ledger",
 }
 
@@ -49,7 +56,7 @@ def main() -> int:
             version = admin.execute("SHOW server_version").fetchone()[0]
             admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
         print(f"[PASS] 创建隔离 schema={schema} postgresql={version} ddl_sha256={ddl_sha256}")
-        database = Database(make_dsn(dsn, options=f"-csearch_path={schema}"), busy_timeout_ms=30_000)
+        database = Database(make_dsn(dsn, options=f"-csearch_path={schema}"), busy_timeout_ms=VERIFY_BUSY_TIMEOUT_MS)
         database.migrate()
         database.migrate()
         print("[PASS] 共同迁移连续执行两次 exit=0")
@@ -66,12 +73,12 @@ def main() -> int:
         auth = AuthService(database, privacy_salt="postgres-verify", mail_mode="sandbox")
         identity = auth.register(
             email="pg@example.invalid", password="correct horse battery", org_name="PG Verify",
-            device_name="postgres-verify", client_ip="127.0.0.1", base_url="http://127.0.0.1",
+            device_name="postgres-verify", client_ip=LOOPBACK_IP, base_url=LOOPBACK_BASE_URL,
         )
         payments = PaymentService(database, sandbox_secret=secret)
         order = payments.create_order(
             user_id=identity["user"]["id"], org_id=identity["org"]["id"], plan_code="cloud_starter",
-            provider="sandbox", idempotency_key="pg-smoke", base_url="http://127.0.0.1",
+            provider="sandbox", idempotency_key="pg-smoke", base_url=LOOPBACK_BASE_URL,
         )
         headers, body = SandboxProvider(secret).callback(order, "pg-paid", "paid")
         paid = payments.process_callback("sandbox", headers, body)

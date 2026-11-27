@@ -27,22 +27,33 @@ def test_nginx_is_rendered_from_single_site_base_url(tmp_path):
     assert spec.loader is not None
     spec.loader.exec_module(module)
     output = tmp_path / "nginx-site.conf"
-    server_name = module.render_nginx(
-        REPO / "deploy" / "baota" / "nginx-site.conf.example",
+    template = REPO / "deploy" / "baota" / "nginx-site.conf.example"
+    server_name, upstream_port = module.render_nginx(
+        template,
         output,
         "https://example.invalid",
+        "18800",
     )
     assert server_name == "example.invalid"
+    assert upstream_port == "18800"
     rendered = output.read_text(encoding="utf-8")
     assert "server_name example.invalid;" in rendered
+    assert "proxy_pass http://127.0.0.1:18800;" in rendered
+    # 服务端已挂载的控制台/网关前缀必须在 nginx 同源反代里逐一放通，
+    # 否则页面在 /admin/ 能开、新前缀却直落静态 404。
+    for prefix in ("/market-admin/", "/gateway/", "/v1/"):
+        assert rendered.count(f"location ^~ {prefix}") == 1, f"nginx 模板缺少 {prefix} 反代"
+        assert f"proxy_pass http://127.0.0.1:18800;" in rendered
     assert "__MARGUERITE_SERVER_NAME__" not in rendered
-    assert DOMAIN not in (REPO / "deploy" / "baota" / "nginx-site.conf.example").read_text(encoding="utf-8")
+    assert "__MARGUERITE_UPSTREAM_PORT__" not in rendered
+    assert DOMAIN not in template.read_text(encoding="utf-8")
     assert "SITE_BASE_URL=\n" in (REPO / "deploy" / "baota" / ".env.example").read_text(encoding="utf-8")
-    assert module.render_nginx(REPO / "deploy" / "baota" / "nginx-site.conf.example", output, "") == "_"
+    assert module.render_nginx(template, output, "", "18800")[0] == "_"
     assert "server_name _;" in output.read_text(encoding="utf-8")
-    assert module.render_nginx(REPO / "deploy" / "baota" / "nginx-site.conf.example", output, "http://127.0.0.1:18800/prefix") == "127.0.0.1"
+    assert module.render_nginx(template, output, "http://127.0.0.1:18800/prefix", "18801")[0] == "127.0.0.1"
     assert "server_name 127.0.0.1;" in output.read_text(encoding="utf-8")
-    assert module.render_nginx(REPO / "deploy" / "baota" / "nginx-site.conf.example", output, "not a valid url") == "_"
+    assert "proxy_pass http://127.0.0.1:18801;" in output.read_text(encoding="utf-8")
+    assert module.render_nginx(template, output, "not a valid url", "18800")[0] == "_"
 
 
 def test_offline_bundle_contains_required_pages_and_signing_dependencies():
@@ -54,15 +65,26 @@ def test_offline_bundle_contains_required_pages_and_signing_dependencies():
     }
     with zipfile.ZipFile(bundles[0]) as package:
         names = package.namelist()
-        bundled_html = {Path(name).name for name in names if name.startswith("static/") and name.endswith(".html")}
-        assert required_pages <= bundled_html
+        # 2026-11-14：新打包布局把官网页面直发到 website/，旧包仍是 static/。
+        # 以包内实际布局为准，避免把 static/ 写死导致新包必红；新布局同时要求
+        # 不再混入 static/*.html，保证只有一个官网来源。
+        page_root = "website" if "website/index.html" in names else "static"
+        if page_root == "website":
+            assert not any(
+                name.startswith("static/") and name.endswith(".html") for name in names
+            ), "website/ 直发布局不应再包含 static/*.html"
+        bundled_html = {
+            Path(name).name for name in names
+            if name.startswith(f"{page_root}/") and name.endswith(".html")
+        }
+        assert bundled_html >= required_pages
         # *.prototype.html 是独立原型，不在生产或后台导航；额外页面不使契约失败。
         for page in required_pages:
             source = REPO / "website" / page
             assert source.is_file(), f"缺少必需页面 {page}"
             source_payload = source.read_bytes()
             assert b"<html" in source_payload.lower() and b"</html>" in source_payload.lower(), f"源页面 HTML 不完整 {page}"
-            with package.open(f"static/{page}") as stream:
+            with package.open(f"{page_root}/{page}") as stream:
                 payload = stream.read()
             assert b"<html" in payload.lower() and b"</html>" in payload.lower(), f"打包页面 HTML 不完整 {page}"
         requirements = package.read("requirements.txt").decode("utf-8")

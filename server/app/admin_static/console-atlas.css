@@ -1,0 +1,187 @@
+/* Observatory layer for the signed-in consoles.
+   Loaded after each console's own stylesheet so it can add atmosphere without
+   owning layout, tables, forms or focus behaviour. */
+
+:root {
+  --atlas-accent: color-mix(in srgb, var(--sage, #9aac8d) 78%, white);
+  --atlas-line: color-mix(in srgb, currentColor 13%, transparent);
+  --atlas-line-soft: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+body {
+  background-image:
+    radial-gradient(circle at 12% -8%, color-mix(in srgb, var(--atlas-accent) 10%, transparent), transparent 34rem),
+    radial-gradient(circle at 92% 4%, color-mix(in srgb, var(--atlas-accent) 7%, transparent), transparent 28rem);
+  background-attachment: fixed;
+}
+
+.topbar,
+.acct-nav {
+  background: color-mix(in srgb, var(--surface, Canvas) 82%, transparent);
+  backdrop-filter: blur(18px) saturate(1.08);
+  -webkit-backdrop-filter: blur(18px) saturate(1.08);
+}
+
+.topbar::after,
+.acct-nav::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--atlas-line) 14%, var(--atlas-accent) 50%, var(--atlas-line) 86%, transparent);
+  opacity: .55;
+  pointer-events: none;
+}
+
+.brand-mark,
+.topbar .mark,
+.rail .brand__mark {
+  position: relative;
+}
+
+.brand-mark::after,
+.topbar .mark::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1px solid color-mix(in srgb, var(--atlas-accent) 34%, transparent);
+  border-radius: inherit;
+  opacity: .55;
+  pointer-events: none;
+}
+
+.view-head,
+.account-hero {
+  position: relative;
+}
+
+.view-head::before,
+.account-hero::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: -18px;
+  width: 1px;
+  background: linear-gradient(180deg, var(--atlas-accent), transparent 72%);
+  opacity: .7;
+  pointer-events: none;
+}
+
+.view-head::after {
+  content: "FIELD / OBSERVATORY";
+  position: absolute;
+  top: 2px;
+  right: 0;
+  color: var(--ink-3, currentColor);
+  font: 500 10px/1.4 var(--mono, monospace);
+  letter-spacing: .26em;
+  opacity: .48;
+  pointer-events: none;
+}
+
+.panel,
+.account-card,
+.kpi {
+  position: relative;
+}
+
+.panel::before,
+.account-card::before,
+.kpi::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 22px;
+  height: 22px;
+  border-top: 1px solid color-mix(in srgb, var(--atlas-accent) 58%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--atlas-accent) 58%, transparent);
+  pointer-events: none;
+  opacity: .65;
+}
+
+.panel::after,
+.account-card::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: -1px;
+  width: 15px;
+  height: 15px;
+  border-bottom: 1px solid color-mix(in srgb, var(--atlas-accent) 34%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--atlas-accent) 34%, transparent);
+  pointer-events: none;
+  opacity: .55;
+}
+
+.account-hero::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: clamp(-70px, 2vw, 24px);
+  width: clamp(220px, 26vw, 380px);
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--atlas-accent) 16%, transparent);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 22px color-mix(in srgb, var(--atlas-accent) 3%, transparent),
+    0 0 0 64px color-mix(in srgb, var(--atlas-accent) 2%, transparent);
+  transform: translateY(-50%);
+  opacity: .8;
+  pointer-events: none;
+}
+
+.account-hero::before {
+  top: 26px;
+  bottom: 26px;
+}
+
+.kpi:nth-child(2n) {
+  background-image: linear-gradient(145deg, color-mix(in srgb, var(--atlas-accent) 5%, transparent), transparent 58%);
+}
+
+.rail {
+  position: relative;
+}
+
+.rail::after {
+  content: "";
+  position: absolute;
+  top: 22px;
+  right: 0;
+  bottom: 22px;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--atlas-accent) 38%, transparent) 22%, transparent 82%);
+  pointer-events: none;
+}
+
+.session-row {
+  border-left: 2px solid color-mix(in srgb, var(--atlas-accent) 34%, transparent);
+}
+
+@media (max-width: 900px) {
+  .view-head::before,
+  .account-hero::before {
+    left: -10px;
+  }
+
+  .view-head::after {
+    position: static;
+    display: block;
+    margin-top: 8px;
+  }
+
+  .account-hero::after {
+    right: -120px;
+    opacity: .35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-hero::after {
+    opacity: .5;
+  }
+}

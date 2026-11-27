@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 from pathlib import Path
+import sqlite3
 import sys
 
 import pytest
@@ -13,18 +14,27 @@ from fastapi.testclient import TestClient
 SERVER = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SERVER))
 
-from app.auth import hash_password  # noqa: E402
+from app.auth import admin_key_fingerprint, hash_password  # noqa: E402
 from scripts.migrate import migrate  # noqa: E402
 
 PASSWORD = "correct horse battery"
+TEST_ADMIN_KEY = "K" * 168
 
 
 @pytest.fixture()
 def db(tmp_path: Path):
     from app.multitenant.db import Database
 
-    database = Database(f"sqlite:///{(tmp_path / 'mt.db').as_posix()}", busy_timeout_ms=30_000)
+    path = tmp_path / "mt.db"
+    database = Database(f"sqlite:///{path.as_posix()}", busy_timeout_ms=30_000)
     database.migrate()
+    # 注册要写协议同意证据，DB 级夹具也必须先建 eco_* 表与协议种子。
+    import sqlite3
+
+    from app.ecosystem.db import migrate_ecosystem
+
+    with sqlite3.connect(path) as connection:
+        migrate_ecosystem(connection)
     yield database
     database.close()
 
@@ -38,6 +48,9 @@ def mt_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path / "uploads"))
     monkeypatch.setenv("PAGE_WHITELIST_FILE", str(pages))
     monkeypatch.setenv("ADMIN_TOKEN", "test-admin-token")
+    # 固定测试用户名/邮箱绑定，避免继承宿主 .env 的 ADMIN_USERNAME/ADMIN_EMAIL。
+    monkeypatch.setenv("ADMIN_USERNAME", "owner")
+    monkeypatch.setenv("ADMIN_EMAIL", "")
     monkeypatch.setenv("ADMIN_PASSWORD_HASH", hash_password("test-password"))
     monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
     monkeypatch.setenv("COOKIE_SECURE", "auto")
@@ -59,12 +72,25 @@ def mt_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from app.main import create_app
 
     with TestClient(create_app(), base_url="http://127.0.0.1") as client:
+        with sqlite3.connect(database) as connection:
+            connection.execute(
+                "UPDATE admin_users SET key_hash=?, key_fingerprint=?, key_issued_at=? WHERE username='owner'",
+                (hash_password(TEST_ADMIN_KEY), admin_key_fingerprint(TEST_ADMIN_KEY), "2026-11-22T00:00:00+08:00"),
+            )
+            connection.commit()
+        client.app.state.test_admin_key = TEST_ADMIN_KEY
         yield client
 
 
 def register(db, email: str = "owner@example.invalid", org_name: str = "Org"):
+    from app.ecosystem.service import current_agreements
     from app.multitenant.auth import AuthService
 
+    with db.connection() as connection:
+        agreements = [
+            {"code": item["code"], "version": item["version"]}
+            for item in current_agreements(connection, "register")
+        ]
     return AuthService(db, privacy_salt="test-privacy-salt", mail_mode="sandbox").register(
         email=email,
         password=PASSWORD,
@@ -72,4 +98,5 @@ def register(db, email: str = "owner@example.invalid", org_name: str = "Org"):
         device_name="pytest",
         client_ip="127.0.0.1",
         base_url="http://127.0.0.1",
+        agreements=agreements,
     )

@@ -3,9 +3,7 @@ from __future__ import annotations
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 import hashlib
-import json
 import re
-import secrets
 import sqlite3
 import uuid
 
@@ -16,8 +14,20 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from .audit import write_audit
 from .auth import hash_password, require_roles, verify_password
 from .db import connect
+from . import buyer_identity
+from .desktop_license import (
+    heartbeat as heartbeat_device,
+    poll as poll_device,
+    start as start_device,
+    sync_bridge_license,
+)
 from .errors import ApiError
-from .licensing import sign_entitlement
+from .license_service import issue_response, models_catalog as build_models_catalog, new_access_token
+from .billing import accounts, tier_gate
+from .multitenant.base_url import public_base_url
+from .multitenant.db import Database
+from .multitenant.payments import PaymentService
+from .tier_public import public_tiers
 
 router = APIRouter()
 bearer = HTTPBearer(auto_error=False)
@@ -34,6 +44,93 @@ def normalized_email(value: str) -> str:
     if not EMAIL_RE.fullmatch(value):
         raise ValueError("邮箱无效")
     return value
+
+
+class _IdentityConnection:
+    """事务内代理：`executescript` 置空。
+
+    sqlite3 的 `executescript` 会先隐式提交挂起事务；激活流程的建表因此放在
+    `BEGIN IMMEDIATE` 之前（`_ensure_buyer_identity`），事务内只执行普通 SQL。
+    """
+
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        self._connection = connection
+
+    def execute(self, sql: str, params=()):
+        return self._connection.execute(sql, params)
+
+    def executescript(self, script: str) -> None:
+        return None
+
+
+def _ensure_buyer_identity(connection: sqlite3.Connection) -> None:
+    """调用点必须在 BEGIN 之前：建表语句自带隐式提交，不能放进业务事务。"""
+    buyer_identity.ensure_schema(connection)
+
+
+def _site_user_email(connection: sqlite3.Connection, mt_user_id: str) -> str | None:
+    """站点账号的规范化邮箱；`mt_users` 不存在时返回 None（当前库无多租户层，无法校验）。"""
+    try:
+        row = connection.execute("SELECT email FROM mt_users WHERE id=?", (mt_user_id,)).fetchone()
+    except sqlite3.OperationalError as exc:
+        if "no such table" in str(exc).lower():
+            return None
+        raise
+    return buyer_identity.normalize_email(row["email"]) if row is not None else ""
+
+
+def _check_identity_binding(connection: sqlite3.Connection, email: str, license_user_id: str):
+    """跨邮箱激活 fail-closed：身份行 / 授权行指向的站点账号必须同邮箱。
+
+    过去「知道邮箱就能激活」的根因是授权账号与站点账号没有关联，也没有任何
+    一致性校验。这里以规范化邮箱为唯一判据：一旦发现绑定指向另一个邮箱的
+    站点账号、或同一站点账号已绑定别的授权账号，一律 403，而不是继续传播错误绑定。
+    """
+    normalized = buyer_identity.normalize_email(email)
+    identity = buyer_identity.resolve(_IdentityConnection(connection), normalized)
+    license_row = connection.execute(
+        "SELECT mt_user_id, mt_org_id FROM license_users WHERE id=?", (license_user_id,)
+    ).fetchone()
+    bound_mt_users: set[str] = set()
+    if identity is not None:
+        if identity["license_user_id"] and identity["license_user_id"] != license_user_id:
+            raise ApiError(403, "IDENTITY_EMAIL_MISMATCH", "该邮箱已关联另一个授权账号，禁止跨账号激活")
+        if identity["mt_user_id"]:
+            bound_mt_users.add(str(identity["mt_user_id"]))
+    if license_row is not None and license_row["mt_user_id"]:
+        bound_mt_users.add(str(license_row["mt_user_id"]))
+    for mt_user_id in bound_mt_users:
+        site_email = _site_user_email(connection, mt_user_id)
+        if site_email is None:
+            continue
+        if site_email != normalized:
+            raise ApiError(403, "IDENTITY_EMAIL_MISMATCH", "该授权邮箱与已绑定的站点账号邮箱不一致，禁止跨邮箱激活")
+        other = connection.execute(
+            "SELECT id FROM license_users WHERE mt_user_id=? AND id<>?", (mt_user_id, license_user_id),
+        ).fetchone()
+        if other is not None:
+            raise ApiError(403, "IDENTITY_EMAIL_MISMATCH", "该站点账号已绑定另一个授权账号，禁止跨账号激活")
+    return identity, license_row
+
+
+def _link_license_identity(connection: sqlite3.Connection, email: str, license_user_id: str) -> None:
+    """激活/建号成功后把 license_user_id 写进 buyer_identity，并双向回填 mt 指纹。"""
+    normalized = buyer_identity.normalize_email(email)
+    identity, license_row = _check_identity_binding(connection, normalized, license_user_id)
+    mt_user_id = str(license_row["mt_user_id"]) if license_row is not None and license_row["mt_user_id"] else None
+    mt_org_id = str(license_row["mt_org_id"]) if license_row is not None and license_row["mt_org_id"] else None
+    if identity is not None:
+        mt_user_id = identity["mt_user_id"] or mt_user_id
+        mt_org_id = identity["mt_org_id"] or mt_org_id
+    row = buyer_identity.upsert(
+        _IdentityConnection(connection), normalized,
+        mt_user_id=mt_user_id, mt_org_id=mt_org_id, license_user_id=license_user_id,
+    )
+    if row["mt_user_id"] and (license_row is None or not license_row["mt_user_id"]):
+        connection.execute(
+            "UPDATE license_users SET mt_user_id=?,mt_org_id=? WHERE id=?",
+            (row["mt_user_id"], row["mt_org_id"], license_user_id),
+        )
 
 
 class ActivationInput(BaseModel):
@@ -68,6 +165,26 @@ class LicenseTierInput(BaseModel):
     tier_id: str = Field(min_length=1, max_length=128)
 
 
+class DeviceStartInput(BaseModel):
+    client_name: str = Field(default="Marguerite Desktop", min_length=1, max_length=200)
+
+
+class DevicePollInput(BaseModel):
+    device_code: str = Field(min_length=20, max_length=500)
+
+
+class DeviceHeartbeatInput(BaseModel):
+    client_name: str | None = Field(default=None, max_length=200)
+
+
+class DesktopOrderInput(BaseModel):
+    """桌面端只开放余额结算；微信支付等第三方通道后续接入。"""
+
+    plan_code: str = Field(min_length=1, max_length=128)
+    idempotency_key: str = Field(min_length=8, max_length=200)
+    method: str = Field(default="balance", pattern="^balance$")
+
+
 def user_dict(row: sqlite3.Row) -> dict:
     return {
         "id": row["id"],
@@ -79,6 +196,73 @@ def user_dict(row: sqlite3.Row) -> dict:
         "license_status": row["license_status"],
         "activated_at": row["activated_at"],
         "revoked_at": row["revoked_at"],
+    }
+
+
+def _database(request: Request) -> Database:
+    db = getattr(request.app.state, "gateway_db", None)
+    return db if db is not None else Database(request.app.state.settings.database_url)
+
+
+def _desktop_identity(connection: sqlite3.Connection, supplied: str) -> sqlite3.Row:
+    token_id = hashlib.sha256(supplied.encode("utf-8")).hexdigest()
+    row = connection.execute(
+        """SELECT t.id AS token_id, lu.id AS license_user_id, lu.mt_user_id, lu.mt_org_id,
+                  lu.email, l.tier_id, l.status AS license_status, l.source
+           FROM activation_tokens t
+           JOIN license_users lu ON lu.id=t.user_id
+           JOIN licenses l ON l.user_id=lu.id
+           WHERE t.id=? AND t.revoked_at IS NULL""",
+        (token_id,),
+    ).fetchone()
+    if row is None:
+        raise ApiError(401, "UNAUTHORIZED", "access token 无效或已吊销")
+    if row["license_status"] != "active":
+        raise ApiError(409, "LICENSE_REVOKED", "授权已吊销")
+    if not row["mt_user_id"] or not row["mt_org_id"]:
+        raise ApiError(409, "ACCOUNT_NOT_LINKED", "该设备授权尚未绑定站点账号，请在账户中心完成桌面开通")
+    return row
+
+
+def _desktop_plan_view(tier: dict) -> dict:
+    return {
+        "code": tier["plan_code"],
+        "name": tier["name"],
+        "price_minor": int(round(float(tier["price"]) * 100)),
+        "currency": tier["currency"],
+        "token_quota": tier["token_quota"],
+        "rpm": tier["rpm"],
+        "max_concurrency": tier["max_concurrency"],
+        "key_limit": tier["key_limit"],
+        "allowed_models": tier["allowed_models"],
+        "features": tier["features"],
+        "badge": tier.get("badge"),
+        "highlight": bool(tier.get("highlight")),
+    }
+
+
+def _desktop_store(connection: sqlite3.Connection, identity: sqlite3.Row) -> dict:
+    all_tiers = public_tiers(connection)
+    plans = [_desktop_plan_view(tier) for tier in all_tiers if tier.get("purchase_enabled")]
+    org_id = identity["mt_org_id"]
+    accounts.ensure_org_account(connection, org_id)
+    balance = accounts.balance_of(connection, org_id)
+    current = tier_gate.resolve_org_tier(connection, org_id)
+    return {
+        "plans": plans,
+        "balance": {
+            "available_minor": int(balance["available_minor"]),
+            "currency": str(balance.get("currency") or "CNY"),
+        },
+        "current": {
+            "tier_id": current["id"],
+            "name": current["name"],
+            "plan_code": current.get("plan", {}).get("code"),
+        },
+        "methods": [
+            {"id": "balance", "label": "账户余额", "enabled": True},
+            {"id": "wechat", "label": "微信支付", "enabled": False, "reason": "后续接入"},
+        ],
     }
 
 
@@ -95,48 +279,11 @@ def active_tier(connection: sqlite3.Connection, tier_id: str) -> sqlite3.Row:
     return row
 
 
-def issue_response(settings, connection: sqlite3.Connection, user_id: str, access_token: str | None = None) -> dict:
-    row = connection.execute(
-        "SELECT u.id AS user_id, l.status, l.tier_id, t.feature_keys_json, r.revoked_at AS tier_revoked_at "
-        "FROM license_users u JOIN licenses l ON l.user_id=u.id "
-        "JOIN license_tiers t ON t.id=l.tier_id "
-        "LEFT JOIN license_tier_revocations r ON r.tier_id=t.id WHERE u.id=?",
-        (user_id,),
-    ).fetchone()
-    if row is None:
-        raise ApiError(404, "LICENSE_NOT_FOUND", "账号尚未激活授权")
-    if row["status"] != "active":
-        raise ApiError(409, "LICENSE_REVOKED", "授权已吊销")
-    if row["tier_revoked_at"]:
-        raise ApiError(409, "LICENSE_TIER_REVOKED", "授权档位已吊销")
-    if not settings.license_private_key or not settings.license_public_key:
-        raise ApiError(503, "LICENSE_SIGNING_NOT_CONFIGURED", "服务端授权签名密钥未配置")
-    token, payload = sign_entitlement(
-        settings.license_private_key,
-        settings.license_key_id,
-        row["user_id"],
-        row["tier_id"],
-        json.loads(row["feature_keys_json"]),
-    )
-    result = {"ok": True, "token_type": "Bearer", "entitlement_token": token, "entitlement": payload}
-    if access_token is not None:
-        result["access_token"] = access_token
-    return result
-
-
-def new_access_token(connection: sqlite3.Connection, user_id: str) -> str:
-    raw = secrets.token_urlsafe(32)
-    connection.execute(
-        "INSERT INTO activation_tokens (id, user_id, created_at) VALUES (?, ?, ?)",
-        (hashlib.sha256(raw.encode("utf-8")).hexdigest(), user_id, timestamp()),
-    )
-    return raw
-
-
 @router.post("/api/license/activate", status_code=201)
 def activate(payload: ActivationInput, request: Request):
     settings = request.app.state.settings
     with closing(connect(settings.database_url)) as connection:
+        _ensure_buyer_identity(connection)
         connection.execute("BEGIN IMMEDIATE")
         if payload.invite_code:
             invite = connection.execute(
@@ -182,6 +329,7 @@ def activate(payload: ActivationInput, request: Request):
                 (license_id, user_id, tier_id, timestamp()),
             )
             connection.execute("UPDATE invites SET used_at=? WHERE code=?", (timestamp(), payload.invite_code))
+            _link_license_identity(connection, payload.email, user_id)
         else:
             user = connection.execute("SELECT * FROM license_users WHERE email=? COLLATE NOCASE", (payload.email,)).fetchone()
             if user is None or user["disabled_at"] or not user["password_hash"] or not verify_password(payload.password or "", user["password_hash"]):
@@ -194,11 +342,43 @@ def activate(payload: ActivationInput, request: Request):
                 raise ApiError(409, "LICENSE_REVOKED", "授权已吊销")
             active_tier(connection, license_row["tier_id"])
             tier_id = license_row["tier_id"]
+            _link_license_identity(connection, payload.email, user_id)
         access_token = new_access_token(connection, user_id)
         write_audit(connection, request, "license.activate", user_id, "activated", {"tier_id": tier_id})
         result = issue_response(settings, connection, user_id, access_token)
         connection.commit()
     return result
+
+
+@router.post("/api/license/device/start")
+def device_start(payload: DeviceStartInput, request: Request):
+    return start_device(
+        _database(request),
+        base_url=public_base_url(request, request.app.state.settings),
+        client_name=payload.client_name,
+        client_ip=request.client.host if request.client else "",
+    )
+
+
+@router.post("/api/license/device/poll")
+def device_poll(payload: DevicePollInput, request: Request):
+    return poll_device(_database(request), request.app.state.settings, device_code=payload.device_code)
+
+
+@router.post("/api/license/desktop/heartbeat")
+def desktop_heartbeat(
+    payload: DeviceHeartbeatInput,
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+):
+    supplied = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else ""
+    if not supplied:
+        raise ApiError(401, "UNAUTHORIZED", "需要设备登录返回的 Bearer access token")
+    return heartbeat_device(
+        _database(request),
+        access_token=supplied,
+        client_name=payload.client_name,
+    )
 
 
 @router.get("/api/license/entitlement")
@@ -213,7 +393,127 @@ def entitlement(request: Request, credentials: HTTPAuthorizationCredentials | No
         ).fetchone()
         if row is None:
             raise ApiError(401, "UNAUTHORIZED", "access token 无效或已吊销")
+        # A paid order can become visible on the next desktop refresh without a
+        # second fulfillment pipeline. Manual licenses are deliberately ignored.
+        sync_bridge_license(connection, row["user_id"])
+        connection.commit()
         return issue_response(request.app.state.settings, connection, row["user_id"])
+
+
+@router.get("/api/license/desktop/purchases")
+def desktop_purchases(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
+    """桌面端拉取已购生态商品（activation Bearer，无需再登录一次）。
+
+    与 /api/eco/desktop/sync 同一份数据源，只是鉴权走设备令牌：
+    license_users.mt_user_id → mt 账号 → 生态权益与 install_queue。
+    """
+    supplied = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else ""
+    if not supplied:
+        raise ApiError(401, "UNAUTHORIZED", "需要激活接口返回的 Bearer access token")
+    token_id = hashlib.sha256(supplied.encode("utf-8")).hexdigest()
+    with closing(connect(request.app.state.settings.database_url)) as connection:
+        row = connection.execute(
+            """SELECT lu.mt_user_id, lu.email, mu.display_name
+            FROM activation_tokens t
+            JOIN license_users lu ON lu.id=t.user_id
+            LEFT JOIN mt_users mu ON mu.id=lu.mt_user_id
+            WHERE t.id=? AND t.revoked_at IS NULL""",
+            (token_id,),
+        ).fetchone()
+        if row is None or not row["mt_user_id"]:
+            raise ApiError(409, "ACCOUNT_NOT_LINKED", "该设备授权尚未绑定站点账号，请在账户中心完成桌面开通")
+        identity = {"user": {
+            "id": row["mt_user_id"], "email": row["email"],
+            "display_name": row["display_name"] or "",
+        }}
+        from .ecosystem import service as eco_service  # 延迟导入，避免授权模块反向依赖生态
+        data = eco_service.desktop_sync(connection, request.app.state.settings, identity)
+        connection.commit()
+        return data
+
+
+@router.get("/api/license/desktop/store")
+def desktop_store(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
+    supplied = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else ""
+    if not supplied:
+        raise ApiError(401, "UNAUTHORIZED", "需要激活接口返回的 Bearer access token")
+    with closing(connect(request.app.state.settings.database_url)) as connection:
+        identity = _desktop_identity(connection, supplied)
+        return _desktop_store(connection, identity)
+
+
+@router.post("/api/license/desktop/orders")
+def desktop_order(
+    payload: DesktopOrderInput,
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+):
+    supplied = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else ""
+    if not supplied:
+        raise ApiError(401, "UNAUTHORIZED", "需要激活接口返回的 Bearer access token")
+    settings = request.app.state.settings
+    db = _database(request)
+    with closing(connect(settings.database_url)) as connection:
+        identity = _desktop_identity(connection, supplied)
+        license_user_id = identity["license_user_id"]
+        user_id = identity["mt_user_id"]
+        org_id = identity["mt_org_id"]
+    order = PaymentService(db).create_order(
+        user_id=user_id,
+        org_id=org_id,
+        plan_code=payload.plan_code,
+        provider="balance",
+        idempotency_key=payload.idempotency_key,
+        base_url=public_base_url(request, settings),
+        use_balance=True,
+    )
+    with closing(connect(settings.database_url)) as connection:
+        sync_bridge_license(connection, license_user_id)
+        connection.commit()
+        balance = accounts.balance_of(connection, org_id)
+        current = tier_gate.resolve_org_tier(connection, org_id)
+    return {
+        "order": order,
+        "balance": {
+            "available_minor": int(balance["available_minor"]),
+            "currency": str(balance.get("currency") or "CNY"),
+        },
+        "current": {
+            "tier_id": current["id"],
+            "name": current["name"],
+            "plan_code": current.get("plan", {}).get("code"),
+        },
+    }
+
+
+@router.get("/api/license/models/catalog")
+def models_catalog_sync(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
+    """桌面端模型目录同步：已发布模型 + 当前档位 allowed 标记 + 倍率。
+
+    与 /api/license/entitlement 同一 Bearer access token；只读不重签授权。
+    官网后台发布/调整模型后，桌面端轮询本端点即可拿到新目录与锁标记。
+    """
+    supplied = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else ""
+    if not supplied:
+        raise ApiError(401, "UNAUTHORIZED", "需要激活接口返回的 Bearer access token")
+    token_id = hashlib.sha256(supplied.encode("utf-8")).hexdigest()
+    with closing(connect(request.app.state.settings.database_url)) as connection:
+        row = connection.execute(
+            "SELECT user_id FROM activation_tokens WHERE id=? AND revoked_at IS NULL", (token_id,)
+        ).fetchone()
+        if row is None:
+            raise ApiError(401, "UNAUTHORIZED", "access token 无效或已吊销")
+        license_row = connection.execute(
+            "SELECT l.tier_id, l.status FROM licenses l WHERE l.user_id=?", (row["user_id"],)
+        ).fetchone()
+        if license_row is None or license_row["status"] != "active":
+            raise ApiError(409, "LICENSE_REVOKED", "授权已吊销")
+        catalog = build_models_catalog(connection, license_row["tier_id"])
+        return {
+            "tier_id": license_row["tier_id"],
+            "models_catalog": catalog,
+            "synced_at_ms": int(datetime.now(TZ_UTC_8).timestamp() * 1000),
+        }
 
 
 @router.get("/api/admin/users")
@@ -230,6 +530,7 @@ def admin_users(request: Request, _: dict = Depends(require_roles("owner", "oper
 @router.post("/api/admin/users", status_code=201)
 def create_user(payload: UserCreateInput, request: Request, _: dict = Depends(require_roles("owner"))):
     with closing(connect(request.app.state.settings.database_url)) as connection:
+        _ensure_buyer_identity(connection)
         connection.execute("BEGIN IMMEDIATE")
         active_tier(connection, payload.tier_id)
         user_id = uuid.uuid4().hex
@@ -246,6 +547,7 @@ def create_user(payload: UserCreateInput, request: Request, _: dict = Depends(re
         except sqlite3.IntegrityError as exc:
             connection.rollback()
             raise ApiError(409, "LICENSE_USER_EXISTS", "授权账号已存在") from exc
+        _link_license_identity(connection, payload.email, user_id)
         write_audit(connection, request, "license.user_create", user_id, "created", {"tier_id": payload.tier_id})
         connection.commit()
         row = connection.execute(

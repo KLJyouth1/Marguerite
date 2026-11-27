@@ -104,7 +104,8 @@ CREATE TABLE IF NOT EXISTS mt_plans (
   token_overage_policy TEXT NOT NULL CHECK (token_overage_policy IN ('reject','throttle','degrade')),
   edg_overage_policy TEXT NOT NULL CHECK (edg_overage_policy IN ('reject','throttle','degrade')),
   active INTEGER NOT NULL CHECK (active IN (0,1)),
-  updated_at_ms BIGINT NOT NULL
+  updated_at_ms BIGINT NOT NULL,
+  tier_id TEXT
 );
 
 CREATE TABLE IF NOT EXISTS mt_campaigns (

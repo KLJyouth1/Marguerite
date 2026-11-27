@@ -55,9 +55,9 @@ def test_credential_without_required_feature_is_rejected(client: TestClient, aut
     detail = client.get("/api/assets/private-asset", headers=auth(token))
     download = client.get("/api/assets/private-asset/download", headers=auth(token))
     assert detail.status_code == 403
-    assert detail.json()["code"] == "ASSET_FEATURE_REQUIRED"
+    assert detail.json()["code"] == "TIER_ASSET_VISIBILITY"
     assert download.status_code == 403
-    assert download.json()["code"] == "ASSET_FEATURE_REQUIRED"
+    assert download.json()["code"] == "TIER_ASSET_VISIBILITY"
 
 
 def test_expired_credential_is_rejected(client: TestClient, auth_headers: dict[str, str]):
@@ -118,14 +118,37 @@ def test_list_and_organization_visibility_use_the_same_entitlement_rules(client:
 
 def test_feature_key_mapping_is_stable_and_signed(client: TestClient, auth_headers: dict[str, str]):
     expected = {
-        "personal_noncommercial": [],
-        "personal_commercial": ["market.private.read", "market.private.download", "support.commercial"],
-        "small_organization": ["market.private.read", "market.private.download", "support.commercial", "organization.workspace"],
-        "enterprise": ["market.private.read", "market.private.download", "support.commercial", "organization.workspace"],
+        "personal_noncommercial": ["workbench.chat"],
+        "personal_commercial": [
+            "workbench.chat", "workbench.tools.shell", "workbench.export.pdf",
+            "market.private.read", "market.private.download",
+        ],
+        "professional": [
+            "workbench.chat", "workbench.tools.shell", "workbench.export.pdf",
+            "workbench.tools.browser", "workbench.models.premium", "workbench.agents.multi",
+            "market.private.read", "market.private.download",
+        ],
+        "small_organization": [
+            "workbench.chat", "workbench.tools.shell", "workbench.export.pdf",
+            "workbench.tools.browser", "workbench.models.premium", "workbench.agents.multi",
+            "market.private.read", "market.private.download", "organization.workspace",
+        ],
+        "enterprise": [
+            "workbench.chat", "workbench.tools.shell", "workbench.export.pdf",
+            "workbench.tools.browser", "workbench.models.premium", "workbench.agents.multi",
+            "market.private.read", "market.private.download", "organization.workspace",
+        ],
     }
     tiers = client.get("/api/license-tiers")
     assert tiers.status_code == 200
     assert {item["id"]: item["feature_keys"] for item in tiers.json()} == expected
+    # 保留键只登记，服务端语义固定「未启用」，不随档位签发。
+    database = client.app.state.settings.database_url.removeprefix("sqlite:///")
+    with sqlite3.connect(database) as connection:
+        description = connection.execute(
+            "SELECT description FROM mt_feature_catalog WHERE key='support.commercial'"
+        ).fetchone()[0]
+    assert "只登记" in description and "不对外售卖" in description
     token, _ = make_entitlement(client, auth_headers)
     _, payload, _ = decoded(token)
     assert payload["features"] == expected["personal_commercial"]

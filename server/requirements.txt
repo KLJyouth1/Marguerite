@@ -38,7 +38,10 @@ starlette==1.9.0
 pydantic==2.14.1
 
 # 测试与真实回环 HTTP 用例（server/tests/multitenant/test_live_http_e2e.py 真起 uvicorn）
+# server/app/gateway 在 import 期就依赖 httpx，部署侧不再需要临时补轮子。
 httpx==0.28.1
+httpcore==1.0.9
+certifi==2026.10.23
 uvicorn==0.54.0
 pytest==9.1.1
 
@@ -47,6 +50,9 @@ cryptography==50.0.2
 
 # app/main.py 用了 File / Form / UploadFile，缺它会在建路由时直接报错
 python-multipart==0.0.32
+
+# 微信 Native 支付二维码（纯 Python，无传递依赖；未装时 /payments/qr 明确 503）
+segno==1.6.6
 
 # 传递依赖（anyio / h11 / click 等）交给 pip 解析；能锁的兼容性约束只有上面
 # fastapi ↔ starlette 这一对，其余由这两个包自身的元数据决定。

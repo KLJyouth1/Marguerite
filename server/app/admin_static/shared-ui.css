@@ -1,0 +1,65 @@
+/* 三套后台共用层：只提供可访问性、状态卡与文本约束，不覆盖各站主题色。
+   放在 /admin/admin_static/ 下，由 /admin/shared-ui.css 统一提供。 */
+.au-skip {
+  position: absolute; left: -9999px; top: 0; z-index: 999;
+  background: #111; color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 13px;
+}
+.au-skip:focus { left: 12px; top: 12px; }
+
+/* 三个后台互链：颜色继承所在顶栏，深色浅色都不打架 */
+.admin-crossnav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.admin-crossnav a {
+  color: inherit; opacity: .78; font-size: 12px; line-height: 1.6; text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  padding-bottom: 1px; transition: opacity .15s, border-color .15s;
+}
+.admin-crossnav a:hover { opacity: 1; border-bottom-color: currentColor; }
+.admin-crossnav a:focus-visible { opacity: 1; border-bottom-color: currentColor; }
+.admin-crossnav a[aria-current="page"] { opacity: 1; font-weight: 600; border-bottom-color: currentColor; }
+
+/* 键盘焦点：统一、可见，不依赖各站是否声明 */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #14b8a6; outline-offset: 2px; border-radius: 4px;
+}
+
+/* 表格横向滚动容器：可聚焦，键盘方向键可滚 */
+.au-scroll { max-width: 100%; overflow: auto; }
+.au-scroll:focus-visible { outline: 2px solid #14b8a6; outline-offset: 2px; }
+
+/* 空态 / 错误态卡片 */
+.au-state {
+  border: 1px dashed color-mix(in srgb, currentColor 28%, transparent);
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  border-radius: 12px; padding: 18px 18px 16px; margin: 0 0 14px;
+  display: grid; gap: 8px; justify-items: start;
+}
+.au-state h3 { font-size: 14px; margin: 0; font-weight: 600; }
+.au-state p { margin: 0; font-size: 12.5px; opacity: .8; line-height: 1.6; max-width: 72ch; }
+.au-state .au-detail {
+  font-family: "JetBrains Mono", Consolas, monospace; font-size: 11.5px;
+  opacity: .72; word-break: break-word; max-width: 100%;
+}
+.au-state.au-error { border-color: color-mix(in srgb, #dc2626 48%, transparent); }
+.au-state.au-warn { border-color: color-mix(in srgb, #d97706 48%, transparent); }
+.au-state.au-empty { border-style: dashed; }
+.au-state .au-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.au-state .au-actions button {
+  font: inherit; font-size: 12px; cursor: pointer; padding: 6px 12px; border-radius: 8px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: color-mix(in srgb, currentColor 7%, transparent); color: inherit;
+}
+.au-state .au-actions button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+
+/* 数字与长文本 */
+.au-num { font-variant-numeric: tabular-nums; }
+.au-clip {
+  display: inline-block; max-width: 34ch; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; vertical-align: bottom;
+}
+.au-clip.wide { max-width: 56ch; }
+.au-wrap { overflow-wrap: anywhere; }
+
+@media (max-width: 620px) {
+  .au-clip { max-width: 20ch; }
+  .admin-crossnav a { font-size: 11.5px; }
+}

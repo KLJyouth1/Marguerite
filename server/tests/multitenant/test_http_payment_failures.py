@@ -37,7 +37,7 @@ def test_duplicate_callback_http_is_idempotent_and_grants_once(mt_client):
     assert duplicate.json()["order"]["status"] == "paid"
     assert len(entitlements(mt_client, org_id)) == 1
     balance = balances(mt_client, org_id)
-    assert balance["granted"] == 10
+    assert balance["granted"] == 3_000_000
     assert balance["consumed"] == 0
 
 
@@ -60,12 +60,12 @@ def test_insufficient_balance_http_returns_409_without_debit(mt_client):
     org_id = login["memberships"][0]["org_id"]
     response = mt_client.post(
         f"/api/v1/orgs/{org_id}/quota/token/consume",
-        json={"amount": 11, "usage_id": "over-balance"},
+        json={"amount": 3_000_001, "usage_id": "over-balance"},
         headers={"X-CSRF-Token": login["csrf_token"]},
     )
     assert response.status_code == 409
     assert response.json() == {"ok": False, "code": "QUOTA_EXCEEDED", "error": "配额不足，未执行也未扣减"}
     balance = balances(mt_client, org_id)
-    assert balance["granted"] == 10
+    assert balance["granted"] == 3_000_000
     assert balance["consumed"] == 0
-    assert balance["available"] == 10
+    assert balance["available"] == 3_000_000

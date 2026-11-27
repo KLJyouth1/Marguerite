@@ -4,6 +4,10 @@ from app.errors import ApiError
 
 from .util import json_text, new_id, now_ms
 
+DEFAULT_QUALITY_FLOOR_BP = 8000
+DEFAULT_ACTOR_Q_BP = 8000
+MIN_CALIBRATION_SAMPLES = 30
+
 
 class QualityService:
     """Q 质量证据与独立质量预算；不读取或修改交易配额。"""
@@ -13,10 +17,10 @@ class QualityService:
 
     def record_baseline(self, *, org_id: str, sample_count: int, provenance: str,
                         baseline_produced_by: str, verifier_kind: str, report_ref: str,
-                        quality_floor_bp: int = 8000, actor_q_bp: int = 8000,
+                        quality_floor_bp: int = DEFAULT_QUALITY_FLOOR_BP, actor_q_bp: int = DEFAULT_ACTOR_Q_BP,
                         guard_version: str = "g1", tool_versions_hash: str = "t1",
                         model_version: str = "m1") -> dict:
-        if (provenance != "measured" or sample_count < 30 or not report_ref
+        if (provenance != "measured" or sample_count < MIN_CALIBRATION_SAMPLES or not report_ref
                 or baseline_produced_by not in {"IndependentVerifier", "OfflineRegressionJudge"}
                 or verifier_kind not in {"IndependentModel", "RegressionSuite"}):
             raise ApiError(422, "QUALITY_BASELINE_INVALID", "标定必须来自独立评估者的至少 30 个实测样本")

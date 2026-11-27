@@ -14,6 +14,10 @@ def test_device_code_full_http_flow_and_replay(mt_client):
     registered = mt_client.post("/api/v1/auth/register", json={
         "email": "device@example.invalid", "password": "correct horse battery",
         "org_name": "Device Org", "device_name": "browser",
+        "agreements": [
+            {"code": item["code"], "version": item["version"]}
+            for item in mt_client.get("/api/eco/agreements?context=register").json()["items"]
+        ],
     })
     assert registered.status_code == 201, registered.text
     identity = registered.json()

@@ -5,7 +5,7 @@ import pytest
 from app.errors import ApiError
 from app.multitenant.quota import QuotaService
 
-from .test_quota import NOVEMBER_END, grant
+from .test_quota import DECEMBER_START, grant
 
 
 def test_four_metering_states_preserve_unknown_and_never_fake_billing(db):
@@ -14,7 +14,7 @@ def test_four_metering_states_preserve_unknown_and_never_fake_billing(db):
     for index, state in enumerate(("UNMETERED", "NOT_EVALUATED", "NATIVE_NO_DECISION")):
         result = service.consume(
             identity["user"]["id"], identity["org"]["id"], "token", None, f"observation-{index}",
-            now_ms=NOVEMBER_END - 8_000, metering_state=state,
+            now_ms=DECEMBER_START - 8_000, metering_state=state,
         )
         assert result["billed"] is False
         assert result["effect"] == state
@@ -27,7 +27,7 @@ def test_four_metering_states_preserve_unknown_and_never_fake_billing(db):
             "SELECT state,usage_amount,saved_amount,host_known_model_tool_rounds FROM mt_metering_ledger WHERE org_id=? ORDER BY created_at_ms,source_id",
             (identity["org"]["id"],),
         ).fetchall()
-    assert tuple(balance) == (10, 0)
+    assert tuple(balance) == (3_000_000, 0)
     assert len(rows) == 3
     assert all(tuple(row)[1:] == (None, None, None) for row in rows)
 
@@ -41,12 +41,12 @@ def test_checkpoint_replay_and_nonproduction_traffic_do_not_inflate_production_s
     service = QuotaService(db)
     first = service.consume(
         identity["user"]["id"], identity["org"]["id"], "token", 5, "checkpoint-usage",
-        now_ms=NOVEMBER_END - 8_000, saved_amount=3, host_known_model_tool_rounds=2,
+        now_ms=DECEMBER_START - 8_000, saved_amount=3, host_known_model_tool_rounds=2,
         checkpoint_id="checkpoint-1",
     )
     replay = service.consume(
         identity["user"]["id"], identity["org"]["id"], "token", 5, "checkpoint-usage",
-        now_ms=NOVEMBER_END - 8_000, saved_amount=3, host_known_model_tool_rounds=2,
+        now_ms=DECEMBER_START - 8_000, saved_amount=3, host_known_model_tool_rounds=2,
         checkpoint_id="checkpoint-1",
     )
     assert first["billed"] is True
@@ -54,7 +54,7 @@ def test_checkpoint_replay_and_nonproduction_traffic_do_not_inflate_production_s
 
     service.consume(
         identity["user"]["id"], identity["org"]["id"], "token", 1, "asset-download-usage",
-        now_ms=NOVEMBER_END - 8_000, traffic_class="asset_download",
+        now_ms=DECEMBER_START - 8_000, traffic_class="asset_download",
         host_known_model_tool_rounds=None,
     )
     report = service.report(identity["org"]["id"], "token")
@@ -72,25 +72,25 @@ def test_replay_cannot_rewrite_savings_or_metering_state(db):
     service = QuotaService(db)
     service.consume(
         identity["user"]["id"], identity["org"]["id"], "token", 5, "checkpoint-usage",
-        now_ms=NOVEMBER_END - 8_000, saved_amount=3, host_known_model_tool_rounds=2,
+        now_ms=DECEMBER_START - 8_000, saved_amount=3, host_known_model_tool_rounds=2,
         checkpoint_id="checkpoint-1",
     )
     with pytest.raises(ApiError) as caught:
         service.consume(
             identity["user"]["id"], identity["org"]["id"], "token", 5, "checkpoint-usage",
-            now_ms=NOVEMBER_END - 8_000, saved_amount=4, host_known_model_tool_rounds=2,
+            now_ms=DECEMBER_START - 8_000, saved_amount=4, host_known_model_tool_rounds=2,
             checkpoint_id="checkpoint-1",
         )
     assert caught.value.code == "IDEMPOTENCY_CONFLICT"
 
     service.consume(
         identity["user"]["id"], identity["org"]["id"], "token", None, "unknown-usage",
-        now_ms=NOVEMBER_END - 8_000, metering_state="UNMETERED",
+        now_ms=DECEMBER_START - 8_000, metering_state="UNMETERED",
     )
     with pytest.raises(ApiError):
         service.consume(
             identity["user"]["id"], identity["org"]["id"], "token", None, "unknown-usage",
-            now_ms=NOVEMBER_END - 8_000, metering_state="NATIVE_NO_DECISION",
+            now_ms=DECEMBER_START - 8_000, metering_state="NATIVE_NO_DECISION",
         )
     assert service.report(identity["org"]["id"], "token")["saved_amount"] == 3
 
@@ -100,6 +100,6 @@ def test_host_rounds_are_not_assumed_when_caller_omits_them(db):
     service = QuotaService(db)
     service.consume(
         identity["user"]["id"], identity["org"]["id"], "token", 1, "ordinary-usage",
-        now_ms=NOVEMBER_END - 8_000,
+        now_ms=DECEMBER_START - 8_000,
     )
     assert service.report(identity["org"]["id"], "token")["host_known_model_tool_rounds"] == 0

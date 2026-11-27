@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="color-scheme" content="light dark">
+  <title>上传管理员密钥 · Marguerite</title>
+  <link rel="stylesheet" href="/admin/auth.css">
+</head>
+<body data-page="key">
+  <main class="auth-shell">
+    <section class="auth-art" aria-label="Marguerite 管理员二次验证">
+      <div class="auth-grid" aria-hidden="true"></div>
+      <div class="auth-orb" aria-hidden="true"></div>
+      <div class="brand"><span class="brand__mark">M</span><span>MARGUERITE · ADMIN</span></div>
+      <div class="auth-copy">
+        <p class="eyebrow">STEP 02 / HARDWARE-LIKE KEY</p>
+        <h1>你的密钥文件<br>只在<em>这次会话</em>里出现。</h1>
+        <p>文件由超管生成，内含恰好 168 位随机字符。服务端只保存 PBKDF2 哈希，无法从数据库还原密钥。</p>
+      </div>
+      <dl class="auth-meta">
+        <div><dt>文件格式</dt><dd>MARGUERITE-ADMIN-KEY-V1</dd></div>
+        <div><dt>密钥长度</dt><dd>168 位</dd></div>
+        <div><dt>会话</dt><dd>完整验证后 8 小时</dd></div>
+      </dl>
+    </section>
+
+    <section class="auth-panel">
+      <form id="key-form" class="card" autocomplete="off">
+        <header>
+          <p class="eyebrow">STEP 02 / KEY FILE</p>
+          <h2>上传唯一密钥</h2>
+          <p id="identity-line">正在读取待验证会话…</p>
+        </header>
+        <label class="drop" for="key-file">
+          <input id="key-file" type="file" accept=".key,.txt,text/plain">
+          <span class="drop__icon" aria-hidden="true">⇧</span>
+          <span class="drop__title">选择密钥文件</span>
+          <span class="drop__hint">也可以直接把文件内容粘贴到下面</span>
+        </label>
+        <label class="field">
+          <span>密钥内容（可粘贴）</span>
+          <textarea id="key-text" rows="5" spellcheck="false" placeholder="key: 168 位字符"></textarea>
+        </label>
+        <button class="btn" type="submit">完成二次验证</button>
+        <p id="error" class="error" role="alert"></p>
+        <p class="hint">密钥错误不会透露“差多少位”；连续失败会锁定 15 分钟。</p>
+      </form>
+    </section>
+  </main>
+  <script src="/admin/auth.js"></script>
+</body>
+</html>

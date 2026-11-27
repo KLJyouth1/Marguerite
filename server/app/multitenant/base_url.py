@@ -8,11 +8,20 @@ def request_scheme(request) -> str:
     return forwarded if forwarded in {"http", "https"} else request.url.scheme
 
 
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
 def public_base_url(request, settings) -> str:
     configured = settings.site_base_url.strip().rstrip("/")
     scheme = request_scheme(request)
     host = request.headers.get("host") or request.url.netloc
     request_root = f"{scheme}://{host}"
+    # Local dev/test must stay self-contained: if the caller reached this
+    # process on a loopback host, device-code links and redirects belong to the
+    # same local origin even when .env still carries the future official domain.
+    request_host = urlsplit(request_root).hostname or ""
+    if request_host in LOOPBACK_HOSTS:
+        return request_root
     if not configured:
         return request_root
     if configured.startswith(("http://", "https://")):

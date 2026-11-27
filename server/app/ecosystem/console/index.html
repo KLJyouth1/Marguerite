@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生态运营台 — Marguerite</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/assets/brand/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="console.css">
+  <link rel="stylesheet" href="/admin/console-nav.css">
+<link rel="stylesheet" href="/admin/console-atlas.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<div class="app" id="app">
+  <aside class="rail">
+    <div class="brand"><span class="brand__mark">M</span><span>OPS</span></div>
+    <nav class="rail__nav" aria-label="运营台导航">
+      <button class="rail__item is-on" type="button" data-tab="overview">概览</button>
+      <button class="rail__item" type="button" data-tab="queue">审核队列</button>
+      <button class="rail__item" type="button" data-tab="payouts">结算</button>
+      <button class="rail__item" type="button" data-tab="runs">异常对局</button>
+    </nav>
+    <div class="rail__foot">
+      <a href="/ecosystem.html" target="_blank" rel="noopener">打开市场</a>
+      <button type="button" id="logout">退出</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <p class="kicker">MARGUERITE · B2B2C</p>
+        <h1 id="title">运营概览</h1>
+      </div>
+      <div class="topbar__actions">
+        <span class="status" id="status"><i></i>已连接</span>
+        <button class="btn" type="button" id="refresh">刷新</button>
+      </div>
+    </header>
+
+    <section class="panel" id="view-overview">
+      <div class="metrics" id="metrics"></div>
+      <div class="split">
+        <div class="card">
+          <h2>待审作品</h2>
+          <div id="overview-queue" class="list"></div>
+        </div>
+        <div class="card">
+          <h2>运营纪律</h2>
+          <ul class="rules">
+            <li>外部链接交付：平台不存储、不转存文件。</li>
+            <li>上架必须包含版本、哈希与外部链接。</li>
+            <li>退款、拒付与侵权成立时立即吊销许可。</li>
+            <li>异常对局不计收益，保留复核记录。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="view-queue" hidden>
+      <div class="toolbar">
+        <select id="queue-status">
+          <option value="pending_review">待审核</option>
+          <option value="active">已上架</option>
+          <option value="rejected">已驳回</option>
+          <option value="delisted">已下架</option>
+        </select>
+        <span class="hint" id="queue-count"></span>
+      </div>
+      <div id="queue-list" class="list"></div>
+    </section>
+
+    <section class="panel" id="view-payouts" hidden>
+      <div class="card">
+        <h2>创作者结算（按已支付订单推导）</h2>
+        <div class="table-wrap"><table id="payout-table"><thead><tr><th>创作者</th><th>订单</th><th>成交额</th><th>平台服务费</th><th>应收</th><th>周期</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <section class="panel" id="view-runs" hidden>
+      <div class="toolbar">
+        <select id="run-status">
+          <option value="flagged">已标记</option>
+          <option value="settled">已结算</option>
+          <option value="pending">进行中</option>
+        </select>
+        <span class="hint" id="run-count"></span>
+      </div>
+      <div id="run-list" class="list"></div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="console.js"></script>
+  <script src="/admin/console-nav.js"></script>
+</body>
+</html>
