@@ -183,7 +183,7 @@ export function MemoryPanel(): JSX.Element {
 
   useEffect(() => {
     void layersState.run(() => api.getMemoryLayers());
-  }, [layersState]);
+  }, [layersState.run]);
 
   return (
     <div className="feature">

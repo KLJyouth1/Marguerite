@@ -2,9 +2,9 @@ import type { ExpertAnalysis } from '../types/contract';
 import { Icon } from './ui/icons';
 
 const VERDICT_LABEL: Record<ExpertAnalysis['verdict'], string> = {
-  pass: 'Pass',
-  conditional: 'Conditional',
-  fail: 'Fail',
+  pass: '通过',
+  conditional: '有条件通过',
+  fail: '不通过',
 };
 
 const INTENSITY_LABEL: Record<string, string> = {
@@ -36,7 +36,7 @@ export function ExpertAnalysisView({ analysis }: { analysis: ExpertAnalysis }): 
           </span>
         ) : null}
         <div className="expert-analysis__confidence" aria-label={`Confidence ${pct}%`}>
-          <span className="expert-analysis__conf-label">Confidence</span>
+          <span className="expert-analysis__conf-label">置信度</span>
           <span className="expert-analysis__conf-bar">
             <span className="expert-analysis__conf-fill" style={{ width: `${pct}%` }} />
           </span>
@@ -54,9 +54,9 @@ export function ExpertAnalysisView({ analysis }: { analysis: ExpertAnalysis }): 
 
       <div className="expert-analysis__cols">
         <section className="expert-analysis__col">
-          <h4 className="expert-analysis__col-title">Findings</h4>
+          <h4 className="expert-analysis__col-title">关键发现</h4>
           {analysis.findings.length === 0 ? (
-            <p className="filecard__muted">No findings.</p>
+            <p className="filecard__muted">暂无发现。</p>
           ) : (
             <ul className="expert-list">
               {analysis.findings.map((f, i) => (
@@ -66,9 +66,9 @@ export function ExpertAnalysisView({ analysis }: { analysis: ExpertAnalysis }): 
           )}
         </section>
         <section className="expert-analysis__col">
-          <h4 className="expert-analysis__col-title">Recommendations</h4>
+          <h4 className="expert-analysis__col-title">建议</h4>
           {analysis.recommendations.length === 0 ? (
-            <p className="filecard__muted">No recommendations.</p>
+            <p className="filecard__muted">暂无建议。</p>
           ) : (
             <ul className="expert-list">
               {analysis.recommendations.map((r, i) => (

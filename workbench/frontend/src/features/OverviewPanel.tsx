@@ -9,10 +9,10 @@ import type { ExpertRole } from '../types/contract';
 import { api } from '../api/client';
 import { useAsync } from '../hooks/useAsync';
 import { useWorkbenchStore } from '../store/workbenchStore';
-import { Icon, type IconName } from '../components/ui/icons';
+import { Icon } from '../components/ui/icons';
 import { Button } from '../components/ui/Button';
 import { ErrorState, LoadingState } from '../components/ui/States';
-import { PANELS, type PanelId } from '../registry';
+import { PANELS } from '../registry';
 
 interface OverviewSnapshot {
   health: HealthStatus;
@@ -22,10 +22,7 @@ interface OverviewSnapshot {
   adapters: HarnessAdapter[];
 }
 
-/** Ordered quick-nav entries — derived from the registry, no hardcoded ids. */
-const QUICK_LINKS: ReadonlyArray<{ id: PanelId; icon: IconName }> = PANELS
-  .filter((p) => p.id !== 'overview')
-  .map((p) => ({ id: p.id, icon: p.icon }));
+/** Ordered quick-nav entries are derived at render time from the registry. */
 
 function formatCount(n: number): string {
   return n.toLocaleString();
@@ -34,6 +31,7 @@ function formatCount(n: number): string {
 export function OverviewPanel(): JSX.Element {
   const snapshot = useAsync<OverviewSnapshot>();
   const setActivePanel = useWorkbenchStore((s) => s.setActivePanel);
+  const quickLinks = PANELS.filter((p) => p.id !== 'overview').map((p) => ({ id: p.id, icon: p.icon }));
   const pushToast = useWorkbenchStore((s) => s.pushToast);
 
   const load = useCallback(async () => {
@@ -47,7 +45,7 @@ export function OverviewPanel(): JSX.Element {
       ]);
       return { health, capabilities, layers, experts, adapters };
     });
-  }, [snapshot]);
+  }, [snapshot.run]);
 
   useEffect(() => {
     load().catch(() => {
@@ -195,7 +193,7 @@ export function OverviewPanel(): JSX.Element {
             </div>
           </header>
           <div className="panel__body ov-links">
-            {QUICK_LINKS.map((link) => (
+            {quickLinks.map((link) => (
               <Button key={link.id} variant="secondary" size="sm" icon={link.icon} onClick={() => setActivePanel(link.id)}>
                 {PANELS.find((p) => p.id === link.id)?.label ?? link.id}
               </Button>

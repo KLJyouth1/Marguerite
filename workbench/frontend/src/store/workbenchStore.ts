@@ -19,6 +19,19 @@ interface WorkbenchState {
 
   theme: 'light' | 'dark';
   toggleTheme: () => void;
+
+  /** Cross-panel handoff: a panel (e.g. 资产库) asks the Director to open one
+   *  project. It is consumed once — the Director clears it on mount so a later
+   *  visit does not silently re-select an old project. */
+  studioFocus: string | null;
+  focusStudioProject: (projectId: string) => void;
+  consumeStudioFocus: () => string | null;
+
+  /** 反向跳转：导演台的某一镜 → 资产库，并只显示该工程/该镜的资产。 */
+  assetFocus: { projectId: string; shotId?: string | null } | null;
+  focusAssets: (projectId: string, shotId?: string | null) => void;
+  consumeAssetFocus: () => { projectId: string; shotId?: string | null } | null;
+  clearAssetFocus: () => void;
 }
 
 function makeId(): string {
@@ -55,4 +68,19 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     applyTheme(next);
     set({ theme: next });
   },
+
+  studioFocus: null,
+  focusStudioProject: (projectId) =>
+    set({ studioFocus: projectId, activePanel: 'director' }),
+  consumeStudioFocus: () => {
+    const pending = get().studioFocus;
+    if (pending !== null) set({ studioFocus: null });
+    return pending;
+  },
+
+  assetFocus: null,
+  focusAssets: (projectId, shotId) =>
+    set({ assetFocus: { projectId, shotId: shotId ?? null }, activePanel: 'assets' }),
+  consumeAssetFocus: () => get().assetFocus,
+  clearAssetFocus: () => set({ assetFocus: null }),
 }));

@@ -22,11 +22,11 @@ export function HarnessPanel(): JSX.Element {
 
   useEffect(() => {
     void adaptersState.run(() => api.getHarnessAdapters());
-  }, [adaptersState]);
+  }, [adaptersState.run]);
 
   useEffect(() => {
     void expertsState.run(() => api.getExperts());
-  }, [expertsState]);
+  }, [expertsState.run]);
 
   const handleDispatch = async () => {
     if (!task.trim()) return;

@@ -306,3 +306,178 @@ export interface ForwardResultDTO {
   logits_head: number[];
   attention: number[][][][]; // [layer][head][query][key]
 }
+
+/* ---------- Studio (制片台) read-only index ---------- */
+export interface StudioShotSummary {
+  id: string;
+  index: number | null;
+  title: string;
+  status: string;
+  durationSec: number | null;
+  assetCount: number;
+  /** 唯一的镜头-资产持久指针（studio schema v1）；UI 里那个 selectedAssetId 只是临时 ref。 */
+  firstFrameAssetId: string | null;
+  /** 导演为本镜选定的成片（studio 新增字段）；未选为 null，不补默认值。 */
+  selectedClipAssetId: string | null;
+}
+
+export interface StudioProjectSummary {
+  id: string;
+  file: string;
+  title: string;
+  schemaVersion: number | null;
+  revision: number | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  sceneCount: number;
+  shotCount: number;
+  assetCount: number;
+  jobCounts: Record<string, number>;
+  lastJob: { id: string; status: string; progress: number | null; errorCode: string | null } | null;
+  shots: StudioShotSummary[];
+}
+
+export interface StudioAssetRef {
+  id: string;
+  kind: string;
+  shotId: string | null;
+  relPath: string;
+  createdAt: string | null;
+}
+
+export interface StudioProjectsResponse {
+  root: string;
+  projects: StudioProjectSummary[];
+  errors: Array<{ file: string; message: string }>;
+}
+
+/** One row of the cross-project asset library. `exists`/`sizeBytes` are measured
+ *  by the backend against the real file — a row with `exists:false` means the
+ *  project references something that is no longer on disk. */
+export interface StudioAssetRow {
+  id: string;
+  kind: string;
+  projectId: string;
+  projectTitle: string;
+  shotId: string | null;
+  shotTitle: string;
+  relPath: string;
+  createdAt: string | null;
+  sizeBytes: number;
+  exists: boolean;
+}
+
+export interface StudioAssetsResponse {
+  root: string;
+  assets: StudioAssetRow[];
+  errors: Array<{ file: string; message: string }>;
+}
+
+export type AuditSeverity = 'error' | 'warn' | 'info';
+
+/** 一条巡检结论。每条都对应一个可核对的事实（文件不在、指针悬空、任务失败…）。 */
+export interface AuditFinding {
+  code: string;
+  severity: AuditSeverity;
+  message: string;
+  projectId: string;
+  projectTitle: string;
+  shotId?: string | null;
+  shotTitle?: string | null;
+  assetId?: string;
+  relPath?: string;
+  jobId?: string;
+  firstFrameAssetId?: string;
+  selectedClipAssetId?: string;
+  declaredBytes?: number;
+  actualBytes?: number;
+  file?: string;
+}
+
+export interface StudioAuditResponse {
+  root: string;
+  projects: number;
+  findings: AuditFinding[];
+  bySeverity: Record<AuditSeverity, number>;
+}
+
+export interface StudioProjectDetail extends StudioProjectSummary {
+  assets: StudioAssetRef[];
+}
+
+/* ---------- 智能体协作看板（agent-board）---------- */
+
+/** 看板任务状态：提交 → 领取 → 交付 → 验收（退回后可再领；取消为终态）。 */
+export type BoardTaskStatus =
+  | 'submitted'
+  | 'claimed'
+  | 'delivered'
+  | 'accepted'
+  | 'rejected'
+  | 'cancelled';
+
+/** 验收四态，与 harness.ledger.verdict 同口径。 */
+export type BoardVerdict = 'passed' | 'failed' | 'unverified' | 'unknown';
+
+export interface BoardAcceptance {
+  verdict: BoardVerdict;
+  note: string;
+  reviewedBy: string;
+  reviewedAt: number;
+}
+
+export interface BoardDeliverable {
+  answer?: string;
+  artifact?: string | null;
+  deliveredAt?: number;
+  deliveredBy?: string;
+  persisted?: boolean | null;
+  lastRun?: {
+    status: string;
+    answer: string;
+    sessionId: string;
+  } | null;
+}
+
+export interface BoardExpertRun {
+  role: string;
+  mode: string;
+  verdict: BoardVerdict | string;
+  confidence: number;
+  findings: string[];
+  recommendations: string[];
+  ranAt: number;
+}
+
+export interface BoardAgentRun {
+  sessionId: string;
+  status: string;
+  steps: number;
+  roundsUsed: number;
+  eventsFile: string;
+  ranAt: number;
+}
+
+export interface BoardTask {
+  id: string;
+  title: string;
+  description: string;
+  status: BoardTaskStatus;
+  priority: number;
+  submittedBy: string;
+  claimedBy: string | null;
+  deliverable: BoardDeliverable | null;
+  acceptance: BoardAcceptance | null;
+  reviews: BoardAcceptance[];
+  expertRuns: BoardExpertRun[];
+  agentRuns: BoardAgentRun[];
+  revision: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface BoardTasksResponse {
+  tasks: BoardTask[];
+  errors: Array<{ file: string; message: string }>;
+  counts: Record<string, number>;
+}

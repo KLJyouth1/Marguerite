@@ -31,6 +31,11 @@ export type IconName =
   | 'spark'
   | 'sun'
   | 'moon'
+  | 'command'
+  | 'arrowUp'
+  | 'stop'
+  | 'users'
+  | 'at'
   | 'logo';
 
 const PATHS: Record<IconName, JSX.Element> = {
@@ -151,6 +156,27 @@ const PATHS: Record<IconName, JSX.Element> = {
     </>
   ),
   moon: <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />,
+  command: (
+    <>
+      <path d="M9 9V6a3 3 0 1 1 3 3H9zM15 9h3a3 3 0 1 0-3-3v3zM9 15H6a3 3 0 1 0 3 3v-3zM15 15v3a3 3 0 1 0 3-3h-3z" />
+      <rect x="9" y="9" width="6" height="6" />
+    </>
+  ),
+  arrowUp: <path d="M12 19V5M5 12l7-7 7 7" />,
+  stop: <rect x="7" y="7" width="10" height="10" rx="2" />,
+  users: (
+    <>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3 20a6 6 0 0 1 12 0" />
+      <path d="M16 5.5a3 3 0 0 1 0 5.8M18 14a5 5 0 0 1 3 4.6" opacity="0.7" />
+    </>
+  ),
+  at: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
+    </>
+  ),
   logo: (
     <>
       <path d="M12 2v20M2 12h20" opacity="0.35" />

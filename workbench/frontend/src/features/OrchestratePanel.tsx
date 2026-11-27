@@ -23,7 +23,7 @@ export function OrchestratePanel(): JSX.Element {
       .run(async () => (await api.getAgentTools()).tools)
       .catch(() => undefined);
     // Mount-only manifest fetch.
-  }, [toolsState]);
+  }, [toolsState.run]);
 
   const runTask = async () => {
     if (!task.trim()) return;

@@ -577,6 +577,173 @@ if __name__ == "__main__":
 
 
 # ---------------------------------------------------------------------------
+# Studio（制片台）— 只读视图
+# 数据源是磁盘上的 `~/.marguerite/studio/projects/*.json`（可用 MARGUERITE_HOME 覆盖）。
+# 工作台只读不写：工程 schema 与原子保存归 studio 网关所有。
+# ---------------------------------------------------------------------------
+@app.get("/api/studio/projects")
+def studio_projects():
+    from marguerite_workbench import studio_index
+
+    return studio_index.list_projects()
+
+
+@app.get("/api/studio/audit")
+def studio_audit():
+    from marguerite_workbench import studio_index
+
+    return studio_index.audit_projects()
+
+
+@app.get("/api/studio/assets")
+def studio_assets():
+    from marguerite_workbench import studio_index
+
+    return studio_index.list_assets()
+
+
+@app.get("/api/studio/projects/{project_id}")
+def studio_project_detail(project_id: str):
+    from marguerite_workbench import studio_index
+
+    project = studio_index.get_project(project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="studio project not found")
+    return project
+
+
+# ---------------------------------------------------------------------------
+# 智能体协作看板（agent-board）— 提交 → 领取 → 交付 → 验收。
+# 数据源是 <data_dir>/board/tb_*.json（MARGERITE_DATA_DIR 覆盖），schema 与
+# studio 工程同款（schemaVersion + revision + 原子保存）。业务拒绝走 422 +
+# 结构化 code（对齐 commerce store 的 ApiError 语义），任务不存在走 404。
+# ---------------------------------------------------------------------------
+def _board():
+    from marguerite_workbench.task_board import board_from_env
+
+    return board_from_env()
+
+
+def _board_http_error(exc: Exception) -> HTTPException:
+    from marguerite_workbench.task_board import BoardError
+
+    assert isinstance(exc, BoardError)
+    status = 404 if exc.code == "NOT_FOUND" else 422
+    return HTTPException(status_code=status, detail={"code": exc.code, "message": str(exc)})
+
+
+@app.get("/api/board/tasks")
+def board_tasks():
+    return _board().list_tasks()
+
+
+@app.get("/api/board/tasks/{task_id}")
+def board_task_detail(task_id: str):
+    from marguerite_workbench.task_board import BoardError
+
+    try:
+        task = _board().get_task(task_id)
+    except BoardError as exc:
+        raise _board_http_error(exc) from exc
+    if task is None:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "任务不存在"})
+    return task
+
+
+@app.post("/api/board/tasks")
+def board_submit(body: dict):
+    from marguerite_workbench.task_board import BoardError
+
+    try:
+        return _board().submit(
+            body.get("title"),
+            body.get("description") or "",
+            body.get("submitted_by") or body.get("submittedBy") or "",
+            int(body.get("priority", 5)),
+        )
+    except BoardError as exc:
+        raise _board_http_error(exc) from exc
+
+
+@app.post("/api/board/tasks/{task_id}/claim")
+def board_claim(task_id: str, body: dict):
+    from marguerite_workbench.task_board import BoardError
+
+    try:
+        return _board().claim(task_id, body.get("claimed_by") or body.get("claimedBy") or "")
+    except BoardError as exc:
+        raise _board_http_error(exc) from exc
+
+
+@app.post("/api/board/tasks/{task_id}/deliver")
+def board_deliver(task_id: str, body: dict):
+    from marguerite_workbench.task_board import BoardError
+
+    try:
+        return _board().deliver(
+            task_id,
+            body.get("delivered_by") or body.get("deliveredBy") or "",
+            body.get("answer") or "",
+            body.get("artifact"),
+        )
+    except BoardError as exc:
+        raise _board_http_error(exc) from exc
+
+
+@app.post("/api/board/tasks/{task_id}/accept")
+def board_accept(task_id: str, body: dict):
+    from marguerite_workbench.task_board import BoardError
+
+    try:
+        return _board().accept(
+            task_id,
+            body.get("reviewed_by") or body.get("reviewedBy") or "",
+            body.get("verdict") or "",
+            body.get("note") or "",
+        )
+    except BoardError as exc:
+        raise _board_http_error(exc) from exc
+
+
+@app.post("/api/board/tasks/{task_id}/cancel")
+def board_cancel(task_id: str, body: dict):
+    from marguerite_workbench.task_board import BoardError
+
+    try:
+        return _board().cancel(task_id, body.get("by") or "", body.get("reason") or "")
+    except BoardError as exc:
+        raise _board_http_error(exc) from exc
+
+
+@app.post("/api/board/tasks/{task_id}/expert")
+def board_expert(task_id: str, body: dict):
+    from marguerite_workbench.task_board import BoardError
+
+    try:
+        return _board().run_expert(task_id, body.get("role") or "", body.get("mode") or "standard_ask")
+    except BoardError as exc:
+        raise _board_http_error(exc) from exc
+    except ValueError as exc:  # experts.analyze_with_mode 的未知角色/模式
+        raise HTTPException(status_code=422, detail={"code": "INVALID_REQUEST", "message": str(exc)}) from exc
+
+
+@app.post("/api/board/tasks/{task_id}/run")
+def board_run(task_id: str, body: dict, workbench: Workbench = Depends(wb)):
+    from marguerite_workbench.task_board import BoardError
+
+    try:
+        return _board().run_agent(
+            task_id,
+            workbench,
+            bus=getattr(app.state, "bus", None),
+            max_rounds=int(body.get("max_rounds", 8)),
+            max_repairs=int(body.get("max_repairs", 3)),
+        )
+    except BoardError as exc:
+        raise _board_http_error(exc) from exc
+
+
+# ---------------------------------------------------------------------------
 # Single-port SPA hosting (packaged deployments).
 # When a built webapp directory is present (env ``MARGERITE_WEBAPP_DIR`` or
 # the conventional ``webapp/`` sibling of the package root) it is mounted as

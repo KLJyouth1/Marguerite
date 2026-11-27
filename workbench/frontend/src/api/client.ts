@@ -23,6 +23,10 @@ import type {
   MemoryLayerInfo,
   ModifyResult,
   ResearchResult,
+  StudioAssetsResponse,
+  StudioAuditResponse,
+  StudioProjectDetail,
+  StudioProjectsResponse,
   TokenizeResult,
   TtcResult,
 } from '../types/contract';
@@ -206,6 +210,17 @@ export const api = {
   research: (query: string): Promise<ResearchResult> =>
     http<ResearchResult>('/research', { method: 'POST', body: JSON.stringify({ query }) }),
 
+  /* ---------- Studio（制片台）只读索引 ---------- */
+  getStudioProjects: (): Promise<StudioProjectsResponse> =>
+    http<StudioProjectsResponse>('/studio/projects'),
+
+  getStudioProject: (projectId: string): Promise<StudioProjectDetail> =>
+    http<StudioProjectDetail>(`/studio/projects/${enc(projectId)}`),
+
+  getStudioAssets: (): Promise<StudioAssetsResponse> => http<StudioAssetsResponse>('/studio/assets'),
+
+  getStudioAudit: (): Promise<StudioAuditResponse> => http<StudioAuditResponse>('/studio/audit'),
+
   /* ---------- Service introspection (overview dashboard) ----------
      /api/health lives under the API prefix; /harness/capabilities does not. */
   getHealth: (): Promise<HealthStatus> => http<HealthStatus>('/health'),
@@ -240,5 +255,52 @@ export const api = {
     http<ForwardResultDTO>('/llmlab/forward', {
       method: 'POST',
       body: JSON.stringify({ text, dim: opts?.dim ?? 32, n_heads: opts?.heads ?? 4, n_layers: opts?.layers ?? 2 }),
+    }),
+
+  /* ---------- 智能体协作看板（agent-board）---------- */
+  listBoardTasks: (): Promise<BoardTasksResponse> => http<BoardTasksResponse>('/board/tasks'),
+
+  getBoardTask: (id: string): Promise<BoardTask> => http<BoardTask>(`/board/tasks/${enc(id)}`),
+
+  submitBoardTask: (title: string, description: string, submittedBy: string, priority = 5): Promise<BoardTask> =>
+    http<BoardTask>('/board/tasks', {
+      method: 'POST',
+      body: JSON.stringify({ title, description, submitted_by: submittedBy, priority }),
+    }),
+
+  claimBoardTask: (id: string, claimedBy: string): Promise<BoardTask> =>
+    http<BoardTask>(`/board/tasks/${enc(id)}/claim`, {
+      method: 'POST',
+      body: JSON.stringify({ claimed_by: claimedBy }),
+    }),
+
+  deliverBoardTask: (id: string, deliveredBy: string, answer: string, artifact?: string | null): Promise<BoardTask> =>
+    http<BoardTask>(`/board/tasks/${enc(id)}/deliver`, {
+      method: 'POST',
+      body: JSON.stringify({ delivered_by: deliveredBy, answer, artifact: artifact ?? null }),
+    }),
+
+  acceptBoardTask: (id: string, reviewedBy: string, verdict: string, note: string): Promise<BoardTask> =>
+    http<BoardTask>(`/board/tasks/${enc(id)}/accept`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewed_by: reviewedBy, verdict, note }),
+    }),
+
+  cancelBoardTask: (id: string, by: string, reason: string): Promise<BoardTask> =>
+    http<BoardTask>(`/board/tasks/${enc(id)}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ by, reason }),
+    }),
+
+  runBoardExpert: (id: string, role: string, mode = 'standard_ask'): Promise<{ task: BoardTask; analysis: ExpertAnalysis }> =>
+    http<{ task: BoardTask; analysis: ExpertAnalysis }>(`/board/tasks/${enc(id)}/expert`, {
+      method: 'POST',
+      body: JSON.stringify({ role, mode }),
+    }),
+
+  runBoardAgent: (id: string, maxRounds = 8, maxRepairs = 3): Promise<{ task: BoardTask; run: BoardAgentRun; answer: string }> =>
+    http<{ task: BoardTask; run: BoardAgentRun; answer: string }>(`/board/tasks/${enc(id)}/run`, {
+      method: 'POST',
+      body: JSON.stringify({ max_rounds: maxRounds, max_repairs: maxRepairs }),
     }),
 };
