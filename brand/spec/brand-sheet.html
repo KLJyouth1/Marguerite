@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Marguerite — Brand / Icon System</title>
+<style>
+@font-face { font-family:"SG"; src:url("fonts/space-grotesk-500.woff2") format("woff2"); font-weight:500; font-display:block; }
+@font-face { font-family:"SG"; src:url("fonts/space-grotesk-700.woff2") format("woff2"); font-weight:700; font-display:block; }
+@font-face { font-family:"Plex"; src:url("fonts/ibm-plex-sans-400.woff2") format("woff2"); font-weight:400; font-display:block; }
+@font-face { font-family:"Plex"; src:url("fonts/ibm-plex-sans-500.woff2") format("woff2"); font-weight:500; font-display:block; }
+@font-face { font-family:"PlexMono"; src:url("fonts/ibm-plex-mono-400.woff2") format("woff2"); font-weight:400; font-display:block; }
+@font-face { font-family:"PlexMono"; src:url("fonts/ibm-plex-mono-500.woff2") format("woff2"); font-weight:500; font-display:block; }
+
+:root{
+  --ink:#0B0E14; --paper:#F7F7F8; --petal:#E9F0FF;
+  --blue:#1A56DB; --bright:#60A5FA; --strike:#F56600;
+  --line:rgba(233,240,255,.14); --dim:rgba(233,240,255,.56);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--ink)}
+body{font-family:"Plex","Microsoft YaHei",sans-serif;color:var(--petal);-webkit-font-smoothing:antialiased}
+.sheet{position:relative;width:1600px;height:1200px;overflow:hidden;padding:56px 64px;
+  display:grid;grid-template-rows:48px 280px 300px 300px 32px;row-gap:20px;
+  background:
+    radial-gradient(720px 420px at 8% -6%, rgba(26,86,219,.18), transparent 70%),
+    radial-gradient(520px 320px at 96% 2%, rgba(245,102,0,.08), transparent 70%),
+    linear-gradient(rgba(233,240,255,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(233,240,255,.035) 1px, transparent 1px),
+    var(--ink);
+  background-size:auto,auto,40px 40px,40px 40px,auto;
+}
+.sheet::before{content:"";position:absolute;left:64px;top:0;width:2px;height:1200px;background:linear-gradient(var(--strike),rgba(245,102,0,0));opacity:.7}
+
+header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid var(--line);padding-bottom:14px}
+.brandline{display:flex;align-items:center;gap:12px;font-family:"SG";font-weight:700;font-size:17px;letter-spacing:.18em}
+.brandline .tick{display:block;width:9px;height:9px;background:var(--strike)}
+.brandline .slash{color:var(--strike);font-weight:500}
+.mono{font-family:"PlexMono";font-size:11px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+
+.hero{display:grid;grid-template-columns:1fr 420px;gap:44px;align-items:center;position:relative}
+.eyebrow{font-family:"PlexMono";font-size:10px;letter-spacing:.22em;color:var(--dim);margin-bottom:18px}
+.hero-logo{width:100%;max-width:980px}
+.caption{margin-top:18px;color:var(--dim)}
+.hero-right{position:relative;z-index:2}
+.hero-right h1{font-family:"SG";font-weight:500;font-size:47px;line-height:1.1;letter-spacing:-.01em;margin-bottom:18px}
+.hero-right h1 em{font-style:normal;color:var(--strike)}
+.hero-right p{font-size:14px;line-height:1.85;color:rgba(233,240,255,.72);margin-bottom:20px}
+.hero-right ul{list-style:none;display:flex;flex-direction:column;gap:9px}
+.hero-right li{display:flex;align-items:center;gap:10px;font-size:12.5px;color:rgba(233,240,255,.82)}
+.hero-right li i{display:block;width:5px;height:5px;background:var(--strike);flex:0 0 auto}
+
+.mid{display:grid;grid-template-columns:420px 1fr 420px;gap:36px;border-top:1px solid var(--line);padding-top:20px}
+.section-head{display:flex;align-items:baseline;gap:10px;font-family:"SG";font-weight:500;font-size:15px;letter-spacing:.14em;margin-bottom:16px}
+.section-head span{font-family:"PlexMono";font-size:10px;color:var(--strike);letter-spacing:.1em}
+.mark-row{display:flex;gap:10px}
+.tile{width:126px;height:126px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line)}
+.tile img{width:92px}
+.tile.paper{background:var(--paper);border-color:transparent}
+.tile.ink{background:#12161f}
+.tile.labels{width:auto;border:0;background:transparent;display:block;font-family:"PlexMono";font-size:9px;color:var(--dim);letter-spacing:.08em}
+.labels span{display:block;margin-top:6px;width:126px}
+.mark-note{margin-top:18px;font-size:11.5px;line-height:1.7;color:var(--dim);max-width:400px}
+
+.wordmark-wrap{display:flex;flex-direction:column;justify-content:flex-start}
+.wordmark-plate{background:var(--paper);padding:26px 30px;display:flex;align-items:center}
+.wordmark-img{width:100%;max-width:590px}
+.specs{display:flex;gap:28px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.specs div{display:flex;flex-direction:column;gap:4px}
+.specs b{font-family:"SG";font-weight:500;font-size:13px}
+.specs span{font-family:"PlexMono";font-size:9px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
+
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip{height:74px;border:1px solid var(--line);padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between}
+.chip b{font-family:"PlexMono";font-size:10px;letter-spacing:.06em}
+.chip span{font-family:"PlexMono";font-size:8px;letter-spacing:.10em;color:rgba(233,240,255,.62)}
+.chip.on-light span{color:rgba(11,14,20,.55)}
+.chip.ink{background:var(--ink)}
+.chip.blue{background:var(--blue);border-color:transparent}
+.chip.bright{background:var(--bright);border-color:transparent;color:var(--ink)}
+.chip.bright span{color:rgba(11,14,20,.55)}
+.chip.strike{background:var(--strike);border-color:transparent;color:var(--ink)}
+.chip.strike span{color:rgba(11,14,20,.55)}
+.chip.petal{background:var(--petal);border-color:transparent;color:var(--ink)}
+.chip.petal span{color:rgba(11,14,20,.55)}
+.chip.paper{background:var(--paper);border-color:transparent;color:var(--ink)}
+.chip.paper span{color:rgba(11,14,20,.55)}
+.budget{margin-top:18px}
+.bar{display:flex;height:8px;margin-bottom:8px}
+.bar i{display:block;height:100%}
+.bar .b1{width:70%;background:var(--ink);outline:1px solid var(--line)}
+.bar .b2{width:16%;background:var(--petal)}
+.bar .b3{width:10%;background:var(--blue)}
+.bar .b4{width:4%;background:var(--strike)}
+.budget .mono{font-size:8.5px;letter-spacing:.08em}
+
+.bottom{display:grid;grid-template-columns:1fr 450px;gap:40px;border-top:1px solid var(--line);padding-top:20px}
+.ladder{background:var(--paper);height:196px;display:flex;align-items:flex-end;gap:30px;padding:22px 26px 20px}
+.ladder figure{display:flex;flex-direction:column;align-items:center;gap:12px}
+.ladder img{display:block}
+.ladder figcaption{font-family:"PlexMono";font-size:8px;color:rgba(11,14,20,.55);letter-spacing:.06em}
+.ladder .px{display:block;font-family:"PlexMono";font-size:9px;color:#0B0E14;letter-spacing:.04em}
+.note{margin-top:14px;font-size:11.5px;line-height:1.6;color:var(--dim);max-width:820px}
+
+.platforms{display:flex;flex-direction:column;gap:14px}
+.plat{display:grid;grid-template-columns:86px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.plat b{font-family:"SG";font-weight:500;font-size:11px;letter-spacing:.14em}
+.plat span{font-family:"PlexMono";font-size:9px;line-height:1.65;color:var(--dim)}
+
+footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);font-family:"PlexMono";font-size:8.5px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
+footer .warn{color:rgba(233,240,255,.78)}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <header>
+    <div class="brandline"><span class="tick"></span>MARGUERITE<span class="slash">/</span>BRAND SYSTEM</div>
+    <div class="mono">V1.0 · 2026-11 · LOGO + ICON KIT</div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-left">
+      <div class="eyebrow">PRIMARY LOCKUP / REVERSE ON INK</div>
+      <img class="hero-logo" src="../logo/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite horizontal logo">
+      <div class="caption mono">SPACE GROTESK 500 · TRACKING +0.04EM · OUTLINED</div>
+    </div>
+    <div class="hero-right">
+      <h1>一朵花，<br>六个智能体<em>。</em></h1>
+      <p>Marguerite 是雏菊。六片花瓣对应六通道状态语言，也对应被网关调度的智能体；六边形核是双引擎；橙色 strike 只留给动作、焦点与运行脉冲。</p>
+      <ul>
+        <li><i></i>六瓣 = six agents / six status channels</li>
+        <li><i></i>六边形核 = engine + gateway</li>
+        <li><i></i>#F56600 = the strike，永远小面积</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="mid">
+    <div>
+      <div class="section-head"><span>01</span>MARK</div>
+      <div class="mark-row">
+        <div class="tile paper"><img src="../logo/svg/marguerite-mark.svg" alt=""></div>
+        <div class="tile ink"><img src="../logo/svg/marguerite-mark-reverse.svg" alt=""></div>
+        <div class="tile paper"><img src="../logo/svg/marguerite-mark-mono.svg" alt=""></div>
+      </div>
+      <div class="mark-row labels">
+        <span style="width:126px">BRAND / LIGHT</span><span style="width:126px">REVERSE / DARK</span><span style="width:126px">MONO</span>
+      </div>
+      <div class="mark-note">Mark construction: six identical rays, one hex core. Rays never touch; the ring gap is part of the silhouette, not a stroke.</div>
+    </div>
+
+    <div>
+      <div class="section-head"><span>02</span>WORDMARK</div>
+      <div class="wordmark-wrap">
+        <div class="wordmark-plate"><img class="wordmark-img" src="../logo/svg/marguerite-wordmark-light.svg" alt="Marguerite wordmark"></div>
+        <div class="specs">
+          <div><b>Space Grotesk</b><span>500 / outlined</span></div>
+          <div><b>+0.04 em</b><span>tracking</span></div>
+          <div><b>#F56600</b><span>i-dot / strike</span></div>
+        </div>
+        <div class="mark-note">The only chromatic detail in the wordmark is the tittle of the “i” — the strike, carried at text scale.</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-head"><span>03</span>COLOR</div>
+      <div class="chips">
+        <div class="chip ink"><b>#0B0E14</b><span>INK</span></div>
+        <div class="chip blue"><b>#1A56DB</b><span>BRAND BLUE</span></div>
+        <div class="chip bright"><b>#60A5FA</b><span>BLUE / DARK UI</span></div>
+        <div class="chip strike"><b>#F56600</b><span>THE STRIKE</span></div>
+        <div class="chip petal"><b>#E9F0FF</b><span>PETAL / REVERSE</span></div>
+        <div class="chip paper"><b>#F7F7F8</b><span>PAPER</span></div>
+      </div>
+      <div class="budget">
+        <div class="bar"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i></div>
+        <div class="mono">AREA BUDGET · INK 70 · PETAL 16 · BLUE 10 · STRIKE ≤4</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bottom">
+    <div>
+      <div class="section-head"><span>04</span>ICON LADDER</div>
+      <div class="ladder">
+        <figure><img src="../app/app-icon-128.png" width="128" height="128" alt=""><figcaption><span class="px">128</span>DESKTOP</figcaption></figure>
+        <figure><img src="../app/app-icon-64.png" width="64" height="64" alt=""><figcaption><span class="px">64</span>TASKBAR</figcaption></figure>
+        <figure><img src="../app/app-icon-48.png" width="48" height="48" alt=""><figcaption><span class="px">48</span>WIN</figcaption></figure>
+        <figure><img src="../app/app-icon-32.png" width="32" height="32" alt=""><figcaption><span class="px">32</span>FAVICON</figcaption></figure>
+        <figure><img src="../app/app-icon-24.png" width="24" height="24" alt=""><figcaption><span class="px">24</span>UI</figcaption></figure>
+        <figure><img src="../app/app-icon-16.png" width="16" height="16" alt=""><figcaption><span class="px">16</span>MIN</figcaption></figure>
+      </div>
+      <div class="note">16 px uses the solid-petal optical cut; 24–32 px use thickened rays and a larger core; 48 px and above use the standard mark. Actual pixel sizes shown.</div>
+    </div>
+
+    <div>
+      <div class="section-head"><span>05</span>PLATFORM SETS</div>
+      <div class="platforms">
+        <div class="plat"><b>WEB</b><span>favicon.svg / favicon.ico 16–64<br>apple-touch 180 · PWA 192 / 512 + maskable 512</span></div>
+        <div class="plat"><b>DESKTOP</b><span>icon.ico 16–256 · icon.icns 16–1024<br>icon.png 1024 · Tauri 32 / 128 / 128@2x · Square logos</span></div>
+        <div class="plat"><b>MOBILE</b><span>Android adaptive fg / bg / mono 48–432<br>iOS AppIcon 18 sizes · Play Store 512</span></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>CLEAR SPACE = 1/4 MARK · MIN MARK 16 PX · MIN LOCKUP 240 PX</span>
+    <span class="warn">DO NOT RECOLOR / ROTATE / OUTLINE / ADD EFFECTS</span>
+    <span>BRAND-KIT / 2026-11</span>
+  </footer>
+</div>
+</body>
+</html>

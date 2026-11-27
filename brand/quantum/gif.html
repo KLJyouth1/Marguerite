@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Marguerite quantum mark — gif frames</title>
+<style>html, body { margin: 0; background: #0B0E14; overflow: hidden; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="mark"></canvas>
+<script src="./quantum-mark.js"></script>
+<script>
+  (function () {
+    const size = Number(new URLSearchParams(location.search).get('size')) || 360;
+    const c = document.getElementById('mark');
+    const inst = window.QuantumMarguerite.createQuantumMark(c, {
+      preset: 'large',
+      theme: 'dark',
+      paused: true,
+      size: size,
+      staticTime: 0
+    });
+    window.__frame = function (t) {
+      inst.renderStatic(t);
+      return c.toDataURL('image/png');
+    };
+    window.__ready = true;
+  }());
+</script>
+</body>
+</html>

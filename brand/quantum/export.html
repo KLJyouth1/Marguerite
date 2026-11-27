@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Marguerite quantum mark — export</title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="mark"></canvas>
+<script src="./quantum-mark.js"></script>
+<script>
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const preset = q.get('preset') || 'large';
+    const theme = q.get('theme') || 'dark';
+    const size = Number(q.get('size')) || 512;
+    const t = q.get('t') != null ? Number(q.get('t')) : window.QuantumMarguerite.COLLAPSE_T;
+    const c = document.getElementById('mark');
+    window.__mark = window.QuantumMarguerite.createQuantumMark(c, {
+      preset: preset,
+      theme: theme,
+      paused: true,
+      size: size,
+      staticTime: t
+    });
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { window.__ready = true; });
+    });
+  }());
+</script>
+</body>
+</html>

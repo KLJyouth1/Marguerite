@@ -1,0 +1,32 @@
+{
+  "brand": "Marguerite",
+  "version": "1.0",
+  "updated": "2026-11",
+  "concept": "One daisy, six delegated agents. Six rays = six status channels; hex core = dual engine + gateway; strike = action.",
+  "colors": [
+    { "name": "Ink", "hex": "#0B0E14", "role": "ground / dark wordmark", "area": "70%" },
+    { "name": "Paper", "hex": "#F7F7F8", "role": "light ground", "area": "16%" },
+    { "name": "Petal", "hex": "#E9F0FF", "role": "reverse petals / dark-ground text", "area": "16%" },
+    { "name": "Brand Blue", "hex": "#1A56DB", "role": "petals on light", "area": "10%" },
+    { "name": "Blue / Dark UI", "hex": "#60A5FA", "role": "dark-UI accent", "area": "10%" },
+    { "name": "The Strike", "hex": "#F56600", "role": "core / i-dot / action / focus", "area": "<=4%" }
+  ],
+  "type": {
+    "wordmark": "Space Grotesk 500",
+    "tracking": "+0.04em",
+    "iDot": "#F56600",
+    "outlined": true
+  },
+  "geometry": {
+    "rays": 6,
+    "core": "rounded hexagon",
+    "ringGap": "transparent, part of the silhouette"
+  },
+  "clearSpace": "1/4 mark height",
+  "minSize": { "mark": "16px", "lockup": "240px" },
+  "opticalCuts": {
+    "16": "solid-petal silhouette",
+    "24-32": "thickened rays + larger core",
+    "48+": "standard mark"
+  }
+}

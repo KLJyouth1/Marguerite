@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marguerite — Gaussian Quantum Mark</title>
+<style>
+  @font-face {
+    font-family: 'Space Grotesk';
+    src: url('../spec/fonts/space-grotesk-500.woff2') format('woff2');
+    font-weight: 500;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'IBM Plex Mono';
+    src: url('../spec/fonts/ibm-plex-mono-400.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'IBM Plex Sans';
+    src: url('../spec/fonts/ibm-plex-sans-400.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+  }
+
+  :root {
+    --ink: #0B0E14;
+    --paper: #F7F7F8;
+    --petal: #E9F0FF;
+    --blue: #1A56DB;
+    --blue-bright: #60A5FA;
+    --strike: #F56600;
+    --line: rgba(233, 240, 255, .14);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background:
+      radial-gradient(900px 600px at 18% 0%, rgba(26, 86, 219, .10), transparent 60%),
+      radial-gradient(700px 500px at 90% 100%, rgba(245, 102, 0, .06), transparent 60%),
+      var(--ink);
+    color: var(--petal);
+    font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 48px 48px;
+    opacity: .35;
+    mask-image: radial-gradient(ellipse at 50% 45%, #000 25%, transparent 78%);
+  }
+
+  .wrap { width: min(1440px, 92vw); margin: 0 auto; padding: 46px 0 56px; position: relative; }
+  header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 22px;
+    margin-bottom: 34px;
+  }
+  .kicker {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: .16em;
+    color: var(--blue-bright);
+    text-transform: uppercase;
+  }
+  h1 {
+    margin: 10px 0 0;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 500;
+    font-size: clamp(34px, 4vw, 58px);
+    line-height: .95;
+    letter-spacing: -0.02em;
+  }
+  h1 em { color: var(--strike); font-style: normal; }
+  .lede { max-width: 390px; color: rgba(233, 240, 255, .62); font-size: 13px; line-height: 1.7; }
+  .lede strong { color: var(--petal); font-weight: 500; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1.35fr .9fr .72fr;
+    gap: 18px;
+    align-items: stretch;
+  }
+
+  .card {
+    position: relative;
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(233, 240, 255, .035), rgba(233, 240, 255, .008));
+    overflow: hidden;
+  }
+  .card::after {
+    content: '';
+    position: absolute;
+    width: 9px; height: 9px;
+    right: -1px; top: -1px;
+    border-left: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: var(--ink);
+  }
+  .card .inner { padding: 24px; height: 100%; display: flex; flex-direction: column; }
+  .tag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: .14em;
+    color: rgba(233, 240, 255, .46);
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .tag b { color: var(--strike); font-weight: 400; }
+  .center { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .caption { margin-top: 14px; display: flex; justify-content: space-between; gap: 10px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: rgba(233, 240, 255, .46); }
+  .caption span:last-child { color: rgba(233, 240, 255, .72); }
+
+  .hero { grid-row: span 2; }
+  .hero .center { padding: 20px 0 8px; }
+  .hero quantum-marguerite { filter: drop-shadow(0 18px 50px rgba(26, 86, 219, .18)); }
+
+  .side { display: flex; flex-direction: column; gap: 18px; }
+  .side .card { flex: 1; }
+
+  .sizes {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1.35fr .9fr .72fr;
+    gap: 18px;
+  }
+
+  .micro-card .center { flex-direction: column; gap: 16px; }
+  .micro-actual {
+    width: 18px; height: 18px;
+    outline: 1px dashed rgba(233, 240, 255, .22);
+    outline-offset: 5px;
+  }
+  .thinking {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px 8px 9px;
+    border: 1px solid rgba(233, 240, 255, .13);
+    background: rgba(233, 240, 255, .045);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: .04em;
+    color: rgba(233, 240, 255, .72);
+  }
+  .thinking .dots { display: inline-flex; gap: 3px; margin-left: 2px; }
+  .thinking i { width: 3px; height: 3px; background: var(--strike); opacity: .4; animation: blink 1.2s infinite; }
+  .thinking i:nth-child(2) { animation-delay: .2s; }
+  .thinking i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-1px); } }
+
+  .light-card { background: var(--paper); border-color: rgba(11, 14, 20, .12); }
+  .light-card::after { background: var(--paper); border-color: rgba(11, 14, 20, .12); }
+  .light-card .tag, .light-card .caption { color: rgba(11, 14, 20, .45); }
+  .light-card .tag b { color: var(--strike); }
+  .light-card .caption span:last-child { color: rgba(11, 14, 20, .75); }
+
+  footer {
+    margin-top: 30px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: .1em;
+    color: rgba(233, 240, 255, .38);
+    text-transform: uppercase;
+  }
+  footer b { color: rgba(233, 240, 255, .7); font-weight: 400; }
+
+  @media (max-width: 980px) {
+    .grid, .sizes { grid-template-columns: 1fr; }
+    .hero { grid-row: auto; }
+    header { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="kicker">Marguerite / Quantum Mark</div>
+      <h1>概率云里，<br>还是那朵花<em>。</em></h1>
+    </div>
+    <div class="lede">
+      <strong>Gaussian particle field.</strong> 2,600 个粒子沿六条花瓣轴高斯分布，6 秒一次“云 → 坍缩 → 云”。
+      大尺寸读六瓣与六边形核；<strong>micro</strong> 退化为六点呼吸 + 橙色脉冲，用于桌面端对话页思考态。
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="card hero">
+      <div class="inner">
+        <div class="tag"><span>01 / LARGE</span><b>480 px</b></div>
+        <div class="center">
+          <quantum-marguerite preset="large" theme="dark" label="Marguerite — quantum mark, large"></quantum-marguerite>
+        </div>
+        <div class="caption"><span>启动页 · 官网英雄区 · 空状态</span><span>2,600 particles</span></div>
+      </div>
+    </section>
+
+    <div class="side">
+      <section class="card">
+        <div class="inner">
+          <div class="tag"><span>02 / MEDIUM</span><b>160 px</b></div>
+          <div class="center">
+            <quantum-marguerite preset="medium" theme="dark" label="Marguerite — quantum mark, medium"></quantum-marguerite>
+          </div>
+          <div class="caption"><span>面板头图 · Onboarding</span><span>820 particles</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="inner">
+          <div class="tag"><span>03 / SMALL</span><b>48 px</b></div>
+          <div class="center">
+            <quantum-marguerite preset="small" theme="dark" label="Marguerite — quantum mark, small"></quantum-marguerite>
+          </div>
+          <div class="caption"><span>侧栏 · 头像 · 卡片角标</span><span>230 particles</span></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card micro-card">
+      <div class="inner">
+        <div class="tag"><span>04 / MICRO</span><b>18 px</b></div>
+        <div class="center">
+          <quantum-marguerite class="micro-actual" preset="micro" theme="dark" label="Marguerite 正在思考"></quantum-marguerite>
+          <div class="thinking">
+            <quantum-marguerite preset="micro" theme="dark" label="" aria-hidden="true"></quantum-marguerite>
+            <span>思考中</span>
+            <span class="dots"><i></i><i></i><i></i></span>
+          </div>
+        </div>
+        <div class="caption"><span>对话页思考态 · 16–18 px</span><span>70 particles</span></div>
+      </div>
+    </section>
+
+    <section class="sizes">
+      <section class="card light-card">
+        <div class="inner">
+          <div class="tag"><span>05 / LARGE · LIGHT</span><b>240 px</b></div>
+          <div class="center">
+            <quantum-marguerite preset="large" theme="light" style="--qm-size:240px" label="Marguerite — quantum mark, light"></quantum-marguerite>
+          </div>
+          <div class="caption"><span>浅底版 · Paper #F7F7F8</span><span>theme=light</span></div>
+        </div>
+      </section>
+
+      <section class="card light-card">
+        <div class="inner">
+          <div class="tag"><span>06 / MEDIUM · LIGHT</span><b>160 px</b></div>
+          <div class="center">
+            <quantum-marguerite preset="medium" theme="light" label="Marguerite — quantum mark, medium light"></quantum-marguerite>
+          </div>
+          <div class="caption"><span>浅底面板 · 文档封面</span><span>theme=light</span></div>
+        </div>
+      </section>
+
+      <section class="card light-card micro-card">
+        <div class="inner">
+          <div class="tag"><span>07 / MICRO · LIGHT</span><b>18 px</b></div>
+          <div class="center">
+            <quantum-marguerite preset="micro" theme="light" label="Marguerite 正在思考"></quantum-marguerite>
+            <div class="thinking" style="border-color:rgba(11,14,20,.14);background:rgba(11,14,20,.04);color:rgba(11,14,20,.7)">
+              <quantum-marguerite preset="micro" theme="light" label="" aria-hidden="true"></quantum-marguerite>
+              <span>thinking</span>
+              <span class="dots"><i></i><i></i><i></i></span>
+            </div>
+          </div>
+          <div class="caption"><span>浅色对话页 · 18 px</span><span>theme=light</span></div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer>
+    <span><b>6 rays</b> · 6 agents · one hex core</span>
+    <span>strike #F56600 ≤ 4% · 6 s cycle</span>
+    <span>brand/quantum · 2026-11</span>
+  </footer>
+</div>
+
+<script src="./quantum-mark.js"></script>
+<script>
+  // Keep the demo deterministic when a renderer asks for a still frame.
+  const freeze = new URLSearchParams(location.search).get('freeze');
+  if (freeze != null) {
+    window.addEventListener('load', () => {
+      document.querySelectorAll('quantum-marguerite').forEach((el) => {
+        const inst = el._inst;
+        if (inst) { inst.setPaused(true); inst.renderStatic(Number(freeze)); }
+      });
+    });
+  }
+</script>
+</body>
+</html>
