@@ -14,10 +14,12 @@ use anyhow::{anyhow, bail, Result};
 use tracing::info;
 
 use super::argv::{parse_args, Args, CliMode, SUBCOMMANDS};
-use super::output::{print_json_err, print_json_ok, ExitCode};
+use super::output::{print_json_err, print_json_ok, print_json_ok_with_meta, CliExit, ExitCode};
 use super::route::RouteTable;
 use crate::agent::runtime::AgentRuntime;
-use crate::cli::repl::{run_repl, stream_assistant, ReplOptions, ReplStore};
+use crate::cli::repl::{
+    print_tool_activity, run_repl, run_single_shot, ReplOptions, ReplStore, ResumeError,
+};
 use crate::deploy::baota::{
     add_panel, resolve_panel, BaotaDeployOptions, RecordingBaotaTransport, ReqwestBaotaTransport,
 };
@@ -30,7 +32,6 @@ use crate::domain::capabilities::{
 use crate::gateway::{GatewayState, DEFAULT_PORT};
 use crate::mcp::registry::ToolRegistry;
 use crate::memory::recall::KbBackedMemory;
-use crate::model::llm::ToolDef;
 use crate::model::selector::{models_path, profile_from_flags, ModelSelector};
 use crate::orchestration::{EngineInvoker, Orchestrator, TaskAnalysis};
 use crate::persistence::config::Config;
@@ -40,12 +41,13 @@ use crate::serve::acp::session::{AcpSession, AgentInvoker};
 use crate::skills::loader::SkillLoader;
 use crate::tools::builtin::register_builtin_tools;
 use crate::types::Message;
-use chrono::Utc;
 use serde_json::Value;
 use std::sync::Arc;
 
 const DOCTOR_TCP_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 const DOCTOR_AUTH_PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(8);
+/// 鼠标移动到位后、点击前的稳定等待（毫秒），确保光标已落在目标坐标。
+const MOUSE_MOVE_SETTLE_MS: u64 = 60;
 
 /// 主程序
 pub struct Program {
@@ -71,6 +73,7 @@ impl Program {
         route_table.register("sandbox", sandbox_handler, "沙箱执行与状态");
         route_table.register("subagent", subagent_handler, "子代理团队 DAG 编排");
         route_table.register("team", team_handler, "专家团队并行 spawn（Team::run）");
+        route_table.register("mouse", mouse_handler, "鼠标集群（多指针编排与可视化）");
         route_table.register("browser", browser_handler, "真实浏览器 CDP 操控");
         route_table.register("deploy", deploy_handler, "一键部署（SSH）");
         route_table.register("serve", serve_handler, "ACP 服务（回环）");
@@ -113,6 +116,13 @@ impl Program {
     /// 3. 初始化日志系统
     /// 4. 根据模式路由分发
     /// 5. 执行对应处理函数
+    ///
+    /// ⚠️ **进程终止边界**：本函数内部仍有 7 处 `std::process::exit`
+    /// （`--version` / `--help` / usage 错误 / 未知参数 / 未知子命令 / 子命令帮助 /
+    /// 路由为空），它们只在**二进制入口**语义下成立。
+    /// **仅供 `core/src/main.rs`（bin）调用**：库内（TUI / GUI / RPC / 测试）
+    /// 一律不得复用本函数；需要 CLI 行为时改走返回 `Result<_, CliExit>` 的
+    /// handler，让调用方自己决定退出码，绝不在库层杀进程。
     pub fn run(&mut self) -> Result<()> {
         // 1. 解析参数
         let args = parse_args();
@@ -223,20 +233,28 @@ impl Program {
             // 绝不无界阻塞在 stdin（详见 crate::cli::pipe_input 的根因说明）。
             let got = crate::cli::pipe_input::read_stdin_pipe()?;
             if got.is_empty_timeout() {
-                bail!(
-                    "读取标准输入超时（{} 秒内未收到任何数据，也未读到 EOF）：--pipe 需要管道输入，\
-                     例如 `echo \"指令\" | marguerite --pipe`；亦可直接用 -p \"指令\"",
-                    crate::cli::pipe_input::idle_timeout().as_secs()
-                );
+                return Err(exit_usage(
+                    args,
+                    &format!(
+                        "读取标准输入超时（{} 秒内未收到任何数据，也未读到 EOF）：--pipe 需要管道输入，\
+                         例如 `echo \"指令\" | marguerite --pipe`；亦可直接用 -p \"指令\"",
+                        crate::cli::pipe_input::idle_timeout().as_secs()
+                    ),
+                    "确认管道是否真的写了数据，或改用 -p \"指令\"",
+                )
+                .into());
             }
             if got.text.trim().is_empty() {
                 // 空输入（`--pipe < NUL` / `echo -n "" | marguerite --pipe`）：
                 // 无论 EOF 是否到达，都必须是**明确错误 + 非零退出**，绝不静默成功。
                 // EOF 路径此前会落到下面那句「未提供指令」——语义含糊；这里给出可操作的提示。
-                bail!(
+                return Err(exit_usage(
+                    args,
                     "--pipe 未从标准输入读到任何内容：请通过管道传入指令，\
-                     例如 `echo \"指令\" | marguerite --pipe`；亦可直接用 -p \"指令\""
-                );
+                     例如 `echo \"指令\" | marguerite --pipe`；亦可直接用 -p \"指令\"",
+                    "管道为空即用法错误（退出码 2），不是成功",
+                )
+                .into());
             }
             if got.timed_out {
                 eprintln!(
@@ -251,7 +269,12 @@ impl Program {
         };
 
         if raw_prompt.is_empty() {
-            bail!("未提供指令，使用 -p \"指令\" 或 --pipe 从标准输入读取");
+            return Err(exit_usage(
+                args,
+                "未提供指令，使用 -p \"指令\" 或 --pipe 从标准输入读取",
+                "运行 'marguerite --help' 查看用法",
+            )
+            .into());
         }
 
         // 附加文件内容（-f）
@@ -273,11 +296,22 @@ impl Program {
                     } else {
                         eprintln!("错误: {message}");
                     }
-                    std::process::exit(ExitCode::NotFound.code());
+                    return Err(CliExit::new(ExitCode::NotFound).into());
                 }
                 Err(e) => return Err(e.into()),
             }
         }
+
+        // 会话旗标在**所有降级路径之前**校验：没有可续会话时必须报 NotFound(4)，
+        // 而不是先离线回显再让用户以为任务被接续了。
+        let mut session_slot = if args.resume.is_some() || args.continue_last {
+            match crate::cli::repl::open_session(args.resume.as_deref(), args.continue_last) {
+                Ok(slot) => slot,
+                Err(e) => return Err(exit_resume_error(args, &e).into()),
+            }
+        } else {
+            None
+        };
 
         // 配置优先复用 `run()` 已加载的实例（已叠加 env / .env 覆盖，避免二次读盘），
         // 未注入时（单测直接调用 handle_direct）回退到 Config::load()。
@@ -294,7 +328,7 @@ impl Program {
             args.file.as_deref(),
             args.agent.as_deref(),
         )) {
-            print_direct_response(args, &chain_output);
+            print_direct_response(args, &chain_output, None);
             return Ok(());
         }
 
@@ -304,6 +338,20 @@ impl Program {
         }
 
         // 3) 配置了密钥 → 真实模型执行
+        //
+        // `--resume` / `--continue` 与 `--tools` 三个旗标此前只有 `chat` 消费，`-p` 一律
+        // 忽略：`marguerite -p "接着上次继续" --continue` 会从零开始、且不落盘。现在
+        // 单发与 `chat "<问题>"` 共用 `run_single_shot`，两条入口不再各写一份。
+        let wants_session = args.resume.is_some() || args.continue_last;
+        // 审批宿主必须比工具回路活得久（它在后台线程里等裁决）：绑到本函数作用域。
+        let _approval = if args.tools {
+            Some(crate::cli::approval_host::ApprovalHost::start(
+                approval_mode(args),
+                std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
+            ))
+        } else {
+            None
+        };
         let result = rt.block_on(async {
             // 生效模型档案需要单独叠加；原始 config 仍用于错误与输出分支。
             // 生效模型以 `models.json` 的 active 档案为准（`model use` 写的就是它）：
@@ -311,12 +359,32 @@ impl Program {
             let effective = crate::model::selector::apply_effective_model(&config);
             let mut runtime = AgentRuntime::new(effective);
             runtime.init()?;
-            let resp = runtime.process_input(&prompt).await?;
-            Ok::<String, anyhow::Error>(resp.to_string())
+            if wants_session || args.tools {
+                let shot = run_single_shot(
+                    &mut runtime,
+                    &prompt,
+                    session_slot.take(),
+                    &config,
+                    args.tools,
+                    !args.json,
+                )
+                .await?;
+                print_tool_activity(&shot.new_messages, args.json);
+                Ok::<DirectRun, anyhow::Error>(DirectRun {
+                    reply: shot.reply,
+                    session: shot.session_id.map(|id| (id, shot.resumed)),
+                })
+            } else {
+                let resp = runtime.process_input(&prompt).await?;
+                Ok(DirectRun {
+                    reply: resp.to_string(),
+                    session: None,
+                })
+            }
         });
 
         match result {
-            Ok(resp) => print_direct_response(args, &resp),
+            Ok(run) => print_direct_response(args, &run.reply, run.session.as_ref()),
             Err(e) => {
                 // 密钥存在但被上游拒绝不是一次成功命令：保留无密钥时的离线回显，
                 // 但 AUTH_FAILED 必须输出结构化 Auth 错误并以退出码 3 结束。
@@ -332,7 +400,12 @@ impl Program {
                     } else {
                         eprintln!("{AUTH_FAILURE_MESSAGE}\n{AUTH_FAILURE_HINT}");
                     }
-                    std::process::exit(ExitCode::Auth.code());
+                    return Err(CliExit::new(ExitCode::Auth).into());
+                }
+                // 会话恢复失败是「找不到资源」，与「模型暂时失败」是两种退出码：
+                // 脚本 `|| retry` 不该在 id 打错时无限重试。
+                if e.downcast_ref::<ResumeError>().is_some() {
+                    return Err(exit_resume_error(args, &e).into());
                 }
                 if args.json {
                     print_json_err(
@@ -344,7 +417,8 @@ impl Program {
                 } else {
                     eprintln!("执行失败: {e}");
                 }
-                std::process::exit(1);
+                // 与输出的 JSON 错误码保持一致：此前打印 code=5，却 exit(1)。
+                return Err(CliExit::new(ExitCode::Temporary).into());
             }
         }
         Ok(())
@@ -356,13 +430,16 @@ impl Program {
     /// 默认级别 warn，可通过 RUST_LOG 环境变量覆盖。
     fn init_logging(&self) {
         // 使用 tracing-subscriber 初始化日志
-        let _ = tracing_subscriber::fmt()
+        if let Err(err) = tracing_subscriber::fmt()
             .with_writer(std::io::stderr)
             .with_env_filter(
                 tracing_subscriber::EnvFilter::try_from_default_env()
                     .unwrap_or_else(|_| "warn".into()),
             )
-            .try_init();
+            .try_init()
+        {
+            eprintln!("日志初始化跳过（全局 subscriber 已存在）: {err}");
+        }
     }
 
     /// 获取路由表引用
@@ -417,12 +494,73 @@ fn is_auth_failure(e: &anyhow::Error) -> bool {
 }
 
 /// 单指令模式的统一成功输出（文本 / `--json` 契约共用）。
-fn print_direct_response(args: &Args, resp: &str) {
+///
+/// `session` 为 `Some((id, resumed))` 时把会话信息放进 `meta`：脚本续跑要能拿到 id，
+/// 而不是再去 `session list` 里猜哪条是刚才那次。
+fn print_direct_response(args: &Args, resp: &str, session: Option<&(String, bool)>) {
     if args.json {
-        print_json_ok(serde_json::json!({ "response": resp }));
+        let mut meta = serde_json::Map::new();
+        if let Some((id, resumed)) = session {
+            meta.insert("session_id".into(), serde_json::json!(id));
+            meta.insert("resumed".into(), serde_json::json!(resumed));
+        }
+        print_json_ok_with_meta(serde_json::json!({ "response": resp }), serde_json::Value::Object(meta));
     } else {
         println!("{resp}");
     }
+}
+
+/// `-p` 一次执行的产物：回复正文 + 可选的会话信息。
+struct DirectRun {
+    reply: String,
+    /// `(session_id, resumed)`；未启用会话时为 None（单发默认不产生会话记录）
+    session: Option<(String, bool)>,
+}
+
+/// 用法错误的统一出口：文本模式打 stderr、`--json` 打结构化信封，退出码固定 2。
+///
+/// 此前这些分支走 `bail!`，最终由 `main` 打印并 exit(1)，与 `--json` 报文里的
+/// `usage` 码不一致 —— 同一个错误两种读数，脚本无法可靠分流。
+///
+/// 现在返回**退出意图**而不是在库层 `process::exit`：单测 / RPC / GUI 复用路径
+/// 需要接得住错误，真正的退出码由 `main` 落实。
+fn exit_usage(args: &Args, message: &str, hint: &str) -> CliExit {
+    if args.json {
+        print_json_err(ExitCode::Usage, message, Some(hint), false);
+    } else {
+        eprintln!("错误: {message}");
+    }
+    CliExit::new(ExitCode::Usage)
+}
+
+/// 会话恢复失败的统一出口：`--json` 给结构化 NotFound 信封，退出码固定 4。
+///
+/// 「id 打错」与「模型临时失败」必须是两种退出码：脚本里 `|| retry` 不该对一个
+/// 拼错的会话 id 无限重试。返回退出意图而非杀进程（同 `exit_usage`）。
+fn exit_resume_error(args: &Args, e: &anyhow::Error) -> CliExit {
+    let message = e
+        .downcast_ref::<ResumeError>()
+        .map(|r| r.0.clone())
+        .unwrap_or_else(|| e.to_string());
+    if args.json {
+        print_json_err(
+            ExitCode::NotFound,
+            &message,
+            Some("用 `marguerite session list` 查看可用会话"),
+            false,
+        );
+    } else {
+        eprintln!("会话恢复失败: {message}");
+    }
+    CliExit::new(ExitCode::NotFound)
+}
+
+/// 把 `--approve` 的原始值解析为审批模式；未指定时用 `ask`（非 TTY 会自动降级为拒绝）。
+fn approval_mode(args: &Args) -> crate::cli::approval_host::ApproveMode {
+    args.approve
+        .as_deref()
+        .and_then(crate::cli::approval_host::ApproveMode::parse)
+        .unwrap_or(crate::cli::approval_host::ApproveMode::Ask)
 }
 
 /// 离线回显的固定提示行（文本与 JSON 共用同一常量，避免两处文案漂移）。
@@ -585,111 +723,61 @@ pub fn print_top_help() {
 /// 逐项、按序一致；由 `test_top_help_lists_every_subcommand` 机械守卫，
 /// 防止帮助清单再次漂移（曾漏列 sandbox / subagent / team / browser / capabilities）。
 fn render_top_help() -> String {
-    use std::fmt::Write as _;
     let mut out = String::new();
-    let _ = writeln!(out, "Marguerite — 终端智能体工作台 (v{CLI_VERSION})");
-    let _ = writeln!(out);
-    let _ = writeln!(out, "用法:");
-    let _ = writeln!(
-        out,
-        "  marguerite                        启动交互式工作台（默认）"
-    );
-    let _ = writeln!(
-        out,
-        "  marguerite -p \"<指令>\"           单指令模式，执行后退出"
-    );
-    let _ = writeln!(
-        out,
-        "  marguerite --pipe                从标准输入读取指令并执行后退出"
-    );
-    let _ = writeln!(out, "  marguerite <资源> <动作>          运行子命令");
-    let _ = writeln!(out, "  marguerite --help | -h           显示本帮助");
-    let _ = writeln!(out, "  marguerite --version | -V        显示版本");
-    let _ = writeln!(out);
-    let _ = writeln!(out, "资源（子命令）:");
-    let _ = writeln!(out, "  doctor    系统诊断与环境自检");
-    let _ = writeln!(
-        out,
-        "  model     模型档案管理（list/current/use/copilot/add/remove/path/tier/budget/ledger）"
-    );
-    let _ = writeln!(
-        out,
-        "  ledger    工具副作用账本（ledger list / ledger resolve <key> --as … --reason …）"
-    );
-    let _ = writeln!(out, "  mcp       MCP 服务器管理（list）");
-    let _ = writeln!(out, "  skills    技能管理（list/install）");
-    let _ = writeln!(out, "  session   会话管理（list/delete）");
-    let _ = writeln!(out, "  exec      沙箱命令执行（exec -- <命令>）");
-    let _ = writeln!(out, "  deploy    一键部署（SSH / 宝塔，--target ...）");
-    let _ = writeln!(
-        out,
-        "  serve     ACP 回环服务（serve --health | serve [--port N]）"
-    );
-    let _ = writeln!(
-        out,
-        "  sandbox   沙箱执行与终端诊断（sandbox exec -- <命令> / workspace / shells / terminal）"
-    );
-    let _ = writeln!(
-        out,
-        "  subagent  子代理团队 DAG 编排（subagent team \"<目标>\" [--reflect] [--trellis]）"
-    );
-    let _ = writeln!(out, "  team      专家团队并行 spawn（team <目标描述>）");
-    let _ = writeln!(
-        out,
-        "  browser   真实浏览器 CDP 操控（browser open <url> [--out <file.png>]）"
-    );
-    let _ = writeln!(
-        out,
-        "  chat      对话（chat 进流式 REPL；chat \"问题\" 单发流式）"
-    );
-    let _ = writeln!(
-        out,
-        "  gateway   统一网关（gateway --health | gateway [--port N]，回环 Web 控制台）"
-    );
-    let _ = writeln!(
-        out,
-        "  goal      目标循环（goal create/get/update：自治续轮与 blocked 门控）"
-    );
-    let _ = writeln!(
-        out,
-        "  capabilities 能力自检（真实落地状态；capabilities [组名] [--json]）"
-    );
-    let _ = writeln!(
-        out,
-        "  cache     KV 缓存命中率与可缓存比（cache stats / cache ratio）"
-    );
-    let _ = writeln!(
-        out,
-        "  dispatch  无头分发任务到 11 个外部 agent CLI（meta-agent 一体内置，list / run / many）"
-    );
-    let _ = writeln!(
-        out,
-        "  games     内置小游戏（games list / games play <id> <动作...>）"
-    );
-    let _ = writeln!(
-        out,
-        "  export-diagnostics  导出脱敏诊断包（tar；export-diagnostics [--output <路径>] [--json]）"
-    );
-    let _ = writeln!(out);
-    let _ = writeln!(out, "示例:");
-    let _ = writeln!(out, "  marguerite -p \"解释当前目录的 main.rs\"");
-    let _ = writeln!(out, "  marguerite model list");
-    let _ = writeln!(out, "  marguerite session list");
-    let _ = writeln!(
-        out,
-        "  marguerite deploy --target ssh://user@host --dry-run"
-    );
-    let _ = writeln!(out);
-    let _ = writeln!(out, "说明:");
-    let _ = writeln!(
-        out,
-        "  - 工作台由编排内核自动决定 Solo / MAX / 团队 / 集群 形态，无需手动选择。"
-    );
-    let _ = writeln!(out, "  - 未配置模型密钥时不再报错：自动降级为离线回显（本地规则编排判定 + 输入回显，不调用模型，退出码 0）。");
-    let _ = writeln!(
-        out,
-        "  - 设置 MARGUERITE_LEGACY_UI=1 可回退到旧版单栏界面（仅排障）。"
-    );
+    out.push_str("Marguerite — 终端智能体工作台 (v{CLI_VERSION})\n");
+    out.push('\n');
+    out.push_str("用法:\n");
+    out.push_str("  marguerite                        启动交互式工作台（默认）\n");
+    out.push_str("  marguerite -p \"<指令>\"           单指令模式，执行后退出\n");
+    out.push_str("  marguerite --pipe                从标准输入读取指令并执行后退出\n");
+    out.push_str("  marguerite <资源> <动作>          运行子命令\n");
+    out.push_str("  marguerite --help | -h           显示本帮助\n");
+    out.push_str("  marguerite --version | -V        显示版本\n");
+    out.push('\n');
+    out.push_str("资源（子命令）:\n");
+    out.push_str("  doctor    系统诊断与环境自检\n");
+    out.push_str("  model     模型档案管理（list/current/use/copilot/add/remove/path/tier/budget/ledger）\n");
+    out.push_str("  ledger    工具副作用账本（ledger list / ledger resolve <key> --as … --reason …）\n");
+    out.push_str("  mcp       MCP 服务器管理（list）\n");
+    out.push_str("  skills    技能管理（list/install）\n");
+    out.push_str("  session   会话管理（list/show/delete，支持 --json）\n");
+    out.push_str("  exec      沙箱命令执行（exec -- <命令>）\n");
+    out.push_str("  deploy    一键部署（SSH / 宝塔，--target ...）\n");
+    out.push_str("  serve     ACP 回环服务（serve --health | serve [--port N]）\n");
+    out.push_str("  sandbox   沙箱执行与终端诊断（sandbox exec -- <命令> / workspace / shells / terminal）\n");
+    out.push_str("  subagent  子代理团队 DAG 编排（subagent team \"<目标>\" [--reflect] [--trellis]）\n");
+    out.push_str("  team      专家团队并行 spawn（team <目标描述>）\n");
+    out.push_str("  browser   真实浏览器 CDP 操控（browser open <url> [--out <file.png>]）\n");
+    out.push_str("  mouse     鼠标集群（多指针编排与可视化：mouse cluster --owners main,expert:design,swarm:3）\n");
+    out.push_str("  chat      对话（chat 进流式 REPL；chat \"问题\" 单发流式）\n");
+    out.push_str("  gateway   统一网关（gateway --health | gateway [--port N]，回环 Web 控制台）\n");
+    out.push_str("  goal      目标循环（goal create/get/update：自治续轮与 blocked 门控）\n");
+    out.push_str("  capabilities 能力自检（真实落地状态；capabilities [组名] [--json]）\n");
+    out.push_str("  cache     KV 缓存命中率与可缓存比（cache stats / cache ratio）\n");
+    out.push_str("  dispatch  无头分发任务到 11 个外部 agent CLI（meta-agent 一体内置，list / run / many）\n");
+    out.push_str("  games     内置小游戏（games list / games play <id> <动作...>）\n");
+    out.push_str("  export-diagnostics  导出脱敏诊断包（tar；export-diagnostics [--output <路径>] [--json]）\n");
+    out.push('\n');
+    out.push_str("通用选项（-p 与 chat 共用）:\n");
+    out.push_str("  --json | --output-format json    机器可读输出（stdout 只放 JSON 信封）\n");
+    out.push_str("  -c, --continue                   接续最近一次会话（不存在则退出码 4，不静默新建）\n");
+    out.push_str("      --resume <session-id>        接续指定会话（支持 8 位短 id）\n");
+    out.push_str("  -t, --tools                      启用工具回路（读写文件 / 跑命令 / 检索）\n");
+    out.push_str("      --approve ask|auto|never     工具审批策略（TTY 默认 ask，非 TTY 默认 never）\n");
+    out.push('\n');
+    out.push_str("退出码: 0 成功 | 2 用法错误 | 3 认证失败 | 4 未找到 | 5 临时失败 | 9 冲突\n");
+    out.push('\n');
+    out.push_str("示例:\n");
+    out.push_str("  marguerite -p \"解释当前目录的 main.rs\"\n");
+    out.push_str("  marguerite -p \"继续补测试\" --continue --json\n");
+    out.push_str("  marguerite model list\n");
+    out.push_str("  marguerite session list --json\n");
+    out.push_str("  marguerite deploy --target ssh://user@host --dry-run\n");
+    out.push('\n');
+    out.push_str("说明:\n");
+    out.push_str("  - 工作台由编排内核自动决定 Solo / MAX / 团队 / 集群 形态，无需手动选择。\n");
+    out.push_str("  - 未配置模型密钥时不再报错：自动降级为离线回显（本地规则编排判定 + 输入回显，不调用模型，退出码 0）。\n");
+    out.push_str("  - 设置 MARGUERITE_LEGACY_UI=1 可回退到旧版单栏界面（仅排障）。\n");
     out
 }
 
@@ -770,8 +858,18 @@ Marguerite model — 模型档案管理（Phase H2）
   marguerite model activate <profile_id>                  按档案 id 激活（镜像 config + 发布）
   marguerite model routing [get|set <mode>]               查看 / 设置路由模式
   marguerite model system                                 查看宿主真实系统规格（RAM/核心/GPU）
+  marguerite model check [--offline] [--json]              配置体检：逐项判定能否真的发出请求
+
+说明:
+  check 是「发第一条消息之前」就该跑的一条命令。它验证 provider 是否在注册表、
+  模型名是否在上游清单、密钥是否有效（含 402）、上下文窗口是否够、以及真实发一次
+  max_tokens=1 的请求；每项都打印证据（HTTP 状态码 / 清单样本 / 窗口来源）。
+  任一阻断项不合格时退出码为 1。--offline 只做静态判定，不联网、不耗 token。
 
 示例:
+  marguerite model check
+  marguerite model check --json | jq '.usable, .blockers'
+  marguerite model check --offline
   marguerite model list
   marguerite model use deepseek-v4-pro
   marguerite model deploy qwen3.8-27b --activate   # 部署并立即激活本地模型
@@ -840,6 +938,29 @@ Marguerite skills — 技能管理（支持等级 rank / 批量注册，3.8 分�
   marguerite dispatch run opencode "列出文件" . --timeout 30 --json
   marguerite dispatch many "为我的 README.md 提出三条改进" ./my-repo --parallel 6
 "#
+        }
+        "mouse" => {
+            "\
+Marguerite mouse — 鼠标集群（多指针编排与可视化）
+
+用法:
+  marguerite mouse cluster [--owners main,expert:design,swarm:3]
+                          [--seconds 3] [--fps 12] [--cols 72] [--rows 20]
+                          [--live] [--clicks] [--json]
+
+说明:
+  给每个所有着分配一个逻辑指针（id / 颜色 / 标签），按平滑轨迹移动，
+  逐帧输出 ASCII 网格 +「谁在控制哪只指针」图例；--json 输出事件流。
+  所有者语法：main / expert:<name> / team[:<name>] / sub:<id> / swarm:<n>。
+
+安全:
+  默认 dry-run（只产帧与事件，不动鼠标）；--live 才注入真实指针；
+  --clicks 必须与 --live 同时给才会真点击。
+
+示例:
+  marguerite mouse cluster --owners main,sub:7 --seconds 2
+  marguerite mouse cluster --owners main,expert:design,team,swarm:4 --live --fps 20
+"
         }
         "subagent" => {
             "\
@@ -954,12 +1075,17 @@ Marguerite export-diagnostics — 导出脱敏诊断包（可附到 bug 报告�
 Marguerite session — 会话管理
 
 用法:
-  marguerite session list           列出最近会话
-  marguerite session delete <id>    删除指定会话
+  marguerite session list [--json]            列出最近会话
+  marguerite session show <id> [--json]       查看单个会话的元信息与消息
+  marguerite session delete <id>              删除指定会话（未命中返回退出码 4）
+
+  <id> 可直接用 `session list` 展示的前 8 位短 id；前缀有歧义时报错，不猜。
 
 示例:
   marguerite session list
-  marguerite session delete <前 8 位 ID>
+  marguerite session list --json | jq '.data.sessions[0].session_id'
+  marguerite session show 3f2a1b9c
+  marguerite session delete 3f2a1b9c
 "
         }
         "exec" => {
@@ -1056,17 +1182,24 @@ Marguerite chat — 流式对话（标准 REPL 风格纯终端 REPL）
   marguerite chat --json \"<问题>\"  单发并以 JSON 返回 {ok, data:{response}, meta}
 
 会话选项:
-  -c, --continue                   恢复最近一次会话继续对话
+  -c, --continue                   恢复最近一次会话继续对话（不存在则报错退出 4）
       --resume <session-id>        恢复指定会话（支持 session list 里的短 id）
   -t, --tools                      启用 LLM function calling 工具回路（内置 20 个原生工具）
+
+审批（仅 --tools 时生效）:
+      --approve ask                写类工具执行前打印 unified diff 并询问 [y/N]（TTY 默认）
+      --approve auto               自动批准（stderr 留审计行；非 TTY 脚本慎用）
+      --approve never              一律拒绝（非 TTY 默认，fail-closed）
 
 REPL 内斜杠命令:
   /help  /history  /clear  /save  /sessions  /load <id>  /model  /exit
 
-REPL 每轮对话自动落盘，与 `marguerite session list/delete` 共用同一存储。
+REPL 每轮对话自动落盘，与 `marguerite session list/show/delete` 共用同一存储。
 裸单发不产生会话记录；带 -c/--resume 的单发会接续上下文并落盘。
 无 API Key 时离线降级。
 --tools 模式下模型可在对话中调用文件/Shell/检索等内置工具，工具调用过程会实时打印。
+
+**这些旗标对 `-p` 同样有效**：`marguerite -p \"...\" --continue` / `-p \"...\" --tools --approve ask`。
 
 示例:
   marguerite chat
@@ -1074,6 +1207,7 @@ REPL 每轮对话自动落盘，与 `marguerite session list/delete` 共用同�
   marguerite chat --resume 3f2a1b9c
   marguerite chat --tools
   marguerite chat --tools 读取 src/main.rs 并加超时
+  marguerite chat --tools --approve auto \"重命名 User 为 Account\"
   marguerite chat \"用 Rust 写一个带超时的 TCP 探测\"
   marguerite chat -c \"接着上面，补充错误处理\"
   marguerite chat --json \"一句话解释 tokio runtime\" | jq .data.response
@@ -1116,8 +1250,8 @@ Marguerite ledger — 工具副作用账本（P1）
 "
         }
         _ => {
-            eprintln!("错误: 未知子命令 '{name}'");
-            std::process::exit(2)
+            eprintln!("错误: 未知子命令 '{name}'（可用: {}）", SUBCOMMANDS.join(", "));
+            return;
         }
     };
     print!("{text}");
@@ -1589,7 +1723,7 @@ fn serve_handler(args: &Args, config: &Config) -> Result<()> {
         let session = AcpSession::new_full(
             "marguerite",
             invoker,
-            Arc::new(build_acp_tool_registry()),
+            Arc::new(build_acp_tool_registry(config)),
             Arc::new(KbBackedMemory::with_persistence(&memory_dir())),
         );
         let status = if bindable && !config.model.api_key.is_empty() {
@@ -1624,7 +1758,7 @@ fn serve_handler(args: &Args, config: &Config) -> Result<()> {
         let session = Arc::new(AcpSession::new_full(
             "marguerite",
             invoker,
-            Arc::new(build_acp_tool_registry()),
+            Arc::new(build_acp_tool_registry(config)),
             Arc::new(KbBackedMemory::with_persistence(&memory_dir())),
         ));
         let handle = start_listener(session.clone(), port).await?;
@@ -1633,7 +1767,7 @@ fn serve_handler(args: &Args, config: &Config) -> Result<()> {
         println!("  方法  : {}", session.methods().join(" / "));
         println!("  按 Ctrl+C 停止");
         // 永久阻塞于 accept 循环（listener 的 JoinHandle drop 即停）
-        let _ = handle.handle.await;
+        handle.handle.await?;
         Ok::<(), anyhow::Error>(())
     })?;
     Ok(())
@@ -1692,14 +1826,29 @@ fn detect_webui_dist() -> Option<std::path::PathBuf> {
         .find(|p| p.join("index.html").is_file())
 }
 
-/// 构建注入 ACP 会话的工具注册表（复用 `register_builtin_tools`，21 个内置原生工具）。
+/// 构建注入 ACP 会话的工具注册表（内置原生工具 + 主机执行面）。
+///
+/// `config` 必须由 `serve_handler` 传入（已叠加 env/.env 覆盖）；这里不再二次
+/// `Config::load()`，否则 ACP 与工作台会读两份不同的 `ops.hosts`。
 ///
 /// 失败（如工作区不可读）降级为空注册表，ACP 退化为纯 agent 转发，不中断服务。
-fn build_acp_tool_registry() -> ToolRegistry {
+fn build_acp_tool_registry(config: &Config) -> ToolRegistry {
     let workspace = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let mut reg = ToolRegistry::new();
     match register_builtin_tools(&mut reg, &workspace, None, None, None) {
-        Ok(()) => reg,
+        Ok(()) => {
+            // 与编排器/CLI 同源：ACP 会话也要能 `ssh_probe`、查 `ops_*`，
+            // 否则外部编辑器接进来后，同一模型的能力面比工作台少一截。
+            crate::tools::register_host_tools(&mut reg, config);
+            // 技能工具与技能索引同源登记（与编排器 orchestration:952 一致）：
+            // 目录「技能与发现」组承诺的 list_skills / use_skill 等必须真实存在，
+            // 否则 ACP 会话里模型会去调一个不存在的工具（实测已复现）。
+            let skills_dir =
+                crate::tools::skill_tools::resolve_skills_dir(&config.skills.skills_dir);
+            crate::agent::tool_catalog::register_skills_dir(skills_dir.clone());
+            crate::tools::skill_tools::register_skill_tools(&mut reg, skills_dir);
+            reg
+        }
         Err(e) => {
             eprintln!("[serve] 工具注册失败，ACP 将以纯 agent 模式运行：{e}");
             ToolRegistry::new()
@@ -1715,7 +1864,7 @@ fn ledger_handler(args: &Args, _config: &Config) -> Result<()> {
         "resolve" => ledger_resolve_cli(args),
         other => {
             eprintln!("错误: 未知 ledger 动作 '{other}'（可用 list / resolve）");
-            std::process::exit(2);
+            Err(CliExit::new(ExitCode::Usage).into())
         }
     }
 }
@@ -1828,7 +1977,7 @@ fn ledger_resolve_cli(args: &Args) -> Result<()> {
         resolution.as_str()
     );
     print!("确认执行？[y/N] ");
-    let _ = std::io::Write::flush(&mut std::io::stdout());
+    std::io::Write::flush(&mut std::io::stdout())?;
     let mut answer = String::new();
     std::io::stdin().read_line(&mut answer)?;
     if !matches!(
@@ -2296,6 +2445,26 @@ fn model_handler(args: &Args, config: &Config) -> Result<()> {
                 out.get("gpu_name").and_then(Value::as_str).unwrap_or("—")
             );
         }
+        // 配置体检：marguerite model check [--offline] [--json]
+        //
+        // 逐项验证「provider 认识吗 / 模型名存在吗 / 密钥有效吗 / 窗口够吗 / 真能发一次请求吗」，
+        // 每项带证据。这是把 402 / 400 Model Not Exist 从「回合结束后才知道」提前到
+        // 「发出第一条消息之前就知道」的入口。不可用时退出码 1，可直接进 CI / 启动自检。
+        "check" | "verify" => {
+            let offline = args.sub_args.iter().any(|a| a == "--offline");
+            let report = crate::model::preflight::run(
+                config,
+                crate::model::preflight::Options { network: !offline },
+            );
+            if args.json {
+                println!("{}", serde_json::to_string_pretty(&report.to_json())?);
+            } else {
+                print!("{}", report.render());
+            }
+            if !report.usable {
+                std::process::exit(1);
+            }
+        }
         _ => {
             print_subcommand_help("model");
         }
@@ -2367,7 +2536,7 @@ fn mcp_handler(args: &Args, config: &Config) -> Result<()> {
                 let name = server.name.clone();
                 let url_owned = url.trim().to_string();
                 let result = rt.block_on(async {
-                    let mut client = crate::mcp::client::McpClient::new(&url_owned);
+                    let client = crate::mcp::client::McpClient::new(&url_owned);
                     client.connect().await?;
                     client.list_tools().await
                 });
@@ -2475,7 +2644,7 @@ fn skills_handler(args: &Args, config: &Config) -> Result<()> {
             };
             if !target.exists() {
                 eprintln!("目录不存在: {}", target.display());
-                std::process::exit(2);
+                return Err(CliExit::new(ExitCode::Usage).into());
             }
             // 收集目录下 *.yaml
             let mut yamls: Vec<PathBuf> = Vec::new();
@@ -2718,6 +2887,11 @@ fn capabilities_handler(args: &Args, _config: &Config) -> Result<()> {
 }
 
 /// session — 会话管理
+///
+/// 三个叶子动作：
+/// - `list`   ：最近会话（`--json` 输出稳定结构，供脚本挑选要续跑的 id）
+/// - `show`   ：单会话元信息 + 消息（支持 8 位短 id，歧义前缀直接报错）
+/// - `delete` ：删除会话（未命中即非零退出，绝不打印「已删除」而后退出 0）
 fn session_handler(args: &Args, _config: &Config) -> Result<()> {
     let sub = args.sub_args.first().map(String::as_str).unwrap_or("");
     let db_path = Config::config_dir().join("sessions.db");
@@ -2725,11 +2899,31 @@ fn session_handler(args: &Args, _config: &Config) -> Result<()> {
     manager.init()?;
 
     match sub {
-        "list" => match manager.list_sessions(20)? {
-            sessions if sessions.is_empty() => {
-                println!("暂无会话记录");
+        "list" => {
+            let sessions = manager.list_sessions(20)?;
+            if args.json {
+                let items: Vec<serde_json::Value> = sessions
+                    .iter()
+                    .map(|s| {
+                        serde_json::json!({
+                            "session_id": s.session_id,
+                            "summary": s.summary,
+                            "message_count": s.message_count,
+                            "state": s.state,
+                            "created_at": s.created_at,
+                            "updated_at": s.updated_at,
+                        })
+                    })
+                    .collect();
+                print_json_ok(serde_json::json!({
+                    "sessions": items,
+                    "count": items.len(),
+                }));
+                return Ok(());
             }
-            sessions => {
+            if sessions.is_empty() {
+                println!("暂无会话记录");
+            } else {
                 println!("最近会话 ({}):", sessions.len());
                 for s in &sessions {
                     println!(
@@ -2741,16 +2935,156 @@ fn session_handler(args: &Args, _config: &Config) -> Result<()> {
                     );
                 }
             }
-        },
-        "delete" => {
-            let id = args.sub_args.get(1).map(String::as_str).unwrap_or("");
-            if id.is_empty() {
-                eprintln!("用法: marguerite session delete <session-id>");
+        }
+        "show" => {
+            let raw = args.sub_args.get(1).map(String::as_str).unwrap_or("");
+            if raw.is_empty() {
+                // 必须 `return`：`exit_usage` 只构造退出意图，不杀进程。此前漏了 return，
+                // 于是「缺必选参数」之后继续走查询 —— 打印第二行「未找到会话：」并且
+                // 退出码变成 4（NotFound），把用法错误伪装成会话不存在（实测 cli_bench）。
+                return Err(exit_usage(
+                    args,
+                    "缺必选参数：session show <session-id>",
+                    "用 `marguerite session list` 查看 id",
+                )
+                .into());
+            }
+            let id = match ReplStore::resolve_session_id(&manager, raw) {
+                Ok(id) => id,
+                Err(e) => {
+                    if args.json {
+                        print_json_err(
+                            ExitCode::NotFound,
+                            &e.to_string(),
+                            Some("用 `marguerite session list` 查看 id"),
+                            false,
+                        );
+                    } else {
+                        eprintln!("{e}");
+                    }
+                    return Err(CliExit::new(ExitCode::NotFound).into());
+                }
+            };
+            let info = manager
+                .get_session(&id)?
+                .ok_or_else(|| anyhow!("会话 {id} 在列表中缺失（数据库状态不一致）"))?;
+            let messages = manager.restore_session(&id).unwrap_or_default();
+            if args.json {
+                let rendered: Vec<serde_json::Value> = messages
+                    .iter()
+                    .map(|m| match m {
+                        Message::User { content, timestamp } => serde_json::json!({
+                            "role": "user", "content": content, "timestamp": timestamp.to_rfc3339()
+                        }),
+                        Message::Assistant {
+                            content,
+                            thinking,
+                            timestamp,
+                        } => serde_json::json!({
+                            "role": "assistant",
+                            "content": content,
+                            "thinking": thinking,
+                            "timestamp": timestamp.to_rfc3339(),
+                        }),
+                        Message::System { content, timestamp } => serde_json::json!({
+                            "role": "system", "content": content, "timestamp": timestamp.to_rfc3339()
+                        }),
+                        Message::Tool {
+                            name,
+                            input,
+                            output,
+                            timestamp,
+                            ..
+                        } => serde_json::json!({
+                            "role": "tool",
+                            "name": name,
+                            "input": input,
+                            "output": output,
+                            "timestamp": timestamp.to_rfc3339(),
+                        }),
+                    })
+                    .collect();
+                print_json_ok(serde_json::json!({
+                    "session": {
+                        "session_id": info.session_id,
+                        "summary": info.summary,
+                        "message_count": info.message_count,
+                        "state": info.state,
+                        "created_at": info.created_at,
+                        "updated_at": info.updated_at,
+                    },
+                    "messages": rendered,
+                }));
                 return Ok(());
             }
-            match manager.delete_session(id) {
-                Ok(_) => println!("会话已删除: {id}"),
-                Err(e) => eprintln!("删除失败: {e}"),
+            println!("会话 {}", info.session_id);
+            println!("摘要: {}", info.summary);
+            println!(
+                "状态: {} | {} 条消息 | 创建 {} | 更新 {}",
+                info.state, info.message_count, info.created_at, info.updated_at
+            );
+            println!("---");
+            for m in &messages {
+                match m {
+                    Message::User { content, .. } => println!("[user] {content}"),
+                    Message::Assistant { content, .. } => println!("[assistant] {content}"),
+                    Message::System { content, .. } => println!("[system] {content}"),
+                    Message::Tool { name, output, .. } => {
+                        println!("[tool:{name}] {}", output.chars().take(200).collect::<String>())
+                    }
+                }
+            }
+        }
+        "delete" => {
+            let raw = args.sub_args.get(1).map(String::as_str).unwrap_or("");
+            if raw.is_empty() {
+                // 同 `session show`：漏 return 会让用法错误继续落到查询路径（退出码 4）。
+                return Err(exit_usage(
+                    args,
+                    "缺必选参数：session delete <session-id>",
+                    "用 `marguerite session list` 查看 id",
+                )
+                .into());
+            }
+            // 短 id 必须先解析成完整 id：`delete_session` 是精确匹配，
+            // 直接传 8 位短 id 会「删 0 行且返回 Ok」—— 打印「已删除」是假成功。
+            let id = match ReplStore::resolve_session_id(&manager, raw) {
+                Ok(id) => id,
+                Err(e) => {
+                    if args.json {
+                        print_json_err(
+                            ExitCode::NotFound,
+                            &e.to_string(),
+                            Some("用 `marguerite session list` 查看 id"),
+                            false,
+                        );
+                    } else {
+                        eprintln!("{e}");
+                    }
+                    return Err(CliExit::new(ExitCode::NotFound).into());
+                }
+            };
+            match manager.delete_session(&id) {
+                Ok(()) => {
+                    if args.json {
+                        print_json_ok(serde_json::json!({ "deleted": id }));
+                    } else {
+                        println!("会话已删除: {id}");
+                    }
+                }
+                Err(e) => {
+                    if args.json {
+                        print_json_err(
+                            ExitCode::NotFound,
+                            &format!("删除失败: {e}"),
+                            Some("用 `marguerite session list` 确认 id"),
+                            false,
+                        );
+                    } else {
+                        eprintln!("删除失败: {e}");
+                    }
+                    return Err(CliExit::new(ExitCode::NotFound).into());
+                }
             }
         }
         _ => {
@@ -2927,7 +3261,7 @@ fn cache_handler(args: &Args, _config: &Config) -> Result<()> {
 /// `cache stats`：加载落盘前缀缓存并输出命中率统计。
 ///
 /// 路径必须与网关写入口一致（`gateway::chat::gateway_prefix_cache` →
-/// `<data_dir>/llm-prefix-cache.json`）。旧实现硬编码 `~/.marguerite/prefix_cache.json`：
+/// `<data_dir>/llm-prefix-cache.json`）。硬编码 `~/.marguerite/prefix_cache.json` 会让
 /// 隔离环境（只设 `MARGUERITE_CONFIG_DIR`）仍去读真实用户主目录，报的是另一份文件。
 fn cache_stats(args: &Args) -> Result<()> {
     let path = crate::persistence::config::Config::data_dir().join("llm-prefix-cache.json");
@@ -2942,6 +3276,7 @@ fn cache_stats(args: &Args) -> Result<()> {
             "hits": s.hits,
             "misses": s.misses,
             "hit_rate": s.hit_rate(),
+            "hit_rate_nosample": s.lookups == 0,
             "reuse_ratio": s.reuse_ratio(),
             "prefix_hits": s.prefix_hits,
             "prefix_saved_tokens": s.prefix_saved_tokens,
@@ -2956,8 +3291,16 @@ fn cache_stats(args: &Args) -> Result<()> {
         "  查询 {} | 命中 {} | 未命中 {}",
         s.lookups, s.hits, s.misses
     );
-    println!("  客户端命中率: {:.1}%", s.hit_rate() * 100.0);
-    println!("  复用率: {:.1}%", s.reuse_ratio() * 100.0);
+    if s.lookups == 0 {
+        println!("  客户端命中率: 无样本（尚无查询记录，不是 0% 命中）");
+    } else {
+        println!("  客户端命中率: {:.1}%", s.hit_rate() * 100.0);
+    }
+    if s.stored_prompt_tokens + s.saved_prompt_tokens == 0 {
+        println!("  复用率: 无样本");
+    } else {
+        println!("  复用率: {:.1}%", s.reuse_ratio() * 100.0);
+    }
     println!(
         "  前缀复用: {} 次 (省 {} prompt tokens)",
         s.prefix_hits, s.prefix_saved_tokens
@@ -3108,15 +3451,20 @@ fn exec_handler(args: &Args, _config: &Config) -> Result<()> {
                     eprintln!("（输出已截断）");
                 }
                 // spawn 失败（exit_code=-1）时退出码取 1，避免掩盖失败
-                std::process::exit(if r.exit_code >= 0 { r.exit_code } else { 1 });
+                Err(CliExit::raw(if r.exit_code >= 0 {
+                    r.exit_code
+                } else {
+                    1
+                })
+                .into())
             } else {
                 eprintln!("[{}] {}", r.decision, r.stderr);
-                std::process::exit(1);
+                Err(CliExit::raw(1).into())
             }
         }
         Err(e) => {
             eprintln!("沙箱执行失败: {e}");
-            std::process::exit(1);
+            Err(CliExit::raw(1).into())
         }
     }
 }
@@ -3150,15 +3498,20 @@ fn sandbox_handler(args: &Args, _config: &Config) -> Result<()> {
                     if !r.stderr.is_empty() {
                         eprint!("{}", r.stderr);
                     }
-                    std::process::exit(if r.exit_code >= 0 { r.exit_code } else { 1 });
+                    Err(CliExit::raw(if r.exit_code >= 0 {
+                        r.exit_code
+                    } else {
+                        1
+                    })
+                    .into())
                 }
                 Ok(r) => {
                     eprintln!("[{}] {}", r.decision, r.stderr);
-                    std::process::exit(1);
+                    Err(CliExit::raw(1).into())
                 }
                 Err(e) => {
                     eprintln!("沙箱执行失败: {e}");
-                    std::process::exit(1);
+                    Err(CliExit::raw(1).into())
                 }
             }
         }
@@ -3289,6 +3642,10 @@ fn subagent_handler(args: &Args, config: &Config) -> Result<()> {
         }
     );
 
+    // 库层不杀进程：异步块内把退出码写进原子量，块结束后由本函数返回 `CliExit`。
+    // 用原子量而不是可变捕获：`async move` 会把捕获值搬走，外层读不到改动。
+    let exit_code_cell = std::sync::atomic::AtomicI32::new(0);
+    let exit_code_ref = &exit_code_cell;
     rt.block_on(async move {
         // --trellis：创建 EventBus + 订阅 subagent_end，打印每帧收敛
         let bus = if use_trellis {
@@ -3349,15 +3706,213 @@ fn subagent_handler(args: &Args, config: &Config) -> Result<()> {
                 }
                 println!("\n[subagent] lead 综合:");
                 println!("{}", outcome.lead_reply);
+                // 交付门（与 `team` 的 team_failure_exit_code 对称）：
+                // reflect_pass 只打印 NO-GO 却不改退出码时，失败会被当成交付成功——
+                // 矩阵 C6 实测：子代理零交付仍 exit 0。此处按同一口径裁成 Conflict(9)。
+                let gate = crate::orchestration::dag::reflect_pass(&outcome.subagent_summaries);
+                println!(
+                    "\n[subagent] 交付门: {}（失败阶段 {} 个）",
+                    if gate.go { "GO" } else { "NO-GO" },
+                    gate.failed_stages.len()
+                );
+                if !gate.go {
+                    for stage in &gate.failed_stages {
+                        eprintln!("[subagent][FAIL] {stage}: 缺失/失败，工作记忆不可信");
+                    }
+                    exit_code_ref.store(
+                        crate::cli::output::ExitCode::Conflict as i32,
+                        std::sync::atomic::Ordering::Relaxed,
+                    );
+                }
                 // 若总线存在：显式 drop，关闭订阅通道
                 drop(bus);
             }
             Err(e) => {
                 eprintln!("[subagent] 编排失败: {e}");
-                std::process::exit(1);
+                exit_code_ref.store(1, std::sync::atomic::Ordering::Relaxed);
             }
         }
     });
+    let code = exit_code_cell.load(std::sync::atomic::Ordering::Relaxed);
+    if code != 0 {
+        return Err(CliExit::raw(code).into());
+    }
+    Ok(())
+}
+
+/// mouse — 鼠标集群：多指针编排 + 可视化（默认 dry-run）
+///
+/// 设计取舍：
+/// 1. 默认不碰硬件光标——演示编排不能变成“在你桌面上乱点”；
+/// 2. `--live` 才注入，`--clicks` 还要再显式给一次，两个闸门分开；
+/// 3. 可视化先给 ASCII 网格 + 图例（无依赖、可贴日志/终端，也能当覆盖层的参照实现），
+///    `--json` 同时给出每帧坐标供 layered overlay 消费。
+fn mouse_handler(args: &Args, _config: &Config) -> Result<()> {
+    let action = args.sub_args.first().map(|s| s.as_str()).unwrap_or("");
+    let val = |name: &str| -> Option<String> {
+        args.sub_args
+            .iter()
+            .position(|s| s == name)
+            .and_then(|i| args.sub_args.get(i + 1))
+            .cloned()
+    };
+    let has = |name: &str| -> bool { args.sub_args.iter().any(|s| s == name) };
+
+    // 单点操作：把「让某个 agent 去点某个元素」变成一条可脚本化的指令。
+    // 坐标是**物理像素**（与 SetCursorPos 同一坐标系）；配合浏览器全屏窗口使用时，
+    // 调用方用 DOM 中心 × devicePixelRatio 算出即可。
+    if action == "click" || action == "move" {
+        let x: i32 = val("--x").and_then(|v| v.parse().ok()).unwrap_or(-1);
+        let y: i32 = val("--y").and_then(|v| v.parse().ok()).unwrap_or(-1);
+        if x < 0 || y < 0 {
+            eprintln!("用法: marguerite mouse click --x <px> --y <px> [--right] [--double]");
+            eprintln!("      marguerite mouse move --x <px> --y <px>");
+            return Err(CliExit::new(ExitCode::Usage).into());
+        }
+        if let Err(e) = crate::desktop_automation::pointer::move_to(x, y) {
+            eprintln!("[mouse] 移动失败: {e}");
+            return Err(CliExit::new(ExitCode::Temporary).into());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(MOUSE_MOVE_SETTLE_MS));
+        if action == "click" {
+            let right = has("--right");
+            let count = if has("--double") { 2 } else { 1 };
+            if let Err(e) = crate::desktop_automation::pointer::click(right, count) {
+                eprintln!("[mouse] 点击失败: {e}");
+                return Err(CliExit::new(ExitCode::Temporary).into());
+            }
+        }
+        println!("[mouse] {action} x={x} y={y} ok");
+        return Ok(());
+    }
+
+    // 旧的 168×24 胶囊入口已下线：它只有一条细条，无法悬停展开、键盘不可达，
+    // 也没有暂停/终止确认；与新的卡片坞并存会变成两个入口。
+    // 机器可读的多指针轨迹仍由 `mouse cluster --json` 提供，不受影响。
+    if action == "overlay" {
+        eprintln!("[mouse] `mouse overlay` 已下线：168×24 胶囊没有悬停详情、键盘不可达、也没有生命周期确认。");
+        eprintln!("[mouse] 唯一入口：桌面端 → 设置 → 扩展 → 「多智能体桌面层」，或托盘菜单「多智能体桌面层 · 切换显示」（Ctrl+Shift+X）。");
+        eprintln!("[mouse] 需要机器可读的多指针轨迹：marguerite mouse cluster --json");
+        return Err(CliExit::new(ExitCode::Usage).into());
+    }
+
+    if action != "cluster" {
+        println!(
+            "用法: marguerite mouse cluster [--owners main,expert:design,swarm:3] [--seconds 3] [--fps 12] [--live] [--clicks] [--json]"
+        );
+        println!("      marguerite mouse click --x <px> --y <px> [--right] [--double]");
+        println!("说明: 每个所有者一只逻辑指针（id/颜色/标签），按平滑轨迹移动并逐帧输出可视化。");
+        println!("      默认 dry-run（不动鼠标）；--live 才注入；--clicks 需与 --live 同时给。");
+        return Ok(());
+    }
+    let owners_spec = val("--owners").unwrap_or_else(|| "main,expert:design,swarm:3".to_string());
+    let seconds: f64 = val("--seconds").and_then(|v| v.parse().ok()).unwrap_or(3.0);
+    let fps: u32 = val("--fps").and_then(|v| v.parse().ok()).unwrap_or(12);
+    let cols: usize = val("--cols").and_then(|v| v.parse().ok()).unwrap_or(72);
+    let rows: usize = val("--rows").and_then(|v| v.parse().ok()).unwrap_or(20);
+    let live = args.sub_args.iter().any(|s| s == "--live");
+    let clicks = args.sub_args.iter().any(|s| s == "--clicks");
+    let json = args.json || args.sub_args.iter().any(|s| s == "--json");
+
+    use crate::desktop_automation::mouse_cluster::{self, ClusterEvent, ClusterSpec, Frame};
+
+    let workers = match mouse_cluster::parse_owners(&owners_spec) {
+        Ok(w) => w,
+        Err(e) => {
+            eprintln!("错误: {e}");
+            return Err(CliExit::new(ExitCode::Usage).into());
+        }
+    };
+    let bounds = mouse_cluster::bounds_or_default();
+    let targets: Option<Vec<(i32, i32)>> = val("--targets").map(|s| {
+        s.split(';')
+            .filter_map(|pair| {
+                let mut it = pair.split(',');
+                let x = it.next()?.trim().parse::<i32>().ok()?;
+                let y = it.next()?.trim().parse::<i32>().ok()?;
+                Some((x, y))
+            })
+            .collect()
+    });
+    let spec = ClusterSpec {
+        workers: workers.clone(),
+        bounds,
+        seconds,
+        fps,
+        live,
+        clicks,
+        targets,
+    };
+
+    let mut sampled: Vec<Frame> = Vec::new();
+    // JSON 消费方（覆盖层/前端回放）需要完整轨迹；文本模式只采样 6 帧避免刷屏。
+    let step = if json { 1 } else { (spec.ticks() / 6).max(1) };
+    let run_result = mouse_cluster::run(
+        &spec,
+        |_e| {},
+        |f| {
+            if f.tick % step == 0 && (json || sampled.len() < 6) && sampled.len() < 2000 {
+                sampled.push(f.clone());
+            }
+        },
+    );
+    let events = match run_result {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("[mouse] 注入失败: {e}");
+            return Err(CliExit::new(ExitCode::Temporary).into());
+        }
+    };
+
+    if json {
+        let payload = serde_json::json!({
+            "ok": true,
+            "mode": if live { "live" } else { "dry-run" },
+            "clicks": clicks && live,
+            "bounds": {"x": bounds.0, "y": bounds.1, "w": bounds.2, "h": bounds.3},
+            "workers": workers.iter().map(|w| serde_json::json!({
+                "id": w.id, "owner": w.label(), "color": w.color()
+            })).collect::<Vec<_>>(),
+            "ticks": spec.ticks(),
+            "fps": fps,
+            "seconds": seconds,
+            "events": events.len(),
+            "frames": sampled.iter().map(|f| serde_json::json!({
+                "tick": f.tick, "positions": f.positions
+            })).collect::<Vec<_>>(),
+        });
+        println!("{}", serde_json::to_string_pretty(&payload)?);
+        return Ok(());
+    }
+
+    println!(
+        "[mouse] 模式={} 指针={} 时长={:.1}s fps={}",
+        if live { "LIVE（真实注入）" } else { "dry-run（不动鼠标）" },
+        workers.len(),
+        seconds,
+        fps
+    );
+    println!(
+        "[mouse] 屏幕边界 x={} y={} w={} h={}",
+        bounds.0, bounds.1, bounds.2, bounds.3
+    );
+    for f in &sampled {
+        println!("{}", mouse_cluster::render_ascii(f, bounds, cols, rows, &workers));
+    }
+    let moved = events
+        .iter()
+        .filter(|e| matches!(e, ClusterEvent::Moved { .. }))
+        .count();
+    let clicked = events
+        .iter()
+        .filter(|e| matches!(e, ClusterEvent::Clicked { .. }))
+        .count();
+    println!(
+        "[mouse] 完成：ticks={} moved_events={} clicks={}",
+        spec.ticks(),
+        moved,
+        clicked
+    );
     Ok(())
 }
 
@@ -3404,6 +3959,9 @@ fn team_handler(args: &Args, config: &Config) -> Result<()> {
     }
     let mut orch = crate::orchestration::Orchestrator::new(cfg);
     println!("[team] 构造专家团队（并行 spawn）…");
+    // 同 subagent：异步块内只记退出码，真正退出交回 `main`。
+    let exit_code_cell = std::sync::atomic::AtomicI32::new(0);
+    let exit_code_ref = &exit_code_cell;
     rt.block_on(async {
         match orch.dispatch_team(&goal).await {
             Ok(out) => {
@@ -3414,8 +3972,8 @@ fn team_handler(args: &Args, config: &Config) -> Result<()> {
                 }
                 println!("\n[team] lead 综合:");
                 println!("{}", out.lead_reply);
-                // P4：完成门禁未放行时**如实非零退出**。此前这里只打印、随后 `Ok(())`，
-                // 于是「首席明说未能完成」与「真的做完了」在退出码上完全无法区分
+                // P4：完成门禁未放行时**如实非零退出**。只打印、随后 `Ok(())` 会让
+                // 「首席明说未能完成」与「真的做完了」在退出码上完全无法区分
                 // （实测：子专家 400 失败、首席答"未能完成"，退出码仍为 0）。
                 // 复用既有分层退出码 Conflict(9)，不新增码以免破坏既有约定。
                 if let Some(code) = team_failure_exit_code(out.completion_verdict.allowed) {
@@ -3423,15 +3981,19 @@ fn team_handler(args: &Args, config: &Config) -> Result<()> {
                         "[team] 完成门禁未放行: {}",
                         out.completion_verdict.warnings.join("；")
                     );
-                    std::process::exit(code.code());
+                    exit_code_ref.store(code.code(), std::sync::atomic::Ordering::Relaxed);
                 }
             }
             Err(e) => {
                 eprintln!("[team] 团队编排失败: {e}");
-                std::process::exit(1);
+                exit_code_ref.store(1, std::sync::atomic::Ordering::Relaxed);
             }
         }
     });
+    let code = exit_code_cell.load(std::sync::atomic::Ordering::Relaxed);
+    if code != 0 {
+        return Err(CliExit::raw(code).into());
+    }
     Ok(())
 }
 
@@ -3461,7 +4023,7 @@ fn browser_handler(args: &Args, _config: &Config) -> Result<()> {
     let bridge = crate::browser::BrowserBridge::new();
     if !bridge.is_available() {
         eprintln!("{}", crate::browser::browser_unavailable_message());
-        std::process::exit(1);
+        return Err(CliExit::raw(1).into());
     }
     println!("[browser] 启动 Chromium（headless）并打开 {url} …");
 
@@ -3685,8 +4247,12 @@ fn deploy_baota(cli: &DeployCli) -> Result<()> {
         for (i, (action, _)) in transport.calls().iter().enumerate() {
             println!("  {}. {action}", i + 1);
         }
+        println!(
+            "演练判定: {} | 服务: {}",
+            if report.success { "通过" } else { "失败" },
+            report.service
+        );
         println!("（dry-run 未实际连接，演练完成）");
-        let _ = report;
     } else {
         let transport = ReqwestBaotaTransport::new(panel);
         let rt = tokio::runtime::Runtime::new()?;
@@ -3854,100 +4420,76 @@ fn chat_handler(args: &Args, _config: &Config) -> Result<()> {
     if !prompt.is_empty() {
         // 单发流式。带 --resume/--continue 时接续既有会话上下文并把本轮落盘；
         // 裸单发保持无副作用（一次性查询不产生会话记录）。
+        if config.model.api_key.is_empty() {
+            // 与 `-p` 的离线回显不同，`chat` 的契约是「真的问模型」：没密钥就是认证问题。
+            let message = format!(
+                "未配置 API Key，请在 {} 中设置 model.api_key",
+                Config::config_path().display()
+            );
+            if args.json {
+                print_json_err(ExitCode::Auth, &message, Some(AUTH_FAILURE_HINT), false);
+            } else {
+                eprintln!("{message}\n{AUTH_FAILURE_HINT}");
+            }
+            return Err(CliExit::new(ExitCode::Auth).into());
+        }
         let rt = tokio::runtime::Runtime::new()?;
-        let result = rt.block_on(async {
-            if config.model.api_key.is_empty() {
-                return Err(anyhow::anyhow!(
-                    "未配置 API Key，请在 {} 中设置 model.api_key",
-                    Config::config_path().display()
-                ));
-            }
-            let restore = args.resume.is_some() || args.continue_last;
-            let (mut store, mut history) = if restore {
-                let (s, h) = ReplStore::open(args.resume.as_deref(), args.continue_last);
-                (Some(s), h)
-            } else {
-                (None, Vec::new())
-            };
-            history.push(Message::User {
-                content: prompt.clone(),
-                timestamp: Utc::now(),
-            });
-
-            // 工具回路单发：构建注册表 + 工具定义后跑 run_tool_loop；否则走纯流式对话
-            let reply = if args.tools {
-                let workspace =
-                    std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-                // P0-1b：CLI 的工具注册表正是按这个根解析路径——必须如实同步给
-                // 运行时，否则模型猜绝对路径照样 1ms 失败后死循环重试。
-                runtime.set_workspace(crate::workspace::Workspace::resolve(Some(&workspace)));
-                let mut reg = ToolRegistry::new();
-                register_builtin_tools(&mut reg, &workspace, None, None, None)
-                    .map_err(|e| anyhow!("工具注册失败：{e}"))?;
-                let defs: Vec<ToolDef> = reg
-                    .describe_tools_for_llm()
-                    .into_iter()
-                    .map(|(name, description, parameters)| ToolDef {
-                        name,
-                        description,
-                        parameters,
-                    })
-                    .collect();
-                let before = history.len();
-                let r = runtime
-                    .run_tool_loop(&mut history, Arc::new(reg), &defs)
-                    .await?;
-                // 工具活动打印到 stderr（避免污染 --json 的 stdout）；交互模式正常展示
-                for m in &history[before..] {
-                    if let Message::Tool {
-                        name,
-                        input,
-                        output,
-                        ..
-                    } = m
-                    {
-                        let out: String = output.chars().take(800).collect();
-                        let ellipsis = if output.chars().count() > 800 {
-                            "…"
-                        } else {
-                            ""
-                        };
-                        if args.json {
-                            eprintln!("  [tool:{name}] {input} → {out}{ellipsis}");
-                        } else {
-                            println!("  [tool:{name}] {input}");
-                            println!("  → {out}{ellipsis}");
-                        }
-                    }
-                }
-                r
-            } else {
-                let rx = runtime.chat_stream(&history).await?;
-                stream_assistant(rx, !args.json).await?
-            };
-
-            if let Some(store) = store.as_mut() {
-                // 工具模式下 run_tool_loop 已把最终 Assistant 推入历史；纯对话模式补推
-                let already_has_assistant =
-                    matches!(history.last(), Some(Message::Assistant { .. }));
-                if !already_has_assistant {
-                    history.push(Message::Assistant {
-                        content: reply.clone(),
-                        thinking: None,
-                        timestamp: Utc::now(),
-                    });
-                }
-                store.persist(&history);
-            }
-            Ok::<String, anyhow::Error>(reply)
-        });
+        let mut session_slot = match crate::cli::repl::open_session(
+            args.resume.as_deref(),
+            args.continue_last,
+        ) {
+            Ok(slot) => slot,
+            Err(e) => return Err(exit_resume_error(args, &e).into()),
+        };
+        // 审批宿主须比工具回路活得久（后台线程等裁决）
+        let _approval = if args.tools {
+            Some(crate::cli::approval_host::ApprovalHost::start(
+                approval_mode(args),
+                std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
+            ))
+        } else {
+            None
+        };
+        let result = rt.block_on(run_single_shot(
+            &mut runtime,
+            &prompt,
+            session_slot.take(),
+            &config,
+            args.tools,
+            !args.json,
+        ));
         match result {
-            Ok(reply) => {
+            Ok(shot) => {
+                print_tool_activity(&shot.new_messages, args.json);
                 if args.json {
-                    print_json_ok(serde_json::json!({ "response": reply }));
+                    let mut meta = serde_json::Map::new();
+                    if let Some(id) = &shot.session_id {
+                        meta.insert("session_id".into(), serde_json::json!(id));
+                        meta.insert("resumed".into(), serde_json::json!(shot.resumed));
+                    }
+                    print_json_ok_with_meta(
+                        serde_json::json!({ "response": shot.reply }),
+                        serde_json::Value::Object(meta),
+                    );
                 }
             }
             Err(e) => {
+                if is_auth_failure(&e) {
+                    if args.json {
+                        print_json_err(
+                            ExitCode::Auth,
+                            AUTH_FAILURE_MESSAGE,
+                            Some(AUTH_FAILURE_HINT),
+                            false,
+                        );
+                    } else {
+                        eprintln!("{AUTH_FAILURE_MESSAGE}\n{AUTH_FAILURE_HINT}");
+                    }
+                    return Err(CliExit::new(ExitCode::Auth).into());
+                }
+                if e.downcast_ref::<ResumeError>().is_some() {
+                    return Err(exit_resume_error(args, &e).into());
+                }
                 if args.json {
                     print_json_err(
                         ExitCode::Temporary,
@@ -3958,7 +4500,7 @@ fn chat_handler(args: &Args, _config: &Config) -> Result<()> {
                 } else {
                     eprintln!("对话失败: {e}");
                 }
-                std::process::exit(1);
+                return Err(CliExit::new(ExitCode::Temporary).into());
             }
         }
         return Ok(());
@@ -3972,7 +4514,16 @@ fn chat_handler(args: &Args, _config: &Config) -> Result<()> {
         db_path: None,
         enable_tools: args.tools,
     };
-    rt.block_on(run_repl(runtime, options))?;
+    // REPL 的每轮都可能触发工具回路，审批宿主跟随整个会话存活
+    let _approval = if args.tools {
+        Some(crate::cli::approval_host::ApprovalHost::start(
+            approval_mode(args),
+            std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
+        ))
+    } else {
+        None
+    };
+    rt.block_on(run_repl(runtime, options, &config))?;
     Ok(())
 }
 
@@ -4080,7 +4631,7 @@ fn dispatch_handler(args: &Args, _config: &Config) -> Result<()> {
             let result = rt.block_on(dispatch(req))?;
             render_dispatch_result(&result, args.json);
             if !result.ok {
-                std::process::exit(result.exit_code.unwrap_or(1).max(1));
+                return Err(CliExit::raw(result.exit_code.unwrap_or(1).max(1)).into());
             }
         }
         "many" => {
@@ -4122,7 +4673,7 @@ fn dispatch_handler(args: &Args, _config: &Config) -> Result<()> {
                 .unwrap_or_else(|| DispatchTarget::all().to_vec());
             if targets.is_empty() {
                 eprintln!("错误: --targets 未匹配到任何目标");
-                std::process::exit(2);
+                return Err(CliExit::new(ExitCode::Usage).into());
             }
             println!(
                 "[dispatch] many：目标 {} 个，并发={}，任务：{task}",
@@ -4158,13 +4709,13 @@ fn dispatch_handler(args: &Args, _config: &Config) -> Result<()> {
             }
             println!("\n[dispatch] 汇总：{ok_n}/{} 目标成功", results.len());
             if ok_n != results.len() {
-                std::process::exit(3);
+                return Err(CliExit::raw(3).into());
             }
         }
         other => {
             eprintln!("错误: dispatch 未知动作 '{other}'");
             print_subcommand_help("dispatch");
-            std::process::exit(2);
+            return Err(CliExit::new(ExitCode::Usage).into());
         }
     }
     Ok(())
@@ -4232,6 +4783,7 @@ mod tests {
                 "sandbox",
                 "subagent",
                 "team",
+                "mouse",
                 "browser",
                 "deploy",
                 "serve",
@@ -4617,9 +5169,10 @@ mod tests {
     fn test_program_default() {
         let program = Program::default();
         // 路由数守卫：新增/删除子命令时必须同步这里（S6 加了
-        // `export-diagnostics`，19 → 20；账本运维加了 `ledger`，20 → 21）。
+        // `export-diagnostics`，19 → 20；账本运维加了 `ledger`，20 → 21；
+        // 鼠标集群加了 `mouse`，21 → 22）。
         // 这一条与 `SUBCOMMANDS` / `print_top_help` 的同步测试互为交叉检查。
-        assert_eq!(program.route_table().routes().len(), 21);
+        assert_eq!(program.route_table().routes().len(), 22);
     }
 
     #[test]
@@ -4952,6 +5505,8 @@ mod tests {
                 env: Default::default(),
                 url: None,
                 enabled: true,
+                dsn: None,
+                secret_env: Vec::new(),
             });
         let args = Args {
             mode: CliMode::Subcommand("mcp".to_string()),
@@ -4980,7 +5535,20 @@ mod tests {
             sub_args: vec!["delete".to_string()],
             ..Args::default()
         };
-        assert!(session_handler(&args, &config).is_ok());
+        // 这条用例此前是 `assert!(…is_ok())`，而 handler 在库层 `process::exit(4)`：
+        // 断言从未执行过，测试进程直接消失（整套 lib test 报 rc=4、无失败项）。
+        // 现在必须真的断言错误 + 退出意图码，否则「库层杀进程」会以「测试通过」的形式复活。
+        //
+        // 2026-11-15 修正：缺 session id 是**用法错误**（ExitCode::Usage=2，契约明写
+        // 「缺必选参数」归 Usage），不是「会话不存在」。`session_handler` 里已为此加了
+        // 显式 `return`（源码注释记：曾误返 4，把用法错误伪装成会话不存在）。
+        // 本断言原写 NotFound(4)，锁的是修好之前的错行为，故改为 Usage。
+        let err = session_handler(&args, &config)
+            .expect_err("缺少 session id 必须返回错误，不允许在库层杀进程");
+        let exit = err
+            .downcast_ref::<CliExit>()
+            .expect("错误必须携带 CliExit 退出意图");
+        assert_eq!(exit.code(), ExitCode::Usage.code());
     }
 
     #[test]

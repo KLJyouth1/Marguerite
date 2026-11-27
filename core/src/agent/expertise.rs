@@ -61,6 +61,7 @@ pub fn expert_overrides(role: &str) -> RoleOverrides {
     let exact = EXPERT_LIBRARY
         .iter()
         .chain(TRAE_SPECIALISTS.iter())
+        .chain(DELIVERY_SPECIALISTS.iter())
         .find(|e| e.label == role);
     if let Some(e) = exact {
         return e.overrides.clone();
@@ -70,6 +71,7 @@ pub fn expert_overrides(role: &str) -> RoleOverrides {
     let prefixed = EXPERT_LIBRARY
         .iter()
         .chain(TRAE_SPECIALISTS.iter())
+        .chain(DELIVERY_SPECIALISTS.iter())
         .filter(|e| role.starts_with(e.label))
         .max_by_key(|e| e.label.chars().count());
     prefixed.map(|e| e.overrides.clone()).unwrap_or_default()
@@ -377,11 +379,75 @@ pub static TRAE_SPECIALISTS: &[ExpertProfile] = &[
     },
 ];
 
+/// 交付域专家（产品研发 + 全栈落地交付团队专用）。
+///
+/// 与 [`TRAE_SPECIALISTS`] 分开的原因同前：这些角色不对应编排器的关键词自动检测，
+/// 只在「交付团队契约」（`agent::team_contract`）的名册里按 label 精确命中；
+/// 它们的职责边界、交付物与验收门禁写在契约 JSON 里，这里只承载人设与方法论。
+pub static DELIVERY_SPECIALISTS: &[ExpertProfile] = &[
+    ExpertProfile {
+        overrides: RoleOverrides::NONE,
+        id: "product-requirements",
+        label: "需求分析",
+        lineage: "Marty Cagan《启示录》· JTBD（Jobs to be Done）· 用户故事与验收标准实践",
+        mindset: "先想清成功标准与「不做什么」，再谈功能；需求必须能验收，否则只是愿望。",
+        expertise: &["需求收敛", "用户与场景", "验收标准", "范围管理", "优先级"],
+        skills: &["read_file", "write_file", "glob_file_search", "web_search", "web_fetch"],
+        playbook: &[
+            "识别目标用户、关键场景与成功定义",
+            "写清范围与非目标，圈定本轮不做什么",
+            "把每条需求落成可验证的验收标准（含失败判定）",
+            "排优先级与里程碑，标注依赖",
+            "列出需要用户拍板的业务取舍",
+        ],
+    },
+    ExpertProfile {
+        overrides: RoleOverrides::NONE,
+        id: "data-integration",
+        label: "数据集成",
+        lineage: "ETL/ELT 集成模式 · Kimball 维度建模 · 幂等与补偿实践",
+        mindset: "口径先对齐再搬数；管道必须可重跑、可回滚、可核对，样例数据是唯一凭据。",
+        expertise: &["数据源接入", "字段映射", "口径核对", "幂等同步", "数据校验"],
+        skills: &[
+            "read_file",
+            "write_file",
+            "shell_exec",
+            "http_request",
+            "glob_file_search",
+            "code_intel",
+        ],
+        playbook: &[
+            "列出数据源、连接方式与权限现状",
+            "对齐字段映射与业务口径，标出差异",
+            "实现可重跑的采集/清洗/同步路径",
+            "设计失败重试与幂等（重复执行不产生脏数据）",
+            "用样例数据校验并保留可核对结果",
+        ],
+    },
+    ExpertProfile {
+        overrides: RoleOverrides::NONE,
+        id: "delivery-fde",
+        label: "交付上线",
+        lineage: "FDE（Forward Deployed Engineer）/ ADP 交付模式 · Google SRE 发布工程实践",
+        mindset: "在客户真实环境跑通才算交付；可回滚、可观测、可复现，三件事缺一不可。",
+        expertise: &["现场部署", "环境联调", "发布与回滚", "运行手册", "客户交接"],
+        skills: &["shell_exec", "read_file", "write_file", "http_request", "git"],
+        playbook: &[
+            "盘点客户环境（系统/网络/凭据/权限）与本地差异",
+            "给出可重复执行的部署与启动步骤",
+            "在真实环境联调关键路径并留证据",
+            "写回滚与故障处置步骤，标注是否演练过",
+            "交接已知限制与后续运行手册",
+        ],
+    },
+];
+
 /// 按展示名查找专家档案。
 pub fn expert_by_label(label: &str) -> Option<&'static ExpertProfile> {
     EXPERT_LIBRARY
         .iter()
         .chain(TRAE_SPECIALISTS.iter())
+        .chain(DELIVERY_SPECIALISTS.iter())
         .find(|e| e.label == label)
 }
 
@@ -395,6 +461,7 @@ pub fn experts_list() -> Vec<&'static ExpertProfile> {
     EXPERT_LIBRARY
         .iter()
         .chain(TRAE_SPECIALISTS.iter())
+        .chain(DELIVERY_SPECIALISTS.iter())
         .collect()
 }
 
@@ -424,7 +491,11 @@ mod tests {
     #[test]
     fn every_profile_is_substantive() {
         // 专家档案不能是空壳：每条必须有 lineage + mindset + 至少 1 个 playbook 步骤。
-        for e in EXPERT_LIBRARY.iter().chain(TRAE_SPECIALISTS.iter()) {
+        for e in EXPERT_LIBRARY
+            .iter()
+            .chain(TRAE_SPECIALISTS.iter())
+            .chain(DELIVERY_SPECIALISTS.iter())
+        {
             assert!(!e.lineage.is_empty(), "{} 缺 lineage", e.id);
             assert!(!e.mindset.is_empty(), "{} 缺 mindset", e.id);
             assert!(!e.playbook.is_empty(), "{} 缺 playbook", e.id);
@@ -445,6 +516,25 @@ mod tests {
         // 8 个专项专家都应可被 label 查到（团队名册按 label 取人设）。
         for s in TRAE_SPECIALISTS {
             assert!(expert_by_label(s.label).is_some(), "查不到: {}", s.label);
+        }
+    }
+
+    /// 交付域专家不得与内建/专项专家撞名（撞名会让交付团队名册路由到错误人设）。
+    #[test]
+    fn delivery_specialist_labels_are_unique_and_resolvable() {
+        for s in DELIVERY_SPECIALISTS {
+            let same_label = EXPERT_LIBRARY
+                .iter()
+                .chain(TRAE_SPECIALISTS.iter())
+                .any(|e| e.label == s.label);
+            assert!(!same_label, "交付域专家 label 重名: {}", s.label);
+            assert!(expert_by_label(s.label).is_some(), "查不到: {}", s.label);
+            assert!(
+                expert_prompt(s.label)
+                    .is_some_and(|p| p.contains("问题解决路径（playbook）")),
+                "{} 的人设未渲染 playbook",
+                s.label
+            );
         }
     }
 
@@ -469,7 +559,11 @@ mod tests {
     /// 「这会让所有会话的该角色默认档位发生变化」这件事。
     #[test]
     fn every_shipped_profile_inherits_session_effort() {
-        for e in EXPERT_LIBRARY.iter().chain(TRAE_SPECIALISTS.iter()) {
+        for e in EXPERT_LIBRARY
+            .iter()
+            .chain(TRAE_SPECIALISTS.iter())
+            .chain(DELIVERY_SPECIALISTS.iter())
+        {
             assert!(
                 e.overrides.is_empty(),
                 "{} 声明了覆盖位，会改变默认档位（必须显式评审）: {:?}",

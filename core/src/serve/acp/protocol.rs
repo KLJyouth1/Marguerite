@@ -72,14 +72,13 @@ impl AcpRequest {
 
 /// 从已解析的 JSON 值解析为 `AcpRequest`。
 pub fn parse_value(raw: &Value) -> Result<AcpRequest, AcpError> {
-    if !raw.is_object() {
+    let Some(obj) = raw.as_object() else {
         return Err(AcpError::new(
             INVALID_REQUEST,
             "request must be a JSON object",
             None,
         ));
-    }
-    let obj = raw.as_object().unwrap();
+    };
     let version = obj.get("jsonrpc").and_then(|v| v.as_str()).unwrap_or("");
     if version != JSONRPC_VERSION {
         return Err(AcpError::new(

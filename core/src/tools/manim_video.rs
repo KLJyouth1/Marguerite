@@ -40,7 +40,7 @@ use crate::tools::fs_path::RootSet;
 /// 能力探测用的最小 Python 片段（同时校验 `import` 与版本可读）。
 const PROBE_CODE: &str = "import manim, sys; print(manim.__version__)";
 /// 探测超时：解释器冷启动 + `import manim` 的常见耗时上限。
-const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
+const PROBE_TIMEOUT: Duration = Duration::from_secs(FFPROBE_TIMEOUT_SECS);
 /// [`pick_output`] 的最大向下递归层数（`media/videos/<场景>/<分辨率>/` 已足够）。
 const PICK_MAX_DEPTH: usize = 5;
 /// 错误回传里保留的 stderr 字符上限。
@@ -732,7 +732,7 @@ fn run_captured(program: &Path, args: &[String], timeout: Duration) -> Result<Ca
                         timeout.as_secs()
                     )));
                 }
-                std::thread::sleep(Duration::from_millis(100));
+                std::thread::sleep(Duration::from_millis(RENDER_POLL_MS));
             }
             Err(e) => return Err(RunFailure::Wait(format!("等待子进程失败：{e}"))),
         }
@@ -760,7 +760,7 @@ fn probe_duration(path: &Path) -> Option<f64> {
         "default=noprint_wrappers=1:nokey=1".to_string(),
         path.to_string_lossy().into_owned(),
     ];
-    let out = run_captured(&ffprobe, &args, Duration::from_secs(30)).ok()?;
+    let out = run_captured(&ffprobe, &args, Duration::from_secs(FFPROBE_TIMEOUT_SECS)).ok()?;
     if out.exit_code != 0 {
         return None;
     }
@@ -822,6 +822,12 @@ fn no_manim_message(python: &Path, detail: &str) -> String {
     }
     msg
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 渲染轮询间隔（毫秒）与 ffprobe 超时（秒）。
+const RENDER_POLL_MS: u64 = 100;
+const FFPROBE_TIMEOUT_SECS: u64 = 30;
 
 #[cfg(test)]
 mod tests {

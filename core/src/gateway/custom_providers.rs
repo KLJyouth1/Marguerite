@@ -31,12 +31,12 @@ use serde_json::{json, Value};
 use tokio::sync::Notify;
 
 use crate::gateway::protocol::RpcError;
+use crate::gateway::_helpers::DEFAULT_HTTP_TIMEOUT_SECS;
 use crate::persistence::config::Config;
 
 const STORE_VERSION: u32 = 1;
 /// 自定义服务商 provider id 前缀（前端据此把这类档案从通用服务商列表里排除）。
 pub(crate) const PROVIDER_ID_PREFIX: &str = "customcp_";
-const DEFAULT_TIMEOUT_SECS: u64 = 15;
 const MIN_TIMEOUT_SECS: u64 = 5;
 const MAX_TIMEOUT_SECS: u64 = 600;
 const MAX_DETAIL_CHARS: usize = 240;
@@ -74,7 +74,7 @@ fn default_protocol() -> String {
 }
 
 fn default_timeout_secs() -> u64 {
-    DEFAULT_TIMEOUT_SECS
+    DEFAULT_HTTP_TIMEOUT_SECS
 }
 
 fn default_enabled() -> bool {
@@ -236,6 +236,30 @@ fn provider_id_for(id: &str, protocol: &str) -> String {
     }
 }
 
+/// 把「自定义服务商」的原始 id 收敛到 `customcp_*` 命名空间。
+///
+/// # 为什么必须收敛（真机缺陷）
+///
+/// 有两条路会创建自定义档案：设置页的 `providers.upsert`（已加前缀）与
+/// 输入框模型选择器的 `onboarding.llmProfile.upsert`（此前直接把 slug 当
+/// provider id）。后者写 `providerId="deepseek"` 时，就在**内置服务商**的
+/// 键下塞了一份自定义档案：同名模型出现两行、`llm_profiles` 映射互相覆盖、
+/// 激活后列表显示的却是另一份 —— 用户看到的就是「模型自己漂移了」。
+///
+/// 收敛规则：已带前缀的原样返回（不重排既有 id），否则 `customcp_` + slug。
+pub(crate) fn canonical_custom_provider_id(raw: &str) -> String {
+    let trimmed = raw.trim().to_ascii_lowercase();
+    if trimmed.starts_with(PROVIDER_ID_PREFIX) {
+        return trimmed;
+    }
+    let slug = slugify(&trimmed);
+    if slug.is_empty() {
+        format!("{PROVIDER_ID_PREFIX}custom")
+    } else {
+        format!("{PROVIDER_ID_PREFIX}{slug}")
+    }
+}
+
 fn normalize_protocol(raw: &str) -> Result<String, String> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "openai" | "openai_compatible" | "openai-compatible" => Ok("openai".to_string()),
@@ -341,7 +365,7 @@ fn parse_timeout(params: &Value) -> Result<u64, String> {
         .or_else(|| params.get("timeout_secs"))
         .or_else(|| params.get("timeout"));
     let Some(raw) = raw else {
-        return Ok(DEFAULT_TIMEOUT_SECS);
+        return Ok(DEFAULT_HTTP_TIMEOUT_SECS);
     };
     let seconds = match raw {
         Value::Number(n) => n.as_u64().unwrap_or_default(),
@@ -432,6 +456,15 @@ fn materialize_profiles(
 
     let mut selector = ModelSelector::load().map_err(|e| format!("模型档案加载失败: {e}"))?;
     let provider_id = provider.provider_id();
+    // 重建会先删旧档案：若当前生效档案正属于这家服务商，删完必须**原地接回**
+    // （同一模型名优先），否则用户只是改了个模型清单，主模型就漂到别的服务商。
+    let previous_active = selector.registry().active.clone();
+    let previous_active_model = selector.registry().get(&previous_active).map(|p| p.model.clone());
+    let active_belongs_here = selector
+        .registry()
+        .get(&previous_active)
+        .map(|p| p.provider.eq_ignore_ascii_case(&provider_id) && !p.builtin)
+        .unwrap_or(false);
     let stale: Vec<String> = selector
         .registry()
         .list()
@@ -485,6 +518,32 @@ fn materialize_profiles(
             .registry_mut()
             .remove(&id)
             .map_err(|e| format!("最后一条旧模型档案删除失败: {e}"))?;
+    }
+    // 生效档案若在重建中被删掉：优先接回同名模型，其次内置档案。
+    if active_belongs_here && !selector.registry().profiles.contains_key(&previous_active) {
+        let same_model = ids
+            .iter()
+            .find(|id| {
+                selector
+                    .registry()
+                    .get(id)
+                    .map(|p| Some(&p.model) == previous_active_model.as_ref())
+                    .unwrap_or(false)
+            })
+            .cloned();
+        let replacement = same_model.or_else(|| {
+            selector
+                .registry()
+                .list()
+                .iter()
+                .find(|p| p.builtin)
+                .map(|p| p.id.clone())
+        });
+        if let Some(id) = replacement {
+            // 接不回同名模型时退回内置档案：**绝不**留给 remove() 的通用兜底，
+            // 否则「改模型清单」会把主模型换成任意一份自定义档案。
+            let _ = selector.registry_mut().set_active(&id);
+        }
     }
     selector
         .save()
@@ -1350,7 +1409,7 @@ fn build_validate_headers(
 
 fn validation_client(proxy: &str, timeout_secs: u64) -> Result<reqwest::Client, String> {
     let mut builder = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(10))
+        .connect_timeout(Duration::from_secs(PROBE_CONNECT_SECS))
         .timeout(Duration::from_secs(timeout_secs));
     if !proxy.trim().is_empty() {
         builder = builder.proxy(
@@ -1416,7 +1475,7 @@ pub(crate) async fn custom_validate(params: &Value) -> Value {
             return json!({ "ok": true, "valid": false, "category": "unknown", "advice": "check_fields", "detail": error, "attempts": [] })
         }
     };
-    let timeout_secs = parse_timeout(params).unwrap_or(DEFAULT_TIMEOUT_SECS);
+    let timeout_secs = parse_timeout(params).unwrap_or(DEFAULT_HTTP_TIMEOUT_SECS);
     let proxy = params
         .get("proxy")
         .and_then(Value::as_str)
@@ -1471,6 +1530,7 @@ pub(crate) async fn custom_validate(params: &Value) -> Value {
             api_key = crate::model::byok::resolve_api_key(
                 &provider.provider_id(),
                 &provider.provider_id(),
+                &provider.base_url,
                 "",
                 &provider.env_slot(),
                 None,
@@ -1510,7 +1570,7 @@ pub(crate) async fn custom_validate(params: &Value) -> Value {
     let models_outcome = tokio::select! {
         biased;
         _ = cancel_signal.cancelled() => {
-            return cancelled_validation(&request_id, &attempts, 0, &model);
+            return cancelled_validation(&request_id, &attempts, NO_ATTEMPT, &model);
         }
         outcome = tokio::time::timeout(
             Duration::from_secs(timeout_secs),
@@ -1630,7 +1690,7 @@ pub(crate) async fn custom_validate(params: &Value) -> Value {
                 "category": "unknown",
                 "advice": "check_fields",
                 "detail": error,
-                "latencyMs": attempts.first().and_then(|a| a.get("durationMs")).and_then(Value::as_u64).unwrap_or(0),
+                "latencyMs": attempts.first().and_then(|a| a.get("durationMs")).and_then(Value::as_u64).unwrap_or(NO_DURATION_MS),
                 "modelsCount": models_count,
                 "hitModel": model,
                 "attempts": attempts,
@@ -1796,6 +1856,14 @@ pub(crate) async fn custom_validate(params: &Value) -> Value {
     }
 }
 
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 供应商探测的连接超时（秒）。
+const PROBE_CONNECT_SECS: u64 = 10;
+/// 未产生任何尝试时的耗时占位。
+const NO_ATTEMPT: usize = 0;
+const NO_DURATION_MS: u64 = 0;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1877,6 +1945,39 @@ mod tests {
         assert!(crate::model::provider_protocol::is_anthropic_family(
             "customcp_my-endpoint_anthropic"
         ));
+    }
+
+    /// 自定义入口写进来的裸 provider id 必须收敛到 `customcp_*`。
+    ///
+    /// 真机缺陷：输入框「添加自定义模型」曾把 slug 直接当 provider id，
+    /// 用户填「deepseek」就占用内置服务商的键 —— 与内置同名模型并存时
+    /// 列表/激活互相覆盖，表现为模型自己漂移。
+    #[test]
+    fn canonical_custom_provider_id_never_shadows_builtin_namespace() {
+        assert_eq!(
+            canonical_custom_provider_id("deepseek"),
+            "customcp_deepseek",
+            "裸内置名必须被收进自定义命名空间"
+        );
+        assert_eq!(
+            canonical_custom_provider_id("My Endpoint!!"),
+            "customcp_my-endpoint"
+        );
+        // 已经带前缀的原样返回：不重排既有档案 id。
+        assert_eq!(
+            canonical_custom_provider_id("customcp_my-endpoint"),
+            "customcp_my-endpoint"
+        );
+        assert_eq!(
+            canonical_custom_provider_id("CUSTOMCP_UPPER"),
+            "customcp_upper",
+            "统一小写，避免大小写造成两份 id"
+        );
+        assert_eq!(
+            canonical_custom_provider_id("中文"),
+            "customcp_custom",
+            "无法 slug 化时也要落到合法命名空间"
+        );
     }
 
     #[test]

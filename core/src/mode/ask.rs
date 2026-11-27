@@ -99,6 +99,16 @@ impl QuestionQueue {
         self.answered.get(id)
     }
 
+    /// 放弃一个挂起问题（仅用于显式标记为可跳过的题）。
+    ///
+    /// 只从 pending 移除，**不**写入 answered：跳过 ≠ 回答，
+    /// 伪造一条空回答会让调用方误以为用户表达过意见。
+    pub fn skip(&mut self, id: &str) -> bool {
+        let before = self.pending.len();
+        self.pending.retain(|q| q.id != id);
+        self.pending.len() != before
+    }
+
     /// 分支调度：先丢弃「gate 已回答但选了别的选项」的挂起问题（其分支永不走到，
     /// 不丢弃则队列永不排空 —— 例如「脚本生成」分支会卡死在「操控电脑」的追问上），
     /// 再返回当前就绪问题的克隆批次。
@@ -193,6 +203,17 @@ mod tests {
         }]);
         assert!(ids.is_empty());
         assert!(q.is_empty());
+    }
+
+    /// 跳过只清 pending，不产生回答记录（与 answer 的语义严格分开）。
+    #[test]
+    fn skip_removes_pending_without_faking_an_answer() {
+        let mut q = branch_fixture();
+        assert!(q.skip("outline"));
+        assert!(q.answer_of("outline").is_none(), "跳过不得伪造回答");
+        assert_eq!(q.pending_count(), 2);
+        assert!(!q.skip("outline"), "重复跳过必须返回 false");
+        assert!(!q.skip("ghost"));
     }
 
     #[test]

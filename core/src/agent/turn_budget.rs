@@ -173,7 +173,7 @@ impl TurnBudgetLimits {
         let factor = env_f64("MARGUERITE_BUDGET_TOOL_CALL_FACTOR").unwrap_or(2.0);
         let context_window = context_window_tokens();
         let ratio = env_f64("MARGUERITE_BUDGET_TOKEN_RATIO")
-            .unwrap_or(0.60)
+            .unwrap_or(crate::context::session::TURN_TOKEN_RATIO)
             .clamp(0.1, 1.0);
         Self {
             max_steps: steps,
@@ -747,7 +747,15 @@ pub fn context_window_tokens() -> u32 {
             }
         }
     }
-    crate::model::thinking::CONTEXT_WINDOW_DEFAULT
+    crate::context::session::ENGINE_DEFAULT_WINDOW as u32
+}
+
+/// 给定窗口的基准 token 上限（默认比例，不含 env 覆盖）。
+///
+/// 与 [`TurnBudgetLimits::for_tier`] 共用 `context::session::TURN_TOKEN_RATIO`，
+/// 供「窗口未知时压缩触发点 < 回合 token 上限」的不变量对账（不复制第二份比例）。
+pub fn token_cap_for_window(window: u64) -> u64 {
+    (window as f64 * crate::context::session::TURN_TOKEN_RATIO) as u64
 }
 
 /// 从任意错误链中识别「预算耗尽」并返回稳定码。
@@ -859,9 +867,12 @@ pub fn call_signature(tool: &str, args: &str) -> String {
     format!("{tool}\u{1f}{args}")
 }
 
-/// 记录审批拒绝/超时的调用签名（供下一轮检查）。
+/// 记录审批拒绝/超时/无通道的调用签名（供下一轮检查）。
 pub fn is_approval_blocked(code: &str) -> bool {
-    code == "APPROVAL_DENIED" || code == "APPROVAL_TIMEOUT"
+    matches!(
+        code,
+        "APPROVAL_DENIED" | "APPROVAL_TIMEOUT" | "APPROVAL_UNAVAILABLE"
+    )
 }
 
 /// 维护已拒绝签名的集合类型别名（便于调用方声明）。
@@ -1025,6 +1036,11 @@ mod tests {
     fn approval_retry_signatures_are_recognized() {
         assert!(is_approval_blocked("APPROVAL_DENIED"));
         assert!(is_approval_blocked("APPROVAL_TIMEOUT"));
+        // 无审批通道重试同一调用只会得到同样结果，按"被挡"处理。
+        assert!(is_approval_blocked("APPROVAL_UNAVAILABLE"));
+        // 工作区边界是「规则禁止」，不是「等人」：不得进审批重试签名，
+        // 否则「换审批通道再试」会被当成合法重试理由。
+        assert!(!is_approval_blocked("WORKSPACE_BOUNDARY_DENIED"));
         assert!(!is_approval_blocked("EXECUTION_ERROR"));
         assert_eq!(call_signature("shell", "{}"), "shell\u{1f}{}");
     }

@@ -41,6 +41,12 @@ impl CancelSignal {
         loop {
             // 先建 notified 再查标志：避免「查完标志 → cancel() 发出通知 → 才开始等」的丢唤醒。
             let notified = self.notify.notified();
+            tokio::pin!(notified);
+            // 关键：`notify_waiters()` 不保存 permit。仅创建 future 并不会登记等待者，
+            // 若在下面的 `is_cancelled()` 与首次 poll 之间发生取消，唤醒会永久丢失，
+            // 成员只能等自己的模型/工具跑完才收口——「停止」看起来没生效。
+            // `enable()` 先把当前 future 登记进等待队列，再查标志，窗口即关闭。
+            let _ = notified.as_mut().enable();
             if self.is_cancelled() {
                 return;
             }

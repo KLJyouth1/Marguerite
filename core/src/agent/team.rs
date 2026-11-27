@@ -839,8 +839,8 @@ pub fn converge_debate(arguments: &[DebateArgument]) -> DebateOutcome {
             summary.push_str(&format!(
                 "{tag} 胜出：{}（证据链强度 {score:.2}，占比 {:.0}%，阈值 {:.0}%）",
                 support[idx].0,
-                share * 100.0,
-                CONVERGENCE_MIN_SHARE * 100.0
+                share * PERCENT_SCALE,
+                CONVERGENCE_MIN_SHARE * PERCENT_SCALE
             ));
         }
         None => summary.push_str("[未收敛] 本轮无有效论点"),
@@ -1412,3 +1412,7 @@ mod debate_tests {
         );
     }
 }
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 百分比换算：收敛度在内部是 0..1 比例。
+const PERCENT_SCALE: f64 = 100.0;

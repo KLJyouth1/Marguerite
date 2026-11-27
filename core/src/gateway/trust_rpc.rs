@@ -117,7 +117,12 @@ pub fn trust_grant(params: &Value) -> Value {
         session,
         json!({ "action": "grant", "id": id, "level": level.as_str(), "tool": tool }),
     );
-    json!({ "id": id, "entry": trust::trust_view(g.list().iter().find(|e| e.id == id).unwrap()) })
+    let entry = g
+        .list()
+        .iter()
+        .find(|e| e.id == id)
+        .map(|e| trust::trust_view(e));
+    json!({ "id": id, "entry": entry })
 }
 
 /// `trust.revoke`：撤销指定信任

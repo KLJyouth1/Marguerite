@@ -30,7 +30,7 @@ use serde::Serialize;
 use crate::context::compact_state::CompactState;
 use crate::context::session::{
     context_dir, estimate_tokens, read_session_context, ContextEntry, SessionContext,
-    DEFAULT_BUDGET,
+    UNKNOWN_WINDOW_BUDGET,
 };
 use crate::persistence::session::SessionManager;
 use crate::types::Message;
@@ -280,7 +280,7 @@ pub fn fork_session(
     let mut child_ctx = SessionContext {
         session: child_key.clone(),
         entries: Vec::new(),
-        budget: DEFAULT_BUDGET,
+        budget: UNKNOWN_WINDOW_BUDGET,
         compaction_count: 0,
         last_compact_ms: None,
         summary: None,
@@ -537,7 +537,7 @@ pub fn resume_session(
             notes.push(
                 "ledger: 该会话没有上下文台账，只能恢复转录消息（模型上下文为空）".to_string(),
             );
-            (DEFAULT_BUDGET, 0, None, None, 0, Vec::new())
+            (UNKNOWN_WINDOW_BUDGET, 0, None, None, 0, Vec::new())
         }
     };
     // 台账没记项目归属时回退 `sessions.db` 的归属（两条落盘路径可能只写了一边）。

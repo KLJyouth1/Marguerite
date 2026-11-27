@@ -5,17 +5,13 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Result};
 use serde::{Deserialize, Serialize};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::process::{Child, ChildStdin, ChildStdout, Command as TokioCommand};
 
-use std::process::Stdio;
-
-use crate::proc::SilentCommand;
+use crate::mcp::host::HostManager;
 
 /// stdio MCP 单次读取的超时。一个挂死的 MCP server 不得让握手 / tools/list /
 /// tools/call 无限阻塞（HTTP 路径早已有超时，stdio 此前没有）。
@@ -69,6 +65,11 @@ pub struct McpTool {
     /// 工具描述
     pub description: String,
     /// 输入参数 Schema (JSON Schema)
+    ///
+    /// MCP 规范字段名是 `inputSchema`（camelCase）；历史实现只认 `input_schema`，
+    /// 任何规范实现（含 `scripts/mcp-honesty-fixtures/fake_ready_server.py`）都会被
+    /// 判成「missing field input_schema」。两者都收，序列化仍沿用历史名。
+    #[serde(alias = "inputSchema")]
     pub input_schema: serde_json::Value,
 }
 
@@ -98,6 +99,16 @@ pub struct McpStdioSpec {
     pub command: String,
     pub args: Vec<String>,
     pub env: HashMap<String, String>,
+    /// 配置键（配置里的 server 名 / catalog id）。
+    ///
+    /// 只按 `command + args` 认进程会让「两条配置命令行相同、id 不同」的两个实例
+    /// 被当成同一台：第二台 acquire 时直接复用了第一台的子进程，两边工具面互相覆盖。
+    /// 带上配置键后：
+    /// - 同名同配置 → 同一 endpoint，跨轮/跨回合复用同一个宿主进程；
+    /// - 同名不同命令行、或不同名 → 不同 endpoint，各自独立进程、各自 `initialize`。
+    ///
+    /// `None` = 未标注的旧构造路径（保留原 `stdio:<command> <args>` 身份，行为不变）。
+    pub instance_key: Option<String>,
 }
 
 /// 单次 MCP 调用失败的分类：决定是否值得「重连一次」。
@@ -127,7 +138,11 @@ impl McpCallError {
 /// MCP 客户端
 ///
 /// 通过 HTTP JSON-RPC 或 stdio（子进程）与 MCP Server 通信，支持工具列表缓存。
-#[derive(Debug, Clone)]
+///
+/// stdio 模式下客户端**不再持有子进程**：子进程归进程级 [`HostManager`] 所有，
+/// 这里的工具缓存用 `RwLock` 做内部可变，允许 `Arc<McpClient>` 在回合中途
+/// 按需连接并写入 `tools/list` 结果（懒激活）。
+#[derive(Debug)]
 pub struct McpClient {
     /// MCP Server URL（HTTP 模式）
     server_url: String,
@@ -136,13 +151,27 @@ pub struct McpClient {
     /// stdio 模式规格（Some = 子进程传输）
     pub(crate) stdio: Option<McpStdioSpec>,
     /// 工具列表缓存
-    pub(crate) tools_cache: Vec<McpTool>,
+    tools_cache: RwLock<Vec<McpTool>>,
     /// 缓存 TTL
     cache_ttl: Duration,
     /// 上次缓存时间
-    last_cache_time: Instant,
+    last_cache_time: Mutex<Instant>,
     /// 连接状态（`Arc<AtomicBool>` 允许 `&self` 调用路径在传输失败后如实更新状态）
     connected: Arc<AtomicBool>,
+}
+
+impl Clone for McpClient {
+    fn clone(&self) -> Self {
+        Self {
+            server_url: self.server_url.clone(),
+            client: self.client.clone(),
+            stdio: self.stdio.clone(),
+            tools_cache: RwLock::new(self.cached_tools()),
+            cache_ttl: self.cache_ttl,
+            last_cache_time: Mutex::new(*self.last_cache_time.lock().unwrap_or_else(|e| e.into_inner())),
+            connected: self.connected.clone(),
+        }
+    }
 }
 
 impl McpClient {
@@ -152,15 +181,37 @@ impl McpClient {
             server_url: server_url.trim_end_matches('/').to_string(),
             client: reqwest::Client::new(),
             stdio: None,
-            tools_cache: Vec::new(),
+            tools_cache: RwLock::new(Vec::new()),
             cache_ttl: Duration::from_secs(300), // 5 分钟
-            last_cache_time: Instant::now(),
+            last_cache_time: Mutex::new(Instant::now()),
             connected: Arc::new(AtomicBool::new(false)),
         }
     }
 
     /// 创建 stdio MCP 客户端（子进程 JSON-RPC over stdin/stdout）
     pub fn new_stdio(command: &str, args: &[String], env: HashMap<String, String>) -> Self {
+        Self::new_stdio_inner(None, command, args, env)
+    }
+
+    /// 创建**带配置键**的 stdio 客户端：端点身份 = 配置键 + 命令行。
+    ///
+    /// 配置里的每台 server 都应该走这个构造（键用配置名）。只有真同名的两条配置
+    /// 才会复用同一个宿主进程；不同 id 的实例哪怕命令行一字不差也各自独立。
+    pub fn new_stdio_scoped(
+        instance_key: &str,
+        command: &str,
+        args: &[String],
+        env: HashMap<String, String>,
+    ) -> Self {
+        Self::new_stdio_inner(Some(instance_key.to_string()), command, args, env)
+    }
+
+    fn new_stdio_inner(
+        instance_key: Option<String>,
+        command: &str,
+        args: &[String],
+        env: HashMap<String, String>,
+    ) -> Self {
         Self {
             server_url: format!("stdio:{}", command),
             client: reqwest::Client::new(),
@@ -168,10 +219,11 @@ impl McpClient {
                 command: command.to_string(),
                 args: args.to_vec(),
                 env,
+                instance_key,
             }),
-            tools_cache: Vec::new(),
+            tools_cache: RwLock::new(Vec::new()),
             cache_ttl: Duration::from_secs(300),
-            last_cache_time: Instant::now(),
+            last_cache_time: Mutex::new(Instant::now()),
             connected: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -183,11 +235,16 @@ impl McpClient {
     /// 连接端点标识（#72 单调性守卫的**去重依据**，与展示用 [`label`] 刻意不同）。
     ///
     /// `label` 会为面板归一（`…/mcp` → "mcp"），不能拿来判重；判重必须用**全量端点**：
-    /// HTTP 用完整 URL（不同端口/路径 = 不同服务器），stdio 用 command + args
-    /// （同命令同参数 = 同一服务器的重复接入；参数不同 = 不同服务器）。
+    /// - stdio 带配置键时：`stdio:<key>|<command> <args>` —— 同名同配置复用同一进程，
+    ///   不同 id 的同命令行实例各自独立（不再互相冒充）；
+    /// - stdio 未带配置键时：`stdio:<command> <args>`（旧身份，行为不变）；
+    /// - HTTP：完整 URL（不同端口/路径 = 不同服务器）。
     pub fn endpoint_identity(&self) -> String {
         match &self.stdio {
-            Some(spec) => format!("stdio:{} {}", spec.command, spec.args.join(" ")),
+            Some(spec) => match spec.instance_key.as_deref() {
+                Some(key) => format!("stdio:{key}|{} {}", spec.command, spec.args.join(" ")),
+                None => format!("stdio:{} {}", spec.command, spec.args.join(" ")),
+            },
             None => format!("http:{}", self.server_url),
         }
     }
@@ -209,133 +266,121 @@ impl McpClient {
         }
     }
 
-    /// stdio 握手：启动子进程 → initialize(id=0) → notifications/initialized。
-    async fn stdio_handshake(&self) -> Result<(Child, ChildStdin, BufReader<ChildStdout>)> {
+    /// stdio 传输的统一入口：把阻塞的宿主操作挪进 `spawn_blocking`，
+    /// 不占 tokio worker（宿主内部按 endpoint 串行化，天然一次只有一条请求在飞）。
+    async fn with_host<T, F>(&self, op: F) -> Result<T>
+    where
+        F: FnOnce(&HostManager, &str, &McpStdioSpec) -> Result<T> + Send + 'static,
+        T: Send + 'static,
+    {
         let spec = self
             .stdio
-            .as_ref()
+            .clone()
             .ok_or_else(|| anyhow!("非 stdio 客户端"))?;
-        let mut cmd = TokioCommand::new(&spec.command);
-        cmd.silent();
-        cmd.args(&spec.args);
-        for (k, v) in &spec.env {
-            cmd.env(k, v);
-        }
-        cmd.stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true);
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| anyhow!("启动 stdio MCP 失败({}): {}", spec.command, e))?;
-        let mut stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| anyhow!("stdio MCP 无 stdin"))?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| anyhow!("stdio MCP 无 stdout"))?;
-        let mut reader = BufReader::new(stdout);
-
-        let init = serde_json::json!({
-            "jsonrpc": "2.0",
-            "id": 0,
-            "method": "initialize",
-            "params": {
-                "protocolVersion": "2024-11-05",
-                "capabilities": {},
-                "clientInfo": { "name": "marguerite", "version": "0.1.5" },
-            },
-        });
-        Self::stdio_send(&mut stdin, &init).await?;
-        let _resp = Self::stdio_read(&mut reader, 0, STDIO_READ_TIMEOUT).await?;
-        let notif = serde_json::json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
-        Self::stdio_send(&mut stdin, &notif).await?;
-        Ok((child, stdin, reader))
+        let endpoint = self.endpoint_identity();
+        tokio::task::spawn_blocking(move || {
+            let host = HostManager::global();
+            op(host, &endpoint, &spec)
+        })
+        .await
+        .map_err(|e| anyhow!("MCP 宿主任务失败: {e}"))?
     }
 
-    async fn stdio_send(stdin: &mut ChildStdin, req: &serde_json::Value) -> Result<()> {
-        let mut buf = serde_json::to_vec(req).unwrap_or_default();
-        buf.push(b'\n');
-        stdin.write_all(&buf).await?;
-        stdin.flush().await?;
-        Ok(())
+    /// 连接 MCP Server（= `open_session`，建立真正的 MCP 会话）。
+    ///
+    /// 旧实现把「HTTP 根路径 200/5xx」当成已连接：一个 nginx 首页就能骗过
+    /// `is_connected()`。现在可达性与会话建立分开：`probe()` 只证明主机活着，
+    /// `connect()` 必须完成 `initialize` 才置连接位。
+    pub async fn connect(&self) -> Result<()> {
+        self.open_session().await
     }
 
-    async fn stdio_read<R: tokio::io::AsyncBufRead + Unpin>(
-        reader: &mut R,
-        expected_id: u64,
-        timeout: Duration,
-    ) -> Result<serde_json::Value> {
-        let mut line = String::new();
-        loop {
-            line.clear();
-            // ⚠️ stdio 读必须有超时：一个挂死/不回包的 MCP server 会让 `read_line`
-            // 永久阻塞，进而卡死握手、tools/list 与每一次 tools/call（HTTP 路径早有
-            // 超时，stdio 此前没有）。超时后返回错误，让上层能放弃该 server。
-            // 超时值由调用方给出：控制面 30s，`tools/call` 按自适应预算放宽。
-            let n = match tokio::time::timeout(timeout, reader.read_line(&mut line)).await {
-                Ok(res) => res?,
-                Err(_) => {
-                    return Err(anyhow!(
-                        "stdio MCP 读取超时（{}s，等待 id={expected_id}）",
-                        timeout.as_secs()
-                    ))
-                }
-            };
-            if n == 0 {
-                return Err(anyhow!("stdio MCP 进程关闭，未返回 id={expected_id}"));
-            }
-            let t = line.trim();
-            if t.is_empty() {
-                continue;
-            }
-            let v: serde_json::Value =
-                serde_json::from_str(t).map_err(|e| anyhow!("stdio MCP 非 JSON 行: {e}"))?;
-            if v["id"].as_u64() == Some(expected_id) {
-                return Ok(v);
-            }
-        }
-    }
-
-    /// 连接 MCP Server（HTTP=根路径探活 / stdio=握手后退出）
-    pub async fn connect(&mut self) -> Result<()> {
-        self.handshake().await
-    }
-
-    /// 握手（不依赖 `&mut self`，供 `&self` 重连路径复用）。
-    async fn handshake(&self) -> Result<()> {
+    /// 传输层可达性探测：HTTP 只 GET 根路径（2xx/5xx 视为主机可达）；stdio 恒 Ok。
+    ///
+    /// **不置 connected**：可达 ≠ MCP 会话可用。反向代理 502、静态首页 200
+    /// 都会让本函数成功，但 `open_session()` 仍会失败 —— 这正是要区分的两种情况。
+    pub async fn probe(&self) -> Result<()> {
         if self.is_stdio() {
-            let (mut child, _, _) = self.stdio_handshake().await?;
-            let _ = child.kill().await;
-            self.connected.store(true, Ordering::SeqCst);
             return Ok(());
         }
-        // 尝试访问服务器根路径检查连通性
         let resp = self
             .client
             .get(&self.server_url)
             .timeout(Duration::from_secs(10))
             .send()
             .await
-            .map_err(|e| {
-                anyhow!(
-                    "Failed to connect to MCP server at {}: {}",
-                    self.server_url,
-                    e
-                )
-            })?;
-
+            .map_err(|e| anyhow!("无法连接 MCP 服务器 {}: {e}", self.server_url))?;
         if resp.status().is_success() || resp.status().is_server_error() {
-            // 服务器可达（即使返回 5xx 也说明服务器在运行）
-            self.connected.store(true, Ordering::SeqCst);
             Ok(())
         } else {
             Err(anyhow!(
                 "MCP server returned unexpected status: {}",
                 resp.status()
             ))
+        }
+    }
+
+    /// 建立 MCP 会话：HTTP 发 `initialize` 并校验 JSON-RPC `result`；stdio 走宿主 ensure。
+    ///
+    /// HTTP 分支不再接受「根路径可达」作为连接成功；`{"result":{...}}` 之外的响应
+    /// （HTML、空对象、纯文本、只有 `error`）一律报错并保持 `connected=false`。
+    pub async fn open_session(&self) -> Result<()> {
+        if self.is_stdio() {
+            // 宿主级复用：进程已在跑就只刷新 last_used，绝不再 initialize。
+            let result = self
+                .with_host(|host, endpoint, spec| host.ensure(endpoint, spec))
+                .await;
+            if result.is_ok() {
+                self.connected.store(true, Ordering::SeqCst);
+            }
+            return result;
+        }
+
+        let request = serde_json::json!({
+            "jsonrpc": "2.0",
+            "method": "initialize",
+            "id": 1,
+            "params": {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {
+                    "name": "marguerite",
+                    "version": env!("CARGO_PKG_VERSION")
+                }
+            }
+        });
+        let resp = self
+            .client
+            .post(&self.server_url)
+            .json(&request)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+            .map_err(|e| anyhow!("连接 MCP 服务器 {} 失败: {e}", self.server_url))?;
+        let status = resp.status();
+        if !status.is_success() {
+            return Err(anyhow!("MCP server returned unexpected status: {status}"));
+        }
+        let json: serde_json::Value = resp.json().await.map_err(|e| {
+            anyhow!(
+                "端点可达但不是 MCP 服务：initialize 未返回 JSON-RPC 响应（{e}）"
+            )
+        })?;
+        if let Some(error) = json.get("error") {
+            return Err(anyhow!(
+                "MCP initialize 返回错误（{}）：{}",
+                error["code"].as_i64().unwrap_or(0),
+                error["message"].as_str().unwrap_or("unknown")
+            ));
+        }
+        match json.get("result") {
+            Some(result) if result.is_object() => {
+                self.connected.store(true, Ordering::SeqCst);
+                Ok(())
+            }
+            _ => Err(anyhow!(
+                "端点可达但不是 MCP 服务：initialize 未返回 result 对象"
+            )),
         }
     }
 
@@ -346,7 +391,31 @@ impl McpClient {
     /// 只能清连接标志（见 `mark_disconnected`）。
     pub fn disconnect(&mut self) {
         self.mark_disconnected();
-        self.tools_cache.clear();
+        self.replace_cached_tools(Vec::new());
+    }
+
+    /// 当前缓存的工具（克隆）。
+    pub(crate) fn cached_tools(&self) -> Vec<McpTool> {
+        self.tools_cache
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// 覆写工具缓存（`list_tools` 与测试共用）。
+    pub(crate) fn replace_cached_tools(&self, tools: Vec<McpTool>) {
+        *self.tools_cache.write().unwrap_or_else(|e| e.into_inner()) = tools;
+        *self.last_cache_time.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+    }
+
+    fn cache_is_fresh(&self) -> bool {
+        !self.cached_tools().is_empty()
+            && self
+                .last_cache_time
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .elapsed()
+                < self.cache_ttl
     }
 
     /// 仅清除连接状态（不动工具缓存，可在 `&self` 重连路径中调用）。
@@ -358,37 +427,38 @@ impl McpClient {
     ///
     /// 缓存有效期内直接返回缓存，否则重新请求服务器。
     /// 传输层失败且当前为「已连接」时，清连接状态并**重连一次**再重试（有界）。
-    pub async fn list_tools(&mut self) -> Result<Vec<McpTool>> {
+    pub async fn list_tools(&self) -> Result<Vec<McpTool>> {
         // 检查缓存是否有效
-        if !self.tools_cache.is_empty() && self.last_cache_time.elapsed() < self.cache_ttl {
-            return Ok(self.tools_cache.clone());
+        if self.cache_is_fresh() {
+            return Ok(self.cached_tools());
         }
 
         match self.fetch_tools().await {
             Ok(tools) => {
-                self.tools_cache = tools.clone();
-                self.last_cache_time = Instant::now();
+                self.replace_cached_tools(tools.clone());
                 Ok(tools)
             }
             Err(first) if first.is_transport() && self.is_connected() => {
                 tracing::warn!(error = ?first, "MCP list_tools 传输失败，尝试一次重连");
-                // 清连接状态 + 缓存（disconnect 的生产调用者），再做一次重握手。
-                self.disconnect();
-                match self.handshake().await {
+                // 清连接状态 + 缓存（`list_tools` 为 `&self`，用内部可变状态）。
+                self.mark_disconnected();
+                self.replace_cached_tools(Vec::new());
+                match self.open_session().await {
                     Ok(()) => match self.fetch_tools().await {
                         Ok(tools) => {
-                            self.tools_cache = tools.clone();
-                            self.last_cache_time = Instant::now();
+                            self.replace_cached_tools(tools.clone());
                             Ok(tools)
                         }
                         Err(second) => {
                             // 重连后仍失败 → 状态置为未连接（真话）。
-                            self.disconnect();
+                            self.mark_disconnected();
+                            self.replace_cached_tools(Vec::new());
                             Err(second.into_error())
                         }
                     },
                     Err(re) => {
-                        self.disconnect();
+                        self.mark_disconnected();
+                        self.replace_cached_tools(Vec::new());
                         Err(anyhow!(
                             "MCP list_tools 重连失败: {re}; 原始错误: {}",
                             first.into_error()
@@ -400,38 +470,13 @@ impl McpClient {
         }
     }
 
-    /// 从服务器获取工具列表（HTTP=post JSON-RPC / stdio=子进程 JSON-RPC，单次无重连）
+    /// 从服务器获取工具列表（HTTP=post JSON-RPC / stdio=宿主进程 JSON-RPC，单次无重连）
     async fn fetch_tools(&self) -> Result<Vec<McpTool>, McpCallError> {
         if self.is_stdio() {
-            let (mut child, mut stdin, mut reader) = self
-                .stdio_handshake()
+            return self
+                .with_host(|host, endpoint, spec| host.list_tools(endpoint, spec))
                 .await
-                .map_err(McpCallError::Transport)?;
-            let request = serde_json::json!({
-                "jsonrpc": "2.0",
-                "method": "tools/list",
-                "params": {},
-                "id": 1,
-            });
-            Self::stdio_send(&mut stdin, &request)
-                .await
-                .map_err(McpCallError::Transport)?;
-            let json = Self::stdio_read(&mut reader, 1, STDIO_READ_TIMEOUT)
-                .await
-                .map_err(McpCallError::Transport)?;
-            let _ = child.kill().await;
-            if let Some(error) = json.get("error") {
-                return Err(McpCallError::Protocol(anyhow!(
-                    "MCP error ({}): {}",
-                    error["code"].as_i64().unwrap_or(0),
-                    error["message"].as_str().unwrap_or("unknown")
-                )));
-            }
-            let tools: Vec<McpTool> = serde_json::from_value(json["result"]["tools"].clone())
-                .map_err(|e| {
-                    McpCallError::Protocol(anyhow!("Failed to parse stdio tools list: {}", e))
-                })?;
-            return Ok(tools);
+                .map_err(McpCallError::Transport);
         }
 
         let request = serde_json::json!({
@@ -495,7 +540,7 @@ impl McpClient {
                 );
                 // 清连接状态 + 一次重握手。
                 self.mark_disconnected();
-                match self.handshake().await {
+                match self.open_session().await {
                     Ok(()) => match self.call_tool_once(name, args).await {
                         Ok(r) => Ok(r),
                         Err(second) => {
@@ -525,32 +570,21 @@ impl McpClient {
         args: &HashMap<String, String>,
     ) -> Result<McpToolResult, McpCallError> {
         if self.is_stdio() {
-            let (mut child, mut stdin, mut reader) = self
-                .stdio_handshake()
+            let owned_args = args.clone();
+            let owned_name = name.to_string();
+            let json = self
+                .with_host(move |host, endpoint, spec| {
+                    host.call_tool(
+                        endpoint,
+                        spec,
+                        &owned_name,
+                        &owned_args,
+                        tool_call_read_timeout(),
+                    )
+                })
                 .await
                 .map_err(McpCallError::Transport)?;
-            let request = serde_json::json!({
-                "jsonrpc": "2.0",
-                "method": "tools/call",
-                "params": { "name": name, "arguments": args },
-                "id": 1,
-            });
-            Self::stdio_send(&mut stdin, &request)
-                .await
-                .map_err(McpCallError::Transport)?;
-            let json = Self::stdio_read(&mut reader, 1, tool_call_read_timeout())
-                .await
-                .map_err(McpCallError::Transport)?;
-            let _ = child.kill().await;
-            if let Some(error) = json.get("error") {
-                return Err(McpCallError::Protocol(anyhow!(
-                    "MCP error calling '{}' ({}): {}",
-                    name,
-                    error["code"].as_i64().unwrap_or(0),
-                    error["message"].as_str().unwrap_or("unknown")
-                )));
-            }
-            return Self::parse_mcp_result(&json["result"]);
+            return Self::parse_mcp_result(&json);
         }
 
         let request = serde_json::json!({
@@ -643,10 +677,11 @@ impl McpClient {
         // 先按原始名精确匹配；再按**清洗后的名**匹配 —— LLM 看到的是清洗名
         // （见 `describe_mcp_tools`），只按原始名查会让含 `.` `/` 的工具
         // 「被广告却无法派发」。两种都支持，覆盖两种调用来源。
-        if let Some(t) = self.tools_cache.iter().find(|t| t.name == name) {
+        let tools = self.cached_tools();
+        if let Some(t) = tools.iter().find(|t| t.name == name) {
             return Some(t.clone());
         }
-        self.tools_cache
+        tools
             .iter()
             .find(|t| sanitize_mcp_tool_name(&t.name) == name)
             .cloned()
@@ -654,8 +689,7 @@ impl McpClient {
 
     /// 清除缓存
     pub fn clear_cache(&mut self) {
-        self.tools_cache.clear();
-        self.last_cache_time = Instant::now();
+        self.replace_cached_tools(Vec::new());
     }
 
     /// 检查是否已连接
@@ -673,7 +707,7 @@ mod tests {
         let client = McpClient::new("http://localhost:8080");
         assert_eq!(client.server_url, "http://localhost:8080");
         assert!(!client.is_connected());
-        assert!(client.tools_cache.is_empty());
+        assert!(client.cached_tools().is_empty());
     }
 
     #[test]
@@ -688,6 +722,31 @@ mod tests {
         assert!(client.stdio.is_some());
     }
 
+    /// 身份口径：配置键进端点，命令行相同的两个实例不得再被当成同一台。
+    #[test]
+    fn endpoint_identity_includes_instance_key() {
+        let args = vec!["server.py".to_string()];
+        let a = McpClient::new_stdio_scoped("excel-a", "python", &args, HashMap::new());
+        let b = McpClient::new_stdio_scoped("excel-b", "python", &args, HashMap::new());
+        let same = McpClient::new_stdio_scoped("excel-a", "python", &args, HashMap::new());
+
+        assert_ne!(
+            a.endpoint_identity(),
+            b.endpoint_identity(),
+            "不同配置键 + 相同命令行必须是两个端点"
+        );
+        assert_eq!(
+            a.endpoint_identity(),
+            same.endpoint_identity(),
+            "同名同配置必须归一为同一个端点（跨轮复用）"
+        );
+        assert_eq!(a.endpoint_identity(), "stdio:excel-a|python server.py");
+
+        // 未标注配置键的旧构造保持原身份串（网关等旧路径行为不变）。
+        let legacy = McpClient::new_stdio("python", &args, HashMap::new());
+        assert_eq!(legacy.endpoint_identity(), "stdio:python server.py");
+    }
+
     /// 回归守卫：对外广告的名字（清洗名）与派发时的查名必须一致。
     /// 历史缺陷：`describe_mcp_tools` 清洗、`get_tool` 按原始名查 → 含 `.` 的
     /// MCP 工具（如 `fs.read`）被广告成 `fs_read` 却永远派发失败。
@@ -696,12 +755,12 @@ mod tests {
         assert_eq!(sanitize_mcp_tool_name("fs.read"), "fs_read");
         assert_eq!(sanitize_mcp_tool_name("a/b-c_1"), "a_b-c_1");
 
-        let mut client = McpClient::new("http://localhost:8080");
-        client.tools_cache = vec![McpTool {
+        let client = McpClient::new("http://localhost:8080");
+        client.replace_cached_tools(vec![McpTool {
             name: "fs.read".to_string(),
             description: "read a file".to_string(),
             input_schema: serde_json::json!({}),
-        }];
+        }]);
         assert!(client.get_tool("fs.read").is_some(), "原始名仍应可命中");
         assert!(
             client.get_tool("fs_read").is_some(),
@@ -764,14 +823,14 @@ mod tests {
     #[test]
     fn test_mcp_client_clear_cache() {
         let mut client = McpClient::new("http://localhost:8080");
-        client.tools_cache = vec![McpTool {
+        client.replace_cached_tools(vec![McpTool {
             name: "test".to_string(),
             description: "test tool".to_string(),
             input_schema: serde_json::Value::Null,
-        }];
-        assert!(!client.tools_cache.is_empty());
+        }]);
+        assert!(!client.cached_tools().is_empty());
         client.clear_cache();
-        assert!(client.tools_cache.is_empty());
+        assert!(client.cached_tools().is_empty());
     }
 
     #[test]
@@ -835,9 +894,9 @@ mod tests {
 
     #[tokio::test]
     async fn test_mcp_client_connect_invalid_host() {
-        // 用「本机监听器回 404」构造确定性的连接失败场景：connect() 只把
-        // 2xx/5xx 视为可达，404 必须报错。不用「关闭端口必被拒」——宿主若开
-        // 系统代理（如 Clash），任意 loopback 端口都可能被代答 502 而误判可达。
+        // 用「本机监听器回 404」构造确定性的连接失败场景：connect() 只接受
+        // 完成 initialize 的 2xx MCP 响应，404 必须报错。不用「关闭端口必被拒」——
+        // 宿主若开系统代理（如 Clash），任意 loopback 端口都可能被代答 502 而误判可达。
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move {
@@ -857,7 +916,7 @@ mod tests {
             }
         });
 
-        let mut client = McpClient::new(&format!("http://{addr}"));
+        let client = McpClient::new(&format!("http://{addr}"));
         let result = client.connect().await;
         assert!(result.is_err(), "非 2xx/5xx 状态应确定性失败: {:?}", result);
         assert!(!client.is_connected());
@@ -867,15 +926,15 @@ mod tests {
     fn test_mcp_client_disconnect() {
         let mut client = McpClient::new("http://localhost:8080");
         client.connected.store(true, Ordering::SeqCst);
-        client.tools_cache = vec![McpTool {
+        client.replace_cached_tools(vec![McpTool {
             name: "test".to_string(),
             description: "".to_string(),
             input_schema: serde_json::Value::Null,
-        }];
+        }]);
 
         client.disconnect();
         assert!(!client.is_connected());
-        assert!(client.tools_cache.is_empty());
+        assert!(client.cached_tools().is_empty());
     }
 
     #[test]
@@ -895,6 +954,9 @@ mod tests {
         };
         assert!(error_result.is_error);
     }
+
+    /// 合法 MCP `initialize` 响应（connect/open_session 的新判据）。
+    const INIT_OK: &str = r#"{"jsonrpc":"2.0","result":{"protocolVersion":"2024-11-05","capabilities":{},"serverInfo":{"name":"mock","version":"1"}},"id":1}"#;
 
     /// 简易 mock HTTP 服务器：依次返回给定响应
     async fn mock_server(responses: Vec<(u16, String)>) -> String {
@@ -937,16 +999,37 @@ mod tests {
 
     #[tokio::test]
     async fn test_mcp_connect_success() {
-        let url = mock_server(vec![(200, "{}".to_string())]).await;
-        let mut client = McpClient::new(&url);
+        let url = mock_server(vec![(200, INIT_OK.to_string())]).await;
+        let client = McpClient::new(&url);
         client.connect().await.unwrap();
         assert!(client.is_connected());
+    }
+
+    /// 连通性负控：主机活着（根路径 200）但不是 MCP 端点时，
+    /// `probe()` 成功、`open_session()` / `connect()` 必须失败，且不得置 connected。
+    /// 修复前 `connect()` 只看 2xx/5xx，这里会假成功（nginx 首页即可骗过）。
+    #[tokio::test]
+    async fn test_mcp_probe_ok_but_non_mcp_endpoint_is_not_connected() {
+        let url = mock_server(vec![(200, "<html>nginx</html>".to_string())]).await;
+        let client = McpClient::new(&url);
+        assert!(client.probe().await.is_ok(), "根路径 200 应判定主机可达");
+        let err = client.open_session().await.unwrap_err();
+        assert!(
+            err.to_string().contains("不是 MCP"),
+            "必须区分「主机可达」与「MCP 会话可用」: {err}"
+        );
+        assert!(!client.is_connected(), "非 MCP 端点不得标记已连接");
+        assert!(
+            client.connect().await.is_err(),
+            "connect() 不得接受非 MCP 端点"
+        );
+        assert!(!client.is_connected());
     }
 
     #[tokio::test]
     async fn test_mcp_connect_unexpected_status() {
         let url = mock_server(vec![(404, "{}".to_string())]).await;
-        let mut client = McpClient::new(&url);
+        let client = McpClient::new(&url);
         assert!(client.connect().await.is_err());
         assert!(!client.is_connected());
     }
@@ -955,7 +1038,7 @@ mod tests {
     async fn test_mcp_list_tools_and_cache() {
         let body = r#"{"jsonrpc":"2.0","result":{"tools":[{"name":"echo","description":"Echo","input_schema":{"type":"object"}}]},"id":1}"#;
         let url = mock_server(vec![(200, body.to_string())]).await;
-        let mut client = McpClient::new(&url);
+        let client = McpClient::new(&url);
         let tools = client.list_tools().await.unwrap();
         assert_eq!(tools.len(), 1);
         assert_eq!(tools[0].name, "echo");
@@ -970,7 +1053,7 @@ mod tests {
     async fn test_mcp_list_tools_error_response() {
         let body = r#"{"jsonrpc":"2.0","error":{"code":-32001,"message":"server error"},"id":1}"#;
         let url = mock_server(vec![(200, body.to_string())]).await;
-        let mut client = McpClient::new(&url);
+        let client = McpClient::new(&url);
         let err = client.list_tools().await.unwrap_err();
         assert!(err.to_string().contains("server error"));
     }
@@ -978,7 +1061,7 @@ mod tests {
     #[tokio::test]
     async fn test_mcp_list_tools_http_error() {
         let url = mock_server(vec![(500, "{}".to_string())]).await;
-        let mut client = McpClient::new(&url);
+        let client = McpClient::new(&url);
         assert!(client.list_tools().await.is_err());
     }
 
@@ -1033,9 +1116,9 @@ mod tests {
         let url = mock_server(vec![(200, body.to_string())]).await;
         let mut client = McpClient::new(&url);
         let _ = client.list_tools().await.unwrap();
-        assert!(!client.tools_cache.is_empty());
+        assert!(!client.cached_tools().is_empty());
         client.clear_cache();
-        assert!(client.tools_cache.is_empty());
+        assert!(client.cached_tools().is_empty());
         assert!(client.get_tool("a").is_none());
     }
 
@@ -1056,15 +1139,15 @@ mod tests {
     #[tokio::test]
     async fn test_call_tool_reconnects_once_and_recovers() {
         let result_body = r#"{"jsonrpc":"2.0","result":{"content":[{"type":"text","text":"recovered"}],"isError":false},"id":1}"#;
-        // 顺序：connect 探活(200) → 首次 call_tool(500) → 重连探活(200) → 重试 call_tool(200 结果)
+        // 顺序：connect initialize(200) → 首次 call_tool(500) → 重连 initialize(200) → 重试 call_tool(200 结果)
         let url = mock_server(vec![
-            (200, "{}".to_string()),
+            (200, INIT_OK.to_string()),
             (500, "{}".to_string()),
-            (200, "{}".to_string()),
+            (200, INIT_OK.to_string()),
             (200, result_body.to_string()),
         ])
         .await;
-        let mut client = McpClient::new(&url);
+        let client = McpClient::new(&url);
         client.connect().await.unwrap();
         assert!(client.is_connected());
 
@@ -1079,9 +1162,9 @@ mod tests {
     /// D2：服务器持续失败 → 只重试一次即放弃，并报告「未连接」。
     #[tokio::test]
     async fn test_call_tool_gives_up_after_one_retry_when_dead() {
-        // connect 探活成功(200)；此后所有 tools/call 均 500。
-        let url = mock_server(vec![(200, "{}".to_string()), (500, "{}".to_string())]).await;
-        let mut client = McpClient::new(&url);
+        // connect initialize 成功；此后所有 tools/call 均 500。
+        let url = mock_server(vec![(200, INIT_OK.to_string()), (500, "{}".to_string())]).await;
+        let client = McpClient::new(&url);
         client.connect().await.unwrap();
         assert!(client.is_connected());
 
@@ -1101,13 +1184,13 @@ mod tests {
     async fn test_list_tools_reconnects_once_and_recovers() {
         let tools_body = r#"{"jsonrpc":"2.0","result":{"tools":[{"name":"echo","description":"Echo","input_schema":{}}]},"id":1}"#;
         let url = mock_server(vec![
-            (200, "{}".to_string()),              // connect 探活
+            (200, INIT_OK.to_string()),           // connect initialize
             (500, "{}".to_string()),              // 首次 list_tools 失败
-            (200, "{}".to_string()),              // 重连探活
+            (200, INIT_OK.to_string()),           // 重连 initialize
             (200, tools_body.to_string()),        // 重试 list_tools 成功
         ])
         .await;
-        let mut client = McpClient::new(&url);
+        let client = McpClient::new(&url);
         client.connect().await.unwrap();
 
         let tools = client.list_tools().await.unwrap();

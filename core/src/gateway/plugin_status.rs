@@ -11,13 +11,13 @@
 //!
 //! 不静默纪律（D1）：目录缺失/读不到/解析失败一律 `tracing::warn!` 带路径，绝不 `if let Ok` 吞掉。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use serde_json::{json, Value};
 
 use crate::gateway::market::plugin_manifest_dir;
-use crate::plugins::manifest::{Activation, PluginManifest};
+use crate::plugins::manifest::{Activation, ManifestIssue, PluginManifest};
 use crate::plugins::patch::{self, patches_dir, PatchLayer, PatchReport};
 use crate::plugins::slot::PluginSlot;
 
@@ -41,6 +41,11 @@ pub struct ManifestAssemblyStatus {
 pub struct PluginAssembly {
     pub slot: PluginSlot,
     pub manifests: Vec<PluginManifest>,
+    /// 被拒绝/降级的单份清单问题（**带文件名与项名**）。
+    ///
+    /// 生产读取走 `load_dir_reporting`：一份坏清单只丢它自己，不让整个插件面板空白；
+    /// 这些条目原样进 `plugins.status`，供前端逐条展示。
+    pub manifest_issues: Vec<ManifestIssue>,
     pub patches: Vec<PatchLayer>,
     pub report: PatchReport,
     pub manifest_status: Vec<ManifestAssemblyStatus>,
@@ -56,20 +61,18 @@ pub fn warm_assembly() -> &'static PluginAssembly {
 
 /// 执行一次完整装配（读清单 + 读 patch + `apply_layers`）。
 ///
-/// 任一步失败均**响亮 warn 但降级**，不让 boot 因「插件装配」而终止：
-/// - 清单装载失败 → 不含任何 manifest（warn 带路径）；
+/// 清单读取走 `PluginManifest::load_dir_reporting`：**逐份清单独立成败**，
+/// 坏清单记入 `manifest_issues` 并在 `plugins.status` 里逐条可见，不再让整批失败。
+/// `PluginManifest::load_dir` 的严格语义保留给门禁 / CI（打包前整批拦截）。
+///
+/// 其余步骤失败仍**响亮 warn 但降级**，不让 boot 因「插件装配」而终止：
+/// - 清单目录本身不可读 → 不含任何 manifest（warn 带路径，并记一条
+///   `manifest.manifests_dir_unreadable` 问题）；
 /// - patch 装载失败 → 不含任何 patch（warn）；
 /// - `apply_layers` 失败（环/缺失依赖）→ report 置空（warn）。
 pub fn assemble() -> PluginAssembly {
-    let manifests = match PluginManifest::load_dir(
-        &plugin_manifest_dir().unwrap_or_else(|| PathBuf::from("plugins/manifests")),
-    ) {
-        Ok(m) => m,
-        Err(e) => {
-            tracing::warn!(error=%e, "插件清单装载失败：装配将不含任何 manifest");
-            Vec::new()
-        }
-    };
+    let dir = plugin_manifest_dir().unwrap_or_else(|| PathBuf::from("plugins/manifests"));
+    let (manifests, manifest_issues) = load_manifests_reporting(&dir);
 
     let layers = match patches_dir().and_then(|d| PatchLayer::load_dir(&d).ok()) {
         Some(l) => l,
@@ -123,9 +126,43 @@ pub fn assemble() -> PluginAssembly {
     PluginAssembly {
         slot,
         manifests,
+        manifest_issues,
         patches: layers,
         report,
         manifest_status,
+    }
+}
+
+/// 逐份读取清单：**坏文件只影响自己**，其余照常返回。
+///
+/// 目录本身不可读时才退化为空清单 + 一条目录级问题（`manifest.manifests_dir_unreadable`），
+/// 但仍返回 `Ok` 之外的结构给装配用 —— 装配不接受任何「整批失败」。
+fn load_manifests_reporting(dir: &Path) -> (Vec<PluginManifest>, Vec<ManifestIssue>) {
+    match PluginManifest::load_dir_reporting(dir) {
+        Ok(report) => {
+            for issue in &report.issues {
+                tracing::warn!(
+                    file = %issue.file,
+                    item = %issue.item,
+                    code = %issue.code,
+                    "插件清单问题：{}",
+                    issue.message
+                );
+            }
+            (report.manifests, report.issues)
+        }
+        Err(e) => {
+            tracing::warn!(dir = %dir.display(), error = %e, "插件清单目录不可读：装配将不含任何 manifest");
+            (
+                Vec::new(),
+                vec![ManifestIssue::new(
+                    &dir.display().to_string(),
+                    "$",
+                    "manifest.manifests_dir_unreadable",
+                    format!("清单目录不可读：{e}"),
+                )],
+            )
+        }
     }
 }
 
@@ -190,8 +227,23 @@ pub fn status_json() -> Value {
         "errors": asm.report.errors,
     });
 
+    // 单份清单被拒/降级的原因：逐条带文件名与项名，面板据此展示而不整页空白。
+    let manifest_issues: Vec<Value> = asm
+        .manifest_issues
+        .iter()
+        .map(|i| {
+            json!({
+                "file": i.file,
+                "item": i.item,
+                "code": i.code,
+                "message": i.message,
+            })
+        })
+        .collect();
+
     let summary = json!({
         "manifests_total": asm.manifests.len(),
+        "manifest_issues_total": asm.manifest_issues.len(),
         "assembled_count": asm.manifest_status.iter().filter(|m| m.assembled).count(),
         "patches_total": asm.patches.len(),
         "applied": asm.report.applied.len(),
@@ -208,6 +260,7 @@ pub fn status_json() -> Value {
             "error": registry_error,
         },
         "manifests": manifests,
+        "manifest_issues": manifest_issues,
         "slots": slots,
         "report": report,
         "summary": summary,
@@ -247,6 +300,60 @@ mod tests {
             text.contains("broken.plugin.json"),
             "错误信息须含文件名，实际: {text}"
         );
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// 生产读取：3 好 2 坏只丢坏的，好的照常列出，坏的逐条带文件名与项名。
+    ///
+    /// 读数口径：`manifests=3 issues=2`；坏清单不再导致整批为空。
+    #[test]
+    fn reporting_load_keeps_good_manifests_and_names_bad_ones() {
+        let dir = unique_tmp_dir("manifest-3good-2bad");
+        for i in 1..=3 {
+            std::fs::write(
+                dir.join(format!("good-{i}.plugin.json")),
+                format!(
+                    r#"{{"name":"good-{i}","version":"0.1.0","description":"g","capabilities":["x.run"]}}"#
+                ),
+            )
+            .unwrap();
+        }
+        std::fs::write(
+            dir.join("bad-kind.plugin.json"),
+            r#"{"name":"bad-kind","version":"0.1.0","description":"d","interface":"galaxy","capabilities":["x.run"]}"#,
+        )
+        .unwrap();
+        std::fs::write(dir.join("bad-json.plugin.json"), "{ not json").unwrap();
+
+        let (manifests, issues) = load_manifests_reporting(&dir);
+        println!(
+            "B1-05 装配读数：manifests={} issues={}",
+            manifests.len(),
+            issues.len()
+        );
+        assert_eq!(manifests.len(), 3, "3 份好清单必须照常列出");
+        assert_eq!(issues.len(), 2, "2 份坏清单必须逐条报出");
+
+        for issue in &issues {
+            assert!(
+                issue.file.ends_with(".plugin.json"),
+                "问题须带文件名，实际 `{}`",
+                issue.file
+            );
+            assert!(!issue.item.is_empty(), "问题须带项名：{issue:?}");
+        }
+        let kind_issue = issues
+            .iter()
+            .find(|i| i.code == "manifest.interface_unknown")
+            .unwrap_or_else(|| panic!("缺少 interface_unknown：{issues:?}"));
+        assert!(kind_issue.file.ends_with("bad-kind.plugin.json"));
+        assert_eq!(kind_issue.item, "interface");
+        let json_issue = issues
+            .iter()
+            .find(|i| i.code == "manifest.invalid_json")
+            .unwrap_or_else(|| panic!("缺少 invalid_json：{issues:?}"));
+        assert!(json_issue.file.ends_with("bad-json.plugin.json"));
 
         std::fs::remove_dir_all(&dir).ok();
     }

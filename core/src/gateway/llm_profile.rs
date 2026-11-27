@@ -19,13 +19,44 @@ use crate::persistence::config::Config;
 /// 也支持 `apiKeyEnv`：只存变量名，运行期由 BYOK 回退链按名解析。
 pub(crate) fn llm_profile_upsert(params: &Value) -> Result<Value, RpcError> {
     use crate::model::registry::{ModelProfile, ProfileKind};
-    let provider_id = params
+    let raw_provider_id = params
         .get("providerId")
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .ok_or_else(|| RpcError::new("INVALID_REQUEST", "缺少 providerId"))?
         .to_string();
+    // 自定义服务商必须落在 `customcp_*` 命名空间：否则输入框「添加自定义模型」
+    // 写 providerId="deepseek" 时会占用**内置服务商**的键，与内置同名模型并存时
+    // 列表/激活互相覆盖（漂移）。已知内置 provider 且未声明 custom 的不动。
+    let declared_custom = params
+        .get("kind")
+        .and_then(Value::as_str)
+        .map(|k| k.trim().eq_ignore_ascii_case("custom"))
+        .unwrap_or(false);
+    let provider_id = if declared_custom {
+        crate::gateway::custom_providers::canonical_custom_provider_id(&raw_provider_id)
+    } else {
+        raw_provider_id.clone()
+    };
+
+    // 保存即校验 provider 是否被两侧注册表认识。
+    //
+    // 实测缺陷（2026-11-11）：配置 `provider="trae"` 能一路存进 models.json，
+    // 直到回合运行才由 Python 侧车抛 `ProviderBuildError: Unknown provider 'trae'` ——
+    // 而且没有错误事件、没有终态，界面表现为挂死。放在保存边界拒绝，用户当场看到
+    // 「这个名字不认识 + 该用什么」，而不是几小时后看到一个卡住的回合。
+    if !crate::model::preflight::is_known_provider(&provider_id) {
+        return Err(RpcError::new(
+            "PROVIDER_UNKNOWN",
+            format!(
+                "未知服务商 '{provider_id}'：运行时会在 provider 注册表查找失败并挂死。\
+                 请改用注册表内的 id（如 deepseek / openai / custom），\
+                 本仓自定义服务商请用 {}<id>",
+                crate::model::preflight::CUSTOM_PROVIDER_ID_PREFIX
+            ),
+        ));
+    }
 
     // 凭据：显式 apiKey > apiKeyEnv 引用 > keepCurrentSecret 保留现状
     let explicit_key = params
@@ -246,8 +277,18 @@ pub(crate) fn llm_profile_activate(
     let mut selector = crate::model::selector::ModelSelector::load()
         .map_err(|e| RpcError::new("PROFILE_LOAD_FAILED", e.to_string()))?;
     let target = if profile_id_param.is_empty() {
-        resolve_activation_profile(selector.registry(), &provider_id, &model_override).ok_or_else(
-            || {
+        // 兼容旧调用方：输入框「添加自定义模型」保存时已收敛到 `customcp_*`，
+        // 但它回传的仍是用户填的 slug。先按原名找，找不到再按规范 id 找一次，
+        // 否则「保存成功、激活报未知服务商」又是一次静默漂移。
+        let canonical =
+            crate::gateway::custom_providers::canonical_custom_provider_id(&provider_id);
+        resolve_activation_profile(selector.registry(), &provider_id, &model_override)
+            .or_else(|| {
+                (canonical != provider_id)
+                    .then(|| resolve_activation_profile(selector.registry(), &canonical, &model_override))
+                    .flatten()
+            })
+            .ok_or_else(|| {
                 RpcError::new(
                     "onboarding.llmProfile.unknown_provider",
                     format!(
@@ -260,8 +301,7 @@ pub(crate) fn llm_profile_activate(
                         }
                     ),
                 )
-            },
-        )?
+            })?
     } else {
         if !selector.registry().profiles.contains_key(&profile_id_param) {
             return Err(RpcError::new(
@@ -369,7 +409,13 @@ fn resolve_activation_profile(
     let prefix = format!("{provider_id}-");
     let mut best: Option<(u8, String)> = None;
     for (id, p) in &reg.profiles {
-        if !model_override.is_empty() && p.model != model_override {
+        // `model_override` 的两种合法写法都要认：
+        // ① 上游 model id（`config.yaml` 的 `model_name`，也是 `p.model` 的值）；
+        // ② 档案 id（控制台模型列表直接展示、用户点选后回传的就是它）。
+        // 只认 ① 会让「按档案名点名」一律落到 None —— 表现为「这个模型不存在」，
+        // 而它明明就在列表里。两种写法不可能互相冒充：id 相等即该档案自身。
+        if !model_override.is_empty() && p.model != model_override && id.as_str() != model_override
+        {
             continue;
         }
         let rank = if id.as_str() == primary_id {
@@ -424,6 +470,7 @@ fn mirror_active_into_config(
     cfg.model.api_key = crate::model::byok::resolve_api_key(
         &profile.id,
         &profile.provider,
+        &profile.base_url,
         &profile.api_key,
         &profile.api_key_env,
         None,
@@ -516,6 +563,7 @@ pub(crate) fn reconcile_routing_candidates(ctx: &GatewayContext) -> Result<Confi
         live.model.api_key = crate::model::byok::resolve_api_key(
             &profile.id,
             &profile.provider,
+            &profile.base_url,
             &profile.api_key,
             &profile.api_key_env,
             None,

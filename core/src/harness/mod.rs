@@ -1,3 +1,5 @@
+//! WIRING_STATE: unwired
+//!
 //! 原生 harness 层：子代理隔离 / 生命周期钩子 / 动态路由 / 检查点
 //!
 //! 本模块把散落在业界 agent harness 中的几项关键工程语义，蒸馏为本仓原生能力，
@@ -13,12 +15,22 @@
 //!
 //! [`Harness`] 是对外单一入口：`capabilities()` 暴露能力清单，
 //! `run_isolated()` 把钩子、预算、并发、路由四者串成一次完整的隔离执行。
+//!
+//! # 接线状态（`WIRING_STATE: unwired`）
+//!
+//! 截至 2026-11-25，[`Harness`] 除自身单测外**没有任何生产构造点**：网关的子代理/团队
+//! 路径各自持有 [`crate::agent::subagent::SubAgentManager`]（带会话归属、进度上报器、
+//! 取消信号、按领地的 scoped 注册表），直接替换成 [`Harness::new`] 会丢掉这些语义，
+//! 属于有行为回归风险的改造，因此本轮不做。状态以 [`FACADE_WIRING`]（编译期常量）与
+//! `scripts/check_wiring_claims.py` 的 `unwired` 登记共同守住：一旦生产代码出现
+//! `Harness::new`，守卫判红并要求同步改状态。
 
 pub mod checkpoint;
 pub mod decision_guard;
 pub mod dispatch;
 pub mod distill;
 pub mod dsh_bridge;
+pub mod dsh_plugin_host;
 pub mod edg;
 pub mod eval;
 pub mod evolve;
@@ -30,6 +42,7 @@ pub mod registry;
 pub mod routing;
 pub mod subagent;
 pub mod trust;
+pub mod working_ledger;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -76,6 +89,32 @@ pub use trust::{
     budget_gate, trust_gate, BudgetVerdict, ChangeKind, ChangeProposal, ChangeRecord,
     EditBudget, TrustVerdict, VerificationRecord,
 };
+
+/// [`Harness`] 门面的接线状态（编译期可见，模块头 `WIRING_STATE` 与门禁登记三处一致）。
+///
+/// 为什么它是常量而不是注释：`scripts/check_wiring_claims.py` 以 `unwired` 登记本模块，
+/// 生产代码里一旦出现 `Harness::new` 即判红；把状态同时钉成常量，任何一侧先动都会
+/// 在编译/单测/门禁三省之一暴露，避免「声称未接线、其实已接线」的声明漂移。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FacadeWiring {
+    /// 生产路径上没有构造/调用点（本轮状态）。
+    NotWired,
+    /// 至少一条生产路径经门面执行。
+    Wired,
+}
+
+/// 当前门面接线状态。改它之前先读模块头的「接线状态」一节。
+pub const FACADE_WIRING: FacadeWiring = FacadeWiring::NotWired;
+
+impl FacadeWiring {
+    /// 稳定机器标识（`harness.status` 直接展示，不做布尔折叠）。
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NotWired => "unwired",
+            Self::Wired => "wired",
+        }
+    }
+}
 
 /// harness 配置
 #[derive(Debug, Clone)]
@@ -537,5 +576,17 @@ mod tests {
         assert!(c.max_concurrent >= 1);
         assert!(c.budget_per_subagent > 0);
         assert_eq!(c.policy, RoutingPolicy::Balanced);
+    }
+
+    /// 门面接线状态是被断言的事实：改动它（无论是真接线还是回退）都必须同时改
+    /// 模块头标记与 `scripts/check_wiring_claims.py` 的登记，否则这里先红。
+    #[test]
+    fn facade_wiring_state_is_registered_and_matches_the_header() {
+        assert_eq!(FACADE_WIRING, FacadeWiring::NotWired);
+        let src = include_str!("mod.rs");
+        assert!(
+            src.contains("WIRING_STATE: unwired"),
+            "模块头标记与 FACADE_WIRING 必须一致"
+        );
     }
 }

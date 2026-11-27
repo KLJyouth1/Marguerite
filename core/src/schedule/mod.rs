@@ -1,3 +1,5 @@
+
+
 //! DSH schedule 会话级提醒移植（上游 dsh-schedule 包）
 //!
 //! 三种触发（对齐上游 ScheduleRecord）：
@@ -121,7 +123,7 @@ impl ScheduleStore {
         };
         // 多连接并发（调度 runner / 网关 RPC / CLI）时不要立刻报 locked：
         // 写事务很短，5s 忙等足以避免「恰好同时写」被当成失败。
-        let _ = conn.busy_timeout(std::time::Duration::from_secs(5));
+        let _ = conn.busy_timeout(std::time::Duration::from_secs(SCHEDULE_DB_TIMEOUT_SECS));
         let store = Self { conn };
         store.ensure_schema()?;
         Ok(store)
@@ -928,6 +930,11 @@ fn shade(tokens: i64, max: i64) -> char {
         '@'
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 调度库的锁等待上限（秒）。
+const SCHEDULE_DB_TIMEOUT_SECS: u64 = 5;
 
 #[cfg(test)]
 mod tests {

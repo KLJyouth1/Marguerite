@@ -227,6 +227,9 @@ pub(crate) async fn mode_switch(ctx: &GatewayContext, params: &Value) -> Result<
     // 3×3 优先：`userMode`（如 "standard_doit"）经 from_user_mode 派生运行时执行档；
     // 兼容旧路径：`kind`/`mode` 直接给 ModeKind 名。
     use crate::domain::UserMode;
+    // 用户原始输入要留着：别名（如 `swarm`）落到 Bloom 时，回包与事件都要带上
+    // 「你没选到你以为的那一档」的提示，否则就是静默降级。
+    let mut raw_kind: Option<String> = None;
     let target = if let Some(um_key) = params
         .get("userMode")
         .and_then(Value::as_str)
@@ -241,9 +244,11 @@ pub(crate) async fn mode_switch(ctx: &GatewayContext, params: &Value) -> Result<
             .and_then(Value::as_str)
             .or_else(|| params.get("mode").and_then(Value::as_str))
             .unwrap_or("agent");
+        raw_kind = Some(kind.to_string());
         crate::mode::ModeKind::from_name(kind)
             .ok_or_else(|| RpcError::new("INVALID_REQUEST", format!("无效模式: {kind}")))?
     };
+    let alias_notice = raw_kind.as_deref().and_then(crate::mode::alias_notice);
 
     // 记录切换前的模式：事件与审计日志的 `from` 必须反映**真实**来源。
     // 历史缺陷：两者都硬编码 `"from": "agent"`，于是从 plan/bloom 切到别的模式时，
@@ -251,7 +256,10 @@ pub(crate) async fn mode_switch(ctx: &GatewayContext, params: &Value) -> Result<
     let previous = crate::mode::runtime_mode();
 
     let mut cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
-    cfg.bloom.parallel_enabled = target == crate::mode::ModeKind::Bloom;
+    // 持久化**整份** mode 状态（模式名 + 旧布尔镜像），而不只是 Bloom 一位。
+    // 旧实现只写 `bloom.parallel_enabled`：Plan / Ensemble / Omni 都表达不出来，
+    // 重启后只能回落 Agent（用户以为切了、实际没切）。
+    crate::mode::persist::apply_mode_to_config(&mut cfg, target);
     if let Err(e) = cfg.save() {
         return Err(RpcError::new(
             "CONFIG_SAVE_FAILED",
@@ -261,11 +269,16 @@ pub(crate) async fn mode_switch(ctx: &GatewayContext, params: &Value) -> Result<
     // 只有持久化成功才切换运行时并发布事件，避免内存状态先于真实状态前进。
     crate::mode::set_runtime_mode(target);
 
-    ctx.bus.publish(crate::events::Envelope::mode_changed(
-        "core",
-        previous.as_str(),
-        target.as_str(),
-    ));
+    let envelope = match alias_notice.as_ref() {
+        Some(n) => crate::events::Envelope::mode_changed_with_notice(
+            "core",
+            previous.as_str(),
+            target.as_str(),
+            n,
+        ),
+        None => crate::events::Envelope::mode_changed("core", previous.as_str(), target.as_str()),
+    };
+    ctx.bus.publish(envelope);
 
     // M3-D1 产品事件：切换 Mode（总线已由上方发布，这里仅落审计日志）
     crate::events::product::audit(
@@ -274,15 +287,44 @@ pub(crate) async fn mode_switch(ctx: &GatewayContext, params: &Value) -> Result<
         serde_json::json!({ "from": previous.as_str(), "to": target.as_str() }),
     );
 
-    Ok(json!({
+    let mut resp = json!({
         "ok": true,
         "kind": target.as_str(),
         "runtimeKind": crate::mode::runtime_mode().as_str(),
         "userMode": crate::mode::default_user_mode_for(target).as_key(),
-    }))
+    });
+    // 别名降级提示：顶层通用字段（与 `gateway::market` 的 `warning`、`gateway::line`
+    // 的 `warnings` 同形），前端现有的模式切换反馈位可直接渲染。
+    if let Some(n) = alias_notice.as_ref() {
+        resp["notice"] = json!({
+            "code": n.code,
+            "input": n.input,
+            "kind": n.kind,
+            "message": n.message,
+            "params": n.params,
+        });
+    }
+    Ok(resp)
 }
 
 /// `models.routing.set`：设置模型路由模式并持久化到 config.yaml。
+///
+/// # 两步操作契约（不是漏联动）
+///
+/// 路由档位与运行时编排形态是**两个独立事实**，一次切换需要两步：
+///
+/// 1. `models.routing.set { mode }` —— 只落 `model_routing.mode`（direct/router/
+///    ensemble/bloom/omni），决定“请求怎么选模型”；
+/// 2. `mode.switch { kind }` —— 落运行时 ModeKind（agent/bloom/omni-transcend），
+///    决定“编排形态与工具面”。
+///
+/// 前端单一事实源 `webui/src/types/modelRouting.ts::MODEL_ROUTING_BRIDGE` 把 UI 档位
+/// 同时映射到这两步，并在 `useChatFeatureToggles.setModelRoutingMode` 里依次调用；
+/// 只发第 1 步会出现“配置已是 bloom、运行时仍是 agent”的**可见但不报错**的分歧。
+///
+/// 后端只在 `omni` 的进入/退出上做联动（进入 → OmniTranscend，退出 → Agent），
+/// 其余档位保持两步显式操作，避免 RPC 客户端被隐式改模式。
+/// 若未来新增档位，必须同时更新这张桥接表与该注释。
 pub(crate) async fn models_routing_set(
     ctx: &GatewayContext,
     params: &Value,
@@ -313,7 +355,8 @@ pub(crate) async fn models_routing_set(
     let mut cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
     cfg.model_routing.mode = mode.clone();
     if let Some(target) = linked_target {
-        cfg.bloom.parallel_enabled = target == crate::mode::ModeKind::Bloom;
+        // 与 mode.switch 同一套持久化：联动切换也必须能被重启恢复。
+        crate::mode::persist::apply_mode_to_config(&mut cfg, target);
     }
     // 路由模式与关联运行模式共用一次持久化：不存在第一次已落盘、第二次才失败的窗口。
     if let Err(e) = cfg.save() {
@@ -456,6 +499,71 @@ mod tests {
         assert_eq!(runtime_after, crate::mode::ModeKind::Agent);
     }
 
+    /// 别名切换必须在回包里带上可见提示（webui 靠顶层 `notice` 渲染，TUI 靠同一文案），
+    /// 而规范名不得附带提示——否则每次切换都多一句无关的话。
+    #[test]
+    fn mode_switch_returns_alias_notice() {
+        let _runtime_guard = crate::mode::test_runtime_mode_guard();
+        let previous = crate::mode::runtime_mode();
+        let tmp = crate::tests::test_serialization::unique_temp_path("mode-switch-notice");
+        std::fs::create_dir_all(&tmp).unwrap();
+        let old_override = Config::current_config_dir_override();
+        Config::set_config_dir_override(tmp.clone());
+        // 先落一份默认配置，保证 `mode_switch` 的保存有可写目录（不是把目录建成文件）。
+        Config::default().save().unwrap();
+        let ctx = crate::gateway::methods::GatewayContext {
+            config: Config::default(),
+            token: "t".into(),
+            started_at: std::time::Instant::now(),
+            bus: std::sync::Arc::new(crate::events::EventBus::default()),
+        };
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let mut rx = ctx.bus.subscribe("**");
+        let swarm = rt
+            .block_on(mode_switch(&ctx, &json!({ "kind": "swarm" })))
+            .expect("mode.switch(swarm) 应成功");
+        let canonical = rt
+            .block_on(mode_switch(&ctx, &json!({ "kind": "plan" })))
+            .expect("mode.switch(plan) 应成功");
+        crate::mode::set_runtime_mode(previous);
+        crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = old_override);
+        std::fs::remove_dir_all(&tmp).unwrap();
+
+        assert_eq!(swarm["kind"], "bloom");
+        assert_eq!(swarm["notice"]["code"], "alias_deprecated");
+        assert_eq!(swarm["notice"]["input"], "swarm");
+        assert_eq!(swarm["notice"]["kind"], "bloom");
+        assert!(
+            swarm["notice"]["message"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("蜂群"),
+            "提示必须说清蜂群的可达条件：{}",
+            swarm["notice"]
+        );
+        assert!(
+            canonical.get("notice").is_none(),
+            "规范名不应附带别名提示：{canonical}"
+        );
+
+        // 事件路径必须带同一份 notice：只挂回包等于只接了一半。
+        let mut frames = Vec::new();
+        while let Ok(env) = rx.try_recv() {
+            frames.push(env);
+        }
+        let changed = frames
+            .iter()
+            .find(|e| e.payload["kind"] == "mode.changed")
+            .expect("切换必须广播 mode.changed");
+        assert_eq!(changed.payload["notice"]["code"], "alias_deprecated");
+        assert!(
+            changed.payload["notice"]["params"].is_object(),
+            "事件 payload 必须带 notice.params：{}",
+            changed.payload
+        );
+        assert_eq!(changed.payload["to"], "bloom");
+    }
+
     #[test]
     fn models_routing_save_failure_does_not_publish_new_config() {
         let _runtime_guard = crate::mode::test_runtime_mode_guard();
@@ -478,8 +586,8 @@ mod tests {
         let result = tokio::runtime::Runtime::new()
             .unwrap()
             .block_on(models_routing_set(&ctx, &json!({ "mode": "router" })));
-        let effective_mode = crate::gateway::chat::effective_config()
-            .map(|c| c.model_routing.mode.clone());
+        let effective_mode =
+            crate::gateway::chat::effective_config().map(|c| c.model_routing.mode.clone());
         crate::mode::set_runtime_mode(previous_mode);
         match previous_effective {
             Some(c) => crate::gateway::chat::publish_effective_config(c),
@@ -521,9 +629,8 @@ mod tests {
             .block_on(models_routing_set(&ctx, &json!({ "mode": "omni" })));
         let runtime_after = crate::mode::runtime_mode();
         let saved = Config::load().unwrap();
-        let effective = crate::gateway::chat::effective_config().map(|c| {
-            (c.model_routing.mode.clone(), c.bloom.parallel_enabled)
-        });
+        let effective = crate::gateway::chat::effective_config()
+            .map(|c| (c.model_routing.mode.clone(), c.bloom.parallel_enabled));
         drop(second_save);
         crate::mode::set_runtime_mode(previous_mode);
         match previous_effective {

@@ -1,6 +1,6 @@
 [package]
 name = "marguerite-core"
-version = "0.2.23"
+version = "0.2.25"
 edition = "2021"
 description = "Marguerite CLI Workbench - Core Engine"
 
@@ -57,6 +57,12 @@ ruzstd = "0.9"
 # lockfile 内（`tauri → image → png`），不新增下载。
 png = "0.18"
 
+# Office 附件文本抽取（docx/xlsx/pptx）：只读 zip 里的 XML，不引解析器。
+# `zip` 已在 workspace lockfile 内（`tauri → zip`），不新增下载。
+zip = { version = "9", default-features = false, features = ["deflate"] }
+# PDF 文本层：只解 FlateDecode 内容流，不引 PDF 解析器（lock 内已有）。
+flate2 = "1"
+
 # 模型密钥加密（BYOK）：纯 Rust 的 AES-256-GCM（Fernet 风格令牌），
 # 不依赖 openssl，Windows MSVC 下可直接编译。
 aes-gcm = "0.10.3"
@@ -88,6 +94,10 @@ tokenizers = "0.23"
 
 [dev-dependencies]
 tokio-test = "0.4"
+# 单测需要 `tokio::time::pause()` / `#[tokio::test(start_paused = true)]` 证明
+# 审批等待不靠 sleep 轮询推进；`full` 不含 test-util，故在测试依赖里追加。
+# 与上面的 tokio 同版本，仅对测试构建并集特性，不改变发布产物。
+tokio = { version = "1.44.2", features = ["full", "test-util"] }
 # 供 examples/tui_frame.rs 使用：ratatui 渲染宽字符时把后续单元格清成**空格**
 # 而不是标记为 skip，所以要忠实还原一帧就必须知道字形的真实显示宽度。
 # 它本来就在 lockfile 里（ratatui 依赖 0.1.x），不会新增外部 crate。
@@ -120,17 +130,39 @@ windows = { version = "0.62.1", features = [
     # P1-5：侧车内存围栏。CreateJobObjectW / SetInformationJobObject /
     # AssignProcessToJobObject + JOBOBJECT_EXTENDED_LIMIT_INFORMATION.JobMemoryLimit。
     "Win32_System_JobObjects",
+    # Rust exec 新 spawner（security/win_spawn.rs）：CreatePipe（匿名管道）、
+    # CreateFileW（NUL 作 stdin）、StartupInfo 的 STARTF_USESTDHANDLES。
+    "Win32_System_Pipes",
+    "Win32_Storage_FileSystem",
     # CreateJobObjectW 的 SECURITY_ATTRIBUTES 形参由 Win32_Security feature 门控。
     "Win32_Security",
+    # Step 3：AppContainer profile 的派生/创建/删除（DeriveAppContainerSidFromAppContainerName 等）。
+    "Win32_Security_Isolation",
     # B1：UIA 桥。IUIAutomation / IUIAutomationElement / IUIAutomationTreeWalker /
     # IUIAutomationInvokePattern(Toggle/SelectionItem) 全部位于 Win32_UI_Accessibility
     # 之后，未启用时连 `use` 都会编译失败（这正是此前 WindowsUiaSource 只能软失败的硬约束）。
     "Win32_UI_Accessibility",
     # 前台窗口句柄：GetForegroundWindow / SetForegroundWindow。
     "Win32_UI_WindowsAndMessaging",
+    # 原生指针：SetCursorPos / GetCursorPos / SendInput（此前鼠标注入靠生成
+    # PowerShell + Add-Type P/Invoke，属于「能跑但不是原生」；鼠标集群需要每帧
+    # 低延迟注入，再走子进程会拖到 30fps 以下且每次拉起进程有可见毛刺）。
+    "Win32_UI_Input_KeyboardAndMouse",
+    # 多指针悬浮层：GDI 绘制箭头/胶囊/文字（置顶、点击穿透、色键透明）。
+    "Win32_Graphics_Gdi",
     # W3.2：用系统默认程序打开文件走 ShellExecuteW（不经 cmd /c start，
     # 路径里的 & | 不再被解释成命令分隔符）。
     "Win32_UI_Shell",
+    # 系统 OCR（Windows.Media.Ocr）：RoInitialize(RO_INIT_MULTITHREADED) 在
+    # Win32_System_WinRT 之后。整套 WinRT 命名空间是**系统 API**，零安装、离线可用，
+    # 因此比外挂 tesseract 更适合作为内置能力（详见 core/src/vision/system_ocr.rs）。
+    "Win32_System_WinRT",
+    "Foundation",
+    "Foundation_Collections",
+    "Globalization",
+    "Graphics_Imaging",
+    "Media_Ocr",
+    "Storage_Streams",
 ] }
 
 # WP-D（线 D）：Windows 注册表登记（registry.register/status/unregister）。

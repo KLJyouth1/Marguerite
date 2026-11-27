@@ -24,6 +24,8 @@
 //! 「本轮只出 warn/info，不出 error」，而规则类才可以 error。
 
 pub mod apply;
+/// base-branch 审查：用 `git merge-base` 只审「实际会合入的改动」。
+pub mod base_branch;
 
 use serde_json::{json, Value};
 

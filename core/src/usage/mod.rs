@@ -61,6 +61,10 @@ pub struct TraceAttribution {
     pub tool_result_bytes: Option<u64>,
     pub tool_name: Option<String>,
     pub step_index: Option<usize>,
+    /// 根（父）会话键：当计量归到子执行会话（编队节点 `会话#节点` / 子代理）时，
+    /// 这里携带父会话键，让子用量帧能被父轮台账聚合。仅当根≠计量会话时才置位；
+    /// 主会话直接调用时保持 `None`，不污染 P1-1 跨标签隔离。无正文，纯标识。
+    pub root_session: Option<String>,
 }
 
 // 当前会话（chat turn 内经 task-local 注入，供记录归会话）。
@@ -87,6 +91,7 @@ pub(crate) fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
             total_tokens INTEGER NOT NULL DEFAULT 0,
             cache_read_tokens INTEGER NOT NULL DEFAULT 0,
             cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
+            cache_reported INTEGER NOT NULL DEFAULT 0,
             latency_ms INTEGER,
             created_ms INTEGER NOT NULL
         );
@@ -108,6 +113,9 @@ pub(crate) fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
         ("run_id", "TEXT"),
         ("cache_read_tokens", "INTEGER NOT NULL DEFAULT 0"),
         ("cache_creation_tokens", "INTEGER NOT NULL DEFAULT 0"),
+        // A2：provider 是否**真的上报**了缓存字段。0 = 未上报（不是「0 命中」）。
+        // 没有这列时，「provider 报了 0 命中」与「provider 根本没报」在历史数据上不可区分。
+        ("cache_reported", "INTEGER NOT NULL DEFAULT 0"),
         // 首 token 时延。**可空**是刻意的：拿不到真实值时写 NULL，
         // 绝不用「整个请求耗时」或工具耗时冒充。
         ("latency_ms", "INTEGER"),
@@ -193,8 +201,8 @@ impl UsageLedger {
             .unwrap_or(0);
         let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
-            "INSERT INTO usage_events (run_id, session, model, prompt_tokens, completion_tokens, total_tokens, cache_read_tokens, cache_creation_tokens, latency_ms, created_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            "INSERT INTO usage_events (run_id, session, model, prompt_tokens, completion_tokens, total_tokens, cache_read_tokens, cache_creation_tokens, cache_reported, latency_ms, created_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             rusqlite::params![
                 run_id,
                 session,
@@ -204,6 +212,7 @@ impl UsageLedger {
                 attribution.total_tokens as i64,
                 attribution.cache_read_tokens.unwrap_or(0) as i64,
                 usage.cache_creation_input_tokens as i64,
+                usage.cache_reported as i64,
                 latency_ms.map(|v| v as i64),
                 now_ms
             ],
@@ -1070,8 +1079,26 @@ pub fn current_run() -> Option<String> {
 }
 
 /// 当前模型调用的无正文归因；未注入时返回全空，绝不伪造成员或轮次。
+///
+/// 根会话归属：编队子体 / 子代理把计量归到子键（`METER_SESSION`），父会话键仍留在
+/// `SESSION` task-local。流式生产者在 `tokio::spawn` **之前**调用本函数取走归因
+/// （task-local 不跨 spawn，spawn 内再读 `SESSION` 只会得到空串），故必须在此刻把
+/// 根会话钉进 trace —— 子用量帧才带 `root_session`，父轮 footer 的 Token/费用才不恒空。
+/// 仅当根≠计量会话时置位，主会话直接调用保持 `None`（P1-1 跨标签隔离不受影响）。
 pub fn current_trace_attribution() -> TraceAttribution {
-    TRACE_ATTRIBUTION.try_with(|t| t.clone()).unwrap_or_default()
+    let mut trace = TRACE_ATTRIBUTION.try_with(|t| t.clone()).unwrap_or_default();
+    if trace.root_session.is_none() {
+        if let Some(root) = SESSION
+            .try_with(|s| s.clone())
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+        {
+            if root != current_session().unwrap_or_default() {
+                trace.root_session = Some(root);
+            }
+        }
+    }
+    trace
 }
 
 /// 记录一次 LLM 调用用量。台账未初始化或无真实用量时为 no-op，绝不阻塞调用方。
@@ -1796,6 +1823,49 @@ mod tests {
         }
     }
 
+    /// A2：`cache_reported` 必须落库，且能把「provider 报了 0 命中」与
+    /// 「provider 根本没上报」在数据上区分开（落库前两者完全同形）。
+    #[test]
+    fn cache_reported_flag_is_persisted_and_distinguishes_zero_hits_from_unreported() {
+        let ledger = tmp_db("usage-cache-reported");
+        let reported_zero = TokenUsage {
+            cache_reported: true,
+            ..usage(10, 1)
+        };
+        let unreported = usage(10, 1);
+        ledger.record("s1", "m", &reported_zero).unwrap();
+        ledger.record("s1", "m", &unreported).unwrap();
+
+        let conn = ledger.conn.lock().unwrap();
+        let reported: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM usage_events WHERE cache_reported = 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(reported, 1, "provider 上报过的调用必须落 cache_reported=1");
+        let zero_hit_but_reported: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM usage_events WHERE cache_reported = 1 AND cache_read_tokens = 0",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            zero_hit_but_reported, 1,
+            "「报了 0 命中」必须可与「未上报」区分"
+        );
+        let unreported_rows: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM usage_events WHERE cache_reported = 0",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(unreported_rows, 1);
+    }
+
     /// 首 token 时延必须能往返，且「拿不到」持久化为 NULL 而不是 0。
     #[test]
     fn latency_ms_roundtrips_and_stays_null_when_unreported() {
@@ -2340,5 +2410,61 @@ mod tests {
         // 未知 run → 空卡片（不 panic）
         let empty_card = ledger.task_cost_view("task-nope").unwrap();
         assert_eq!(empty_card["calls"], 0);
+    }
+
+    #[tokio::test]
+    async fn trace_attribution_pins_root_session_for_child_metering() {
+        // 编队节点 spawn 包裹的真实形态：METER_SESSION=子键（外层），SESSION=父键（内层）。
+        let trace = METER_SESSION
+            .scope("work-parent#node-1".to_string(), async {
+                SESSION
+                    .scope("work-parent".to_string(), async {
+                        current_trace_attribution()
+                    })
+                    .await
+            })
+            .await;
+        assert_eq!(trace.root_session.as_deref(), Some("work-parent"));
+        // 计量会话仍是子键（归因不变，root_session 只作旁路标识）。
+        let meter = METER_SESSION
+            .scope("work-parent#node-1".to_string(), async {
+                SESSION
+                    .scope("work-parent".to_string(), async { current_session() })
+                    .await
+            })
+            .await;
+        assert_eq!(meter.as_deref(), Some("work-parent#node-1"));
+    }
+
+    #[tokio::test]
+    async fn trace_attribution_omits_root_session_for_main_turn() {
+        // 主会话直接调用：只有 SESSION，无 METER 覆盖 → 根==计量 → 不置 root_session，
+        // 保持 P1-1 跨标签隔离（无关标签的用量帧不带根归属）。
+        let trace = SESSION
+            .scope("agent:main:webchat:tab-a".to_string(), async {
+                current_trace_attribution()
+            })
+            .await;
+        assert!(trace.root_session.is_none());
+    }
+
+    #[tokio::test]
+    async fn captured_root_session_survives_spawn_boundary() {
+        // 生产者在 spawn 前捕获归因；task-local 不跨 spawn。捕获值必须自带 root_session，
+        // 否则 spawn 内再读 SESSION 只会得到空串（旧缺陷：子用量帧无根归属，父台账空）。
+        let captured = METER_SESSION
+            .scope("work-parent#node-1".to_string(), async {
+                SESSION
+                    .scope("work-parent".to_string(), async {
+                        current_trace_attribution()
+                    })
+                    .await
+            })
+            .await;
+        // 模拟 spawn 之后：task-local 已不在作用域。
+        let inside_spawn = current_trace_attribution();
+        assert!(inside_spawn.root_session.is_none(), "spawn 内 task-local 为空");
+        // 但捕获值仍带根归属，可被 record_attributed_with_trace_latency 携带进帧。
+        assert_eq!(captured.root_session.as_deref(), Some("work-parent"));
     }
 }

@@ -65,6 +65,7 @@ use crate::persistence::config::Config;
 use crate::plan;
 use crate::pyengine::client::PyGatewayClient;
 use crate::sandbox::policy_store;
+
 // 桌面自动化（Epic C）：启动 / 动作 / 录制 / 闸门。仅类型导入，COM 实现隔离在
 // `desktop_automation::com`（cfg(windows)），非 Windows 下 AppRegistry 不注册 WpsPpt。
 // 注：desktop:: 模块已接管方法实现，这里仅保留少量辅助类型给其余方法族复用。
@@ -110,7 +111,15 @@ static PY_ENGINE_PREFIXES: &[&str] = &[
     "memory.import.",
     "memory.repair.",
     "search.",
+    // PY-01：会话流方法（`sessions.messages.unsubscribe` 等）在 Python 侧车有真实
+    // 处理器；前缀必须列入 → 否则侧车离线时退订落到 NOT_IMPLEMENTED，重连后消息重复。
+    // 只补前缀；Rust 已有实现的 `sessions.*` 必须同时进 RUST_FIRST_METHODS，
+    // 否则会被整体路由到侧车，离线时反而更不可用。
+    "sessions.",
     "artifacts.",
+    // 产物验收与回炉：检查器与报告都在 Python 侧车（Playwright / python-pptx 都在那边），
+    // 必须整组代理，否则前端拿到 METHOD_NOT_FOUND 就只能显示空白面板。
+    "artifact.acceptance.",
     "migration.",
     "models.list",
     "models.",
@@ -163,6 +172,8 @@ static RUST_OWNED_METHODS: &[&str] = &[
     // 被 check-rpc-contract 的双实现守卫判为"新增双实现"——而它本就只该由 Rust 回答，
     // 因为路径真值来自 Rust 的 Config::config_dir()。
     "models.config_path",
+    "models.config_drift",
+    "models.config_drift.resolve",
     "models.access.validate",
     "models.access.save",
     // 接入探针：真实发一次最小请求（含模态/工具/缓存/思考档矩阵），
@@ -183,10 +194,17 @@ static RUST_OWNED_METHODS: &[&str] = &[
     // 我们的选择是「同源」而不是「委托」。
     "review.diff",
     "review.applyFix",
+    // base-branch 审查：Rust 独占（git 是唯一数据源，侧车没有第二份）。
+    "review.baseBranch",
     // 会话时间轴 / 范围回退：数据源在 Rust 进程内（sessions.db + 台账 + 事件总线），
     // 侧车没有第二份；登记为 Rust 独占，避免双实现守卫误判。
     "sessions.timeline",
     "sessions.timeline.revert",
+    // 运行中插话：真实活动 turn 的运行态在 **Rust 进程内**（`chat.rs::runtimes()` 的
+    // tasks / steered_seen，`chat.send` 在 Rust 侧起 turn）。Python 侧车虽有同名
+    // 处理器（`rpc_sessions.py`），但它排的是另一个进程的队列；代理过去会把插话投给
+    // 没有活动 turn 的进程。故登记为 Rust 独占（禁止代理）。
+    "sessions.steer.v2",
     "taskBall.status",
     "taskBall.show",
     "taskBall.hide",
@@ -230,10 +248,10 @@ static PY_FIRST_METHODS: &[&str] = &[
     "config.effective",
     "config.patch",
     "config.patch.safe",
-    // 以下 3 个此前只列入 RUST_FIRST_METHODS，导致 Rust 的降级实现**恒抢答**，
+    // 以下 3 个若只列入 RUST_FIRST_METHODS，Rust 的降级实现会**恒抢答**，
     // Python 侧更完整的真实现永不执行，用户看到「恒空」等确定缺陷。
-    // 它们同在 PY_ENGINE_PREFIXES 内，故改列 PY_FIRST：在线走 Python（真源），
-    // 离线自动落回 RUST_FIRST 的 Rust 实现（语义自然降级，行为与修复前离线态一致）。
+    // 它们同在 PY_ENGINE_PREFIXES 内，故必须列 PY_FIRST：在线走 Python（真源），
+    // 离线自动落回 RUST_FIRST 的 Rust 实现（语义自然降级，离线行为保持不变）。
     //
     // ⚠️ 刻意**不含** `onboarding.status`（虽同属被遮蔽族）：A/B 变异实测证明
     // 把它改列 PY_FIRST 会让隔离环境（全新 config）的引导遮罩重现并遮挡全部交互，
@@ -244,7 +262,7 @@ static PY_FIRST_METHODS: &[&str] = &[
     // 路由 / 融合配置：Python 侧车写的是它真正消费的 `squilla_router.*` /
     // `llm_ensemble.*`（TOML），Rust 的 `onboarding_*_configure` 只写 YAML 镜像。
     // 在线时必须让真实现应答，否则「保存成功」而侧车回合永远读到旧值。
-    // 离线自动落回下方 RUST_FIRST 的镜像实现（行为与修复前离线态一致）。
+    // 离线自动落回下方 RUST_FIRST 的镜像实现（离线行为保持不变）。
     "onboarding.router.configure",
     "onboarding.ensemble.configure",
     "router.selflearning.status",
@@ -299,6 +317,28 @@ pub struct GatewayContext {
     pub bus: Arc<EventBus>,
 }
 
+/// 进程级"当前网关上下文"：只给**工具面**转调既有 RPC 处理函数用。
+///
+/// 为什么需要：`dispatch` 的签名要求 `&GatewayContext`，而工具在网关进程内执行
+/// （chat 回合、cron 触发、后台 run）。没有这个入口，每个工具都得自己读配置、
+/// 另造一份上下文，那就成了第二套业务逻辑——正是本次改造要避免的事。
+///
+/// 安装点在 `server::handle_ws` 握手拿到 token 之后；测试与离线场景没安装时，
+/// 工具必须如实返回 `NO_GATEWAY_CONTEXT`，不得假装成功。
+static CURRENT_CTX: std::sync::RwLock<Option<GatewayContext>> = std::sync::RwLock::new(None);
+
+/// 安装当前网关上下文（幂等，后装覆盖先装；网关重启不会留下旧配置）。
+pub fn install_current_ctx(ctx: &GatewayContext) {
+    if let Ok(mut slot) = CURRENT_CTX.write() {
+        *slot = Some(ctx.clone());
+    }
+}
+
+/// 取当前网关上下文；未安装时返回 `None`（调用方须如实报错）。
+pub fn current_ctx() -> Option<GatewayContext> {
+    CURRENT_CTX.read().ok().and_then(|slot| slot.clone())
+}
+
 /// 仅异步分派的方法（`dispatch_sync` 与 SUPPORTED_METHODS 子集测试需跳过）
 pub(crate) const ASYNC_ONLY_METHODS: &[&str] = &[
     // 能力包执行：起 ffmpeg / python 子进程（阻塞 IO，最长 300s），
@@ -311,6 +351,8 @@ pub(crate) const ASYNC_ONLY_METHODS: &[&str] = &[
     "skills.install",
     "sandbox.policy.update",
     "context.compact",
+    // 停用 MCP 服务器要 await 子进程回收 / 宿主关闭，同步分派无法完成。
+    "mcp.servers.setEnabled",
     "plans.implement",
     // 断点续跑会在后台继续打模型（步骤执行），必须走异步分支。
     "plans.resume",
@@ -456,9 +498,12 @@ static RUST_FIRST_METHODS: &[&str] = &[
     // 模型档案（Rust models.json / ModelSelector）：即使命中 models 前缀也先走 Rust，
     // 让 WebUI 在侧车离线时也能列出/切换 Anthropic/OpenAI/DeepSeek 种子与用户档案。
     "models.profiles.list",
+    "models.config_drift",
+    "models.config_drift.resolve",
     "models.profiles.set_active",
     "models.profiles.set_copilot",
     "models.profiles.add",
+    "models.profiles.probe",
     "models.profiles.remove",
     // 多模态能力声明（用户勾选/自定义端点/输入输出参数）
     "models.profiles.set_capabilities",
@@ -488,9 +533,13 @@ static RUST_FIRST_METHODS: &[&str] = &[
     // shipped gate 六要素校验（开源权重「宣布 ≠ 可部署」）
     "models.gate.check",
     "mcp.servers.list",
+    // 宿主运行态（pid / initializeCount / ready / lastError）：只读宿主内存，纯同步。
+    "mcp.servers.status",
     "mcp.servers.add",
     "mcp.servers.update",
     "mcp.servers.remove",
+    // 启停要真正停进程/关宿主（async），必须由 Rust 独占处理
+    "mcp.servers.setEnabled",
     // MCP 工具清单：命中 mcp. 前缀时也先走 Rust（Python 侧车无此方法，代理过去会
     // 得 NOT_IMPLEMENTED，前端的工具来源徽标就永远亮不起来）
     "mcp.tools.list",
@@ -581,7 +630,7 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "sandbox.terminal.read",
     "sandbox.terminal.kill",
     "sandbox.terminal.list",
-    // P1 补齐：Python 侧车离线时此前 NOT_IMPLEMENTED 的方法（前端模型选择器/
+    // P1 补齐：以下方法在 Python 侧车离线时必须有 Rust 回退（否则前端模型选择器/
     // MCP 面板空白、无法建删/查会话）。Rust 回退实现与在线路径数据源一致。
     "models.list",
     "sessions.create",
@@ -598,14 +647,22 @@ static RUST_FIRST_METHODS: &[&str] = &[
     // 侧车没有第二份，且范围回退必须由持有真实 before 正文的进程执行。
     "sessions.timeline",
     "sessions.timeline.revert",
+    // PY-01：`sessions.` 前缀启用后，以下 Rust 已有实现的方法必须显式 Rust-first，
+    // 否则在线会被代理到侧车（数据源不同），离线会退化成 SIDECAR_UNAVAILABLE。
+    "sessions.list",
+    "sessions.messages.subscribe",
+    "sessions.fork",
+    "sessions.forkThroughTurn",
+    "sessions.resume",
+    "sessions.replay",
     // 团队成员实时动向（团队看板数据源；纯 Rust 编排投影）
     "team.members",
     // 治理/编队事件台账（纯 Rust 进程内，侧车无此数据）
     "governance.events",
     // 交付回执：跨 sessions.db / 文件改动台账 / 产物台账 / harness 台账聚合，侧车无实现
     "task.receipt",
-    // v3：设置页服务商档案保存/激活/移除（此前 NOT_IMPLEMENTED，
-    // 导致 webui「无法保存模型及路由配置」）
+    // v3：设置页服务商档案保存/激活/移除（缺实现会让
+    // webui「无法保存模型及路由配置」）
     "onboarding.llmProfile.upsert",
     "onboarding.llmProfile.activate",
     "onboarding.llmProfile.active.remove",
@@ -640,12 +697,16 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "kb.graph.related",
     // 混合检索（BM25 + 向量 RRF；向量后端按需启用，engine 字段诚实回报）
     "kb.search.hybrid",
+    // Repo Wiki 生成（纯 Rust：codeintel + PageStore；侧车无对应语义，必须 Rust-first）
+    "kb.wiki.generate",
     // 专家团队一键启动（Team::run 真实并行 spawn）+ 蜂群后台化 + 团队持久化组合
     "team.run",
     "team.run.background",
     "team.compositions.list",
     "team.compositions.save",
     "team.compositions.remove",
+    // 交付团队契约（机器可读定义；与执行名册同源）
+    "teams.contracts.list",
     // 项目级关系图谱（一项目一图：项目文件夹唯一图谱 + 离线静态分析）
     "graph.project.list",
     "graph.project.view",
@@ -698,16 +759,14 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "cache.status",
     // P0 契约补齐：cron.* / sessions.* 扩展 / providers.status
     // `sandbox.resume` / `skills.deps.install` **不在此列**：它们是 Python 侧车的能力
-    // （denial-pause 清除 / 真实依赖安装），Rust 原生实现此前只返回 {ok:true} 的假成功
-    // （2026-10-26 W2 删除）。在线时走通用代理，离线时诚实回 NOT_IMPLEMENTED。
+    // （denial-pause 清除 / 真实依赖安装），Rust 不得原生冒充 —— 只返回 {ok:true} 是假成功。
+    // 在线时走通用代理，离线时诚实回 NOT_IMPLEMENTED。
     "cron.list",
     "cron.create",
     "cron.update",
     "cron.remove",
     "cron.run",
     "cron.runs",
-    "cron.subscribe",
-    "cron.unsubscribe",
     "sessions.search",
     "sessions.abort",
     "sessions.patch",
@@ -725,6 +784,9 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "harness.ledger.replay",
     "harness.ledger.verdict",
     "harness.status",
+    "harness.working_ledger",
+    // 机制档位解析：fast/full/loop 与该档实际开启的机制（Rust 原生，只读）
+    "harness.profile",
     // 三档模型分层 + 会话预算（5c，Rust 原生；持久化 session_state.json）
     "model.tier.get",
     "model.tier.set",
@@ -734,8 +796,9 @@ static RUST_FIRST_METHODS: &[&str] = &[
     // 会话推理等级（输入框拖动条的数据源；与 chat.send 的 effort 参数同源）
     "session.thinking.get",
     "session.thinking.set",
+    "session.thinking.clear",
     // 人工「接受（未验证）」（Q2）：会话终态字段 + 动作，Rust 原生落盘。
-    "session.acceptance.get",
+    // 读路径已并入 `task.receipt`（内嵌 acceptance 字段），独立读方法于 2026-11-10 摘除。
     "session.acceptance.set",
     "session.acceptance.clear",
     "session.acceptance.stats",
@@ -743,6 +806,8 @@ static RUST_FIRST_METHODS: &[&str] = &[
     // 侧车没有同名实现 —— 必须 Rust-first，否则侧车在线时前端永远读到 NOT_IMPLEMENTED，
     // 「推理档位到底发没发出去」这件事就又变成不可自查。
     "model.effort.last",
+    // 多指针轨迹（只读帧）：agent-layer 覆盖层回放真实轨迹；网关永不注入硬件指针。
+    "mouse.cluster",
 ];
 
 /// 从 RPC 参数里取会话键（兼容 `sessionKey` / `session_key`），空值响亮拒绝。
@@ -761,8 +826,99 @@ pub(crate) fn session_key_param(params: &Value) -> Result<String, RpcError> {
         .ok_or_else(|| RpcError::new("INVALID_REQUEST", "sessionKey 不可为空"))
 }
 
+/// 只有可判定为「只读」的方法才允许携带 `retryable`。
+///
+/// 背景：`py_call_timeout` / `clarify::forward_to_sidecar` / `PyGatewayClient::call`
+/// 在超时时都会置 `retryable:true`，而 webui `useRpcCall` 只看该标记就退避重放一次
+/// （它不判断方法是否幂等）。对创建/提交/发送类方法，重放就是第二次真实副作用。
+///
+/// 白名单而非黑名单：`dispatch` 末尾会代理任何 Rust 未实现的方法，未来新增写方法
+/// 的名字不可能提前枚举。黑名单漏一个 = 一次重复创建/重复提交；白名单漏一个 =
+/// 少一次自动重试。代价不对称，故**未知方法默认不可重试**。
+fn is_read_only_method(method: &str) -> bool {
+    const READ_VERBS: &[&str] = &[
+        "get",
+        "list",
+        "status",
+        "info",
+        "describe",
+        "snapshot",
+        "read",
+        "search",
+        "query",
+        "check",
+        "preview",
+        "probe",
+        "stats",
+        "statistics",
+        "history",
+        "logs",
+        "tail",
+        "export",
+        "diff",
+        "explain",
+        "render",
+        "health",
+        "ping",
+        "version",
+        "effective",
+        "catalog",
+        "plan",
+        "estimate",
+        "count",
+        "find",
+        "load",
+        "peek",
+        "inspect",
+        "show",
+        "report",
+        "validate",
+        "hydrate",
+        "subscribe",
+        "unsubscribe",
+        "runs",
+        "daily",
+        "cost",
+        "recommend",
+        "coverage",
+        "diagnose",
+        "state",
+        "path",
+        "models",
+        "tree",
+    ];
+    let last = method.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    READ_VERBS.iter().any(|verb| last.starts_with(verb))
+}
+
+/// 错误出口收口：非只读方法（含全部非幂等写）把 `retryable:true` 改为显式
+/// `false` 并清掉退避建议，保证前端不会自动重放写请求。
+fn guard_retryable(method: &str, result: Result<Value, RpcError>) -> Result<Value, RpcError> {
+    match result {
+        Err(mut err) => {
+            if err.retryable == Some(true) && !is_read_only_method(method) {
+                err.retryable = Some(false);
+                err.retry_after_ms = None;
+            }
+            Err(err)
+        }
+        ok => ok,
+    }
+}
+
 /// 方法分派入口（异步）：按方法名路由到 Rust 实现或 Python 侧车代理
+///
+/// 唯一公开入口，错误统一经 [`guard_retryable`] 收口：非幂等写永远不带可重试标记。
 pub async fn dispatch(
+    ctx: &GatewayContext,
+    method: &str,
+    params: Value,
+) -> Result<Value, RpcError> {
+    guard_retryable(method, dispatch_inner(ctx, method, params).await)
+}
+
+/// `dispatch` 的实现体：保留原有大量 early return，不在每个出口重复收口。
+async fn dispatch_inner(
     ctx: &GatewayContext,
     method: &str,
     params: Value,
@@ -781,6 +937,14 @@ pub async fn dispatch(
         return tokio::task::spawn_blocking(move || crate::gateway::packs::packs_execute(&params))
             .await
             .map_err(|err| RpcError::new("PACK_JOIN_FAILED", err.to_string()));
+    }
+    // 模型档案联网预检：preflight 自建 runtime 并阻塞发真实请求（GET /models +
+    // 一次 1-token），秒级阻塞 —— 与 packs.execute 同一纪律，必须在阻塞线程池跑，
+    // 否则会卡住同一运行时的其它 WS RPC。
+    if method == "models.profiles.probe" {
+        return tokio::task::spawn_blocking(move || models::models_profiles_probe(&params))
+            .await
+            .map_err(|err| RpcError::new("MODEL_PROBE_JOIN_FAILED", err.to_string()));
     }
     // 本地模型存在性校验：在**写盘之前**拦下"配了一个 Ollama 里不存在的模型"。
     //
@@ -827,9 +991,9 @@ pub async fn dispatch(
         // 故与 memory.import 一样在同步/异步两处显式分派，实现只在 sessions 模块一份。
         "session.thinking.get" => return crate::gateway::sessions::thinking_get(&params),
         "session.thinking.set" => return crate::gateway::sessions::thinking_set(&params),
+        "session.thinking.clear" => return crate::gateway::sessions::thinking_clear(&params),
         // 人工接受「未验证」：与回执同一回合键（since/until 经 parse_bound 归一化），
         // 故与 thinking 一样必须 Rust-first + 显式分派。
-        "session.acceptance.get" => return crate::gateway::sessions::acceptance_get(&params),
         "session.acceptance.set" => return crate::gateway::sessions::acceptance_set(&params),
         "session.acceptance.clear" => return crate::gateway::sessions::acceptance_clear(&params),
         "session.acceptance.stats" => return crate::gateway::sessions::acceptance_stats(&params),
@@ -926,8 +1090,8 @@ pub async fn dispatch(
         _ => {}
     }
     // W9.1：cron.* 在线时**一律**代理到 Python 侧车（真正的调度器 + agent turn 执行器）；
-    // Rust 的 ScheduleStore 只是离线兜底。此前 cron.* 在 RUST_FIRST 里被 Rust 抢先应答，
-    // 于是控制台看到的是 Rust 的空提醒表，而侧车真实任务从不显示（前端 App.vue 还按
+    // Rust 的 ScheduleStore 只是离线兜底。cron.* 若被 Rust 抢先应答，
+    // 控制台看到的是 Rust 的空提醒表，而侧车真实任务从不显示（前端 App.vue 还按
     // 数组读，拿到 {items} 导致「受影响定时任务数」恒为 0）。
     if method.starts_with("cron.") {
         if let Some(c) = server::py_client() {
@@ -1042,7 +1206,7 @@ pub async fn dispatch(
         // 在 CREATE_NO_WINDOW 下永久挂起 → WS 代理超时，目录选择器无法打开）
         "sandbox.path.pick" => return sandbox_path_pick(&params).await,
         // 目录浏览 / 新建目录：Rust 本地文件系统实现（项目工作区选择器依赖）。
-        // 此前缺失 → dispatch 回退到 NOT_IMPLEMENTED，UI 报「无法加载平台目录」。
+        // 缺失会让 dispatch 回退到 NOT_IMPLEMENTED，UI 报「无法加载平台目录」。
         "sandbox.path.list" => return sandbox_path_list(&params).await,
         "sandbox.path.create-directory" => return sandbox_path_create_directory(&params).await,
         // 文件名搜索（Ctrl+P 快速打开）：有界、不跟随链接，结果只在 basePath 之内。
@@ -1075,7 +1239,7 @@ pub async fn dispatch(
         // 运行时模式切换：更新进程级模式 + 持久化 config.yaml + 广播 mode.changed
         "mode.switch" => return gateway_mode::mode_switch(ctx, &params).await,
         // ── 网关层联网检索（tools.web_search / tools.web_research）：
-        //    与 tools.catalog 宣称对齐（此前目录有、方法无 → 前端调用必 NOT_IMPLEMENTED）。
+        //    必须与 tools.catalog 宣称对齐（目录有、方法无 → 前端调用必 NOT_IMPLEMENTED）。
         //    复用 agent 工具层同一套 cn.bing + DDG 搜索实现。
         // 模型路由模式切换：Rust 原生实现（direct/router/ensemble/bloom）。
         "models.routing.set" => return gateway_mode::models_routing_set(ctx, &params).await,
@@ -1279,6 +1443,40 @@ pub async fn dispatch(
         }
         return Ok(channels_degraded(method));
     }
+    // 沙箱安装（`sandbox.setup.ensure`）：真实现只在 Python 侧车（UAC 提权 → 离线本地账户
+    // + 防火墙/WFP 规则 + 工作区 ACL）。它可能停在 UAC 弹窗上数分钟，绝不能套 3s 的
+    // `py_call_timeout`（那会把「正在装」误报成「装不了」）；侧车离线时同样给可判定的原因，
+    // 而不是假装已安装。无需联网、无需重启。
+    if method == "sandbox.setup.ensure" {
+        let Some(c) = server::py_client() else {
+            return Ok(crate::gateway::sandbox::sandbox_setup_ensure_fallback(
+                "sidecar_offline",
+            ));
+        };
+        return match tokio::time::timeout(
+            std::time::Duration::from_secs(IDLE_TIMEOUT_SECS),
+            c.call(method, params.clone()),
+        )
+        .await
+        {
+            Ok(Ok(v)) => Ok(v),
+            // 侧车在安装途中断开（崩溃 / 被杀 / 正在重连）：这是**传输层失败**，不是安装结论。
+            // 直接抛 Err 会让前端只看到 `INTERNAL_ERROR`，落不到可判定的 `sidecar_offline`；
+            // 也不能重试等满 900s——安装根本没开始。按事实降级，并留原始错误供排障。
+            Ok(Err(e)) => {
+                tracing::warn!(
+                    error = %e.message,
+                    "sandbox.setup.ensure 侧车调用失败（连接断开/重连中），按 sidecar_offline 降级"
+                );
+                Ok(crate::gateway::sandbox::sandbox_setup_ensure_fallback(
+                    "sidecar_offline",
+                ))
+            }
+            Err(_) => Ok(crate::gateway::sandbox::sandbox_setup_ensure_fallback(
+                "sidecar_timeout",
+            )),
+        };
+    }
     // Python 优先（读写对称）：config.* 全量读写由 Python 侧车提供完整字段。
     // 侧车在线时先代理，保证 config.patch.safe（写）与 config.get（读）同源，
     // 修复设置页开关保存后自动回弹；离线时回退下方 Rust 精简实现 / NOT_IMPLEMENTED。
@@ -1362,6 +1560,10 @@ pub async fn dispatch(
         if method.starts_with("selfevolve.") {
             return selfevolve::dispatch(method, &params);
         }
+        // 停用 MCP 服务器要真的停进程/关宿主，必须走 async 分支。
+        if method == "mcp.servers.setEnabled" {
+            return Ok(mcp::mcp_servers_set_enabled(&params).await);
+        }
         let res = dispatch_rust(ctx, method, &params);
         if !res.is_null() {
             return Ok(res);
@@ -1389,9 +1591,9 @@ pub async fn dispatch(
 /// `plans.implement`：把既有修订按步骤真实执行（前端「实施计划」按钮）。
 ///
 /// 背景：webui 方案卡片由 Rust 计划系统（`plans.analyze/create` → plans.json）
-/// 生成，但「实施」按钮此前路由到 Python 侧车的 `plans.implement`，其
+/// 生成，「实施」按钮不能路由到 Python 侧车的 `plans.implement`：其
 /// `plan_revisions` 表从不包含 Rust 创建的修订 → 永远报「Plan revision not found」。
-/// 现改由 Rust 原生执行：校验修订 → 启动运行 → 立即返回运行中卡片（并广播
+/// 必须由 Rust 原生执行：校验修订 → 启动运行 → 立即返回运行中卡片（并广播
 /// plan_revision/plan_run 事件，新任务实施时前端切换会话也能渲染）→ 后台
 /// 逐步执行（复用 [`crate::plan::runner::run_plan_revision_steps`]），进度实时回流。
 async fn plans_implement(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError> {
@@ -1689,8 +1891,20 @@ async fn plans_parallel_run_dispatch(
         .map(str::to_string)
         .unwrap_or_else(|| format!("ws.{}", uuid::Uuid::new_v4()));
 
-    // 在线（有 LLM Key）：后台真执行，立即返回
+    // 在线（有 LLM Key）：先同步回读运行快照取证，再后台真执行，立即返回 accepted
     if !ctx.config.model.api_key.is_empty() {
+        let view = plan::plans_checklist(&json!({ "runId": run_id }));
+        let Some(run) = view.get("run").cloned() else {
+            return Err(RpcError::new(
+                "PLAN_RUN_NOT_FOUND",
+                format!("运行不存在：{run_id}"),
+            ));
+        };
+        let step_count = run
+            .get("steps")
+            .and_then(Value::as_array)
+            .map(|steps| steps.len())
+            .unwrap_or(0);
         let config = ctx.config.clone();
         let bus = ctx.bus.clone();
         let rid = run_id.clone();
@@ -1743,15 +1957,14 @@ async fn plans_parallel_run_dispatch(
                 tracing::warn!(run_id = %rid, err = %e, "并行子任务真执行失败");
             }
         });
-        // 立即回当前运行快照（前端据 PlanRun 事件跟进终态）
-        let view = plan::plans_checklist(&json!({ "runId": run_id }));
-        if view.get("run").is_some() {
-            return Ok(json!({ "run": view["run"], "accepted": true }));
-        }
-        return Err(RpcError::new(
-            "PLAN_RUN_NOT_FOUND",
-            format!("运行不存在：{run_id}"),
-        ));
+        // accepted 仅表示已派发；附 run 标识 + 同步回读的步数 + 可回读执行证据入口
+        return Ok(json!({
+            "run": run,
+            "accepted": true,
+            "runId": run_id,
+            "stepCount": step_count,
+            "evidence": { "poll": "plans.checklist", "runId": run_id },
+        }));
     }
 
     // 离线回退：确定性扇出标记（simulated=true，绝不冒充）
@@ -2086,9 +2299,19 @@ fn mirror_config_write(
         return Ok(py);
     };
     obj.insert("mirrored".to_string(), json!(mirror_ok));
-    if mirror.get("changed").and_then(Value::as_bool) == Some(false) {
+    // Python 是真正落盘 `config.toml`（WebUI 读源）的一方，它回的 ignoredKeys /
+    // ignoredDetails 覆盖 Python 认识而 Rust 不认识的键，信息更完整。
+    // 只在 Python 缺字段时回退 Rust 镜像结果，绝不反向覆盖：旧逻辑用
+    // `mirror.changed == false` 覆盖，会把 Python 已应用的键（如 skills.filter_enabled）
+    // 误报成「被忽略」，与本轮「回包不许撒谎」的修法相反。
+    if obj.get("ignoredKeys").is_none() {
         if let Some(keys) = mirror.get("ignoredKeys") {
             obj.insert("ignoredKeys".to_string(), keys.clone());
+        }
+    }
+    if obj.get("ignoredDetails").is_none() {
+        if let Some(details) = mirror.get("ignoredDetails") {
+            obj.insert("ignoredDetails".to_string(), details.clone());
         }
     }
     if !mirror_ok {
@@ -2188,11 +2411,11 @@ async fn py_call_timeout(
     params: Value,
 ) -> Result<Value, RpcError> {
     use std::time::Duration;
-    match tokio::time::timeout(Duration::from_secs(3), c.call(&method, params)).await {
+    match tokio::time::timeout(Duration::from_secs(PROBE_TIMEOUT_SECS), c.call(&method, params)).await {
         Ok(res) => res,
         Err(_) => Err(
             RpcError::internal(&format!("Python 侧车响应超时（{method}）"))
-                .with_retryable(true, Some(800)),
+                .with_retryable(true, Some(RETRY_AFTER_MS)),
         ),
     }
 }
@@ -2344,13 +2567,41 @@ fn budget_json(
 /// "初始化中"并自动重试，**而不是弹错误** —— 否则用户看到的就是
 /// "一启动先报错，点重试才连上"。只有 `Ready`/`Failed` 才是真的不可用，
 /// 那时必须如实回 `NOT_IMPLEMENTED`。
+/// 侧车**真的不可用**（已失败 / 已就绪但客户端缺失）时的专用错误码。
+///
+/// 这里不能回落 `NOT_IMPLEMENTED`，那会把「引擎没启动」说成「方法没实现」：
+/// UI 层 `markMethodUnavailable` 会据此把方法标记为**永久不可用**，侧车恢复后
+/// 也不会再试。这是状态语义错误，不是能力缺失。`retryable=true` +
+/// `retry_after_ms` 让调用方可以退避重试，`details` 带真实方法名与原因。
+const SIDECAR_UNAVAILABLE: &str = "SIDECAR_UNAVAILABLE";
+
+/// 侧车不可用的建议重试间隔（毫秒）。
+const SIDECAR_UNAVAILABLE_RETRY_AFTER_MS: u64 = 2000;
+
 fn py_unavailable(method: &str) -> RpcError {
     match server::sidecar_phase() {
         server::SidecarPhase::Starting => RpcError::new(
             "SIDECAR_STARTING",
             format!("`{method}` 依赖 Python 引擎，它仍在启动中（通常 3–10 秒），请稍候"),
         ),
-        _ => RpcError::not_implemented(method),
+        phase => sidecar_unavailable_error(method, phase),
+    }
+}
+
+/// 构造「侧车已不可用」错误（纯函数，便于行为测试；不读全局阶段）。
+fn sidecar_unavailable_error(method: &str, phase: server::SidecarPhase) -> RpcError {
+    let reason = match phase {
+        server::SidecarPhase::Failed => "sidecar_failed",
+        server::SidecarPhase::Ready => "sidecar_offline",
+        server::SidecarPhase::Starting => "sidecar_starting",
+    };
+    RpcError {
+        code: SIDECAR_UNAVAILABLE.to_string(),
+        message: format!("`{method}` 依赖 Python 引擎，侧车当前不可用（{reason}），恢复后可重试"),
+        details: Some(Box::new(json!({ "method": method, "reason": reason }))),
+        retryable: Some(true),
+        retry_after_ms: Some(SIDECAR_UNAVAILABLE_RETRY_AFTER_MS),
+        accepted: None,
     }
 }
 
@@ -2453,6 +2704,86 @@ fn cron_owner(params: &Value, session: &str) -> Result<Option<String>, (String, 
     }
 }
 
+/// 提醒归属校验：`cron.run` / `cron.update` / `cron.remove` / `cron_set_enabled` 共用。
+///
+/// 调用方用显式 `agentId` / `agent_id` 声明当前上下文（本 RPC 族既有的口径：
+/// 服务端没有会话主体，身份由请求声明）。`RecallScope` 的矩阵是：NULL 行
+/// （旧共享提醒）对两种上下文都可见；声明了 bot 的上下文只看得到自己那一行。
+fn cron_scope_denied(params: &Value, reminder_agent: Option<&str>) -> bool {
+    let explicit_owner = params
+        .get("agentId")
+        .or_else(|| params.get("agent_id"))
+        .and_then(Value::as_str);
+    !crate::bot::RecallScope::from_owner(explicit_owner).includes(reminder_agent)
+}
+
+/// `cron.update {id, enabled}`：UI 暂停 / 恢复按钮的真实语义。
+///
+/// Rust 离线调度没有 "paused" 列：**暂停 = 删除**（`cancel`），恢复 = 用同一
+/// `message` / `trigger` 重新注册（`register_for_agent`，会拿到新 id）。不得把
+/// `enabled` 当普通更新参数走：`parse_cron_trigger` 会先失败 → 回 `invalid_trigger`，
+/// 而前端无条件弹「已暂停 / 已恢复」：参数被静默丢弃、界面报成功。
+fn cron_set_enabled(params: &Value, id: &str, enabled: bool) -> Value {
+    let mut store = match crate::schedule::ScheduleStore::open_default() {
+        Ok(store) => store,
+        Err(e) => return json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } }),
+    };
+    let Some(reminder) = store.all().into_iter().find(|r| r.id == id) else {
+        // 暂停态在 Rust 侧就是「行已删」：恢复只能重建，不能假装成功。
+        return if enabled {
+            json!({
+                "ok": false,
+                "error": {
+                    "code": "cron.resume_unavailable",
+                    "message": "该提醒不存在（暂停即删除），无法恢复，请重新创建"
+                }
+            })
+        } else {
+            json!({ "ok": false, "error": { "code": "cron.not_found", "message": "提醒不存在" } })
+        };
+    };
+    if cron_scope_denied(params, reminder.agent_id.as_deref()) {
+        return json!({
+            "ok": false,
+            "error": { "code": "cron.agent_scope_conflict", "message": "该提醒归属其他 bot，当前上下文不能修改" }
+        });
+    }
+    if enabled != reminder.fired {
+        // 已经是目标状态：幂等 no-op（最终状态与请求一致，不是假成功）。
+        return json!({ "ok": true, "id": reminder.id, "enabled": enabled, "changed": false });
+    }
+    if !store.cancel(id) {
+        return json!({
+            "ok": false,
+            "error": { "code": "cron.cancel_failed", "message": "删除提醒失败（数据库写入错误），状态未变" }
+        });
+    }
+    if !enabled {
+        return json!({ "ok": true, "id": id, "enabled": false, "changed": true, "removed": true });
+    }
+    match store.register_for_agent(
+        &reminder.session,
+        &reminder.message,
+        reminder.trigger,
+        now_ms_i64(),
+        reminder.agent_id.as_deref(),
+    ) {
+        Ok(re) => json!({
+            "ok": true,
+            "id": re.id,
+            "enabled": true,
+            "changed": true,
+            "item": {
+                "id": re.id,
+                "session": re.session,
+                "message": re.message,
+                "next_fire_ms": re.next_fire_ms,
+            }
+        }),
+        Err(e) => json!({ "ok": false, "error": { "code": "cron.invalid_rule", "message": e.to_string() } }),
+    }
+}
+
 fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
     match method {
         "health" => system::health(ctx),
@@ -2463,7 +2794,7 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "host.exit_evidence" => system::host_exit_evidence(),
         // P1-6：侧车资源采样（RSS）。同样永不代理到侧车——它是本机观测值。
         "host.metrics" => system::host_metrics(),
-        // BUG-6：`system.status` 与 `status` 同义（webui 设置页调用名），此前占位
+        // BUG-6：`system.status` 与 `status` 同义（webui 设置页调用名），必须真实应答
         "system.status" => system::system_status(ctx),
         "config.get" => gateway_config::config_get(ctx),
         // M2 五段契约诊断：按会话查最近 N 次组装 / 回退原因。
@@ -2483,6 +2814,8 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "update.syncContent" => update::update_sync_content(ctx, params),
         // ── 运行时模式（`mode.switch` 由异步分支处理；这里只读）──
         "mode.get" => gateway_mode::mode_get(),
+        // 能力画像：只读投影，不改变运行时门控（见 mode::capability_profile）。
+        "mode.capabilities" => crate::mode::capability_profile::rpc_mode_capabilities(params),
         "mode.spec" => gateway_mode::mode_spec(),
         "mode.stage" => gateway_mode::mode_stage(params),
         "mode.swarm.get" => gateway_mode::mode_swarm_get(),
@@ -2490,6 +2823,8 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
 
         // ── 模型档案（models.json / ModelSelector）：WebUI 可视可切换 ──
         "models.config_path" => models::models_config_path(),
+        "models.config_drift" => models::models_config_drift(),
+        "models.config_drift.resolve" => models::models_config_drift_resolve(params),
         "models.profiles.list" => models::models_profiles_list(),
         "models.profiles.set_active" => models::models_profiles_set_active(params),
         "models.profiles.set_copilot" => models::models_profiles_set_copilot(params),
@@ -2504,6 +2839,8 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         // 上一次请求实际发出的思考参数（只读、进程级快照）。前端用它回答
         // 「我切了档位，请求体里到底变了什么」——没有这个口子，档位就只能靠感觉。
         "model.effort.last" => crate::model::llm::last_effort_wire(),
+        // 多指针轨迹帧（只读）：同一载荷经总线发布为 agent.cluster_frame。
+        "mouse.cluster" => crate::gateway::mouse_cluster_rpc::mouse_cluster_rpc(params),
         // DeepSeek 原始输出解析（诊断 / 评测用；不参与正常对话链路）
         // ── 本地模型中心（聚合下载源 + 智能推荐 + 一键部署/启停）──
         "models.local.catalog" => local_models::local_catalog_rpc(params),
@@ -2522,10 +2859,11 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "models.list" => models::models_list(),
         // ── MCP 服务器管理（Rust config.yaml 持久化；probe 走异步分支）──
         "mcp.servers.list" => mcp::mcp_servers_list(),
+        "mcp.servers.status" => mcp::mcp_servers_status(),
         "mcp.servers.add" => mcp::mcp_servers_add(params),
         "mcp.servers.update" => mcp::mcp_servers_update(params),
         "mcp.servers.remove" => mcp::mcp_servers_remove(params),
-        "mcp.servers.setEnabled" => mcp::mcp_servers_set_enabled(params),
+        // `mcp.servers.setEnabled` 在 async 分支处理（停用要真正停进程/关宿主）。
         // 内置浏览器能力探测（同步，探测 Chromium 可执行文件）
         "browser.status" => crate::browser::gateway::status(),
         "sandbox.status" => sandbox::sandbox_status(ctx),
@@ -2560,7 +2898,7 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
                     .collect(),
                 _ => Vec::new(),
             };
-            let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(100) as usize;
+            let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(DEFAULT_LIMIT) as usize;
             crate::governance::settlement::query(
                 params.get("session").and_then(Value::as_str),
                 &kinds,
@@ -2575,6 +2913,9 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "review.diff" => crate::review::review_diff(params),
         // 逐条修复：applied / skipped / failed 三分；不存在的 id → 整体 NOT_FOUND 且零写盘。
         "review.applyFix" => crate::review::apply::apply_fixes(params),
+        // base-branch 审查：解析 base 的 upstream（若领先）→ `git merge-base` →
+        // 只审「实际会合入的改动」。直接 `git diff main` 会把上游提交算成你删的。
+        "review.baseBranch" => crate::review::base_branch::review_base_branch(params),
         // ── 线 B · 小程序工程生成器 ──────────────────────────────────────────
         // 三平台（wechat/douyin/alipay）模板经 include_str! 编译期内嵌，scaffold
         // 重跑同 root 恒不覆盖（overwritten 恒空）；diagnose/fix 走确定性规则集，
@@ -2617,13 +2958,13 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         // 会话订阅 fast ack：真实项目根 + 诚实降级（Rust 没有实时流缓冲）。
         "sessions.messages.subscribe" => sessions::messages_subscribe(params),
         // snapshot / hydrate 只在 async dispatch 提供（在线代理侧车、离线诚实降级），
-        // 见 ASYNC_ONLY_METHODS —— 不再保留第二份同步实现。此前这里固定回
+        // 见 ASYNC_ONLY_METHODS —— 不保留第二份同步实现：同步路径固定回
         // `hydration_complete:true` + 空事件，等于对前端谎报「已完整水合」。
         "chat.history" => sessions::chat_history(ctx, params),
-        // 工具目录：必须来自**真实注册表**（`workspace::tools_catalog`），此前误派发到
+        // 工具目录：必须来自**真实注册表**（`workspace::tools_catalog`），不得派发到
         // `tools::tools_catalog` 的硬编码 23 条列表——那里面 `file_read` / `terminal_exec`
         // / `kb_search` 等名字在真实工具面上根本不存在，前端「工具与能力」展示的是编造的
-        // 工具名，且因缺 `source` 字段导致 MCP 来源徽标恒不显示。两个实现并存是漏改一行。
+        // 工具名，且因缺 `source` 字段导致 MCP 来源徽标恒不显示。只允许这一个实现。
         "tools.catalog" => workspace::tools_catalog(),
         // 工具面 patch 层（热启停）：补丁写盘后**下一轮**新建的编排器即生效，无需重启。
         "tools.patch.get" => workspace::tools_patch_get(),
@@ -2663,8 +3004,8 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "capability.router.report" => crate::agent::sparse_activation::rpc_report(params),
         "capability.router.usage" => crate::agent::sparse_activation::rpc_usage(params),
         // ── 定时任务（cron.*）：连接 schedule 模块真实 CRUD ────────────────
-        // R5/R1 修复：此前 cron.list 返回硬编码空数组 { items: [] }（假性完成），
-        // schedule 模块有完整 Reminder CRUD 但网关从未调用。
+        // R5/R1：cron.list 不得返回硬编码空数组 { items: [] }（假性完成），
+        // 必须调用 schedule 模块的完整 Reminder CRUD。
         // 借鉴 wemux「server 不执行代码，只做 orchestration」原则：
         // 网关层做 dispatch + 序列化，schedule 模块持有状态。
         "cron.list" => {
@@ -2781,44 +3122,76 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
             let id = params.get("id").and_then(Value::as_str).unwrap_or("");
             if id.is_empty() {
                 json!({ "ok": false, "error": { "code": "cron.missing_id", "message": "id required" } })
+            } else if let Some(enabled) = params.get("enabled").and_then(Value::as_bool) {
+                // UI 的暂停 / 恢复按钮只发 `{id, enabled}`，不能当普通更新走：
+                // `parse_cron_trigger` 会先失败 → 回 `invalid_trigger`，前端却无条件弹
+                // 「已暂停 / 已恢复」—— 参数被静默丢弃、界面报成功。
+                cron_set_enabled(params, id, enabled)
             } else {
-                let session = params
-                    .get("session")
-                    .and_then(Value::as_str)
-                    .unwrap_or("default");
                 let message = params.get("message").and_then(Value::as_str).unwrap_or("");
                 let trigger = parse_cron_trigger(params);
-                let owner = match cron_owner(params, session) {
-                    Ok(owner) => owner,
-                    Err((code, message)) => {
-                        return json!({ "ok": false, "error": { "code": code, "message": message } })
-                    }
-                };
-                match trigger {
-                    Ok(t) => match crate::schedule::ScheduleStore::open_default() {
-                        Ok(mut store) => {
-                            store.cancel(id);
-                            match store.register_for_agent(
-                                session,
-                                message,
-                                t,
-                                now_ms_i64(),
-                                owner.as_deref(),
-                            ) {
-                                Ok(reminder) => {
-                                    json!({ "ok": true, "item": { "id": reminder.id, "session": reminder.session, "agentId": reminder.agent_id, "agent_id": reminder.agent_id } })
-                                }
-                                Err(e) => {
-                                    json!({ "ok": false, "error": { "code": "cron.invalid_rule", "message": e.to_string() } })
+                match crate::schedule::ScheduleStore::open_default() {
+                    Ok(mut store) => {
+                        // `cancel` 返回 `false` 有两种成因：id 不存在 / 写库失败。
+                        // 不得直接丢掉返回值、接着 register 一条新的 —— 那会让
+                        // 「更新一个不存在的提醒」静默变成「创建」，调用方拿到
+                        // `ok:true` 和一个完全不同的新 id（操作型假成功）。
+                        let Some(existing) = store.all().into_iter().find(|r| r.id == id) else {
+                            return json!({
+                                "ok": false,
+                                "error": { "code": "cron.not_found", "message": format!("提醒 {id} 不存在") }
+                            });
+                        };
+                        // 归属校验必须**排在 `cron_owner` 之前**：`cron_owner` 会
+                        // `bind_agent`（写库副作用），被拒的请求不该顺手把目标会话
+                        // 绑给请求方 bot。口径与 `cron.run` / `cron.remove` 同一个。
+                        if cron_scope_denied(params, existing.agent_id.as_deref()) {
+                            return json!({
+                                "ok": false,
+                                "error": { "code": "cron.agent_scope_conflict", "message": "该提醒归属其他 bot，当前上下文不能修改" }
+                            });
+                        }
+                        let session = params
+                            .get("session")
+                            .and_then(Value::as_str)
+                            .unwrap_or("default");
+                        let owner = match cron_owner(params, session) {
+                            Ok(owner) => owner,
+                            Err((code, message)) => {
+                                return json!({ "ok": false, "error": { "code": code, "message": message } })
+                            }
+                        };
+                        match trigger {
+                            Ok(t) => {
+                                if !store.cancel(id) {
+                                    json!({
+                                        "ok": false,
+                                        "error": { "code": "cron.cancel_failed", "message": "删除旧提醒失败（数据库写入错误），本次未更新" }
+                                    })
+                                } else {
+                                    match store.register_for_agent(
+                                        session,
+                                        message,
+                                        t,
+                                        now_ms_i64(),
+                                        owner.as_deref(),
+                                    ) {
+                                        Ok(reminder) => {
+                                            json!({ "ok": true, "item": { "id": reminder.id, "session": reminder.session, "agentId": reminder.agent_id, "agent_id": reminder.agent_id } })
+                                        }
+                                        Err(e) => {
+                                            json!({ "ok": false, "error": { "code": "cron.invalid_rule", "message": e.to_string() } })
+                                        }
+                                    }
                                 }
                             }
+                            Err(msg) => {
+                                json!({ "ok": false, "error": { "code": "cron.invalid_trigger", "message": msg } })
+                            }
                         }
-                        Err(e) => {
-                            json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } })
-                        }
-                    },
-                    Err(msg) => {
-                        json!({ "ok": false, "error": { "code": "cron.invalid_trigger", "message": msg } })
+                    }
+                    Err(e) => {
+                        json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } })
                     }
                 }
             }
@@ -2829,10 +3202,29 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
                 json!({ "ok": false, "error": { "code": "cron.missing_id", "message": "id required" } })
             } else {
                 match crate::schedule::ScheduleStore::open_default() {
-                    Ok(mut store) => {
-                        let removed = store.cancel(id);
-                        json!({ "ok": removed, "id": id })
-                    }
+                    Ok(mut store) => match store.all().into_iter().find(|r| r.id == id) {
+                        None => json!({
+                            "ok": false,
+                            "error": { "code": "cron.not_found", "message": format!("提醒 {id} 不存在") }
+                        }),
+                        Some(reminder) => {
+                            // 与 `cron.run` / `cron_set_enabled` 同一归属口径：
+                            // 猜中 id 不能删掉别的 bot 的提醒。
+                            if cron_scope_denied(params, reminder.agent_id.as_deref()) {
+                                json!({
+                                    "ok": false,
+                                    "error": { "code": "cron.agent_scope_conflict", "message": "该提醒归属其他 bot，当前上下文不能删除" }
+                                })
+                            } else if !store.cancel(id) {
+                                json!({
+                                    "ok": false,
+                                    "error": { "code": "cron.cancel_failed", "message": "删除提醒失败（数据库写入错误），本次未删除" }
+                                })
+                            } else {
+                                json!({ "ok": true, "id": id, "removed": true })
+                            }
+                        }
+                    },
                     Err(e) => {
                         json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } })
                     }
@@ -2840,33 +3232,90 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
             }
         }
         "cron.run" => {
-            // 手动触发提醒：返回到期提醒（不改变 fired 状态，仅查询）
-            let session = params
-                .get("session")
-                .and_then(Value::as_str)
-                .unwrap_or("default");
-            let owner = match cron_owner(params, session) {
-                Ok(owner) => owner,
-                Err((code, message)) => {
-                    return json!({ "ok": false, "error": { "code": code, "message": message } })
-                }
-            };
-            match crate::schedule::ScheduleStore::open_default() {
-                Ok(mut store) => {
-                    let due = store.due_scoped(session, owner.as_deref(), now_ms_i64());
-                    let items: Vec<Value> = due
-                        .iter()
-                        .map(|r| {
-                            json!({
-                                "id": r.id, "session": r.session, "message": r.message,
-                                "agentId": r.agent_id, "agent_id": r.agent_id
-                            })
-                        })
-                        .collect();
-                    json!({ "ok": true, "triggered": items })
-                }
-                Err(e) => {
-                    json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } })
+            // 手动触发一条提醒：**真投递**（与调度器到点触发同一条通路 ——
+            // 写会话历史 + 发总线事件），并返回真实 `runId`。
+            //
+            // 不得只读 `session`、**忽略 `id`** 查一遍「此刻已到期」的项就回
+            // `ok:true`：提醒还没到期时数组恒空，前端 `useCronJobs.runJob` 却照弹
+            // 「任务已触发」—— 调用方要的效果没发生，是典型的操作型假成功。
+            let id = params.get("id").and_then(Value::as_str).unwrap_or("");
+            if id.is_empty() {
+                json!({ "ok": false, "error": { "code": "cron.missing_id", "message": "id required" } })
+            } else {
+                match crate::schedule::ScheduleStore::open_default() {
+                    Ok(store) => match store.all().into_iter().find(|r| r.id == id) {
+                        None => json!({
+                            "ok": false,
+                            "error": { "code": "cron.not_found", "message": format!("提醒 {id} 不存在") }
+                        }),
+                        Some(reminder) => {
+                            // 归属校验与到点扫描同一口径：只有本 bot 上下文（或旧共享提醒）
+                            // 才能手动触发，避免借用 A 的 id 触发 B 的 routine。
+                            if cron_scope_denied(params, reminder.agent_id.as_deref()) {
+                                json!({
+                                    "ok": false,
+                                    "error": { "code": "cron.agent_scope_conflict", "message": "该提醒归属其他 bot，当前上下文不能触发" }
+                                })
+                            } else {
+                                let now = now_ms_i64();
+                                // 手动触发不复用 `{id}@{next_fire}`：原定时刻的调度照常保留，
+                                // 这次只是「额外立刻执行一次」，两者用不同幂等键落库。
+                                let delivery_key = format!("{}@manual@{}", reminder.id, now);
+                                let delivery = crate::schedule::DueDelivery {
+                                    reminder: reminder.clone(),
+                                    delivery_key: delivery_key.clone(),
+                                    due_at_ms: reminder.next_fire_ms,
+                                    fired_at_ms: now,
+                                    missed: false,
+                                    next_fire_ms: match reminder.trigger {
+                                        crate::schedule::ReminderTrigger::Every { .. } => {
+                                            Some(reminder.next_fire_ms)
+                                        }
+                                        _ => None,
+                                    },
+                                };
+                                let db_path = Config::config_dir().join("sessions.db");
+                                let mut sessions =
+                                    crate::persistence::session::SessionManager::new(&db_path);
+                                match sessions.init() {
+                                    Err(e) => json!({
+                                        "ok": false,
+                                        "error": { "code": "cron.db_error", "message": format!("sessions.db 初始化失败: {e}") }
+                                    }),
+                                    Ok(()) => {
+                                        if crate::schedule::runner::publish_delivery(
+                                            &ctx.bus,
+                                            &sessions,
+                                            &delivery,
+                                        ) {
+                                            json!({
+                                                "ok": true,
+                                                "runId": delivery_key,
+                                                "delivered": true,
+                                                "item": {
+                                                    "id": reminder.id,
+                                                    "session": reminder.session,
+                                                    "message": reminder.message,
+                                                    "agentId": reminder.agent_id,
+                                                    "agent_id": reminder.agent_id,
+                                                    "dueAt": ms_to_rfc3339(reminder.next_fire_ms),
+                                                    "firedAt": ms_to_rfc3339(now),
+                                                }
+                                            })
+                                        } else {
+                                            json!({
+                                                "ok": false,
+                                                "error": { "code": "cron.delivery_failed", "message": "提醒未能写入会话历史，本次未触发" }
+                                            })
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    Err(e) => {
+                        json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } })
+                    }
                 }
             }
         }
@@ -2885,14 +3334,7 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
                 }
             }
         }
-        "cron.subscribe" => {
-            // 事件订阅：返回确认（事件总线已有 sessions.changed 事件）
-            json!({ "ok": true, "event": "cron.changed", "subscribed": true })
-        }
-        "cron.unsubscribe" => {
-            json!({ "ok": true, "event": "cron.changed", "subscribed": false })
-        }
-        // ── sessions 扩展（P0 补齐：此前完全不可达）──
+        // ── sessions 扩展（P0 补齐：必须可达）──
         // 借鉴 wemux「shared 契约 + server orchestration」模式：dispatch 调用
         // sessions 模块，sessions 模块调用 persistence 层，职责分层清晰。
         "sessions.search" => sessions::sessions_search(ctx, params),
@@ -2918,6 +3360,16 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "assistant.prefs.unpin" => assistant::prefs_unpin(ctx, params),
         // R-02：写回事实的真删除（外部工具的 Markdown 记忆不在此列，见 fn 文档）
         "assistant.facts.delete" => assistant::facts_delete(ctx, params),
+        // 本地主动关注（Linger 借鉴）：收件箱、判断、送达记账、回复学习、每日复盘、策略。
+        // 全部读写本地 JSON，不新增页面，也不主动弹窗。
+        "assistant.proactive.status" => assistant::proactive_status(ctx, params),
+        "assistant.proactive.inbox" => assistant::proactive_inbox(ctx, params),
+        "assistant.proactive.enqueue" => assistant::proactive_enqueue(ctx, params),
+        "assistant.proactive.decide" => assistant::proactive_decide(ctx, params),
+        "assistant.proactive.settle" => assistant::proactive_settle(ctx, params),
+        "assistant.proactive.reply" => assistant::proactive_reply(ctx, params),
+        "assistant.proactive.review" => assistant::proactive_review(ctx, params),
+        "assistant.proactive.policy.set" => assistant::proactive_policy_set(ctx, params),
         "providers.status" => {
             // ⚠️ 形状契约：消费方 webui/src/views/OverviewView.vue:629 用
             // `Array.isArray(data?.providers)` 判别，返回**对象**会被直接丢弃 ⇒ 服务商表恒空。
@@ -2932,13 +3384,13 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         }
         // `sandbox.resume` / `skills.deps.install` 的 Rust 假实现已删除（W2）：
         // 它们只有 Python 侧车实现（denial-pause 清除 / operator.admin 依赖安装），
-        // 此前 Rust 回 {ok:true} 但没有任何副作用。现在在线走通用代理，
+        // Rust 不得回 {ok:true} 而没有任何副作用。在线走通用代理，
         // 离线由分派尾部诚实回 NOT_IMPLEMENTED（绝不假装成功）。
         // ── Onboarding 路由/集成配置（设置页模型路由保存）──
         "onboarding.router.configure" => onboarding::onboarding_router_configure(ctx, params),
         "onboarding.ensemble.configure" => onboarding::onboarding_ensemble_configure(ctx, params),
         // v3.1：legacy provider.configure 现在同时接受 webui 发送的 camelCase
-        // `model` 字段（此前只认 modelName/model_name，导致「保存了但没生效」）
+        // `model` 字段（只认 modelName/model_name 会导致「保存了但没生效」）
         "onboarding.provider.configure" => onboarding::onboarding_provider_configure(ctx, params),
         // ── 服务商档案（v3：webui 设置页保存主路径）──
         // dispatch_rust 返回 Value；upsert 校验失败时返回 ok:false 结构而非 RpcError，
@@ -3017,7 +3469,13 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
             if let Some(e) = params.get("thinking_effort").and_then(|v| v.as_str()) {
                 s.thinking_effort = ThinkingEffort::from_spec_str(e);
             }
-            let _ = s.save();
+            if let Err(e) = s.save() {
+                return json!({
+                    "ok": false,
+                    "code": "SESSION_STATE_SAVE_FAILED",
+                    "error": format!("保存会话状态失败：{e}"),
+                });
+            }
             json!({
                 "ok": true,
                 "locked_tier": s.locked_tier.map(|t| t.as_str()),
@@ -3053,7 +3511,13 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
             if let Some(uu) = params.get("usd_used").and_then(Value::as_f64) {
                 s.budget.usd_used = uu.max(0.0);
             }
-            let _ = s.save();
+            if let Err(e) = s.save() {
+                return json!({
+                    "ok": false,
+                    "code": "SESSION_STATE_SAVE_FAILED",
+                    "error": format!("保存会话状态失败：{e}"),
+                });
+            }
             json!({
                 "ok": true,
                 "remaining_ratio": s.budget.remaining_ratio(),
@@ -3062,7 +3526,7 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         }
         // ── M3-D1 行为事件：最近活动时间线（审计日志同源，WebUI 时间线视图数据源）──
         "activity.recent" => crate::events::product::recent(
-            params.get("limit").and_then(Value::as_u64).unwrap_or(50) as usize,
+            params.get("limit").and_then(Value::as_u64).unwrap_or(DEFAULT_SEARCH_LIMIT) as usize,
         ),
         // ── 知识图谱（kb.graph.*，全局图单例：实体-关系可视化）──
         "kb.graph.view" => kb::kb_graph_view(),
@@ -3195,6 +3659,10 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "harness.ledger.verdict" => harness_rpc::harness_ledger_verdict(params),
         // harness 运行面快照（只读；不构造模型、不落盘写业务数据）
         "harness.status" => harness_rpc::harness_status(),
+        // 工作账本快照（认知控制面 P1）：读进程内按会话保留的最近一个回合投影
+        "harness.working_ledger" => harness_rpc::harness_working_ledger(params),
+        // 机制档位（认知控制面 P0）：按任务/档位解析实际开启的机制，供 A/B 记录分组键
+        "harness.profile" => harness_rpc::harness_profile(params),
         // ── 战术推演（协作战术的确定性蒙特卡洛 + 可推翻的裁决）──
         // `tactics.` 是新前缀，必须走 Rust 分支，绝不代理到 Python 侧车。
         "tactics.catalog" => tactics_rpc::tactics_catalog(),
@@ -3276,10 +3744,10 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "memory.layers.switches.set" => crate::memory::layers::switches_set(params),
         // 联想记忆网络（突触图）状态（隐私安全：仅计数 + 哈希 id + 权重）
         "memory.synapse.status" => crate::memory::gateway::synapse_status(params),
-        // 分层稀疏记忆（flyhash + tiered）只读观测面（W-O3：执行侧在用、此前无观测入口）
+        // 分层稀疏记忆（flyhash + tiered）只读观测面（W-O3：执行侧在用，必须有观测入口）
         "memory.tiered.status" => crate::memory::gateway::tiered_status(params),
         // 上一轮记忆注入快照：命中几条 / 各层贡献 / 实际注入 token / 是否被预算裁掉。
-        // 「记忆到底有没有进模型上下文」此前是黑箱，用户只能凭感觉说它像玩具。
+        // 「记忆到底有没有进模型上下文」必须可核对，不能是黑箱让用户凭感觉猜。
         "memory.inject.last" => crate::gateway::chat::inject_last_snapshot(),
         // 3×3 权限矩阵只读观测面（W-O3：档位 × 工具自主档位的放行/确认/拒绝全表）
         "guard.permission_matrix.status" => crate::guard::permission_matrix::matrix_status(),
@@ -3305,11 +3773,11 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         ),
         "sandbox.capability.status" => sandbox::sandbox_capability_status(),
         "sandbox.provider.capabilities" => sandbox::sandbox_provider_capabilities(params),
-        "sandbox.setup.status" => sandbox::sandbox_setup_status(),
-        // `sandbox.setup.ensure`：webui 沙箱「进入安全模式」调用。Rust 未内置沙箱
-        // 运行时，直接返回 unavailable（与 setup.status 同源）；不代理 Python——
-        // 侧车对该方法挂起 → WS 代理 3s 超时报「Python 侧车响应超时」。
-        "sandbox.setup.ensure" => sandbox::sandbox_setup_status(),
+        "sandbox.setup.status" => sandbox::sandbox_setup_status(params),
+        // `sandbox.setup.ensure`：真正的安装（离线账户 + 防火墙/WFP + ACL）在 pyengine，
+        // 需要 UAC 提权、耗时可达数分钟，3s 的 py_call_timeout 必然误判超时；因此该方法的
+        // 侧车代理在 `dispatch` 里单列（900s 预算），这里只保留「侧车离线」时的诚实降级。
+        "sandbox.setup.ensure" => sandbox::sandbox_setup_ensure_fallback("sidecar_offline"),
         // `sandbox.run_context.set`：webui 会话级运行模式持久化（useChatRunModePreference）。
         // 复用 run_mode 落盘逻辑（safe/full 二态），与 preference.set 一致；不代理 Python。
         "sandbox.run_context.set" => {
@@ -3325,7 +3793,7 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         }
         // ── 上下文管理 / 压缩（确定性实现，发布 session.event.compaction）──
         // 参数名两种都认：`sessionKey` 是网关惯例，`session` 是前端运行态面板实际发的。
-        // 此前只读 `sessionKey` → 前端传 `session` 时静默回落到 "default"，
+        // 只读 `sessionKey` 会让前端传 `session` 时静默回落到 "default"，
         // 运行态面板永远显示「上下文占用 0%（0/128k）」（真机截图复现）。
         "context.handoff" => {
             let key = params
@@ -3450,6 +3918,7 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "queue.resume" => crate::gateway::queue_rpc::queue_resume(params),
         "queue.cancel" => crate::gateway::queue_rpc::queue_cancel(params),
         "queue.move" => crate::gateway::queue_rpc::queue_move(params),
+        "queue.reorder" => crate::gateway::queue_rpc::queue_reorder(params),
         // ── P2-11 长任务 checkpoint（Rust 侧本地实现，侧车离线也可用）──
         "tasks.checkpoint.list" => crate::gateway::checkpoint_rpc::checkpoint_list(),
         "tasks.checkpoint.abandon" => crate::gateway::checkpoint_rpc::checkpoint_abandon(params),
@@ -3476,11 +3945,13 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "kb.list" => crate::kb::gateway::list(),
         "kb.delete" => crate::kb::gateway::delete(params),
         "kb.ingest_file" => crate::kb::gateway::ingest_file(params),
+        "kb.wiki.generate" => crate::kb::gateway::wiki_generate(params),
         // ── 代码智能（CodeIntel：项目索引 + 符号/文本混合检索）──
         "codeintel.status" => crate::codeintel::gateway::status(params),
         "codeintel.index" => crate::codeintel::gateway::index(params),
         "codeintel.search" => crate::codeintel::gateway::search(params),
         "codeintel.symbols" => crate::codeintel::gateway::symbols(params),
+        "codeintel.repo_map" => crate::codeintel::gateway::repo_map(params),
         // ── 复用清单（UI 生成/新建组件类技能的前置检查）──
         "code.reuse.rebuild" => crate::codeintel::gateway::reuse_rebuild(params),
         "code.reuse.search" => crate::codeintel::gateway::reuse_search(params),
@@ -3519,13 +3990,24 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "team.compositions.list" => team::team_compositions_list(),
         "team.compositions.save" => team::team_compositions_save(params),
         "team.compositions.remove" => team::team_compositions_remove(params),
+        "teams.contracts.list" => team::team_contracts_list(params),
         // 其余写类方法或未分类方法统一 NOT_IMPLEMENTED
         _ => Value::Null,
     }
 }
 
 /// 兼容旧同步调用（如单测直接调用）：同步函数直接调用 Rust 部分
+///
+/// 与异步入口同一错误收口：非幂等写不得携带 `retryable:true`。
 pub fn dispatch_sync(
+    ctx: &GatewayContext,
+    method: &str,
+    params: &Value,
+) -> Result<Value, RpcError> {
+    guard_retryable(method, dispatch_sync_inner(ctx, method, params))
+}
+
+fn dispatch_sync_inner(
     ctx: &GatewayContext,
     method: &str,
     params: &Value,
@@ -3578,7 +4060,7 @@ pub fn dispatch_sync(
         "memory.import.discard" => return Ok(crate::gateway::memory_import::discard(params)),
         "session.thinking.get" => return crate::gateway::sessions::thinking_get(params),
         "session.thinking.set" => return crate::gateway::sessions::thinking_set(params),
-        "session.acceptance.get" => return crate::gateway::sessions::acceptance_get(params),
+        "session.thinking.clear" => return crate::gateway::sessions::thinking_clear(params),
         "session.acceptance.set" => return crate::gateway::sessions::acceptance_set(params),
         "session.acceptance.clear" => return crate::gateway::sessions::acceptance_clear(params),
         "session.acceptance.stats" => return crate::gateway::sessions::acceptance_stats(params),
@@ -3732,6 +4214,473 @@ mod local_hub_contract_tests {
             );
             assert_eq!(job["payloadKind"], "reminder");
             assert_eq!(job["source"], "rust_schedule_store");
+        }
+    }
+
+    /// `cron.run` 必须是**真触发**：用户点「运行」后提醒要真的进入会话历史，
+    /// 而不是只查一遍「此刻已到期」的项就回 `ok:true`。
+    ///
+    /// 修复前此用例是红的：Rust 实现忽略 `id`，对一条「一小时后」的提醒
+    /// 返回 `{ok:true, triggered:[]}`（没有 `runId`、历史里没有消息），
+    /// 前端 `useCronJobs.runJob` 见到 `ok` 就弹「任务已触发」。
+    #[test]
+    fn cron_run_delivers_the_reminder_instead_of_faking_ok() {
+        use crate::schedule::{ReminderTrigger, ScheduleStore};
+        use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+
+        let _gate = lock_blocking();
+        let _env = EnvVarGuard::remove("MARGUERITE_SCHEDULE_DB");
+        let c = ctx();
+        let reminder = {
+            let mut store = ScheduleStore::open_default().expect("open schedule store");
+            store
+                .register(
+                    "agent:main:main",
+                    "喝水",
+                    ReminderTrigger::After { seconds: 3600 },
+                    now_ms_i64(),
+                )
+                .expect("register reminder")
+        };
+
+        let value =
+            dispatch_sync(&c, "cron.run", &json!({ "id": reminder.id })).expect("cron.run");
+        assert_eq!(value["ok"], true, "手动触发应成功: {value}");
+        let run_id = value["runId"]
+            .as_str()
+            .unwrap_or_else(|| panic!("必须返回真实 runId: {value}"));
+        assert!(!run_id.is_empty());
+
+        // 真实效果：会话历史里必须出现这条提醒（与调度器到点投递同一条通路）。
+        let db_path = Config::config_dir().join("sessions.db");
+        let mut sessions = crate::persistence::session::SessionManager::new(&db_path);
+        sessions.init().expect("init sessions db");
+        let snapshot = sessions
+            .load_snapshot("agent:main:main")
+            .expect("load session snapshot");
+        assert_eq!(
+            snapshot.messages.len(),
+            1,
+            "手动触发必须真的写进会话历史，不能只回 ok: {value}"
+        );
+        match &snapshot.messages[0] {
+            crate::types::Message::System { content, .. } => {
+                assert!(content.contains("喝水"), "投递内容缺失: {content}")
+            }
+            other => panic!("提醒必须是系统消息，实际为 {}", other.role()),
+        }
+        assert!(
+            sessions
+                .has_client_message("agent:main:main", run_id)
+                .expect("has_client_message"),
+            "投递必须用 runId 作幂等键落库"
+        );
+    }
+
+    /// 不存在的提醒必须据实失败，不能继续回 `ok:true`。
+    #[test]
+    fn cron_run_reports_unknown_id_instead_of_ok() {
+        use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+
+        let _gate = lock_blocking();
+        let _env = EnvVarGuard::remove("MARGUERITE_SCHEDULE_DB");
+        let c = ctx();
+        let value = dispatch_sync(&c, "cron.run", &json!({ "id": "rem_does_not_exist" }))
+            .expect("cron.run");
+        assert_eq!(value["ok"], false, "不存在的任务不得回 ok: {value}");
+        assert_eq!(value["error"]["code"], "cron.not_found");
+    }
+
+    /// `tasks.checkpoint.replay` 必须诚实：checkpoint 里只有 session/title，
+    /// **没有原始 prompt**，`mark_for_replay` 也只是改个状态位、全仓库没有任何
+    /// 消费者（0 处 re-issue）。旧实现回 `{ok:true,replay_semantics:...}`，
+    /// 用户以为任务重发了，实际什么都没发生。
+    #[test]
+    fn checkpoint_replay_reports_unsupported_instead_of_marking_a_dead_status() {
+        let c = ctx();
+        let value = dispatch_sync(&c, "tasks.checkpoint.replay", &json!({ "taskId": "task-1" }))
+            .expect("tasks.checkpoint.replay");
+        assert_eq!(value["ok"], false, "没有真实重放入口就不能回 ok: {value}");
+        assert_eq!(value["error"]["code"], "TASK_REPLAY_UNSUPPORTED", "{value}");
+        assert!(
+            value["checkpoint"].is_null(),
+            "被拒的重放不得回传「已标记」的 checkpoint: {value}"
+        );
+
+        // 缺 taskId 仍是参数错误，不要被「不支持」的说法掩盖掉
+        let missing = dispatch_sync(&c, "tasks.checkpoint.replay", &json!({}))
+            .expect("tasks.checkpoint.replay");
+        assert_eq!(missing["ok"], false, "{missing}");
+        assert!(missing["error"].is_string(), "{missing}");
+    }
+
+    /// `cron.update` 更新一个不存在的提醒必须失败：旧实现把 `store.cancel(id)`
+    /// 的返回值丢掉，随后照样 `register` 一条新的 —— 「更新」静默变成「创建」，
+    /// 调用方拿到 `ok:true` 和一个完全不同的新 id。
+    #[test]
+    fn cron_update_refuses_unknown_id_instead_of_creating() {
+        use crate::schedule::ScheduleStore;
+        use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+
+        let _gate = lock_blocking();
+        let _env = EnvVarGuard::remove("MARGUERITE_SCHEDULE_DB");
+        let c = ctx();
+        let value = dispatch_sync(
+            &c,
+            "cron.update",
+            &json!({
+                "id": "rem_does_not_exist",
+                "session": "agent:main:main",
+                "message": "喝水",
+                "trigger": { "kind": "after", "seconds": 60 }
+            }),
+        )
+        .expect("cron.update");
+        assert_eq!(value["ok"], false, "更新不存在的提醒不得回 ok: {value}");
+        assert_eq!(value["error"]["code"], "cron.not_found");
+        let store = ScheduleStore::open_default().expect("open schedule store");
+        assert!(
+            store.all().is_empty(),
+            "不得把「更新」静默做成「创建」: {:?}",
+            store.all()
+        );
+    }
+
+    /// 更新既有提醒仍然要能真正替换（防止上面的守卫把功能改死）。
+    #[test]
+    fn cron_update_replaces_an_existing_reminder() {
+        use crate::schedule::{ReminderTrigger, ScheduleStore};
+        use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+
+        let _gate = lock_blocking();
+        let _env = EnvVarGuard::remove("MARGUERITE_SCHEDULE_DB");
+        let c = ctx();
+        let existing = {
+            let mut store = ScheduleStore::open_default().expect("open schedule store");
+            store
+                .register(
+                    "agent:main:main",
+                    "旧文案",
+                    ReminderTrigger::After { seconds: 60 },
+                    now_ms_i64(),
+                )
+                .expect("register reminder")
+        };
+        let value = dispatch_sync(
+            &c,
+            "cron.update",
+            &json!({
+                "id": existing.id,
+                "session": "agent:main:main",
+                "message": "新文案",
+                "trigger": { "kind": "after", "seconds": 120 }
+            }),
+        )
+        .expect("cron.update");
+        assert_eq!(value["ok"], true, "更新既有提醒应成功: {value}");
+        let store = ScheduleStore::open_default().expect("open schedule store");
+        let all = store.all();
+        assert_eq!(all.len(), 1, "旧提醒必须被替换掉: {all:?}");
+        assert_eq!(all[0].message, "新文案");
+        assert_ne!(all[0].id, existing.id);
+    }
+
+    /// 暂停必须真的让提醒不再触发（Rust 离线调度里「暂停 = 删除」），
+    /// 而不是只被参数解析拒掉、界面依旧弹「已暂停」。
+    #[test]
+    fn cron_update_pause_removes_the_reminder() {
+        use crate::schedule::{ReminderTrigger, ScheduleStore};
+        use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+
+        let _gate = lock_blocking();
+        let _env = EnvVarGuard::remove("MARGUERITE_SCHEDULE_DB");
+        let c = ctx();
+        let existing = {
+            let mut store = ScheduleStore::open_default().expect("open schedule store");
+            store
+                .register(
+                    "agent:main:main",
+                    "喝水",
+                    ReminderTrigger::After { seconds: 60 },
+                    now_ms_i64(),
+                )
+                .expect("register reminder")
+        };
+        let value = dispatch_sync(
+            &c,
+            "cron.update",
+            &json!({ "id": existing.id, "enabled": false }),
+        )
+        .expect("cron.update");
+        assert_eq!(value["ok"], true, "暂停应成功: {value}");
+        assert_eq!(value["enabled"], false);
+        let store = ScheduleStore::open_default().expect("open schedule store");
+        assert!(
+            store.all().is_empty(),
+            "暂停后提醒必须不再存在（否则到点仍会触发）: {:?}",
+            store.all()
+        );
+    }
+
+    /// 恢复一个「不存在」的提醒必须据实失败：暂停即删除，不能假装恢复成功。
+    #[test]
+    fn cron_update_resume_of_missing_reminder_fails_honestly() {
+        use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+
+        let _gate = lock_blocking();
+        let _env = EnvVarGuard::remove("MARGUERITE_SCHEDULE_DB");
+        let c = ctx();
+        let value = dispatch_sync(
+            &c,
+            "cron.update",
+            &json!({ "id": "rem_does_not_exist", "enabled": true }),
+        )
+        .expect("cron.update");
+        assert_eq!(value["ok"], false, "恢复不存在的提醒不得回 ok: {value}");
+        assert_eq!(value["error"]["code"], "cron.resume_unavailable");
+    }
+
+    /// 恢复一条已触发的一次性提醒 = 用原 message/trigger 重新武装，真效果。
+    #[test]
+    fn cron_update_resume_rearms_a_fired_reminder() {
+        use crate::schedule::{ReminderTrigger, ScheduleStore};
+        use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+
+        let _gate = lock_blocking();
+        let _env = EnvVarGuard::remove("MARGUERITE_SCHEDULE_DB");
+        let c = ctx();
+        let fired = {
+            let mut store = ScheduleStore::open_default().expect("open schedule store");
+            let r = store
+                .register(
+                    "agent:main:main",
+                    "喝水",
+                    ReminderTrigger::After { seconds: 1 },
+                    now_ms_i64(),
+                )
+                .expect("register reminder");
+            let later = now_ms_i64() + 2_000;
+            let claimed = store.claim_due_at(later, later, false);
+            assert_eq!(claimed.len(), 1, "夹具必须真的把提醒置为已触发");
+            store
+                .all()
+                .into_iter()
+                .find(|x| x.id == r.id)
+                .expect("reminder still present")
+        };
+        assert!(fired.fired, "夹具前置条件：提醒应已触发");
+        let value = dispatch_sync(
+            &c,
+            "cron.update",
+            &json!({ "id": fired.id, "enabled": true }),
+        )
+        .expect("cron.update");
+        assert_eq!(value["ok"], true, "恢复已触发提醒应成功: {value}");
+        let store = ScheduleStore::open_default().expect("open schedule store");
+        let all = store.all();
+        assert_eq!(all.len(), 1, "重新武装后应只有一条提醒: {all:?}");
+        assert!(!all[0].fired, "重新武装后必须回到未触发状态: {all:?}");
+        assert!(all[0].next_fire_ms > now_ms_i64(), "必须真的排进未来: {all:?}");
+    }
+
+    /// 归属校验必须覆盖「按 id 删除」：旧实现只调 `store.cancel(id)`，
+    /// 任何上下文只要猜到 id 就能删掉别的 bot 的提醒（`cron.run` /
+    /// `cron_set_enabled` 早已校验归属，这里漏了）。
+    #[test]
+    fn cron_remove_refuses_a_reminder_owned_by_another_bot() {
+        use crate::schedule::{ReminderTrigger, ScheduleStore};
+        use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+
+        let _gate = lock_blocking();
+        let _env = EnvVarGuard::remove("MARGUERITE_SCHEDULE_DB");
+        let c = ctx();
+        let reminder = {
+            let mut store = ScheduleStore::open_default().expect("open schedule store");
+            store
+                .register_for_agent(
+                    "agent:bot-a:main",
+                    "喝水",
+                    ReminderTrigger::After { seconds: 600 },
+                    now_ms_i64(),
+                    Some("bot-a"),
+                )
+                .expect("register reminder")
+        };
+
+        // 不存在的 id：旧实现只回 `{ok:false,id}`，没有错误码，调用方拿不到原因。
+        let missing = dispatch_sync(&c, "cron.remove", &json!({ "id": "rem_does_not_exist" }))
+            .expect("cron.remove");
+        assert_eq!(missing["ok"], false, "{missing}");
+        assert_eq!(missing["error"]["code"], "cron.not_found", "{missing}");
+
+        // 别的 bot 拿同一 id 来删：不得生效。
+        let denied = dispatch_sync(
+            &c,
+            "cron.remove",
+            &json!({ "id": reminder.id, "agentId": "bot-b" }),
+        )
+        .expect("cron.remove");
+        assert_eq!(denied["ok"], false, "不得删掉别的 bot 的提醒: {denied}");
+        assert_eq!(
+            denied["error"]["code"], "cron.agent_scope_conflict",
+            "{denied}"
+        );
+        assert!(
+            ScheduleStore::open_default()
+                .expect("open schedule store")
+                .all()
+                .iter()
+                .any(|r| r.id == reminder.id),
+            "被拒的删除不得改动数据"
+        );
+
+        // 归属者自己删：必须真删。
+        let allowed = dispatch_sync(
+            &c,
+            "cron.remove",
+            &json!({ "id": reminder.id, "agentId": "bot-a" }),
+        )
+        .expect("cron.remove");
+        assert_eq!(allowed["ok"], true, "归属者应能删除: {allowed}");
+        assert!(
+            ScheduleStore::open_default()
+                .expect("open schedule store")
+                .all()
+                .is_empty(),
+            "删除必须真的落库"
+        );
+    }
+
+    /// 归属校验必须覆盖 `cron.update` 的 message/trigger 分支：旧实现只查
+    /// 「id 是否存在」，别的 bot 猜中 id 就能把文案 / 触发条件 / 归属整条改掉。
+    #[test]
+    fn cron_update_refuses_a_reminder_owned_by_another_bot() {
+        use crate::schedule::{ReminderTrigger, ScheduleStore};
+        use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+
+        let _gate = lock_blocking();
+        let _env = EnvVarGuard::remove("MARGUERITE_SCHEDULE_DB");
+        let c = ctx();
+        let reminder = {
+            let mut store = ScheduleStore::open_default().expect("open schedule store");
+            store
+                .register_for_agent(
+                    "agent:bot-a:main",
+                    "原文案",
+                    ReminderTrigger::After { seconds: 600 },
+                    now_ms_i64(),
+                    Some("bot-a"),
+                )
+                .expect("register reminder")
+        };
+
+        let denied = dispatch_sync(
+            &c,
+            "cron.update",
+            &json!({
+                "id": reminder.id,
+                "session": "agent:bot-b:main",
+                "message": "被改掉的文案",
+                "trigger": { "kind": "after", "seconds": 60 },
+                "agentId": "bot-b"
+            }),
+        )
+        .expect("cron.update");
+        assert_eq!(denied["ok"], false, "不得改掉别的 bot 的提醒: {denied}");
+        assert_eq!(
+            denied["error"]["code"], "cron.agent_scope_conflict",
+            "{denied}"
+        );
+
+        let store = ScheduleStore::open_default().expect("open schedule store");
+        let all = store.all();
+        assert_eq!(all.len(), 1, "被拒的更新不得增删数据: {all:?}");
+        assert_eq!(all[0].id, reminder.id);
+        assert_eq!(
+            all[0].message, "原文案",
+            "被拒的更新不得改动原提醒: {all:?}"
+        );
+        assert_eq!(
+            all[0].agent_id.as_deref(),
+            Some("bot-a"),
+            "被拒的更新不得改掉归属: {all:?}"
+        );
+
+        // 归属校验必须排在 `cron_owner` 之前：被拒的请求不得顺手把
+        // `agent:bot-b:main` 绑给 bot-b（校验不该产生写库副作用）。
+        let mut sessions = crate::persistence::session::SessionManager::new(
+            &Config::config_dir().join("sessions.db"),
+        );
+        sessions.init().expect("init sessions db");
+        assert_eq!(
+            sessions.agent_id_of("agent:bot-b:main").expect("agent_id_of"),
+            None,
+            "被拒的更新不得把目标会话绑定给请求方 bot"
+        );
+
+        // 归属者自己改：必须真生效，且归属保持 bot-a。
+        let allowed = dispatch_sync(
+            &c,
+            "cron.update",
+            &json!({
+                "id": reminder.id,
+                "session": "agent:bot-a:main",
+                "message": "新文案",
+                "trigger": { "kind": "after", "seconds": 120 },
+                "agentId": "bot-a"
+            }),
+        )
+        .expect("cron.update");
+        assert_eq!(allowed["ok"], true, "归属者应能更新: {allowed}");
+        let store = ScheduleStore::open_default().expect("open schedule store");
+        let all = store.all();
+        assert_eq!(all.len(), 1, "更新后应只有一条提醒: {all:?}");
+        assert_eq!(all[0].message, "新文案");
+        assert_eq!(all[0].agent_id.as_deref(), Some("bot-a"));
+    }
+
+    /// B1：侧车不可用时必须回专用码 `SIDECAR_UNAVAILABLE`（带 retryable），
+    /// 不能把「没启动」说成「没实现」。
+    #[test]
+    fn py_unavailable_reports_sidecar_unavailable_not_not_implemented() {
+        for phase in [server::SidecarPhase::Failed, server::SidecarPhase::Ready] {
+            let e = sidecar_unavailable_error("sessions.messages.unsubscribe", phase);
+            assert_eq!(e.code, "SIDECAR_UNAVAILABLE", "phase={phase:?}");
+            assert_ne!(e.code, "NOT_IMPLEMENTED");
+            assert_eq!(e.retryable, Some(true));
+            assert_eq!(e.retry_after_ms, Some(SIDECAR_UNAVAILABLE_RETRY_AFTER_MS));
+            let d = e.details.as_ref().expect("必须带 details");
+            assert_eq!(d["method"], "sessions.messages.unsubscribe");
+            assert!(
+                d["reason"].as_str().unwrap_or("").starts_with("sidecar_"),
+                "reason 必须是真实状态: {d}"
+            );
+        }
+    }
+
+    /// B3：`sessions.` 前缀只覆盖侧车**真有处理器**的方法；Rust 已有实现的
+    /// `sessions.*` 必须留在 RUST_FIRST，不能被前缀整体路由到侧车。
+    #[test]
+    fn sessions_prefix_covers_unsubscribe_but_keeps_rust_owned_methods_first() {
+        assert!(
+            is_python_method("sessions.messages.unsubscribe"),
+            "退订必须被会话前缀覆盖（离线时报 SIDECAR_UNAVAILABLE 而不是 NOT_IMPLEMENTED）"
+        );
+        for method in [
+            "sessions.list",
+            "sessions.messages.subscribe",
+            "sessions.fork",
+            "sessions.forkThroughTurn",
+            "sessions.resume",
+            "sessions.replay",
+            "sessions.delete",
+            "sessions.timeline",
+            "sessions.timeline.revert",
+        ] {
+            assert!(
+                RUST_FIRST_METHODS.contains(&method),
+                "{method} 有 Rust 实现，必须 Rust-first"
+            );
         }
     }
 
@@ -3986,6 +4935,75 @@ mod local_hub_contract_tests {
             v["ladder"], chip["ladder"],
             "两条 RPC 必须引用同一份生效阶梯"
         );
+    }
+
+    /// 负控：非幂等写在错误出口**不得**携带可重试标记。
+    ///
+    /// 复刻 `py_call_timeout` / `PyGatewayClient::call` 的超时错误体
+    /// （`with_retryable(true, Some(RETRY_AFTER_MS))`）；若 `guard_retryable` 被摘掉或白名单
+    /// 放行了写方法，这里会红。
+    #[test]
+    fn non_idempotent_writes_never_advertise_retryable() {
+        for method in [
+            "cron.create",
+            "cron.update",
+            "cron.remove",
+            "cron.run",
+            "config.patch",
+            "config.patch.safe",
+            "memory.import.start",
+            "memory.import.apply",
+            "exec.proposals.accept",
+            "exec.proposals.reject",
+            "skills.install",
+            "onboarding.router.configure",
+            "chat.clarify_submit",
+            "sessions.steer.v2",
+        ] {
+            let err = RpcError::internal("Python 侧车响应超时").with_retryable(true, Some(RETRY_AFTER_MS));
+            let out = guard_retryable(method, Err(err)).expect_err(method);
+            assert_eq!(out.retryable, Some(false), "{method} 不得带可重试");
+            assert_eq!(out.retry_after_ms, None, "{method} 不得带退避建议");
+        }
+    }
+
+    /// 正控：只读方法（含 `useRpcCall` 当前唯一调用点 `onboarding.status`）保留原语义。
+    #[test]
+    fn read_only_methods_keep_retryable() {
+        for method in [
+            "onboarding.status",
+            "sessions.messages.hydrate",
+            "sessions.messages.snapshot",
+            "chat.history",
+            "config.get",
+        ] {
+            let err = RpcError::internal("Python 侧车响应超时").with_retryable(true, Some(RETRY_AFTER_MS));
+            let out = guard_retryable(method, Err(err)).expect_err(method);
+            assert_eq!(out.retryable, Some(true), "{method} 应保留可重试");
+            assert_eq!(out.retry_after_ms, Some(RETRY_AFTER_MS), "{method} 应保留退避建议");
+        }
+    }
+
+    #[test]
+    fn model_tier_set_reports_session_state_save_failure() {
+        let c = ctx();
+        let state_path = crate::model::tier::SessionState::path();
+        std::fs::create_dir_all(&state_path).unwrap();
+        let v = dispatch_rust(&c, "model.tier.set", &json!({ "tier": "flagship" }));
+        assert_eq!(v["ok"], false, "保存失败不得返回 ok:true：{v}");
+        assert_eq!(v["code"], "SESSION_STATE_SAVE_FAILED");
+        assert!(v["error"].as_str().unwrap_or("").contains("保存"));
+    }
+
+    #[test]
+    fn session_budget_set_reports_session_state_save_failure() {
+        let c = ctx();
+        let state_path = crate::model::tier::SessionState::path();
+        std::fs::create_dir_all(&state_path).unwrap();
+        let v = dispatch_rust(&c, "session.budget.set", &json!({ "tokens_cap": 12345 }));
+        assert_eq!(v["ok"], false, "保存失败不得返回 ok:true：{v}");
+        assert_eq!(v["code"], "SESSION_STATE_SAVE_FAILED");
+        assert!(v["error"].as_str().unwrap_or("").contains("保存"));
     }
 }
 
@@ -4667,3 +5685,11 @@ mod channels_routing_contract_tests {
         );
     }
 }
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 长任务的空闲上限、短探测超时、可重试等待与默认返回条数。
+const IDLE_TIMEOUT_SECS: u64 = 900;
+const PROBE_TIMEOUT_SECS: u64 = 3;
+const RETRY_AFTER_MS: u64 = 800;
+const DEFAULT_LIMIT: u64 = 100;
+const DEFAULT_SEARCH_LIMIT: u64 = 50;

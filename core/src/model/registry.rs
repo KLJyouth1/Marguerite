@@ -65,6 +65,18 @@ pub struct ModelCapabilities {
     /// 视频生成
     #[serde(default)]
     pub video_output: bool,
+    /// 视频生成是否支持**尾帧**（start + end frame 双端锚定）。
+    ///
+    /// 为什么单独一个位：i2v 只锁首帧时，段内运镜完全由上游默认策略决定
+    /// （实测同一素材段内推近 +221.5% / +304.6%）。UI 与工具据此区分
+    /// 「能锁两端」与「只能锁开头」，而不是笼统写「图生视频」。
+    #[serde(default)]
+    pub video_end_frame: bool,
+    /// 视频生成是否支持**主体参考**（角色一致性 / reference subject）。
+    ///
+    /// 不支持的档案做多镜时，人物身份必然漂移（实测同片三镜「脸是两个人」）。
+    #[serde(default)]
+    pub video_reference_subject: bool,
     /// 音频理解（ASR：音频→文本）
     #[serde(default)]
     pub audio_input: bool,
@@ -144,6 +156,12 @@ impl ModelCapabilities {
         }
         if let Some(b) = flag("videoOutput", "video_output") {
             c.video_output = b;
+        }
+        if let Some(b) = flag("videoEndFrame", "video_end_frame") {
+            c.video_end_frame = b;
+        }
+        if let Some(b) = flag("videoReferenceSubject", "video_reference_subject") {
+            c.video_reference_subject = b;
         }
         if let Some(b) = flag("audioInput", "audio_input") {
             c.audio_input = b;
@@ -509,7 +527,11 @@ pub struct ModelRegistry {
 /// v7：+1 → 给 5 个已下线模型打 `deprecated` 标注（`deepseek-chat` / `moonshot-kimi-k2`
 ///        / `moonshot-kimi-vision` / `gemini-2-5-flash` / `gemini-2-5-pro`），
 ///        并把标注补进已存在的内置档案（见 [`backfill_seed_deprecation`]）。
-const SEED_REVISION: u32 = 7;
+/// v8：+1 → 给 DeepSeek V4 Flash 家族补 `capability.context`（128k→1M）；迁移时按
+///        **model 名**把声明补进存量档案（含自建档案），见 [`backfill_context_by_model`]。
+///        此前只有 pro 声明了 1M，flash 家族 context 全 0 → UI 判定 undeclared，
+///        「1M 一键激活」按钮不渲染，窗口卡在档位回落值而爆表。
+const SEED_REVISION: u32 = 8;
 
 /// 内嵌种子模型数据（数据驱动，不再硬编码版本号到 Rust 源码）。
 ///
@@ -556,6 +578,58 @@ fn backfill_seed_deprecation(existing: &mut ModelProfile, seed: &ModelProfile) {
     }
 }
 
+/// 存量档案的上下文声明回填（2026-11-19，seed v8）。
+///
+/// 为什么按 **model 名** 而不是档案 id：用户的活跃档案 `deepseek-primary` 是自建档案
+/// （builtin=false），id 不在种子表里，`merge_seeds`/`backfill_seed_capability` 按 id
+/// 匹配永远碰不到它；但它 `model = deepseek-v4-flash`，与种子 flash 家族指向同一底层
+/// 模型。真实现场就是它 context 全 0 → 前端 `contextState=undeclared` → 不渲染 1M
+/// 按钮 → 窗口按 tier 回落（64k/128k）而爆表。
+///
+/// 边界（宁可少补，不可覆盖用户选择）：
+/// - 只在 `capability.context` **从未声明过**（default/max/max_output 全 0）时补；
+/// - 用户一旦手填过任何窗口值（哪怕 32k），这里完全不触碰；
+/// - 只补 `context`，不碰 thinking / 价格 / tier / model 名。
+fn backfill_context_by_model(reg: &mut ModelRegistry, seeds: &ModelRegistry) {
+    use std::collections::HashMap;
+    // 种子侧索引：底层 model 名 → 已声明的 context（只收支持 1M 扩展的）。
+    let mut by_model: HashMap<String, crate::model::capability_contract::ContextCapability> =
+        HashMap::new();
+    for seed in seeds.profiles.values() {
+        let ctx = &seed.capability.context;
+        if !ctx.supports_expansion() {
+            continue;
+        }
+        // 同时以 id 和 model 建索引：种子档案的 id 可能是别名（如
+        // `deepseek-v4-flash`），而用户自建档案的 model 字段恰好填这个别名，
+        // 与种子的 `model`（`deepseek-flash`）不同 —— 两个键都要能命中。
+        for key in [&seed.id, &seed.model] {
+            if !key.is_empty() {
+                by_model.entry(key.clone()).or_insert_with(|| ctx.clone());
+            }
+        }
+    }
+    if by_model.is_empty() {
+        return;
+    }
+    for profile in reg.profiles.values_mut() {
+        let ctx = &profile.capability.context;
+        let undeclared = ctx.default_tokens == 0 && ctx.max_tokens == 0 && ctx.max_output_tokens == 0;
+        if undeclared {
+            let matched = by_model.get(&profile.model).or_else(|| by_model.get(&profile.id));
+            if let Some(seed_ctx) = matched {
+                profile.capability.context = seed_ctx.clone();
+                tracing::info!(
+                    profile_id = %profile.id,
+                    model = %profile.model,
+                    max_tokens = seed_ctx.max_tokens,
+                    "seed v8: 按 model 名回填上下文声明"
+                );
+            }
+        }
+    }
+}
+
 impl ModelRegistry {
     /// 种子：仅云端便利模板，不内置任何本地模型（D-03 决议）。
     ///
@@ -598,24 +672,29 @@ impl ModelRegistry {
     pub fn load(path: &Path) -> Result<Self> {
         if path.exists() {
             let s = std::fs::read_to_string(path)?;
-            let mut reg: ModelRegistry = serde_json::from_str(&s)?;
+            // BOM 容错：`models.json` 可能被带 BOM 的编辑器改写；不剥离会让整份
+            // 档案库解析失败，进而静默回退 config.yaml（用户「切了模型却没生效」）。
+            let mut reg: ModelRegistry =
+                serde_json::from_str(crate::persistence::config::strip_bom(&s))?;
             if reg.profiles.is_empty() {
                 return Ok(Self::with_seeds());
             }
             if reg.seed_revision < SEED_REVISION {
                 let seeds = Self::with_seeds();
-                for (id, profile) in seeds.profiles {
-                    match reg.profiles.get_mut(&id) {
+                for (id, profile) in &seeds.profiles {
+                    match reg.profiles.get_mut(id) {
                         // 老档案：只补「从未声明过」的能力与「官方下线标注」，不动用户已声明的
                         Some(existing) => {
-                            backfill_seed_capability(existing, &profile);
-                            backfill_seed_deprecation(existing, &profile);
+                            backfill_seed_capability(existing, profile);
+                            backfill_seed_deprecation(existing, profile);
                         }
                         None => {
-                            reg.profiles.insert(id, profile);
+                            reg.profiles.insert(id.clone(), profile.clone());
                         }
                     }
                 }
+                // seed v8：按 model 名把上下文声明补进存量档案（含自建档案）。
+                backfill_context_by_model(&mut reg, &seeds);
                 reg.seed_revision = SEED_REVISION;
                 // 防旧文件 active 指向已删档案：迁移后回退到第一个存在档案
                 if !reg.profiles.contains_key(&reg.active) {
@@ -703,12 +782,34 @@ impl ModelRegistry {
         }
         let removed = self.profiles.remove(id).unwrap();
         if id == self.active {
-            self.active = self.profiles.keys().next().cloned().unwrap_or_default();
+            self.active = self.deterministic_active_fallback();
         }
         if self.copilot.as_deref() == Some(id) {
             self.copilot = None;
         }
         Ok(removed)
+    }
+
+    /// 删除当前生效档案后的**确定性**兜底：优先内置档案，其次 id 最小。
+    ///
+    /// 旧实现用 `HashMap::keys().next()`：顺序随哈希种子变化，同一份档案库
+    /// 在不同进程里可能落到不同模型。用户看到的现象就是「删掉/重配一个自定义
+    /// 服务商后，主模型自己漂移到别的模型」——这类漂移无法复现、无法排查，
+    /// 必须从根上改成可预测的选择。
+    fn deterministic_active_fallback(&self) -> String {
+        let mut builtin: Vec<&String> = self
+            .profiles
+            .iter()
+            .filter(|(_, p)| p.builtin)
+            .map(|(id, _)| id)
+            .collect();
+        builtin.sort();
+        if let Some(id) = builtin.first() {
+            return (*id).clone();
+        }
+        let mut ids: Vec<&String> = self.profiles.keys().collect();
+        ids.sort();
+        ids.first().map(|id| (*id).clone()).unwrap_or_default()
     }
 
     /// 设置主模型
@@ -937,6 +1038,54 @@ mod tests {
         assert!(reg.add(p).is_err());
     }
 
+    /// 删除当前生效档案后的兜底必须**确定**：优先内置，其次 id 最小。
+    ///
+    /// 旧实现取 `HashMap::keys().next()`，顺序随哈希随机 —— 删掉一个自定义
+    /// 服务商后主模型可能自己换一个，用户无法复现也无从解释。
+    #[test]
+    fn remove_active_profile_falls_back_deterministically() {
+        let mut reg = ModelRegistry::with_seeds();
+        // 造两份自定义档案，其中一份设为 active；id 刻意让哈希顺序无关紧要。
+        let mut zeta = custom_profile("zzz-custom", "http://localhost:11434/v1");
+        zeta.builtin = false;
+        reg.add(zeta).unwrap();
+        let mut alpha = custom_profile("aaa-custom", "http://localhost:11434/v1");
+        alpha.builtin = false;
+        reg.add(alpha).unwrap();
+        reg.set_active("zzz-custom").unwrap();
+
+        reg.remove("zzz-custom").unwrap();
+
+        // 有内置档案时一定回到内置（不落到 aaa-custom 这种任意自定义）。
+        let fallback = reg.active_profile().expect("必须仍有生效档案");
+        assert!(fallback.builtin, "兜底必须先选内置档案：{}", fallback.id);
+
+        // 再删到只剩自定义：兜底取 id 最小者，而不是哈希顺序。
+        let mut reg2 = ModelRegistry::with_seeds();
+        for id in ["beta-custom", "alpha-custom"] {
+            let mut p = custom_profile(id, "http://localhost:11434/v1");
+            p.builtin = false;
+            reg2.add(p).unwrap();
+        }
+        // 先把内置全部删掉，只留两份自定义。
+        let builtin_ids: Vec<String> = reg2
+            .list()
+            .iter()
+            .filter(|p| p.builtin)
+            .map(|p| p.id.clone())
+            .collect();
+        for id in builtin_ids {
+            if reg2.profiles.len() > 2 {
+                let _ = reg2.remove(&id);
+            }
+        }
+        if reg2.profiles.len() == 2 {
+            reg2.set_active("beta-custom").unwrap();
+            reg2.remove("beta-custom").unwrap();
+            assert_eq!(reg2.active, "alpha-custom", "必须取 id 最小的自定义档案");
+        }
+    }
+
     #[test]
     fn test_copilot_set_and_clear() {
         let mut reg = ModelRegistry::with_seeds();
@@ -1078,6 +1227,70 @@ mod tests {
         reg.set_copilot(Some("x".into())).unwrap();
         reg.remove("x").unwrap();
         assert!(reg.copilot_profile().is_none());
+    }
+
+    /// 回归（2026-11-19）：DeepSeek V4 Flash 家族种子档案漏声明 `capability.context`，
+    /// 只有 pro 声明了 128k→1M。用户用 flash 时窗口卡在档位回落值（64k/128k），
+    /// 且「1M 一键激活」按钮判定为 undeclared 直接不渲染 —— 界面上看不到也点不到。
+    /// 修法：种子补齐声明 + 迁移按 model 名把声明补进存量档案（含自建档案）。
+    #[test]
+    fn test_deepseek_flash_family_declares_1m_context() {
+        let reg = ModelRegistry::with_seeds();
+        for id in ["deepseek-v4-flash", "deepseek-flash", "deepseek-v4-flash-vision-exp"] {
+            let p = reg.get(id).unwrap_or_else(|| panic!("种子缺 {id}"));
+            let ctx = &p.capability.context;
+            assert_eq!(ctx.default_tokens, 128_000, "{id} 默认窗口应为 128k");
+            assert_eq!(ctx.max_tokens, 1_000_000, "{id} 必须声明 1M 上限");
+            assert!(ctx.supports_expansion(), "{id} 应可一键扩到 1M");
+        }
+    }
+
+    /// 存量自建档案（id 不在种子里，但 model 指向 flash）迁移后应按 model 名拿到声明。
+    /// 这正是用户现场：`deepseek-primary` / model=`deepseek-v4-flash` / context 全 0。
+    #[test]
+    fn test_context_backfill_by_model_name_for_existing_profile() {
+        let dir = std::env::temp_dir().join(format!("mq-reg-ctx-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("models.json");
+
+        // 构造一份「旧 revision + context 全 0」的用户档案库，含一个自建档案。
+        let mut reg = ModelRegistry::with_seeds();
+        reg.seed_revision = 7;
+        let mut primary = custom_profile("deepseek-primary", "https://api.deepseek.com");
+        primary.provider = "deepseek".into();
+        primary.model = "deepseek-v4-flash".into();
+        // context 保持 Default（全 0）—— 用户从未声明过。
+        reg.add(primary).unwrap();
+        reg.save(&path).unwrap();
+
+        let loaded = ModelRegistry::load(&path).unwrap();
+        let ctx = &loaded.get("deepseek-primary").unwrap().capability.context;
+        assert_eq!(ctx.default_tokens, 128_000, "自建档案应按 model 名补 128k 默认窗口");
+        assert_eq!(ctx.max_tokens, 1_000_000, "自建档案应补 1M 上限");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 用户已手填的 context 声明绝不能被迁移覆盖（边界：只补「从未声明过」）。
+    #[test]
+    fn test_context_backfill_never_overrides_user_declaration() {
+        let dir = std::env::temp_dir().join(format!("mq-reg-ctx-user-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("models.json");
+        let mut reg = ModelRegistry::with_seeds();
+        reg.seed_revision = 7;
+        let mut custom = custom_profile("my-flash", "https://api.deepseek.com");
+        custom.provider = "deepseek".into();
+        custom.model = "deepseek-v4-flash".into();
+        custom.capability.context.default_tokens = 32_000;
+        custom.capability.context.max_tokens = 64_000;
+        reg.add(custom).unwrap();
+        reg.save(&path).unwrap();
+
+        let loaded = ModelRegistry::load(&path).unwrap();
+        let ctx = &loaded.get("my-flash").unwrap().capability.context;
+        assert_eq!(ctx.default_tokens, 32_000, "用户手填默认窗口不得被覆盖");
+        assert_eq!(ctx.max_tokens, 64_000, "用户手填上限不得被覆盖");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

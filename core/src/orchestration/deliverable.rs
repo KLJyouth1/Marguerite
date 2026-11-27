@@ -14,13 +14,17 @@
 //! 检索词**复用 T02 已落地的** [`crate::tools::builtin::distill_query`]（只读复用，
 //! 不另起一份实现，避免两条逻辑漂移）。
 
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use crate::model::router::{Complexity, IntentType};
 use crate::orchestration::SubtaskSpec;
 
 /// 交付物种类（与前端 `DeliverableKind` 逐字一致：`Research` / `HtmlPage` / …）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DeliverableKind {
     /// 检索/研究（无实体产物，产出为资料汇总）
     Research,
@@ -108,11 +112,14 @@ const ARTIFACT_KEYWORDS: &[(DeliverableKind, &[&str])] = &[
     ),
     (
         DeliverableKind::Spreadsheet,
-        &["excel", "xlsx", "电子表格", "表格", "csv", "工作表"],
+        // 不收裸「表格」：Markdown 表格、参数表格是文档排版，不是电子表格交付物。
+        &["excel", "xlsx", "电子表格", "csv", "工作表"],
     ),
     (
         DeliverableKind::Document,
-        &["docx", "word", "文档", "白皮书", "报告"],
+        // 不收裸「报告」：「完成后报告字节数」里的报告是动词；
+        // 真交付报告请写明 .md/.docx/.pdf 路径，由显式路径解析接管。
+        &["docx", "word", "文档", "白皮书"],
     ),
 ];
 
@@ -129,6 +136,64 @@ const SEARCH_VERBS: &[&str] = &[
     "搜一下",
     "search",
 ];
+
+/// 用户显式写出的交付文件路径（如 `artifacts/x/design-spec.md`）。
+///
+/// 真机缺陷：用户在提示词里逐条列出「只做这两份文件」，旧检测仍按正文里的
+/// 「HTML / 表格 / 报告」等词推断出 HTML + 电子表格 + 文档三条流水线，随后
+/// 等不到 spreadsheet.xlsx / document.docx，整轮以 `failed` 收尾。显式路径是
+/// 用户最强的交付契约，必须优先于关键词推断。
+///
+/// 只收相对路径，且拒绝 URL / 绝对路径 / `..` 逃逸；命中否定小句的路径不计入
+/// （复用 [`affirmed_occurrence`] 的小句否定判定）。
+fn explicit_artifact_paths(text: &str) -> Vec<String> {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| {
+        Regex::new(
+            r"(?i)(?:^|[^A-Za-z0-9_./:-])((?:[A-Za-z0-9_.\-]+/)*[A-Za-z0-9_.\-]+\.(?:html?|pptx|xlsx|docx|csv|md|pdf|txt|json|js|ts|vue|py|rs|css))",
+        )
+        .expect("显式交付路径正则必须可编译")
+    });
+
+    let lower = text.to_lowercase();
+    let mut out: Vec<String> = Vec::new();
+    for cap in re.captures_iter(text) {
+        let Some(raw) = cap.get(1).map(|m| m.as_str().trim()) else {
+            continue;
+        };
+        if raw.is_empty()
+            || raw.contains("://")
+            || raw.starts_with('/')
+            || raw.starts_with('\\')
+            || raw.split(['/', '\\']).any(|seg| seg == "..")
+        {
+            continue;
+        }
+        if !affirmed_occurrence(&lower, &raw.to_lowercase()) {
+            continue;
+        }
+        if !out.iter().any(|p| p.eq_ignore_ascii_case(raw)) {
+            out.push(raw.to_string());
+        }
+    }
+    out
+}
+
+/// 文件扩展名 → 交付物种类（显式路径用；未知扩展名归 `Other`）。
+fn kind_for_path(path: &str) -> DeliverableKind {
+    let ext = path
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    match ext.as_str() {
+        "html" | "htm" => DeliverableKind::HtmlPage,
+        "pptx" | "ppt" => DeliverableKind::Presentation,
+        "xlsx" | "xls" | "csv" => DeliverableKind::Spreadsheet,
+        "docx" | "doc" | "md" | "txt" | "pdf" => DeliverableKind::Document,
+        _ => DeliverableKind::Other,
+    }
+}
 
 /// 交付物种类 → 目标文件默认相对路径。
 fn artifact_target_path(kind: DeliverableKind) -> &'static str {
@@ -186,8 +251,8 @@ fn kind_system_prompt(kind: DeliverableKind) -> &'static str {
              必须真实落盘后再报告完成。"
         }
         DeliverableKind::Document => {
-            "你是文档工程师。把前序结论整理为 Word/文档并写入 target_path。\
-             必须真实落盘后再报告完成。"
+            "你是文档工程师。把前序结论整理为文档并写入 target_path：`.md`/`.txt` 直接用 \
+             write_file 写文本，`.docx` 用 office_automation 生成。必须真实落盘后再报告完成。"
         }
         DeliverableKind::Other => {
             "你是交付物生成器。产出该交付物并写入 target_path。必须真实落盘后再报告完成。"
@@ -203,6 +268,37 @@ fn kind_intent(kind: DeliverableKind) -> IntentType {
     }
 }
 
+/// 关键词是否以**肯定意图**出现（否定/禁止语境里的命中不算交付意图）。
+///
+/// 裸 `contains` 不看语境：用户说「请用 image_generate 生图，不要用 SVG/HTML，报告耗时」时，
+/// 否定句里的 `html` 与动词「报告」会被误判成两类交付物，把生图请求升级成
+/// 「HTML 网页 + 文档」流水线，死等 `output.html` 而生图早已成功。因此对每个命中回看其所在
+/// 小句（以句号/逗号/换行切界），小句内含否定 cue 则判该命中被否定；只要存在一处肯定命中
+/// 即视为该关键词成立。纯规则、离线可测、零 LLM。
+fn affirmed_occurrence(lower: &str, kw: &str) -> bool {
+    const NEG: &[&str] = &[
+        "不要", "不用", "别", "禁止", "勿", "不得", "不许", "无需", "不需要", "避免", "拒绝",
+        "no ", "not ", "without ", "avoid ", "don't",
+    ];
+    const BOUND: &[char] = &['。', '！', '？', '；', '，', '\n', '.', '!', '?', ';', ','];
+    let mut start = 0;
+    while let Some(pos) = lower[start..].find(kw) {
+        let abs = start + pos;
+        let prefix = &lower[..abs];
+        let clause_start = prefix
+            .char_indices()
+            .rfind(|(_, c)| BOUND.contains(c))
+            .map(|(i, c)| i + c.len_utf8())
+            .unwrap_or(0);
+        let clause = &lower[clause_start..abs];
+        if !NEG.iter().any(|n| clause.contains(n)) {
+            return true;
+        }
+        start = abs + kw.len();
+    }
+    false
+}
+
 /// 交付物检测（纯规则、离线可测、零 LLM）。
 ///
 /// 命中复合条件时返回带 DAG 的 [`DeliverableContract`]；否则 `None`（调用方保持既有行为）。
@@ -212,16 +308,79 @@ pub fn detect(text: &str) -> Option<DeliverableContract> {
         return None;
     }
     let lower = trimmed.to_lowercase();
+    let searched = SEARCH_VERBS.iter().any(|v| lower.contains(*v));
+
+    // 0) 显式文件清单优先：用户逐条写出路径时，严格按清单交付，
+    //    不再从正文关键词推断额外产物。单文件且无检索时仍返回 None（不升级流水线）。
+    let explicit = explicit_artifact_paths(trimmed);
+    if !explicit.is_empty() {
+        if explicit.len() < 2 && !searched {
+            return None;
+        }
+        let mut counts: HashMap<DeliverableKind, usize> = HashMap::new();
+        let kinds: Vec<DeliverableKind> = explicit.iter().map(|p| kind_for_path(p)).collect();
+        for kind in &kinds {
+            *counts.entry(*kind).or_default() += 1;
+        }
+        let mut ordinals: HashMap<DeliverableKind, usize> = HashMap::new();
+        let mut deliverables: Vec<DeliverableSpec> = Vec::new();
+        let mut prev: Option<String> = None;
+        if searched {
+            let topic = crate::tools::builtin::distill_query(trimmed);
+            let topic = if topic.trim().is_empty() { trimmed.to_string() } else { topic };
+            deliverables.push(DeliverableSpec {
+                id: "d1".to_string(),
+                kind: DeliverableKind::Research,
+                role: artifact_role(DeliverableKind::Research).to_string(),
+                title: format!("检索 {topic}"),
+                target_path: None,
+                search_query: Some(topic),
+                depends_on: Vec::new(),
+            });
+            prev = Some("d1".to_string());
+        }
+        for (path, kind) in explicit.iter().zip(kinds.iter()) {
+            let index = deliverables.len() + 1;
+            let id = format!("d{index}");
+            let ordinal = ordinals.entry(*kind).or_insert(0);
+            *ordinal += 1;
+            let role = if counts.get(kind).copied().unwrap_or(0) > 1 {
+                format!("{}{}", artifact_role(*kind), ordinal)
+            } else {
+                artifact_role(*kind).to_string()
+            };
+            let depends_on: Vec<String> = prev.iter().cloned().collect();
+            deliverables.push(DeliverableSpec {
+                id: id.clone(),
+                kind: *kind,
+                role,
+                title: format!("生成 {}（{}）", kind_title(*kind), path),
+                target_path: Some(path.clone()),
+                search_query: None,
+                depends_on,
+            });
+            prev = Some(id);
+        }
+        let paths_label = explicit.join("、");
+        let rationale = format!(
+            "检测到用户显式声明的 {} 个交付文件（{}），严格按清单生成，不按关键词另加产物",
+            explicit.len(),
+            paths_label
+        );
+        return Some(DeliverableContract {
+            deliverables,
+            rationale,
+        });
+    }
 
     // 1) 收集互异产物类型（保持 ARTIFACT_KEYWORDS 的规范顺序）。
+    //    否定/禁止语境里的关键词命中不计入（见 affirmed_occurrence）。
     let mut kinds: Vec<DeliverableKind> = Vec::new();
     for (kind, kws) in ARTIFACT_KEYWORDS {
-        if kws.iter().any(|k| lower.contains(*k)) {
+        if kws.iter().any(|k| affirmed_occurrence(&lower, k)) {
             kinds.push(*kind);
         }
     }
-    let searched = SEARCH_VERBS.iter().any(|v| lower.contains(*v));
-
     // 2) 复合判定：≥2 类产物，或 ≥1 类产物 + 检索动词（都不满足 → None，防过度分解）。
     let compound = kinds.len() >= 2 || (!kinds.is_empty() && searched);
     if !compound {
@@ -390,6 +549,110 @@ mod tests {
         assert!(detect("改个 bug").is_none());
         assert!(detect("解释一下闭包是什么").is_none());
         assert!(detect("写一个网页再改个 bug").is_none());
+    }
+
+    #[test]
+    fn negated_keyword_is_not_a_deliverable_intent() {
+        // 真机回归：否定句里的 html + 动词「报告」不得误升级成 HTML+文档流水线。
+        assert!(
+            detect("请用 image_generate 生成界面稿，不要用 SVG/HTML 绕开工具，报告耗时").is_none(),
+            "否定语境里的 html 不应触发交付流水线"
+        );
+        assert!(detect("禁止生成网页").is_none(), "禁止句不应触发");
+        assert!(detect("避免做成 html 页面").is_none(), "避免句不应触发");
+        // 肯定意图仍要识别（不能因噎废食）。
+        assert!(affirmed_occurrence("生成一个html网页", "html"));
+        assert!(!affirmed_occurrence("不要用 svg/html 绕开", "html"));
+        // 对比句「不要X，要Y」：Y 仍肯定。
+        assert!(affirmed_occurrence("不要做网页，要做pptx", "pptx"));
+        assert!(!affirmed_occurrence("不要做网页，要做pptx", "网页"));
+        // 基准句不受影响。
+        assert!(detect(BASELINE).is_some(), "否定过滤不得误伤基准复合句");
+    }
+
+    #[test]
+    fn explicit_file_list_wins_over_keyword_inference() {
+        // 真机回归：用户逐条列出两份文件，却被正文里的「HTML / 表格 / 报告」
+        // 误判成 HTML + 电子表格 + 文档三条流水线，最后等不到 xlsx/docx 而 failed。
+        const PROMPT: &str = "交付一个设计包，只做下面两份文件：\n\
+            1) artifacts/muse-canvas-batch-01/design-spec.md\n\
+            用 Markdown 表格列出状态与 UI 行为。\n\
+            2) artifacts/muse-canvas-batch-01/design-board.html\n\
+            单文件 HTML，页面顶部写明标题。\n\
+            完成后报告两个文件的相对路径与字节数。";
+        let c = detect(PROMPT).expect("显式两份文件应识别为复合交付");
+        assert_eq!(c.deliverables.len(), 2, "不得按关键词追加表格/文档步骤");
+        let paths: Vec<&str> = c
+            .deliverables
+            .iter()
+            .filter_map(|d| d.target_path.as_deref())
+            .collect();
+        assert_eq!(
+            paths,
+            vec![
+                "artifacts/muse-canvas-batch-01/design-spec.md",
+                "artifacts/muse-canvas-batch-01/design-board.html"
+            ],
+            "必须逐字采用用户写出的相对路径"
+        );
+        assert!(
+            c.deliverables
+                .iter()
+                .all(|d| d.kind != DeliverableKind::Spreadsheet),
+            "Markdown 表格不是电子表格交付物"
+        );
+        assert!(
+            c.deliverables
+                .iter()
+                .all(|d| d.kind != DeliverableKind::Presentation),
+            "报告字节数不是 PPT 交付物"
+        );
+        assert!(c.rationale.contains("显式声明"), "理由必须说明按清单执行");
+    }
+
+    #[test]
+    fn explicit_paths_ignore_negated_and_keep_unique_roles() {
+        // 否定句里的 draft.html 不计入；两个 HTML 同种类必须有唯一 role，
+        // 否则 contract_to_specs 的 role→deps 映射会串线。
+        let c = detect("做 a.html 和 b.html，不要创建 draft.html").expect("两个显式文件应复合");
+        assert_eq!(c.deliverables.len(), 2);
+        assert_eq!(c.deliverables[0].role, "HTML1");
+        assert_eq!(c.deliverables[1].role, "HTML2");
+        assert_eq!(c.deliverables[1].depends_on, vec!["d1".to_string()]);
+        assert!(
+            !c.deliverables
+                .iter()
+                .any(|d| d.target_path.as_deref() == Some("draft.html")),
+            "否定小句里的路径不得进入交付契约"
+        );
+    }
+
+    #[test]
+    fn explicit_paths_with_search_prepend_research() {
+        let c = detect("搜索资料并写成 notes/a.md 和 notes/b.html")
+            .expect("检索 + 两个显式文件应复合");
+        assert_eq!(c.deliverables.len(), 3);
+        assert_eq!(c.deliverables[0].kind, DeliverableKind::Research);
+        assert_eq!(
+            c.deliverables[1].target_path.as_deref(),
+            Some("notes/a.md")
+        );
+        assert_eq!(
+            c.deliverables[2].target_path.as_deref(),
+            Some("notes/b.html")
+        );
+    }
+
+    #[test]
+    fn markdown_table_and_report_verb_are_not_artifacts() {
+        assert!(
+            detect("用 Markdown 表格列出状态，并解释原因").is_none(),
+            "Markdown 表格不是电子表格"
+        );
+        assert!(
+            detect("完成后报告两个文件的字节数").is_none(),
+            "动词「报告」不是文档交付物"
+        );
     }
 
     #[test]

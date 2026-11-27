@@ -8,6 +8,7 @@
 
 pub mod approval_policy;
 pub mod approval_registry;
+pub mod approval_store;
 pub mod contract;
 pub mod device_perms;
 pub mod elevated;

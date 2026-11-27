@@ -340,7 +340,7 @@ pub fn quality_probe(reply: &str) -> QualitySample {
         checks.push("next_step".to_string());
     }
     QualitySample {
-        score: checks.len() as f64 / 4.0 * 100.0,
+        score: checks.len() as f64 / 4.0 * PERCENT_SCALE,
         checks,
         source: "probe".to_string(),
     }
@@ -619,7 +619,7 @@ impl TurnState {
                         "无进展却消耗了 {:.0} EU（硬顶 {:.0} 的 {:.0}%），提前止损",
                         growth,
                         self.limits.eu_cap,
-                        growth / self.limits.eu_cap.max(1.0) * 100.0
+                        growth / self.limits.eu_cap.max(1.0) * PERCENT_SCALE
                     ),
                 };
             }
@@ -633,9 +633,15 @@ impl TurnState {
             {
                 return self.expand();
             }
+            let (dim, used, cap) = self.binding_dimension();
             return EnergyDecision::Stop {
                 reason: "hard_cap",
-                detail: format!("能量预算硬顶已耗尽（剩余 {:.0}%）", remaining * 100.0),
+                detail: format!(
+                    "能量预算硬顶已耗尽（剩余 {:.0}%；触顶维度 {dim}：{:.0}/{:.0}）",
+                    remaining * PERCENT_SCALE,
+                    used,
+                    cap
+                ),
             };
         }
         // 4) 软上限：有进展就扩容；无进展只等止损条件。
@@ -679,6 +685,53 @@ impl TurnState {
         u
     }
 
+    /// 实际触顶的维度（utilization 最大者）及其 used/cap。
+    ///
+    /// hard_cap 报告若只列 EU 数字：触顶的是 tokens/wall 时，读者会看到
+    /// used 仅占 cap 几个百分点却 remaining 0%，误判成计量 bug。报告必须点名绑定维度。
+    fn binding_dimension(&self) -> (&'static str, f64, f64) {
+        let mut best = ("eu", self.energy_used, self.limits.eu_cap);
+        let mut u = if self.limits.eu_cap > 0.0 {
+            self.energy_used / self.limits.eu_cap
+        } else {
+            0.0
+        };
+        if self.limits.token_cap > 0 {
+            let used = (self.prompt_tokens + self.completion_tokens) as f64;
+            let r = used / self.limits.token_cap as f64;
+            if r > u {
+                u = r;
+                best = ("tokens", used, self.limits.token_cap as f64);
+            }
+        }
+        if self.limits.tool_call_cap > 0 {
+            let r = self.tool_calls as f64 / self.limits.tool_call_cap as f64;
+            if r > u {
+                u = r;
+                best = (
+                    "tool_calls",
+                    self.tool_calls as f64,
+                    self.limits.tool_call_cap as f64,
+                );
+            }
+        }
+        if self.limits.step_cap > 0 {
+            let r = self.steps as f64 / self.limits.step_cap as f64;
+            if r > u {
+                u = r;
+                best = ("steps", self.steps as f64, self.limits.step_cap as f64);
+            }
+        }
+        if self.limits.wall_secs_cap > 0 {
+            let used = self.started_at.elapsed().as_secs() as f64;
+            let r = used / self.limits.wall_secs_cap as f64;
+            if r > u {
+                best = ("wall_secs", used, self.limits.wall_secs_cap as f64);
+            }
+        }
+        best
+    }
+
     fn expand(&mut self) -> EnergyDecision {
         self.expansions = self.expansions.saturating_add(1);
         let base_steps = self.limits.step_cap.max(1);
@@ -700,6 +753,7 @@ impl TurnState {
     }
 
     fn report(&self) -> Value {
+        let binding = self.binding_dimension();
         let fixed_and_marginal = self
             .fixed_request_tokens
             .saturating_add(self.marginal_tokens)
@@ -736,6 +790,11 @@ impl TurnState {
                 "remaining_ratio": self.remaining_ratio(),
                 "utilization": self.utilization(),
                 "expansions": self.expansions,
+                "binding": {
+                    "dimension": binding.0,
+                    "used": binding.1.round(),
+                    "cap": binding.2.round(),
+                },
             },
             "caps": self.limits.to_json(),
             "conversions": self.limits.conversions.to_json(),
@@ -1043,6 +1102,11 @@ fn env_f64(key: &str) -> Option<f64> {
         .filter(|value| value.is_finite())
 }
 
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 百分比换算：内部用 0..1 的比例，展示层才乘 100。
+const PERCENT_SCALE: f64 = 100.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1103,6 +1167,24 @@ mod tests {
         assert!(cap_after <= ceiling + 1e-6, "扩容不得突破 ceiling: {report}");
         assert_eq!(report["energy"]["expansions"].as_u64(), Some(1));
         finish_turn(&session, Some(100.0));
+    }
+
+    #[test]
+    fn hard_cap_report_names_the_binding_dimension() {
+        let session = unique("binding");
+        begin_turn(&session, &limits(1_000, 3, 5, 10));
+        record_prompt_composition(Some(&session), 900, 100, 0, 50);
+        observe_provider_usage(&session, 900, 100, 0);
+        // tokens 1000/1000 触顶，EU 仅约 1000/14400：绑定维度必须是 tokens 而非 eu。
+        let decision = decide_for(&session).expect("无进展到硬顶必须止损");
+        assert_eq!(decision["reason"], "hard_cap");
+        let detail = decision["detail"].as_str().unwrap_or("");
+        assert!(detail.contains("tokens"), "detail 必须点名触顶维度: {detail}");
+        let report = report(&json!({ "sessionKey": &session }));
+        assert_eq!(report["energy"]["binding"]["dimension"], "tokens");
+        assert_eq!(report["energy"]["binding"]["used"].as_f64(), Some(1000.0));
+        assert_eq!(report["energy"]["binding"]["cap"].as_f64(), Some(1000.0));
+        finish_turn(&session, None);
     }
 
     #[test]
@@ -1261,7 +1343,7 @@ mod tests {
             a.report.slices.iter().filter(|s| s.admitted).count()
         };
         let quality = |a: &crate::model::prompt_contract::PromptAssembly| {
-            admitted(a) as f64 / FACTS as f64 * 100.0
+            admitted(a) as f64 / FACTS as f64 * PERCENT_SCALE
         };
         let full_q = quality(&full);
         let tight_q = quality(&tight);

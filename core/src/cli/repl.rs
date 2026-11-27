@@ -104,6 +104,88 @@ impl ReplStore {
         (store, history)
     }
 
+    /// 按默认数据库路径做**严格**恢复（单发模式专用）。
+    pub fn open_strict(resume: Option<&str>, continue_last: bool) -> Result<(Self, Vec<Message>)> {
+        let db_path = Config::config_dir().join("sessions.db");
+        Self::open_at_strict(&db_path, resume, continue_last)
+    }
+
+    /// 严格恢复：`--resume` 指定的会话必须真实存在（支持短 id 前缀），
+    /// `--continue` 必须真的存在可续会话。
+    ///
+    /// 与 [`ReplStore::open_at`] 的差别只在**失败语义**：交互 REPL 里「没这份历史就从
+    /// 空白开始」是合理降级，而单发 `-p` 的 `--continue` 若静默新建会话，用户会以为
+    /// 「接着上次在跑」，实际上一无所知 —— 这是最坏的一类静默降级，必须报错。
+    pub fn open_at_strict(
+        db_path: &Path,
+        resume: Option<&str>,
+        continue_last: bool,
+    ) -> Result<(Self, Vec<Message>)> {
+        let manager = Self::init_manager(db_path).ok_or_else(|| {
+            anyhow::Error::new(ResumeError(format!(
+                "会话存储不可用：{}",
+                db_path.display()
+            )))
+        })?;
+        let session_id = match (resume, continue_last) {
+            (Some(id_or_prefix), _) => Self::resolve_session_id(&manager, id_or_prefix)
+                .map_err(|e| anyhow::Error::new(ResumeError(e.to_string())))?,
+            (None, true) => manager
+                .list_sessions(1)?
+                .into_iter()
+                .next()
+                .map(|s| s.session_id)
+                .ok_or_else(|| {
+                    anyhow::Error::new(ResumeError(
+                        "没有可继续的会话（--continue 需要一个已落盘的会话）".to_string(),
+                    ))
+                })?,
+            (None, false) => {
+                return Ok((
+                    Self {
+                        manager: Some(manager),
+                        session_id: Uuid::new_v4().to_string(),
+                        warned: false,
+                    },
+                    Vec::new(),
+                ))
+            }
+        };
+        let store = Self {
+            manager: Some(manager),
+            session_id,
+            warned: false,
+        };
+        let messages = store
+            .manager
+            .as_ref()
+            .expect("刚构造")
+            .restore_session(&store.session_id)?;
+        Ok((store, messages))
+    }
+
+    /// 把 `session list` 展示的短 id / 完整 id 解析为完整会话 id。
+    ///
+    /// 精确匹配优先；否则按前缀匹配，歧义时报错（不猜）。
+    pub fn resolve_session_id(manager: &SessionManager, id_or_prefix: &str) -> Result<String> {
+        if manager.get_session(id_or_prefix)?.is_some() {
+            return Ok(id_or_prefix.to_string());
+        }
+        let candidates: Vec<String> = manager
+            .list_sessions(100)?
+            .into_iter()
+            .map(|s| s.session_id)
+            .filter(|id| id.starts_with(id_or_prefix))
+            .collect();
+        match candidates.len() {
+            0 => Err(anyhow::anyhow!("未找到会话：{id_or_prefix}")),
+            1 => Ok(candidates.into_iter().next().unwrap_or_default()),
+            n => Err(anyhow::anyhow!(
+                "会话前缀 {id_or_prefix} 匹配到 {n} 个结果，请提供更长的 id"
+            )),
+        }
+    }
+
     /// 打开并初始化数据库，失败则返回 `None`（降级为纯内存）。
     fn init_manager(db_path: &Path) -> Option<SessionManager> {
         if let Some(parent) = db_path.parent() {
@@ -225,27 +307,163 @@ impl ReplStore {
 
     /// 把短 id 前缀解析为完整 session id；精确匹配优先。
     fn resolve_id(manager: &SessionManager, id_or_prefix: &str) -> Result<String> {
-        if manager.get_session(id_or_prefix)?.is_some() {
-            return Ok(id_or_prefix.to_string());
-        }
-        let candidates: Vec<String> = manager
-            .list_sessions(100)?
-            .into_iter()
-            .map(|s| s.session_id)
-            .filter(|id| id.starts_with(id_or_prefix))
-            .collect();
-        match candidates.len() {
-            0 => Err(anyhow::anyhow!("未找到会话：{id_or_prefix}")),
-            1 => Ok(candidates.into_iter().next().unwrap_or_default()),
-            n => Err(anyhow::anyhow!(
-                "会话前缀 {id_or_prefix} 匹配到 {n} 个结果，请提供更长的 id"
-            )),
-        }
+        Self::resolve_session_id(manager, id_or_prefix)
     }
 
     /// 截取展示用短 id（与 `session list` 的 8 位一致）
     fn short_id(id: &str) -> String {
         id.chars().take(8).collect()
+    }
+}
+
+/// 恢复会话失败（未知 id / 前缀歧义 / 存储不可用）。
+///
+/// 单独成类型而不是 `anyhow!` 字符串：单发模式要据此给出 **NotFound(4)** 退出码，
+/// 而不是把它混进「模型调用的临时失败(5)」——脚本靠退出码分流，混了就不可用。
+#[derive(Debug)]
+pub struct ResumeError(pub String);
+
+impl std::fmt::Display for ResumeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ResumeError {}
+
+/// 一次单发执行的产物（`-p` / `chat "<问题>"` 共用）。
+pub struct SingleShot {
+    /// 模型最终回复
+    pub reply: String,
+    /// 本轮落盘的会话 id（未启用会话时为 `None`，此时不产生任何会话记录）
+    pub session_id: Option<String>,
+    /// 本次是否真的接续了既有会话
+    pub resumed: bool,
+    /// 本轮新增的消息（含工具调用），供调用方按需展示
+    pub new_messages: Vec<Message>,
+}
+
+/// 按 `--resume` / `--continue` 打开会话；两者都没有时返回 `None`（裸单发无副作用）。
+///
+/// 单独暴露成函数是为了让调用方**在离线降级之前**完成校验：`-p "..." --continue`
+/// 在没配密钥时也必须先确认「确实有可续会话」，否则用户看到的是一段与历史无关的回显，
+/// 却以为任务被接续了。
+pub fn open_session(
+    resume: Option<&str>,
+    continue_last: bool,
+) -> Result<Option<(ReplStore, Vec<Message>)>> {
+    if resume.is_none() && !continue_last {
+        return Ok(None);
+    }
+    Ok(Some(ReplStore::open_strict(resume, continue_last)?))
+}
+
+/// 执行一次单发对话，可选接续既有会话、可选工具回路。
+///
+/// 这是 `-p` 与 `chat "<问题>"` 的**唯一**实现：两条入口此前各写一份（`-p` 完全不认
+/// `--resume`，`chat` 才有），行为必然漂移。`stream_to_stdout` 为 false 时静默收齐
+/// （`--json` 不能把流式正文混进 JSON 信封）。
+pub async fn run_single_shot(
+    runtime: &mut AgentRuntime,
+    prompt: &str,
+    session: Option<(ReplStore, Vec<Message>)>,
+    // 显式注入主配置：`ops_*` 的主机来源是 `config.ops.hosts`，不能在工具层
+    // 二次 `Config::load()`，否则与调用方（-p / chat）看到的不是同一份快照。
+    config: &Config,
+    enable_tools: bool,
+    stream_to_stdout: bool,
+) -> Result<SingleShot> {
+    let (mut store, mut history) = match session {
+        Some((store, history)) => (Some(store), history),
+        None => (None, Vec::new()),
+    };
+    let resumed = store.is_some();
+    let session_id = store.as_ref().map(|s| s.session_id().to_string());
+
+    history.push(Message::User {
+        content: prompt.to_string(),
+        timestamp: Utc::now(),
+    });
+    let before = history.len();
+
+    let reply = if enable_tools {
+        let workspace = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+        // CLI 的工具注册表按这个根解析路径，必须同步给运行时（见 chat_handler 旧注释）
+        runtime.set_workspace(crate::workspace::Workspace::resolve(Some(&workspace)));
+        let mut reg = ToolRegistry::new();
+        register_builtin_tools(&mut reg, &workspace, None, None, None)
+            .map_err(|e| anyhow::anyhow!("工具注册失败：{e}"))?;
+        // CLI 也必须有 ssh_probe / ops_*：与工作台同源注册，避免“同一个模型换个入口就没手”。
+        crate::tools::register_host_tools(&mut reg, config);
+        // 技能工具与技能索引同源登记：能力目录「技能与发现」组承诺的 list_skills /
+        // use_skill 等必须真实存在（ACP 实测缺失 → use_skill not found）。
+        let skills_dir = crate::tools::skill_tools::resolve_skills_dir(&config.skills.skills_dir);
+        crate::agent::tool_catalog::register_skills_dir(skills_dir.clone());
+        crate::tools::register_skill_tools(&mut reg, skills_dir);
+        let defs: Vec<ToolDef> = reg
+            .describe_tools_for_llm()
+            .into_iter()
+            .map(|(name, description, parameters)| ToolDef {
+                name,
+                description,
+                parameters,
+            })
+            .collect();
+        let reply = runtime
+            .run_tool_loop(&mut history, Arc::new(reg), &defs)
+            .await?;
+        // 工具回路本身不打印回复：`--json` 时由调用方包进信封，文本模式必须在这里
+        // 把最终回答交给 stdout，否则 `-p "..." --tools` 只看到工具轨迹、看不到结论。
+        if stream_to_stdout {
+            println!("{reply}");
+        }
+        reply
+    } else {
+        let rx = runtime.chat_stream(&history).await?;
+        stream_assistant(rx, stream_to_stdout).await?
+    };
+
+    if let Some(store) = store.as_mut() {
+        // 工具模式下 run_tool_loop 已把最终 Assistant 推入历史；纯对话模式补推
+        if !matches!(history.last(), Some(Message::Assistant { .. })) {
+            history.push(Message::Assistant {
+                content: reply.clone(),
+                thinking: None,
+                timestamp: Utc::now(),
+            });
+        }
+        store.persist(&history);
+    }
+
+    Ok(SingleShot {
+        reply,
+        session_id,
+        resumed,
+        new_messages: history[before..].to_vec(),
+    })
+}
+
+/// 打印本轮工具调用轨迹（stdout 展示正文时走 stdout，`--json` 时走 stderr）。
+pub fn print_tool_activity(messages: &[Message], json: bool) {
+    for m in messages {
+        let Message::Tool {
+            name, input, output, ..
+        } = m
+        else {
+            continue;
+        };
+        let out: String = output.chars().take(800).collect();
+        let ellipsis = if output.chars().count() > 800 {
+            "…"
+        } else {
+            ""
+        };
+        if json {
+            eprintln!("  [tool:{name}] {input} → {out}{ellipsis}");
+        } else {
+            println!("  [tool:{name}] {input}");
+            println!("  → {out}{ellipsis}");
+        }
     }
 }
 
@@ -267,7 +485,7 @@ pub struct ReplOptions {
 /// 维护多轮历史 `Vec<Message>`，每轮：读取输入 → 推入 User 消息 →
 /// `chat_stream` 流式打印 → 推入 Assistant 消息 → 落盘快照。
 /// 支持斜杠命令 /help /exit /clear /model /save /sessions /load /history。
-pub async fn run_repl(runtime: AgentRuntime, options: ReplOptions) -> Result<()> {
+pub async fn run_repl(runtime: AgentRuntime, options: ReplOptions, config: &Config) -> Result<()> {
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
 
@@ -283,6 +501,14 @@ pub async fn run_repl(runtime: AgentRuntime, options: ReplOptions) -> Result<()>
             let mut reg = ToolRegistry::new();
             match register_builtin_tools(&mut reg, &workspace, None, None, None) {
                 Ok(()) => {
+                    // REPL 与单发/工作台/ACP 同源：ssh_probe 与 ops_* 在这个入口也真实可用。
+                    crate::tools::register_host_tools(&mut reg, config);
+                    // 技能工具与技能索引同源登记（与单发/编排器一致）：目录承诺的工具
+                    // 必须真实存在，否则模型会去调一个不存在的 use_skill。
+                    let skills_dir =
+                        crate::tools::skill_tools::resolve_skills_dir(&config.skills.skills_dir);
+                    crate::agent::tool_catalog::register_skills_dir(skills_dir.clone());
+                    crate::tools::register_skill_tools(&mut reg, skills_dir);
                     let defs = reg
                         .describe_tools_for_llm()
                         .into_iter()
@@ -754,6 +980,51 @@ mod tests {
         let db = temp_db();
         let (_store, history) = ReplStore::open_at(&db, Some("ghost-id"), false);
         assert!(history.is_empty(), "未知会话应回退为空历史而非 panic");
+    }
+
+    #[test]
+    fn test_strict_resume_rejects_unknown_id() {
+        // 单发 `-p --resume` 走严格模式：未知 id 必须报错（映射退出码 4），不能静默新建
+        let db = temp_db();
+        match ReplStore::open_at_strict(&db, Some("ghost-id"), false) {
+            Ok(_) => panic!("未知会话在严格模式下必须失败"),
+            Err(e) => assert!(
+                e.downcast_ref::<ResumeError>().is_some(),
+                "必须是 ResumeError 才能映射为 NotFound(4)：{e}"
+            ),
+        }
+    }
+
+    #[test]
+    fn test_strict_continue_without_any_session_errors() {
+        let db = temp_db();
+        match ReplStore::open_at_strict(&db, None, true) {
+            Ok(_) => panic!("没有可续会话时 --continue 必须失败"),
+            Err(e) => assert!(e.downcast_ref::<ResumeError>().is_some(), "{e}"),
+        }
+    }
+
+    #[test]
+    fn test_strict_resume_resolves_short_id_prefix() {
+        let db = temp_db();
+        let (mut store, _) = ReplStore::open_at(&db, None, false);
+        let sid = store.session_id().to_string();
+        store.persist(&[user("hi")]);
+
+        let prefix: String = sid.chars().take(8).collect();
+        let (store2, history) = ReplStore::open_at_strict(&db, Some(&prefix), false)
+            .expect("严格模式下短 id 前缀也应解析到唯一会话");
+        assert_eq!(store2.session_id(), sid);
+        assert_eq!(history.len(), 1);
+    }
+
+    #[test]
+    fn test_open_session_without_flags_has_no_side_effects() {
+        // 裸单发不得因为「顺手打开一次存储」就产生会话记录
+        assert!(
+            open_session(None, false).expect("无旗标不应失败").is_none(),
+            "无 --resume/--continue 时必须返回 None"
+        );
     }
 
     #[test]

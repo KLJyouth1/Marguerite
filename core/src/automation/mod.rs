@@ -257,7 +257,9 @@ impl AutomationManager {
         for id in ids {
             // 不可变借用计算是否到点，避免与后续 run 的可变借用冲突
             let (due, parse_err) = {
-                let a = self.automations.get(&id).unwrap();
+                let Some(a) = self.automations.get(&id) else {
+                    continue;
+                };
                 match CronScheduler::parse(&a.cron_expr) {
                     Ok(s) => {
                         let d = s.should_run(now) && !same_minute(a.last_run, now);

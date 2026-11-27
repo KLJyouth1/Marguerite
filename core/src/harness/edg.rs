@@ -925,8 +925,15 @@ mod tests {
     }
 
     fn controller_store(tag: &str) -> (std::sync::Arc<EdgStore>, std::path::PathBuf) {
-        let root =
-            std::env::temp_dir().join(format!("mq-edg-controller-{}-{tag}", std::process::id()));
+        // 每次调用一个全新目录：只用 pid+tag 时，上一次运行（或 pid 复用）留下的
+        // edg.db 会被直接打开，历史审计行让 `audit_count` 从 1 变成 2（实测：
+        // 三条用例同一次全量跑全红，重跑又全绿）。夹具必须自带唯一性与清理。
+        let root = std::env::temp_dir().join(format!(
+            "mq-edg-controller-{}-{tag}-{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let store = std::sync::Arc::new(
             EdgStore::open(root.join("edg.db"), root.join("usage.db")).unwrap(),

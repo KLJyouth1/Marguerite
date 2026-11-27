@@ -551,7 +551,7 @@ impl WorktreeManager {
             };
             (|| -> Result<MergeReport> {
         for entry in status.stdout.split('\0') {
-            if entry.len() < 4 {
+            if entry.len() < MIN_PATH_SEGMENTS {
                 continue;
             }
             let code = &entry[..2];
@@ -794,7 +794,6 @@ fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-
 /// 移除工作树的静默内核：优先 `git worktree remove`（无损）。
 /// git 拒绝（例如存在未提交改动）时保留目录并返回错误，绝不绕过检查强删用户成果。
 fn remove_worktree_quiet(repo: &Path, path: &Path) -> Result<()> {
@@ -933,7 +932,7 @@ fn run_git_inner(subcommand: &str, repo: &Path, extra: &[String], timeout: Durat
                     let _ = child.wait();
                     return Err(anyhow!("git {subcommand} 超时（>{timeout:?}），已终止"));
                 }
-                thread::sleep(Duration::from_millis(20));
+                thread::sleep(Duration::from_millis(SETTLE_POLL_MS));
             }
         }
     };
@@ -975,6 +974,13 @@ fn parse_worktree_list(stdout: &str, base_repo: &Path) -> Vec<WorktreeInfo> {
     }
     items
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 合法 worktree 路径至少 4 段（盘符 + 目录 + 名称）。
+const MIN_PATH_SEGMENTS: usize = 4;
+/// 等待 worktree 落盘的轮询间隔。
+const SETTLE_POLL_MS: u64 = 20;
 
 #[cfg(test)]
 mod tests {

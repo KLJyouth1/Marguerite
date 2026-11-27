@@ -59,12 +59,12 @@ fn probe_version(exe: &Path) -> String {
 
 /// 第 3 项：网关默认端口（`gateway::DEFAULT_PORT`）是否可绑定（`127.0.0.1`）。
 ///
-/// ⚠️ **自冲突陷阱（真机踩过）**：端口被占用有两种**截然不同**的含义，此前不分：
+/// ⚠️ **自冲突陷阱（真机踩过）**：端口被占用有两种**截然不同**的含义，必须区分：
 /// - (a) 被**本应用自己的网关**占用 —— 桌面端/控制台打开时的**常态**，不是故障；
 /// - (b) 被其它进程占用 —— 真正的冲突，需要处置。
 ///
-/// 旧实现只做一次普通 `bind` 探测，于是**本应用一启动自检就报 MISSING**
-/// （实测占用者正是 Marguerite 自身 PID）。修法：`bind` 失败后回头探一次
+/// 只做一次普通 `bind` 探测会让**本应用一启动自检就报 MISSING**
+/// （实测占用者正是 Marguerite 自身 PID）。因此：`bind` 失败后回头探一次
 /// `GET /api/health`，用响应里的 `"engine":"rust"` 认领 —— 是自己人就判 OK。
 pub fn check_gateway_port() -> DoctorItem {
     let port = crate::gateway::DEFAULT_PORT;
@@ -232,9 +232,9 @@ fn resolve_resource(name: &str) -> Option<PathBuf> {
             }
             // 打包布局：`tauri.conf.json` 的 bundle.resources 把 `resources/docs`
             // 映射到 `<app>/resources/docs`（而 `webui`/`skills` 在 `<app>/webui`、
-            // `<app>/skills`）。此前只对 `modes` 做了 resources/ 兜底，
-            // 于是 `docs` 明明装着却报「缺失资源: docs」→ **阻塞就绪**（实测 2026-10-21）。
-            // 现在对所有资源名统一兜底，布局差异不再影响判定。
+            // `<app>/skills`）。若只对 `modes` 做 resources/ 兜底，
+            // `docs` 会明明装着却报「缺失资源: docs」→ **阻塞就绪**（实测 2026-10-21）。
+            // 因此对所有资源名统一兜底，布局差异不再影响判定。
             for rel in ["resources", ""] {
                 let c = if rel.is_empty() {
                     dir.join(name)

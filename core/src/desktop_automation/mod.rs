@@ -30,7 +30,10 @@
 pub mod a11y_tree;
 pub mod com;
 pub mod driver;
+pub mod mouse_cluster;
+pub mod overlay;
 pub mod pixel_evidence;
+pub mod pointer;
 pub mod policy;
 pub mod recorder;
 pub mod registry;

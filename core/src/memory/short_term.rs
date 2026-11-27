@@ -1073,6 +1073,11 @@ impl ShortTermMemory {
         if count <= max_sessions as i64 {
             return Ok(());
         }
+        // 故障演练点：轮转的 DELETE 失败必须让整个 store_session 事务回滚，
+        // 不许「新会话已写入、旧会话删一半」的中间态。
+        crate::persistence::fault_inject::check(
+            crate::persistence::fault_inject::FaultPoint::RetentionEvict,
+        )?;
         let victims: Vec<(i64, String, String, String)> = db
             .prepare(
                 "SELECT rowid, session_id, search_text, rolling_search_text FROM short_term_sessions
@@ -1141,6 +1146,63 @@ mod tests {
     fn test_short_term_init() {
         let (memory, tmp_dir) = setup_memory("st_init");
         assert_eq!(memory.session_count().unwrap(), 0);
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    /// 非对称组合 1：`rolling_summary = true`、`rolling_fallback = false`。
+    ///
+    /// 回退**关闭**时，检索只许看滚动索引；原文索引里的命中不得被当成结果返回。
+    /// 变异体 `short_term.rs:878:33`（`&&` → `||`）会让这个配置误入回退分支，
+    /// 于是「原文命中、滚动未命中」的会话会被错误地捞回来 —— 本用例断言必须为空。
+    #[test]
+    fn rolling_summary_without_fallback_does_not_return_legacy_hits() {
+        let (memory, tmp_dir) = setup_memory_with_mode("st_rolling_no_fallback", true);
+        let mut memory = memory.with_rolling_fallback(false);
+        let now = Utc::now();
+        // 令牌只出现在原文快照里，消息正文里没有 —— 所以滚动索引不会命中它。
+        let msgs = vec![
+            Message::User {
+                content: "unrelated body text".to_string(),
+                timestamp: now,
+            },
+            Message::Assistant {
+                content: "unrelated answer text".to_string(),
+                timestamp: now,
+                thinking: None,
+            },
+        ];
+        memory
+            .store_session("sess-rolling-no-fallback", "quasarlegacy summary only", &msgs)
+            .unwrap();
+
+        let hits = memory.search("quasarlegacy", 5).unwrap();
+        assert!(
+            hits.is_empty(),
+            "回退关闭时不得返回原文索引命中，实际返回 {} 条",
+            hits.len()
+        );
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    /// 非对称组合 2：`rolling_summary = false`、`rolling_fallback = true`。
+    ///
+    /// 滚动摘要关闭时，回退开关不得改变检索路径，仍走原文索引。
+    /// 同一变异体在这条组合下行为不变（滚动索引此时内容恒为空，两条分支退化为同一条 SQL），
+    /// 保留本用例是为了把「开关组合」补齐，避免下次改动只测其中一个方向。
+    #[test]
+    fn fallback_switch_without_rolling_summary_still_searches_legacy_index() {
+        let (memory, tmp_dir) = setup_memory_with_mode("st_fallback_no_rolling", false);
+        let mut memory = memory.with_rolling_fallback(true);
+        memory
+            .store_session("sess-fallback-no-rolling", "pulsarlegacy summary only", &[])
+            .unwrap();
+
+        let hits = memory.search("pulsarlegacy", 5).unwrap();
+        assert_eq!(
+            hits.len(),
+            1,
+            "滚动摘要关闭时回退开关不得改变检索路径，应仍命中原文索引"
+        );
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
 
@@ -2449,6 +2511,62 @@ mod tests {
             // 用原始 MATCH 往返钉住（那里附了变异前后的实测对照表）。
         );
 
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    /// 磁盘满（ENOSPC）必须显式失败并整体回滚：不得静默成功，也不得写半截。
+    #[test]
+    fn enospc_during_retention_fails_explicitly_and_rolls_back() {
+        let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_enospc");
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let db_path = tmp_dir.join("short_term.db");
+        let _ = std::fs::remove_file(&db_path);
+        let mut memory = ShortTermMemory::new(&db_path).with_max_sessions(2);
+        memory.init().unwrap();
+        let now = Utc::now();
+        memory.store_session("s0", "会话 0 摘要", &one_msg(now)).unwrap();
+        memory.store_session("s1", "会话 1 摘要", &one_msg(now)).unwrap();
+
+        {
+            let _guard = crate::persistence::fault_inject::arm(
+                crate::persistence::fault_inject::FaultPoint::RetentionEvict,
+            );
+            let error = memory
+                .store_session("s2", "会话 2 摘要", &one_msg(now))
+                .expect_err("磁盘满不得静默成功");
+            assert!(error.to_string().contains("ENOSPC"), "{error}");
+            assert!(
+                error.to_string().contains("retention_evict"),
+                "错误必须可归因到注入点：{error}"
+            );
+        }
+
+        // 事务回滚：新会话、旧会话、FTS 索引三者都保持失败前的状态。
+        assert_eq!(memory.session_count().unwrap(), 2, "失败必须整体回滚");
+        let recent = memory.get_recent_sessions(10).unwrap();
+        assert!(
+            recent.iter().all(|s| s.session_id != "s2"),
+            "失败的新会话不得留下内容行"
+        );
+        let db = memory.db().unwrap();
+        let fts_rows: i64 = db
+            .query_row("SELECT COUNT(*) FROM short_term_sessions_fts", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(fts_rows, 2, "失败的新会话不得留下 FTS 条目");
+
+        // 解除注入后同一条写入必须成功 —— 证明失败来自注入而非夹具本身。
+        memory.store_session("s2", "会话 2 摘要", &one_msg(now)).unwrap();
+        assert_eq!(memory.session_count().unwrap(), 2);
+        assert!(
+            memory
+                .get_recent_sessions(10)
+                .unwrap()
+                .iter()
+                .any(|s| s.session_id == "s2"),
+            "解除注入后新会话应正常写入（并正常淘汰最旧会话）"
+        );
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
 

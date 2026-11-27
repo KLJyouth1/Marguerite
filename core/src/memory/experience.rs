@@ -23,6 +23,10 @@ use crate::types::Message;
 /// （每轮会话的每条 ≥20 字符消息都会沉淀为 Pattern）。
 const MAX_EXPERIENCE_ROWS: usize = 1000;
 
+/// 重复度加权增益：余弦之外最多叠加这么多分（`scoring::repetition_weight` ∈ [0,1)）。
+/// 只在已过余弦门的候选之间调整次序，绝不把低于阈值的不相关项抬进召回。
+const REPETITION_GAIN: f64 = 0.15;
+
 /// 经验类型
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExperienceKind {
@@ -75,6 +79,20 @@ pub struct Experience {
     pub session_key: String,
     /// bot 归属（NULL = 无 bot 的旧数据/共享数据）
     pub agent_id: Option<String>,
+    pub repeat_count: u64,
+    // created_at 存首次、last_seen_at 存最近一次重复：时间压缩权重由二者跨度推导，不用实时 now。
+    pub last_seen_at: String,
+}
+
+impl Experience {
+    /// 召回呈现：重复 ≥2 次时带出「已重复 N 次」，单次经验返回空串（向后兼容）。
+    pub fn repeat_annotation(&self) -> String {
+        if self.repeat_count > 1 {
+            format!("（已重复 {} 次）", self.repeat_count)
+        } else {
+            String::new()
+        }
+    }
 }
 
 /// 写入经验时携带的治理元数据（来源 / 主体 / 置信度 / 状态）。
@@ -160,6 +178,8 @@ struct ExpIndexRow {
     status: String,
     session_key: String,
     agent_id: Option<String>,
+    repeat_count: u64,
+    last_seen_at: String,
     vec: Vec<f64>,
 }
 
@@ -192,7 +212,9 @@ impl ExperienceLedger {
                 confidence REAL DEFAULT 0.6,
                 status TEXT DEFAULT 'draft',
                 session_key TEXT DEFAULT '',
-                deleted_at TEXT
+                deleted_at TEXT,
+                repeat_count INTEGER DEFAULT 1,
+                last_seen_at TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_exp_kind ON experience_ledger(kind);
             CREATE INDEX IF NOT EXISTS idx_exp_sig ON experience_ledger(signature);",
@@ -224,7 +246,7 @@ impl ExperienceLedger {
             .query_map([], |row| row.get::<_, String>(1))?
             .filter_map(Result::ok)
             .collect();
-        let columns: [(&str, &str); 6] = [
+        let columns: [(&str, &str); 8] = [
             ("source", "TEXT DEFAULT 'agent'"),
             ("actor", "TEXT DEFAULT ''"),
             ("confidence", "REAL DEFAULT 0.6"),
@@ -232,15 +254,38 @@ impl ExperienceLedger {
             ("session_key", "TEXT DEFAULT ''"),
             // 软删标记：NULL = 未删除；时间戳 = 已软删（检索自动排除）
             ("deleted_at", "TEXT"),
+            ("repeat_count", "INTEGER DEFAULT 1"),
+            ("last_seen_at", "TEXT"),
         ];
         for (name, ddl) in columns {
             if !existing.contains(name) {
-                db.execute(
+                if let Err(e) = db.execute(
                     &format!("ALTER TABLE experience_ledger ADD COLUMN {name} {ddl}"),
                     [],
-                )?;
+                ) {
+                    // 跨进程并发迁移：两个连接可能同时通过上面的存在性检查。
+                    // 后到者会收到 duplicate column；只要列最终存在，迁移目标就已满足。
+                    let present_now = crate::bot::migration::column_present(
+                        db,
+                        "experience_ledger",
+                        name,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    if !present_now {
+                        return Err(e.into());
+                    }
+                }
             }
         }
+        // 旧库回填：last_seen_at 缺省取首次 created_at；repeat_count 缺省 1（ADD COLUMN DEFAULT 已填，此处兜底 NULL）。
+        db.execute(
+            "UPDATE experience_ledger SET last_seen_at = created_at WHERE last_seen_at IS NULL",
+            [],
+        )?;
+        db.execute(
+            "UPDATE experience_ledger SET repeat_count = 1 WHERE repeat_count IS NULL",
+            [],
+        )?;
         Ok(())
     }
 
@@ -331,8 +376,9 @@ impl ExperienceLedger {
                 |r| r.get::<_, i64>(0),
             ) {
                 db.execute(
-                    "UPDATE experience_ledger SET kind=?1, title=?2, body=?3, tags=?4, vector=?5, created_at=?6,
-                        source=?7, actor=?8, confidence=?9, status=?10, session_key=?11, agent_id=?12, deleted_at=NULL
+                    "UPDATE experience_ledger SET kind=?1, title=?2, body=?3, tags=?4, vector=?5,
+                        source=?6, actor=?7, confidence=?8, status=?9, session_key=?10, agent_id=?11, deleted_at=NULL,
+                        repeat_count=COALESCE(repeat_count, 1)+1, last_seen_at=?12
                      WHERE id=?13",
                     rusqlite::params![
                         kind.as_str(),
@@ -340,13 +386,13 @@ impl ExperienceLedger {
                         body,
                         tags_str,
                         vector,
-                        now,
                         meta.source,
                         meta.actor,
                         meta.confidence,
                         meta.status,
                         meta.session_key,
                         agent_id,
+                        now,
                         existing
                     ],
                 )?;
@@ -358,7 +404,8 @@ impl ExperienceLedger {
                             row.title = title.to_string();
                             row.body = body.to_string();
                             row.tags = tags_str.clone();
-                            row.created_at = now.clone();
+                            row.repeat_count = row.repeat_count.saturating_add(1);
+                            row.last_seen_at = now.clone();
                             row.source = meta.source.clone();
                             row.actor = meta.actor.clone();
                             row.confidence = meta.confidence;
@@ -374,8 +421,8 @@ impl ExperienceLedger {
         }
 
         db.execute(
-            "INSERT INTO experience_ledger (kind, title, body, tags, signature, vector, validated, created_at, source, actor, confidence, status, session_key, agent_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            "INSERT INTO experience_ledger (kind, title, body, tags, signature, vector, validated, created_at, source, actor, confidence, status, session_key, agent_id, repeat_count, last_seen_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 1, ?14)",
             rusqlite::params![
                 kind.as_str(),
                 title,
@@ -389,7 +436,8 @@ impl ExperienceLedger {
                 meta.confidence,
                 meta.status,
                 meta.session_key,
-                agent_id
+                agent_id,
+                now
             ],
         )?;
         let id = db.last_insert_rowid();
@@ -409,13 +457,15 @@ impl ExperienceLedger {
                     tags: tags_str.clone(),
                     signature: signature.to_string(),
                     validated: false,
-                    created_at: now,
+                    created_at: now.clone(),
                     source: meta.source.clone(),
                     actor: meta.actor.clone(),
                     confidence: meta.confidence,
                     status: meta.status.clone(),
                     session_key: meta.session_key.clone(),
                     agent_id: agent_id.map(str::to_string),
+                    repeat_count: 1,
+                    last_seen_at: now,
                     vec,
                 });
             }
@@ -423,8 +473,10 @@ impl ExperienceLedger {
         Ok(id)
     }
 
-    /// 超出总条数上限时裁剪：优先删除最旧的**未验证**条目，仍超则删最旧条目。
+    /// 超出总条数上限时裁剪：优先删除最久未再出现的**未验证**条目，仍超则删最久未出现的条目。
     ///
+    /// `created_at` 现在是「首次出现」而非「最近活跃」，故排序用 `last_seen_at` 兜底
+    /// `created_at`：否则反复命中的经验会因首次时间老而先被裁掉（与重复度加权相反）。
     /// 返回删除条数（0 表示未超限）。已 `mark_validated` 的高价值经验在容量足够时
     /// 不会被优先删除。调用后由调用方负责作废进程内索引。
     fn prune_over_cap(&self) -> Result<usize> {
@@ -440,21 +492,21 @@ impl ExperienceLedger {
         }
         let mut excess = total - MAX_EXPERIENCE_ROWS;
         let mut removed = 0usize;
-        // 第一轮：最旧的未验证条目（least-valuable）。
+        // 第一轮：最久未再出现的未验证条目（least-valuable）。
         removed += db.execute(
             "DELETE FROM experience_ledger WHERE id IN (
                 SELECT id FROM experience_ledger WHERE validated = 0 AND deleted_at IS NULL
-                ORDER BY created_at ASC, id ASC LIMIT ?1
+                ORDER BY COALESCE(last_seen_at, created_at) ASC, id ASC LIMIT ?1
              )",
             rusqlite::params![excess as i64],
         )?;
         excess = excess.saturating_sub(removed);
         if excess > 0 {
-            // 第二轮：仍超限则删最旧条目（含已验证）。
+            // 第二轮：仍超限则删最久未出现的条目（含已验证）。
             removed += db.execute(
                 "DELETE FROM experience_ledger WHERE id IN (
                     SELECT id FROM experience_ledger WHERE deleted_at IS NULL
-                    ORDER BY created_at ASC, id ASC LIMIT ?1
+                    ORDER BY COALESCE(last_seen_at, created_at) ASC, id ASC LIMIT ?1
                  )",
                 rusqlite::params![excess as i64],
             )?;
@@ -498,34 +550,51 @@ impl ExperienceLedger {
             if !scope.includes(row.agent_id.as_deref()) {
                 continue;
             }
-            let score = provider.cosine(&qvec, &row.vec);
-            if score >= SIM_THRESHOLD {
-                scored.push((
-                    score,
-                    Experience {
-                        id: row.id,
-                        kind: ExperienceKind::from_kind_str(&row.kind),
-                        title: row.title.clone(),
-                        body: row.body.clone(),
-                        tags: if row.tags.is_empty() {
-                            Vec::new()
-                        } else {
-                            row.tags.split(',').map(|s| s.to_string()).collect()
-                        },
-                        signature: row.signature.clone(),
-                        validated: row.validated,
-                        created_at: row.created_at.clone(),
-                        source: row.source.clone(),
-                        actor: row.actor.clone(),
-                        confidence: row.confidence,
-                        status: row.status.clone(),
-                        session_key: row.session_key.clone(),
-                        agent_id: row.agent_id.clone(),
+            let cosine = provider.cosine(&qvec, &row.vec);
+            // 相关性门仍只看余弦：重复度只在已过门的候选之间加权排序，不放宽阈值。
+            if cosine >= SIM_THRESHOLD {
+                let repetition = crate::memory::scoring::repetition_weight(
+                    row.repeat_count,
+                    &row.created_at,
+                    &row.last_seen_at,
+                );
+                let rank = cosine + REPETITION_GAIN * repetition;
+                let mut exp = Experience {
+                    id: row.id,
+                    kind: ExperienceKind::from_kind_str(&row.kind),
+                    title: row.title.clone(),
+                    body: row.body.clone(),
+                    tags: if row.tags.is_empty() {
+                        Vec::new()
+                    } else {
+                        row.tags.split(',').map(|s| s.to_string()).collect()
                     },
-                ));
+                    signature: row.signature.clone(),
+                    validated: row.validated,
+                    created_at: row.created_at.clone(),
+                    source: row.source.clone(),
+                    actor: row.actor.clone(),
+                    confidence: row.confidence,
+                    status: row.status.clone(),
+                    session_key: row.session_key.clone(),
+                    agent_id: row.agent_id.clone(),
+                    repeat_count: row.repeat_count,
+                    last_seen_at: row.last_seen_at.clone(),
+                };
+                // 召回呈现：把「已重复 N 次」前置（注入端正文只取前 200 字，附在末尾会被截掉）。
+                let annotation = exp.repeat_annotation();
+                if !annotation.is_empty() {
+                    exp.body.insert_str(0, &annotation);
+                }
+                scored.push((rank, exp));
             }
         }
-        scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+        // 确定性 tie-break（id 升序）：命中集合会进 System 前缀，同分次序必须稳定。
+        scored.sort_by(|a, b| {
+            b.0.partial_cmp(&a.0)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.1.id.cmp(&b.1.id))
+        });
         scored.truncate(limit);
         Ok(scored.into_iter().map(|(_, e)| e).collect())
     }
@@ -542,11 +611,16 @@ impl ExperienceLedger {
         let dim = EmbeddingProvider::global().dim();
         let mut stmt = db.prepare(
             "SELECT id, kind, title, body, tags, vector, signature, validated, created_at,
-                    source, actor, confidence, status, session_key, agent_id
+                    source, actor, confidence, status, session_key, agent_id, repeat_count, last_seen_at
              FROM experience_ledger WHERE deleted_at IS NULL",
         )?;
         let iter = stmt.query_map([], |row| {
             let raw_vec: String = row.get(5)?;
+            let created_at: String = row.get(8)?;
+            let last_seen_at: String = row
+                .get::<_, Option<String>>(16)?
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| created_at.clone());
             Ok((
                 ExpIndexRow {
                     id: row.get(0)?,
@@ -556,7 +630,7 @@ impl ExperienceLedger {
                     tags: row.get(4)?,
                     signature: row.get(6)?,
                     validated: row.get::<_, i64>(7)? != 0,
-                    created_at: row.get(8)?,
+                    created_at,
                     source: row
                         .get::<_, Option<String>>(9)?
                         .unwrap_or_else(|| "agent".to_string()),
@@ -570,6 +644,8 @@ impl ExperienceLedger {
                         .get::<_, Option<String>>(14)?
                         .map(|s| s.trim().to_string())
                         .filter(|s| !s.is_empty()),
+                    repeat_count: row.get::<_, Option<i64>>(15)?.unwrap_or(1).max(1) as u64,
+                    last_seen_at,
                     vec: Vec::new(),
                 },
                 raw_vec,
@@ -763,10 +839,15 @@ impl ExperienceLedger {
 
 /// 管理面查询列（顺序必须与 [`row_to_experience`] 的下标一致）。
 const EXPERIENCE_COLUMNS: &str =
-    "id, kind, title, body, tags, signature, validated, created_at, source, actor, confidence, status, session_key, agent_id";
+    "id, kind, title, body, tags, signature, validated, created_at, source, actor, confidence, status, session_key, agent_id, repeat_count, last_seen_at";
 
 /// 统一行映射：治理列用 `Option` 读取，兼容迁移前遗留的 NULL 值。
 fn row_to_experience(row: &rusqlite::Row<'_>) -> rusqlite::Result<Experience> {
+    let created_at: String = row.get(7)?;
+    let last_seen_at: String = row
+        .get::<_, Option<String>>(15)?
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| created_at.clone());
     Ok(Experience {
         id: row.get(0)?,
         kind: ExperienceKind::from_kind_str(&row.get::<_, String>(1)?),
@@ -780,7 +861,7 @@ fn row_to_experience(row: &rusqlite::Row<'_>) -> rusqlite::Result<Experience> {
             .collect(),
         signature: row.get(5)?,
         validated: row.get::<_, i64>(6)? != 0,
-        created_at: row.get(7)?,
+        created_at,
         source: row
             .get::<_, Option<String>>(8)?
             .unwrap_or_else(|| "agent".to_string()),
@@ -794,6 +875,8 @@ fn row_to_experience(row: &rusqlite::Row<'_>) -> rusqlite::Result<Experience> {
             .get::<_, Option<String>>(13)?
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty()),
+        repeat_count: row.get::<_, Option<i64>>(14)?.unwrap_or(1).max(1) as u64,
+        last_seen_at,
     })
 }
 
@@ -825,11 +908,11 @@ pub fn migrate_legacy_experience_db(data_dir: &Path) -> Result<Option<PathBuf>> 
         let imported = db.execute(
             "INSERT INTO main.experience_ledger (
                 kind, title, body, tags, signature, vector, validated, created_at,
-                source, actor, confidence, status, session_key, deleted_at, agent_id
+                source, actor, confidence, status, session_key, deleted_at, agent_id, repeat_count, last_seen_at
              )
              SELECT old.kind, old.title, old.body, old.tags, old.signature, old.vector,
                     old.validated, old.created_at, old.source, old.actor, old.confidence,
-                    old.status, old.session_key, old.deleted_at, old.agent_id
+                    old.status, old.session_key, old.deleted_at, old.agent_id, old.repeat_count, old.last_seen_at
              FROM legacy_experience.experience_ledger AS old
              WHERE old.signature = '' OR NOT EXISTS (
                  SELECT 1 FROM main.experience_ledger AS current
@@ -1107,7 +1190,7 @@ mod tests {
 
     #[test]
     fn test_ledger_bounded_by_cap() {
-        // B3 回归：每轮会话把每条 ≥20 字符消息沉淀为 Pattern，旧实现无上限 → DB 无界增长。
+        // B3 回归：每轮会话把每条 ≥20 字符消息沉淀为 Pattern；无上限时 DB 无界增长。
         let (mut l, p) = temp_ledger("cap");
         let n = MAX_EXPERIENCE_ROWS + 50;
         for i in 0..n {
@@ -1339,6 +1422,49 @@ mod tests {
         let _ = std::fs::remove_file(&p);
     }
 
+    /// 裁剪按「最近出现」排序：创建最早但仍在反复命中的条目不得先被裁掉。
+    ///
+    /// 反例即旧行为：`created_at` 保留首次时间后，若仍按它排序，重复越多的条目反而
+    /// 越早被删 —— 与重复度加权方向相反。
+    #[test]
+    fn prune_keeps_a_repeated_entry_whose_first_seen_is_oldest() {
+        let (mut l, p) = temp_ledger("caprepeat");
+        let hot = l
+            .record(
+                ExperienceKind::Pattern,
+                "热点",
+                "反复命中的正文",
+                &[],
+                "sig-hot",
+            )
+            .unwrap();
+        for i in 0..(MAX_EXPERIENCE_ROWS + 10) {
+            l.record(
+                ExperienceKind::Pattern,
+                &format!("f{i}"),
+                &format!("填充内容 {i}"),
+                &[],
+                &format!("s{i}"),
+            )
+            .unwrap();
+            if i % 200 == 0 {
+                l.record(
+                    ExperienceKind::Pattern,
+                    "热点",
+                    "反复命中的正文",
+                    &[],
+                    "sig-hot",
+                )
+                .unwrap();
+            }
+        }
+        assert!(
+            l.get(hot).unwrap().is_some(),
+            "创建最早但最近仍在命中的条目不应被裁剪"
+        );
+        let _ = std::fs::remove_file(&p);
+    }
+
     /// 同名文档在不同 bot 下各自独立：唯一键 = (agent_id, signature)，互不覆盖。
     #[test]
     fn same_named_documents_are_independent_per_bot() {
@@ -1533,6 +1659,238 @@ mod tests {
                 .count(),
             1
         );
+        let _ = std::fs::remove_file(&p);
+    }
+
+    /// 去重递增：同签名再次记录 repeat_count +1，首次 created_at 保留，last_seen_at 刷新。
+    #[test]
+    fn dedup_increments_repeat_count_and_preserves_first_seen() {
+        let (mut l, p) = temp_ledger("repeat_inc");
+        let id = l
+            .record(
+                ExperienceKind::Pattern,
+                "重复解法",
+                "第一次的正文内容",
+                &[],
+                "sig:repeat",
+            )
+            .unwrap();
+        let first = l.get(id).unwrap().unwrap();
+        assert_eq!(first.repeat_count, 1);
+        assert_eq!(
+            first.created_at, first.last_seen_at,
+            "首次创建两时间戳应一致"
+        );
+
+        let id2 = l
+            .record(
+                ExperienceKind::Pattern,
+                "重复解法",
+                "第二次的正文内容",
+                &[],
+                "sig:repeat",
+            )
+            .unwrap();
+        assert_eq!(id, id2, "同签名仍是同一行");
+        let second = l.get(id).unwrap().unwrap();
+        assert_eq!(second.repeat_count, 2, "去重必须 +1 而非抹掉");
+        assert_eq!(
+            second.created_at, first.created_at,
+            "首次创建时间不得被覆盖"
+        );
+        let created = chrono::DateTime::parse_from_rfc3339(&second.created_at).unwrap();
+        let seen = chrono::DateTime::parse_from_rfc3339(&second.last_seen_at).unwrap();
+        assert!(seen >= created, "最近重复时间应刷新且不早于首次");
+
+        l.record(
+            ExperienceKind::Pattern,
+            "重复解法",
+            "第三次",
+            &[],
+            "sig:repeat",
+        )
+        .unwrap();
+        assert_eq!(l.get(id).unwrap().unwrap().repeat_count, 3);
+        assert_eq!(l.count().unwrap(), 1, "递增不新增行");
+        let _ = std::fs::remove_file(&p);
+    }
+
+    /// 召回呈现：高重复经验正文带出「已重复 N 次」，单次经验不带（向后兼容）。
+    #[test]
+    fn search_surfaces_repeat_annotation_only_for_repeats() {
+        let (mut l, p) = temp_ledger("repeat_annot");
+        l.record(
+            ExperienceKind::Pitfall,
+            "高频坑",
+            "spawn_blocking 卸载阻塞",
+            &[],
+            "sig:hot",
+        )
+        .unwrap();
+        l.record(
+            ExperienceKind::Pitfall,
+            "高频坑",
+            "spawn_blocking 卸载阻塞",
+            &[],
+            "sig:hot",
+        )
+        .unwrap();
+        l.record(
+            ExperienceKind::Pitfall,
+            "一次性坑",
+            "只出现一次的正文",
+            &[],
+            "sig:cold",
+        )
+        .unwrap();
+        let hot = l.search("spawn_blocking 卸载阻塞", 5).unwrap();
+        let hot_hit = hot
+            .iter()
+            .find(|e| e.signature == "sig:hot")
+            .expect("高频坑应召回");
+        assert_eq!(hot_hit.repeat_count, 2);
+        assert!(
+            hot_hit.body.starts_with("（已重复 2 次）"),
+            "标注须前置，否则注入端 200 字截断会把它切掉: {}",
+            hot_hit.body
+        );
+        let cold = l.search("只出现一次的正文", 5).unwrap();
+        let cold_hit = cold
+            .iter()
+            .find(|e| e.signature == "sig:cold")
+            .expect("一次性坑应召回");
+        assert_eq!(cold_hit.repeat_count, 1);
+        assert!(!cold_hit.body.contains("已重复"), "单次经验不得带重复标注");
+        let _ = std::fs::remove_file(&p);
+    }
+
+    /// 排序接入：向量完全相同（同题同文 → 余弦同分）时，重复者靠重复权重排在前面。
+    #[test]
+    fn repeated_entry_outranks_an_identical_single_entry() {
+        let (mut l, p) = temp_ledger("repeat_order");
+        l.record(
+            ExperienceKind::Pattern,
+            "同一解法",
+            "相同的正文内容",
+            &[],
+            "sig:once",
+        )
+        .unwrap();
+        for _ in 0..2 {
+            l.record(
+                ExperienceKind::Pattern,
+                "同一解法",
+                "相同的正文内容",
+                &[],
+                "sig:twice",
+            )
+            .unwrap();
+        }
+        let hits = l.search("相同的正文内容", 5).unwrap();
+        let order: Vec<&str> = hits.iter().map(|e| e.signature.as_str()).collect();
+        assert_eq!(
+            order.first().copied(),
+            Some("sig:twice"),
+            "余弦同分时重复者应在前: {order:?}"
+        );
+        let _ = std::fs::remove_file(&p);
+    }
+
+    /// 前缀稳定 + 无读侧副作用：多次召回不偷偷 +1、不改时间戳，次序逐次一致。
+    #[test]
+    fn recall_is_side_effect_free_and_order_stable() {
+        let (mut l, p) = temp_ledger("repeat_stable");
+        let id = l
+            .record(
+                ExperienceKind::Pattern,
+                "稳定经验",
+                "可重复召回的正文",
+                &[],
+                "sig:stable",
+            )
+            .unwrap();
+        l.record(
+            ExperienceKind::Pattern,
+            "稳定经验",
+            "可重复召回的正文",
+            &[],
+            "sig:stable",
+        )
+        .unwrap();
+        let before = l.get(id).unwrap().unwrap();
+        assert_eq!(before.repeat_count, 2);
+        let r1 = l.search("可重复召回的正文", 5).unwrap();
+        let r2 = l.search("可重复召回的正文", 5).unwrap();
+        let r3 = l.search("可重复召回的正文", 5).unwrap();
+        let ids = |v: &[Experience]| v.iter().map(|e| e.id).collect::<Vec<_>>();
+        assert_eq!(ids(&r1), ids(&r2));
+        assert_eq!(ids(&r2), ids(&r3));
+        let after = l.get(id).unwrap().unwrap();
+        assert_eq!(
+            after.repeat_count, before.repeat_count,
+            "召回不得递增 repeat_count"
+        );
+        assert_eq!(after.created_at, before.created_at);
+        assert_eq!(
+            after.last_seen_at, before.last_seen_at,
+            "召回不得改 last_seen_at"
+        );
+        let _ = std::fs::remove_file(&p);
+    }
+
+    /// 旧库兼容：无 repeat_count/last_seen_at 列 → init 迁移补列并回填（count=1、last_seen=created）。
+    #[test]
+    fn legacy_db_migrates_repetition_columns() {
+        let p = std::env::temp_dir().join(format!(
+            "mgt_exp_rep_legacy_{}_{}.db",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        let old_created = "2025-01-01T00:00:00+00:00";
+        {
+            let db = Connection::open(&p).unwrap();
+            db.execute_batch(
+                "CREATE TABLE experience_ledger (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    kind TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    tags TEXT DEFAULT '',
+                    signature TEXT DEFAULT '',
+                    vector TEXT NOT NULL,
+                    validated INTEGER DEFAULT 0,
+                    created_at TEXT NOT NULL
+                );",
+            )
+            .unwrap();
+            db.execute(
+                "INSERT INTO experience_ledger (kind, title, body, signature, vector, created_at)
+                 VALUES ('pattern', '旧经验', '旧正文', 'sig:old', '0', ?1)",
+                rusqlite::params![old_created],
+            )
+            .unwrap();
+        }
+        let mut l = ExperienceLedger::new(&p);
+        l.init().unwrap();
+        l.init().unwrap(); // 幂等：重复 init 不报错
+        let row = l
+            .list_recent(10)
+            .unwrap()
+            .into_iter()
+            .find(|e| e.signature == "sig:old")
+            .expect("旧行应在");
+        assert_eq!(row.repeat_count, 1, "旧行回填 repeat_count=1");
+        assert_eq!(
+            row.last_seen_at, old_created,
+            "旧行 last_seen_at 回填为 created_at"
+        );
+        assert_eq!(row.created_at, old_created);
+        // 迁移后对旧签名再记一次：递增且保留旧的首次时间。
+        l.record(ExperienceKind::Pattern, "旧经验", "新正文", &[], "sig:old")
+            .unwrap();
+        let after = l.get(row.id).unwrap().unwrap();
+        assert_eq!(after.repeat_count, 2);
+        assert_eq!(after.created_at, old_created, "迁移后首次时间仍保留");
         let _ = std::fs::remove_file(&p);
     }
 }

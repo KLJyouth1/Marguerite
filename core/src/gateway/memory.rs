@@ -17,7 +17,27 @@ use crate::rbac::policy::Policy;
 use crate::rbac::roles::Role;
 
 fn open_ledger() -> Option<ExperienceLedger> {
-    let mut ledger = ExperienceLedger::new(&Config::data_dir().join("marguerite_experience.db"));
+    // 单测隔离（与 `gateway::workspaces::WorkspaceStore::path` 同一范式）：
+    // `Config::data_dir()` **不读**线程级覆盖，e2e 用例用 `set_config_dir_override` 注入的
+    // 临时目录对它无效 —— 于是网关测试会打开**真实用户台账**。本机同时跑着 Marguerite 进程
+    // （或另一个会话的并发测试）时该 SQLite 被持锁，`e2e_fusion_methods_over_ws` 的
+    // `memory.list` 就会偶发 `ok:false`（2026-11-10 实测同一份源码两次全量跑一绿一红，
+    // 单跑该用例 1.91s 通过）。
+    // 这里**不能**一律改指某个临时目录：不少用例是用 `MARGUERITE_DATA_DIR` 做隔离的
+    // （如 `gateway::chat` 的权威库迁移用例），`Config::data_dir()` 必须保留这条语义。
+    // 优先级必须是「`MARGUERITE_DATA_DIR` > 线程级覆盖 > 默认」：
+    // 权威库迁移用例（`gateway::chat`）同时设了 config 覆盖与 data 环境变量，
+    // 它的台账**必须**落在 `MARGUERITE_DATA_DIR` 指定的数据目录里 —— 若让 config 覆盖优先，
+    // 新库会写到 config 目录、旧库在 data 目录，迁移断言必然红（2026-11-10 实测）。
+    #[cfg(test)]
+    let dir = if std::env::var_os("MARGUERITE_DATA_DIR").is_some() {
+        Config::data_dir()
+    } else {
+        Config::current_config_dir_override().unwrap_or_else(Config::data_dir)
+    };
+    #[cfg(not(test))]
+    let dir = Config::data_dir();
+    let mut ledger = ExperienceLedger::new(&dir.join("marguerite_experience.db"));
     match ledger.init() {
         Ok(()) => Some(ledger),
         Err(e) => {
@@ -546,5 +566,26 @@ mod tests {
         drop(ledger);
         std::fs::remove_file(&path).unwrap();
         assert!(error.to_string().contains("experience_ledger"), "{error}");
+    }
+
+    /// 回归锁：`open_ledger` 必须落在注入的线程级配置目录，而不是真实用户数据目录。
+    ///
+    /// 以前为什么没拦住：`open_ledger` 只认 `Config::data_dir()`，而它**不读**线程级覆盖，
+    /// 于是网关测试会打开本机真实台账 SQLite，与正在运行的 Marguerite 进程抢锁 ——
+    /// `e2e_fusion_methods_over_ws` 的 `memory.list` 因此偶发 `ok:false`
+    /// （同一份源码两次全量跑一绿一红，单跑该用例反而稳定通过）。
+    #[test]
+    fn open_ledger_stays_inside_injected_config_dir() {
+        let dir = crate::tests::test_serialization::unique_temp_path("gateway-memory-dir");
+        std::fs::create_dir_all(&dir).expect("建临时配置目录");
+        Config::set_config_dir_override(dir.clone());
+
+        let ledger = open_ledger().expect("台账应能在注入目录打开");
+        assert!(
+            dir.join("marguerite_experience.db").is_file(),
+            "台账必须落在注入的临时目录；落到真实用户目录 = 与在线进程抢锁"
+        );
+        drop(ledger);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

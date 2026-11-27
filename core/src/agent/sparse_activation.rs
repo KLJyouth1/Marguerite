@@ -90,19 +90,51 @@ pub const ALWAYS_ON_CONSTRAINTS: &[&str] = &[
 
 /// 执行回路必需的基础工具：常驻，不参与 top-k 竞争。
 ///
-/// 只保留“无它则任务不可执行 / 能力不可达”的 8 个：
-/// 读写编辑、目录感知、命令执行，以及技能三件套（枚举/检索/加载）。
-/// `apply_patch`/`grep`/`code_exec`/`reuse_search` 已按真实调用与失败代价
-/// 降级为 top-k（见 `docs/design/2026-11-03-sparse-routing.md`）。
+/// 读写编辑、目录感知、命令执行，技能三件套（枚举/检索/加载），以及
+/// **对外伸手执行**的三条主干：终端会话、SSH 远端执行、桌面键鼠/屏幕。
+///
+/// 后三条曾只走 top-k：任务描述没命中「终端/SSH/桌面」这类词时，模型看得到
+/// 目录里的名字却调不动（`TOOL_SCHEMA_NOT_LOADED`），必须自己先「发现」一步。
+/// 这与「主智能体全局掌控、对外伸手」的目标直接冲突——能力不该靠模型先想到
+/// 去发现才存在，所以提升为常驻。
+///
+/// `apply_patch`/`grep`/`code_exec`/`reuse_search`/`browser` 仍按真实调用与
+/// 失败代价降级为 top-k（见 `docs/design/2026-11-03-sparse-routing.md`）。
+///
+/// 常驻面 15 + top-6 = 21，正好顶到 `MAX_INITIAL_TOOLS`（21）但不超
+/// （发现器是轻量附加项，按既有口径不计入该上限；legacy 固定面同样是 21 条真实
+/// 工具 + 1 个发现器）。首轮 token 实测见
+/// `tool_schema::tests::first_round_face_with_ocr_screen_is_within_budget`。
+/// 三条对外执行主干（terminal/ssh_exec/computer_use）schema 源码字面量合计
+/// 5,287 字符，按 `estimate_tool_schema_tokens` 口径约 2,499 token（含 Rust 语法
+/// 噪声，实际序列化只会更低）；默认 64k 上下文的 1/4 预算是 16,384 token。
 pub const CORE_TOOL_NAMES: &[&str] = &[
     "read_file",
     "write_file",
+    // 大文件分段写入的唯一追加入口：模型一次 write_file 只能稳定产出约 8k 字符，
+    // 超过就会被上游截断。它若被 top-k 漏掉，HTML/CSS/长文档只能写出半截。
+    "append_file",
     "str_replace_editor",
     "list_dir",
     "shell_exec",
+    "terminal",
+    "ssh_exec",
+    "computer_use",
     "list_skills",
     "search_skills",
     "use_skill",
+    // 工作台控制面（2026-11-13）：会话 / 任务队列 / 治理。
+    //
+    // 这三条与上面「文件、终端、桌面、技能」同性质：不是某类任务才用得上的领域
+    // 工具，而是**每一轮都可能被要求**的入口。放进 top-k 靠语义相似度碰运气，
+    // 真实后果是「用户说停掉那个跑飞的任务」，模型答「我没有这个能力」。
+    //
+    // 只常驻这三条而非全部六个控制面工具：项目/定时/注册表属于专项动作，
+    // 由 top-k 与发现器按需给出，否则常驻面会从 11 涨到 17，把首轮 schema 预算
+    // 挤掉真正按任务需要的工具。
+    "workbench_session",
+    "workbench_task",
+    "workbench_govern",
 ];
 
 /// 是否为常驻核心工具。
@@ -1280,9 +1312,9 @@ impl TaskClass {
             ("校验", 3),
             ("参数", 3),
             ("page", 3),
-            ("limit", 3),
-            ("创建", 3),
-            ("排查", 3),
+            ("limit", KEYWORD_WEIGHT_BASE),
+            ("创建", KEYWORD_WEIGHT_BASE),
+            ("排查", KEYWORD_WEIGHT_BASE),
             ("refactor", 5),
             ("fix", 4),
             ("compile", 5),
@@ -1641,6 +1673,10 @@ pub fn rpc_usage(params: &Value) -> Value {
     CapabilityRouter::global().usage_report(days, &known)
 }
 
+
+/// 关键词权重基准档：命中即 +3，强信号 +5/+4 另行标注。
+const KEYWORD_WEIGHT_BASE: i32 = 3;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1828,8 +1864,40 @@ mod tests {
     }
 
     #[test]
-    fn core_is_eight_and_write_search_keep_their_tools() {
-        assert_eq!(CORE_TOOL_NAMES.len(), 8, "核心必须收敛到 8 个");
+    fn core_keeps_execution_trunk_and_write_search_tools() {
+        assert_eq!(
+            CORE_TOOL_NAMES.len(),
+            15,
+            "核心 = 11 个基础（含 terminal/ssh_exec/computer_use 三条对外执行主干）+ \
+             3 个工作台控制面入口（会话/任务/治理）+ append_file（大文件分段写入）"
+        );
+        for trunk in ["terminal", "ssh_exec", "computer_use"] {
+            assert!(is_core_tool(trunk), "{trunk} 必须常驻，不能靠 top-k 碰运气");
+        }
+        assert!(
+            is_core_tool("append_file"),
+            "append_file 必须常驻：大文件分段写入没有第二个追加入口"
+        );
+        // 控制面入口：用户在任何一轮都可能要求「停掉那个任务 / 看谁在等审批」，
+        // 靠 top-k 命中等于让这类请求随机失败。
+        for control in ["workbench_session", "workbench_task", "workbench_govern"] {
+            assert!(
+                is_core_tool(control),
+                "{control} 必须常驻：它是工作台自身的控制入口，不属于领域工具"
+            );
+        }
+        // 另外三个控制面工具**不**常驻（专项动作，按需 top-k）：
+        // 常驻面每多一条都从首轮 schema 预算里扣，不能因为「同类」就整族塞进来。
+        for on_demand in [
+            "workbench_project",
+            "workbench_schedule",
+            "workbench_registry",
+        ] {
+            assert!(
+                !is_core_tool(on_demand),
+                "{on_demand} 应留给 top-k/发现器，不要挤占常驻面"
+            );
+        }
         for demoted in ["apply_patch", "grep", "code_exec", "reuse_search", "browser"] {
             assert!(!is_core_tool(demoted), "{demoted} 必须移出核心");
         }

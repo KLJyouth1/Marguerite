@@ -6,7 +6,7 @@
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use tracing::info;
+use tracing::{info, warn};
 
 #[cfg(test)]
 thread_local! {
@@ -169,6 +169,19 @@ pub struct McpServerConfig {
     /// 配置本身仍保留，探测 / 编辑 / 删除照常可用。
     #[serde(default = "default_true")]
     pub enabled: bool,
+    /// 数据库连接串（DSN）。
+    ///
+    /// **只写不回显**：落 YAML 持久化，但任何 RPC 都只报 `dsnConfigured`（bool），
+    /// 绝不把值回给界面。是否「需要 DSN」由 catalog 的 `needsTarget` 决定，不由
+    /// `env` 是否为空推断。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dsn: Option<String>,
+    /// 需要由宿主环境提供的密钥名（只存键名，不存值）。
+    ///
+    /// 与 `env` 的区别：`env` 是明文键值，`secret_env` 只有名字，值由进程环境注入，
+    /// 因此可以安全地在 `mcp.servers.list` 里回显（界面据此提示「已挂载 secret」）。
+    #[serde(default)]
+    pub secret_env: Vec<String>,
 }
 
 /// MCP 配置
@@ -439,6 +452,23 @@ impl GatewayConfig {
             _ => 40.0,
         }
     }
+}
+
+/// 运行时模式持久化（JSON 键 `mode.*`）。
+///
+/// `mode.switch` 把用户**最后一次选择**写进 `mode.current`，启动时据此恢复。
+/// 此前这里只有一个 `bloom.parallel_enabled` 布尔，Plan / Ensemble / Omni 等模式
+/// 无法被表达 → 重启静默回落 Agent。
+///
+/// 兼容边界：`current` 缺省为空串（= 升级前的老配置，未记录模式名），
+/// 此时由 `crate::mode::persist::resolve_mode_from_config` 回落到历史语义
+/// （`bloom.parallel_enabled` true ⇒ bloom，否则 agent）；不得因此解析失败。
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ModeConfig {
+    /// 当前模式名（与 `modes/<name>.yaml` / `ModeKind::as_str()` 一致）。
+    /// 空串 = 未记录（老配置），不是「无效值」。
+    #[serde(default)]
+    pub current: String,
 }
 
 /// Bloom 并行编排配置（webui 模型策略/对话路由可见；默认关闭，零行为变化）
@@ -762,6 +792,9 @@ pub struct Config {
     /// 隐私配置（纯 Rust 离线模式：网络遥测开关）
     #[serde(default)]
     pub privacy: PrivacyConfig,
+    /// 运行时模式持久化（`mode.current`）：重启后恢复用户上次选择的模式
+    #[serde(default)]
+    pub mode: ModeConfig,
     /// Bloom 并行编排配置（对话路径 Captain+Copilot 双模型并行）
     #[serde(default)]
     pub bloom: BloomConfig,
@@ -831,6 +864,19 @@ fn resolve_data_dir(env_override: Option<std::ffi::OsString>, base: Option<PathB
         .join("Marguerite")
 }
 
+/// 剥离 UTF-8 BOM（`EF BB BF` 对应的 `U+FEFF`）。
+///
+/// # 为什么必须容忍而不是报错
+///
+/// 实测缺陷：`.opensquilla/config.toml` 首字节带 BOM，网关启动直接
+/// `Invalid statement (at line 1, column 1)`；同样的字节在 YAML / JSON 上会让解析器
+/// 在首行报 "did not find expected node content"。配置文件是用户可直接编辑的，
+/// Windows 记事本与不少编辑器默认写 BOM —— 让用户猜「哪一份、为什么」成本远高于
+/// 读取时剥离三个字节。BOM 只在文件开头有意义，剥离不影响任何合法内容。
+pub fn strip_bom(raw: &str) -> &str {
+    raw.strip_prefix('\u{feff}').unwrap_or(raw)
+}
+
 impl Config {
     /// 获取默认配置目录路径（~/.marguerite/；单测可覆盖，或多实例/隔离测试用
     /// `MARGUERITE_CONFIG_DIR` 显式指定）
@@ -896,7 +942,7 @@ impl Config {
 
         let mut config = if config_path.exists() {
             let content = std::fs::read_to_string(&config_path)?;
-            let config: Config = serde_yaml::from_str(&content)?;
+            let config: Config = serde_yaml::from_str(strip_bom(&content))?;
             info!("配置已加载: {}", config_path.display());
             config
         } else {
@@ -933,7 +979,7 @@ impl Config {
         };
         for candidate in candidates {
             if let Ok(content) = std::fs::read_to_string(&candidate) {
-                for line in content.lines() {
+                for line in strip_bom(&content).lines() {
                     let line = line.trim();
                     if line.is_empty() || line.starts_with('#') {
                         continue;
@@ -971,48 +1017,46 @@ impl Config {
             self.model.provider = v;
         }
 
-        // 4) 密钥：**分槽优先**（`MARGUERITE_API_KEY_<PROFILE_ID>`），其次受归属标记约束的
-        //    全局 `MARGUERITE_API_KEY`。
+        // 4) 密钥：**唯一解析链**在 `byok::resolve_api_key_checked`，本层只负责调用。
         //
-        //    多 provider 并存的根因就在这一步：旧实现无条件把全局单槽注入 `model.api_key`，
-        //    配置第二家服务商时覆盖第一家的密钥，且「A 家密钥发给 B 家端点」形成跨域泄漏。
-        //    全局槽只允许在「归属标记为空（升级前的单家用户）或与当前 provider 相符」时生效。
-        let marker = resolve(Config::ENV_KEY_PROVIDER_MARKER);
-        let global_allowed = marker
-            .as_deref()
-            .map(|m| m.trim().is_empty() || m.eq_ignore_ascii_case(self.model.provider.trim()))
-            .unwrap_or(true);
-        let key = match Self::active_profile_identity() {
-            Some((id, active_provider, declared_env)) => {
-                // 0) 档案声明的环境变量名（设置页「使用环境变量」）优先于分槽：
-                //    用户显式切换来源后，残留分槽不得继续生效。
-                let declared = declared_env.trim();
-                let from_declared = if declared.is_empty() {
-                    None
-                } else {
-                    resolve(declared)
-                };
-                match from_declared {
-                    Some(v) => Some(v),
-                    None => match resolve(&Self::env_slot_name(&id)) {
-                        Some(v) => Some(v),
-                        // active 档案与配置 provider 不一致时，不拿全局密钥「凑数」：
-                        // 宁可留空让请求明确失败，也不能把别家的钥匙发出去。
-                        None if global_allowed
-                            && active_provider.eq_ignore_ascii_case(self.model.provider.trim()) =>
-                        {
-                            resolve("MARGUERITE_API_KEY")
-                        }
-                        None => None,
-                    },
-                }
+        //    历史缺陷：这里曾内联一份「全局槽 + provider 标签」的判定，与 byok 里那份重复，
+        //    且标记缺省时默认放行 → A 家 key 被发给 B 家端点（见 docs/evidence）。
+        //    现在归属只认 `MARGUERITE_API_KEY_BINDING=profile:<id>` / `endpoint:<url>`，
+        //    未绑定一律 fail-closed，并把可诊断问题写进日志（请求侧会回 API_KEY_UNBOUND）。
+        let (profile_id, profile_provider, declared_env, profile_base_url) =
+            match Self::active_profile_identity() {
+                Some((id, provider, declared, base_url)) => (id, provider, declared, base_url),
+                None => (
+                    String::new(),
+                    self.model.provider.clone(),
+                    String::new(),
+                    self.model.base_url.clone(),
+                ),
+            };
+        let resolution = crate::model::byok::resolve_api_key_checked(
+            &profile_id,
+            &profile_provider,
+            &profile_base_url,
+            "",
+            &declared_env,
+            None,
+        );
+        if let Some(ref issue) = resolution.issue {
+            // 具名本地运行时（ollama/lmstudio…）免密钥：未绑定的全局云 key 与它无关，
+            // 门禁会豁免放行（见 chat::api_key_gate 缺陷 C），此处不再误报“已拒绝”。
+            // 清空 api_key 的逻辑保持不变——本地端点本就不带密钥。
+            if !crate::model::byok::is_local_runtime(&profile_provider) {
+                warn!("{}", issue.message());
             }
-            None if global_allowed => resolve("MARGUERITE_API_KEY"),
-            None => None,
-        };
-        if let Some(v) = key {
-            self.model.api_key = v;
         }
+        if !resolution.key.is_empty() {
+            self.model.api_key = resolution.key;
+        } else if resolution.issue.is_some() {
+            // 存在未绑定的全局密钥：fail-closed，清掉可能残留的旧值，
+            // 让请求在门禁处拿到 API_KEY_UNBOUND（而不是带着别家 key 发出去）。
+            self.model.api_key.clear();
+        }
+        // 无全局密钥、解析为空：保留配置文件里已有的值（旧 YAML 手写密钥的兼容路径）。
 
         if !self.model.api_key.is_empty() {
             info!(
@@ -1089,6 +1133,7 @@ impl Config {
         // 归属标记与全局密钥同生共死：残留标记会让后来手动写入的「无标记」全局密钥
         // 被误判为属于别家 provider 而拒绝使用（一次移除变成永久静默失效）。
         let _ = Self::remove_env_var_from(&env_path, Self::ENV_KEY_PROVIDER_MARKER);
+        let _ = Self::remove_env_var_from(&env_path, Self::ENV_KEY_BINDING);
         key_removed
     }
 
@@ -1097,12 +1142,22 @@ impl Config {
         Self::remove_env_var_from(env_path, "MARGUERITE_API_KEY")
     }
 
-    /// 全局密钥的归属标记键：记录 `MARGUERITE_API_KEY` 属于哪个 provider。
+    /// **旧式**归属标记：记录 `MARGUERITE_API_KEY` 属于哪个 provider。
     ///
-    /// 多 provider 并存时全局槽只能被「它所属的那一家」使用。没有这个标记，
-    /// 后配置的 B 家密钥会被无条件注入，并可能在切换到 A 家端点时被发出去（跨域泄漏）。
-    /// 标记缺省视为「升级前的单家用户」→ 放行（保持向后兼容）。
+    /// 已停用：provider 是标签而不是身份（大量第三方端点共用 `custom`），
+    /// 无法区分同标签的不同端点，实测会把 A 家密钥发到 B 家端点。
+    /// 现在只作为诊断线索读取（错误信息里提示用户迁移），不再具备放行能力。
     pub const ENV_KEY_PROVIDER_MARKER: &'static str = "MARGUERITE_API_KEY_PROVIDER";
+
+    /// 全局密钥的**归属绑定**键（新口径）。
+    ///
+    /// 取值只有两种：
+    /// - `profile:<档案 id>`：这把全局密钥属于该档案（推荐）；
+    /// - `endpoint:<归一化 base_url>`：无档案的 config-only 场景，绑定到具体端点。
+    ///
+    /// 缺省 / 不匹配 → fail-closed：不把密钥发往未绑定的端点，并返回 `API_KEY_UNBOUND`
+    /// 与绑定路径（见 `byok::KeyIssue::message`）。
+    pub const ENV_KEY_BINDING: &'static str = "MARGUERITE_API_KEY_BINDING";
 
     /// 档案专属密钥的环境变量名：`MARGUERITE_API_KEY_<PROFILE_ID>`
     /// （大写，`-` / `.` 归一为 `_`，与 byok 回退链的历史命名一致）。
@@ -1229,10 +1284,11 @@ impl Config {
         )
     }
 
-    /// 把密钥写进全局槽 `MARGUERITE_API_KEY`，并写入归属标记（provider 非空时）。
+    /// **旧式**写法：把密钥写进全局槽 `MARGUERITE_API_KEY`，并写入 provider 标记。
     ///
-    /// 用于「没有可归属档案」的场景（如直接改 `config.yaml` 的 provider）。
-    /// 有档案时优先用 [`Self::write_env_key_slot`]：分槽才能真正做到多家并存。
+    /// 仅用于兼容/测试“升级前形态”。新代码禁止再用它（写出来的 key 在新解析链里
+    /// 是未绑定的，会被 fail-closed 拒绝）；请用 [`Self::write_env_key_slot`] 或
+    /// [`Self::write_env_key_binding`]。
     pub fn write_env_key_for(provider: &str, key: &str) -> Option<PathBuf> {
         if key.is_empty() {
             return None;
@@ -1245,14 +1301,15 @@ impl Config {
         Some(env_path)
     }
 
-    /// 当前 active 档案的身份 `(id, provider, api_key_env)`。
+    /// 当前 active 档案的身份 `(id, provider, api_key_env, base_url)`。
     ///
-    /// `api_key_env` 为档案声明的密钥环境变量名（设置页「使用环境变量」，可为空）。
+    /// `api_key_env` 为档案声明的密钥环境变量名（设置页「使用环境变量」，可为空）；
+    /// `base_url` 用于端点级归属绑定（`endpoint:<归一化 url>`）。
     /// 只做轻量 JSON 解析而不依赖 `ModelRegistry`：持久化层被模型层依赖，
     /// 反向依赖会形成模块环。文件缺失 / 损坏 → `None`（调用方回退全局槽）。
-    pub fn active_profile_identity() -> Option<(String, String, String)> {
+    pub fn active_profile_identity() -> Option<(String, String, String, String)> {
         let content = std::fs::read_to_string(Self::config_dir().join("models.json")).ok()?;
-        let v: serde_json::Value = serde_json::from_str(&content).ok()?;
+        let v: serde_json::Value = serde_json::from_str(strip_bom(&content)).ok()?;
         let active = v.get("active")?.as_str()?.to_string();
         let profile = v.get("profiles")?.get(&active)?;
         let provider = profile.get("provider")?.as_str()?.to_string();
@@ -1261,22 +1318,45 @@ impl Config {
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default()
             .to_string();
-        Some((active, provider, api_key_env))
+        let base_url = profile
+            .get("base_url")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        Some((active, provider, api_key_env, base_url))
+    }
+
+    /// 写入全局密钥的归属绑定（`profile:<id>` 或 `endpoint:<url>`）。
+    ///
+    /// 只改绑定、不动密钥本身；供设置页/迁移脚本把旧式 `.env` 升到新口径。
+    pub fn write_env_key_binding(binding: &str) -> Option<PathBuf> {
+        let binding = binding.trim();
+        if binding.is_empty() {
+            return None;
+        }
+        let env_path = Self::config_dir().join(".env");
+        Self::write_env_var_to(&env_path, Self::ENV_KEY_BINDING, binding)?;
+        // 旧标记会让诊断信息误以为仍是旧口径；绑定成功后一并清掉。
+        let _ = Self::remove_env_var_from(&env_path, Self::ENV_KEY_PROVIDER_MARKER);
+        Some(env_path)
     }
 
     /// 按「生效归属」写入密钥：
     /// - active 档案的 provider 与传入 provider 相符 → 写该档案的分槽（多 provider 并存）；
-    /// - 否则 → 写全局槽 + 归属标记（受标记约束，不会跨 provider 泄漏）。
-    pub fn write_env_key_for_active(provider: &str, key: &str) -> Option<PathBuf> {
+    /// - 否则 → 写全局槽 + **端点绑定**（`endpoint:<base_url>`，不再用 provider 标签）。
+    pub fn write_env_key_for_active(provider: &str, base_url: &str, key: &str) -> Option<PathBuf> {
         if key.is_empty() {
             return None;
         }
-        if let Some((id, active_provider, _)) = Self::active_profile_identity() {
+        if let Some((id, active_provider, _, _)) = Self::active_profile_identity() {
             if active_provider.eq_ignore_ascii_case(provider.trim()) {
                 return Self::write_env_key_slot(&id, key);
             }
         }
-        Self::write_env_key_for(provider, key)
+        let env_path = Self::write_env_key_for("", key)?;
+        let token = crate::model::byok::binding_token_for_endpoint(base_url);
+        Self::write_env_var_to(&env_path, Self::ENV_KEY_BINDING, &token)?;
+        Some(env_path)
     }
 }
 
@@ -1474,11 +1554,16 @@ mod tests {
             env: std::collections::HashMap::new(),
             url: None,
             enabled: true,
+            dsn: Some("postgres://127.0.0.1/db".to_string()),
+            secret_env: vec!["PG_PASSWORD".to_string()],
         };
         let yaml = serde_yaml::to_string(&server).unwrap();
         let back: McpServerConfig = serde_yaml::from_str(&yaml).unwrap();
         assert_eq!(back.name, "srv");
         assert_eq!(back.args, vec!["-x".to_string()]);
+        // DSN 必须持久化（密钥不回显是 RPC 层的事，不是丢数据的理由）。
+        assert_eq!(back.dsn.as_deref(), Some("postgres://127.0.0.1/db"));
+        assert_eq!(back.secret_env, vec!["PG_PASSWORD".to_string()]);
     }
 
     #[test]

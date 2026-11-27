@@ -43,7 +43,7 @@ struct CacheEntry {
 /// 摘要缓存（LRU）
 ///
 /// 淘汰顺序由 `BinaryHeap` 按访问时间维护，`evict_one` 为 O(log n) 摊还
-/// （旧实现每次淘汰 O(n) 全表扫描）；堆节点经 `gen` 校验惰性失效。
+/// （全表扫描会让每次淘汰都是 O(n)）；堆节点经 `gen` 校验惰性失效。
 pub struct SummaryCache {
     entries: HashMap<u64, CacheEntry>,
     /// (访问时间, key, gen) 最小堆：堆顶 = 最久未访问
@@ -80,7 +80,7 @@ impl SummaryCache {
             return None;
         };
         if entry.accessed.elapsed() > self.ttl {
-            // TTL 过期：立即移除陈旧条目（旧实现只返回 None，条目泄漏且阻塞同键重写）
+            // TTL 过期：立即移除陈旧条目（只返回 None 会泄漏条目且阻塞同键重写）
             self.entries.remove(&key);
             self.stats.misses += 1;
             return None;
@@ -108,7 +108,7 @@ impl SummaryCache {
             if existing.accessed.elapsed() <= self.ttl {
                 return; // 内容寻址：同键新鲜条目直接复用
             }
-            // 过期条目：先移除再重写（旧实现被 contains_key 挡死，无法刷新）
+            // 过期条目：先移除再重写（contains_key 提前返回会挡死刷新）
             self.entries.remove(&key);
         }
         if self.entries.len() >= self.max_entries {

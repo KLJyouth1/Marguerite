@@ -13,7 +13,8 @@
 //! [`crate::kb::query_rewrite`]）产出 2–3 个形态后，同一个入口自然变成
 //! `2 × 形态数` 条路，不需要另一套融合代码。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
 
 use crate::kb::fusion::{self, Route, RRF_K};
 use crate::kb::store::KnowledgeBase;
@@ -24,6 +25,28 @@ use crate::memory::embedding::Embedding;
 /// [`HybridResult::contributions`]，因此单查询时的每个字段与旧实现逐字节同义。
 const BM25_ROUTE: &str = "bm25";
 const VECTOR_ROUTE: &str = "vector";
+
+/// 单检索器最多缓存多少条「查询 → BM25 命中」。
+///
+/// 知识库是只读热路径，但调用方会反复问同一批问题（计划子步骤、多 Agent 复述）。
+/// 缓存键含 `top_k`，因为截断发生在 `retrieve` 内部；容量满即整体清空，
+/// 保证内存有界且不引入淘汰策略的复杂度。
+const BM25_QUERY_CACHE_CAPACITY: usize = 64;
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct Bm25QueryKey {
+    query: String,
+    top_k: usize,
+}
+
+/// 已定位到 chunk 下标的 BM25 命中；缓存它可跳过下一次全量分词/打分。
+#[derive(Debug, Clone)]
+struct CachedBm25Hit {
+    idx: usize,
+    doc_id: String,
+    title: String,
+    score: f64,
+}
 
 /// 混合检索结果（含各路分数与融合分）
 #[derive(Debug, Clone)]
@@ -68,6 +91,8 @@ pub struct HybridRetriever {
     bm25_weight: f64,
     /// 向量路权重（对**每个**查询的向量路生效）
     vector_weight: f64,
+    /// BM25 查询缓存。`retrieve_multi` 只读 `&self`，故用 `Mutex` 做内部可变性。
+    bm25_cache: Mutex<HashMap<Bm25QueryKey, Vec<CachedBm25Hit>>>,
 }
 
 impl HybridRetriever {
@@ -79,6 +104,7 @@ impl HybridRetriever {
             embeddings: Vec::new(),
             bm25_weight: 1.0,
             vector_weight: 1.0,
+            bm25_cache: Mutex::new(HashMap::new()),
         }
     }
 
@@ -90,6 +116,7 @@ impl HybridRetriever {
             embeddings: Vec::new(),
             bm25_weight: 1.0,
             vector_weight: 1.0,
+            bm25_cache: Mutex::new(HashMap::new()),
         }
     }
 
@@ -105,9 +132,79 @@ impl HybridRetriever {
         &self.kb
     }
 
-    /// 知识库可变引用
+    /// 知识库可变引用。
+    ///
+    /// 外部可直接增删文档，因此返回前必须失效查询缓存；否则会把旧语料的命中
+    /// 当成新语料的结果（这是缓存最容易犯的静默错误）。
     pub fn kb_mut(&mut self) -> &mut KnowledgeBase {
+        self.clear_query_cache();
         &mut self.kb
+    }
+
+    /// 当前缓存的查询数（排障/回归用；不暴露缓存内容）。
+    #[doc(hidden)]
+    pub fn cached_query_count(&self) -> usize {
+        self.bm25_cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
+    }
+
+    fn clear_query_cache(&self) {
+        self.bm25_cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+    }
+
+    /// 取 BM25 命中（含 chunk 下标）；同一 `(query, top_k)` 只计算一次。
+    ///
+    /// 用倒排式的 `text → first idx` 映射替代逐条 `chunks.position()`，
+    /// 重复正文仍取第一个下标，与既有语义一致。
+    fn cached_bm25_hits(&self, query: &str, top_k: usize, chunks: &[String]) -> Vec<CachedBm25Hit> {
+        let key = Bm25QueryKey {
+            query: query.to_string(),
+            top_k,
+        };
+        if let Some(hits) = self
+            .bm25_cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key)
+            .cloned()
+        {
+            return hits;
+        }
+
+        let mut index: HashMap<&str, usize> = HashMap::with_capacity(chunks.len());
+        for (i, chunk) in chunks.iter().enumerate() {
+            index.entry(chunk.as_str()).or_insert(i);
+        }
+        let mut taken: HashSet<usize> = HashSet::new();
+        let hits: Vec<CachedBm25Hit> = self
+            .kb
+            .retrieve(query, top_k)
+            .into_iter()
+            .filter_map(|hit| {
+                let idx = *index.get(hit.chunk.as_str())?;
+                if !taken.insert(idx) {
+                    return None;
+                }
+                Some(CachedBm25Hit {
+                    idx,
+                    doc_id: hit.doc_id,
+                    title: hit.title,
+                    score: hit.score,
+                })
+            })
+            .collect();
+
+        let mut cache = self.bm25_cache.lock().unwrap_or_else(|e| e.into_inner());
+        if cache.len() >= BM25_QUERY_CACHE_CAPACITY {
+            cache.clear();
+        }
+        cache.insert(key, hits.clone());
+        hits
     }
 
     /// 嵌入后端引用（网关据此如实上报后端名，判断语义路是否真承载语义）
@@ -117,6 +214,7 @@ impl HybridRetriever {
 
     /// 添加文档并为其生成嵌入（如果有 embedder）
     pub fn add_document(&mut self, title: &str, text: &str) {
+        self.clear_query_cache();
         let old_count = self.kb.chunk_count();
         self.kb.add_document(title, text);
         let new_count = self.kb.chunk_count();
@@ -176,18 +274,13 @@ impl HybridRetriever {
 
             // ① BM25 路
             // 同一个 chunk 索引在一路里只能占一个名次：两篇文档的正文字节完全相同时，
-            // `chunks.iter().position(...)` 会把它们都映射到同一个索引，不去重就会让
-            // 该索引在同一路上被累加两次（名次 1 + 名次 2 的分都加上）——那是虚增。
+            // 文本→下标映射会把它们都指向同一个索引，不去重就会让该索引在同一路上被
+            // 累加两次（名次 1 + 名次 2 的分都加上）——那是虚增。
             let mut bm25_hits: Vec<(usize, f64)> = Vec::new();
-            let mut taken: std::collections::HashSet<usize> = std::collections::HashSet::new();
-            for r in self.kb.retrieve(query, top_k) {
-                if let Some(idx) = chunks.iter().position(|c| c == &r.chunk) {
-                    meta.entry(idx)
-                        .or_insert_with(|| (r.doc_id.clone(), r.title.clone()));
-                    if taken.insert(idx) {
-                        bm25_hits.push((idx, r.score));
-                    }
-                }
+            for hit in self.cached_bm25_hits(query, top_k, &chunks) {
+                meta.entry(hit.idx)
+                    .or_insert_with(|| (hit.doc_id, hit.title));
+                bm25_hits.push((hit.idx, hit.score));
             }
             routes.push(
                 Route::new(format!("{BM25_ROUTE}{suffix}"), bm25_hits)
@@ -588,6 +681,51 @@ mod tests {
         assert!(s3 > 0.0);
         // 都未命中
         assert_eq!(retriever.rrf_score(0, 0), 0.0);
+    }
+
+    /// 热路径缓存：同一 `(query, top_k)` 只计算一次；`top_k` 不同不串用；
+    /// 新增文档后必须失效，否则会返回旧语料的结果。
+    #[test]
+    fn query_cache_reuses_identical_queries_and_invalidates_on_mutation() {
+        let mut kb = KnowledgeBase::new();
+        kb.add_document("alpha", "alpha alpha 缓存命中锚点");
+        let mut retriever = HybridRetriever::new(kb);
+
+        let first = retriever.retrieve("alpha", 3);
+        assert_eq!(retriever.cached_query_count(), 1);
+        let second = retriever.retrieve("alpha", 3);
+        assert_eq!(retriever.cached_query_count(), 1, "同键不应重复计算");
+        assert_eq!(first.len(), second.len());
+        assert_eq!(first[0].doc_id, second[0].doc_id);
+        assert_eq!(first[0].bm25_score.to_bits(), second[0].bm25_score.to_bits());
+
+        let _ = retriever.retrieve("alpha", 2);
+        assert_eq!(retriever.cached_query_count(), 2, "top_k 是缓存键的一部分");
+
+        retriever.add_document("beta", "beta 独有检索词 qzbeta");
+        assert_eq!(retriever.cached_query_count(), 0, "新增文档必须失效缓存");
+        let fresh = retriever.retrieve("qzbeta", 3);
+        assert!(
+            fresh.iter().any(|hit| hit.doc_id == "doc_1"),
+            "失效后应能检索到新文档: {fresh:?}"
+        );
+    }
+
+    /// 通过 `kb_mut()` 直接改知识库也要失效缓存（这是外部最常用的改动入口）。
+    #[test]
+    fn kb_mut_invalidates_query_cache() {
+        let mut kb = KnowledgeBase::new();
+        kb.add_document("alpha", "alpha 原始内容");
+        let mut retriever = HybridRetriever::new(kb);
+        let _ = retriever.retrieve("alpha", 1);
+        assert_eq!(retriever.cached_query_count(), 1);
+
+        retriever
+            .kb_mut()
+            .add_document("beta", "beta 新内容 qznew");
+        assert_eq!(retriever.cached_query_count(), 0);
+        let fresh = retriever.retrieve("qznew", 2);
+        assert!(!fresh.is_empty(), "改动后必须看到新语料");
     }
 
     #[test]

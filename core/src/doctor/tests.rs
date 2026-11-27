@@ -536,13 +536,18 @@ async fn doctor_status_rpc_probe_param_flows_to_model_api_item() {
     // 注入 —— 但写**隔离目录的 .env**，不用进程级环境变量：后者是全局副作用，
     // 会让并行执行的其它用例读到不该有的 key（实测把 `gateway::mode` 与
     // `agent::store` 两条用例带红，隔离复跑即绿）。
+    // 2026-11-16 口径：全局密钥必须带归属绑定（新解析链 fail-closed）。
+    // 这里没有 models.json 档案，走 config-only 的端点绑定。
+    let config = keyed_config(spawn_status_mock(401));
     std::fs::write(
         dir.join(".env"),
-        "MARGUERITE_API_KEY=sk-live-fixture\n",
+        format!(
+            "MARGUERITE_API_KEY=sk-live-fixture\nMARGUERITE_API_KEY_BINDING={}\n",
+            crate::model::byok::binding_token_for_endpoint(&config.model.base_url)
+        ),
     )
     .expect("write isolated .env");
     let previous = crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| c.borrow().clone());
-    let config = keyed_config(spawn_status_mock(401));
     Config::set_config_dir_override(dir.clone());
     config.save().expect("save isolated doctor config");
     let ctx = crate::gateway::methods::GatewayContext {
@@ -617,7 +622,7 @@ fn spawn_hanging_mock() -> String {
             if let Ok((mut socket, _)) = listener.accept().await {
                 // 读走请求后挂起（远超探测超时），让客户端读超时。
                 let _ = crate::tests::mock_http::read_request_full(&mut socket).await;
-                tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                tokio::time::sleep(std::time::Duration::from_secs(TRAY_READY_WAIT_SECS)).await;
             }
         });
     });
@@ -681,3 +686,7 @@ async fn check_model_api_still_requires_key_for_cloud_providers() {
     assert_eq!(item.status, Status::Degraded, "{}", item.detail);
     assert!(item.detail.contains("未配置密钥"), "{}", item.detail);
 }
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 体检用例等待托盘常驻进程就绪的时间。
+const TRAY_READY_WAIT_SECS: u64 = 30;

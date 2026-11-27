@@ -306,10 +306,28 @@ impl SandboxPolicyStore {
     }
 
     fn save(&self, policy: &Value) -> std::io::Result<()> {
-        if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir)?;
+        let payload = serde_json::to_string_pretty(policy)?;
+        // 故障演练点：磁盘满必须在写任何字节前失败，旧策略保持完整可用。
+        crate::persistence::fault_inject::check(
+            crate::persistence::fault_inject::FaultPoint::PolicyPersist,
+        )?;
+        let Some(dir) = self.path.parent() else {
+            std::fs::write(&self.path, payload)?;
+            return Ok(());
+        };
+        std::fs::create_dir_all(dir)?;
+        // 先写临时文件再原子替换：`fs::write` 会先截断旧文件，ENOSPC 时会留下半截策略，
+        // 下一次读取直接判成「策略损坏」，等于把一次写失败放大成一次配置丢失。
+        let tmp = dir.join(format!(".sandbox-policy.json.tmp-{}", std::process::id()));
+        if let Err(error) = std::fs::write(&tmp, &payload) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(error);
         }
-        std::fs::write(&self.path, serde_json::to_string_pretty(policy)?)
+        if let Err(error) = std::fs::rename(&tmp, &self.path) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// 读取当前策略；只有文件确实不存在时才物化默认策略。
@@ -532,6 +550,19 @@ pub fn run_mode_set(mode: &str) -> Value {
             "error": format!("保存运行模式失败 {}：{}", path.display(), e),
         });
     }
+    // 2026-11-25 真机缺陷：UI 的「完全访问」只写 run-mode.json，而审批裁决读的是
+    // 提权台账（`guard::elevated`），两条轴从未联动 —— 用户开了完全访问，规则表里
+    // 标 ask 的工具照样弹卡。这里在**同一次写入**里同步提权默认档位，让「完全访问」
+    // 在审批链上真的有语义。
+    //
+    // 安全边界（与 `elevated` 模块头一致）：只跳过「弹卡等人点允许」；
+    // deny 清单、参数级判定、Plan 只读、模式黑名单、沙箱策略一律不放宽。
+    // 「安全」模式写 `off` 是显式收回，避免上次的 full 遗留成永久旁路。
+    crate::guard::elevated::global().set_default_mode(Some(if mode == "full" {
+        "full".to_string()
+    } else {
+        "off".to_string()
+    }));
     json!({ "ok": true, "runMode": mode, "source": "config" })
 }
 
@@ -674,6 +705,51 @@ mod tests {
         assert_eq!(result["ok"], false, "写盘失败不得冒充成功：{result}");
         assert_eq!(result["code"], "SANDBOX_RUN_MODE_SAVE_FAILED");
         assert_eq!(persisted["runMode"], "full");
+    }
+
+    /// 磁盘满时必须显式失败，且**旧策略文件保持不变**（不许留下半截 JSON）。
+    #[test]
+    fn enospc_during_save_fails_explicitly_and_keeps_previous_policy() {
+        let dir = crate::tests::test_serialization::unique_temp_path("policy-enospc");
+        std::fs::create_dir_all(&dir).unwrap();
+        let store = SandboxPolicyStore::new(&dir);
+        let mut policy = default_policy();
+        policy["policyVersion"] = serde_json::json!(7);
+        store.save_policy(policy.clone()).unwrap();
+        let path = dir.join("sandbox-policy.json");
+        let before = std::fs::read_to_string(&path).unwrap();
+
+        {
+            let _guard = crate::persistence::fault_inject::arm(
+                crate::persistence::fault_inject::FaultPoint::PolicyPersist,
+            );
+            let mut next = policy.clone();
+            next["policyVersion"] = serde_json::json!(8);
+            let error = store.save_policy(next).expect_err("磁盘满不得静默成功");
+            assert!(error.contains("ENOSPC"), "{error}");
+        }
+
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            before,
+            "失败不得截断/覆盖既有策略文件"
+        );
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name().to_string_lossy().to_string())
+            .filter(|name| name.contains(".tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "失败后不得残留临时文件: {leftovers:?}");
+
+        // 解除注入后必须能正常落盘（证明失败来自注入，而不是夹具不可写）。
+        // save_policy 的契约是「落盘成功才把 policyVersion +1」：输入 8 → 成功应为 9。
+        let mut next = policy.clone();
+        next["policyVersion"] = serde_json::json!(8);
+        let saved = store.save_policy(next).unwrap();
+        assert_eq!(saved["policyVersion"], 9);
+        assert_eq!(store.read()["policyVersion"], 9);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Windows 专属：`builtin_deny_write_paths()` 按 `USERPROFILE` 拼 Windows 相对路径，

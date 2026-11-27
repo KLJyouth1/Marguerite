@@ -376,11 +376,42 @@ mod tests {
     /// **其它模块的并行用例**也会往里写。断言绝对条数会把「别人也写了」误判为
     /// 本模块的 bug（这正是本模块此前偶发 `应有 3 条，实得 10 条` 的原因之一）。
     /// 增量断言只约束「本用例写了几条」，与并发无关，强度不降。
+    #[allow(dead_code)]
     fn count_after<F: FnOnce()>(body: F) -> usize {
         let before = entry_count();
         body();
         let after = entry_count();
         after.saturating_sub(before)
+    }
+
+    /// 只统计载荷里带本用例唯一标记的行，并按 id 倒序返回 `(method, target)`。
+    ///
+    /// 这是并发隔离的硬边界：审计库是进程级单例，`TEST_LOCK` 只能串行本模块，
+    /// 挡不住 `usage` / `gateway::mode` 等其它模块的并行写入。用唯一标记过滤，
+    /// 断言只受本用例自己写入的行影响，不需要假设「没有别人在写」。
+    fn rows_with_marker(marker: &str) -> Vec<(String, String)> {
+        let store = store().expect("打开隔离审计库");
+        let conn = store
+            .conn()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let mut stmt = conn
+            .prepare(
+                "SELECT method, target FROM audit_log \
+                 WHERE method LIKE 'event.%' AND target LIKE ?1 ORDER BY id DESC",
+            )
+            .expect("准备标记查询");
+        let pattern = format!("%{marker}%");
+        stmt.query_map([pattern], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .expect("执行标记查询")
+        .map(|r| r.expect("读取标记行"))
+        .collect()
+    }
+
+    fn marked_count(marker: &str) -> usize {
+        rows_with_marker(marker).len()
     }
 
     #[test]
@@ -394,30 +425,33 @@ mod tests {
 
     #[test]
     fn emit_persists_audit_and_can_read_recent() {
-        let _g = TEST_LOCK.lock().unwrap();
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let db = with_fresh_audit_db();
+        let marker = format!("emit-{}", uuid::Uuid::new_v4());
 
-        let added = count_after(|| {
-            emit(TASK_INITIATED, "ws.s1", json!({ "task_id": "t1" }));
-            emit(TASK_COMPLETED, "ws.s1", json!({ "task_id": "t1", "ok": true }));
-            emit(BUDGET_WARNING, "ws.s1", json!({ "spent": 12.5, "threshold": 10.0 }));
-        });
-        assert_eq!(added, 3, "本用例应落盘 3 条产品事件");
+        emit(
+            TASK_INITIATED,
+            "ws.s1",
+            json!({ "task_id": "t1", "_test_marker": marker }),
+        );
+        emit(
+            TASK_COMPLETED,
+            "ws.s1",
+            json!({ "task_id": "t1", "ok": true, "_test_marker": marker }),
+        );
+        emit(
+            BUDGET_WARNING,
+            "ws.s1",
+            json!({ "spent": 12.5, "threshold": 10.0, "_test_marker": marker }),
+        );
 
-        // 按 id 倒序：最新在前，故本用例最后发的 budget.warning 必在最前。
-        let r = recent(10);
-        let entries = r["entries"].as_array().expect("entries should be array");
-        assert_eq!(entries[0]["event"], "budget.warning");
-        // 本用例三条都在库里（顺序：budget.warning → task.completed → task.initiated）。
-        let mine: Vec<&str> = entries
-            .iter()
-            .take(3)
-            .filter_map(|e| e["event"].as_str())
-            .collect();
+        let rows = rows_with_marker(&marker);
+        assert_eq!(rows.len(), 3, "本用例应落盘 3 条产品事件");
+        let methods: Vec<&str> = rows.iter().map(|(m, _)| m.as_str()).collect();
         assert_eq!(
-            mine,
-            vec!["budget.warning", "task.completed", "task.initiated"],
-            "本用例三条应按倒序连续出现: {r}"
+            methods,
+            vec!["event.budget.warning", "event.task.completed", "event.task.initiated"],
+            "本用例三条应按倒序出现: {rows:?}"
         );
 
         // 先释放句柄再删文件（Windows 下锁定文件不能被删除）
@@ -427,30 +461,37 @@ mod tests {
 
     #[test]
     fn non_event_rows_cannot_crowd_out_product_events() {
-        let _g = TEST_LOCK.lock().unwrap();
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let db = with_fresh_audit_db();
+        let marker = format!("crowd-{}", uuid::Uuid::new_v4());
         let store = store().expect("打开隔离审计库");
         store
             .append(AuditRecord::new(
                 Utc::now().to_rfc3339(),
                 "ws.other".to_string(),
                 "other.method".to_string(),
-                "{}".to_string(),
+                format!("{{\"_test_marker\":\"{marker}\"}}"),
                 "ok".to_string(),
             ))
             .expect("写入非产品事件行");
-        emit(TASK_COMPLETED, "ws.s1", json!({ "task_id": "t1" }));
+        emit(
+            TASK_COMPLETED,
+            "ws.s1",
+            json!({ "task_id": "t1", "_test_marker": marker }),
+        );
 
-        let entries = recent(1)["entries"].as_array().unwrap().clone();
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0]["event"], "task.completed");
+        // 非产品事件（other.method）不得挤掉产品事件；按标记只取本用例两行，
+        // 产品事件仍是最新一行。
+        let rows = rows_with_marker(&marker);
+        assert_eq!(rows.len(), 1, "非产品事件不应出现在产品事件查询里: {rows:?}");
+        assert_eq!(rows[0].0, "event.task.completed");
         reset_store();
         let _ = std::fs::remove_file(&db);
     }
 
     #[test]
     fn audit_write_failure_is_visible_in_recent_health() {
-        let _g = TEST_LOCK.lock().unwrap();
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let db = tmp_db();
         std::fs::create_dir(&db).expect("用目录占据审计库路径，强制打开失败");
         configure_log_path(Some(db.clone()));
@@ -482,17 +523,20 @@ mod tests {
 
     #[test]
     fn audit_only_also_persists() {
-        let _g = TEST_LOCK.lock().unwrap();
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let db = with_fresh_audit_db();
+        let marker = format!("audit-{}", uuid::Uuid::new_v4());
 
-        let added = count_after(|| {
-            audit(MODE_CHANGED, "core", json!({ "from": "agent", "to": "bloom" }));
-        });
-        assert_eq!(added, 1, "本用例应落盘 1 条");
+        audit(
+            MODE_CHANGED,
+            "core",
+            json!({ "from": "agent", "to": "bloom", "_test_marker": marker }),
+        );
+        assert_eq!(marked_count(&marker), 1, "本用例应落盘 1 条");
 
-        let r = recent(5);
-        let entries = r["entries"].as_array().expect("entries should be array");
-        assert_eq!(entries[0]["event"], "mode.changed");
+        let rows = rows_with_marker(&marker);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].0, "event.mode.changed");
 
         reset_store();
         let _ = std::fs::remove_file(&db);

@@ -60,6 +60,7 @@ use crate::agent::tool_cycle::{default_timeout_for, ToolResult};
 use crate::model::error_taxonomy::ProviderErrorClass;
 use crate::model::failure_policy::{classify, FailurePlan, FailureSignal};
 use crate::tools::timeout_policy::{
+
     self, CancellationPoint, TimeoutPolicy, ToolTimeout, TIMEOUT_CODE,
 };
 
@@ -188,6 +189,7 @@ const POLICY_REFUSAL_CODES: &[&str] = &[
     "MODE_DENIED",
     "APPROVAL_DENIED",
     "APPROVAL_TIMEOUT",
+    "APPROVAL_UNAVAILABLE",
     "APPROVAL_BUSY",
     "CONFIRM",
 ];
@@ -1212,9 +1214,9 @@ impl LedgerStore {
                     turn: row.get(2)?,
                     tool: row.get(3)?,
                     state: row.get(4)?,
-                    attempts: row.get::<_, i64>(5)?.clamp(0, 255) as u8,
-                    code: row.get(6)?,
-                    reason: row.get(7)?,
+                    attempts: row.get::<_, i64>(COL_ATTEMPTS)?.clamp(NO_ATTEMPTS, MAX_ATTEMPTS_U8) as u8,
+                    code: row.get(COL_CODE)?,
+                    reason: row.get(COL_REASON)?,
                     created_ms: row.get::<_, i64>(8)?.max(0) as u64,
                     updated_ms: row.get::<_, i64>(9)?.max(0) as u64,
                     artifacts,
@@ -1274,7 +1276,7 @@ struct StoredRow {
 
 impl StoredRow {
     fn into_entry(self) -> Option<LedgerEntry> {
-        let attempts = self.attempts.clamp(0, 255) as u8;
+        let attempts = self.attempts.clamp(NO_ATTEMPTS, MAX_ATTEMPTS_U8) as u8;
         let at_ms = self.updated_ms.max(0) as u64;
         match self.state.as_str() {
             "started" => Some(LedgerEntry::Started { at_ms, attempts }),
@@ -2922,6 +2924,15 @@ pub fn open_ledger_for_ops() -> Result<ToolReliability, String> {
     }
 }
 
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 可靠性记录：尝试次数上限 255（u8 上限），列下标与 SELECT 绑定。
+const MAX_ATTEMPTS_U8: i64 = 255;
+const NO_ATTEMPTS: i64 = 0;
+const COL_ATTEMPTS: usize = 5;
+const COL_CODE: usize = 6;
+const COL_REASON: usize = 7;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3185,6 +3196,43 @@ mod tests {
             .events()
             .iter()
             .any(|e| e.kind == ReliabilityEventKind::PolicyRefusalSuppressed));
+    }
+
+    #[tokio::test]
+    async fn approval_unavailable_is_never_retried() {
+        let rel = ToolReliability::new(enabled());
+        let calls = Arc::new(AtomicUsize::new(0));
+        let c = Arc::clone(&calls);
+        let r = rel
+            .execute_with_policy(
+                "shell_exec",
+                &args(&[("command", "rm -rf build")]),
+                &ToolExecutionScope::default(),
+                || {
+                    let c = Arc::clone(&c);
+                    async move {
+                        c.fetch_add(1, Ordering::SeqCst);
+                        Ok(ToolResult::Error {
+                            code: "APPROVAL_UNAVAILABLE".to_string(),
+                            message: "没有审批通道".to_string(),
+                        })
+                    }
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            1,
+            "无审批通道绝不自动重试"
+        );
+        match r {
+            ToolResult::Error { code, message } => {
+                assert_eq!(code, "APPROVAL_UNAVAILABLE");
+                assert!(message.contains("retryable=false"), "{message}");
+            }
+            other => panic!("应为 APPROVAL_UNAVAILABLE，实际 {other:?}"),
+        }
     }
 
     #[tokio::test]

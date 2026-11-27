@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 ///   `ok/server_cache_hit_rate/saved_prompt_tokens/prefix_hits/client_hit_rate`，
 ///   `server_cache_hit_rate` 同样按 `%` 渲染 → **百分数**。
 ///
-/// **数据源全部为真实计量**（此前本函数返回硬编码 0，导致命中率永远显示 0）：
+/// **数据源全部为真实计量**（返回硬编码 0 会让命中率永远显示 0）：
 /// - 客户端命中：网关已安装多层缓存时取 [`MultiTierCache::stats`]（其 Tier 0 即共享精确缓存，
 ///   与 `default_prefix_cache()` **同源同对象**，因此绝不叠加两者，避免重复计数）；
 ///   未安装（CLI / TUI / 单测）时退化为进程默认精确缓存，数字仍真实（只是为空）。
@@ -90,6 +90,14 @@ pub fn cache_status() -> Value {
         "hits": hits,
         "misses": misses,
         "client_hit_rate": client_hit_rate,
+        // 无样本必须显式标出：lookups == 0 时上面的 0 是「没有样本」而不是「0% 命中」。
+        // 只增字段，不改 `client_hit_rate` 既有数值语义。
+        "client_hit_rate_nosample": lookups == 0,
+        "client_hit_rate_label": if lookups == 0 {
+            "无样本".to_string()
+        } else {
+            format!("{client_hit_rate:.1}%")
+        },
         "saved_prompt_tokens": saved,
         "semantic_enabled": semantic_enabled,
         // Tier 2（语义近似）显式选入开关的真实取值（`MARGUERITE_SEMANTIC_CACHE=on` 才为 true）：
@@ -103,6 +111,12 @@ pub fn cache_status() -> Value {
         // `server_cache_hit_rate` 保留为 **coverage 的别名**（前端旧字段）——
         // 它不再是 read/(read+creation)：那个口径在 DeepSeek 上恒等于 100%，会骗人。
         "server_cache_hit_rate": server.cache_coverage_pct(),
+        "server_cache_hit_rate_nosample": server.calls == 0,
+        "server_cache_hit_rate_label": if server.calls == 0 {
+            "无样本".to_string()
+        } else {
+            format!("{:.1}%", server.cache_coverage_pct())
+        },
         "server_cache_coverage_pct": server.cache_coverage_pct(),
         "server_total_input_tokens": server.total_input_tokens,
         // 合格请求命中率：达到 provider 最小可缓存长度的请求中至少命中一次的比例。
@@ -167,9 +181,9 @@ fn dream_kill_switch_active() -> bool {
 /// 「真训练由 Python 侧车 + dream cadence 提供；Rust 离线模式保留『启用但无数据/不训练』
 /// 基线（self-learning 状态 RPC 显示 disabled/no_data）」。
 ///
-/// 旧实现把 `captureEnabled` / `trainingReachable` **硬编码为 true**，并返回
-/// `samples: 0`——前者在无侧车时宣称「训练可达」，是不实声明；后者会被 UI 读成
-/// 「有样本且为 0」而非「无数据」。现按侧车真实可达性上报，无数据一律 `null`。
+/// 把 `captureEnabled` / `trainingReachable` **硬编码为 true** 并返回
+/// `samples: 0` 不可取——前者在无侧车时宣称「训练可达」，是不实声明；后者会被 UI 读成
+/// 「有样本且为 0」而非「无数据」。故按侧车真实可达性上报，无数据一律 `null`。
 ///
 /// 字段名与量纲对齐前端 `useMemoryLearningSettings.ts` 的 `SelfLearningStatus`。
 pub fn router_selflearning_status(ctx: &GatewayContext) -> Value {

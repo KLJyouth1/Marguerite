@@ -53,6 +53,23 @@ pub fn register_ssh_tools(registry: &mut ToolRegistry) {
         Arc::new(|_args| {
             Box::pin(async move {
                 let list = crate::gateway::collab::collab_ssh_list();
+                // 台账读失败（损坏/无权限）**不是**「没有登记主机」：不区分会把
+                // `COLLAB_LEDGER_UNAVAILABLE` 静默降级成空清单，模型据此以为
+                // 需要用 ssh.add 重新登记，真正的问题却被藏起来。
+                if !list.get("ok").and_then(Value::as_bool).unwrap_or(false) {
+                    let code = list
+                        .get("code")
+                        .and_then(Value::as_str)
+                        .unwrap_or("COLLAB_LEDGER_UNAVAILABLE");
+                    let reason = list
+                        .get("error")
+                        .and_then(Value::as_str)
+                        .unwrap_or("未知原因");
+                    return err(
+                        format!("读取 SSH 主机台账失败（{code}）：{reason}"),
+                        code,
+                    );
+                }
                 let entries = list
                     .get("entries")
                     .and_then(Value::as_array)
@@ -83,14 +100,83 @@ pub fn register_ssh_tools(registry: &mut ToolRegistry) {
         }),
     ));
 
+    // 独立探测工具：先探再跑。与 exec 分开的原因不是"多一个入口"，而是让模型
+    // 在真正改远端状态之前，能用一次显式的连通性检查拿到 hostKey / 耗时 /
+    // 失败分类（HOST_KEY_UNVERIFIED / AUTH_FAILED / DNS_FAILED ...），
+    // 而不是从一条失败的业务命令里反推网络问题。
+    // 审批仍由 `collab_ssh_probe` 内的远端命令门统一呈现（见 approval_policy
+    // 的 tool.remote.* 规则），工具层不再重复弹第二张卡。
+    registry.register_local(crate::tools::make_local_tool(
+        "ssh_probe",
+        "探测已登记 SSH 主机是否真的连得上（BatchMode 非交互；远端执行 `echo ok`，\
+         成功必须同时满足退出码为 0 且远端有回显）。\
+         返回 hostKey / durationMs；失败会给可判定的分类码（HOST_KEY_UNVERIFIED / AUTH_FAILED / \
+         DNS_FAILED / CONNECT_REFUSED / CONNECT_TIMEOUT / SSH_SPAWN_FAILED）。\
+         参数: name(主机名，必填，见 ssh_hosts), action(固定 probe)。",
+        json!({"type":"object","properties":{
+            "name":{"type":"string","description":"已登记的主机名（先用 ssh_hosts 查看）"},
+            "action":{"type":"string","enum":["probe"],"description":"动作枚举：probe（唯一动作，连通性探测）"}
+        },"required":["name"]}),
+        Arc::new(|args| {
+            let payload = args_to_value(args);
+            Box::pin(async move {
+                let name = payload
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                if name.is_empty() {
+                    return err("ssh_probe 需要非空 name（先用 ssh_hosts 查看可用主机）".into(), "INVALID_PARAMS");
+                }
+                if let Some(action) = payload.get("action").and_then(Value::as_str) {
+                    if !action.trim().is_empty() && action.trim() != "probe" {
+                        return err(
+                            format!("ssh_probe 只支持 action=probe，收到 {action}"),
+                            "INVALID_PARAMS",
+                        );
+                    }
+                }
+                let res = crate::gateway::collab::collab_ssh_probe(&payload).await;
+                if res.get("ok").and_then(Value::as_bool).unwrap_or(false) {
+                    let host_key = res
+                        .get("hostKey")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.trim().is_empty())
+                        .map(|s| format!("hostKey={s}"))
+                        .unwrap_or_else(|| "hostKey=未记录（首次连接后会在 known_hosts 落盘）".to_string());
+                    let ms = res
+                        .get("durationMs")
+                        .and_then(Value::as_u64)
+                        .map(|v| v.to_string())
+                        .unwrap_or_else(|| "?".to_string());
+                    let echo = res.get("stdout").and_then(Value::as_str).unwrap_or("");
+                    return ok(format!(
+                        "SSH [{name}] 探测成功（{ms}ms；{host_key}）\n远端回显：{echo}"
+                    ));
+                }
+                let code = res
+                    .get("code")
+                    .and_then(Value::as_str)
+                    .unwrap_or("SSH_PROBE_FAILED");
+                let reason = res
+                    .get("error")
+                    .and_then(Value::as_str)
+                    .unwrap_or("未知错误");
+                err(format!("SSH [{name}] 探测失败（{code}）：{reason}"), code)
+            })
+        }),
+    ));
+
     registry.register_local(crate::tools::make_local_tool(
         "ssh_exec",
         "在已登记的 SSH 主机上执行命令（BatchMode 非交互，不会弹密码）。适合远程构建、查看日志、部署与巡检。\
-         参数: name(主机名，必填，见 ssh_hosts), command(必填), timeoutSec(可选，5-1800)。\
-         返回 exitCode / stdout / stderr；失败与超时都会显式说明。",
+         参数: name(主机名，必填，见 ssh_hosts), command(必填), cwd(可选，远端工作目录), timeoutSec(可选，5-1800)。\
+         返回 exitCode / stdout / stderr；非零退出与超时都会带原始输出显式说明，不吞输出。",
         json!({"type":"object","properties":{
             "name":{"type":"string","description":"已登记的主机名（先用 ssh_hosts 查看）"},
             "command":{"type":"string","description":"在远端执行的 shell 命令"},
+            "cwd":{"type":"string","description":"远端工作目录（绝对路径，如 /srv/app）；进不去目录会直接失败"},
             "timeoutSec":{"type":"integer","description":"超时秒数，默认按标准预算（300s），范围 5-1800"}
         },"required":["name","command"]}),
         Arc::new(|args| {
@@ -127,11 +213,30 @@ pub fn register_ssh_tools(registry: &mut ToolRegistry) {
                         "SSH [{name}] 执行成功 (exit={exit})\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}"
                     ));
                 }
+                // 非零退出不是「未知错误」：退出码 + 两端输出都要原样交给模型，
+                // 否则它只能盲猜失败原因。
+                if let Some(exit) = res.get("exitCode").and_then(Value::as_i64) {
+                    let stdout = res.get("stdout").and_then(Value::as_str).unwrap_or("");
+                    let stderr = res.get("stderr").and_then(Value::as_str).unwrap_or("");
+                    let code = res
+                        .get("code")
+                        .and_then(Value::as_str)
+                        .unwrap_or("SSH_EXIT_NONZERO");
+                    return err(
+                        format!(
+                            "SSH [{name}] 命令失败 (exit={exit}，{code})\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}"
+                        ),
+                        code,
+                    );
+                }
                 let reason = res
                     .get("error")
                     .and_then(Value::as_str)
                     .unwrap_or("未知错误");
-                err(format!("SSH [{name}] 执行失败：{reason}"), "SSH_EXEC_FAILED")
+                err(
+                    format!("SSH [{name}] 执行失败：{reason}"),
+                    res.get("code").and_then(Value::as_str).unwrap_or("SSH_EXEC_FAILED"),
+                )
             })
         }),
     ));

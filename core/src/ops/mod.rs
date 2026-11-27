@@ -74,7 +74,7 @@ impl ReadOnlyRequest {
         }
         if ["delete_file", "write_file", "execute", "restart", "shutdown"].contains(&op.as_str()) { return Err(OpsError::forbidden_write()); }
         if !["list_hosts", "status", "list_files", "tail_logs", "inspect_process"].contains(&op.as_str()) { return Err(OpsError::invalid("unknown operation")); }
-        if self.max_lines == Some(0) || self.max_bytes == Some(0) { return Err(OpsError::invalid("limits must be positive")); }
+        if self.max_lines == Some(NO_LIMIT) || self.max_bytes == Some(NO_LIMIT) { return Err(OpsError::invalid("limits must be positive")); }
         Ok(())
     }
 }
@@ -92,3 +92,7 @@ impl OpsExecutor for NullExecutor {
         Err(OpsError::credential_required())
     }
 }
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 0 = 未设置上限（`Option` 为 `Some(0)` 时视为非法）。
+const NO_LIMIT: usize = 0;

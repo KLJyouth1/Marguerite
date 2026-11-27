@@ -41,6 +41,62 @@ pub struct VerificationOutcome {
     pub evidence: HashMap<String, String>,
 }
 
+/// 失败归因（A2）：把「验证失败」拆成「谁的错」，但**不改变阻断结论**。
+///
+/// 这里刻意只做归因、不做黄灯放行：玛格丽特的铁律是「无新鲜验证证据不得声称完成」，
+/// 归因的价值是让用户和上层编排知道该修代码、修环境，还是重跑，而不是给放行找理由。
+/// 黄灯出口要等归因数据在真实会话里攒够误判样本后再单独开（第二批）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FailureAttribution {
+    /// 我方产物/代码失败：文件缺失、内容不足、哈希不匹配。
+    OwnedFailure,
+    /// 运行器/复核链未就绪：权限拒绝、工件不可读、复核者返回空证据。
+    ToolInvocationFailure,
+    /// 没有可复核的测试基建/材料（没有可重放命令或工件）。
+    NoTestInfra,
+    /// 超时：什么都没证明，不能算通过也不能算代码失败。
+    Timeout,
+}
+
+impl FailureAttribution {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::OwnedFailure => "owned_failure",
+            Self::ToolInvocationFailure => "tool_invocation_failure",
+            Self::NoTestInfra => "no_test_infra",
+            Self::Timeout => "timeout",
+        }
+    }
+
+    /// 面向人的中文短语（写进用户可见的阻断说明）。
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::OwnedFailure => "代码/产物侧失败",
+            Self::ToolInvocationFailure => "工具或依赖未就绪",
+            Self::NoTestInfra => "缺少测试基建",
+            Self::Timeout => "验证超时",
+        }
+    }
+}
+
+/// 从复核失败原因里识别归因特征（见 [`FailureAttribution`]）。
+///
+/// 这是 A2 的第一条生产接线：`team::bridge` 在独立复核未通过时调用本函数，
+/// 把「超时 / 无材料 / 工件不可读 / 哈希不匹配」区分开记进结构化日志。
+/// 未知原因一律落到 `OwnedFailure`——fail-closed，不把不确定当环境问题。
+pub fn attribute_review_failure(reason: &str) -> FailureAttribution {
+    if reason == "timeout" {
+        return FailureAttribution::Timeout;
+    }
+    if reason == "no_verifiable_material" || reason == "no_artifacts_to_replay" {
+        return FailureAttribution::NoTestInfra;
+    }
+    if reason == "empty_review_evidence" || reason.contains("不可读") {
+        return FailureAttribution::ToolInvocationFailure;
+    }
+    FailureAttribution::OwnedFailure
+}
+
 /// 一组完成判据的验证汇总。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VerificationSummary {
@@ -214,6 +270,31 @@ impl CompletionVerdict {
             warnings: Vec::new(),
             evidence: HashMap::new(),
         }
+    }
+
+    /// 「声明即实测」回显：把最近一次核验的**实测计数**渲染成一行可见文本。
+    ///
+    /// 存在的理由：模型写「全部通过」时引用的是记忆，不是本轮事实。这里只回显
+    /// 门禁真正数过的 passed/failed/unverified，让用户（和模型自己）看到数字。
+    /// 没跑过任何判据时返回 `None` —— 不拿「0 项」冒充「已验证」。
+    pub fn verification_echo(&self) -> Option<String> {
+        let passed = self.evidence.get("verification_passed_count")?.parse::<usize>().ok()?;
+        let failed = self
+            .evidence
+            .get("verification_failed_count")
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
+        let unverified = self
+            .evidence
+            .get("verification_unverified_count")
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
+        if passed + failed + unverified == 0 {
+            return None;
+        }
+        Some(format!(
+            "实测：{passed} 项通过 / {failed} 项失败 / {unverified} 项未验证（来源：完成判据自动核验）"
+        ))
     }
 }
 
@@ -414,7 +495,7 @@ fn check_time_pressure(
     if min_time <= 0.0 {
         return (false, String::new());
     }
-    if duration < min_time * 0.5 {
+    if duration < min_time * SUSPICIOUS_DURATION_RATIO {
         if has_evidence {
             return (
                 false,
@@ -569,12 +650,28 @@ impl CompletionGate {
                                     ]),
                                 }
                             }
-                            Err(e) => VerificationOutcome {
-                                status: VerificationStatus::Error,
-                                checker: "file_contains".into(),
-                                message: format!("读取失败: {e}"),
-                                evidence: HashMap::from([("error".into(), e.to_string())]),
-                            },
+                            Err(e) => {
+                                // 归因只写证据：权限类读失败是环境问题，其余读失败
+                                // （编码/IO）仍按产物侧处理，status 不变、仍然阻断。
+                                let attribution =
+                                    if e.kind() == std::io::ErrorKind::PermissionDenied {
+                                        FailureAttribution::ToolInvocationFailure
+                                    } else {
+                                        FailureAttribution::OwnedFailure
+                                    };
+                                VerificationOutcome {
+                                    status: VerificationStatus::Error,
+                                    checker: "file_contains".into(),
+                                    message: format!("读取失败: {e}"),
+                                    evidence: HashMap::from([
+                                        ("error".into(), e.to_string()),
+                                        (
+                                            "attribution".into(),
+                                            attribution.as_str().to_string(),
+                                        ),
+                                    ]),
+                                }
+                            }
                         }
                     }
                     Err(e) => VerificationOutcome {
@@ -613,6 +710,55 @@ impl CompletionGate {
 
         // ---- 检查 1：反幻觉验证 ----
         if let Some(v) = &claim.verification {
+            // 实测计数必须先落证据，供 `verification_echo` 回显（声明即实测）：
+            // 无论通过与否都记，避免「只在失败时才有数字」。
+            evidence.insert("verification_passed_count".into(), v.passed().to_string());
+            evidence.insert("verification_failed_count".into(), v.failed().to_string());
+            evidence.insert(
+                "verification_unverified_count".into(),
+                v.unverified().to_string(),
+            );
+            // A2 失败归因汇总：只解释「谁的错」，不改变 allowed。
+            // 黄灯出口不在这里开——归因数据先攒误判样本，放行策略另批单开。
+            let mut attributed: std::collections::BTreeMap<String, usize> =
+                std::collections::BTreeMap::new();
+            for r in v.results.iter().filter(|r| {
+                matches!(
+                    r.status,
+                    VerificationStatus::Failed | VerificationStatus::Error
+                )
+            }) {
+                let attr = r
+                    .evidence
+                    .get("attribution")
+                    .cloned()
+                    .unwrap_or_else(|| FailureAttribution::OwnedFailure.as_str().to_string());
+                *attributed.entry(attr).or_default() += 1;
+            }
+            for (key, count) in &attributed {
+                evidence.insert(format!("failure_attribution_{key}"), count.to_string());
+            }
+            if !attributed.is_empty() {
+                let mut parts: Vec<String> = attributed
+                    .iter()
+                    .map(|(key, count)| {
+                        let label = match key.as_str() {
+                            "tool_invocation_failure" => {
+                                FailureAttribution::ToolInvocationFailure
+                            }
+                            "no_test_infra" => FailureAttribution::NoTestInfra,
+                            "timeout" => FailureAttribution::Timeout,
+                            _ => FailureAttribution::OwnedFailure,
+                        };
+                        format!("{count} 项{}", label.label())
+                    })
+                    .collect();
+                parts.sort();
+                warnings.push(format!(
+                    "失败归因：{}（归因只解释失败来源，不改变本次阻断）",
+                    parts.join("、")
+                ));
+            }
             if v.all_passed {
                 evidence.insert("verification_passed".into(), "true".into());
             } else {
@@ -694,7 +840,12 @@ impl CompletionGate {
     /// 仅提取两类高置信信号，避免误伤正常解释性回复：
     ///   1. 代码围栏文件名：` ```rust:src/login.rs ` 或 ` ```tsx components/Login.tsx `
     ///   2. 显式创建声明：「创建/新建/生成/写入 … path.ext」；
-    ///      仅当路径含分隔符（相对路径）才纳入，过滤掉散文中的孤立文件名。
+    ///      仅在**同一小句**内取路径，且动词前不得有否定/禁止语境。
+    ///
+    /// 反例（真实误报，2026-11-21）：子代理回复「本轮未产生任何文件写入或命令执行，
+    /// 符合派单硬约束（不自行运行 cargo / npm / scripts/verify.sh）」时，旧正则从
+    /// 「写入」跨过逗号一路吃到 `scripts/verify.sh`，把**被禁止运行的脚本**当成
+    /// 「已创建产物」，导致纯文本连通性测试被完成门禁阻断。
     pub fn extract_claimed_artifacts(&self, reply: &str) -> Vec<Criterion> {
         use std::sync::OnceLock;
         static RE: OnceLock<Vec<regex::Regex>> = OnceLock::new();
@@ -707,15 +858,32 @@ impl CompletionGate {
                 .case_insensitive(true)
                 .build()
                 .unwrap(),
-                // 显式创建声明
+                // 显式创建声明：filler 不跨小句（逗号/分号/句号/问号/感叹号/换行），
+                // 否则「未写入…，不运行 scripts/verify.sh」会把后者误当产物。
                 regex::RegexBuilder::new(
-                    r"(?:已创建|创建|新建|生成|写入|已写入|created|wrote|new file)[^。\n]{0,60}?([A-Za-z0-9_./\\-]+\.[A-Za-z0-9]{1,6})",
+                    r"(?:已创建|创建|新建|生成|写入|已写入|created|wrote|new file)[^。\n，,；;！？!?]{0,60}?([A-Za-z0-9_./\\-]+\.[A-Za-z0-9]{1,6})",
                 )
                 .case_insensitive(true)
                 .build()
                 .unwrap(),
             ]
         });
+        // 否定/禁止语境：动词前的小句前缀出现这些 cue 时，整条声明不算「已创建」。
+        const NEG_CLAIM: &[&str] = &[
+            "未", "没有", "无", "不", "禁止", "勿", "无需", "不必", "避免", "拒绝",
+            "not ", "without ", "never ", "no ",
+        ];
+        const CLAUSE_BOUND: &[char] = &['。', '！', '？', '；', '，', ',', ';', '!', '?', '\n'];
+        let negated_at = |start: usize| -> bool {
+            let prefix = &reply[..start];
+            let clause_start = prefix
+                .char_indices()
+                .rfind(|(_, c)| CLAUSE_BOUND.contains(c))
+                .map(|(i, c)| i + c.len_utf8())
+                .unwrap_or(0);
+            let clause = &prefix[clause_start..];
+            NEG_CLAIM.iter().any(|n| clause.contains(n))
+        };
         let mut seen = std::collections::HashSet::new();
         let mut out = Vec::new();
         // 认得出的交付物扩展名：无分隔符的文件名（「已创建 hello.txt」）也要核验，
@@ -726,20 +894,29 @@ impl CompletionGate {
             "yaml", "yml", "csv", "pptx", "docx", "xlsx", "pdf", "png", "jpg", "jpeg", "svg",
             "mp4", "zip", "sh", "ps1", "toml", "css", "scss", "sql",
         ];
-        for re in res {
+        for (idx, re) in res.iter().enumerate() {
             for cap in re.captures_iter(reply) {
                 if let Some(m) = cap.get(1) {
                     let p = m.as_str().to_string();
+                    // 创建声明（第 2 条正则）才做否定语境判定；代码围栏文件名是明确的
+                    // 「这段代码属于哪个文件」信号，不因前文有「不要修改」就丢弃。
+                    if idx == 1 {
+                        let full = cap.get(0).expect("capture 0 必然存在");
+                        if negated_at(full.start()) {
+                            continue;
+                        }
+                    }
                     if p.len() > 120 || !seen.insert(p.clone()) {
                         continue;
                     }
-                    let has_sep = p.contains('/') || p.contains('\\');
                     let ext_ok = p
                         .rsplit('.')
                         .next()
                         .map(|e| KNOWN_EXTS.contains(&e.to_ascii_lowercase().as_str()))
                         .unwrap_or(false);
-                    if has_sep || ext_ok {
+                    // 只认「带已知交付物扩展名的文件」：目录 / 工作区根 / 版本号
+                    // （如 `...\workspace`、`.versions`）不得被当成已创建产物。
+                    if ext_ok {
                         out.push(Criterion::FileExists(p));
                     }
                 }
@@ -854,6 +1031,11 @@ impl CompletionGate {
         report
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 用时不足最小观察时长的一半时判为可疑（过快完成）。
+const SUSPICIOUS_DURATION_RATIO: f64 = 0.5;
 
 #[cfg(test)]
 mod tests {
@@ -987,6 +1169,128 @@ mod tests {
         let d = gate.check_completion(claim);
         assert!(!d.allowed);
         assert!(d.blocked_by.contains(&BlockReason::VerificationFailed));
+    }
+
+    /// 声明即实测：通过时也要能从裁决里取出实测计数，供正文回显。
+    #[test]
+    fn passing_verdict_echoes_measured_counts() {
+        let gate = CompletionGate::new();
+        let passed = |msg: &str| VerificationOutcome {
+            status: VerificationStatus::Passed,
+            checker: "file_exists".into(),
+            message: msg.to_string(),
+            evidence: HashMap::new(),
+        };
+        let summary = VerificationSummary {
+            all_passed: true,
+            is_hallucination: false,
+            summary: "SUMMARY PASS=2 FAILED=0 UNVERIFIED=0".into(),
+            results: vec![passed("out/report.html 存在"), passed("out/data.csv 存在")],
+        };
+        let d = gate.check_completion(CompletionClaim {
+            task_description: "生成报告",
+            execution_result: "已创建 out/report.html 与 out/data.csv，内容完整。",
+            artifacts: &["out/report.html", "out/data.csv"],
+            verification: Some(summary),
+            verification_attempted: true,
+            execution_duration: None,
+        });
+        assert!(d.allowed);
+        let echo = d.verification_echo().expect("放行时应有实测回显");
+        assert!(echo.contains("2 项通过"), "{echo}");
+        assert!(echo.contains("0 项失败"), "{echo}");
+    }
+
+    /// 没跑判据就不回显：不拿「0 项」冒充已验证。
+    #[test]
+    fn no_verification_echo_when_gate_had_no_criteria() {
+        let gate = CompletionGate::new();
+        let d = gate.check_completion(CompletionClaim {
+            task_description: "解释概念",
+            execution_result: "这是一段足够长的解释性回答，不涉及文件产出。",
+            artifacts: &[],
+            verification: None,
+            verification_attempted: false,
+            execution_duration: None,
+        });
+        assert!(d.allowed);
+        assert!(d.verification_echo().is_none());
+    }
+
+    /// 归因判据：复核超时 / 无材料 / 工件不可读 / 哈希不匹配各自落到不同类。
+    #[test]
+    fn review_failure_attribution_maps_structured_reasons() {
+        assert_eq!(
+            attribute_review_failure("timeout"),
+            FailureAttribution::Timeout
+        );
+        assert_eq!(
+            attribute_review_failure("no_verifiable_material"),
+            FailureAttribution::NoTestInfra
+        );
+        assert_eq!(
+            attribute_review_failure("no_artifacts_to_replay"),
+            FailureAttribution::NoTestInfra
+        );
+        assert_eq!(
+            attribute_review_failure("empty_review_evidence"),
+            FailureAttribution::ToolInvocationFailure
+        );
+        assert_eq!(
+            attribute_review_failure("工件不可读 out/x.bin: denied"),
+            FailureAttribution::ToolInvocationFailure
+        );
+        assert_eq!(
+            attribute_review_failure("哈希不匹配 out/x.bin: expected=.."),
+            FailureAttribution::OwnedFailure
+        );
+        // fail-closed：未知原因（含空串）必须归到实现/产物失败，不能当环境问题。
+        assert_eq!(
+            attribute_review_failure("some_unexpected_review_reason"),
+            FailureAttribution::OwnedFailure
+        );
+        assert_eq!(
+            attribute_review_failure(""),
+            FailureAttribution::OwnedFailure
+        );
+    }
+
+    /// A2 不改变阻断：环境类归因只进证据与说明，allowed 仍为 false。
+    #[test]
+    fn attributed_failure_still_blocks_and_exposes_reason() {
+        let gate = CompletionGate::new();
+        let summary = VerificationSummary {
+            all_passed: false,
+            is_hallucination: true,
+            summary: "SUMMARY PASS=0 FAILED=1 UNVERIFIED=0".into(),
+            results: vec![VerificationOutcome {
+                status: VerificationStatus::Failed,
+                checker: "command_succeeds".into(),
+                message: "命令返回失败".into(),
+                evidence: HashMap::from([(
+                    "attribution".into(),
+                    FailureAttribution::NoTestInfra.as_str().to_string(),
+                )]),
+            }],
+        };
+        let d = gate.check_completion(CompletionClaim {
+            task_description: "修复登录",
+            execution_result: "已修复并运行测试，项目里没有任何测试文件。",
+            artifacts: &["src/login.rs"],
+            verification: Some(summary),
+            verification_attempted: true,
+            execution_duration: None,
+        });
+        assert!(!d.allowed, "归因不得把失败变成放行");
+        assert_eq!(
+            d.evidence.get("failure_attribution_no_test_infra"),
+            Some(&"1".to_string())
+        );
+        assert!(
+            d.warnings.iter().any(|w| w.contains("失败归因")),
+            "用户应看到归因说明：{:?}",
+            d.warnings
+        );
     }
 
     #[test]
@@ -1142,6 +1446,40 @@ mod tests {
         let reply = "请参考 login.rs 这个文件的设计。";
         let crit = gate.extract_claimed_artifacts(reply);
         assert!(crit.is_empty(), "无分隔符的孤立文件名不应被提取");
+    }
+
+    /// 回归（2026-11-21）：否定/禁止语境不得被当成「已创建产物」。
+    /// 真实误报原文：子代理在连通性测试里写「本轮未产生任何文件写入或命令执行，
+    /// 符合派单硬约束（不自行运行 cargo / npm / scripts/verify.sh）」，旧正则从
+    /// 「写入」跨逗号吃到 `scripts/verify.sh`，于是纯文本回复被反幻觉核验阻断。
+    #[test]
+    fn extract_artifacts_ignores_negated_write_and_forbidden_script() {
+        let gate = CompletionGate::new();
+        let reply = "本轮未产生任何文件写入或命令执行，符合派单硬约束\
+                     （不自行运行 cargo / npm / scripts/verify.sh）。";
+        let crit = gate.extract_claimed_artifacts(reply);
+        assert!(
+            crit.is_empty(),
+            "否定句里的 scripts/verify.sh 不应被当成已创建产物，实际 {} 项",
+            crit.len()
+        );
+        let crit2 = gate.extract_claimed_artifacts("未创建 output.html，也未生成 report.docx。");
+        assert!(
+            crit2.is_empty(),
+            "「未创建/未生成」不是完成声明，实际 {} 项",
+            crit2.len()
+        );
+    }
+
+    /// 代码围栏文件名是「这段代码属于哪个文件」的明确信号，不因前文「不要修改」被丢弃；
+    /// 但创建声明必须保持同小句 + 非否定，二者不能混为一谈。
+    #[test]
+    fn extract_artifacts_keeps_fence_filename_but_not_negated_claim() {
+        let gate = CompletionGate::new();
+        let reply = "不要修改现有文件。\n```ts:src/new.ts\nexport const x = 1;\n```";
+        let crit = gate.extract_claimed_artifacts(reply);
+        assert_eq!(crit.len(), 1);
+        assert!(matches!(crit[0], Criterion::FileExists(ref p) if p == "src/new.ts"));
     }
 
     /// 虚假完成的真实绕过路径：模型声称「已创建 hello.txt」，只要省略 `./`，

@@ -166,7 +166,7 @@ pub fn line_catalog() -> Value {
     let roles: Vec<Value> = team::builtin_role_labels()
         .into_iter()
         .map(|r| {
-            let (key, fallback) = role_key_for(r);
+            let (key, fallback) = role_key_for(&r);
             json!({ "id": r, "label": r, "agentKey": key, "personaFallback": fallback })
         })
         .collect();

@@ -242,7 +242,7 @@ impl ModelCapabilityEntry {
             streaming: CapabilityState::Unknown,
             reasoning: ReasoningCapability::default(),
             multimodal: MultimodalCaps::default(),
-            concurrency_limit: 0,
+            concurrency_limit: UNLIMITED_CONCURRENCY,
             billing: BillingBasis::default(),
             tier: ModelTier::Balanced,
             tier_caps_declared: false,
@@ -277,7 +277,7 @@ impl ModelCapabilityEntry {
             reasoning: reasoning_of(declared, tier_caps),
             multimodal: multimodal_of(p, declared, tier_caps),
             // 档案结构里没有并发声明位：保持 0（未知），不按 provider 猜。
-            concurrency_limit: 0,
+            concurrency_limit: UNLIMITED_CONCURRENCY,
             billing: billing_of(p, declared, tier_caps),
             tier: p.tier,
             tier_caps_declared: declared,
@@ -897,6 +897,11 @@ fn dedup(codes: Vec<ReasonCode>) -> Vec<ReasonCode> {
     }
     out
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 0 = 不限并发（能力矩阵的约定值）。
+const UNLIMITED_CONCURRENCY: u32 = 0;
 
 #[cfg(test)]
 mod tests {

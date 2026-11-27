@@ -82,6 +82,52 @@ pub const CODE_APPROVAL_REQUIRED: &str = "APPROVAL_REQUIRED";
 pub const CODE_GUARDRAIL_DENIED: &str = "GUARDRAIL_DENIED";
 /// L2 恶意内容阻断错误码
 pub const CODE_MALWARE_BLOCKED: &str = "MALWARE_BLOCKED";
+/// 掩码残留阻断错误码：写入的 `.vue` 丢掉了 template/script 块。
+///
+/// 2026-11-13 事故的形态：把「分析用的掩码文本」（`<style>` 之外全是空格）
+/// 写回 32 个 `.vue`，template/script 被整体清空，构建才报 `Invalid end tag`。
+/// 这类写入在结构上可判定，所以放在**写入闸口**而不是只靠离线门禁。
+pub const CODE_MASKED_RESIDUE: &str = "MASKED_RESIDUE";
+
+/// 结构判据：写入的 `.vue` 是否已经丢掉 template/script 块（掩码残留的形态）。
+///
+/// 只判 `.vue` 且要求体积不小，是因为这是**唯一零误报**的判据：
+/// - 正常 `.vue` 必然有 `<template>` 且有 `</template>`；
+/// - 纯逻辑组件也必然有 `<script>`（否则 SFC 里没有任何东西）。
+///
+/// 刻意**不**在这里判「整行纯空白 >= 40」：那一条在离线门禁里判（
+/// `scripts/check-masked-artifacts.py`），因为它对 ASCII 图 / 对齐注释 / 数据文件
+/// 存在误报，需要人看得见上下文再决定；写入口不能凭它拦正常写入。
+fn masked_residue_denial(target: &Path, content: &str) -> Option<PreflightDecision> {
+    let is_vue = target
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("vue"));
+    if !is_vue || content.len() <= 2048 {
+        return None;
+    }
+    let has_open = content.contains("<template");
+    let has_close = content.contains("</template>");
+    let reason = if !has_open && !has_close {
+        Some("缺少整个 <template> 块")
+    } else if has_open != has_close {
+        Some("只有 <template> 或只有 </template>，块不完整")
+    } else if content.contains("<script") && !content.contains("</script>") {
+        Some("有 <script> 没有 </script>")
+    } else {
+        None
+    }?;
+    Some(PreflightDecision::Deny {
+        layer: "L2",
+        code: CODE_MASKED_RESIDUE,
+        reason: format!(
+            "写入 {} 被拒绝：{reason}。这通常是「把分析/度量用的掩码文本写回了文件」\
+             （掩码会把 <style> 之外全部变成空格）。请用原文修改，不要复用分析函数的输出；\
+             离线门禁 scripts/check-masked-artifacts.py 可复现同一判据。",
+            target.display()
+        ),
+    })
+}
 
 /// L2 + L3 统一预执行闸口
 ///
@@ -173,7 +219,7 @@ impl Preflight {
         })
     }
 
-    /// 写入类多根裁决：路径过任一登记根 + 内容扫描
+    /// 写入类多根裁决：路径过任一登记根 + 内容扫描 + 掩码残留结构检查
     pub fn check_write_multi(
         &self,
         target: &Path,
@@ -183,6 +229,9 @@ impl Preflight {
         let p = self.check_path_multi(OpKind::WriteFile, target, roots);
         if !p.is_allowed() {
             return p;
+        }
+        if let Some(denied) = masked_residue_denial(target, content) {
+            return denied;
         }
         self.check_content(content)
     }
@@ -279,6 +328,51 @@ mod tests {
             "fn main() { println!(\"hi\"); }\n",
         );
         assert!(d.is_allowed(), "良性写入不应被拦: {:?}", d.reason());
+    }
+
+    /// 掩码残留：`.vue` 丢了 template 块必须被写入闸口拒绝（2026-11-13 事故形态）。
+    #[test]
+    fn denies_masked_residue_vue_write() {
+        // 构造「只剩 style 区」的形态：内容够长、没有 template、也没有 script。
+        let damaged = format!(
+            "<style>\n.a {{ color: red; }}\n</style>\n{}",
+            "/* padding */\n".repeat(300)
+        );
+        let d = pf().check_write_multi(
+            Path::new("/home/u/proj/webui/src/Card.vue"),
+            &[PathBuf::from("/home/u/proj")],
+            &damaged,
+        );
+        assert!(!d.is_allowed(), "掩码残留必须被拦");
+        assert_eq!(d.code(), CODE_MASKED_RESIDUE);
+    }
+
+    /// 正控：正常 `.vue` 必须放行（守卫不能误伤）。
+    #[test]
+    fn allows_normal_vue_write() {
+        let normal = format!(
+            "<template>\n  <div>{{{{ msg }}}}</div>\n</template>\n\n\
+             <script setup lang=\"ts\">\nconst msg = 'hi'\n</script>\n{}",
+            "// filler\n".repeat(300)
+        );
+        let d = pf().check_write_multi(
+            Path::new("/home/u/proj/webui/src/Card.vue"),
+            &[PathBuf::from("/home/u/proj")],
+            &normal,
+        );
+        assert!(d.is_allowed(), "正常 .vue 不应被拦: {:?}", d.reason());
+    }
+
+    /// 守卫只管 `.vue`：同样内容写到 `.css` 不应因为结构判据被拦。
+    #[test]
+    fn masked_residue_guard_ignores_non_vue() {
+        let body = "a { color: red; }\n".repeat(300);
+        let d = pf().check_write_multi(
+            Path::new("/home/u/proj/webui/src/theme.css"),
+            &[PathBuf::from("/home/u/proj")],
+            &body,
+        );
+        assert!(d.is_allowed(), "非 .vue 不应套用结构判据: {:?}", d.reason());
     }
 
     #[test]

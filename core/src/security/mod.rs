@@ -17,6 +17,8 @@ pub mod scanner_l3;
 pub mod skill_scan;
 pub mod spotlight;
 pub mod ssrf_guard;
+#[cfg(windows)]
+pub(crate) mod win_spawn;
 
 pub use command_guard::CommandGuard;
 pub use exec::{

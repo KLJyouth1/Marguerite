@@ -187,6 +187,26 @@ pub struct BudgetRelease {
     pub pool_after: u64,
 }
 
+/// 一次链级止损的完整记录（可查）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StopLossRecord {
+    /// 触发信号（原因码 + 可读说明）。
+    pub signal: StopSignal,
+    /// 触发止损的节点（链归属的锚点）。
+    pub anchor: String,
+    /// 连续失败（无状态变化）的节点，按发生顺序。
+    pub consecutive_failed: Vec<String>,
+    /// 与 anchor 同链的节点。
+    pub chain: Vec<String>,
+    /// 实际被取消的节点。
+    pub cancelled: Vec<String>,
+    /// 取消后仍在继续运行的节点（没有被连坐的那些）。
+    pub kept: Vec<String>,
+    /// anchor 是否有链归属；false 表示仅记录、未停机。
+    pub owned: bool,
+}
+
 /// 最终裁决。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -219,8 +239,10 @@ pub struct RunReport {
     pub ledger: LedgerSnapshot,
     /// 结构化审计事件。
     pub events: Vec<TeamAuditEvent>,
-    /// 止损信号（未触发为 `None`）。
+    /// 止损信号（链级；`None` 表示未触发）。不表示整单停机。
     pub stop: Option<StopSignal>,
+    /// 链级止损记录（触发原因、连续失败、被取消与未取消的节点）。
+    pub stop_losses: Vec<StopLossRecord>,
     /// 闲置返还记录。
     pub releases: Vec<BudgetRelease>,
     /// 是否全部到达终态。
@@ -306,7 +328,9 @@ impl<'a> TeamRunner<'a> {
         let mut batches: Vec<BatchRecord> = Vec::new();
         let mut releases: Vec<BudgetRelease> = Vec::new();
         let mut detector = StopLossDetector::new();
-        let mut stop: Option<StopSignal> = None;
+        let mut stop_losses: Vec<StopLossRecord> = Vec::new();
+        // 连续「无状态变化」的节点 id：触发止损时必须能说清是哪几个。
+        let mut consecutive_failed: Vec<String> = Vec::new();
 
         while !scheduler.is_settled() {
             scheduler.set_budget_pressure(budget_pressure_bp(ledger));
@@ -364,6 +388,8 @@ impl<'a> TeamRunner<'a> {
 
                 let mut outcome = executor.execute(&node);
                 if let Err(err) = charge_with_pool(ledger, &node.role, outcome.cost_units()) {
+                    // 已知风险（本轮不修）：额度耗尽时这里会把已经执行成功的节点改判失败。
+                    // 等真实出现频次足够高，再决定是否改为「保留产出 + 预算超限告警」。
                     outcome = NodeOutcome::failed(format!("预算记账失败：{err}"), 0).unchanged();
                 }
 
@@ -430,21 +456,47 @@ impl<'a> TeamRunner<'a> {
                     }
                 }
 
+                if outcome.state_changed() {
+                    consecutive_failed.clear();
+                } else {
+                    consecutive_failed.push(node.id.clone());
+                }
                 if let Some(signal) = detector.observe_round(outcome.state_changed()) {
+                    let anchor = node.id.clone();
+                    // 只停触发链：不调用 scheduler.cancel()，也不 break。
+                    // 拿不到链归属时 cancel_chain 会返回 owned=false 且不取消任何节点。
+                    let chain_cancel = scheduler.cancel_chain(&anchor);
+                    let failed_ids = consecutive_failed.clone();
                     events.push(
                         TeamAuditEvent::new(
                             TeamEventKind::StopLossTriggered,
                             formation.formation_id.clone(),
                         )
+                        .with_node(anchor.clone())
+                        .with_role(node.role.clone())
                         .with_reason(signal.detail.clone())
                         .with_data(json!({
                             "code": signal.code_str(),
                             "repeats": signal.repeats,
+                            "owned": chain_cancel.owned,
+                            "chain": &chain_cancel.chain,
+                            "cancelled": &chain_cancel.cancelled,
+                            "kept": &chain_cancel.kept,
+                            "consecutiveFailed": &failed_ids,
                         })),
                     );
-                    scheduler.cancel();
-                    stop = Some(signal);
-                    break;
+                    stop_losses.push(StopLossRecord {
+                        signal,
+                        anchor,
+                        consecutive_failed: failed_ids,
+                        chain: chain_cancel.chain,
+                        cancelled: chain_cancel.cancelled,
+                        kept: chain_cancel.kept,
+                        owned: chain_cancel.owned,
+                    });
+                    // 复位：其他链后续的连续失败应形成独立记录，不与本链共用计数。
+                    detector.reset();
+                    consecutive_failed.clear();
                 }
 
                 if !scheduler.has_active_for_role(&node.role) {
@@ -470,10 +522,6 @@ impl<'a> TeamRunner<'a> {
                         );
                     }
                 }
-            }
-
-            if stop.is_some() {
-                break;
             }
         }
 
@@ -509,7 +557,7 @@ impl<'a> TeamRunner<'a> {
         }
 
         let nodes = scheduler.snapshots();
-        let verdict = verdict_of(&nodes, stop.as_ref(), scheduler.is_settled());
+        let verdict = verdict_of(&nodes, None, scheduler.is_settled());
         events.push(
             TeamAuditEvent::new(TeamEventKind::VerdictIssued, formation.formation_id.clone())
                 .with_reason(verdict.reason.clone())
@@ -529,7 +577,8 @@ impl<'a> TeamRunner<'a> {
             nodes,
             ledger: ledger.snapshot(),
             events,
-            stop,
+            stop: stop_losses.first().map(|record| record.signal.clone()),
+            stop_losses,
             releases,
             settled: scheduler.is_settled(),
             verdict,
@@ -571,7 +620,9 @@ impl<'a> TeamRunner<'a> {
         let mut batches: Vec<BatchRecord> = Vec::new();
         let mut releases: Vec<BudgetRelease> = Vec::new();
         let mut detector = StopLossDetector::new();
-        let mut stop: Option<StopSignal> = None;
+        let mut stop_losses: Vec<StopLossRecord> = Vec::new();
+        // 连续「无状态变化」的节点 id：触发止损时必须能说清是哪几个。
+        let mut consecutive_failed: Vec<String> = Vec::new();
         let mut evidence: Vec<EvidenceRecord> = Vec::new();
         let mut verified_artifacts: Vec<String> = Vec::new();
         let mut tool_calls = 0u32;
@@ -697,6 +748,8 @@ impl<'a> TeamRunner<'a> {
                 let approval_status = meta_approval_status.clone();
                 let mut outcome = execution.outcome;
                 if let Err(err) = charge_with_pool(ledger, &node.role, outcome.cost_units()) {
+                    // 已知风险（本轮不修）：额度耗尽时这里会把已经执行成功的节点改判失败。
+                    // 等真实出现频次足够高，再决定是否改为「保留产出 + 预算超限告警」。
                     outcome = NodeOutcome::failed(format!("预算记账失败：{err}"), 0).unchanged();
                 }
                 scheduler.record_execution_meta(
@@ -763,21 +816,47 @@ impl<'a> TeamRunner<'a> {
                     }
                 }
 
+                if outcome.state_changed() {
+                    consecutive_failed.clear();
+                } else {
+                    consecutive_failed.push(node.id.clone());
+                }
                 if let Some(signal) = detector.observe_round(outcome.state_changed()) {
+                    let anchor = node.id.clone();
+                    // 只停触发链：不调用 scheduler.cancel()，也不 break。
+                    // 拿不到链归属时 cancel_chain 会返回 owned=false 且不取消任何节点。
+                    let chain_cancel = scheduler.cancel_chain(&anchor);
+                    let failed_ids = consecutive_failed.clone();
                     events.push(
                         TeamAuditEvent::new(
                             TeamEventKind::StopLossTriggered,
                             formation.formation_id.clone(),
                         )
+                        .with_node(anchor.clone())
+                        .with_role(node.role.clone())
                         .with_reason(signal.detail.clone())
                         .with_data(json!({
                             "code": signal.code_str(),
                             "repeats": signal.repeats,
+                            "owned": chain_cancel.owned,
+                            "chain": &chain_cancel.chain,
+                            "cancelled": &chain_cancel.cancelled,
+                            "kept": &chain_cancel.kept,
+                            "consecutiveFailed": &failed_ids,
                         })),
                     );
-                    scheduler.cancel();
-                    stop = Some(signal);
-                    break;
+                    stop_losses.push(StopLossRecord {
+                        signal,
+                        anchor,
+                        consecutive_failed: failed_ids,
+                        chain: chain_cancel.chain,
+                        cancelled: chain_cancel.cancelled,
+                        kept: chain_cancel.kept,
+                        owned: chain_cancel.owned,
+                    });
+                    // 复位：其他链后续的连续失败应形成独立记录，不与本链共用计数。
+                    detector.reset();
+                    consecutive_failed.clear();
                 }
 
                 if !scheduler.has_active_for_role(&node.role) {
@@ -803,10 +882,6 @@ impl<'a> TeamRunner<'a> {
                         );
                     }
                 }
-            }
-
-            if stop.is_some() {
-                break;
             }
         }
 
@@ -842,7 +917,7 @@ impl<'a> TeamRunner<'a> {
         }
 
         let nodes = scheduler.snapshots();
-        let verdict = verdict_of(&nodes, stop.as_ref(), scheduler.is_settled());
+        let verdict = verdict_of(&nodes, None, scheduler.is_settled());
         events.push(
             TeamAuditEvent::new(TeamEventKind::VerdictIssued, formation.formation_id.clone())
                 .with_reason(verdict.reason.clone())
@@ -862,7 +937,8 @@ impl<'a> TeamRunner<'a> {
             nodes,
             ledger: ledger.snapshot(),
             events,
-            stop,
+            stop: stop_losses.first().map(|record| record.signal.clone()),
+            stop_losses,
             releases,
             settled: scheduler.is_settled(),
             verdict,
@@ -1333,5 +1409,70 @@ mod tests {
             report.ledger.used,
             report.verdict.code
         );
+    }
+
+    #[test]
+    fn stop_loss_cancels_only_the_triggering_chain() {
+        let switches = TeamSwitches {
+            sub_agents: Some(3),
+            task_scale: TaskScale {
+                modules: 3,
+                steps: 4,
+                difficulty: Difficulty::Medium,
+            },
+            ..Default::default()
+        };
+        let (plan, mut ledger) = compile(switches, 1000);
+        let mut executor = FakeExecutor::new()
+            .script("a1", NodeOutcome::failed("崩了", 5))
+            .script("a2", NodeOutcome::failed("崩了", 5))
+            .script("a3", NodeOutcome::failed("崩了", 5))
+            .script("b1", NodeOutcome::done("b1 ok", 10))
+            .script("b2", NodeOutcome::done("b2 ok", 10))
+            .script("c1", NodeOutcome::done("c1 ok", 10));
+
+        let report = TeamRunner::new(&policy())
+            .with_session("scenario-stop-loss-chain")
+            .run(
+                &plan,
+                spec(vec![
+                    DagNode::new("a1", "worker-1", RoleKind::Worker),
+                    DagNode::new("a2", "worker-1", RoleKind::Worker),
+                    DagNode::new("a3", "worker-1", RoleKind::Worker),
+                    DagNode::new("b1", "worker-2", RoleKind::Worker),
+                    DagNode::new("b2", "worker-2", RoleKind::Worker),
+                    DagNode::new("c1", "worker-3", RoleKind::Worker),
+                ]),
+                &mut executor,
+                &mut ledger,
+            )
+            .expect("链级止损不应让整单报错");
+
+        // 触发链 3 连败 → 该链停；另两条链必须全部跑完。
+        assert_eq!(state_of(&report, "a1"), NodeState::Failed);
+        assert_eq!(state_of(&report, "a2"), NodeState::Failed);
+        assert_eq!(state_of(&report, "a3"), NodeState::Failed);
+        assert_eq!(state_of(&report, "b1"), NodeState::Done);
+        assert_eq!(state_of(&report, "b2"), NodeState::Done);
+        assert_eq!(state_of(&report, "c1"), NodeState::Done);
+
+        assert_eq!(report.stop_losses.len(), 1, "止损必须留下可查记录");
+        let record = &report.stop_losses[0];
+        assert_eq!(
+            record.consecutive_failed,
+            vec!["a1".to_string(), "a2".to_string(), "a3".to_string()],
+            "记录必须说清连续失败的是哪几个"
+        );
+        assert!(
+            record.cancelled.is_empty(),
+            "同链节点已失败/已隔离，没有额外的跨链连坐"
+        );
+        assert!(
+            record.kept.contains(&"b1".to_string())
+                && record.kept.contains(&"c1".to_string()),
+            "未取消的节点必须留在记录里：{:?}",
+            record.kept
+        );
+        assert_eq!(report.verdict.code, "failed");
     }
 }

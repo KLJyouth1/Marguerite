@@ -180,10 +180,28 @@ pub fn list() -> Value {
     }
 
     let mut list_error: Option<(String, String)> = None;
+    // 单份清单被拒/降级的原因：逐条带文件名与项名，随 payload 返回。
+    let mut manifest_issues: Vec<Value> = Vec::new();
     match plugin_manifest_dir() {
-        Some(dir) => match PluginManifest::load_dir(&dir) {
-            Ok(manifests) => {
-                for manifest in manifests {
+        // 生产读清单走逐份报告：坏清单只丢它自己，其余 MCP 声明照常列出。
+        Some(dir) => match PluginManifest::load_dir_reporting(&dir) {
+            Ok(report) => {
+                for issue in &report.issues {
+                    tracing::warn!(
+                        file = %issue.file,
+                        item = %issue.item,
+                        code = %issue.code,
+                        "plugins.mcp.list: 清单问题：{}",
+                        issue.message
+                    );
+                    manifest_issues.push(json!({
+                        "file": issue.file,
+                        "item": issue.item,
+                        "code": issue.code,
+                        "message": issue.message,
+                    }));
+                }
+                for manifest in report.manifests {
                     let Some(spec) = manifest.mcp.as_ref() else {
                         continue;
                     };
@@ -224,7 +242,12 @@ pub fn list() -> Value {
 
     let items: Vec<Value> = by_name.into_values().collect();
     let total = items.len();
-    let mut payload = json!({ "ok": list_error.is_none(), "plugins": items, "total": total });
+    let mut payload = json!({
+        "ok": list_error.is_none(),
+        "plugins": items,
+        "total": total,
+        "manifest_issues": manifest_issues,
+    });
     if let Some((code, message)) = list_error {
         if let Some(obj) = payload.as_object_mut() {
             obj.insert("code".to_string(), json!(code));

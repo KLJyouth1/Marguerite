@@ -140,7 +140,7 @@ impl GatewayState {
         );
         let rate_limiter = Arc::new(crate::gateway::rate_limit::RateLimiter::new(bucket, bucket));
         let rate_limit_enabled = config.gateway.rate_limit_is_enabled();
-        Ok(Self {
+        let state = Self {
             config,
             bus: {
                 let bus = EventBus::default();
@@ -154,7 +154,16 @@ impl GatewayState {
             webui_dir,
             rate_limiter,
             rate_limit_enabled,
-        })
+        };
+        // 进程级上下文：让**工具面**在没有 WS 连接的场景（cron 触发、后台 run）
+        // 也能转调既有 RPC 处理函数；见 `gateway::methods::current_ctx`。
+        crate::gateway::methods::install_current_ctx(&GatewayContext {
+            config: state.config.clone(),
+            token: state.token.clone(),
+            started_at: state.started_at,
+            bus: Arc::new(state.bus.clone()),
+        });
+        Ok(state)
     }
 }
 
@@ -349,6 +358,37 @@ pub async fn run(state: Arc<GatewayState>, port: u16) -> anyhow::Result<()> {
     crate::guard::approval_policy::set_unattended_allowlist(
         state.config.guard.unattended_allowlist,
     );
+
+    // 启动自检：在用户发出**第一条消息之前**把静态阻断项喊出来。
+    //
+    // 实测代价：配置 `provider="trae"` + `model="deepseek-v4-flash"` 时，用户要等到
+    // 回合结束才看到 400/挂死，378 个会话因此白说。这里只做离线判定（读文件，不联网、
+    // 不耗 token），把「provider 不认识 / 窗口太小 / 无密钥 / 带 BOM」在启动日志里点名。
+    // 联网的那几项（402、模型是否存在）留给 `marguerite model check`，避免启动被网络拖住。
+    {
+        let report = crate::model::preflight::run_offline(&state.config);
+        for check in &report.checks {
+            if check.verdict == crate::model::preflight::Verdict::Fail {
+                tracing::error!(
+                    target: "marguerite.model_preflight",
+                    item = %check.id,
+                    detail = %check.detail,
+                    evidence = %check.evidence,
+                    "模型配置启动自检未通过：{}；修复：{}；联网完整判定请跑 `marguerite model check`",
+                    check.label,
+                    check.fix
+                );
+            }
+        }
+        if report.usable {
+            tracing::info!(
+                target: "marguerite.model_preflight",
+                provider = %report.provider,
+                model = %report.model,
+                "模型配置启动自检通过（离线项）"
+            );
+        }
+    }
     // 侧车在后台异步启动（不阻塞网关 HTTP/WS 服务；失败自动降级纯 Rust 模式）。
     // 之前用 timeout(3s) 在 detect 阶段就被取消导致 channels.* 恒不可用，现改为
     // 常驻后台任务，Python 3.12+ 探测与启动完成后自动注册 py_client() 供方法代理。
@@ -421,15 +461,40 @@ pub async fn run(state: Arc<GatewayState>, port: u16) -> anyhow::Result<()> {
 
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     let addr = listener.local_addr()?;
+    // 实例指针：按**实际端口**写一份「数据目录 / token 路径」定位文件。
+    // 数据目录被 `MARGUERITE_DATA_DIR` 改到别处时，旧路径的 gateway-token 是另一份
+    // 凭据（脚本读它必然 401）。指针只含定位信息，绝不写 token 本身。
+    // 上次被强制结束留下的实例指针先清掉：它们指向已死进程 / 已删数据目录，
+    // 脚本照读会拿到失效的 token 路径。
+    let swept = auth::sweep_stale_instance_pointers();
+    if !swept.is_empty() {
+        tracing::info!(count = swept.len(), "已清理陈旧实例指针");
+    }
+    if let Err(e) = auth::write_instance_pointer(addr.port()) {
+        tracing::warn!(err = %e, "实例指针写入失败，脚本需回落到默认 token 路径");
+    }
     tracing::info!(
         %addr,
         webui = %state.webui_dir.display(),
         py_engine = py_sidecar().is_some(),
         "Marguerite 网关已启动（仅回环 127.0.0.1，绝不暴露公网）"
     );
-    axum::serve(listener, build_router(state))
-        .await
-        .map_err(Into::into)
+    let serve_result = axum::serve(listener, build_router(state)).await;
+    // 退出兜底：回收插件 MCP 子进程（`PROCS` 是 OnceLock，进程退出时不会自然 drop）。
+    // 最多等 2s：清理只是兜底，绝不允许拖住网关关闭。
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        crate::plugins::mcp_launch::stop_all(),
+    )
+    .await
+    {
+        Ok(count) if count > 0 => {
+            tracing::info!(count, "网关退出：已回收插件 MCP 子进程");
+        }
+        Ok(_) => {}
+        Err(_) => tracing::warn!("网关退出：插件 MCP 子进程回收超时（2s），已放弃等待"),
+    }
+    serve_result.map_err(Into::into)
 }
 
 // ---------------------------------------------------------------------------
@@ -446,6 +511,9 @@ async fn api_health(State(state): State<Arc<GatewayState>>) -> impl IntoResponse
         // 而不是静默连上一个旧版网关、再让界面出现无法解释的契约错误。
         "version": env!("CARGO_PKG_VERSION"),
         "uptime_ms": state.started_at.elapsed().as_millis(),
+        // 实例数据目录：隔离运行 / Safe Mode / 多实例排查时，先看这里就能知道
+        // token 与台账落在哪，不必再猜第二份路径。
+        "data_dir": crate::persistence::config::Config::data_dir().to_string_lossy(),
     }))
 }
 
@@ -585,6 +653,20 @@ async fn ws_handler(
 /// 「这一轮不正常」，又不会被单次 RPC 往返（约 1s）误伤。
 const SLOW_LOOP_SPIN_WARN: Duration = Duration::from_secs(5);
 
+/// `send_text` 单次写耗时告警阈值（纯观测，**不改** 10s 写超时上界与错误处理）。
+///
+/// 正常 loopback 写是亚毫秒级；RPC 往返的 ~1s 落在 select「等待就绪」段而非写本身。
+/// 故写耗时 > 1s 已是对端读窗口满（背压）的明确信号，远早于 5s spin / 10s 超时，
+/// 用于把「spin 高」归因到「确实卡在 socket.send 的 .await」还是「只是被挂起/空等」。
+const SLOW_SEND_WARN: Duration = Duration::from_secs(1);
+
+/// `spawn_slow_dispatch` 投递耗时告警阈值（纯观测）。
+///
+/// 该调用只是把任务投递到 SLOW_RUNTIME 队列，预期非阻塞 sub-ms；超阈说明投递/惰性
+/// 初始化本身被阻（区别于「2 worker 排队致 resp 回流慢」——后者体现在 resp 分支的
+/// select_wait 上，不在此调用内）。
+const SLOW_SPAWN_WARN: Duration = Duration::from_millis(100);
+
 async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
     // 1) 握手第一步：connect.challenge
     if let Err(e) = send_text(&mut socket, &challenge_frame().to_string()).await {
@@ -628,6 +710,18 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
     const IDLE_TIMEOUT_SECS: u64 = 180;
     loop {
         let loop_entered = std::time::Instant::now();
+        // 分支级计时归属（纯观测，**不改** select 行为/biased 顺序/超时）：记录本轮
+        // 实际进入的分支名与分支体起点。轮底 spin 超阈时据此把总耗时拆成：
+        //   select_wait = 轮顶→分支体入口（等待某分支就绪 + 被调度器挂起 + 30s tick 前的正常空等）
+        //   branch_body = 分支体入口→轮底（含 envelope 序列化 / send_text 写 / spawn 投递 / Pong 写）
+        // 证伪/证实「send_text 背压」主推断：branch_body≈spin 且 send_text write_ms 高 → 背压；
+        // select_wait≈spin 而 branch_body 低 → 非背压，转查主 runtime 饱和或正常空等。
+        // 默认值仅作防御性兜底：select! 每轮必有一个分支体执行并在入口重置这两个
+        // 变量，故默认值在轮底读取前总被覆盖（unused_assignments 告警据此豁免）。
+        #[allow(unused_assignments)]
+        let mut active_branch: &str = "select_wait";
+        #[allow(unused_assignments)]
+        let mut branch_entered = loop_entered;
         // 入站帧优先：ping/pong 与请求读取必须优先于事件/响应推送被 poll。
         // tokio::select! 默认在多个 ready 分支间随机选择，长任务期间事件与
         // 在途响应持续 ready 会稀释入站分支，导致客户端 WS 协议层 keepalive
@@ -635,6 +729,8 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
         tokio::select! {
             biased;
             maybe = socket.next() => {
+                active_branch = "inbound";
+                branch_entered = std::time::Instant::now();
                 match maybe {
                     Some(Ok(Message::Text(text))) => {
                         last_inbound = std::time::Instant::now();
@@ -692,6 +788,8 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
                             continue;
                         }
                         inflight.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        active_branch = "inbound_spawn_dispatch";
+                        let spawn_start = std::time::Instant::now();
                         spawn_slow_dispatch(
                             ctx.clone(),
                             method,
@@ -700,8 +798,16 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
                             resp_tx.clone(),
                             Arc::clone(&inflight),
                         );
+                        let spawn_elapsed = spawn_start.elapsed();
+                        if spawn_elapsed > SLOW_SPAWN_WARN {
+                            tracing::warn!(
+                                spawn_ms = spawn_elapsed.as_millis(),
+                                "ws: spawn_slow_dispatch 投递耗时异常（预期非阻塞 sub-ms；超阈说明投递/惰性初始化被阻）"
+                            );
+                        }
                     }
                     Some(Ok(Message::Ping(bytes))) => {
+                        active_branch = "inbound_ws_ping";
                         last_inbound = std::time::Instant::now();
                         if socket.send(Message::Pong(bytes)).await.is_err() {
                             break;
@@ -713,6 +819,8 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
                 }
             }
             env = async { event_rx.as_mut()?.recv().await } => {
+                active_branch = "event";
+                branch_entered = std::time::Instant::now();
                 match env {
                     Some(env) => {
                         seq += 1;
@@ -726,11 +834,15 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
             }
             // 在途 dispatch 的响应回流（与事件、心跳同loop，互不阻塞）
             Some(resp) = resp_rx.recv() => {
+                active_branch = "resp";
+                branch_entered = std::time::Instant::now();
                 if send_text(&mut socket, &resp).await.is_err() {
                     break;
                 }
             }
             _ = tick.tick() => {
+                active_branch = "tick";
+                branch_entered = std::time::Instant::now();
                 if first_tick {
                     first_tick = false;
                     continue;
@@ -744,6 +856,7 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
             _ = tokio::time::sleep_until(tokio::time::Instant::from_std(
                 last_inbound + Duration::from_secs(IDLE_TIMEOUT_SECS),
             )) => {
+                // 空闲看门狗直接 break 关闭连接，不经轮底 spin 归因；其观测即下面的 info!。
                 tracing::info!(
                     idle_secs = IDLE_TIMEOUT_SECS,
                     "网关连接空闲超时，主动关闭"
@@ -752,6 +865,10 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
             }
         }
         let spin = loop_entered.elapsed();
+        // 分支级归因（纯观测）：把总 spin 拆成「等待就绪/挂起/空等」与「分支体执行」。
+        // branch_entered 在各分支体入口被重置；未进入任何分支体时默认 = loop_entered。
+        let branch_body = branch_entered.elapsed();
+        let select_wait = spin.saturating_sub(branch_body);
         // 阈值 200ms → 5s：区分「压测读日志噪音」与「真事故」。
         //
         // 依据（实测数据）：
@@ -766,7 +883,10 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<GatewayState>) {
         if spin > SLOW_LOOP_SPIN_WARN {
             tracing::warn!(
                 spin_ms = spin.as_millis(),
-                "ws: select 循环单轮耗时异常（阈值 {}ms；正常 RPC 往返约 1s 以内，事故为秒级）",
+                branch = active_branch,
+                select_wait_ms = select_wait.as_millis(),
+                branch_body_ms = branch_body.as_millis(),
+                "ws: select 循环单轮耗时异常（阈值 {}ms；branch=本轮分支 select_wait=等待就绪/挂起/空等 branch_body=分支体执行含send_text写）",
                 SLOW_LOOP_SPIN_WARN.as_millis()
             );
         }
@@ -848,11 +968,25 @@ fn spawn_slow_dispatch(
 /// 其它请求的响应）一起挂起——表现为「运行任务期间前端完全收不到帧、
 /// 心跳超时后被动重连」。这里有界等待，超时即让调用方断开连接。
 async fn send_text(socket: &mut WebSocket, text: &str) -> Result<(), axum::Error> {
+    // 写耗时观测（纯观测，**不改** 10s 超时上界与错误处理）：证实/证伪背压主推断。
+    // 覆盖所有调用方（含 ping/pong、OVERLOADED 等走 continue、不经轮底 spin 告警的路径）。
+    let write_start = std::time::Instant::now();
+    let bytes = text.len();
     let fut = socket.send(Message::Text(text.into()));
-    match tokio::time::timeout(Duration::from_secs(10), fut).await {
+    let res = match tokio::time::timeout(Duration::from_secs(10), fut).await {
         Ok(res) => res,
         Err(_) => Err(axum::Error::new("ws send timeout")),
+    };
+    let write_elapsed = write_start.elapsed();
+    if write_elapsed > SLOW_SEND_WARN {
+        tracing::warn!(
+            write_ms = write_elapsed.as_millis(),
+            bytes,
+            timed_out = res.is_err(),
+            "ws: send_text 写耗时异常（背压观测：对端读窗口满→socket.send 阻塞；timed_out=true 即达 10s 写超时上界）"
+        );
     }
+    res
 }
 
 /// 在途 dispatch 计数守卫：任务结束（含 panic）时必定递减，避免上限被缓慢泄漏占满。
@@ -1228,13 +1362,68 @@ async fn control_traversal_guard_layer(
 /// 测试构建下为空实现：网关单测会故意制造大量拒绝，若写真实用户审计库会
 /// 污染 `~/.marguerite/audit.db`（破坏测试隔离）；append-only 语义本身由
 /// `audit_store` 的专项测试覆盖。
+/// 未授权握手审计的**写入**去重窗口。
+///
+/// # 为什么必须去重（实测缺陷）
+///
+/// 2026-11-11 审计库 422,828 行里 422,439 行（99.9%）是 `ws.connect → unauthorized`，
+/// 单日峰值 239,564 次 —— 约 2.8 次/秒。每次拒绝都 `open_default()` 一个新 SQLite
+/// 连接并 append 一行，于是「拒绝一条无凭据连接」的成本远高于「服务一条正常请求」，
+/// 审计库被撑到 96MB，真实安全事件反而被同质噪声淹没。
+///
+/// 拒绝**照旧生效**（这是安全属性，不能降级）；这里只合并**记账**：同一类拒绝在
+/// [`WS_REJECTION_AUDIT_WINDOW`] 内最多落一行，窗口结束后的第一行带上被合并的条数。
+/// 计数放在进程内（网关进程是唯一写入方），重启即清零，不影响「本轮发生了什么」的判读。
+#[cfg(not(test))]
+const WS_REJECTION_AUDIT_WINDOW: Duration = Duration::from_secs(60);
+
+/// `(上次落盘时刻, 本窗口内被合并的条数)`。
+#[cfg(not(test))]
+static WS_REJECTION_AUDIT: std::sync::Mutex<Option<(std::time::Instant, u64)>> =
+    std::sync::Mutex::new(None);
+
 #[cfg(not(test))]
 fn audit_ws_rejection(method: &str, target: &str, reason: &str) {
+    let (should_write, suppressed) = {
+        let mut slot = WS_REJECTION_AUDIT
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let now = std::time::Instant::now();
+        match *slot {
+            Some((at, count)) if now.duration_since(at) < WS_REJECTION_AUDIT_WINDOW => {
+                *slot = Some((at, count.saturating_add(1)));
+                (false, 0)
+            }
+            Some((_, count)) => {
+                *slot = Some((now, 0));
+                (true, count)
+            }
+            None => {
+                *slot = Some((now, 0));
+                (true, 0)
+            }
+        }
+    };
+    if !should_write {
+        return;
+    }
+    let reason = if suppressed > 0 {
+        format!(
+            "{reason}（此前 {}s 内另有 {suppressed} 次同类拒绝已合并记账）",
+            WS_REJECTION_AUDIT_WINDOW.as_secs()
+        )
+    } else {
+        reason.to_string()
+    };
     let ts = chrono::Utc::now().to_rfc3339();
     match crate::audit_store::AuditStore::open_default() {
         Ok(store) => {
             if let Err(e) = store.append(crate::audit_store::AuditRecord::new(
-                ts, "gateway", method, target, reason,
+                ts,
+                "gateway",
+                method,
+                target,
+                &reason,
             )) {
                 tracing::warn!(err = %e, "安全审计落盘失败（拒绝仍生效）");
             }
@@ -3677,7 +3866,20 @@ mod tests {
         ));
         let _ = std::fs::create_dir_all(&isolated);
         let _ = std::fs::remove_file(isolated.join("models.json")); // 目录名复用时的防御
-        Config::set_config_dir_override(isolated);
+        Config::set_config_dir_override(isolated.clone());
+        // 进程级数据目录隔离（`memory.list` 专用）：网关服务跑在 `tokio::spawn`
+        // 的另一个 worker 线程上，而上面那份 config 覆盖是 thread_local —— 在服务线程
+        // 里看不见，`open_ledger()` 会退回**真实用户数据目录**。本机同时开着
+        // Marguerite 进程时那个 SQLite 被持锁，本用例就偶发 `memory.list` ok:false
+        // （core/src/gateway/memory.rs 的 `open_ledger` 注释记录了同一现象）。
+        // 用环境变量（任意线程可见）隔离，并持全局串行闸防其它用例串扰。
+        let _serial = crate::tests::test_serialization::lock().await;
+        let data_dir = isolated.join("data");
+        let _ = std::fs::create_dir_all(&data_dir);
+        let _data_env = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_DATA_DIR",
+            data_dir.as_os_str(),
+        );
 
         // 自建网关：配置注入「本地 400 mock」的 LLM 端点（400 不可重试），
         // 使 chat.send 后台引擎快速失败 → Error 事件确定回流，不依赖外部网络。

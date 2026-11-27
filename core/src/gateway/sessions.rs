@@ -31,6 +31,205 @@ fn idle_seconds_since(last_active_ms: i64, now_ms: i64, is_running: bool) -> i64
     ((now_ms - last_active_ms).max(0)) / 1000
 }
 
+/// `turn_attempts.status` → 对外的运行态词。
+///
+/// 只做**词表归一**，不推断：未知取值原样返回（调用方按未知处理），
+/// 免得把一个没见过的上游状态说成 `failed` 或 `idle`。
+fn normalize_attempt_status(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "running" => "running",
+        "succeeded" | "done" | "ok" | "passed" => "succeeded",
+        "failed" | "error" => "failed",
+        "timeout" | "timed_out" => "timeout",
+        "cancelled" | "canceled" | "aborted" => "cancelled",
+        // `partial` 是真实存在的非成功终态（回合跑完但没完整交付）。不认它，
+        // 这类回合就会掉进 idle —— 恰恰是「失败必须可见」要挡住的那种静默。
+        "partial" => "partial",
+        _ => "unknown",
+    }
+}
+
+/// 回合尝试仍是 `running` 但会话已不在运行集合里：超过该时长即判「未正常收口」。
+///
+/// 60s 是给「登记 attempt → 运行句柄入表」留的竞态窗口；少于它就是假阳性。
+const ATTEMPT_START_GRACE_MS: i64 = 60_000;
+
+/// 一次回合尝试 → 任务总览需要的字段（起止时间 / 失败原因 / 中断判定）。
+///
+/// `is_running` 来自进程内运行集合（唯一真值）。这里只补充**历史与终态**，
+/// 不参与「是否在跑」的判定 —— 两份真相会互相打架。
+fn turn_view(
+    attempt: Option<&crate::persistence::session::TurnAttempt>,
+    is_running: bool,
+    last_active_ms: i64,
+    now_ms: i64,
+) -> Value {
+    let Some(attempt) = attempt else {
+        // 没有任何回合尝试：运行态由运行集合决定；历史字段如实为 null。
+        return serde_json::json!({
+            "activeTask": if is_running { serde_json::json!({ "taskId": null, "status": "running", "startedAtMs": null }) } else { Value::Null },
+            "lastTask": Value::Null,
+            "lastAttempt": Value::Null,
+            "terminalStatus": Value::Null,
+            "failure": Value::Null,
+            "startedAtMs": if is_running { serde_json::json!(last_active_ms) } else { Value::Null },
+            "finishedAtMs": Value::Null,
+            "attemptKnown": false,
+        });
+    };
+
+    let started_at_ms = rfc3339_to_ms(&attempt.started_at);
+    let finished_at_ms = attempt
+        .finished_at
+        .as_deref()
+        .map(rfc3339_to_ms)
+        .filter(|ms| *ms > 0);
+    let normalized = normalize_attempt_status(&attempt.status);
+    // 未收口判定：DB 说 running，但会话已经不在运行集合里，且已过竞态窗口。
+    let stale_running = normalized == "running"
+        && !is_running
+        && started_at_ms > 0
+        && now_ms - started_at_ms > ATTEMPT_START_GRACE_MS;
+
+    let terminal_status = match normalized {
+        "failed" | "timeout" | "cancelled" | "partial" => Some(normalized),
+        "running" if stale_running => Some("interrupted"),
+        _ => None,
+    };
+    let failure = if matches!(normalized, "failed" | "timeout" | "partial") {
+        serde_json::json!({
+            "code": attempt.error_code.clone().or_else(|| (normalized == "partial").then(|| "PARTIAL".to_string())),
+            "class": attempt.error_class.clone().or_else(|| (normalized == "partial").then(|| "partial".to_string())),
+            "message": attempt.error_message.clone().or_else(|| {
+                (normalized == "partial").then(|| "回合部分完成（partial）：未完整交付".to_string())
+            }),
+            "atMs": finished_at_ms,
+        })
+    } else if stale_running {
+        serde_json::json!({
+            "code": "TURN_NOT_CLOSED",
+            "class": "interrupted",
+            "message": "回合未正常收口（进程中断或任务被强制结束）",
+            "atMs": started_at_ms,
+        })
+    } else {
+        Value::Null
+    };
+
+    // 先在宏外构造，避免 `json!` 把内层 `{ ... }` 当成又一层对象字面量。
+    let last_task = serde_json::json!({
+        "taskId": attempt.task_id,
+        "status": if stale_running { "interrupted" } else { normalized },
+        "startedAtMs": if started_at_ms > 0 { serde_json::json!(started_at_ms) } else { Value::Null },
+        "finishedAtMs": finished_at_ms,
+    });
+    let last_attempt = serde_json::json!({
+        "taskId": attempt.task_id,
+        "attempt": attempt.attempt,
+        "status": attempt.status,
+        "errorCode": attempt.error_code,
+        "errorClass": attempt.error_class,
+        "errorMessage": attempt.error_message,
+        "startedAtMs": if started_at_ms > 0 { serde_json::json!(started_at_ms) } else { Value::Null },
+        "finishedAtMs": finished_at_ms,
+    });
+
+    serde_json::json!({
+        "activeTask": if is_running {
+            serde_json::json!({
+                "taskId": attempt.task_id,
+                "status": if normalized == "running" { "running" } else { normalized },
+                "startedAtMs": if started_at_ms > 0 { serde_json::json!(started_at_ms) } else { Value::Null },
+            })
+        } else {
+            Value::Null
+        },
+        "lastTask": last_task,
+        "lastAttempt": last_attempt,
+        "terminalStatus": terminal_status,
+        "failure": failure,
+        "startedAtMs": if started_at_ms > 0 { serde_json::json!(started_at_ms) } else { Value::Null },
+        "finishedAtMs": finished_at_ms,
+        "attemptKnown": true,
+    })
+}
+
+/// 把事件投影合并进行（进度 / 静默 / 终端信号）。
+///
+/// 与 [`turn_view`] 的**优先级**：DB 终态优先（那是落库事实），事件投影只补
+/// 「运行中的细节」与「DB 还没收口时的终态」。
+fn live_view(session: &str, is_running: bool, terminal_status: Option<&str>) -> Value {
+    let snapshot = crate::gateway::run_registry::snapshot(session);
+    let mut out = serde_json::json!({
+        "known": false,
+        "lastEventAtMs": Value::Null,
+        "lastKind": Value::Null,
+        "currentTool": Value::Null,
+        "step": Value::Null,
+        "stepsTotal": Value::Null,
+        "percent": Value::Null,
+        "phase": Value::Null,
+        "detail": Value::Null,
+        "silenceSeconds": Value::Null,
+        "silenceLevel": Value::Null,
+    });
+    if let Some(snap) = snapshot {
+        out = snap;
+    }
+    // 事件侧的终态在 DB 尚未收口（或取消路径未落库）时补位。
+    if terminal_status.is_none() {
+        if let Some(status) = out.get("terminal").and_then(Value::as_str) {
+            if status == "failed" || status == "cancelled" || status == "timeout" {
+                out["terminalStatus"] = serde_json::json!(status);
+            }
+        }
+    }
+    out["running"] = serde_json::json!(is_running);
+    out
+}
+
+/// 把运行态字段写进列表行，返回**有效的最后活动时间**（毫秒）。
+///
+/// 「有效」= max(最后消息时间, 事件投影时间, 运行中回合的开始时间)。
+/// 用事件时间是为了让「正在产出但还没落库」的回合不被算成闲置。
+fn apply_run_fields(
+    item: &mut Value,
+    session: &str,
+    is_running: bool,
+    last_active_ms: i64,
+    attempt: Option<&crate::persistence::session::TurnAttempt>,
+    now_ms: i64,
+) -> i64 {
+    let turn = turn_view(attempt, is_running, last_active_ms, now_ms);
+    let db_terminal = turn["terminalStatus"].as_str().map(str::to_string);
+    let live = live_view(session, is_running, db_terminal.as_deref());
+    let live_last = live["lastEventAtMs"].as_i64().unwrap_or(0);
+    let started_at = turn["startedAtMs"].as_i64().unwrap_or(0);
+    let effective_last = last_active_ms
+        .max(live_last)
+        .max(if is_running { started_at } else { 0 });
+    let event_terminal = live["terminalStatus"].as_str().map(str::to_string);
+    let run_status = if is_running {
+        "running".to_string()
+    } else {
+        db_terminal
+            .or(event_terminal)
+            .unwrap_or_else(|| "idle".to_string())
+    };
+    item["status"] = json!(run_status);
+    item["runStatus"] = json!(run_status);
+    item["activeTask"] = turn["activeTask"].clone();
+    item["lastTask"] = turn["lastTask"].clone();
+    item["lastAttempt"] = turn["lastAttempt"].clone();
+    item["terminalStatus"] = turn["terminalStatus"].clone();
+    item["failure"] = turn["failure"].clone();
+    item["startedAtMs"] = turn["startedAtMs"].clone();
+    item["finishedAtMs"] = turn["finishedAtMs"].clone();
+    item["attemptKnown"] = turn["attemptKnown"].clone();
+    item["live"] = live;
+    effective_last
+}
+
 /// 从会话 key 推导列表元数据 `(sessionKind, surface, conversationKind)`。
 ///
 /// 此前 `sessions.list` 对每一行都硬编码 `chat` / `web` / `main`：CLI 与 TUI
@@ -116,7 +315,7 @@ fn is_addressable_session_key(key: &str) -> bool {
 }
 
 /// `sessions.list`：列出会话（DB 记录 + context 台账双轨合并）。
-pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
+pub fn sessions_list(ctx: &GatewayContext, params: &Value) -> Value {
     let limit = params
         .get("limit")
         .and_then(Value::as_u64)
@@ -128,6 +327,8 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
         .unwrap_or(false);
     let db_path = Config::config_dir().join("sessions.db");
     let mut manager = SessionManager::new(&db_path);
+    // 运行投影：第一次读取时懒安装总线订阅（进程重启后归零，读不到就是未知）。
+    crate::gateway::run_registry::ensure_installed(Some(&ctx.bus));
     // 台账项目归属（用于 DB 行 project_path 为空时回填）；多根优先，旧单值回退
     let ledger_projects: std::collections::HashMap<String, Vec<String>> =
         crate::context::session::context_sessions()
@@ -153,6 +354,12 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
             .unwrap_or_default()
     };
     let mut db_error = None;
+    // 每会话最近一次回合尝试（一次查询，不做 N+1）。读取失败 → 空表 + degraded 由后续标记。
+    let attempts = initialized
+        .as_ref()
+        .ok()
+        .and_then(|_| manager.latest_turn_attempts().ok())
+        .unwrap_or_default();
     match initialized.and_then(|_| {
         super::session_read::list_sessions_page(&db_path, limit, is_addressable_session_key)
     }) {
@@ -187,7 +394,6 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
                     .map(|ts| rfc3339_to_ms(ts))
                     .filter(|ms| *ms > 0)
                     .unwrap_or_else(|| rfc3339_to_ms(&s.updated_at));
-                let idle_seconds = idle_seconds_since(last_active_ms, now_ms, is_running);
                 let (session_kind, surface, conversation_kind) = session_list_meta(&s.session_id);
                 let effective_agent_id =
                     crate::agent::store::agent_id_from_session(&s.session_id).unwrap_or("main");
@@ -215,8 +421,18 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
                     "contextWindow": s.context_window,
                     "context_window": s.context_window,
                 });
+                // 运行态 / 失败原因 / 起止时间（历史来自 turn_attempts，进度来自事件投影）
+                let effective_active_ms = apply_run_fields(
+                    &mut item,
+                    &s.session_id,
+                    is_running,
+                    last_active_ms,
+                    attempts.get(&s.session_id),
+                    now_ms,
+                );
+                let idle_seconds = idle_seconds_since(effective_active_ms, now_ms, is_running);
                 if !lightweight {
-                    item["lastActiveAt"] = json!(last_active_ms);
+                    item["lastActiveAt"] = json!(effective_active_ms);
                     item["idleSeconds"] = json!(idle_seconds);
                 }
                 items.push((rfc3339_to_ms(&s.updated_at), item));
@@ -245,7 +461,6 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
         };
         // 台账的 `updated_ms` 就是最后一次会话活动（消息写入时刷新），可直接作为
         // 闲置计时起点；与 DB 分支同一口径。
-        let idle_seconds = idle_seconds_since(cs.updated_ms as i64, now_ms, is_running);
         let (session_kind, surface, conversation_kind) = session_list_meta(&cs.session);
         let effective_agent_id =
             crate::agent::store::agent_id_from_session(&cs.session).unwrap_or("main");
@@ -268,8 +483,17 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
             "projectPath": cs.project_path,
             "projectPaths": ledger_paths,
         });
+        let effective_active_ms = apply_run_fields(
+            &mut item,
+            &cs.session,
+            is_running,
+            cs.updated_ms as i64,
+            attempts.get(&cs.session),
+            now_ms,
+        );
+        let idle_seconds = idle_seconds_since(effective_active_ms, now_ms, is_running);
         if !lightweight {
-            item["lastActiveAt"] = json!(cs.updated_ms as i64);
+            item["lastActiveAt"] = json!(effective_active_ms);
             item["idleSeconds"] = json!(idle_seconds);
         }
         items.push((cs.updated_ms as i64, item));
@@ -382,6 +606,7 @@ pub fn chat_history(_ctx: &GatewayContext, params: &Value) -> Value {
             "newest_cursor": Value::Null, "newestCursor": Value::Null,
             "canonical_available": true, "canonicalAvailable": true,
             "canonical_complete": true, "canonicalComplete": true,
+            "session_exists": false, "sessionExists": false,
             "returned": 0, "total": 0,
         })
     };
@@ -421,6 +646,22 @@ pub fn chat_history(_ctx: &GatewayContext, params: &Value) -> Value {
     let mut manager = SessionManager::new(&db_path);
     let loaded = manager.init().and_then(|_| manager.load_snapshot(session));
     let db_ok = loaded.is_ok();
+    // 「该键在 sessions 表里没有行」不是读库失败：草稿键 / 旧路由残留键从未落库，
+    // 它们的权威答案就是「空历史」。分类只在这里做 —— 持久层只回答存在与否
+    // （`session_exists`），不替上层把 Err 洗成空快照。
+    // 查不出存在性（库损坏、锁超时）时保持 `None`，仍按真失败处理，不猜。
+    let session_exists: Option<bool> = if db_ok {
+        Some(true)
+    } else {
+        match manager.session_exists(session) {
+            Ok(found) => Some(found),
+            Err(error) => {
+                tracing::warn!(session, %error, "会话存在性判定失败，按读取异常处理");
+                None
+            }
+        }
+    };
+    let missing_session = session_exists == Some(false);
     let messages = loaded.map(|snap| snap.messages).unwrap_or_default();
     let from_db = !messages.is_empty();
     // 工具成败信号：只有 DB 路径带 `tool_ok`；台账条目没有该列，按未知呈现。
@@ -610,8 +851,9 @@ pub fn chat_history(_ctx: &GatewayContext, params: &Value) -> Value {
     let total = rows.len();
     let (page, has_more, oldest_cursor, newest_cursor) = paginate_history(&rows, limit, before);
     // 诚实语义：DB 读到内容 → 权威可用；DB 空且台账也空 → 这是**空会话**（不是不可用）；
+    // 该键根本不在 sessions 表里（草稿键从未落库）且台账也空 → 同样是权威空会话；
     // 只有「DB 读失败且靠台账兜底」才算权威不可用（前端据此提示历史可能不完整）。
-    let canonical_available = from_db || (db_ok && entries.is_empty());
+    let canonical_available = from_db || ((db_ok || missing_session) && entries.is_empty());
     let canonical_complete = canonical_available;
 
     json!({
@@ -626,6 +868,9 @@ pub fn chat_history(_ctx: &GatewayContext, params: &Value) -> Value {
         "canonicalAvailable": canonical_available,
         "canonical_complete": canonical_complete,
         "canonicalComplete": canonical_complete,
+        // 增量字段：明确区分「没有这个会话」与「读库失败」。`null` = 判不出来。
+        "session_exists": session_exists,
+        "sessionExists": session_exists,
         "returned": page.len(),
         "total": total,
     })
@@ -1049,8 +1294,40 @@ pub fn sessions_abort(ctx: &GatewayContext, params: &Value) -> Value {
     }
     // 聊天任务与编排使用不同的取消表，只取消后者会让前者继续产出；只有实际
     // 停到任一句柄时才可报告 aborted，空会话重试不得伪装成取消了工作。
+    // 取消前先取最近一次「running」的回合尝试：abort 只杀运行句柄、不写库，
+    // 若不收口，这一行会永远停在 running —— 用户在任务总览里既看不到「已取消」，
+    // 也看不到「失败」，只剩一个静默消失的任务。
+    let db_path = Config::config_dir().join("sessions.db");
+    let mut manager = SessionManager::new(&db_path);
+    let pending_attempt = manager
+        .init()
+        .ok()
+        .and_then(|_| manager.latest_turn_attempt(key).ok().flatten())
+        .filter(|attempt| attempt.status == "running");
     let stopped_running = crate::gateway::chat::stop_running_task(key);
     let cancelled_runs = crate::orchestration::cancel::cancel_session(key);
+    let mut attempt_closed = false;
+    if let Some(attempt) = pending_attempt {
+        let started_ms = rfc3339_to_ms(&attempt.started_at);
+        // 只在两种情况下收口：真的停到了句柄；或该尝试已远超登记竞态窗口
+        // （从未进入运行表 = 孤儿行，进程中断/被外部杀掉）。
+        let orphan = !stopped_running
+            && started_ms > 0
+            && chrono::Utc::now().timestamp_millis() - started_ms > 5_000;
+        if stopped_running || orphan {
+            let now = chrono::Utc::now().to_rfc3339();
+            attempt_closed = manager
+                .finish_turn_attempt_if_running(
+                    &attempt.task_id,
+                    "cancelled",
+                    Some("USER_CANCELLED"),
+                    Some("cancelled"),
+                    Some("用户取消了该任务"),
+                    &now,
+                )
+                .unwrap_or(false);
+        }
+    }
     publish_sessions_changed(ctx, "aborted");
     json!({
         "ok": true,
@@ -1058,6 +1335,7 @@ pub fn sessions_abort(ctx: &GatewayContext, params: &Value) -> Value {
         "aborted": stopped_running || cancelled_runs > 0,
         "stopped_running": stopped_running,
         "orchestrationCancelled": cancelled_runs,
+        "attemptClosed": attempt_closed,
     })
 }
 
@@ -1081,6 +1359,10 @@ pub fn thinking_get(params: &Value) -> Result<Value, crate::gateway::protocol::R
                     "sessionKey": key,
                     "effort": effort.as_key(),
                     "source": "sessions.db",
+                    // 旧库里的档位同样算「会话显式档位」；`auto_effort` 仍给基线，
+                    // 与前一条返回路径保持同一字段集（否则 UI 读 `mode` 会拿到 undefined）。
+                    "mode": "session",
+                    "auto_effort": auto_effort_for(params),
                     "records": 0,
                 }));
             }
@@ -1089,9 +1371,55 @@ pub fn thinking_get(params: &Value) -> Result<Value, crate::gateway::protocol::R
     Ok(json!({
         "sessionKey": key,
         "effort": prefs.as_ref().map(|p| p.effort.as_key()),
+        // `mode=auto` = 没有会话档位，后续回合按任务类型自动分层。
+        // 显式给 UI：null 不是「关闭思考」，清除档位后仍会按任务升档。
+        "mode": if prefs.is_some() { "session" } else { "auto" },
+        "auto_effort": auto_effort_for(params),
         "updatedAt": prefs.as_ref().map(|p| p.updated_at),
         "records": prefs.as_ref().map(|p| p.history.len()).unwrap_or(0),
     }))
+}
+
+/// 「一键回退到默认」的自动档位：按 `taskText`（缺省 = 普通问答）分层。
+///
+/// 只做纯计算，不落盘 —— 回退后的生效档位必须可由调用方用另一个任务再算一次，
+/// 所以不能把某一次的结论写成新的会话档位。
+fn auto_effort_for(params: &Value) -> &'static str {
+    let kind = params
+        .get("taskText")
+        .and_then(Value::as_str)
+        .map(crate::model::thinking::TaskKind::classify)
+        .unwrap_or(crate::model::thinking::TaskKind::Chat);
+    crate::model::thinking::profile_for(kind).effort.as_key()
+}
+
+/// `session.thinking.clear`：清除会话档位，回退到「按任务自动分层」。
+///
+/// 与 `set` 对称地写两处（prefs + sessions.db），保证重启后不会从旧库
+/// 又把档位读回来 —— 否则「清除」只是假象，下一次 `thinking_get` 会复活旧值。
+pub fn thinking_clear(params: &Value) -> Result<Value, crate::gateway::protocol::RpcError> {
+    use crate::gateway::protocol::RpcError;
+    let key = super::methods::session_key_param(params)?;
+    crate::session::thinking_prefs::clear(&key)
+        .map_err(|e| RpcError::new("INTERNAL_ERROR", format!("清除思考档位失败: {e}")))?;
+    // 运行时档位已清除（prefs 是真源）；镜像只是让列表/抽屉同步。镜像失败必须
+    // 在响应里可见，不能只打 warn 就回一个干净的 ok —— 否则界面以为两处都清了。
+    let mirror = mirror_effort_to_db(&key, None);
+    let mut value = json!({
+        "ok": true,
+        "sessionKey": key,
+        "effort": null,
+        "mode": "auto",
+        "auto_effort": auto_effort_for(params),
+    });
+    match mirror {
+        Ok(()) => value["mirrored"] = json!(true),
+        Err(e) => {
+            value["mirrored"] = json!(false);
+            value["mirrorError"] = json!(e);
+        }
+    }
+    Ok(value)
 }
 
 /// `session.thinking.set`：拖动滑块即落盘（不需要先发一条消息）。
@@ -1124,31 +1452,25 @@ pub fn thinking_set(params: &Value) -> Result<Value, crate::gateway::protocol::R
         "gateway:session.thinking.set",
     )
     .map_err(|e| RpcError::new("INTERNAL_ERROR", format!("保存思考档位失败: {e}")))?;
-    mirror_effort_to_db(&key, Some(effort));
-    Ok(json!({
+    // 运行时档位已生效（prefs 是真源）；镜像只是让列表/抽屉同步。镜像失败必须
+    // 在响应里可见，不能只打 warn 就回一个干净的 ok —— 否则界面以为两处都改了。
+    let mirror = mirror_effort_to_db(&key, Some(effort));
+    let mut value = json!({
         "ok": true,
         "sessionKey": key,
         "effort": prefs.effort.as_key(),
         // 请求体真正会收到的字段（off 为 null = 不注入）
         "reasoningEffort": prefs.effort.reasoning_effort(),
         "updatedAt": prefs.updated_at,
-    }))
-}
-
-/// `session.acceptance.get`：读某回合的人工「接受（未验证）」记录。
-///
-/// 没有记录（旧会话 / 从未接受）返回 `acceptance: null` —— 调用方按原样降级，
-/// **不得**回填成「已接受」或「已完成」。
-pub fn acceptance_get(params: &Value) -> Result<Value, crate::gateway::protocol::RpcError> {
-    let key = super::methods::session_key_param(params)?;
-    let turn = super::task_receipt::window_key_for(params);
-    let record = crate::session::acceptance::get(&key, &turn);
-    Ok(json!({
-        "ok": true,
-        "sessionKey": key,
-        "turnKey": turn,
-        "acceptance": record,
-    }))
+    });
+    match mirror {
+        Ok(()) => value["mirrored"] = json!(true),
+        Err(e) => {
+            value["mirrored"] = json!(false);
+            value["mirrorError"] = json!(e);
+        }
+    }
+    Ok(value)
 }
 
 /// `session.acceptance.set`：人工接受「未验证」的落盘动作。
@@ -1248,27 +1570,31 @@ pub fn acceptance_stats(_params: &Value) -> Result<Value, crate::gateway::protoc
 ///
 /// 为什么要镜像：同一根轴有两个读者 —— 运行时读 `session::thinking_prefs`，
 /// 会话列表/抽屉读 `sessions.db.reasoning_effort`。只写一侧，界面上就会出现
-/// 「滑块显示深度、抽屉显示继承」的分裂。best-effort：镜像失败只告警，
-/// **绝不**因为展示层同步失败而回滚已经生效的运行时档位。
-pub fn mirror_effort_to_db(session: &str, effort: Option<crate::model::thinking::ThinkingEffort>) {
+/// 「滑块显示深度、抽屉显示继承」的分裂。
+///
+/// 失败语义：镜像失败**不回滚**已经生效的运行时档位，但必须把原因还给调用方 ——
+/// 旧实现只 `tracing::warn!` 然后回一个干净的 `ok:true`，于是「列表/抽屉还是旧值」
+/// 这件事对客户端完全不可见（操作型假成功）。
+pub fn mirror_effort_to_db(
+    session: &str,
+    effort: Option<crate::model::thinking::ThinkingEffort>,
+) -> Result<(), String> {
     let db_path = Config::config_dir().join("sessions.db");
     let mut manager = SessionManager::new(&db_path);
     if let Err(e) = manager.init() {
-        tracing::warn!("mirror_effort_to_db init 失败: {}", e);
-        return;
+        return Err(format!("sessions.db 初始化失败: {e}"));
     }
     let cur_ctx = match manager.get_reasoning_settings(session) {
         Ok((_, ctx)) => ctx,
         Err(e) => {
             // 读取失败不能把未知 context_window 当成 None 写回，否则同步一个
             // 推理档位会顺带清掉另一个独立设置。
-            tracing::warn!("mirror_effort_to_db 读取现有设置失败: {}", e);
-            return;
+            return Err(format!("读取现有设置失败: {e}"));
         }
     };
-    if let Err(e) = manager.set_reasoning_settings(session, effort.map(|e| e.as_key()), cur_ctx) {
-        tracing::warn!("mirror_effort_to_db 写入失败: {}", e);
-    }
+    manager
+        .set_reasoning_settings(session, effort.map(|e| e.as_key()), cur_ctx)
+        .map_err(|e| format!("写入 sessions.db 失败: {e}"))
 }
 
 /// `sessions.patch`：更新会话元数据（标题/摘要 + 会话级思考强度/上下文窗口覆盖）。
@@ -1284,15 +1610,37 @@ pub fn sessions_patch(_ctx: &GatewayContext, params: &Value) -> Value {
         .or_else(|| params.get("key"))
         .and_then(Value::as_str)
         .unwrap_or_default();
-    let title = params
+    if key.is_empty() {
+        return json!({ "ok": false, "error": "缺少 session key" });
+    }
+    // 标题必须真的能写进 DB：旧实现 `and_then(Value::as_str)` 把非字符串丢弃、
+    // 空白串又让 `update_summary` 直接 no-op，两步都回 `ok:true`。
+    let title = match params
         .get("title")
         .or_else(|| params.get("summary"))
         .or_else(|| params.get("displayName"))
         .or_else(|| params.get("display_name"))
-        .and_then(Value::as_str);
-    if key.is_empty() {
-        return json!({ "ok": false, "error": "缺少 session key" });
-    }
+    {
+        None | Some(Value::Null) => None,
+        Some(Value::String(raw)) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return json!({
+                    "ok": false,
+                    "code": "session.invalid_title",
+                    "error": "标题不能是空白字符串（清除标题请传 null）",
+                });
+            }
+            Some(trimmed.to_string())
+        }
+        Some(_) => {
+            return json!({
+                "ok": false,
+                "code": "session.invalid_title",
+                "error": "标题必须是字符串或 null",
+            });
+        }
+    };
     let db_path = Config::config_dir().join("sessions.db");
     let mut manager = SessionManager::new(&db_path);
     if let Err(e) = manager.init() {
@@ -1353,7 +1701,7 @@ pub fn sessions_patch(_ctx: &GatewayContext, params: &Value) -> Value {
         (None, None)
     };
 
-    if let Some(t) = title {
+    if let Some(t) = title.as_deref() {
         if let Err(e) = manager.update_summary(key, Some(t)) {
             return json!({ "ok": false, "error": format!("更新失败: {e}") });
         }
@@ -1921,6 +2269,45 @@ mod hydration_shape_tests {
         std::fs::remove_dir_all(dir).expect("清理临时配置目录");
     }
 
+    /// `sessions.patch` 传空白/非字符串标题时，旧实现把参数丢掉、
+    /// `update_summary` 直接 no-op，响应仍是 `{"ok":true,"title":"   "}` ——
+    /// 调用方据此弹「已重命名」，而 `sessions.get/list` 还是旧标题。
+    #[test]
+    fn patch_rejects_a_dropped_title_instead_of_faking_ok() {
+        let dir = isolated_config_dir("patch-blank-title");
+        let ctx = test_ctx();
+        let key = "web.patch-blank-title";
+        let mut manager = SessionManager::new(&dir.join("sessions.db"));
+        manager.init().expect("init");
+        manager.save_snapshot(key, "idle", &[], 0).expect("create");
+
+        let blank = sessions_patch(&ctx, &json!({ "key": key, "displayName": "   " }));
+        assert_eq!(
+            blank["ok"], false,
+            "空白标题写不进 DB，不许回 ok: {blank}"
+        );
+        assert_eq!(blank["code"], "session.invalid_title", "{blank}");
+
+        let non_string = sessions_patch(&ctx, &json!({ "key": key, "title": 42 }));
+        assert_eq!(
+            non_string["ok"], false,
+            "标题被静默丢弃时不许回 ok: {non_string}"
+        );
+        assert_eq!(non_string["code"], "session.invalid_title", "{non_string}");
+
+        assert_eq!(
+            manager
+                .get_session(key)
+                .expect("read")
+                .expect("row")
+                .summary,
+            "Empty session",
+            "被拒的 patch 不得改动标题"
+        );
+        drop(manager);
+        std::fs::remove_dir_all(dir).expect("清理临时配置目录");
+    }
+
     /// `chat.history` 必须把 `role='tool'` 行折成结构化 `tool_calls`。
     ///
     /// 此前的行为是：工具行原样成一条 `role:"tool"` 消息，而前端
@@ -2441,5 +2828,159 @@ mod history_pagination_tests {
         assert_eq!(idle_seconds_since(0, now, false), 0);
         // 客户端/服务端时钟回拨：未来时间夹到 0，绝不出现负闲置。
         assert_eq!(idle_seconds_since(now + 5_000, now, false), 0);
+    }
+}
+
+/// `session.thinking.set` 的「镜像诚实性」：prefs 是运行时真源（一定生效），
+/// `sessions.db` 是列表/抽屉的读者。镜像失败必须在响应里可见，不能只打日志。
+#[cfg(test)]
+mod thinking_mirror_tests {
+    use super::*;
+    use crate::tests::test_serialization::{lock_blocking, unique_temp_path};
+
+    fn isolated_config_dir(tag: &str) -> std::path::PathBuf {
+        let dir = unique_temp_path(tag);
+        std::fs::create_dir_all(&dir).expect("create temp config dir");
+        Config::set_config_dir_override(dir.clone());
+        dir
+    }
+
+    /// 会话在 `sessions.db` 里还没有行（未发过消息）：镜像 return 0 rows → 失败。
+    /// 旧实现把错误吞进 `tracing::warn!`，响应仍是干净的 `{"ok":true,...}`，
+    /// 前端据此认为「滑块与列表都改了」。
+    #[test]
+    fn thinking_set_reports_mirror_failure_for_unknown_session() {
+        let _gate = lock_blocking();
+        let _dir = isolated_config_dir("thinking_mirror_missing");
+
+        let value = thinking_set(&json!({
+            "sessionKey": "agent:main:main",
+            "effort": "deep",
+        }))
+        .expect("thinking_set");
+
+        assert_eq!(value["ok"], true);
+        assert_eq!(value["effort"], "deep", "运行时档位已生效: {value}");
+        assert_eq!(
+            value["mirrored"], false,
+            "会话行不存在时镜像不可能成功，响应必须如实说明: {value}"
+        );
+        assert!(
+            value["mirrorError"].as_str().unwrap_or("").contains("会话不存在"),
+            "必须把真实原因带回给调用方: {value}"
+        );
+    }
+
+    /// 会话行存在时必须如实回 `mirrored:true`（防止上面的改动把成功也报成失败）。
+    #[test]
+    fn thinking_set_reports_mirror_success_when_session_exists() {
+        let _gate = lock_blocking();
+        let dir = isolated_config_dir("thinking_mirror_present");
+        let db_path = dir.join("sessions.db");
+        let mut manager = crate::persistence::session::SessionManager::new(&db_path);
+        manager.init().expect("init sessions db");
+        manager
+            .save_snapshot("agent:main:main", "idle", &[], 0)
+            .expect("create session row");
+
+        let value = thinking_set(&json!({
+            "sessionKey": "agent:main:main",
+            "effort": "deep",
+        }))
+        .expect("thinking_set");
+
+        assert_eq!(value["mirrored"], true, "{value}");
+        assert_eq!(
+            manager
+                .get_reasoning_settings("agent:main:main")
+                .expect("read settings")
+                .0,
+            Some("deep".to_string()),
+            "镜像必须真的写进 sessions.db"
+        );
+    }
+}
+
+/// 任务总览的「不伪造」契约：未知就是未知，失败/取消/中断必须可见。
+#[cfg(test)]
+mod task_overview_honesty_tests {
+    use super::*;
+    use crate::persistence::session::TurnAttempt;
+
+    fn attempt(status: &str, started_ago_ms: i64) -> TurnAttempt {
+        TurnAttempt {
+            session_id: "agent:main:webchat:probe".into(),
+            client_request_id: None,
+            attempt: 1,
+            task_id: "task-1".into(),
+            status: status.into(),
+            error_code: None,
+            error_class: None,
+            request_id: None,
+            started_at: (chrono::Utc::now() - chrono::Duration::milliseconds(started_ago_ms))
+                .to_rfc3339(),
+            finished_at: None,
+            error_message: None,
+        }
+    }
+
+    #[test]
+    fn no_attempt_never_invents_a_start_time() {
+        let now = chrono::Utc::now().timestamp_millis();
+        let view = turn_view(None, false, 0, now);
+        assert_eq!(view["attemptKnown"], false);
+        assert_eq!(view["startedAtMs"], Value::Null);
+        assert_eq!(view["terminalStatus"], Value::Null);
+        assert_eq!(view["failure"], Value::Null);
+    }
+
+    #[test]
+    fn failed_attempt_exposes_reason_and_finish_time() {
+        let now = chrono::Utc::now().timestamp_millis();
+        let mut a = attempt("failed", 30_000);
+        a.error_message = Some("HTTP 402 余额不足".into());
+        a.error_class = Some("upstream".into());
+        let view = turn_view(Some(&a), false, 0, now);
+        assert_eq!(view["terminalStatus"], "failed");
+        assert_eq!(view["failure"]["message"], "HTTP 402 余额不足");
+        assert_eq!(view["failure"]["class"], "upstream");
+        // 未收口时才没有 finished_at；失败且已收口应有值。
+        let a2 = TurnAttempt {
+            finished_at: Some(chrono::Utc::now().to_rfc3339()),
+            ..a
+        };
+        let view2 = turn_view(Some(&a2), false, 0, now);
+        assert!(view2["finishedAtMs"].as_i64().unwrap_or(0) > 0);
+    }
+
+    #[test]
+    fn running_attempt_without_live_handle_becomes_interrupted_not_running() {
+        let now = chrono::Utc::now().timestamp_millis();
+        let view = turn_view(Some(&attempt("running", 120_000)), false, 0, now);
+        assert_eq!(view["terminalStatus"], "interrupted");
+        assert_eq!(view["failure"]["code"], "TURN_NOT_CLOSED");
+    }
+
+    #[test]
+    fn freshly_started_attempt_is_not_mislabelled_as_interrupted() {
+        let now = chrono::Utc::now().timestamp_millis();
+        let view = turn_view(Some(&attempt("running", 5_000)), false, 0, now);
+        assert_eq!(view["terminalStatus"], Value::Null, "竞态窗口内不得谎报中断");
+    }
+
+    #[test]
+    fn cancelled_attempt_stays_visible() {
+        let now = chrono::Utc::now().timestamp_millis();
+        let view = turn_view(Some(&attempt("cancelled", 10_000)), false, 0, now);
+        assert_eq!(view["terminalStatus"], "cancelled");
+        assert_eq!(view["lastTask"]["status"], "cancelled");
+    }
+
+    #[test]
+    fn unknown_attempt_status_is_not_guessed() {
+        let now = chrono::Utc::now().timestamp_millis();
+        let view = turn_view(Some(&attempt("weird_new_state", 10_000)), false, 0, now);
+        assert_eq!(view["terminalStatus"], Value::Null);
+        assert_eq!(view["lastAttempt"]["status"], "weird_new_state");
     }
 }

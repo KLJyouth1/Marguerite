@@ -13,6 +13,9 @@ pub mod grounding;
 pub mod metadata;
 pub mod modlens;
 pub mod stitch;
+// 内置图片 OCR：走 Windows 系统自带的 Windows.Media.Ocr，零安装、离线可用。
+// 附件渲染与 `ocr_image` / `ocr_screen` 工具共用这一份实现。
+pub mod system_ocr;
 
 pub use binary_html::{binary_to_html, binary_to_img_tag, image_metadata_to_prompt};
 pub use client::{

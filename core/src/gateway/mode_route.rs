@@ -21,7 +21,11 @@ pub enum ModeRoute {
     Direct,
     /// Ensemble：多候选受控强编排（专家团队 / 集群）。
     MultiCandidate,
-    /// Bloom：锚定深度并行（Captain + Copilot 双模型）与蜂群 / 自主闭环。
+    /// Bloom：锚定深度并行（Captain + Copilot 双模型）与自主闭环。
+    ///
+    /// 形态是**下界**：双领队是地板，不设天花板——扇出任务（`Cluster` /
+    /// `ExpertTeam`）原样保留，交由形态判定 + 成本闸决定是否升为蜂群
+    /// （成本闸不过则退双领队）。蜂群因此在本路由下**可达**。
     DeepParallel,
     /// OmniTranscend：全谱超模（深度并行 + 蜂群 + 自主闭环，S1→S5 五段）。
     OmniSpectrum,
@@ -61,13 +65,16 @@ impl ModeRoute {
         matches!(self, ModeRoute::DeepParallel | ModeRoute::OmniSpectrum)
     }
 
-    /// 形态偏置：把「分析得出的形态」按路由抬升到该模式应有的**形态下界**。
+    /// 形态偏置：把「分析得出的形态」按路由抬到该模式应有的**形态下界**。
     ///
     /// - `PlanFirst` → 恒为 [`AgentMode::Solo`]（只读探索，写操作由门控拒绝）；
     /// - `Direct` → 保持分析结果（向后兼容基线）；
-    /// - `MultiCandidate` → 至少 [`AgentMode::ExpertTeam`]（受控强编排）；
-    /// - `DeepParallel` → [`AgentMode::DualLeader`]（双领队并行）；
-    /// - `OmniSpectrum` → [`AgentMode::Cluster`]（大规模并行分发）。
+    /// - `MultiCandidate` → 恒为 [`AgentMode::ExpertTeam`]（受控强编排，本轮不改）；
+    /// - `DeepParallel` → **下界** [`AgentMode::DualLeader`]：只抬不压。低于双领队的
+    ///   形态被抬上来，`ExpertTeam` / `Cluster` 原样放行——蜂群的可达性由此才成为可能，
+    ///   是否真开蜂群由 `orchestration::choice` 的形态判定 + 成本闸决定；
+    /// - `OmniSpectrum` → [`AgentMode::Cluster`]（大规模并行分发；Cluster 已是最高形态，
+    ///   等价于抬到顶）。
     ///
     /// 交付流水线（[`AgentMode::Pipeline`]）优先于模式偏置，不被覆盖。
     pub fn bias_strategy(&self, analyzed: AgentMode) -> AgentMode {
@@ -78,7 +85,11 @@ impl ModeRoute {
             ModeRoute::PlanFirst => AgentMode::Solo,
             ModeRoute::Direct => analyzed,
             ModeRoute::MultiCandidate => AgentMode::ExpertTeam,
-            ModeRoute::DeepParallel => AgentMode::DualLeader,
+            ModeRoute::DeepParallel => match analyzed {
+                AgentMode::Solo => AgentMode::DualLeader,
+                // DualLeader 已到下界；ExpertTeam / Cluster 比下界更高，不得压制。
+                other => other,
+            },
             ModeRoute::OmniSpectrum => AgentMode::Cluster,
         }
     }
@@ -159,7 +170,7 @@ mod tests {
             ModeRoute::Direct.bias_strategy(AgentMode::Cluster),
             AgentMode::Cluster
         );
-        // MultiCandidate：至少 ExpertTeam
+        // MultiCandidate：恒为 ExpertTeam（簇形态被压制，本轮不改）
         assert_eq!(
             ModeRoute::MultiCandidate.bias_strategy(AgentMode::Solo),
             AgentMode::ExpertTeam
@@ -178,6 +189,28 @@ mod tests {
             ModeRoute::OmniSpectrum.bias_strategy(AgentMode::Pipeline),
             AgentMode::Pipeline
         );
+    }
+
+    /// `DeepParallel` 是**下界**不是钉子：低于 DualLeader 的抬上来，更高的不许压。
+    ///
+    /// 这就是「文档说 Bloom 含蜂群、代码只给双领队」那类自述与实现相反缺陷的守卫：
+    /// 一旦有人把这里改回恒等 `DualLeader`，扇出形态被抹平、蜂群就再次不可达。
+    #[test]
+    fn deep_parallel_lifts_only_below_dual_leader() {
+        let route = ModeRoute::DeepParallel;
+        for (analyzed, expect) in [
+            (AgentMode::Solo, AgentMode::DualLeader),
+            (AgentMode::DualLeader, AgentMode::DualLeader),
+            (AgentMode::ExpertTeam, AgentMode::ExpertTeam),
+            (AgentMode::Cluster, AgentMode::Cluster),
+            (AgentMode::Pipeline, AgentMode::Pipeline),
+        ] {
+            assert_eq!(
+                route.bias_strategy(analyzed),
+                expect,
+                "DeepParallel 对 {analyzed:?} 应给出 {expect:?}"
+            );
+        }
     }
 
     #[test]

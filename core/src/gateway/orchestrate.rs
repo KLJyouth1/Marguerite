@@ -256,14 +256,21 @@ pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError
         )
     })?;
 
-    let message = param_str(params, "message", "message", "")
+    // 附件必须先于「message 非空」判定解析：用户完全可以只发文件不写文字。
+    // 旧实现完全不读 attachments → 蜂群/团队/专家模式下拖进输入框的文件
+    // 对每个成员都不存在（真机：用户附了 PPT，3 个成员全在磁盘上瞎找后回「找不到文件」）。
+    let incoming = crate::gateway::attachments::parse(params)?;
+    let mut message = param_str(params, "message", "message", "")
         .trim()
         .to_string();
-    if message.is_empty() {
+    if message.is_empty() && incoming.is_empty() {
         return Err(RpcError::new(
             "INVALID_REQUEST",
-            "orchestrate.run 需要 message（目标任务描述）",
+            "orchestrate.run 需要 message（目标任务描述）或至少一个附件",
         ));
+    }
+    if message.is_empty() {
+        message = "请查看我附加的文件，并据此完成任务。".to_string();
     }
 
     let mode_key = param_str(params, "mode", "mode", "standard_doit");
@@ -334,8 +341,15 @@ pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError
 
     // 先过权限门：未授权的多智能体/蜂群形态不进入执行（能力↑ → 控制↑）。
     gate_form(form, user_mode, confirmed)?;
+    // 授权之后才落盘附件：未授权请求不该在磁盘上留下文件。
+    let materialized =
+        crate::gateway::attachments::materialize(ctx, &session, incoming).await?;
+    if let Some(block) = crate::gateway::attachments::render_paths_only(&materialized) {
+        message = format!("{message}\n\n{block}");
+    }
     if form != OrchestrateForm::Single {
         // 先记后跑：即使执行失败/超时，已授权用户输入的上下文也不该丢。
+        // 记的是**展开后**的 message：下一轮历史里成员仍能看到附件绝对路径。
         crate::gateway::chat::record_turn_persisted(&session, "user", &message);
     }
 
@@ -400,8 +414,16 @@ pub(crate) struct OrchestrationRequest<'a> {
     pub(crate) swarm_size: usize,
 }
 
+/// 把后端 `{ok:false}` 结果转成 RPC 错误——**但只对编排层真错误**。
+///
+/// 成员级失败（`TEAM_ALL_MEMBERS_FAILED` / `COMPLETION_GATE_BLOCKED`）不升级为 RPC 协议错误：
+/// 原样返回带 `memberDetails` / `partial` 的结果，前端据此显示「N 成功 / M 失败」，
+/// 而不是把整轮打成红错。只有真正的编排层错误（无成员明细的超时 / 调度失败等）才抛错。
 fn ensure_backend_ok(value: Value, default_code: &str) -> Result<Value, RpcError> {
     if value.get("ok").and_then(Value::as_bool) == Some(false) {
+        if is_member_level_failure(&value) {
+            return Ok(value);
+        }
         let code = value
             .get("code")
             .and_then(Value::as_str)
@@ -417,6 +439,15 @@ fn ensure_backend_ok(value: Value, default_code: &str) -> Result<Value, RpcError
     Ok(value)
 }
 
+/// 判定 `ok:false` 结果是否为「成员级失败」：这类失败应保留在结果 details 里返回
+/// （让前端展示每成员状态），而不是升级成 RPC 协议错误。
+fn is_member_level_failure(value: &Value) -> bool {
+    matches!(
+        value.get("code").and_then(Value::as_str),
+        Some("TEAM_ALL_MEMBERS_FAILED") | Some("COMPLETION_GATE_BLOCKED")
+    )
+}
+
 /// 按形态真实分发到对应 backend。
 pub(crate) async fn dispatch_form(
     ctx: &GatewayContext,
@@ -428,7 +459,7 @@ pub(crate) async fn dispatch_form(
         session,
         agents,
         teams,
-        capabilities,
+        capabilities: _capabilities,
         swarm_on,
         swarm_size,
     } = req;
@@ -475,24 +506,25 @@ pub(crate) async fn dispatch_form(
                 run_subagents(ctx, message, session, &role_prompts),
             )
             .await?;
+            // 部分成功也要如实拆分：`spawned` = 真正跑出结论的成员，`failed` = 失败占位成员
+            // （含启动失败/超时/未完成），前端可分别展示而不是把部分失败包成整体失败。
+            let (spawned, failed): (Vec<&RoleSummary>, Vec<&RoleSummary>) = summaries
+                .iter()
+                .partition(|(_, text)| !is_failed_summary(text));
             Ok(json!({
                 "backend": "SubAgentManager.spawn_with_spec",
                 // 兼容旧契约：`agentId` 给第一个，完整列表在 `agentIds`。
                 "agentId": ids.first().cloned().unwrap_or_default(),
                 "agentIds": ids,
                 "agents": agents,
-                "summaries": summaries
-                    .iter()
-                    .map(|(role, text)| json!({
-                        "role": role,
-                        "summary": text.chars().take(8000).collect::<String>(),
-                    }))
-                    .collect::<Vec<_>>(),
+                "spawned": spawned.into_iter().map(summary_row).collect::<Vec<_>>(),
+                "failed": failed.into_iter().map(summary_row).collect::<Vec<_>>(),
+                "summaries": summaries.iter().map(summary_row).collect::<Vec<_>>(),
             }))
         }
         OrchestrateForm::Team | OrchestrateForm::Expert => {
             // 团队 / 专家团的选择必须进执行层：`team_run_with` 依据 `teams` 解析名册，
-            // 按名册逐成员分派职责（此前只转发 goal，选项被完全忽略）。
+            // 按名册逐成员分派职责；只传 goal 会让选项整体失效。
             // `members` 也必须一并下发：并行规模是用户显式选择，名册模式下它是
             // 「至少几路并行」的下限（名册成员不会被它截断）。
             let mut v = ensure_backend_ok(
@@ -516,7 +548,6 @@ pub(crate) async fn dispatch_form(
             v["agentCount"] = json!(agents.len());
             v["teamCount"] = json!(teams.len());
             v["requestedMembers"] = json!(swarm_size);
-            let _ = capabilities;
             Ok(v)
         }
         OrchestrateForm::Swarm => {
@@ -592,6 +623,28 @@ async fn run_subagents(
     Ok((ids, summaries))
 }
 
+/// 成员摘要截断上限（字符数）。超长结论只保留可读前缀，并在返回里标 `truncated`。
+const MEMBER_SUMMARY_CLIP: usize = 8000;
+
+/// 一条成员摘要：`(角色, 文本)`。命名后既当 `summary_row` 的入参，也当分区注解，
+/// 避免嵌套元组在签名里重复展开。
+type RoleSummary = (String, String);
+
+/// 判断一条成员摘要是否为失败占位（与 `spawn_subagents_parallel` 的 `[成员…]` 前缀同源）。
+fn is_failed_summary(text: &str) -> bool {
+    text.trim_start().starts_with("[成员")
+}
+
+/// 把 `(role, summary)` 渲染成统一行，附带 `truncated` 标记（截断不丢角色）。
+fn summary_row((role, text): &RoleSummary) -> Value {
+    let total = text.chars().count();
+    json!({
+        "role": role,
+        "summary": text.chars().take(MEMBER_SUMMARY_CLIP).collect::<String>(),
+        "truncated": total > MEMBER_SUMMARY_CLIP,
+    })
+}
+
 /// 角色人设（与 gui/src/App.tsx 同一角色集的轻量版，供 spawn_with_spec 注入）。
 fn role_prompt_for(role: &str) -> String {
     match role {
@@ -610,12 +663,13 @@ fn role_prompt_for(role: &str) -> String {
 
 /// 发布 `agent.*` 编排事件（webui 事件订阅面可见）。
 fn publish_agent_event(bus: &EventBus, session: &str, kind: &str, payload: Value) {
-    let evt = if kind == "agent.stopped" {
-        Envelope::new(EventType::Done, payload, session)
-    } else {
-        Envelope::new(EventType::Status, /* status-kind: none */ payload, session)
+    // 此前一律塞 Status/Done，线名被拍平成 session.event.status/done，
+    // FleetView 的 agent.started/agent.stopped 订阅是死的。
+    let ty = match kind {
+        "agent.stopped" => EventType::AgentStopped,
+        _ => EventType::AgentStarted,
     };
-    bus.publish(evt);
+    bus.publish(Envelope::new(ty, payload, session));
 }
 
 #[cfg(test)]
@@ -749,6 +803,27 @@ mod tests {
         let fallback = ensure_backend_ok(json!({ "ok": false, "error": "boom" }), "FALLBACK")
             .unwrap_err();
         assert_eq!(fallback.code, "FALLBACK");
+    }
+
+    #[test]
+    fn member_level_failure_is_returned_not_escalated() {
+        // 成员级失败（全部成员失败 / 完成门禁拦截）必须原样返回，供前端按成员展示，
+        // 不得升级成 RPC 协议错误（否则「一名成员未达标 = 全团红」的缺陷会从这里复现）。
+        for code in ["TEAM_ALL_MEMBERS_FAILED", "COMPLETION_GATE_BLOCKED"] {
+            let value = ensure_backend_ok(
+                json!({
+                    "ok": false,
+                    "code": code,
+                    "partial": false,
+                    "memberDetails": [{ "id": "member-1", "status": "failed", "reason": "timeout" }],
+                }),
+                "TEAM_RUN_FAILED",
+            )
+            .expect("成员级失败不得升级为 RPC 错误");
+            assert_eq!(value["ok"], false);
+            assert_eq!(value["code"], code);
+            assert_eq!(value["memberDetails"][0]["status"], "failed");
+        }
     }
 
     #[test]

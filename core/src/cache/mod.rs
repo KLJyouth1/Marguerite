@@ -126,7 +126,7 @@ pub fn hash_text(s: &str) -> u64 {
 const MAX_PREFIX_SEEN: usize = 4096;
 
 /// 缓存可观测性：命中率与"省下 token"比例，没有它缓存就是黑箱。
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub struct CacheStats {
     /// 总查询次数（命中 + 未命中）
     pub lookups: u64,
@@ -221,6 +221,10 @@ pub struct CacheEntry {
 pub(crate) struct PersistedCache {
     map: HashMap<u64, CacheEntry>,
     prefix_seen: std::collections::HashSet<u64>,
+    /// A3：与条目**同源同文件**落盘的累计统计（lookups/hits/…）。
+    /// 缺失（旧文件）时按已存条目重算 `stored_prompt_tokens`，其余归零。
+    #[serde(default)]
+    stats: CacheStats,
 }
 
 impl PersistedCache {
@@ -229,6 +233,7 @@ impl PersistedCache {
         Self {
             map: HashMap::new(),
             prefix_seen: std::collections::HashSet::new(),
+            stats: CacheStats::default(),
         }
     }
 }
@@ -301,7 +306,7 @@ impl PrefixCache {
     pub fn get(&self, key: u64) -> Option<CacheEntry> {
         let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let now = now_ms();
-        match g.map.get_mut(&key) {
+        let result = match g.map.get_mut(&key) {
             Some(entry) => {
                 // 必须写回 map 中的原条目；只改克隆体会让真正热点仍按旧时间被驱逐。
                 entry.last_used_ms = now;
@@ -314,7 +319,11 @@ impl PrefixCache {
                 g.stats.miss();
                 None
             }
-        }
+        };
+        drop(g);
+        // A3：统计变化也要落盘（否则重启后 lookups/hits 归零）。
+        self.dirty.store(true, Ordering::Relaxed);
+        result
     }
 
     /// 写入缓存；累加 stored token；超出容量时驱逐最久未用条目（LRU）。
@@ -342,7 +351,7 @@ impl PrefixCache {
             return false;
         }
         let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        if g.prefix_seen.contains(&hash) {
+        let reused = if g.prefix_seen.contains(&hash) {
             g.stats.record_prefix_reuse(prefix_tokens);
             true
         } else {
@@ -351,7 +360,11 @@ impl PrefixCache {
             // 「新前缀」，不计复用——绝不产生假阳性复用（见 MAX_PREFIX_SEEN 文档）。
             bound_prefix_seen(&mut g);
             false
-        }
+        };
+        drop(g);
+        // A3：前缀复用计数同样要落盘。
+        self.dirty.store(true, Ordering::Relaxed);
+        reused
     }
 
     /// 记录一次服务端前缀缓存命中/写入（诚实计量：仅当 DeepSeek 真实返回 cache 字段时调用）。
@@ -386,8 +399,13 @@ impl PrefixCache {
         if let Ok(data) = std::fs::read(path) {
             if let Ok(p) = serde_json::from_slice::<PersistedCache>(&data) {
                 let mut g = cache.inner.lock().unwrap_or_else(|e| e.into_inner());
-                for e in p.map.values() {
-                    g.stats.stored_prompt_tokens += e.prompt_tokens as u64;
+                // A3：优先恢复落盘统计（lookups/hits 不随重启归零）；旧文件无 stats
+                // 字段时（serde default 全零）按已存条目重算 stored 口径，不虚报历史。
+                g.stats = p.stats;
+                if g.stats.stored_prompt_tokens == 0 {
+                    for e in p.map.values() {
+                        g.stats.stored_prompt_tokens += e.prompt_tokens as u64;
+                    }
                 }
                 g.map = p.map;
                 g.prefix_seen = p.prefix_seen;
@@ -456,6 +474,7 @@ impl PrefixCache {
         let p = PersistedCache {
             map: g.map.clone(),
             prefix_seen: g.prefix_seen.clone(),
+            stats: g.stats,
         };
         let data = serde_json::to_vec(&p)?;
         drop(g);
@@ -471,20 +490,22 @@ impl PrefixCache {
         PersistedCache {
             map: g.map.clone(),
             prefix_seen: g.prefix_seen.clone(),
+            stats: g.stats,
         }
     }
 
     /// 由落盘载荷重建（容量取 `max(capacity, 已加载条目数)`）。
     pub(crate) fn from_snapshot(p: PersistedCache, capacity: usize) -> Self {
         let cap = capacity.max(p.map.len());
-        let stored_prompt_tokens = p.map.values().map(|entry| entry.prompt_tokens as u64).sum();
+        let mut stats = p.stats;
+        if stats.stored_prompt_tokens == 0 {
+            stats.stored_prompt_tokens =
+                p.map.values().map(|entry| entry.prompt_tokens as u64).sum();
+        }
         Self {
             inner: Mutex::new(Inner {
                 map: p.map,
-                stats: CacheStats {
-                    stored_prompt_tokens,
-                    ..CacheStats::default()
-                },
+                stats,
                 prefix_seen: p.prefix_seen,
             }),
             capacity: cap.max(1),
@@ -893,6 +914,32 @@ mod tests {
         assert_eq!(s.misses, 0);
     }
 
+    /// A3：`lookups/hits` 必须与条目**同源同文件**落盘，重启后不归零。
+    #[test]
+    fn stats_survive_restart_in_same_cache_file() {
+        let path = unique_cache_path("stats-persist");
+        {
+            let a = PrefixCache::new(8);
+            a.put(11, entry("S", 30));
+            assert!(a.get(11).is_some(), "命中一次");
+            assert!(a.get(12).is_none(), "未命中一次");
+            let s = a.stats();
+            assert_eq!((s.lookups, s.hits, s.misses), (2, 1, 1));
+            assert!(
+                a.save_if_dirty(&path).unwrap(),
+                "统计变化必须置脏并落盘（否则重启后归零）"
+            );
+        }
+        let b = PrefixCache::open(&path);
+        let s = b.stats();
+        assert_eq!(
+            (s.lookups, s.hits, s.misses),
+            (2, 1, 1),
+            "重启后 lookups/hits/misses 不得归零"
+        );
+        assert_eq!(s.saved_prompt_tokens, 30, "命中省下的 token 也要保留");
+    }
+
     #[test]
     fn put_then_get_returns_entry() {
         let c = PrefixCache::new(8);
@@ -1011,6 +1058,7 @@ mod tests {
             PersistedCache {
                 map,
                 prefix_seen: Default::default(),
+                stats: Default::default(),
             },
             8,
         );

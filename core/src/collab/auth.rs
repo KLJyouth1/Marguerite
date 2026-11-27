@@ -117,7 +117,9 @@ impl CollabAuth {
         if m.role == Role::Owner && self.owners_count() <= 1 {
             return Err(anyhow!("至少保留一名 owner"));
         }
-        Ok(self.members.remove(id).unwrap())
+        self.members
+            .remove(id)
+            .ok_or_else(|| anyhow!("成员不存在: {id}"))
     }
 
     /// 查询成员角色

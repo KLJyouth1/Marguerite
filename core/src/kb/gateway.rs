@@ -101,6 +101,13 @@ fn state() -> &'static Mutex<KbState> {
     KB.get_or_init(|| Mutex::new(load_state(index_path())))
 }
 
+/// `/knowledge` 页面知识库的只读快照（研究 pipeline 与页面同源）。
+///
+/// 复制一份而不是返回句柄：调用方在 `run_pipeline` 里跨 await 使用，不能持锁。
+pub(crate) fn knowledge_snapshot() -> KnowledgeBase {
+    lock_state().kb.clone()
+}
+
 fn lock_state() -> std::sync::MutexGuard<'static, KbState> {
     state().lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -792,6 +799,33 @@ pub(crate) fn resolve_ingest_path(params: &Value) -> Result<PathBuf, Value> {
             ),
             "roots": roots.iter().map(|r| r.display().to_string()).collect::<Vec<_>>(),
         })),
+    }
+}
+
+/// `kb.wiki.generate`：生成/刷新 workspace 的 Repo Wiki 页（确定性、离线、幂等）。
+///
+/// 入参 `workspace?`（缺省回落网关进程工作目录，与 `codeintel.*` 同口径）。
+/// 页面写入 PageStore（`pages.list` / `pages.search` 与 KnowledgePagesView 即消费面）；
+/// 实现与诚实边界见 [`crate::kb::wiki`]。空索引时如实报错并提示先跑 `codeintel.index`。
+pub fn wiki_generate(params: &Value) -> Value {
+    if let Some(denied) = rbac_denied("kb.wiki.generate") {
+        return denied;
+    }
+    let workspace = params
+        .get("workspace")
+        .and_then(Value::as_str)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let at_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    match crate::memory::PageStore::open_default() {
+        Ok(mut store) => match crate::kb::wiki::generate(&workspace, &mut store, at_ms) {
+            Ok(report) => json!({ "ok": true, "report": report }),
+            Err(e) => json!({ "ok": false, "error": e.to_string() }),
+        },
+        Err(e) => json!({ "ok": false, "error": e.to_string() }),
     }
 }
 

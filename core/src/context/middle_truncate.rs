@@ -219,11 +219,14 @@ mod tests {
 
     #[test]
     fn truncate_for_context_hands_out_a_fingerprint_that_really_retrieves() {
+        // 原文必须大于 head+tail 的**最大**上限（80k+16k=96k）：窗口调大时
+        // head/tail 会被放大，90k 的旧夹具会“正确地不截断”而让断言失效。
+        // 120k 在任何窗口下都必然截断，断言与配置解耦。
         let raw = format!(
             "{}{}{}",
-            "H".repeat(30_000),
-            "M".repeat(30_000),
-            "T".repeat(30_000)
+            "H".repeat(40_000),
+            "M".repeat(40_000),
+            "T".repeat(40_000)
         );
         let text = truncate_for_context("big_out", &raw);
         assert!(text.len() < raw.len());

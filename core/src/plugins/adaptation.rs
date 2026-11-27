@@ -263,6 +263,25 @@ const ADAPTATIONS: &[Adaptation] = &[
         ui: &["/mcp", "/plugins"],
         note: "MCP 子进程动态加载示例：真实 spawn + tools/list + call",
     },
+    Adaptation {
+        plugin: "openmotion-director",
+        status: AdaptationStatus::Partial,
+        rpc: &["skills.get", "skills.coverage", "artifacts.list"],
+        ui: &["/skills", "/studio", "/chat"],
+        note: "导演方法与真实帧审片由 skill/脚本提供；生成复用 video_generate / code_video / manim_video 工具，无 openmotion.* 同名 RPC",
+    },
+    Adaptation {
+        plugin: "marguerite-desktop-control",
+        status: AdaptationStatus::Native,
+        rpc: &[
+            "plugins.mcp.start",
+            "plugins.mcp.stop",
+            "plugins.mcp.list",
+            "plugins.mcp.call",
+        ],
+        ui: &["/mcp", "/plugins", "/chat"],
+        note: "通过 MCP 子进程驱动桌面端：网关 WS JSON-RPC + WebView2 CDP，CDP 不可用时降级 UIA；工具在 `/mcp` 页可审计，任务仍在 `/chat` 内执行",
+    },
 ];
 
 /// 查一个插件的适配记录（未登记返回 None：不假装已适配）。

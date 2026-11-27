@@ -78,12 +78,18 @@ pub fn desktop_launch(params: &Value) -> Value {
         Some(k) => k,
         None => return rpc_err(2401, &format!("APP_UNKNOWN: 未知桌面应用 {app_kind}")),
     };
-    match AppRegistry::global().launch(kind, params) {
-        Ok(h) => rpc_ok(json!({
-            "handle": h.id,
-            "kind": h.kind.as_str(),
-            "launched_at": h.launched_at,
-        })),
+    let registry = AppRegistry::global();
+    match registry.launch(kind, params) {
+        Ok(h) => {
+            // 入表回读：句柄真登记进注册表才算「启动成功」（后续 run_action 才认它）。
+            let registered = registry.handle_count();
+            rpc_ok(json!({
+                "handle": h.id,
+                "kind": h.kind.as_str(),
+                "launched_at": h.launched_at,
+                "handles_registered": registered,
+            }))
+        }
         Err(e) => desktop_error(&e),
     }
 }
@@ -108,11 +114,16 @@ pub fn desktop_attach(params: &Value) -> Value {
 /// [`desktop_attach`] 的注入版：注册表作为参数传入，便于单测用假驱动替换真实桌面。
 fn desktop_attach_with(registry: &AppRegistry, params: &Value) -> Value {
     match registry.attach(normalized_window(params).as_deref()) {
-        Ok(h) => rpc_ok(json!({
-            "handle": h.id,
-            "kind": h.kind.as_str(),
-            "launched_at": h.launched_at,
-        })),
+        Ok(h) => {
+            // 入表回读：附着句柄真登记进注册表才算成功（否则 run_action 会以 NotRunning 拒绝）。
+            let registered = registry.handle_count();
+            rpc_ok(json!({
+                "handle": h.id,
+                "kind": h.kind.as_str(),
+                "launched_at": h.launched_at,
+                "handles_registered": registered,
+            }))
+        }
         Err(e) => desktop_error(&e),
     }
 }
@@ -286,19 +297,19 @@ pub fn desktop_snapshots(params: &Value) -> Value {
     rpc_ok(json!({ "snapshots": snaps }))
 }
 
-/// `desktop.stop`：急停 —— 关掉桌面自动化的总开关，**不**替用户关掉应用。
+/// `desktop.stop`：急停 —— 关掉桌面自动化的总开关，默认**不**碰用户的应用窗口。
 ///
-/// 2026-10-31 修语义：旧实现直接 `quit` 所有已附着应用再清空句柄表，于是
-/// 「停一下自动化」会连带把用户正在写的文档/浏览器关掉 —— 一个停止按钮不该
-/// 有破坏性副作用。现在默认只停自动化；确实要关应用由调用方显式传
-/// `close_apps: true`（那正是 `AppRegistry::stop_all` 的语义）。
+/// 一个停止按钮不该有破坏性副作用：默认只停自动化。调用方显式传 `close_apps: true`
+/// 时额外执行 `AppRegistry::stop_all` —— 它解除所有已附着句柄的绑定并清空句柄表，
+/// 但**不强制关闭窗口**（关窗是破坏性动作，刻意不在通用驱动职责内，见各驱动 `quit`）。
+/// 因此回执用 `handles_released` 如实标注「句柄已释放」，而非谎称应用已被关闭。
 pub fn desktop_stop(params: &Value) -> Value {
     Policy::set_enabled(false);
     let close_apps = params
         .get("close_apps")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    let closed = if close_apps {
+    let released = if close_apps {
         match AppRegistry::global().stop_all() {
             Ok(()) => true,
             Err(e) => return desktop_error(&e),
@@ -309,14 +320,15 @@ pub fn desktop_stop(params: &Value) -> Value {
     rpc_ok(json!({
         "ok": true,
         "automation_enabled": Policy::is_enabled(),
-        "closed_apps": closed,
+        "handles_released": released,
+        "note": "急停只关闭自动化总开关；close_apps:true 额外解除所有已附着句柄的绑定（stop_all），不强制关闭应用窗口。",
     }))
 }
 
 /// `desktop.automation.set`：开关全局 kill-switch（`{"enabled": bool}`）。
 ///
 /// 没有这个入口，`desktop.stop` 就是一个单向阀：关掉之后没有任何办法再打开，
-/// 只能重启进程 —— 这也是旧实现里 `Policy::set_enabled` 零调用点的另一半原因。
+/// 只能重启进程。它与 `desktop.stop` 共用 `Policy::set_enabled`，构成可逆的开关对。
 pub fn desktop_automation_set(params: &Value) -> Value {
     let Some(enabled) = params.get("enabled").and_then(Value::as_bool) else {
         return rpc_err(2402, "missing required boolean parameter: enabled");
@@ -329,6 +341,10 @@ pub fn desktop_automation_set(params: &Value) -> Value {
 mod tests {
     use super::*;
     use std::sync::Arc;
+
+    // 全局 kill-switch（Policy::ENABLED）被 stop 测试置 false、被动作成功路径测试依赖为 true；
+    // 串行化这些测试，避免并行运行时互相污染开关状态。
+    static ENABLED_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     fn ctx() -> GatewayContext {
         GatewayContext {
@@ -415,6 +431,37 @@ mod tests {
             .as_str()
             .unwrap_or_default()
             .contains("ACTION_DENIED"));
+    }
+
+    #[test]
+    fn stop_reports_handles_released_not_apps_closed() {
+        // 契约回归：close_apps:true 只解除句柄绑定（各驱动 quit 刻意不关窗），
+        // 回执必须如实标注「句柄已释放」，不得用 closed_apps:true 谎称应用已被关闭。
+        let _guard = ENABLED_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let prior = Policy::is_enabled();
+
+        // desktop_stop 走 rpc_ok 信封：业务字段在 data 下，不在顶层。
+        let v = desktop_stop(&json!({ "close_apps": true }));
+        assert_eq!(code_of(&v), 0, "实际: {v}");
+        assert_eq!(v["data"]["ok"], true, "实际: {v}");
+        assert_eq!(v["data"]["automation_enabled"], false, "急停必须关掉总开关: {v}");
+        assert!(
+            v["data"].get("closed_apps").is_none(),
+            "不得再用 closed_apps 谎称应用已关闭: {v}"
+        );
+        assert_eq!(
+            v["data"]["handles_released"], true,
+            "close_apps:true 应如实标注句柄已释放: {v}"
+        );
+        let note = v["data"]["note"].as_str().unwrap_or_default();
+        assert!(note.contains("不强制关闭"), "回执必须说明不会强制关窗: {note}");
+
+        let v2 = desktop_stop(&json!({}));
+        assert_eq!(code_of(&v2), 0, "实际: {v2}");
+        assert_eq!(v2["data"]["ok"], true, "实际: {v2}");
+        assert_eq!(v2["data"]["handles_released"], false, "默认不释放句柄: {v2}");
+
+        Policy::set_enabled(prior); // 复位全局 kill-switch，避免污染其它测试
     }
 
     #[test]
@@ -603,6 +650,7 @@ mod tests {
 
     #[test]
     fn attach_returns_a_registered_reusable_handle_and_trims_the_query() {
+        let _guard = ENABLED_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let driver = FakeDriver::new();
         let reg = registry_with(&driver);
 
@@ -651,6 +699,7 @@ mod tests {
 
     #[test]
     fn missing_window_without_handle_is_window_not_found_and_no_action_runs() {
+        let _guard = ENABLED_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let driver = FakeDriver::new();
         let reg = registry_with(&driver);
         let v = desktop_action_with(
@@ -675,6 +724,7 @@ mod tests {
 
     #[test]
     fn action_without_handle_attaches_the_window_and_returns_the_receipt_shape() {
+        let _guard = ENABLED_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let driver = FakeDriver::new();
         let reg = registry_with(&driver);
         let v = desktop_action_with(
@@ -706,6 +756,7 @@ mod tests {
 
     #[test]
     fn window_inside_action_params_also_counts_as_the_attach_target() {
+        let _guard = ENABLED_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let driver = FakeDriver::new();
         let reg = registry_with(&driver);
         let v = desktop_action_with(

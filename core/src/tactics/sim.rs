@@ -244,7 +244,7 @@ pub fn simulate(scenario: &Scenario, tactic: &Tactic) -> TacticResult {
         total_work_k: scenario.total_work_k(),
         throughput: scenario.model.throughput_k_per_min.value.max(f64::MIN_POSITIVE),
         price: scenario.model.price_per_mtok_usd.value.max(0.0),
-        retry_backoff: scenario.model.retry_backoff.value.max(1.0),
+        retry_backoff: scenario.model.retry_backoff.value.max(MIN_RETRY_BACKOFF),
     };
 
     let mut trials = Vec::with_capacity(scenario.trials);
@@ -306,7 +306,7 @@ fn run_trial(ctx: &Ctx, rng: &mut Lcg) -> TrialOutcome {
 
         loop {
             attempt += 1;
-            service += base_ms * ctx.gate_factor() * ctx.retry_backoff.powi(attempt as i32 - 1);
+            service += base_ms * ctx.gate_factor() * ctx.retry_backoff.powi(attempt as i32 - FIRST_ATTEMPT_EXPONENT);
             tokens += attempt_tokens;
 
             // 蜂群特有：分片边界把上下文切丢了一截。它与「执行者做错」不是同一类失败，
@@ -318,8 +318,8 @@ fn run_trial(ctx: &Ctx, rng: &mut Lcg) -> TrialOutcome {
                 // 闸门误报：健康产物被打回，付一次半价返工
                 if let Some(g) = t.gate {
                     if rng.unit() < g.false_positive {
-                        tokens += attempt_tokens * 0.5;
-                        service += base_ms * 0.5;
+                        tokens += attempt_tokens * RETRY_TOKEN_RATIO;
+                        service += base_ms * RETRY_SERVICE_RATIO;
                     }
                 }
                 break;
@@ -511,6 +511,14 @@ fn round3(x: f64) -> f64 {
 fn round4(x: f64) -> f64 {
     (x * 10_000.0).round() / 10_000.0
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 仿真口径：退避下界 1.0，首次尝试的指数为 0，二次尝试的用量按 50% 计。
+const MIN_RETRY_BACKOFF: f64 = 1.0;
+const FIRST_ATTEMPT_EXPONENT: i32 = 1;
+const RETRY_TOKEN_RATIO: f64 = 0.5;
+const RETRY_SERVICE_RATIO: f64 = 0.5;
 
 #[cfg(test)]
 mod tests {

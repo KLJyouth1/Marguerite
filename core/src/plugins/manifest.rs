@@ -18,7 +18,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::Result;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{Plugin, PluginContext, PluginMeta, PluginRegistry};
 
@@ -185,14 +185,252 @@ impl ManifestDiagnostic {
     }
 }
 
+/// 插件接口类型：**直接映射 `marguerite.harness/v1` 的 `kind`**，不另造第二套枚举。
+///
+/// 规范与离线校验器（`scripts/validate_plugin_manifest.py` 的 `KINDS`）只承认这八种；
+/// 本枚举是它们在声明式清单里的唯一代码侧落点，`as_v1_kind` 与规范字面量逐字一致。
+///
+/// 取值解析**不做大小写/别名宽容**：同一份清单在校验器与代码侧必须得到同一结论。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PluginInterface {
+    /// `kind=tool`：提供工具契约
+    Tool,
+    /// `kind=skill`：提供技能契约
+    Skill,
+    /// `kind=provider`：提供模型 provider
+    Provider,
+    /// `kind=sandbox`：提供沙箱后端
+    Sandbox,
+    /// `kind=memory`：提供记忆层后端
+    Memory,
+    /// `kind=ui`：提供 A2UI 界面
+    Ui,
+    /// `kind=interceptor`：提供工具调用拦截器
+    Interceptor,
+    /// `kind=metering`：上报用量计量
+    Metering,
+}
+
+impl PluginInterface {
+    /// 全部合法 v1 `kind` 字面量（顺序固定，供诊断信息与校验复用）。
+    pub const V1_KINDS: [&'static str; 8] = [
+        "tool",
+        "skill",
+        "provider",
+        "sandbox",
+        "memory",
+        "ui",
+        "interceptor",
+        "metering",
+    ];
+
+    /// 映射为 `marguerite.harness/v1` 的 `kind` 字面量。
+    pub fn as_v1_kind(self) -> &'static str {
+        match self {
+            Self::Tool => "tool",
+            Self::Skill => "skill",
+            Self::Provider => "provider",
+            Self::Sandbox => "sandbox",
+            Self::Memory => "memory",
+            Self::Ui => "ui",
+            Self::Interceptor => "interceptor",
+            Self::Metering => "metering",
+        }
+    }
+
+    /// 从 v1 `kind` 字面量解析；未知值返回 `None`（由调用方逐项上报，不静默兜底）。
+    pub fn parse_v1_kind(kind: &str) -> Option<Self> {
+        match kind {
+            "tool" => Some(Self::Tool),
+            "skill" => Some(Self::Skill),
+            "provider" => Some(Self::Provider),
+            "sandbox" => Some(Self::Sandbox),
+            "memory" => Some(Self::Memory),
+            "ui" => Some(Self::Ui),
+            "interceptor" => Some(Self::Interceptor),
+            "metering" => Some(Self::Metering),
+            _ => None,
+        }
+    }
+}
+
+/// 插件展示元数据（对齐 Codex `plugin.json` 的 `interface` 对象，取**有消费方**的子集）。
+///
+/// Codex 那份是 16 个键；这里只收 8 个，理由逐条写在各字段上。原则是
+/// 「加了没人读的字段 = 让清单作者以为它有用」，所以宁可少收，等 UI 真要用时再加。
+///
+/// 全部字段 `Option` + `#[serde(default)]`：既有 19 份清单不写这段，必须照旧加载。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PluginPresentation {
+    /// 展示名（缺省回落 `name`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
+    /// 一句话简介（列表卡片用；缺省回落 `description`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub short_description: Option<String>,
+    /// 长简介（详情页用）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub long_description: Option<String>,
+    /// 开发者名（与 `author` 区分：`author` 是维护者，这里是**展示用**归属）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub developer_name: Option<String>,
+    /// 分类（自由文本，不设枚举：Codex 的 `category` 本身也没有封闭取值）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    /// 品牌色（`#RRGGBB`）。渲染层直接用，不在此校验格式。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brand_color: Option<String>,
+    /// 暗色品牌色。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brand_color_dark: Option<String>,
+    /// Logo 路径（相对 manifest 所在目录，与 `entry` 同基准）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo: Option<String>,
+}
+
+impl PluginPresentation {
+    /// 展示名：`display_name` 优先，回落清单 `name`。
+    #[must_use]
+    pub fn title<'a>(&'a self, fallback: &'a str) -> &'a str {
+        self.display_name.as_deref().unwrap_or(fallback)
+    }
+
+    /// 列表简介：`short_description` 优先，回落 `long_description`，再回落清单 `description`。
+    #[must_use]
+    pub fn summary<'a>(&'a self, fallback: &'a str) -> &'a str {
+        self.short_description
+            .as_deref()
+            .or(self.long_description.as_deref())
+            .unwrap_or(fallback)
+    }
+}
+
+/// 单份清单的字段级问题：**带文件与项名**，供逐份上报。
+///
+/// 设计取舍：`load_dir` 的「任一份坏即整体 `Err`」是既有契约（`plugin_status` 有门禁
+/// 依赖），本类型服务于「坏文件可见、其余照常装载」的路径，二者不互相顶替。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ManifestIssue {
+    /// 出问题的清单文件路径（`from_json_reported` 由调用方传入；无文件时为 `""`）
+    pub file: String,
+    /// 出问题的项名，如 `interface` / `author` / `author.name` / `$`（根）
+    pub item: String,
+    /// 机器可读码，如 `manifest.interface_unknown`
+    pub code: &'static str,
+    /// 人类可读说明（含实际非法值与合法取值）
+    pub message: String,
+}
+
+impl ManifestIssue {
+    /// 构造一条字段级问题（供逐份装载器与上层装配路径复用）。
+    pub fn new(file: &str, item: &str, code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            file: file.to_string(),
+            item: item.to_string(),
+            code,
+            message: message.into(),
+        }
+    }
+}
+
+/// 逐份装载结果：成功清单 + 字段级问题（**不整批失败**）。
+#[derive(Debug, Default)]
+pub struct ManifestLoadReport {
+    /// 解析成功的清单（按 `name` 稳定排序）
+    pub manifests: Vec<PluginManifest>,
+    /// 被拒绝或降级的问题，逐份逐项
+    pub issues: Vec<ManifestIssue>,
+}
+
+impl ManifestLoadReport {
+    /// 是否零问题。
+    pub fn is_clean(&self) -> bool {
+        self.issues.is_empty()
+    }
+}
+
+/// `author` 兼容反序列化：接受 v1 的字符串，也接受 `{"name": "..."}` 形态。
+///
+/// 只归一化**形状**（对象形态只取 `name`，其余键忽略，与 v1 的字符串语义对齐），
+/// 不在此判空：空串/类型错的逐项上报由 [`PluginManifest::from_json_reported`] 负责
+/// —— 只有那里知道文件名与项名。序列化输出仍是字符串或 `null`，既有消费方
+/// （`PluginMeta.author`、`market.rs`）无需改动。
+fn de_author<'de, D>(deserializer: D) -> std::result::Result<Option<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum RawAuthor {
+        Name(String),
+        Object { name: String },
+    }
+    match Option::<RawAuthor>::deserialize(deserializer)? {
+        None => Ok(None),
+        Some(RawAuthor::Name(name)) => Ok(Some(name)),
+        Some(RawAuthor::Object { name }) => Ok(Some(name)),
+    }
+}
+
+/// JSON 值的类型名（诊断信息用）。
+fn json_type_name(value: &serde_json::Value) -> &'static str {
+    match value {
+        serde_json::Value::Null => "null",
+        serde_json::Value::Bool(_) => "boolean",
+        serde_json::Value::Number(_) => "number",
+        serde_json::Value::String(_) => "string",
+        serde_json::Value::Array(_) => "array",
+        serde_json::Value::Object(_) => "object",
+    }
+}
+
+/// 合法 `interface` 取值提示（与 v1 `KINDS` 同源）。
+fn kinds_hint() -> String {
+    PluginInterface::V1_KINDS.join(" / ")
+}
+
+/// 把字段级问题拼成单行错误（`from_json` 的 `Err` 文本，含项名）。
+fn format_issues(issues: &[ManifestIssue]) -> String {
+    issues
+        .iter()
+        .map(|i| format!("[{}] 项 `{}`: {}", i.code, i.item, i.message))
+        .collect::<Vec<_>>()
+        .join("；")
+}
+
 /// 声明式插件清单（主流终端工作台插件 融合核心数据结构）
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PluginManifest {
     pub name: String,
     pub version: String,
     pub description: String,
-    #[serde(default)]
+    /// 作者（v1 语义为**非空字符串**）。
+    ///
+    /// 反序列化兼容两种上游形态：`"name"` 与 `{"name": "name", ...}`（只取 `name`）；
+    /// 序列化输出仍是字符串或 `null`，既有消费方（`PluginMeta.author`）不受影响。
+    #[serde(default, deserialize_with = "de_author")]
     pub author: Option<String>,
+    /// 插件接口类型：映射 `marguerite.harness/v1` 的 `kind`（不另造语义）。
+    ///
+    /// - 缺省 `None` = 未声明；既有 19 份清单一律如此，必须照旧可加载（向后兼容）。
+    /// - 只接受 v1 的八种 `kind` 字面量；未知值/类型错/空串由
+    ///   [`PluginManifest::from_json_reported`] / [`PluginManifest::load_dir_reporting`]
+    ///   逐文件逐项上报（`manifest.interface_*`），不静默忽略、不整批失败。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interface: Option<PluginInterface>,
+    /// 展示元数据（P1-2，对齐 Codex `plugin.json` 的 `interface` 对象）。
+    ///
+    /// **为什么不复用 `interface` 字段名**：本仓 `interface` 已被 v1 的 `kind`
+    /// 枚举占用（8 种 `tool|skill|provider|sandbox|memory|ui|interceptor|metering`），
+    /// 语义是「这个插件**是什么**」；Codex 的同名字段是一个展示对象
+    /// （`displayName` / `logo` / `brandColor` / `screenshots` …），语义是
+    /// 「这个插件**长什么样**」。两者放进同一字段会立刻冲突：既有清单里的
+    /// `interface: "tool"` 会变成非法值。故另起 `presentation`，只增不改。
+    ///
+    /// 缺省 `None` = 未声明展示信息，UI 回落到 `name` / `description`（向后兼容）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<PluginPresentation>,
     /// 声明的能力（供 `PluginRegistry` 路由；缺省时由 hooks/skills 推导）
     #[serde(default)]
     pub capabilities: Vec<String>,
@@ -249,9 +487,162 @@ pub struct PluginManifest {
 }
 
 impl PluginManifest {
-    /// 从 TOML/YAML 字符串解析（Cargo 生态用 TOML；此处用 serde 透传 JSON 以统一测试）。
+    /// 从 JSON 字符串严格解析（单份清单；失败时错误信息含**项名**）。
+    ///
+    /// 内部走 [`PluginManifest::from_json_reported`]，因此 `interface` / `author` 的
+    /// 非法值报的是项名（如 `项 interface`），而不是无字段信息的 serde 原文。
     pub fn from_json(s: &str) -> Result<Self> {
-        serde_json::from_str(s).map_err(Into::into)
+        let (manifest, issues) = Self::from_json_reported("", s);
+        match manifest {
+            Some(m) => Ok(m),
+            None if issues.is_empty() => Err(anyhow::anyhow!("清单解析失败（无诊断）")),
+            None => Err(anyhow::anyhow!("{}", format_issues(&issues))),
+        }
+    }
+
+    /// 逐项解析 + 字段级问题上报：**不 panic、不整批失败**。
+    ///
+    /// 返回 `(None, issues)` 表示该文件被拒绝（非法值不静默忽略）；
+    /// `file` 只填入 issue 的溯源字段，供上层原样展示「哪份文件哪一项」。
+    pub fn from_json_reported(file: &str, text: &str) -> (Option<Self>, Vec<ManifestIssue>) {
+        let mut issues: Vec<ManifestIssue> = Vec::new();
+
+        let value: serde_json::Value = match serde_json::from_str(text) {
+            Ok(v) => v,
+            Err(e) => {
+                issues.push(ManifestIssue::new(
+                    file,
+                    "$",
+                    "manifest.invalid_json",
+                    format!("JSON 非法：{e}"),
+                ));
+                return (None, issues);
+            }
+        };
+        let Some(obj) = value.as_object() else {
+            issues.push(ManifestIssue::new(
+                file,
+                "$",
+                "manifest.root_type",
+                format!("顶层必须是 JSON object，实际是 {}", json_type_name(&value)),
+            ));
+            return (None, issues);
+        };
+
+        // interface：只认 v1 的八种 kind；空串/类型错/未知枚举逐项上报。
+        match obj.get("interface") {
+            None | Some(serde_json::Value::Null) => {}
+            Some(serde_json::Value::String(raw)) => {
+                if raw.is_empty() {
+                    issues.push(ManifestIssue::new(
+                        file,
+                        "interface",
+                        "manifest.interface_empty",
+                        format!("`interface` 不得为空串；合法值：{}", kinds_hint()),
+                    ));
+                } else if PluginInterface::parse_v1_kind(raw).is_none() {
+                    issues.push(ManifestIssue::new(
+                        file,
+                        "interface",
+                        "manifest.interface_unknown",
+                        format!(
+                            "`interface` = {raw:?} 不是 marguerite.harness/v1 的 kind；合法值：{}",
+                            kinds_hint()
+                        ),
+                    ));
+                }
+            }
+            Some(other) => {
+                issues.push(ManifestIssue::new(
+                    file,
+                    "interface",
+                    "manifest.interface_type",
+                    format!(
+                        "`interface` 必须是字符串 kind，实际是 {}（{other}）",
+                        json_type_name(other)
+                    ),
+                ));
+            }
+        }
+
+        // author：v1 语义为非空字符串；兼容 `{"name": ...}` 形状，但 name 必须非空。
+        match obj.get("author") {
+            None | Some(serde_json::Value::Null) => {}
+            Some(serde_json::Value::String(raw)) => {
+                if raw.trim().is_empty() {
+                    issues.push(ManifestIssue::new(
+                        file,
+                        "author",
+                        "manifest.author_empty",
+                        "`author` 不得为空串或纯空白（v1 要求非空作者/组织名）",
+                    ));
+                }
+            }
+            Some(serde_json::Value::Object(map)) => match map.get("name") {
+                Some(serde_json::Value::String(name)) => {
+                    if name.trim().is_empty() {
+                        issues.push(ManifestIssue::new(
+                            file,
+                            "author.name",
+                            "manifest.author_empty",
+                            "`author.name` 不得为空串或纯空白（对象形态只取 name）",
+                        ));
+                    }
+                }
+                Some(other) => {
+                    issues.push(ManifestIssue::new(
+                        file,
+                        "author.name",
+                        "manifest.author_type",
+                        format!(
+                            "`author.name` 必须是字符串，实际是 {}（{other}）",
+                            json_type_name(other)
+                        ),
+                    ));
+                }
+                None => {
+                    issues.push(ManifestIssue::new(
+                        file,
+                        "author.name",
+                        "manifest.author_type",
+                        format!("对象形态的 `author` 必须含非空字符串 `name`：{map:?}"),
+                    ));
+                }
+            },
+            Some(other) => {
+                issues.push(ManifestIssue::new(
+                    file,
+                    "author",
+                    "manifest.author_type",
+                    format!(
+                        "`author` 必须是字符串或 {{\"name\": \"...\"}}，实际是 {}（{other}）",
+                        json_type_name(other)
+                    ),
+                ));
+            }
+        }
+
+        if !issues.is_empty() {
+            return (None, issues);
+        }
+
+        match serde_json::from_value::<Self>(value) {
+            Ok(m) => (Some(m), issues),
+            Err(e) => {
+                issues.push(ManifestIssue::new(
+                    file,
+                    "$",
+                    "manifest.invalid_field",
+                    format!("清单字段非法：{e}"),
+                ));
+                (None, issues)
+            }
+        }
+    }
+
+    /// 读取映射后的 v1 `kind` 字面量（`interface` 未声明时为 `None`）。
+    pub fn interface_kind(&self) -> Option<&'static str> {
+        self.interface.map(PluginInterface::as_v1_kind)
     }
 
     /// 批量装载某目录下的全部 `*.plugin.json` 为 `PluginManifest`。
@@ -282,6 +673,54 @@ impl PluginManifest {
             out.push(m);
         }
         Ok(out)
+    }
+
+    /// 批量装载：**逐文件报告**，坏文件只影响自己（不整批失败）。
+    ///
+    /// 与 [`PluginManifest::load_dir`] 的分工：
+    /// - `load_dir` 保持既有「任一份坏即整体 `Err`」契约（`gateway/plugin_status.rs`
+    ///   有门禁依赖它），不在此改动；
+    /// - 本函数供需要「坏清单可见、其余照常装载」的装配 / 诊断路径使用：读文件失败、
+    ///   JSON 非法、`interface` / `author` 非法值都记为带文件与项名的 [`ManifestIssue`]，
+    ///   其余清单继续装载。目录本身不可读仍返回 `Err`（无单文件可归因）。
+    pub fn load_dir_reporting(dir: &Path) -> Result<ManifestLoadReport> {
+        let rd = std::fs::read_dir(dir)
+            .map_err(|e| anyhow::anyhow!("读取插件清单目录失败 {}: {e}", dir.display()))?;
+        let mut report = ManifestLoadReport::default();
+        for entry in rd {
+            let entry = entry
+                .map_err(|e| anyhow::anyhow!("读取插件清单目录项失败（{}）: {e}", dir.display()))?;
+            let path = entry.path();
+            let is_manifest = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n.ends_with(".plugin.json"))
+                .unwrap_or(false);
+            if !is_manifest {
+                continue;
+            }
+            let file = path.display().to_string();
+            let text = match std::fs::read_to_string(&path) {
+                Ok(t) => t,
+                Err(e) => {
+                    report.issues.push(ManifestIssue::new(
+                        &file,
+                        "$",
+                        "manifest.unreadable",
+                        format!("读取失败：{e}"),
+                    ));
+                    continue;
+                }
+            };
+            let (manifest, mut issues) = Self::from_json_reported(&file, &text);
+            report.issues.append(&mut issues);
+            if let Some(m) = manifest {
+                report.manifests.push(m);
+            }
+        }
+        // 稳定顺序，便于门禁读数与逐份对账。
+        report.manifests.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(report)
     }
 
     /// 推导能力名集合（显式 capabilities + 各子结构自动登记键 + events 派生订阅能力）。
@@ -340,6 +779,41 @@ impl PluginManifest {
         self.entry.is_none() && self.permissions.is_empty()
     }
 
+    /// 清单「能力块」字段族：任一非空即视为清单**有实质内容**。
+    ///
+    /// 口径与门禁 `plugin_manifest_gate::manifests_are_self_consistent` 共用
+    /// （`declares_content`），避免「门禁说空、validate 说不空」的分叉。
+    ///
+    /// 刻意**不**计入能力块，各有理由：
+    /// - `entry` / `dispose` / `activation`：实现与生命周期，不是可路由的能力面；
+    /// - `permissions`：约束而非内容（只有权限没有能力本就是无意义清单）；
+    /// - `dependencies`：依赖关系，不对外暴露任何能力；
+    /// - `capability_models`：给能力配模型偏好，离开 `capabilities` 无意义；
+    /// - `author` / `interface` / `description` / `version`：元数据。
+    pub const CONTENT_FIELDS: [&'static str; 7] = [
+        "capabilities",
+        "hooks",
+        "slash_commands",
+        "subagents",
+        "skills",
+        "events",
+        "mcp",
+    ];
+
+    /// 清单是否实际承载了至少一个能力块（空壳判定的唯一口径）。
+    ///
+    /// `mcp` 必须计入：`echo-mcp` 这类插件的能力全部来自 MCP 子进程，
+    /// 漏掉它会把「有 mcp 却没有 hooks/skills」的清单误判为空壳。
+    pub fn declares_content(&self) -> bool {
+        !self.capabilities.is_empty()
+            || !self.hooks.is_empty()
+            || !self.slash_commands.is_empty()
+            || !self.subagents.is_empty()
+            || !self.skills.is_empty()
+            || !self.events.is_empty()
+            || self.mcp.is_some()
+    }
+
     /// 清单自洽性校验（P0 S3）：一次报全，不短路。
     ///
     /// 覆盖四类 code：
@@ -347,7 +821,7 @@ impl PluginManifest {
     /// ② `manifest.undeclared_side_effect`：`capabilities` 出现 `fs.`/`exec.`/`net.` 前缀，
     ///    但 `permissions` 为空；
     /// ③ `manifest.empty_shell`：`capabilities`/`hooks`/`slash_commands`/`subagents`/
-    ///    `skills`/`events` 全空（空壳清单）；
+    ///    `skills`/`events`/`mcp` 全空（空壳清单）；口径见 [`Self::CONTENT_FIELDS`]；
     /// ④ `manifest.exec_without_decl`：声明了 `Permission::Exec`，却无任何 `exec.` 前缀能力。
     pub fn validate(&self) -> Vec<ManifestDiagnostic> {
         let mut diags = Vec::new();
@@ -378,19 +852,12 @@ impl PluginManifest {
             ));
         }
 
-        // ③ 空壳清单
-        let is_empty_shell = self.capabilities.is_empty()
-            && self.hooks.is_empty()
-            && self.slash_commands.is_empty()
-            && self.subagents.is_empty()
-            && self.skills.is_empty()
-            && self.events.is_empty();
-        if is_empty_shell {
+        // ③ 空壳清单（唯一口径：`declares_content` / `CONTENT_FIELDS`）
+        if !self.declares_content() {
             diags.push(ManifestDiagnostic::new(
                 "manifest.empty_shell",
                 &self.name,
-                "capabilities/hooks/slash_commands/subagents/skills/events 全空（空壳清单）"
-                    .to_string(),
+                format!("{} 全空（空壳清单）", Self::CONTENT_FIELDS.join("/")),
             ));
         }
 
@@ -1122,5 +1589,292 @@ mod tests {
         .unwrap();
         let codes: Vec<&str> = m.validate().iter().map(|d| d.code).collect();
         assert!(codes.contains(&"manifest.hot_without_entry"), "{codes:?}");
+    }
+
+    // ---- B1-05：`interface`（映射 v1 `kind`）+ `author` 兼容 ----
+
+    /// 唯一临时目录（不依赖 tempfile：pid + 纳秒时间戳）。
+    fn unique_tmp_dir(tag: &str) -> std::path::PathBuf {
+        let n = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!("mg-b105-{tag}-{}-{n}", std::process::id()));
+        std::fs::create_dir_all(&dir)
+            .unwrap_or_else(|e| panic!("创建临时目录 {} 失败: {e}", dir.display()));
+        dir
+    }
+
+    /// 缺字段照旧可用：既不声明 `interface` 也不声明 `author` 的旧清单必须仍能解析。
+    #[test]
+    fn b1_05_missing_fields_stay_loadable() {
+        let m = PluginManifest::from_json(
+            r#"{"name":"legacy","version":"0.1.0","description":"旧清单","capabilities":["x.run"]}"#,
+        )
+        .unwrap();
+        assert_eq!(m.interface, None, "缺 `interface` 必须是 None，不得变成必填");
+        assert_eq!(m.interface_kind(), None);
+        assert_eq!(m.author, None, "缺 `author` 必须仍是 None");
+        // 显式 null 与缺字段同义（不因 null 报错）
+        let m = PluginManifest::from_json(
+            r#"{"name":"null-fields","version":"0.1.0","description":"d","author":null,"interface":null,"capabilities":["x.run"]}"#,
+        )
+        .unwrap();
+        assert_eq!(m.author, None);
+        assert_eq!(m.interface, None);
+    }
+
+    /// 字段被正确读出：八种 v1 `kind` 全部可解析，且字面量与规范逐字一致。
+    #[test]
+    fn b1_05_interface_reads_all_v1_kinds() {
+        for kind in PluginInterface::V1_KINDS {
+            let json = format!(
+                r#"{{"name":"iface-{kind}","version":"0.1.0","description":"d","interface":"{kind}","capabilities":["x.run"]}}"#
+            );
+            let m = PluginManifest::from_json(&json)
+                .unwrap_or_else(|e| panic!("interface={kind} 应可解析，实际 {e:?}"));
+            let parsed = PluginInterface::parse_v1_kind(kind).expect("kind 应可解析");
+            assert_eq!(m.interface, Some(parsed), "interface={kind}");
+            assert_eq!(m.interface_kind(), Some(kind), "映射字面量必须与 v1 一致");
+            assert_eq!(parsed.as_v1_kind(), kind);
+        }
+        assert_eq!(PluginInterface::parse_v1_kind("Tool"), None, "不做大小写宽容");
+        assert_eq!(PluginInterface::parse_v1_kind(""), None);
+    }
+
+    /// P1-2：`presentation` 是**独立字段**，不与 v1 的 `interface` 语义冲突。
+    ///
+    /// 反例价值：若把 Codex 的展示对象塞进 `interface`，既有的 `interface:"tool"`
+    /// 会立刻变成非法值 —— 这个用例把两条语义钉死在各自的字段上。
+    #[test]
+    fn presentation_is_separate_from_interface_kind() {
+        // 用 r##"…"## 而非 r#"…"#：内容里含 `"#3366ff"`，其中 `"#` 会提前终止 r#"…"#。
+        let json = r##"{
+            "name":"demo","version":"0.1.0","description":"清单描述",
+            "interface":"tool","capabilities":["x.run"],
+            "presentation":{"display_name":"演示插件","short_description":"一句话简介",
+                            "brand_color":"#3366ff","logo":"assets/logo.png"}
+        }"##;
+        let m = PluginManifest::from_json(json).expect("两字段共存必须可解析");
+        assert_eq!(m.interface, Some(PluginInterface::Tool), "v1 kind 不受影响");
+        let p = m.presentation.expect("presentation 应被读出");
+        assert_eq!(p.title("demo"), "演示插件");
+        assert_eq!(p.summary("清单描述"), "一句话简介");
+        assert_eq!(p.brand_color.as_deref(), Some("#3366ff"));
+        assert_eq!(p.logo.as_deref(), Some("assets/logo.png"));
+    }
+
+    /// P1-2：不写 `presentation` 的既有清单必须照旧加载，且回落取 `name`/`description`。
+    #[test]
+    fn presentation_absent_keeps_backward_compatibility() {
+        let json =
+            r#"{"name":"legacy","version":"0.1.0","description":"老清单","capabilities":["x.run"]}"#;
+        let m = PluginManifest::from_json(json).expect("无 presentation 必须可解析");
+        assert!(m.presentation.is_none());
+        let empty = PluginPresentation::default();
+        assert_eq!(empty.title("legacy"), "legacy");
+        assert_eq!(empty.summary("老清单"), "老清单");
+    }
+
+    /// P1-2：只给 `long_description` 时 `summary` 也要能回落，而不是返回空。
+    #[test]
+    fn presentation_summary_falls_back_through_long_description() {
+        let p = PluginPresentation {
+            long_description: Some("长简介".to_string()),
+            ..Default::default()
+        };
+        assert_eq!(p.summary("清单描述"), "长简介");
+        assert_eq!(p.title("name"), "name", "没 display_name 就用 name");
+    }
+
+    /// `author` 两种形态都能解析，且序列化输出仍是字符串（不改变既有消费方）。
+    #[test]
+    fn b1_05_author_accepts_string_and_object() {
+        let plain = PluginManifest::from_json(
+            r#"{"name":"a1","version":"0.1.0","description":"d","author":"marguerite","capabilities":["x.run"]}"#,
+        )
+        .unwrap();
+        assert_eq!(plain.author.as_deref(), Some("marguerite"));
+
+        let dict = PluginManifest::from_json(
+            r#"{"name":"a2","version":"0.1.0","description":"d","author":{"name":"TRAE","url":"https://example.com"},"capabilities":["x.run"]}"#,
+        )
+        .unwrap();
+        assert_eq!(dict.author.as_deref(), Some("TRAE"), "对象形态只取 name");
+
+        // 序列化输出不变：仍是字符串字面量
+        assert_eq!(serde_json::to_string(&dict.author).unwrap(), "\"TRAE\"");
+    }
+
+    /// 非法值：逐文件逐项上报，**其余清单照常装载**（不整批失败）。
+    #[test]
+    fn b1_05_invalid_values_report_file_and_item_without_batch_failure() {
+        let dir = unique_tmp_dir("issues");
+        std::fs::write(
+            dir.join("ok-legacy.plugin.json"),
+            r#"{"name":"ok-legacy","version":"0.1.0","description":"无新字段","capabilities":["x.run"]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("ok-declared.plugin.json"),
+            r#"{"name":"ok-declared","version":"0.1.0","description":"新字段","interface":"tool","author":{"name":"TRAE"},"capabilities":["x.run"]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("bad-unknown.plugin.json"),
+            r#"{"name":"bad-unknown","version":"0.1.0","description":"d","interface":"galaxy","capabilities":["x.run"]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("bad-type.plugin.json"),
+            r#"{"name":"bad-type","version":"0.1.0","description":"d","interface":3,"capabilities":["x.run"]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("bad-empty-author.plugin.json"),
+            r#"{"name":"bad-empty-author","version":"0.1.0","description":"d","author":"   ","capabilities":["x.run"]}"#,
+        )
+        .unwrap();
+
+        let report = PluginManifest::load_dir_reporting(&dir).unwrap();
+        let loaded: Vec<&str> = report.manifests.iter().map(|m| m.name.as_str()).collect();
+        assert_eq!(loaded, vec!["ok-declared", "ok-legacy"], "好清单必须照常装载");
+
+        let hits: Vec<(&str, &str, &str)> = report
+            .issues
+            .iter()
+            .map(|i| (i.code, i.item.as_str(), i.file.as_str()))
+            .collect();
+        for expected in [
+            "manifest.interface_unknown",
+            "manifest.interface_type",
+            "manifest.author_empty",
+        ] {
+            let hit = report
+                .issues
+                .iter()
+                .find(|i| i.code == expected)
+                .unwrap_or_else(|| panic!("缺少诊断 {expected}，实际 {hits:?}"));
+            assert!(!hit.file.is_empty(), "诊断 {expected} 必须带文件名");
+            assert!(
+                ["interface", "author", "author.name"].contains(&hit.item.as_str()),
+                "诊断 {expected} 的项名应可定位，实际 `{}`",
+                hit.item
+            );
+        }
+        let unknown = report
+            .issues
+            .iter()
+            .find(|i| i.code == "manifest.interface_unknown")
+            .unwrap();
+        assert!(unknown.file.ends_with("bad-unknown.plugin.json"), "{}", unknown.file);
+        assert_eq!(unknown.item, "interface");
+        assert!(unknown.message.contains("galaxy"), "{}", unknown.message);
+        assert!(unknown.message.contains("interceptor"), "应列出合法值：{}", unknown.message);
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// 严格入口 `from_json` 的 `Err` 也必须点名到项，而不是裸 serde 原文。
+    #[test]
+    fn b1_05_strict_from_json_names_the_item() {
+        let e = PluginManifest::from_json(
+            r#"{"name":"n","version":"0.1.0","description":"d","interface":"galaxy","capabilities":["x.run"]}"#,
+        )
+        .expect_err("未知 kind 必须报错");
+        let text = format!("{e:#}");
+        assert!(text.contains("interface"), "{text}");
+        assert!(text.contains("galaxy"), "{text}");
+
+        let e = PluginManifest::from_json(
+            r#"{"name":"n","version":"0.1.0","description":"d","author":42,"capabilities":["x.run"]}"#,
+        )
+        .expect_err("author 类型错必须报错");
+        let text = format!("{e:#}");
+        assert!(text.contains("author"), "{text}");
+        assert!(text.contains("number"), "{text}");
+    }
+
+    // ---- 空壳判定口径：七个能力块 + 负控 ----
+
+    /// 正控：`CONTENT_FIELDS` 里**每一个**能力块单独出现都能让清单脱离空壳。
+    ///
+    /// 包括 `mcp`（`echo-mcp` 的能力全部来自 MCP 子进程），
+    /// 并保证 validate 与门禁共用同一口径。
+    #[test]
+    fn empty_shell_counts_every_content_block() {
+        let cases: [(&str, &str); 7] = [
+            ("capabilities", r#""capabilities":["x.run"]"#),
+            (
+                "hooks",
+                r#""hooks":[{"event":"tool.before","handler":"guard"}]"#,
+            ),
+            (
+                "slash_commands",
+                r#""slash_commands":[{"name":"/review","description":"d"}]"#,
+            ),
+            ("subagents", r#""subagents":[{"name":"s","description":"d"}]"#),
+            ("skills", r#""skills":[{"name":"echo"}]"#),
+            ("events", r#""events":["agent.*"]"#),
+            ("mcp", r#""mcp":{"command":"python","args":["-m","echo"]}"#),
+        ];
+        assert_eq!(
+            cases.len(),
+            PluginManifest::CONTENT_FIELDS.len(),
+            "夹具必须逐块覆盖 CONTENT_FIELDS，增删字段时同步本表"
+        );
+
+        for (field, block) in cases {
+            assert!(
+                PluginManifest::CONTENT_FIELDS.contains(&field),
+                "`declares_content` 漏了能力块 `{field}`"
+            );
+            let json = format!(
+                r#"{{"name":"only-{field}","version":"0.1.0","description":"d",{block}}}"#
+            );
+            let m = PluginManifest::from_json(&json)
+                .unwrap_or_else(|e| panic!("`{field}` 夹具解析失败: {e:#}"));
+            assert!(m.declares_content(), "`{field}` 非空却判成空壳");
+            let codes: Vec<&'static str> = m.validate().iter().map(|d| d.code).collect();
+            assert!(
+                !codes.contains(&"manifest.empty_shell"),
+                "`{field}` 非空却被 validate 判成空壳：{codes:?}"
+            );
+        }
+    }
+
+    /// 负控：真正没有任何能力块的清单**必须仍判空壳**。
+    ///
+    /// 元数据（name/version/description）、约束（permissions）、依赖（dependencies）、
+    /// 实现（entry/activation）、路由偏好（capability_models）都不算能力块。
+    #[test]
+    fn empty_shell_negative_control_still_flags() {
+        let m = PluginManifest::from_json(
+            r#"{
+                "name":"bare-shell",
+                "version":"0.1.0",
+                "description":"只有元数据、约束与实现声明",
+                "entry":"bin/bare",
+                "activation":"restart",
+                "dependencies":["x"],
+                "permissions":[{"kind":"fs","scope":["work"]}],
+                "capability_models":{"any":"inherit"}
+            }"#,
+        )
+        .expect("负控夹具必须可解析");
+        assert!(
+            !m.declares_content(),
+            "元数据/约束/实现/路由不得被算作能力块"
+        );
+        let diag = m
+            .validate()
+            .into_iter()
+            .find(|d| d.code == "manifest.empty_shell")
+            .unwrap_or_else(|| panic!("无能力块必须判空壳"));
+        assert!(
+            diag.message.contains("mcp"),
+            "空壳诊断口径必须包含 mcp：{}",
+            diag.message
+        );
     }
 }

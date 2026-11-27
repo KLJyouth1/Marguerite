@@ -160,7 +160,7 @@ pub fn search_messages(db_path: &Path, query: &str, limit: usize) -> Result<Inde
         let mut hit = row.hit.clone();
         hit.snippet = snippet_for_row(row, query);
         hits.push((hit, row.identity.clone()));
-        if hits.len() >= limit.clamp(1, 50) {
+        if hits.len() >= limit.clamp(MIN_HITS, MAX_HITS) {
             break;
         }
     }
@@ -224,6 +224,12 @@ fn search_snippet(content: &str, query: &str) -> String {
     }
     out
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 会话搜索返回条数的下界与上限。
+const MIN_HITS: usize = 1;
+const MAX_HITS: usize = 50;
 
 #[cfg(test)]
 mod tests {

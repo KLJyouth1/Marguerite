@@ -283,6 +283,24 @@ pub fn classify_tool_autonomy(tool: &str) -> ToolAutonomy {
     }
 }
 
+/// 调用级自主档位：在工具名之上再看 `action`（目前只有 `computer_use` 需要）。
+///
+/// `computer_use` 是混合工具：`screenshot` / `perceive` / `locate` / `window_list`
+/// 只读，其余动作改界面。拿不到参数 / 未知动作一律回落到 `HighAutonomy`（fail-closed），
+/// 因此 `decide_tool(..., None)` 的行为与改动前完全一致。
+pub fn classify_call_autonomy(tool: &str, args: Option<&serde_json::Value>) -> ToolAutonomy {
+    if tool == "computer_use" {
+        let action = args
+            .and_then(|args| args.get("action"))
+            .and_then(serde_json::Value::as_str);
+        if action.is_some_and(crate::tools::computer_use::action_is_observe) {
+            return ToolAutonomy::ReadOnly;
+        }
+        return ToolAutonomy::HighAutonomy;
+    }
+    classify_tool_autonomy(tool)
+}
+
 /// 引擎侧**真实裁决**的结果（写进 ToolCall/ToolResult 事件的 `approval` 字段）。
 ///
 /// `status` 只有三个诚实取值：
@@ -363,7 +381,7 @@ pub fn decide_tool(
                 .is_some()
         })
         .unwrap_or(false);
-    let autonomy = classify_tool_autonomy(tool);
+    let autonomy = classify_call_autonomy(tool, args);
     // 「标准 / 极致·执行」本身就是用户对该档位能力的**显式授权**：这两档的产品语义
     // 就是"让它真的动手"（界面文案：极客 + 执行）。此前这两档对高自主工具走 Confirm，
     // 而桌面主路径没有同步审批通道 → pending 被 fail-closed 成「审批待定，已拒绝执行」，
@@ -668,5 +686,99 @@ mod tests {
             .revoke(&id);
 
         crate::mode::set_runtime_mode(prev);
+    }
+
+    /// P1：`computer_use` 按 action 分级。
+    ///
+    /// 验收口径：Plan 档只读动作不得被直接拒绝（Allow 或 Confirm），改界面动作仍
+    /// Deny/需批；动手档只读放行、改界面未授权仍须确认；任何档位写类动作在审批层
+    /// 都必须 Ask（不得自动放行）。
+    #[test]
+    fn computer_use_action_grading_matrix() {
+        use crate::tools::computer_use::{MUTATE_ACTIONS, OBSERVE_ACTIONS};
+        use serde_json::json;
+
+        let args_for = |action: &str| json!({ "action": action });
+        for action in OBSERVE_ACTIONS {
+            assert_eq!(
+                classify_call_autonomy("computer_use", Some(&args_for(action))),
+                ToolAutonomy::ReadOnly,
+                "{action} 应按只读处理"
+            );
+        }
+        for action in MUTATE_ACTIONS {
+            assert_eq!(
+                classify_call_autonomy("computer_use", Some(&args_for(action))),
+                ToolAutonomy::HighAutonomy,
+                "{action} 应按高自主处理"
+            );
+        }
+        // 拿不到参数 / 未知动作 → fail-closed 回落到高自主（与改动前一致）。
+        assert_eq!(
+            classify_call_autonomy("computer_use", None),
+            ToolAutonomy::HighAutonomy
+        );
+        assert_eq!(
+            classify_call_autonomy("computer_use", Some(&json!({ "action": "nope" }))),
+            ToolAutonomy::HighAutonomy
+        );
+        // 其它工具分类不变。
+        assert_eq!(
+            classify_call_autonomy("read_file", None),
+            ToolAutonomy::ReadOnly
+        );
+
+        // Plan 档：只读不直接拒绝；改界面即使 trusted 仍 Deny。
+        for m in [MinimalPlan, StandardPlan, ExtremePlan] {
+            let screenshot = args_for("screenshot");
+            assert!(
+                matches!(
+                    d(m, classify_call_autonomy("computer_use", Some(&screenshot)), false),
+                    MatrixDecision::Allow { .. }
+                ),
+                "{:?} 下 screenshot 不得被拒绝",
+                m
+            );
+            let click = args_for("click");
+            assert!(
+                matches!(
+                    d(m, classify_call_autonomy("computer_use", Some(&click)), true),
+                    MatrixDecision::Deny { .. }
+                ),
+                "{:?} 下 click 必须仍被拒",
+                m
+            );
+        }
+
+        // 动手档：截图放行；click 未授权仍须人工确认。
+        for m in [StandardDoIt, ExtremeDoIt] {
+            let screenshot = args_for("screenshot");
+            assert!(matches!(
+                d(
+                    m,
+                    classify_call_autonomy("computer_use", Some(&screenshot)),
+                    false
+                ),
+                MatrixDecision::Allow { .. }
+            ));
+            let click = args_for("click");
+            assert!(
+                matches!(
+                    d(m, classify_call_autonomy("computer_use", Some(&click)), false),
+                    MatrixDecision::Confirm { .. }
+                ),
+                "{:?} 下 click 未授权仍须确认",
+                m
+            );
+            // 矩阵之外还有审批层：写类动作在任何档位都必须 Ask，不得自动放行。
+            let decision = crate::guard::approval_policy::global().evaluate(
+                &crate::guard::approval_policy::ApprovalInput::new("computer_use", &click),
+            );
+            assert_eq!(
+                decision.level,
+                crate::guard::approval_policy::ApprovalLevel::Ask,
+                "写类动作在任何档位都必须人工批准"
+            );
+        }
     }
 }

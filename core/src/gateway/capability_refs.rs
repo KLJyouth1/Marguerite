@@ -125,6 +125,9 @@ pub fn resolve_turn_capabilities(
         BTreeSet::from([
             "read_file".to_string(),
             "write_file".to_string(),
+            // 大产物（长 HTML/报告）必须能分块续写：缺 append_file 时模型只能
+            // 一次性写完，长文会被输出上限截断（实测 30KB HTML 断在 <body>）。
+            "append_file".to_string(),
             "edit_file".to_string(),
             "shell_exec".to_string(),
             "list_skills".to_string(),

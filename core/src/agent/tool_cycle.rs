@@ -93,7 +93,7 @@ impl ToolCall {
             .and_then(|value| value.trim().parse::<u64>().ok())
             .is_some_and(|secs| secs > 0);
         let timeout = declared_or_inferred_timeout(name, &arguments)
-            .unwrap_or_else(|| default_timeout_for(name));
+            .unwrap_or_else(|| learned_timeout(name, &arguments));
         Self {
             name: name.to_string(),
             arguments,
@@ -130,6 +130,16 @@ fn declared_or_inferred_timeout(
         return Some(Duration::from_secs(
             secs.saturating_add(MARGIN_SECS).min(MAX_SECS),
         ));
+    }
+    // CLI-Anything 的 `app_cli` 可能执行导出/批处理（LibreOffice 转 PDF、GIMP 渲染、
+    // Blender 生成脚本等），默认 30s 会误杀；内部还有 120s 兜底，外层给 300s 余量。
+    // 模型若显式给 `timeout_sec`，上面的分支已经优先返回，不会被这里覆盖。
+    if name == "computer_use"
+        && arguments
+            .get("action")
+            .is_some_and(|action| action.trim().eq_ignore_ascii_case("app_cli"))
+    {
+        return Some(Duration::from_secs(300));
     }
     if name == "shell_exec" {
         let command = arguments.get("command")?.to_ascii_lowercase();
@@ -196,6 +206,25 @@ pub fn default_timeout_for(name: &str) -> Duration {
         // 录制只做启动/停止（真正的录制在后台进程里），无需放宽。
         _ => Duration::from_secs(30),
     }
+}
+
+/// 在静态默认值之上叠加**真实耗时观测**（只增不减）。
+///
+/// 静态表解决「按名字给类别预算」，本函数解决「同一类别内部量级差异」：
+/// 3 万面与 300 万面的 Blender 场景、40 秒与 11 分钟的 `cargo build`，
+/// 如果永远吃同一个常量，要么误杀要么白占 worker。
+///
+/// 约束（与 [`crate::agent::timeout_learning`] 的模块头一致）：
+/// - 没有观测 → 逐字节等同 [`default_timeout_for`]；
+/// - 有观测 → `max(静态默认, 3×P90, 2^n×静态默认)`，且不超过 `MAX_STEP_SECS`；
+/// - 观测只让预算变大，不会让本来够用的预算变小。
+fn learned_timeout(name: &str, arguments: &HashMap<String, String>) -> Duration {
+    let base = default_timeout_for(name);
+    let ceiling = Duration::from_secs(crate::agent::budget_policy::MAX_STEP_SECS);
+    let key = crate::agent::timeout_learning::observation_key(name, arguments);
+    crate::agent::timeout_learning::global()
+        .suggest(&key, base, ceiling)
+        .unwrap_or(base)
 }
 
 // ---------------------------------------------------------------------------
@@ -631,16 +660,16 @@ pub struct ToolCycle {
 impl ToolCycle {
     /// 创建新的工具循环（默认注入幂等工具结果缓存，W-3）。
     pub fn new(registry: Arc<ToolRegistry>) -> Self {
-        // 单批工具调用上限不再写死 10：按自适应预算的 Standard 档取值
-        // （24），既容得下「模型一次读完一组文件」的合法批量，又仍是有限值。
+        // 单批工具调用上限**不再从「轮数」推导**：轮数已可无上限（哨兵），
+        // 按它取批量上限会把「一次模型调用」放大到 `u32::MAX`。
+        // 这里改用明确的有限常量 24（历史 Standard 档取值），既容得下
+        // 「模型一次读完一组文件」的合法批量，又始终有界。
         // 调用方仍可用 [`ToolCycle::set_max_iterations`] 按实际任务收窄/放宽。
-        let batch_cap = crate::agent::budget_policy::resolve("[[budget:standard]]", 1, 0)
-            .tool_rounds
-            .max(10);
+        let batch_cap: u32 = DEFAULT_BATCH_CAP;
         let workspace = registry.workspace_root().map(Path::to_path_buf);
         Self {
-            max_iterations: batch_cap as u32,
-            max_concurrent: 5,
+            max_iterations: batch_cap,
+            max_concurrent: DEFAULT_MAX_CONCURRENT,
             default_timeout: Duration::from_secs(30),
             registry,
             session_key: None,
@@ -989,6 +1018,18 @@ struct DispatchContext<'a> {
     workspace: Option<&'a Path>,
 }
 
+/// 参数解析失败时的显式拒绝（原始文本由 `runtime::parse_tool_args` 保留）。
+///
+/// 必须在缓存 / 审批 / 执行之前返回：非法参数不该进工具缓存，也不该弹审批卡。
+fn invalid_arguments_error(args: &HashMap<String, String>) -> Option<ToolResult> {
+    let raw = args.get(crate::agent::runtime::PARSE_ERROR_KEY)?;
+    let preview: String = raw.chars().take(500).collect();
+    Some(ToolResult::Error {
+        message: format!("工具参数不是合法 JSON 对象，未执行。收到的原始参数：{preview}"),
+        code: crate::tools::error_codes::TOOL_ARGUMENTS_INVALID.to_string(),
+    })
+}
+
 async fn dispatch_cached(
     services: DispatchServices,
     context: DispatchContext<'_>,
@@ -996,6 +1037,26 @@ async fn dispatch_cached(
     args: &HashMap<String, String>,
     timeout: OuterTimeout,
 ) -> ToolResult {
+    // 观测埋点：只影响**下一次**同类调用的预算，不改变本次结果。
+    // 放在这里而不是两个执行入口，是因为串行与并行都必过本函数（单一埋点）。
+    let started = std::time::Instant::now();
+    let key = crate::agent::timeout_learning::observation_key(name, args);
+    let result = dispatch_cached_inner(services, context, name, args, timeout).await;
+    let timed_out = result.is_timeout();
+    crate::agent::timeout_learning::global().record(&key, started.elapsed(), timed_out);
+    result
+}
+
+async fn dispatch_cached_inner(
+    services: DispatchServices,
+    context: DispatchContext<'_>,
+    name: &str,
+    args: &HashMap<String, String>,
+    timeout: OuterTimeout,
+) -> ToolResult {
+    if let Some(result) = invalid_arguments_error(args) {
+        return result;
+    }
     let DispatchServices {
         cache,
         compressor,
@@ -1192,6 +1253,31 @@ pub(crate) async fn suspend_with_risk(
         crate::guard::approval_policy::RuleLayer::Unattended => "unattended".to_string(),
     });
 
+    // 0) 工作区边界：规则禁止，不是审批事项。
+    //
+    // 越界路径无论有没有审批宿主、用户批不批准、会话是否提权，都会在路径解析层被
+    // `ws.resolve()` 拒绝；继续走审批只会返回误导性的「开启审批通道后重试」。
+    // 因此这里在 deny/allow/提权/挂起**之前**直接按「规则禁止」返回，并点名越界路径。
+    // 注意：它不进 `turn_budget::is_approval_blocked`——那是「等人」的签名，
+    // 这是「规则不允许」，两者不该共用重试止损语义。
+    if policy_rule.as_deref() == Some(crate::guard::approval_policy::CROSS_TERRITORY_RULE) {
+        let target = crate::guard::approval_policy::first_escaping_path(&args_json, scope.workspace)
+            .unwrap_or_else(|| "（未能解析出越界路径）".to_string());
+        let root = scope
+            .workspace
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| "（未设置工作区根）".to_string());
+        emit_policy_denial(scope, name, risk_str, &intent, &decision);
+        return Some(ToolResult::Error {
+            message: format!(
+                "工作区边界限制（规则 {}）：目标路径 {target} 越出工作区根 {root}，被规则直接禁止。\
+                 这与审批无关——换审批通道、获批或开启提权都无效；请改到工作区内，\
+                 或调整工作区根。",
+                policy_rule.as_deref().unwrap_or("unknown")
+            ),
+            code: crate::guard::approval_policy::WORKSPACE_BOUNDARY_CODE.to_string(),
+        });
+    }
     // 1) deny：直接拒绝，不弹卡（策略已明确禁止）。
     if level == crate::guard::approval_policy::ApprovalLevel::Deny {
         emit_policy_denial(scope, name, risk_str, &intent, &decision);
@@ -1212,34 +1298,41 @@ pub(crate) async fn suspend_with_risk(
     // P2-3：该会话已开启「审批旁路 / 完全提权」→ 跳过人工确认这一步，
     // 但仍发 Approval 事件（`elevated_skip: true`）留审计轨迹。
     // 边界：只跳过 ask；deny / 模式黑名单 / Plan 只读 / 沙箱策略在别处判定，不在此放宽。
-    if let Some(session) = scope.session_key {
-        if crate::guard::elevated::global().skips_approval_for(Some(session)) {
-            let bus = scope.bus.clone().or_else(crate::events::global_bus);
-            if let Some(bus) = bus {
-                bus.publish(crate::events::Envelope::new(
-                    crate::events::EventType::Approval,
-                    serde_json::json!({
-                        "elevated_skip": true,
-                        "tool": name,
-                        "tool_name": name,
-                        "risk": risk_str,
-                        "intent": serde_json::to_value(&intent).unwrap_or_default(),
-                        "session_key": session,
-                        "turn": scope.turn,
-                        "task": scope.task,
-                        "unattended": scope.unattended,
-                        "policy_rule": policy_rule,
-                        "policy_reason": policy_reason,
-                        "policy_layer": policy_layer,
-                        "source": "agent.tool_cycle",
-                        "reason": "会话已开启审批旁路，跳过人工确认",
-                    }),
-                    session,
-                ));
-            }
-            return None;
+    //
+    // 2026-11-25 修正：旧写法要求 `session_key` 为 Some 才查提权，于是子代理 /
+    // `with_session(None)` 路径会**绕过**完全访问设置、照样弹卡 —— 用户看到的就是
+    // 「明明开了完全访问还要授权」。`skips_approval_for(None)` 本就会回落到全局
+    // 默认档位，这里把判断提到 `if let` 之外即可。
+    let elevated_session = scope.session_key;
+    if crate::guard::elevated::global().skips_approval_for(elevated_session) {
+        let bus = scope.bus.clone().or_else(crate::events::global_bus);
+        if let Some(bus) = bus {
+            bus.publish(crate::events::Envelope::new(
+                crate::events::EventType::Approval,
+                serde_json::json!({
+                    "elevated_skip": true,
+                    "tool": name,
+                    "tool_name": name,
+                    "risk": risk_str,
+                    "intent": serde_json::to_value(&intent).unwrap_or_default(),
+                    "session_key": elevated_session,
+                    "turn": scope.turn,
+                    "task": scope.task,
+                    "unattended": scope.unattended,
+                    "policy_rule": policy_rule,
+                    "policy_reason": policy_reason,
+                    "policy_layer": policy_layer,
+                    "source": "agent.tool_cycle",
+                    "reason": "已开启完全访问 / 审批旁路，跳过人工确认",
+                }),
+                elevated_session.unwrap_or(""),
+            ));
         }
+        return None;
     }
+    // 注意：即使 `host_present == false`，也必须照常创建 pending 并发出请求帧 ——
+    // 「fail-closed 拒绝也要先抬审批」是既有产品约定（审计与无人值守事件都依赖它）。
+    // 无宿主时 pending 会在 `wait` 里立即按非交互拒绝，最终映射成 APPROVAL_UNAVAILABLE。
     let pending = scope.gate.request_with(
         crate::guard::gateway::ApprovalRequest {
             tool: name.to_string(),
@@ -1264,7 +1357,7 @@ pub(crate) async fn suspend_with_risk(
     // AwaitingApproval 状态（`tui/workbench/state.rs` 的 EventType::Approval 分支），
     // WebUI 也据此把当前会话运行态切到「等待你的审批」。
     // 截止时刻用**秒**（与 WebUI `ApprovalCard` 的 `deadline - Date.now()/1000` 同单位；
-    // 此前发毫秒，卡片把 1.79e12 当秒解释，倒计时显示成 29863472225:03）。
+    // 发毫秒会让卡片把 1.79e12 当秒解释，倒计时显示成 29863472225:03）。
     let deadline_secs = (chrono::Utc::now().timestamp()) + pending.timeout.as_secs() as i64;
     publish_approval_event(
         scope,
@@ -1275,25 +1368,27 @@ pub(crate) async fn suspend_with_risk(
         None,
     );
 
-    let outcome = loop {
-        match scope.gate.outcome(&pending.id) {
-            crate::guard::gateway::ApprovalOutcome::Pending => {
-                tokio::time::sleep(Duration::from_millis(50)).await
-            }
-            other => break other,
-        }
-    };
+    // 等待裁决：订阅审批门的 record() 唤醒，不轮询（三个审批入口共用同一实现）
+    let outcome = scope.gate.wait(&pending).await;
     // 已消费 → 从注册表移除，防止陈旧 ID 被重复裁决（与 executor 同语义）
     crate::guard::approval_registry::global_registry().unregister(&pending.id);
 
     // A1：裁决一落地就补发收尾事件 —— 前端不必等到回合结束才知道「已拒绝 / 已超时」。
-    // 此前 fail-closed 只在工具结果里出现，运行态一直停在「思考中」，直到 90 秒后
+    // fail-closed 若只在工具结果里出现，运行态会一直停在「思考中」，直到 90 秒后
     // 模型自己把错误写进正文；期间用户看不到任何可行动的状态。
     let (resolution, approved, reason) = match outcome {
         crate::guard::gateway::ApprovalOutcome::Approved => (
             "approved",
             true,
             format!("已批准，继续执行：{}", intent.scope),
+        ),
+        crate::guard::gateway::ApprovalOutcome::Denied if !scope.host_present => (
+            "unavailable",
+            false,
+            format!(
+                "没有可用的审批通道（无人可裁决），未执行：{}",
+                intent.scope
+            ),
         ),
         crate::guard::gateway::ApprovalOutcome::Denied => {
             ("denied", false, format!("已拒绝，未执行：{}", intent.scope))
@@ -1322,6 +1417,17 @@ pub(crate) async fn suspend_with_risk(
 
     match outcome {
         crate::guard::gateway::ApprovalOutcome::Approved => None,
+        crate::guard::gateway::ApprovalOutcome::Denied if !scope.host_present => {
+            Some(ToolResult::Error {
+                message: format!(
+                    "没有可用的审批通道（无人可裁决），已按 fail-closed 拒绝执行：{}。\
+                     这不是用户拒绝，也不是策略禁止；请向用户说明需要开启审批宿主\
+                     （桌面控制台或 TUI）后重试。",
+                    intent.scope
+                ),
+                code: "APPROVAL_UNAVAILABLE".to_string(),
+            })
+        }
         crate::guard::gateway::ApprovalOutcome::Denied => Some(ToolResult::Error {
             message: format!(
                 "高危操作被拒绝，未执行：{}（{}；规则 {}：{}）。不要重试同一命令；\
@@ -1424,8 +1530,8 @@ fn emit_policy_denial(
 /// 发布一条审批事件（`session.event.approval`）。
 ///
 /// `resolution = None` → 请求（挂起）帧；`Some((resolution, approved, reason))` → 裁决帧。
-/// 信封与 payload 都带**真实会话键**：控制台按 `meta.session` 过滤，旧实现硬编码
-/// `"agent"` 时「等待你的审批」进不了当前会话，用户只看到「思考中」。
+/// 信封与 payload 都带**真实会话键**：控制台按 `meta.session` 过滤，硬编码
+/// `"agent"` 会让「等待你的审批」进不了当前会话，用户只看到「思考中」。
 fn publish_approval_event(
     scope: &ApprovalScope<'_>,
     pending: &crate::guard::gateway::PendingApproval,
@@ -1537,6 +1643,30 @@ mod tests {
     use crate::mcp::registry::{ToolExecutor, ToolRegistry};
     use async_trait::async_trait;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// 负控：非法 JSON 参数必须在调度入口显式失败，并回显原始文本。
+    #[test]
+    fn invalid_arguments_short_circuit_with_explicit_error() {
+        let args = HashMap::from([(
+            crate::agent::runtime::PARSE_ERROR_KEY.to_string(),
+            "{\"path\": ".to_string(),
+        )]);
+        let result = invalid_arguments_error(&args).expect("应判定为非法参数");
+        match result {
+            ToolResult::Error { code, message } => {
+                assert_eq!(code, "TOOL_ARGUMENTS_INVALID");
+                assert!(
+                    message.contains("{\"path\": "),
+                    "错误应回显原始参数: {message}"
+                );
+            }
+            other => panic!("应为错误结果，实际 {other:?}"),
+        }
+        assert!(
+            invalid_arguments_error(&HashMap::new()).is_none(),
+            "空参数是合法状态，不应被拒绝"
+        );
+    }
 
     struct EchoTool;
 
@@ -2618,6 +2748,29 @@ mod approval_gate_tests {
         );
     }
 
+    /// 负控：无宿主必须报 `APPROVAL_UNAVAILABLE`，不得与"用户拒绝"共用错误码，
+    /// 否则模型会把"没人能裁决"讲成"用户否决了你"。
+    #[tokio::test]
+    async fn no_host_reports_unavailable_not_denied() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
+        let gate = Arc::new(ApprovalGate::new(Duration::from_secs(60)));
+        let scope = test_scope(gate, false, None, false, None);
+        let out = suspend_with_risk(
+            &scope,
+            "shell_exec",
+            &args_of(&[("command", "rm -rf build")]),
+            false,
+        )
+        .await;
+        match out.expect("无宿主必须 fail-closed") {
+            ToolResult::Error { code, message } => {
+                assert_eq!(code, "APPROVAL_UNAVAILABLE", "错误码必须可诊断");
+                assert!(message.contains("不是用户拒绝"), "需向模型区分拒绝来源");
+            }
+            other => panic!("无宿主应是 Error，实际 {other:?}"),
+        }
+    }
+
     /// 宿主在场 + 批准 → 闸门放行（返回 None），调用方得以继续执行。
     #[tokio::test]
     async fn host_present_and_approved_releases_the_call() {
@@ -2664,10 +2817,13 @@ mod approval_gate_tests {
         });
 
         let scope = test_scope(gate, true, None, false, None);
+        // 用 `shell_exec` 而不是越界的文件路径：本用例要验的是「宿主在场 + 拒绝
+        // → APPROVAL_DENIED」，而越界路径会先命中工作区边界（WORKSPACE_BOUNDARY_DENIED）
+        // 根本走不到审批门 —— 那只测了边界，没测审批。
         let out = suspend_with_risk(
             &scope,
-            "delete_file_permanent",
-            &args_of(&[("path", "D:/x/report.txt")]),
+            "shell_exec",
+            &args_of(&[("command", "rm -rf build")]),
             false,
         )
         .await;
@@ -2958,9 +3114,23 @@ mod approval_gate_tests {
             .await;
         match denied {
             ToolResult::Error { code, message } => {
-                assert_eq!(code, "APPROVAL_DENIED");
-                assert!(message.contains("args.cross-territory-write"), "{message}");
-                assert!(message.contains("目标路径越出工作区根"), "{message}");
+                // 越界写不是「等人审批」：真正的墙在路径解析层（`ws.resolve()` 无条件拒绝），
+                // 所以即使有审批宿主、用户亲手批准、会话开了提权，这笔写也进不去。
+                // 错误码必须单独立为「规则禁止」，不能复用 APPROVAL_DENIED（用户否决）
+                // 或 APPROVAL_UNAVAILABLE（没通道、等人）——后两者会把用户引向「去开审批」，
+                // 而那条路本质上是走不通的。
+                assert_eq!(code, "WORKSPACE_BOUNDARY_DENIED");
+                assert!(message.contains("工作区边界限制"), "{message}");
+                assert!(
+                    message.contains("与审批无关"),
+                    "文案必须点明这不是审批问题: {message}"
+                );
+                assert!(message.contains("换审批通道"), "{message}");
+                assert!(message.contains("调整工作区根"), "{message}");
+                assert!(
+                    message.contains(&outside.to_string_lossy().to_string()),
+                    "阻断消息必须点名被拦下的目标路径: {message}"
+                );
             }
             other => panic!("越界写必须在执行前被拒绝: {other:?}"),
         }
@@ -3023,7 +3193,7 @@ mod approval_gate_tests {
     /// **接线守卫**：闸门必须真的接在 `dispatch_cached` 上，而不是个没人调用的辅助函数。
     ///
     /// 本用例走完整 `call_tool` 路径（进程级门 + 自动宿主判定）。逐案情况：
-    /// - 无宿主（CLI/库调用）→ `APPROVAL_DENIED`；
+    /// - 无宿主（CLI/库调用）→ `APPROVAL_UNAVAILABLE`（与"用户拒绝"分开）；
     /// - 宿主在场（同进程网关用例注册过全局总线）→ 10ms 测试超时后 `APPROVAL_TIMEOUT`；
     /// - 同进程若有用例把全局模式留在 `Plan`，则是 `MODE_DENIED`（同样是 fail-closed）。
     ///
@@ -3054,6 +3224,58 @@ mod approval_gate_tests {
             0,
             "未获批准的 `rm -rf` 绝不能落到真实执行"
         );
+    }
+
+    /// 真机验收（P1）：Plan 档下 `computer_use(screenshot)` 必须走到**工具本体**。
+    ///
+    /// 只断言分类函数不够——这里走完整 `execute_sequential`：动作级审批（Allow）→
+    /// Plan 模式门控（`computer_use` 已豁免）→ 真实截屏实现，并要求返回坐标契约与帧指纹。
+    ///
+    /// 会真实截屏，故 `#[ignore]`；桌面会话下手动跑：
+    /// `cargo test -p marguerite-core --lib plan_mode_screenshot_reaches_tool_body -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore = "真机：会真实截屏，只在桌面会话下手动运行"]
+    // 这把锁是**测试专用**的运行模式序列化锁：必须在整个 await 期间持有，
+    // 否则并发的模式切换会让本用例截到的不是 Plan 门控结果。测试内没有其它
+    // 任务会再抢它，不存在死锁面，故显式放行（真实代码里的持锁跨 await 仍判红）。
+    #[allow(clippy::await_holding_lock)]
+    async fn plan_mode_screenshot_reaches_tool_body() {
+        if !cfg!(windows) {
+            return;
+        }
+        let _g = crate::mode::test_runtime_mode_guard();
+        let prev = crate::mode::runtime_mode();
+        crate::mode::set_runtime_mode(crate::mode::ModeKind::Plan);
+
+        let dir = std::env::temp_dir();
+        let mut registry = ToolRegistry::new();
+        crate::tools::computer_use::register_computer_use_tools(&mut registry, &dir, None)
+            .expect("注册 computer_use");
+        let cycle = ToolCycle::new(Arc::new(registry));
+        let out = cycle
+            .execute_sequential(vec![ToolCall::new(
+                "computer_use",
+                args_of(&[("action", "screenshot"), ("rulers", "true")]),
+            )])
+            .await
+            .expect("execute_sequential 不应整体报错");
+        crate::mode::set_runtime_mode(prev);
+
+        match &out[0] {
+            ToolResult::Success { data, metadata } => {
+                assert!(
+                    data.contains("capture="),
+                    "必须走到工具本体并返回坐标契约，实际：{}",
+                    &data[..data.len().min(300)]
+                );
+                assert!(
+                    metadata.contains_key("screenshot.hash"),
+                    "工具本体必须返回帧指纹"
+                );
+                println!("PLAN screenshot ok: {}", &data[..data.len().min(300)]);
+            }
+            other => panic!("Plan 档 screenshot 应执行成功，实际 {other:?}"),
+        }
     }
 }
 
@@ -3411,3 +3633,12 @@ mod circuit_tests {
         );
     }
 }
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 默认并行工具数：单轮内同时跑多少个工具调用。
+const DEFAULT_MAX_CONCURRENT: usize = 5;
+/// 默认单批工具调用上限（**一轮**内最多接受多少个工具调用）。
+///
+/// 与「轮数」解耦：轮数已无上限，批量上限必须始终有限——否则
+/// `MARGUERITE_SUBAGENT_TOOL_ROUNDS=unlimited` 会把一次模型调用放大成风暴。
+const DEFAULT_BATCH_CAP: u32 = 24;

@@ -95,6 +95,9 @@ const TOOL_GROUPS: &[(&str, &[&str])] = &[
             "manim_video",
             "audio_transcribe",
             "audio_speak",
+            // 内置系统 OCR：图片文字识别 + 截屏文字定位（后者返回屏幕坐标，可直接点）。
+            "ocr_image",
+            "ocr_screen",
             "blender",
             "vision",
         ],
@@ -107,7 +110,6 @@ const TOOL_GROUPS: &[(&str, &[&str])] = &[
             "memory_list",
             "kb_search",
             "kb_ingest",
-            "distill_query",
             "json_query",
         ],
     ),
@@ -121,14 +123,87 @@ const TOOL_GROUPS: &[(&str, &[&str])] = &[
             "auto_record",
             "auto_replay",
             "ssh_hosts",
+            "ssh_probe",
             "ssh_exec",
         ],
     ),
     (
+        // 只读运维巡检：与 WebUI 的 ops.* 共用同一执行器；没有写入口。
+        "运维巡检（只读）",
+        &[
+            "ops_list_hosts",
+            "ops_status",
+            "ops_tail_logs",
+            "ops_inspect_process",
+        ],
+    ),
+    (
         "技能与发现",
-        &["list_skills", "use_skill", "reuse_search", "create_skill", "discover_tools"],
+        &[
+            "list_skills",
+            "use_skill",
+            "reuse_search",
+            "create_skill",
+            // 必须是权威真名（`_marguerite_discover_tools`），不能写别名：
+            // 目录里写错一个名字，模型就会去调一个必然不存在的工具。
+            crate::agent::tool_schema::DISCOVER_TOOLS_NAME,
+        ],
+    ),
+    (
+        // 工作台自身面板 + 控制面工具的模型侧入口。`tools/workbench.rs` 与
+        // `tools/workbench_control.rs` 把 UI 读的同一批 RPC 处理函数包成工具；
+        // 此处不登记会被 `grouped()` 扔进「其他（含 MCP 远端工具）」组，
+        // 模型会把工作台主管能力误认成第三方 MCP，且读不到任何使用指引。
+        "工作台控制面",
+        &[
+            "artifacts",
+            "team_board",
+            "workbench_session",
+            "workbench_project",
+            "workbench_task",
+            "workbench_schedule",
+            "workbench_registry",
+            "workbench_govern",
+        ],
     ),
 ];
+
+/// 从分组名字里挑出「在已知真实工具集中不存在」的名字（保持目录顺序）。
+///
+/// 抽成纯函数是为了让一致性门禁自带负控：喂一组假名必须能被抓出来，
+/// 否则门禁本身无法证明自己有效。
+#[cfg(test)]
+fn unresolvable_tool_names<'a>(
+    groups: &'a [(&'a str, &'a [&'a str])],
+    known: &std::collections::BTreeSet<String>,
+) -> Vec<&'a str> {
+    groups
+        .iter()
+        .flat_map(|(_, names)| names.iter().copied())
+        .filter(|name| !known.contains(*name))
+        .collect()
+}
+
+/// 紧凑表面表登记的「对应工具名」也必须能在真实工具面解析到。
+/// 空串是诚实的「该面没有模型可调用工具」（如 TUI/CLI），不参与校验；
+/// 但非空却写错名字等于骗子代理去调一个必然不存在的工具。
+#[cfg(test)]
+fn unresolvable_surface_tools<'a>(
+    surfaces: &'a [(&'a str, &'a str, &'a str)],
+    known: &std::collections::BTreeSet<String>,
+) -> Vec<(&'a str, &'a str)> {
+    surfaces
+        .iter()
+        .flat_map(|(surface, _, tools)| {
+            tools
+                .split(|c: char| c == '、' || c == ',' || c.is_whitespace())
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+                .map(move |t| (*surface, t))
+        })
+        .filter(|(_, name)| !known.contains(*name))
+        .collect()
+}
 
 /// 内置应用表面（工作台**真实存在**的界面，不是概念）。
 ///
@@ -156,12 +231,16 @@ const BUILTIN_SURFACES: &[(&str, &str)] = &[
     (
         "产物中心",
         "跨会话汇总所有产物（文档/图片/视频/压缩包），会校验文件是否真的还在磁盘上。\
-         交付类任务（PPT/报告/视频）完成后，产物会自动登记到这里，不需要你手写清单。",
+         交付类任务（PPT/报告/视频）完成后产物会自动登记，不必手写清单；\
+         **但要核对「到底交付了什么、文件是否还在」必须用 `artifacts` 工具查**（action=list/get），\
+         不要凭上下文记忆猜，也不要把没登记的东西说成已交付。",
     ),
     (
         "团队看板",
         "主智能体 / 子代理 / 专家 / 蜂群 / 团队成员的实时状态与动向。\
-         派活之后用户在这里看进度；你不需要自己汇报进度到看板，编排层会自动写。",
+         编排层会自动写进度，不需要你手动汇报；\
+         **但要核对「谁在跑、谁已失败、派出去的活回来没有」必须用 `team_board` 工具查**\
+         （action=members/compositions），不要凭上一轮的印象说成员仍在运行。",
     ),
     (
         "TUI 与 CLI",
@@ -195,8 +274,8 @@ const BUILTIN_SURFACES_COMPACT: &[(&str, &str, &str)] = &[
         "用户可实时查看与手改的面板",
         "write_file、edit_file、apply_patch",
     ),
-    ("产物中心", "交付产物自动登记并校验落盘", ""),
-    ("团队看板", "子代理/成员进度实时状态", ""),
+    ("产物中心", "交付产物自动登记并校验落盘；核对交付物用工具查", "artifacts"),
+    ("团队看板", "子代理/成员进度实时状态；核对成员用工具查", "team_board"),
     ("TUI 与 CLI", "同引擎命令行形态，工具面相同", ""),
     (
         "桌面窗口（GUI）",
@@ -277,7 +356,8 @@ pub fn snapshot(skills_dir: &Path) -> Arc<CapabilitySnapshot> {
 }
 
 fn scan_skills(skills_dir: &Path) -> CapabilitySnapshot {
-    let loader = crate::skills::loader::SkillLoader::new(skills_dir);
+    // 与 `list_skills` / `use_skill` 同口径：主根 + 随包只读根。
+    let loader = crate::tools::skill_tools::skill_loader_for(skills_dir);
     let scan = match loader.scan_index() {
         Ok(s) => s,
         Err(_) => return CapabilitySnapshot::default(),
@@ -374,7 +454,7 @@ pub fn catalog_text_scoped(
 }
 
 fn catalog_head(tools: &[ToolDef]) -> String {
-    let mut out = String::with_capacity(2048);
+    let mut out = String::with_capacity(CATALOG_BUFFER_BYTES);
     out.push_str("## 本机可用能力与选择规则（会话级，稳定）\n\n");
 
     // ── A. 内置表面 ──
@@ -516,14 +596,16 @@ fn catalog_tail() -> String {
     // ── E. 决策规则 ──
     out.push_str("\n### E. 选择规则（先判层级，再选具体工具）\n");
     out.push_str(
-        "1. **能用内置表面就不用坐标点击**：写文件/跑命令/开网页走对应工具，`computer_use` 只做兜底。\n\
+        "1. **能走结构化入口就不点像素**：写文件/跑命令/开网页走对应工具；应用有 CLI-Anything harness（Blender/GIMP/LibreOffice/Inkscape/OBS/Krita/Kdenlive/Shotcut/Audacity/FreeCAD 等）时先用 `computer_use(action=\"app_cli_list\")` 发现、再用 `computer_use(action=\"app_cli\")` 执行，其次 `desktop_action` 的 UIA，最后才用 `computer_use` 的像素坐标。\n\
          2. **技能优先于临场发明**：索引里已有技能覆盖该任务时（命名与描述命中），先 `use_skill` 加载再动手；\
          没有匹配才自己写流程。索引未展开时用 `search_skills` 按关键词查找。\n\
          3. **MCP 优先于手写等价实现**：需要外部系统（GitHub、Notion、数据库等）且已连接对应 MCP 时用它。\n\
          4. **一次性命令用 `shell_exec`，交互式会话用终端**；不要为了「显得在做事」开一堆终端。\n\
          5. **静态度/观点/改写/讲解 → 直接回答**，不调工具；实时事实（天气/股价/最新文档）→ 联网检索一次即可。\n\
          6. **证据够了就停**：拿到足以支撑结论的输出后立即作答，不要继续堆工具调用。\n\
-         7. **能力缺失要如实说**：不在工具面、不在技能索引、也没有 MCP → 明说缺什么、去哪里配。\n",
+         7. **缺能力先发现再判定**：本轮只带常用工具的 schema，`browser`/`desktop_*` 等长尾工具在发现器里；\
+         需要时先调 `_marguerite_discover_tools`（一句能力描述即可）取回参数，下一轮再调用。\
+         发现过仍没有，才如实说缺什么、去哪里配——不要因为「工具面里没看到」就宣布做不到。\n",
     );
     out
 }
@@ -534,7 +616,7 @@ fn catalog_tail() -> String {
 /// 内置面每名一行（名称 + 一句话 + 工具名，不复制主面长文本）+
 /// 组名 + 每组代表工具（≤5）+ 技能名的前缀列表 + 三句决策规则。
 pub fn compact_catalog_text(tools: &[ToolDef], snap: &CapabilitySnapshot) -> String {
-    let mut out = String::with_capacity(768);
+    let mut out = String::with_capacity(SUMMARY_BUFFER_BYTES);
     out.push_str("## 你的可用能力（与会话内其它智能体同一套工具面）\n");
     // 内置面缺失时子代理会退化成「写脚本盲控电脑」，所以这一段不能省；
     // 省的是描述长度（每名一句话），不是覆盖面。
@@ -576,6 +658,12 @@ pub fn compact_catalog_text(tools: &[ToolDef], snap: &CapabilitySnapshot) -> Str
     );
     out
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 目录/摘要渲染的预分配容量：按经验值预留，避免多次扩容。
+const CATALOG_BUFFER_BYTES: usize = 2048;
+const SUMMARY_BUFFER_BYTES: usize = 768;
 
 #[cfg(test)]
 mod tests {
@@ -715,8 +803,221 @@ mod tests {
 
     #[test]
     fn skill_snapshot_of_missing_dir_is_empty_not_panic() {
+        // 配置根缺失**不再**等于「一个技能都没有」：加载器会回落到随包只读根
+        // （`resolve_shipped_skills_dir`）。这正是修掉「9 个内置技能调不到」的那一步，
+        // 旧断言「缺失=空」钉的是回退引入之前的行为，留着会把该修复判成回归。
+        // 仍然钉住的两件事：① 不 panic；② 两个根都没有时才是空。
         let snap = snapshot(Path::new("Z:\\definitely-missing-skills-dir"));
-        assert!(snap.skills.is_empty());
-        assert_eq!(snap.skill_total, 0);
+        match crate::tools::skill_tools::resolve_shipped_skills_dir() {
+            Some(dir) if dir.is_dir() => {
+                assert!(!snap.skills.is_empty(), "随包根存在时必须回落到它：{dir:?}");
+                // `skill_total` 是真实总数，`skills` 是提示上限内的截断清单；
+                // 两者只在上限内相等，超过上限时必须满足「清单 = 总数截断到上限」。
+                assert!(
+                    snap.skill_total >= snap.skills.len(),
+                    "总数不得小于清单"
+                );
+                assert_eq!(
+                    snap.skills.len(),
+                    snap.skill_total.min(MAX_SKILLS_IN_PROMPT),
+                    "清单必须是总数截断到提示上限（不能只算不列）"
+                );
+                assert_eq!(
+                    snap.skill_truncated,
+                    snap.skill_total > MAX_SKILLS_IN_PROMPT,
+                    "截断标记必须与真实总数一致"
+                );
+            }
+            _ => assert!(snap.skills.is_empty(), "两个根都不存在时才允许为空"),
+        }
+    }
+
+    /// B1-06 一致性门禁：目录里出现的每个名字，都必须能在真实工具面里解析到。
+    ///
+    /// 这是「提示词骗模型」的最低成本堵口：目录写 `discover_tools`、真实名却是
+    /// `_marguerite_discover_tools` 时，模型会去调一个必然不存在的工具。
+    #[test]
+    fn tool_catalog_names_all_resolvable() {
+        use crate::mcp::registry::ToolRegistry;
+        use std::collections::BTreeSet;
+
+        let root = std::env::temp_dir().join(format!(
+            "mgt_catalog_consistency_{}",
+            uuid::Uuid::new_v4()
+        ));
+        let skills = root.join("skills");
+        std::fs::create_dir_all(&skills).unwrap();
+
+        let mut registry = ToolRegistry::new();
+        crate::tools::builtin::register_builtin_tools_with_roots(
+            &mut registry,
+            std::slice::from_ref(&root),
+            None,
+            None,
+            None,
+        )
+        .expect("内置工具应能注册（目录一致性测试的前置条件）");
+        crate::tools::skill_tools::register_skill_tools(&mut registry, skills);
+        // 主机执行面依赖主配置（空表即可注册），必须与编排器/CLI/ACP 同源登记，
+        // 否则目录里列了真名、注册表却没有 → 模型会去调一个不存在的工具。
+        crate::tools::register_host_tools(
+            &mut registry,
+            &crate::persistence::config::Config::default(),
+        );
+
+        let mut known: BTreeSet<String> = registry.list_tools().into_iter().collect();
+        // 首轮固定面是「已注册且模式允许」的真实名清单，覆盖能力门控/桌面域。
+        known.extend(
+            crate::agent::tool_schema::FIXED_FACE
+                .iter()
+                .map(|name| name.to_string()),
+        );
+        // 动态发现工具的权威真名（不在可执行工具表内）。
+        known.insert(crate::agent::tool_schema::DISCOVER_TOOLS_NAME.to_string());
+        // 仅由编排器注入能力实例时才注册；名字本身是真实契约。
+        for name in ["research", "vision", "automation", "blender"] {
+            known.insert(name.to_string());
+        }
+
+        let missing = unresolvable_tool_names(TOOL_GROUPS, &known);
+        let surface_missing = unresolvable_surface_tools(BUILTIN_SURFACES_COMPACT, &known);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(
+            missing.is_empty(),
+            "工具目录声明了注册表中不存在的名字（提示词会骗模型）：{missing:?}"
+        );
+        assert!(
+            surface_missing.is_empty(),
+            "内置表面登记了注册表中不存在的工具（提示词会骗模型）：{surface_missing:?}"
+        );
+    }
+
+    /// 「管道搭了、水没换」的回归钉子：产物中心/团队看板的工具在
+    /// `tools/workbench.rs` 已注册，紧凑目录却曾把它们写成空串，
+    /// 主智能体因此不知道自己能核对面板内容，只能凭记忆猜。
+    #[test]
+    fn workbench_surfaces_expose_their_tools_in_compact_catalog() {
+        let tools_for = |name: &str| -> &str {
+            BUILTIN_SURFACES_COMPACT
+                .iter()
+                .find(|(n, _, _)| *n == name)
+                .map(|(_, _, t)| *t)
+                .unwrap_or("")
+        };
+        assert_eq!(tools_for("产物中心"), "artifacts");
+        assert_eq!(tools_for("团队看板"), "team_board");
+        // 长版说明必须真的提到工具名，否则主智能体读的那份仍然在劝退核对。
+        for (name, expected) in [("产物中心", "artifacts"), ("团队看板", "team_board")] {
+            let desc = BUILTIN_SURFACES
+                .iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, d)| *d)
+                .unwrap_or("");
+            assert!(desc.contains(expected), "{name} 的长版说明未告知模型可用 {expected}");
+        }
+    }
+
+    /// 反向守卫：只查「目录里的名字能解析」不够 —— 工具造好了却没登记时，
+    /// `grouped()` 会把它扔进「其他（含 MCP 远端工具）」组，模型读不到
+    /// 「工作台主管」这一层的语义。这里从真实注册表反查，新增 W-7/W-8
+    /// 而忘记登记会直接判红。
+    #[test]
+    fn registered_control_plane_tools_are_all_grouped() {
+        use crate::mcp::registry::ToolRegistry;
+        use std::collections::BTreeSet;
+
+        let root = std::env::temp_dir().join(format!(
+            "mgt_control_plane_{}",
+            uuid::Uuid::new_v4()
+        ));
+        let skills = root.join("skills");
+        std::fs::create_dir_all(&skills).unwrap();
+        let mut registry = ToolRegistry::new();
+        crate::tools::builtin::register_builtin_tools_with_roots(
+            &mut registry,
+            std::slice::from_ref(&root),
+            None,
+            None,
+            None,
+        )
+        .expect("内置工具应能注册（控制面目录一致性测试的前置条件）");
+        crate::tools::skill_tools::register_skill_tools(&mut registry, skills);
+        crate::tools::ssh::register_ssh_tools(&mut registry);
+
+        let declared: BTreeSet<String> = TOOL_GROUPS
+            .iter()
+            .flat_map(|(_, names)| names.iter().copied())
+            .map(str::to_string)
+            .collect();
+        let registered: Vec<String> = registry.list_tools();
+        let missing: Vec<&str> = registered
+            .iter()
+            .filter(|n| {
+                n.starts_with("workbench_")
+                    || n.as_str() == "artifacts"
+                    || n.as_str() == "team_board"
+            })
+            .filter(|n| !declared.contains(n.as_str()))
+            .map(|n| n.as_str())
+            .collect();
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(
+            missing.is_empty(),
+            "控制面工具已注册却没进 TOOL_GROUPS，会被归到「其他（含 MCP 远端工具）」：{missing:?}"
+        );
+        for name in [
+            "workbench_session",
+            "workbench_project",
+            "workbench_task",
+            "workbench_schedule",
+            "workbench_registry",
+            "workbench_govern",
+        ] {
+            assert!(declared.contains(name), "控制面工具 {name} 未登记");
+            assert!(
+                registered.iter().any(|n| n == name),
+                "目录登记了 {name}，但真实注册表里没有这个名字"
+            );
+        }
+    }
+
+    /// 表面工具名门禁的负控：故意写错必须被抓出来，否则上面的门禁没接电。
+    #[test]
+    fn surface_tools_gate_catches_fabricated_names() {
+        let known: std::collections::BTreeSet<String> =
+            ["artifacts", "team_board", "computer_use"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+        let fake: &[(&str, &str, &str)] = &[
+            ("产物中心", "", "artifacts"),
+            ("团队看板", "", "team_boardd"),
+            ("桌面窗口（GUI）", "", "computer_use、not_a_real_tool"),
+        ];
+        let missing = unresolvable_surface_tools(fake, &known);
+        assert_eq!(
+            missing,
+            vec![
+                ("团队看板", "team_boardd"),
+                ("桌面窗口（GUI）", "not_a_real_tool"),
+            ]
+        );
+    }
+
+    /// 门禁负控：故意写错的名字必须被抓出来，否则上面的门禁等于没接电。
+    #[test]
+    fn tool_catalog_gate_catches_fabricated_names() {
+        let known: std::collections::BTreeSet<String> =
+            ["read_file", "todo_write"].iter().map(|s| s.to_string()).collect();
+        let fake: &[(&str, &[&str])] = &[
+            ("技能与发现", &["discover_tools"]),
+            ("文件与代码", &["read_file", "file_read"]),
+        ];
+        let missing = unresolvable_tool_names(fake, &known);
+        assert_eq!(
+            missing,
+            vec!["discover_tools", "file_read"],
+            "假名必须被逐个点名"
+        );
     }
 }

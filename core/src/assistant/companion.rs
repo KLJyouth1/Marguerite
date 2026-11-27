@@ -179,8 +179,8 @@ impl Default for NudgePolicy {
             enabled: false,
             active_start_hour: 8,
             active_end_hour: 23,
-            min_interval_secs: 720,
-            max_per_day: 20,
+            min_interval_secs: MIN_INTERVAL_SECS,
+            max_per_day: MAX_PER_DAY,
         }
     }
 }
@@ -580,6 +580,12 @@ pub fn settle(nudge: &Nudge, delivered: bool) -> Result<(), String> {
     }
     save_ledger(&ledger)
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 主动提醒的最小间隔与每日上限：产品口径，集中命名。
+const MIN_INTERVAL_SECS: i64 = 720;
+const MAX_PER_DAY: u32 = 20;
 
 #[cfg(test)]
 mod tests {

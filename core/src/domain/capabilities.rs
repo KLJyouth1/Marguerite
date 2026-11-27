@@ -169,7 +169,7 @@ fn build_capabilities() -> Vec<Capability> {
         cap!("tool.mcp_bridge", "MCP 工具桥", CapabilityGroup::Tooling, CapabilityTier::Enhanced, "将任意 MCP server 工具暴露为原生工具（McpClient HTTP JSON-RPC + ToolRegistry::add_mcp_client + describe_mcp_tools + 缓存执行 + 编排接线）", Real, "nexustar mcp"),
         cap!("tool.baota", "宝塔面板运维工具箱", CapabilityGroup::Tooling, CapabilityTier::Enhanced, "宝塔 Linux 面板 7.x/8.x 的站点/数据库/SSL/文件/计划任务管理：API key 优先、面板 CA 证书兜底；批量建站、一键下发 SSL、端口放行、容器/运行时管理、日志抽取、备份迁移", Real, "marguerite tools/baota"),
         cap!("tool.desktop_control", "桌面级 Computer Use（键鼠屏幕）", CapabilityGroup::Tooling, CapabilityTier::Exclusive, "Windows user32/SendInput 原生系统调用：mouse_move(贝塞尔拟人化轨迹)/mouse_click/mouse_scroll/mouse_pos/screen_size/key_press/type_text；支持多显示器，可被 FPS 助手/跨应用 RPA/录放回放直接消费", Real, "marguerite tools/system_control"),
-        cap!("tool.fps_assistant", "FPS 第一人称射击操作助手", CapabilityGroup::Automation, CapabilityTier::Exclusive, "基于 Computer Use 封装的射击操作代理（computer_use_loop 重试/退避 + 贝塞尔 humanize 轨迹 + system_control 键鼠 + skills/fps 技能；Labs 显式开启）", Real, "marguerite skills/fps"),
+        cap!("tool.fps_assistant", "FPS 第一人称射击操作助手", CapabilityGroup::Automation, CapabilityTier::Exclusive, "**生产实现缺失**：视觉循环 `computer_use_loop::VisualLoop` 只存在于测试（`ScriptedBackend`），树内没有任何生产 `LoopBackend` 实现，也没有注册成工具；当前真实可用的是 `system_control` 的 user32 键鼠注入与 `skills/fps` 说明，尚无可闭环的射击操作代理。", Narrative, "marguerite tools/computer_use_loop (test-only)"),
         cap!("auto.uia", "UIA 跨应用桥", CapabilityGroup::Automation, CapabilityTier::Exclusive, "已实装两条真实路径：① WPS Presentation（desktop_automation/com.rs：cfg(windows) COM/OLE，CoCreateInstance(Kwpp.Application)/IDispatch/VARIANT 生成 .pptx）；② 通用跨应用 UIA（desktop_automation/windows_uia.rs 真实 COM 后端 + uia_driver.rs 占 AppKind::Generic：snapshot 读前台窗口控件树、click 按 ref_id/name 走 Invoke/Toggle/Select/SetFocus）。仍未接通：非前台窗口、Browser/Jianying/ThreeD 专属驱动未注册；键鼠级兜底另走 tool.desktop_control，且 UIA 效果取决于目标程序是否暴露控件树", Partial),
 
         // ── 知识与检索（独家）──
@@ -427,7 +427,7 @@ mod tests {
         let s = stats();
         assert_eq!(
             (s.total, s.implemented, s.real, s.partial, s.narrative),
-            (95, 92, 78, 14, 3),
+            (95, 91, 77, 14, 4),
             "能力统计与 README 宣传不一致：请同步 README.md 的 capabilities 输出示例"
         );
     }
@@ -451,8 +451,9 @@ mod tests {
                 "dsh.runtime.ping".to_string(),
                 "dsh.runtime.version".to_string(),
                 "model.local".to_string(),
+                "tool.fps_assistant".to_string(),
             ],
-            "纯叙事能力应为真实立项清单（本地量化模型 + 两条零实现的 DSH 运行时探针）"
+            "纯叙事能力应为真实立项清单（本地量化模型 + 两条零实现的 DSH 运行时探针 + 只有测试实现的 FPS 视觉循环）"
         );
     }
 

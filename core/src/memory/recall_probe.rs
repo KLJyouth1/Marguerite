@@ -1462,7 +1462,7 @@ impl FtsStore {
         let dir = std::env::temp_dir().join(format!("mgt-fts-probe-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).expect("临时目录必须能建");
         let mut mem =
-            ShortTermMemory::new(&dir.join("short_term.db")).with_max_sessions(docs.len() + 16);
+            ShortTermMemory::new(&dir.join("short_term.db")).with_max_sessions(docs.len() + PROBE_SESSION_HEADROOM);
         mem.init().expect("FTS 夹具库初始化失败");
         for (i, d) in docs.iter().enumerate() {
             mem.store_session(&i.to_string(), &d.text, &[])
@@ -1735,3 +1735,7 @@ fn d4_fts_join_mode_measurement() {
         row("or_content").prec()
     );
 }
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 召回探针预留的会话槽位（覆盖并发探针）。
+const PROBE_SESSION_HEADROOM: usize = 16;

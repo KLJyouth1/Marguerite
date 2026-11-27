@@ -276,7 +276,7 @@ pub(crate) fn sendkeys_for(key: &str) -> Option<String> {
                 _ => return None,
             }
         }
-        let last = parts.last().unwrap();
+        let last = *parts.last()?;
         let key_part = named(last).unwrap_or(last);
         return Some(format!("{prefix}{key_part}"));
     }

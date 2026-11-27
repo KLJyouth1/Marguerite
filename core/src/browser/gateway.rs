@@ -34,6 +34,23 @@ fn sessions() -> &'static Mutex<HashMap<String, BrowserEntry>> {
     S.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// 启动后台回收器（进程内只启动一次）。
+///
+/// 此前 `purge_stale` 只在 `browser.open` 末尾调用：用户开一个页面后不再调
+/// `open`，空闲的 Chromium 子进程会一直活着，与「空闲 10 分钟回收」的承诺不符。
+fn ensure_reaper() {
+    static STARTED: OnceLock<()> = OnceLock::new();
+    STARTED.get_or_init(|| {
+        tokio::spawn(async {
+            loop {
+                tokio::time::sleep(Duration::from_secs(IDLE_POLL_SECS)).await;
+                let mut map = sessions().lock().await;
+                purge_stale(&mut map);
+            }
+        });
+    });
+}
+
 /// 回收空闲超时会话并裁剪到上限（保留最近活跃者）
 fn purge_stale(map: &mut HashMap<String, BrowserEntry>) {
     let now = Instant::now();
@@ -96,6 +113,7 @@ pub async fn open(params: &Value, bridge: &BrowserBridge) -> Result<Value, RpcEr
             .check(url)
             .map_err(|e| RpcError::new("SSRF_BLOCKED", format!("目标地址被安全策略拒绝: {e}")))?;
     }
+    ensure_reaper();
     let mut page = bridge
         .open(url)
         .await
@@ -309,6 +327,11 @@ pub async fn close(params: &Value) -> Result<Value, RpcError> {
         ))
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 浏览器网关空闲回收的轮询间隔（秒）。
+const IDLE_POLL_SECS: u64 = 60;
 
 #[cfg(test)]
 mod tests {

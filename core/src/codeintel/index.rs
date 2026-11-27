@@ -10,6 +10,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::UNIX_EPOCH;
 
@@ -262,6 +263,8 @@ pub struct ProjectIndex {
     workspace: PathBuf,
     db: Mutex<Connection>,
     extractor: SymbolExtractor,
+    /// 每次 `refresh()` 自增；repo map 等派生缓存据此失效。
+    generation: AtomicU64,
 }
 
 impl ProjectIndex {
@@ -297,11 +300,17 @@ impl ProjectIndex {
             workspace: workspace.to_path_buf(),
             db: Mutex::new(conn),
             extractor: SymbolExtractor::new(),
+            generation: AtomicU64::new(0),
         })
     }
 
     pub fn workspace(&self) -> &Path {
         &self.workspace
+    }
+
+    /// 当前索引代数；派生缓存（repo map）用 `(代数, 参数)` 做键。
+    pub fn generation(&self) -> u64 {
+        self.generation.load(Ordering::SeqCst)
     }
 
     /// 在锁内访问 SQLite 连接（复用清单等扩展表用；绝不把连接泄漏出去）。
@@ -315,6 +324,8 @@ impl ProjectIndex {
 
     /// 增量刷新：只重解析 (mtime, size) 变化的文件，清理已删除文件的记录。
     pub fn refresh(&self) -> anyhow::Result<IndexReport> {
+        // 先失效派生缓存，再动库：即使本轮 refresh 中途失败，也不能继续用旧地图。
+        self.generation.fetch_add(1, Ordering::SeqCst);
         let mut files = Vec::new();
         walk_workspace(&self.workspace, &mut files);
 
@@ -627,12 +638,16 @@ mod tests {
     fn db_key_strips_verbatim_prefix_and_all_illegal_chars() {
         let key = index_db_key(Path::new(r"\\?\D:\work\proj*?<>|\x"));
         assert!(
-            !key.chars().any(|c| matches!(c, '?' | '*' | '"' | '<' | '>' | '|' | '\\' | '/' | ':')),
+            !key.chars()
+                .any(|c| matches!(c, '?' | '*' | '"' | '<' | '>' | '|' | '\\' | '/' | ':')),
             "库名仍含 Windows 非法字符：{key}"
         );
         assert!(!key.chars().any(char::is_control), "库名含控制字符：{key}");
         assert!(key.starts_with("idx_D__work_proj"), "应保留可读前缀：{key}");
-        assert!(key.ends_with(".db") && key.contains('_'), "应有哈希后缀：{key}");
+        assert!(
+            key.ends_with(".db") && key.contains('_'),
+            "应有哈希后缀：{key}"
+        );
 
         // 稳定：同一路径每次得到同一个名字；不同路径不撞库。
         assert_eq!(key, index_db_key(Path::new(r"\\?\D:\work\proj*?<>|\x")));

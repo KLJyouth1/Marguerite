@@ -219,7 +219,7 @@ pub fn open(params: &Value) -> Value {
     let id = id_for_path(path);
     let now = chrono::Utc::now().to_rfc3339();
     let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
-    match guard.entries.iter().position(|w| w.id == id) {
+    let entry = match guard.entries.iter().position(|w| w.id == id) {
         Some(index) => {
             // 幂等：同一路径复用同一 id，但「打开」这个动作本身要计入最近时间。
             let before = guard.entries[index].clone();
@@ -229,7 +229,7 @@ pub fn open(params: &Value) -> Value {
                 guard.entries[index] = before;
                 return save_failure(error);
             }
-            json!({ "workspace": view(&entry) })
+            entry
         }
         None => {
             let entry = WorkspaceEntry {
@@ -243,9 +243,17 @@ pub fn open(params: &Value) -> Value {
             if let Err(error) = guard.upsert(entry.clone()) {
                 return save_failure(error);
             }
-            json!({ "workspace": view(&entry) })
+            entry
         }
+    };
+    // 落盘回读：save/upsert 不报错 ≠ 条目真进了 workspaces.json。重新读盘确认该 id 在场，
+    // 避免「内存改了、磁盘没落」的假打开（返回的 workspace 必须是磁盘事实）。
+    let disk = std::fs::read_to_string(WorkspaceStore::path()).unwrap_or_default();
+    let persisted: Vec<WorkspaceEntry> = serde_json::from_str(&disk).unwrap_or_default();
+    if !persisted.iter().any(|w| w.id == entry.id) {
+        return save_failure("工作区注册表回读失败：写入后磁盘上找不到该条目".to_string());
     }
+    json!({ "workspace": view(&entry) })
 }
 
 /// `workspaces.create`：新建项目工作区文件夹并注册（对齐 Tauri create_workspace_folder）。

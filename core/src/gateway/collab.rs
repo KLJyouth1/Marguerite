@@ -1,6 +1,14 @@
 //! 企业协同 SSH 方法族（collab.ssh.*）
 //!
 //! 管理 SSH 主机台账（list/add/remove），支持真实 ssh CLI 探测与远程执行。
+//!
+//! ## 主机密钥（TOFU）
+//!
+//! 非交互连接下 `StrictHostKeyChecking=ask` 没有 tty 可问，首次连接必然失败。
+//! 这里统一用 `accept-new`：首次连接信任并写入 `known_hosts`（TOFU），
+//! 之后密钥变更会被 ssh 拒绝并原样上报 `HOST_KEY_UNVERIFIED`。
+//! 探测成功时回传 `known_hosts` 里该主机的指纹，便于人工核对——指纹取不到就
+//! 明确为空，不编造。
 
 use std::path::PathBuf;
 
@@ -193,11 +201,99 @@ pub async fn collab_ssh_probe(params: &Value) -> Value {
     probe_ssh_entry(&entry).await
 }
 
+/// POSIX shell 单引号转义（远端路径拼进 `cd` 时使用）。
+fn shell_single_quote(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('\'');
+    for c in value.chars() {
+        if c == '\'' {
+            out.push_str("'\\''");
+        } else {
+            out.push(c);
+        }
+    }
+    out.push('\'');
+    out
+}
+
+/// 远端工作目录 → `cd -- '<dir>' && ` 前缀；未指定时返回空前缀。
+///
+/// `--` 保证以 `-` 开头的目录名不会被 `cd` 当成选项；`&&` 保证进不去目录时
+/// **直接失败**，而不是在错误的目录里执行任务。
+fn cwd_prefix(cwd: Option<&str>) -> Result<String, String> {
+    let Some(raw) = cwd.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(String::new());
+    };
+    if raw.chars().any(char::is_control) {
+        return Err("cwd 不得含控制字符（换行/制表等）".to_string());
+    }
+    Ok(format!("cd -- {} && ", shell_single_quote(raw)))
+}
+
+/// 把 ssh stderr 归到可判定的失败类别，避免把「认证失败」和「网络不通」混成一句。
+fn classify_ssh_failure(stderr: &str) -> &'static str {
+    let s = stderr.to_ascii_lowercase();
+    if s.contains("remote host identification has changed")
+        || s.contains("host key verification failed")
+    {
+        "HOST_KEY_UNVERIFIED"
+    } else if s.contains("permission denied")
+        || s.contains("no supported authentication methods")
+        || s.contains("too many authentication failures")
+    {
+        "AUTH_FAILED"
+    } else if s.contains("could not resolve hostname") {
+        "DNS_FAILED"
+    } else if s.contains("connection refused") {
+        "CONNECT_REFUSED"
+    } else if s.contains("timed out") || s.contains("timeout") {
+        "CONNECT_TIMEOUT"
+    } else {
+        "SSH_FAILED"
+    }
+}
+
+/// 从本机默认 `known_hosts` 读出该主机已信任的指纹（取不到返回 None，不猜）。
+fn known_host_fingerprint(host: &str, port: u16) -> Option<String> {
+    let known = dirs::home_dir()?.join(".ssh").join("known_hosts");
+    if !known.exists() {
+        return None;
+    }
+    let needle = if port == DEFAULT_SSH_PORT {
+        host.to_string()
+    } else {
+        format!("[{host}]:{port}")
+    };
+    let out = std::process::Command::new("ssh-keygen")
+        .silent()
+        .arg("-F")
+        .arg(&needle)
+        .arg("-l")
+        .arg("-f")
+        .arg(&known)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if text.is_empty() {
+        None
+    } else {
+        Some(text)
+    }
+}
+
 /// ssh 选项语义：`-i` 必须在 destination 之前，否则会被当成远程命令的一部分。
+///
+/// `StrictHostKeyChecking=accept-new`：首次连接信任并落盘（TOFU），已记录主机的
+/// 密钥变更仍会被拒绝——非交互环境下不能停留在 `ask`，否则新主机永远连不上。
 fn build_ssh_args(entry: &CollabSshEntry, command: &str, connect_timeout: u64) -> Vec<String> {
     let mut args = vec![
         "-o".to_string(),
         "BatchMode=yes".to_string(),
+        "-o".to_string(),
+        "StrictHostKeyChecking=accept-new".to_string(),
         "-o".to_string(),
         format!("ConnectTimeout={connect_timeout}"),
         "-p".to_string(),
@@ -222,14 +318,48 @@ async fn probe_ssh_entry(entry: &CollabSshEntry) -> Value {
     {
         return blocked;
     }
+    let started = std::time::Instant::now();
     let mut cmd = tokio::process::Command::new("ssh");
     cmd.silent().args(build_ssh_args(entry, "echo ok", 4));
+    let elapsed = || started.elapsed().as_millis() as u64;
     match cmd.output().await {
-        Ok(o) if o.status.success() => json!({ "ok": true, "message": "SSH 连接成功" }),
-        Ok(o) => {
-            json!({ "ok": false, "error": String::from_utf8_lossy(&o.stderr).trim().to_string() })
+        // 探测本身就是一次远端命令执行（echo ok），成功必须同时满足：
+        // 进程成功退出 + 远端真的回了内容，两个条件缺一都不算「连上」。
+        Ok(o) if o.status.success() => {
+            let stdout = String::from_utf8_lossy(&o.stdout).trim().to_string();
+            if stdout.is_empty() {
+                return json!({
+                    "ok": false,
+                    "code": "SSH_EMPTY_PROBE",
+                    "error": "ssh 退出成功但远端无输出，无法确认命令真的执行",
+                    "durationMs": elapsed(),
+                });
+            }
+            json!({
+                "ok": true,
+                "message": "SSH 连接成功",
+                "exitCode": o.status.code(),
+                "stdout": stdout,
+                "durationMs": elapsed(),
+                "hostKey": known_host_fingerprint(&entry.host, entry.port),
+            })
         }
-        Err(e) => json!({ "ok": false, "error": e.to_string() }),
+        Ok(o) => {
+            let stderr = String::from_utf8_lossy(&o.stderr).trim().to_string();
+            json!({
+                "ok": false,
+                "code": classify_ssh_failure(&stderr),
+                "error": stderr,
+                "exitCode": o.status.code(),
+                "durationMs": elapsed(),
+            })
+        }
+        Err(e) => json!({
+            "ok": false,
+            "code": "SSH_SPAWN_FAILED",
+            "error": e.to_string(),
+            "durationMs": elapsed(),
+        }),
     }
 }
 
@@ -289,13 +419,28 @@ async fn exec_ssh_entry(entry: &CollabSshEntry, command: &str, params: &Value) -
     if let Err(error) = validate_ssh_entry(entry) {
         return json!({ "ok": false, "code": "INVALID_PARAMS", "error": error });
     }
+    let cwd = param_str(params, "cwd", "cwd", "").trim().to_string();
+    let prefix = match cwd_prefix(if cwd.is_empty() {
+        None
+    } else {
+        Some(cwd.as_str())
+    }) {
+        Ok(prefix) => prefix,
+        Err(error) => {
+            return json!({ "ok": false, "code": "INVALID_PARAMS", "error": error })
+        }
+    };
+    // 审批对象必须是**真正要执行的整条命令**（含 cd 前缀），否则审批看到的
+    // 和实际跑的不是一回事。
+    let full_command = format!("{prefix}{command}");
     if let Some(blocked) =
-        remote_command_approval_blocked(entry, "collab.ssh.exec", command).await
+        remote_command_approval_blocked(entry, "collab.ssh.exec", &full_command).await
     {
         return blocked;
     }
+    let started = std::time::Instant::now();
     let mut cmd = tokio::process::Command::new("ssh");
-    cmd.silent().args(build_ssh_args(entry, command, 8));
+    cmd.silent().args(build_ssh_args(entry, &full_command, 8));
     let fut = cmd.output();
     // 超时可由调用方声明（模型给出的 `timeoutSec` / `timeout_sec`），
     // 未声明时按自适应预算的 Standard 档（300s）；仍钳制在 5s..1800s。
@@ -315,15 +460,42 @@ async fn exec_ssh_entry(entry: &CollabSshEntry, command: &str, params: &Value) -
                 .as_secs()
         })
         .clamp(5, crate::agent::budget_policy::MAX_STEP_SECS);
+    // 耗时必须在命令结束后读，不能在此之前取样（否则永远是 0ms）。
+    let elapsed = || started.elapsed().as_millis() as u64;
     match tokio::time::timeout(std::time::Duration::from_secs(secs), fut).await {
-        Err(_) => json!({ "ok": false, "error": format!("命令执行超时（{secs}s）") }),
-        Ok(Err(e)) => json!({ "ok": false, "error": e.to_string() }),
-        Ok(Ok(o)) => json!({
-            "ok": o.status.success(),
-            "exitCode": o.status.code(),
-            "stdout": String::from_utf8_lossy(&o.stdout).trim().to_string(),
-            "stderr": String::from_utf8_lossy(&o.stderr).trim().to_string(),
+        Err(_) => json!({
+            "ok": false,
+            "code": "SSH_EXEC_TIMEOUT",
+            "error": format!("命令执行超时（{secs}s）"),
+            "durationMs": elapsed(),
+            "cwd": cwd,
         }),
+        Ok(Err(e)) => json!({
+            "ok": false,
+            "code": "SSH_SPAWN_FAILED",
+            "error": e.to_string(),
+            "durationMs": elapsed(),
+            "cwd": cwd,
+        }),
+        Ok(Ok(o)) => {
+            let stderr = String::from_utf8_lossy(&o.stderr).trim().to_string();
+            let ok = o.status.success();
+            // 非零退出是命令的结论，不是连接故障；只有失败时才分类 stderr。
+            let code = if ok {
+                Value::Null
+            } else {
+                Value::String(classify_ssh_failure(&stderr).to_string())
+            };
+            json!({
+                "ok": ok,
+                "code": code,
+                "exitCode": o.status.code(),
+                "stdout": String::from_utf8_lossy(&o.stdout).trim().to_string(),
+                "stderr": stderr,
+                "durationMs": elapsed(),
+                "cwd": cwd,
+            })
+        }
     }
 }
 
@@ -374,8 +546,8 @@ mod approval_guard_tests {
     }
 
     /// W3.1：远程命令在批准之前**绝不 spawn ssh**。
-    /// 单元测试环境没有审批宿主：非交互 pending 立即 fail-closed（APPROVAL_DENIED），
-    /// 或走 10ms 短门超时（APPROVAL_TIMEOUT，见 `agent_gate()` 的 cfg(test) 分支）。
+    /// 单元测试环境没有审批宿主：直接 `APPROVAL_UNAVAILABLE`（无人可裁决，已与用户拒绝分开），
+    /// 或走 10ms 短门超时（`APPROVAL_TIMEOUT`，见 `agent_gate()` 的 cfg(test) 分支）。
     #[tokio::test]
     async fn remote_exec_is_blocked_before_ssh_spawn_without_approval() {
         let _singleton_guard = crate::tests::test_serialization::lock().await;
@@ -383,7 +555,13 @@ mod approval_guard_tests {
         assert_eq!(out["ok"], false, "{out}");
         let code = out["code"].as_str().unwrap_or("");
         assert!(
-            ["APPROVAL_TIMEOUT", "APPROVAL_DENIED", "APPROVAL_PENDING"].contains(&code),
+            [
+                "APPROVAL_TIMEOUT",
+                "APPROVAL_DENIED",
+                "APPROVAL_PENDING",
+                "APPROVAL_UNAVAILABLE"
+            ]
+            .contains(&code),
             "必须由审批分支拒绝，实际: {out}"
         );
         // 批准前不得执行：没有 ssh 的 stdout/exitCode，也没有「命令执行超时」文案。
@@ -437,6 +615,47 @@ mod approval_guard_tests {
         assert!(!no_key.iter().any(|a| a == "-i"));
     }
 
+    /// cwd 必须：空值不加前缀、含单引号正确转义、含控制字符直接拒绝。
+    /// 失败要 fail-closed —— 绝不能把一个可疑目录拼进远端命令。
+    #[test]
+    fn cwd_prefix_is_quoted_and_fails_closed() {
+        assert_eq!(cwd_prefix(None).unwrap(), "");
+        assert_eq!(cwd_prefix(Some("   ")).unwrap(), "");
+        assert_eq!(cwd_prefix(Some("/srv/app")).unwrap(), "cd -- '/srv/app' && ");
+        assert_eq!(
+            cwd_prefix(Some("/srv/it's")).unwrap(),
+            "cd -- '/srv/it'\\''s' && "
+        );
+        assert!(cwd_prefix(Some("/srv\nrm -rf /")).is_err());
+        assert!(cwd_prefix(Some("/srv\tapp")).is_err());
+    }
+
+    /// 失败类别不得被拍平成一句「连接失败」：认证问题与网络问题后续处置完全不同。
+    #[test]
+    fn ssh_failures_are_classified() {
+        assert_eq!(
+            classify_ssh_failure("Host key verification failed."),
+            "HOST_KEY_UNVERIFIED"
+        );
+        assert_eq!(
+            classify_ssh_failure("Permission denied (publickey)."),
+            "AUTH_FAILED"
+        );
+        assert_eq!(
+            classify_ssh_failure("ssh: Could not resolve hostname nope.invalid"),
+            "DNS_FAILED"
+        );
+        assert_eq!(
+            classify_ssh_failure("connect to host h port 22: Connection refused"),
+            "CONNECT_REFUSED"
+        );
+        assert_eq!(
+            classify_ssh_failure("banner exchange: Connection timed out"),
+            "CONNECT_TIMEOUT"
+        );
+        assert_eq!(classify_ssh_failure("something else"), "SSH_FAILED");
+    }
+
     #[tokio::test]
     async fn illegal_ledger_entry_is_rejected_before_probe_spawn() {
         let _singleton_guard = crate::tests::test_serialization::lock().await;
@@ -467,7 +686,13 @@ mod approval_guard_tests {
         assert_eq!(out["ok"], false, "{out}");
         let code = out["code"].as_str().unwrap_or("");
         assert!(
-            ["APPROVAL_TIMEOUT", "APPROVAL_DENIED", "APPROVAL_PENDING"].contains(&code),
+            [
+                "APPROVAL_TIMEOUT",
+                "APPROVAL_DENIED",
+                "APPROVAL_PENDING",
+                "APPROVAL_UNAVAILABLE"
+            ]
+            .contains(&code),
             "必须由审批分支拒绝，实际: {out}"
         );
         assert!(out.get("stdout").is_none(), "{out}");

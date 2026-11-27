@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 
 use crate::assistant::brief::{self, PinnedItem};
+use crate::assistant::proactive::{self, NewItem};
 use crate::assistant::profile::UserProfile;
 use crate::assistant::scope::{self, AssistantScope};
 use crate::gateway::methods::GatewayContext;
@@ -189,6 +190,206 @@ pub fn facts_delete(_ctx: &GatewayContext, params: &Value) -> Value {
             "code": "ASSISTANT_FACT_DELETE_FAILED",
             "message": format!("删除事实失败: {message}"),
         }),
+    }
+}
+
+// ───────────────────────── 本地主动关注（Linger 借鉴） ─────────────────────────
+//
+// 这一组 RPC 只读写 `assistant_proactive.json`，不新增页面、不主动弹窗。
+// 决策与送达分离：`decide` 只回答“现在该不该说”，`settle` 才记“真的送达”。
+
+/// `assistant.proactive.status`：策略、计数、规则、线索与落盘路径。
+pub fn proactive_status(_ctx: &GatewayContext, _params: &Value) -> Value {
+    proactive::status_value(proactive::now_ms())
+}
+
+/// `assistant.proactive.inbox`：入参 `{state?}`（new/deferred/delivered/silent/expired/all）。
+pub fn proactive_inbox(_ctx: &GatewayContext, params: &Value) -> Value {
+    let filter = params.get("state").and_then(Value::as_str);
+    proactive::inbox_value(&proactive::load_state(), filter)
+}
+
+/// `assistant.proactive.enqueue`：把一条有出处的事件放进本地收件箱。
+///
+/// 入参：`{source, kind, title, summary?, facts?, next_step?, occurred_at_ms?,
+/// due_at_ms?, dedupe_key?}`。时间既接受毫秒数，也接受 RFC3339 字符串。
+pub fn proactive_enqueue(_ctx: &GatewayContext, params: &Value) -> Value {
+    let facts = params
+        .get("facts")
+        .and_then(Value::as_array)
+        .map(|rows| {
+            rows.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let occurred = match parse_time_ms(params.get("occurred_at_ms")) {
+        Ok(v) => v,
+        Err(message) => return rpc_error("PROACTIVE_TIME_INVALID", &message),
+    };
+    let due = match parse_time_ms(params.get("due_at_ms")) {
+        Ok(v) => v,
+        Err(message) => return rpc_error("PROACTIVE_TIME_INVALID", &message),
+    };
+    let req = NewItem {
+        source: params
+            .get("source")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string(),
+        kind: params
+            .get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string(),
+        title: params
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string(),
+        summary: params
+            .get("summary")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string(),
+        facts,
+        next_step: params
+            .get("next_step")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+        occurred_at_ms: occurred,
+        due_at_ms: due,
+        dedupe_key: params
+            .get("dedupe_key")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+    };
+    match proactive::enqueue(req) {
+        Ok((item, created)) => json!({
+            "success": true,
+            "created": created,
+            "item": item,
+        }),
+        Err(message) => rpc_error("PROACTIVE_ENQUEUE_REJECTED", &message),
+    }
+}
+
+/// `assistant.proactive.decide`：入参 `{id, now_ms?}`，只判断不落账。
+pub fn proactive_decide(_ctx: &GatewayContext, params: &Value) -> Value {
+    let id = match required_id(params) {
+        Ok(id) => id,
+        Err(value) => return value,
+    };
+    let now = params
+        .get("now_ms")
+        .and_then(Value::as_i64)
+        .unwrap_or_else(proactive::now_ms);
+    match proactive::decide_item(&id, now) {
+        Ok(decision) => json!({"success": true, "decision": decision}),
+        Err(message) => rpc_error("PROACTIVE_ITEM_NOT_FOUND", &message),
+    }
+}
+
+/// `assistant.proactive.settle`：入参 `{id, delivered, defer_minutes?}`，投递后落账。
+pub fn proactive_settle(_ctx: &GatewayContext, params: &Value) -> Value {
+    let id = match required_id(params) {
+        Ok(id) => id,
+        Err(value) => return value,
+    };
+    let delivered = match params.get("delivered") {
+        Some(Value::Bool(v)) => *v,
+        None => false,
+        Some(_) => return rpc_error("PROACTIVE_DELIVERED_INVALID", "delivered 必须是布尔值"),
+    };
+    let defer = params.get("defer_minutes").and_then(Value::as_i64);
+    let now = params
+        .get("now_ms")
+        .and_then(Value::as_i64)
+        .unwrap_or_else(proactive::now_ms);
+    match proactive::settle(&id, delivered, defer, now) {
+        Ok(item) => json!({"success": true, "item": item}),
+        Err(message) => rpc_error("PROACTIVE_ITEM_NOT_FOUND", &message),
+    }
+}
+
+/// `assistant.proactive.reply`：入参 `{id, reply}`，把“以后直接说 / 太晚了 / 别提醒”学成规则。
+pub fn proactive_reply(_ctx: &GatewayContext, params: &Value) -> Value {
+    let id = match required_id(params) {
+        Ok(id) => id,
+        Err(value) => return value,
+    };
+    let reply = params
+        .get("reply")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or("");
+    if reply.is_empty() {
+        return rpc_error("PROACTIVE_REPLY_EMPTY", "reply 不能为空");
+    }
+    match proactive::learn_from_reply(&id, reply, proactive::now_ms()) {
+        Ok(Some(learning)) => json!({"success": true, "learning": learning}),
+        Ok(None) => json!({
+            "success": true,
+            "learning": Value::Null,
+            "note": "这句话不是“怎么提醒我”的信号，未写入任何线索",
+        }),
+        Err(message) => rpc_error("PROACTIVE_ITEM_NOT_FOUND", &message),
+    }
+}
+
+/// `assistant.proactive.review`：每日复盘（规则合并 + 计数，不做模型总结）。
+pub fn proactive_review(_ctx: &GatewayContext, _params: &Value) -> Value {
+    let mut value = proactive::review(proactive::now_ms());
+    if let Some(obj) = value.as_object_mut() {
+        obj.insert("success".to_string(), Value::Bool(true));
+    }
+    value
+}
+
+/// `assistant.proactive.policy.set`：只更新显式给出的字段，非法值拒绝。
+pub fn proactive_policy_set(_ctx: &GatewayContext, params: &Value) -> Value {
+    match proactive::update_policy(params) {
+        Ok(policy) => json!({"success": true, "policy": policy}),
+        Err(message) => rpc_error("PROACTIVE_POLICY_INVALID", &message),
+    }
+}
+
+fn required_id(params: &Value) -> Result<String, Value> {
+    params
+        .get("id")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .ok_or_else(|| rpc_error("PROACTIVE_ID_REQUIRED", "需要 id（assistant.proactive.inbox 返回的 item.id）"))
+}
+
+fn rpc_error(code: &str, message: &str) -> Value {
+    json!({"success": false, "code": code, "message": message})
+}
+
+/// 时间参数：毫秒数或 RFC3339；`null`/缺省 = `None`。
+fn parse_time_ms(value: Option<&Value>) -> Result<Option<i64>, String> {
+    match value {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Number(n)) => n
+            .as_i64()
+            .map(Some)
+            .ok_or_else(|| "时间戳必须是整数毫秒".to_string()),
+        Some(Value::String(s)) => {
+            let raw = s.trim();
+            if raw.is_empty() {
+                return Ok(None);
+            }
+            if let Ok(ms) = raw.parse::<i64>() {
+                return Ok(Some(ms));
+            }
+            chrono::DateTime::parse_from_rfc3339(raw)
+                .map(|dt| Some(dt.timestamp_millis()))
+                .map_err(|e| format!("时间既不是毫秒数也不是 RFC3339: {e}"))
+        }
+        Some(_) => Err("时间必须是毫秒数或 RFC3339 字符串".to_string()),
     }
 }
 
@@ -739,6 +940,82 @@ mod tests {
                 .all(|r| r.id != id),
             "删除后不得仍可读回"
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// 主动关注 RPC 往返：开启 → 入箱 → 判断 → 送达记账 → 回复学习。
+    /// 全部使用显式 `now_ms`，不依赖测试运行时的本地钟点。
+    #[test]
+    fn proactive_rpc_roundtrip() {
+        let dir = isolated_dir("proactive-roundtrip");
+        let ctx = test_ctx();
+        // `deliveredToday` 按**运行当天**的本地日期统计；固定写 2026-11-21 会在
+        // 第二天起稳定失败。这里只固定当天 10:00，避免依赖测试运行的钟点。
+        let today = chrono::Local::now().date_naive();
+        let now = today
+            .and_hms_opt(10, 0, 0)
+            .expect("合法钟点")
+            .and_local_timezone(chrono::Local)
+            .single()
+            .expect("合法本地时间")
+            .timestamp_millis();
+
+        let on = proactive_policy_set(&ctx, &json!({"enabled": true}));
+        assert_eq!(on["success"], true, "{on:?}");
+        assert_eq!(on["policy"]["enabled"], true);
+
+        let enq = proactive_enqueue(
+            &ctx,
+            &json!({
+                "source": "task",
+                "kind": "task_done",
+                "title": "导出完成",
+                "summary": "24 秒先导片已落盘",
+                "facts": ["产物：deliverables/media-1116/drama/teaser.mp4"],
+                "next_step": "检查首帧",
+                "due_at_ms": now - 1000,
+                "dedupe_key": "task:teaser:done"
+            }),
+        );
+        assert_eq!(enq["success"], true, "{enq:?}");
+        assert_eq!(enq["created"], true);
+        let id = enq["item"]["id"].as_str().expect("item.id").to_string();
+
+        // 下一次对话的简报必须能看到待关注事项（不新增页面也能“主动”提一句）。
+        let brief = brief_get(&ctx, &json!({"max_chars": 500}));
+        let loops = brief["open_loops"].as_array().cloned().unwrap_or_default();
+        assert!(
+            loops.iter().any(|v| v.as_str().unwrap_or("").contains("导出完成")),
+            "brief.open_loops 应包含刚入箱的事件：{brief:?}"
+        );
+
+        let decision = proactive_decide(&ctx, &json!({"id": id, "now_ms": now}));
+        assert_eq!(decision["success"], true, "{decision:?}");
+        assert_eq!(decision["decision"]["action"], "tell_now");
+        assert!(decision["decision"]["message"]
+            .as_str()
+            .unwrap_or("")
+            .contains("导出完成"));
+
+        let settled = proactive_settle(
+            &ctx,
+            &json!({"id": id, "delivered": true, "now_ms": now}),
+        );
+        assert_eq!(settled["success"], true, "{settled:?}");
+        assert_eq!(settled["item"]["state"], "delivered");
+        assert_eq!(
+            proactive_status(&ctx, &json!({}))["counts"]["deliveredToday"],
+            1
+        );
+
+        let learned = proactive_reply(
+            &ctx,
+            &json!({"id": id, "reply": "以后这类直接告诉我"}),
+        );
+        assert_eq!(learned["success"], true, "{learned:?}");
+        assert_eq!(learned["learning"]["signal"], "tell_now");
+        assert_eq!(learned["learning"]["rule_added"], true);
+
         let _ = std::fs::remove_dir_all(dir);
     }
 

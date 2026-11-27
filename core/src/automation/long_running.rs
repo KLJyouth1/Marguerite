@@ -9,11 +9,13 @@
 //!
 //! 设计为内存态、同步、离线可测；持久化钩子（SQLite）作为后续增量接入。
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use anyhow::{anyhow, Result};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
+
+use crate::orchestration::task_state::{BlockedCode, BlockedOn};
 
 /// 最大重试次数
 pub const MAX_RETRIES: u32 = 5;
@@ -21,6 +23,15 @@ pub const MAX_RETRIES: u32 = 5;
 pub const HEARTBEAT_TIMEOUT_MULTIPLIER: i64 = 3;
 /// 默认最长运行小时数（7 天）
 pub const DEFAULT_MAX_DURATION_HOURS: f64 = 168.0;
+/// 静默三档·第一档：产出静默 600s 记为 quiet。
+///
+/// 只记录、不打扰——任务可能只是在跑一个很长的步骤。三档是给人排查用的，
+/// **不得**为了「看得出效果」把阈值调成几秒。
+pub const QUIET_LOG_SECS: i64 = 600;
+/// 静默三档·第二档：静默 900s 记为 poke，必须落到 `blockedOn` 让用户看见。
+pub const QUIET_POKE_SECS: i64 = 900;
+/// 静默三档·第三档：静默 1800s 记为 stuck，必须落到 `blockedOn`。
+pub const QUIET_STUCK_SECS: i64 = 1800;
 
 /// 合法阶段
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,6 +95,130 @@ impl TaskStatus {
     }
 }
 
+/// 静默档位（阈值见 [`QUIET_LOG_SECS`] / [`QUIET_POKE_SECS`] / [`QUIET_STUCK_SECS`]）。
+///
+/// 为什么分档而不是一个 bool：排查「任务是不是卡住了」需要区分「刚安静」「该提醒」
+/// 「该判死」。档位必须能从事件里读出来（见 [`task_view_at`]），不能只写在注释里。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SilenceLevel {
+    /// 有产出 / 未静默
+    Active,
+    /// 静默 ≥600s：只记录
+    Quiet,
+    /// 静默 ≥900s：poke，必须落到 `blockedOn`
+    Poke,
+    /// 静默 ≥1800s：stuck，必须落到 `blockedOn`
+    Stuck,
+}
+
+impl SilenceLevel {
+    /// 线上稳定词（不新造状态词）。
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SilenceLevel::Active => "active",
+            SilenceLevel::Quiet => "quiet",
+            SilenceLevel::Poke => "poke",
+            SilenceLevel::Stuck => "stuck",
+        }
+    }
+
+    /// 按静默秒数归档（边界含等于：600 即 quiet，900 即 poke，1800 即 stuck）。
+    pub fn from_silence_seconds(secs: i64) -> Self {
+        if secs >= QUIET_STUCK_SECS {
+            Self::Stuck
+        } else if secs >= QUIET_POKE_SECS {
+            Self::Poke
+        } else if secs >= QUIET_LOG_SECS {
+            Self::Quiet
+        } else {
+            Self::Active
+        }
+    }
+
+    /// poke / stuck 必须在界面上可见（quiet 只记录，不打扰）。
+    pub fn needs_attention(self) -> bool {
+        matches!(self, Self::Poke | Self::Stuck)
+    }
+}
+
+/// 静默快照：**双信号**——静默时长（输出信号）× 进程是否还活着（存活信号）。
+///
+/// 为什么必须是两个信号：只看心跳，会把「活着但卡住」当成健康（心跳是独立循环，
+/// 不代表有产出）；只看静默，会把「进程已死」当成「还在慢慢跑」。这与 05 Foreman
+/// 的 `stream.jsonl` 最后事件时间 + pid 存活同形，但**不抄它 poke 只打印的缺陷**：
+/// 这里 poke/stuck 必须经 [`Self::blocked_on`] 落到 `blockedOn` 上。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SilenceSnapshot {
+    /// 档位
+    pub level: SilenceLevel,
+    /// 距最后一次产出的秒数
+    pub silent_seconds: i64,
+    /// 心跳仍新鲜且任务在跑 = 进程还活着
+    pub process_alive: bool,
+}
+
+impl SilenceSnapshot {
+    /// poke/stuck 落到 `BlockedOn`（走既有七码，不新造状态词）。
+    ///
+    /// - 进程活着但没输出 → `tool_retry`（还在跑，等待下一次产出）
+    /// - 进程已死 → `resource`（需要资源重启，`reason=process_gone`）
+    ///
+    /// quiet 返回 `None`：只记录，不阻塞。
+    pub fn blocked_on(&self) -> Option<BlockedOn> {
+        if !self.level.needs_attention() {
+            return None;
+        }
+        let mut params = BTreeMap::new();
+        params.insert(
+            "silent_seconds".to_string(),
+            self.silent_seconds.to_string(),
+        );
+        if self.process_alive {
+            Some(BlockedOn {
+                code: BlockedCode::ToolRetry,
+                params,
+            })
+        } else {
+            params.insert("reason".to_string(), "process_gone".to_string());
+            Some(BlockedOn {
+                code: BlockedCode::Resource,
+                params,
+            })
+        }
+    }
+}
+
+/// 卡住后的下一步动作（只描述决策，不执行模型/工具）。
+///
+/// 「知道卡住」与「怎么接着干」之间缺的就是这一段：静默快照只回答「是不是卡了」，
+/// 这里把卡住翻译成可执行的下一步，供上层直接照做。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StuckAction {
+    /// 进程还活着：催一下，等下一次产出（状态不变，poke 已由 blockedOn 表达）
+    Poke,
+    /// 进程已死：转 paused，交给 `resume_from_checkpoint` 从检查点续跑
+    PauseForResume,
+    /// 进程已死且重试次数耗尽：转 paused 但不再自动续跑，等人处置
+    Exhausted,
+}
+
+/// 一次「卡住 → 下一步」的处置建议。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StuckRecovery {
+    pub task_id: String,
+    /// 距最后一次产出的秒数（判定依据，非心跳）
+    pub silent_seconds: i64,
+    /// 心跳是否新鲜
+    pub process_alive: bool,
+    pub action: StuckAction,
+    /// 续跑应从哪个阶段接上（无检查点 = analyze）
+    pub resume_stage: Stage,
+    pub retry_count: u32,
+    pub max_retries: u32,
+}
+
 /// 任务检查点（可恢复状态快照）
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Checkpoint {
@@ -106,6 +241,13 @@ pub struct LongRunningTask {
     pub started_at_ms: i64,
     /// 最后心跳（毫秒）
     pub last_heartbeat_ms: i64,
+    /// 最后一次可见产出的时刻（毫秒）——静默档位的「输出」信号。
+    ///
+    /// 心跳只代表进程还活着，**不得**刷新它；否则「活着但没输出」永远测不出来。
+    /// 检查点会刷新它（见 [`LongRunningTask::save_checkpoint`]），其它真实输出
+    /// 请调用 [`LongRunningTask::note_output`]。该字段不入库：重启后 running 任务
+    /// 一律转 `Interrupted`，静默判定不参与恢复。
+    pub last_output_ms: i64,
     /// 状态
     pub status: TaskStatus,
     /// 检查点列表
@@ -129,6 +271,7 @@ impl LongRunningTask {
             goal: goal.to_string(),
             started_at_ms: now,
             last_heartbeat_ms: now,
+            last_output_ms: now,
             status: TaskStatus::Running,
             checkpoints: Vec::new(),
             heartbeat_interval_s: heartbeat_interval_s.max(1),
@@ -145,11 +288,23 @@ impl LongRunningTask {
 
     /// 保存检查点
     pub fn save_checkpoint(&mut self, stage: Stage, state: serde_json::Value) {
+        let now = Utc::now().timestamp_millis();
         self.checkpoints.push(Checkpoint {
             stage,
             state,
-            timestamp_ms: Utc::now().timestamp_millis(),
+            timestamp_ms: now,
         });
+        // 检查点就是真实产出：静默档位的「输出」信号随之刷新（心跳不刷新）。
+        self.note_output(now);
+    }
+
+    /// 记录一次可见产出（有输出但还没到检查点时调用）。
+    ///
+    /// 只允许时间前进，乱序的旧时间戳不得把静默时长改小。
+    pub fn note_output(&mut self, now_ms: i64) {
+        if now_ms > self.last_output_ms {
+            self.last_output_ms = now_ms;
+        }
     }
 
     /// 心跳是否超时（now_ms - last_heartbeat_ms > interval_s * 倍数 * 1000ms）
@@ -158,6 +313,38 @@ impl LongRunningTask {
     pub fn is_heartbeat_stale(&self, now_ms: i64) -> bool {
         now_ms - self.last_heartbeat_ms
             > self.heartbeat_interval_s * HEARTBEAT_TIMEOUT_MULTIPLIER * 1000
+    }
+
+    /// 距最后一次产出的秒数（不为负）。
+    pub fn silence_seconds(&self, now_ms: i64) -> i64 {
+        (now_ms - self.last_output_ms).max(0) / 1000
+    }
+
+    /// 进程存活信号：心跳仍新鲜，且任务处于 running / resumed。
+    ///
+    /// 这是「进程已死」与「活着但没输出」两条分支的判据：心跳陈旧 = 已死。
+    pub fn process_alive(&self, now_ms: i64) -> bool {
+        matches!(self.status, TaskStatus::Running | TaskStatus::Resumed)
+            && !self.is_heartbeat_stale(now_ms)
+    }
+
+    /// 双信号静默快照（输出 × 存活）。
+    ///
+    /// 终态（completed / failed / interrupted）一律 `Active`：任务已经结束，
+    /// 不该再被标成 stuck。
+    pub fn silence_snapshot(&self, now_ms: i64) -> SilenceSnapshot {
+        let silent_seconds = self.silence_seconds(now_ms);
+        let level = match self.status {
+            TaskStatus::Completed | TaskStatus::Failed | TaskStatus::Interrupted => {
+                SilenceLevel::Active
+            }
+            _ => SilenceLevel::from_silence_seconds(silent_seconds),
+        };
+        SilenceSnapshot {
+            level,
+            silent_seconds,
+            process_alive: self.process_alive(now_ms),
+        }
     }
 
     /// 最新检查点
@@ -237,6 +424,14 @@ impl LongRunningScheduler {
 
     /// 自动续跑：paused 且有检查点且未达 max_retries → Resumed（retry+1）。
     pub fn resume(&mut self, id: &str) -> Result<()> {
+        self.resume_from_checkpoint(id).map(|_| ())
+    }
+
+    /// 自动续跑并返回「从哪个检查点接着干」。
+    ///
+    /// 与 [`Self::resume`] 同一判据（paused + 有检查点 + 未达上限），额外把检查点
+    /// 还给调用方：恢复不只是改状态，还必须知道从哪一阶段、用什么状态续跑。
+    pub fn resume_from_checkpoint(&mut self, id: &str) -> Result<Checkpoint> {
         let t = self
             .tasks
             .get_mut(id)
@@ -244,9 +439,10 @@ impl LongRunningScheduler {
         if t.status != TaskStatus::Paused {
             return Err(anyhow!("任务非 paused 状态，无法续跑: {:?}", t.status));
         }
-        if t.latest_checkpoint().is_none() {
-            return Err(anyhow!("无检查点，无法续跑"));
-        }
+        let checkpoint = t
+            .latest_checkpoint()
+            .cloned()
+            .ok_or_else(|| anyhow!("无检查点，无法续跑"))?;
         if t.retry_count >= t.max_retries {
             return Err(anyhow!("已达最大重试次数 {}", t.max_retries));
         }
@@ -254,7 +450,57 @@ impl LongRunningScheduler {
         t.status = TaskStatus::Resumed;
         t.heartbeat();
         self.persist_quiet();
-        Ok(())
+        Ok(checkpoint)
+    }
+
+    /// 卡住处置：把 `SilenceLevel::Stuck` 翻译成下一步动作。
+    ///
+    /// - 进程还活着 → `Poke`，状态不动（心跳新鲜，杀进程只会把能跑的任务弄死）；
+    /// - 进程已死 → 转 `Paused`，返回 `PauseForResume`（重试耗尽则 `Exhausted`），
+    ///   这样既有的 [`Self::resume_from_checkpoint`] 就能接管，而不是永远停在 Running。
+    ///
+    /// 只认静默档位，不重复实现阈值；返回按 task_id 排序，保证可测与可复现。
+    pub fn recover_stuck(&mut self, now_ms: i64) -> Vec<StuckRecovery> {
+        let mut recovered = Vec::new();
+        let mut changed = false;
+        for t in self.tasks.values_mut() {
+            if !matches!(t.status, TaskStatus::Running | TaskStatus::Resumed) {
+                continue;
+            }
+            let snapshot = t.silence_snapshot(now_ms);
+            if snapshot.level != SilenceLevel::Stuck {
+                continue;
+            }
+            let resume_stage = t
+                .latest_checkpoint()
+                .map(|checkpoint| checkpoint.stage)
+                .unwrap_or(Stage::Analyze);
+            let action = if snapshot.process_alive {
+                StuckAction::Poke
+            } else {
+                t.status = TaskStatus::Paused;
+                changed = true;
+                if t.retry_count >= t.max_retries {
+                    StuckAction::Exhausted
+                } else {
+                    StuckAction::PauseForResume
+                }
+            };
+            recovered.push(StuckRecovery {
+                task_id: t.task_id.clone(),
+                silent_seconds: snapshot.silent_seconds,
+                process_alive: snapshot.process_alive,
+                action,
+                resume_stage,
+                retry_count: t.retry_count,
+                max_retries: t.max_retries,
+            });
+        }
+        if changed {
+            self.persist_quiet();
+        }
+        recovered.sort_by(|a, b| a.task_id.cmp(&b.task_id));
+        recovered
     }
 
     /// 显式暂停：running/resumed → paused（心跳保活停止，等待续跑）
@@ -385,7 +631,7 @@ fn open_db() -> Result<rusqlite::Connection> {
     // 换来全量重写亚秒级。busy_timeout 让并发写等待而不是立刻 SQLITE_BUSY。
     let _: String = db.query_row("PRAGMA journal_mode=WAL", [], |row| row.get(0))?;
     db.pragma_update(None, "synchronous", "NORMAL")?;
-    db.busy_timeout(std::time::Duration::from_secs(5))?;
+    db.busy_timeout(std::time::Duration::from_secs(BUSY_TIMEOUT_SECS))?;
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS long_running_tasks (
             task_id TEXT PRIMARY KEY,
@@ -528,6 +774,9 @@ impl LongRunningScheduler {
                     goal,
                     started_at_ms: started,
                     last_heartbeat_ms: heartbeat,
+                    // 静默字段不入库：重启后 running 一律转 Interrupted，
+                    // 这里用最后心跳兜底，只保证内存对象自洽。
+                    last_output_ms: heartbeat,
                     status,
                     checkpoints: checkpoint_from_json(&cps),
                     heartbeat_interval_s: interval,
@@ -554,7 +803,16 @@ impl LongRunningScheduler {
 
 /// 任务只读画像（供 RPC 与前端展示）
 pub fn task_view(t: &LongRunningTask) -> serde_json::Value {
-    serde_json::json!({
+    task_view_at(t, Utc::now().timestamp_millis())
+}
+
+/// 带静默档位的只读画像（`now_ms` 由调用方给：同一列表内所有任务用同一时刻口径）。
+///
+/// 档位、静默秒数、阈值、进程存活全部进 payload——用户与前端**从事件里读**，
+/// 不需要去读常量注释。poke/stuck 额外带 `blockedOn`（键不存在 = 未阻塞）。
+pub fn task_view_at(t: &LongRunningTask, now_ms: i64) -> serde_json::Value {
+    let snapshot = t.silence_snapshot(now_ms);
+    let mut view = serde_json::json!({
         "taskId": t.task_id,
         "goal": t.goal,
         "status": t.status.as_str(),
@@ -564,13 +822,32 @@ pub fn task_view(t: &LongRunningTask) -> serde_json::Value {
         "maxDurationHours": t.max_duration_hours,
         "retryCount": t.retry_count,
         "maxRetries": t.max_retries,
+        "silentSeconds": snapshot.silent_seconds,
+        "silenceLevel": snapshot.level.as_str(),
+        "processAlive": snapshot.process_alive,
+        "silenceThresholdsS": {
+            "quiet": QUIET_LOG_SECS,
+            "poke": QUIET_POKE_SECS,
+            "stuck": QUIET_STUCK_SECS,
+        },
         "checkpoints": t.checkpoints.iter().map(|c| serde_json::json!({
             "stage": c.stage.as_str(),
             "state": c.state,
             "timestampMs": c.timestamp_ms,
         })).collect::<Vec<_>>(),
-    })
+    });
+    if let Some(blocked) = snapshot.blocked_on() {
+        if let Ok(value) = serde_json::to_value(&blocked) {
+            view["blockedOn"] = value;
+        }
+    }
+    view
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 长任务库的锁等待上限（秒）。
+use crate::timeouts::BUSY_TIMEOUT_SECS;
 
 #[cfg(test)]
 mod tests {
@@ -581,27 +858,66 @@ mod tests {
     /// 会通过 `MARGUERITE_LONG_RUNNING_DB` 环境变量切换库路径，而其余测试的
     /// `register()` 内部 `persist_quiet()` 也会落库（默认配置目录或环境变量指向的临时库），
     /// 并行执行会互相污染（恢复计数偏差 / 心跳误判）。统一串行化保证确定性。
-    static TEST_LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
-    fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
-        TEST_LOCK
-            .get_or_init(|| std::sync::Mutex::new(()))
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+    fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+        crate::tests::test_serialization::lock_blocking()
+    }
+
+    /// 落库用例的隔离入口（沿用 task_queue / trust / goal 的 `with_temp_db` 约定）。
+    ///
+    /// ⚠️ **凡调用 `register()` / `persist()` / `restore_from_sqlite()` 的用例，必须先调用本函数**：
+    /// `sqlite_path()` 在未设 `MARGUERITE_LONG_RUNNING_DB` 时的回退是真实
+    /// `Config::config_dir()`，开箱跑一次 `cargo test --lib` 就会往用户真实
+    /// `~/.marguerite/long_running.db` 塞夹具任务（2026-11-26 实测 14,718 行，
+    /// failed 1,436 / interrupted 5,206）。纯内存用例（只碰 `LongRunningTask`）不受此约束。
+    fn with_temp_db(
+        tag: &str,
+    ) -> (
+        std::path::PathBuf,
+        std::path::PathBuf,
+        crate::tests::test_serialization::EnvVarGuard,
+    ) {
+        let tmp = crate::tests::test_serialization::unique_temp_path(tag);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let db_path = tmp.join("lrt.db");
+        let guard = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_LONG_RUNNING_DB",
+            db_path.as_os_str(),
+        );
+        (tmp, db_path, guard)
+    }
+
+    /// 隔离入口自身的守卫：`sqlite_path()` 必须读 `MARGUERITE_LONG_RUNNING_DB`。
+    ///
+    /// 若该读取被删掉或改名，上面所有 `with_temp_db` 用例会安静地改写到真实
+    /// `~/.marguerite/long_running.db` 却仍然全绿 —— 所以这里单独钉死，让漂移立刻见红。
+    #[test]
+    fn sqlite_path_honors_env_override() {
+        let _g = lock_tests();
+        let (tmp, db_path, _db_env) = with_temp_db("long-running-env-guard");
+        assert_eq!(sqlite_path(), db_path);
+        assert_ne!(
+            db_path,
+            crate::persistence::config::Config::config_dir().join("long_running.db")
+        );
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]
     fn register_creates_running_task() {
         let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-register");
         let mut s = LongRunningScheduler::new();
         let id = s.register("全量迁移", 30);
         let t = s.get(&id).unwrap();
         assert_eq!(t.status, TaskStatus::Running);
         assert_eq!(t.goal, "全量迁移");
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]
     fn heartbeat_updates_timestamp() {
         let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-heartbeat");
         let mut s = LongRunningScheduler::new();
         let id = s.register("x", 30);
         // 推进任务时间：直接改 started 较早，再 heartbeat
@@ -610,11 +926,13 @@ mod tests {
         s.heartbeat(&id).unwrap();
         let after = s.get(&id).unwrap().last_heartbeat_ms;
         assert!(after >= before);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]
     fn save_and_latest_checkpoint() {
         let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-checkpoint");
         let mut s = LongRunningScheduler::new();
         let id = s.register("x", 30);
         s.save_checkpoint(&id, Stage::Plan, json!({"step": 1}))
@@ -623,11 +941,13 @@ mod tests {
             .unwrap();
         let cp = s.get(&id).unwrap().latest_checkpoint().unwrap();
         assert_eq!(cp.stage, Stage::Execute);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]
     fn timeout_detect_pauses_stale_running() {
         let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-timeout-pause");
         let mut s = LongRunningScheduler::new();
         let id = s.register("x", 30); // interval=30s, timeout=90s
         let now = Utc::now().timestamp_millis();
@@ -636,11 +956,13 @@ mod tests {
         let paused = s.timeout_detect(now);
         assert_eq!(paused, vec![id.clone()]);
         assert_eq!(s.get(&id).unwrap().status, TaskStatus::Paused);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]
     fn timeout_detect_keeps_fresh_running() {
         let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-timeout-fresh");
         let mut s = LongRunningScheduler::new();
         let id = s.register("x", 30);
         let now = Utc::now().timestamp_millis();
@@ -648,11 +970,13 @@ mod tests {
         let paused = s.timeout_detect(now);
         assert!(paused.is_empty());
         assert_eq!(s.get(&id).unwrap().status, TaskStatus::Running);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]
     fn resume_from_paused_with_checkpoint() {
         let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-resume-checkpoint");
         let mut s = LongRunningScheduler::new();
         let id = s.register("x", 30);
         let now = Utc::now().timestamp_millis();
@@ -664,11 +988,13 @@ mod tests {
         let t = s.get(&id).unwrap();
         assert_eq!(t.status, TaskStatus::Resumed);
         assert_eq!(t.retry_count, 1);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]
     fn resume_rejects_no_checkpoint() {
         let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-resume-no-checkpoint");
         let mut s = LongRunningScheduler::new();
         let id = s.register("x", 30);
         let now = Utc::now().timestamp_millis();
@@ -676,11 +1002,13 @@ mod tests {
         s.timeout_detect(now);
         // 无 checkpoint → 拒绝
         assert!(s.resume(&id).is_err());
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]
     fn resume_rejects_max_retries() {
         let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-resume-max-retries");
         let mut s = LongRunningScheduler::new();
         let id = s.register("x", 30);
         let now = Utc::now().timestamp_millis();
@@ -690,28 +1018,116 @@ mod tests {
         let t = s.tasks.get_mut(&id).unwrap();
         t.retry_count = t.max_retries; // 已达上限
         assert!(s.resume(&id).is_err());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn recover_stuck_pokes_alive_and_pauses_dead() {
+        let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-recover-stuck");
+        let mut s = LongRunningScheduler::new();
+        let alive = s.register("活着但没输出", 30);
+        let dead = s.register("进程已死", 30);
+        let now = Utc::now().timestamp_millis();
+        for id in [alive.as_str(), dead.as_str()] {
+            let t = s.tasks.get_mut(id).unwrap();
+            t.last_output_ms = now - (QUIET_STUCK_SECS + 10) * 1000;
+        }
+        // 活着：心跳新鲜；已死：心跳同时陈旧（双信号必须分开判）。
+        s.tasks.get_mut(&dead).unwrap().last_heartbeat_ms = now - 200_000;
+
+        let recovered = s.recover_stuck(now);
+        assert_eq!(recovered.len(), 2);
+
+        let alive_rec = recovered.iter().find(|r| r.task_id == alive).unwrap();
+        assert_eq!(alive_rec.action, StuckAction::Poke);
+        assert!(alive_rec.process_alive);
+        assert_eq!(s.get(&alive).unwrap().status, TaskStatus::Running);
+
+        let dead_rec = recovered.iter().find(|r| r.task_id == dead).unwrap();
+        assert_eq!(dead_rec.action, StuckAction::PauseForResume);
+        assert!(!dead_rec.process_alive);
+        assert_eq!(s.get(&dead).unwrap().status, TaskStatus::Paused);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn recover_stuck_then_resume_from_last_checkpoint() {
+        let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-recover-resume");
+        let mut s = LongRunningScheduler::new();
+        let id = s.register("死掉但有检查点", 30);
+        s.save_checkpoint(&id, Stage::Execute, json!({ "step": 7 }))
+            .unwrap();
+        let now = Utc::now().timestamp_millis();
+        {
+            let t = s.tasks.get_mut(&id).unwrap();
+            t.last_output_ms = now - (QUIET_STUCK_SECS + 5) * 1000;
+            t.last_heartbeat_ms = now - 200_000;
+        }
+
+        let recovered = s.recover_stuck(now);
+        assert_eq!(recovered[0].action, StuckAction::PauseForResume);
+        assert_eq!(recovered[0].resume_stage, Stage::Execute);
+
+        let checkpoint = s.resume_from_checkpoint(&id).unwrap();
+        assert_eq!(checkpoint.stage, Stage::Execute);
+        assert_eq!(checkpoint.state["step"], json!(7));
+        let t = s.get(&id).unwrap();
+        assert_eq!(t.status, TaskStatus::Resumed);
+        assert_eq!(t.retry_count, 1);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn recover_stuck_exhausts_retries_without_auto_resume() {
+        let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-exhausted");
+        let mut s = LongRunningScheduler::new();
+        let id = s.register("重试耗尽", 30);
+        s.save_checkpoint(&id, Stage::Refine, json!({})).unwrap();
+        let now = Utc::now().timestamp_millis();
+        {
+            let t = s.tasks.get_mut(&id).unwrap();
+            t.last_output_ms = now - (QUIET_STUCK_SECS + 5) * 1000;
+            t.last_heartbeat_ms = now - 200_000;
+            t.retry_count = t.max_retries;
+        }
+
+        let recovered = s.recover_stuck(now);
+        assert_eq!(recovered[0].action, StuckAction::Exhausted);
+        assert_eq!(s.get(&id).unwrap().status, TaskStatus::Paused);
+        assert!(
+            s.resume_from_checkpoint(&id).is_err(),
+            "重试耗尽不得再自动续跑"
+        );
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]
     fn complete_and_fail_transitions() {
         let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-terminal");
         let mut s = LongRunningScheduler::new();
         let id = s.register("x", 30);
         s.complete(&id).unwrap();
         assert_eq!(s.get(&id).unwrap().status, TaskStatus::Completed);
         s.fail(&id).unwrap();
         assert_eq!(s.get(&id).unwrap().status, TaskStatus::Failed);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]
     fn restore_on_startup_pauses_stale() {
         let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-restore-on-startup");
         let mut s = LongRunningScheduler::new();
         let id = s.register("x", 30);
         let now = Utc::now().timestamp_millis();
         s.tasks.get_mut(&id).unwrap().last_heartbeat_ms = now - 200_000;
         let restored = s.restore_on_startup(now);
         assert_eq!(restored, vec![id]);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     /// 批量持久化回归：台账库必须是 WAL + synchronous=NORMAL。
@@ -725,14 +1141,7 @@ mod tests {
     #[test]
     fn sqlite_uses_wal_and_writes_all_tasks() {
         let _g = lock_tests();
-        let tmp =
-            std::env::temp_dir().join(format!("mrg_lrt_wal_{}", Utc::now().timestamp_millis()));
-        std::fs::create_dir_all(&tmp).unwrap();
-        let db_path = tmp.join("lrt.db");
-        std::env::set_var(
-            "MARGUERITE_LONG_RUNNING_DB",
-            db_path.to_string_lossy().to_string(),
-        );
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-wal");
 
         {
             let mut s = LongRunningScheduler::new();
@@ -756,7 +1165,6 @@ mod tests {
         assert_eq!(rows, 120, "单事务批量 upsert 必须写全全部任务");
         drop(db);
 
-        std::env::remove_var("MARGUERITE_LONG_RUNNING_DB");
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
@@ -765,14 +1173,7 @@ mod tests {
         let _g = lock_tests();
         // 临时目录 + 环境变量隔离（sqlite_path 支持 MARGUERITE_LONG_RUNNING_DB 覆盖），
         // 验证「注册→持久化→新调度器恢复」跨会话语义。
-        let tmp =
-            std::env::temp_dir().join(format!("mrg_lrt_test_{}", Utc::now().timestamp_millis()));
-        std::fs::create_dir_all(&tmp).unwrap();
-        let db_path = tmp.join("lrt.db");
-        std::env::set_var(
-            "MARGUERITE_LONG_RUNNING_DB",
-            db_path.to_string_lossy().to_string(),
-        );
+        let (tmp, db_path, _db_env) = with_temp_db("long-running-roundtrip");
 
         // 第一代调度器：注册 + 检查点 + 持久化
         {
@@ -795,7 +1196,6 @@ mod tests {
             assert_eq!(t.checkpoints.len(), 1);
         }
 
-        std::env::remove_var("MARGUERITE_LONG_RUNNING_DB");
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
@@ -825,14 +1225,7 @@ mod tests {
     fn sqlite_restart_recovers_running_to_interrupted() {
         let _g = lock_tests();
         // 写入一个 running 任务 → 模拟重启（重新打开 DB）→ 恢复到 interrupted。
-        let tmp =
-            std::env::temp_dir().join(format!("mrg_lrt_recover_{}", Utc::now().timestamp_millis()));
-        std::fs::create_dir_all(&tmp).unwrap();
-        let db_path = tmp.join("lrt.db");
-        std::env::set_var(
-            "MARGUERITE_LONG_RUNNING_DB",
-            db_path.to_string_lossy().to_string(),
-        );
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-recover");
 
         let running_id;
         {
@@ -859,7 +1252,128 @@ mod tests {
             );
         }
 
-        std::env::remove_var("MARGUERITE_LONG_RUNNING_DB");
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// 三档边界：600 quiet / 900 poke / 1800 stuck（边界含等于）。
+    /// 用时间戳位移造静默，不 sleep、不改阈值——三档是给人排查用的，不是演示用的。
+    #[test]
+    fn silence_levels_follow_600_900_1800_boundaries() {
+        let now = Utc::now().timestamp_millis();
+        let cases = [
+            (0, SilenceLevel::Active),
+            (599, SilenceLevel::Active),
+            (600, SilenceLevel::Quiet),
+            (899, SilenceLevel::Quiet),
+            (900, SilenceLevel::Poke),
+            (1799, SilenceLevel::Poke),
+            (1800, SilenceLevel::Stuck),
+            (7200, SilenceLevel::Stuck),
+        ];
+        for (secs, expected) in cases {
+            let mut t = LongRunningTask::new("lrt-boundary", "x", 30);
+            t.last_output_ms = now - secs * 1000;
+            t.last_heartbeat_ms = now;
+            let snapshot = t.silence_snapshot(now);
+            assert_eq!(snapshot.level, expected, "{secs}s 应归档为 {expected:?}");
+            // quiet 只记录；poke/stuck 必须落到 blockedOn。
+            assert_eq!(
+                snapshot.blocked_on().is_some(),
+                expected.needs_attention(),
+                "{secs}s 的 blockedOn 可见性不符合档位"
+            );
+        }
+    }
+
+    /// poke 必须真落地：不是日志，而是 `blockedOn` + `silent_seconds`。
+    #[test]
+    fn silence_poke_lands_on_blocked_on_with_silent_seconds() {
+        let now = Utc::now().timestamp_millis();
+        let mut t = LongRunningTask::new("lrt-poke", "x", 30);
+        t.last_output_ms = now - 900_000;
+        t.last_heartbeat_ms = now; // 进程活着
+
+        let snapshot = t.silence_snapshot(now);
+        assert_eq!(snapshot.level, SilenceLevel::Poke);
+        let blocked = snapshot.blocked_on().expect("poke 必须落到 blockedOn");
+        assert_eq!(blocked.code, BlockedCode::ToolRetry);
+        assert_eq!(
+            blocked.params.get("silent_seconds").map(String::as_str),
+            Some("900")
+        );
+        // 形状对齐：参数键必须已在码表里声明，不新造。
+        for key in blocked.params.keys() {
+            assert!(
+                BlockedCode::ToolRetry.param_keys().contains(&key.as_str()),
+                "未声明的参数键: {key}"
+            );
+        }
+
+        // 事件可见：档位 / 秒数 / 阈值 / blockedOn 全在 payload 里。
+        let view = task_view_at(&t, now);
+        assert_eq!(view["silenceLevel"], "poke");
+        assert_eq!(view["silentSeconds"], 900);
+        assert_eq!(view["processAlive"], true);
+        assert_eq!(view["blockedOn"]["code"], "tool_retry");
+        assert_eq!(view["blockedOn"]["params"]["silent_seconds"], "900");
+        assert_eq!(view["silenceThresholdsS"]["quiet"], QUIET_LOG_SECS);
+        assert_eq!(view["silenceThresholdsS"]["poke"], QUIET_POKE_SECS);
+        assert_eq!(view["silenceThresholdsS"]["stuck"], QUIET_STUCK_SECS);
+    }
+
+    /// 反向用例①：进程已死与「活着但没输出」必须走不同分支，不得合并成「超时」。
+    #[test]
+    fn silence_distinguishes_alive_but_quiet_from_dead_process() {
+        let now = Utc::now().timestamp_millis();
+
+        let mut alive = LongRunningTask::new("lrt-alive", "x", 30);
+        alive.last_output_ms = now - 1_000_000; // 静默 1000s → poke
+        alive.last_heartbeat_ms = now; // 心跳新鲜 = 活着
+        let alive_snap = alive.silence_snapshot(now);
+        assert!(alive_snap.process_alive);
+        assert_eq!(alive_snap.level, SilenceLevel::Poke);
+        assert_eq!(
+            alive_snap.blocked_on().expect("poke 要可见").code,
+            BlockedCode::ToolRetry
+        );
+
+        let mut dead = LongRunningTask::new("lrt-dead", "x", 30);
+        dead.last_output_ms = now - 1_000_000;
+        // 心跳 300s 前，超过 30s*3 → 进程已死
+        dead.last_heartbeat_ms = now - 300_000;
+        let dead_snap = dead.silence_snapshot(now);
+        assert!(!dead_snap.process_alive);
+        let blocked = dead_snap.blocked_on().expect("stuck/poke 要可见");
+        assert_eq!(blocked.code, BlockedCode::Resource);
+        assert_eq!(
+            blocked.params.get("reason").map(String::as_str),
+            Some("process_gone")
+        );
+        assert!(
+            blocked
+                .params
+                .keys()
+                .all(|k| BlockedCode::Resource.param_keys().contains(&k.as_str())),
+            "resource 参数键必须已在码表里声明"
+        );
+
+        // 同样静默 1000s，两个分支的码不同。
+        assert_ne!(
+            alive_snap.blocked_on().map(|b| b.code),
+            dead_snap.blocked_on().map(|b| b.code)
+        );
+    }
+
+    /// 终态任务不再判静默（已完成/失败/中断不该被标成 stuck）。
+    #[test]
+    fn silence_terminal_task_stays_active() {
+        let now = Utc::now().timestamp_millis();
+        let mut t = LongRunningTask::new("lrt-done", "x", 30);
+        t.last_output_ms = now - 5_000_000;
+        t.last_heartbeat_ms = now - 5_000_000;
+        t.status = TaskStatus::Completed;
+        let snapshot = t.silence_snapshot(now);
+        assert_eq!(snapshot.level, SilenceLevel::Active);
+        assert!(snapshot.blocked_on().is_none());
     }
 }

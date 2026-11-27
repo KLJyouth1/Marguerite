@@ -30,7 +30,7 @@ pub(crate) fn purge_stale(sessions: &mut HashMap<String, BrowserEntry>) {
 /// 打开一个新页面会话（导航到 url 并启用 Page/Runtime 域）
 pub(crate) async fn open_page(bridge: &BrowserBridge, url: &str) -> Result<PageSession> {
     let mut page = bridge.open(url).await?;
-    tokio::time::sleep(Duration::from_millis(1200)).await;
+    tokio::time::sleep(Duration::from_millis(PAGE_SETTLE_MS)).await;
     let _ = &mut page;
     Ok(page)
 }
@@ -49,7 +49,7 @@ pub(crate) async fn open_page_for(
             url
         };
         let page = bridge.relay(port, target).await?;
-        tokio::time::sleep(Duration::from_millis(1200)).await;
+        tokio::time::sleep(Duration::from_millis(PAGE_SETTLE_MS)).await;
         Ok(page)
     } else {
         open_page(bridge, url).await
@@ -98,7 +98,7 @@ pub(crate) fn browser_tool(
                     .cloned()
                     .filter(|s| !s.trim().is_empty());
                 let url = args.get("url").cloned().unwrap_or_default();
-                let port: u16 = args.get("port").and_then(|p| p.parse().ok()).unwrap_or(9222);
+                let port: u16 = args.get("port").and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_CDP_PORT);
 
                 // wait / close 不依赖 Chromium 会话
                 if action == "wait" {
@@ -157,7 +157,9 @@ pub(crate) fn browser_tool(
                         )
                         .await;
                     }
-                    // 新建会话并登记到注册表（Agent 后续可跨调用持续操控）
+                    // 会话不在注册表：可能是首次传入，也可能已被 purge_stale 空闲回收。
+                    // 旧实现静默按同名新建，模型会以为拿到的还是原来那个页面，
+                    // 登录态/表单/滚动位置全丢却不被告知。现在必须如实说明。
                     let mut page = match open_page_for(&bridge, &action, port, &url).await {
                         Ok(p) => p,
                         Err(e) => return err(format!("打开页面失败: {e}"), "BROWSER_ERROR"),
@@ -167,7 +169,19 @@ pub(crate) fn browser_tool(
                         page,
                         touched: std::time::Instant::now(),
                     });
-                    result
+                    match result {
+                        Ok(ToolResult::Success { data, metadata }) => {
+                            Ok(ToolResult::Success {
+                                data: format!(
+                                    "⚠ 会话 {bid} 不在注册表（首次使用，或空闲超过 {}s 已被回收），已新建会话；\
+                                     原页面状态与登录上下文不会恢复。\n{data}",
+                                    BROWSER_SESSION_TTL.as_secs()
+                                ),
+                                metadata,
+                            })
+                        }
+                        other => other,
+                    }
                 } else {
                     // 一次性会话：用完即弃（保持旧语义）
                     let mut page = match open_page_for(&bridge, &action, port, &url).await {
@@ -188,3 +202,7 @@ pub(crate) fn browser_tool(
 // 实现走 PowerShell + user32 P/Invoke（SendInput 语义），零新增 Rust 依赖。
 // 该能力在模式门控中属 Desktop 类（Bloom 默认人工确认，skip_permissions 全开自动）。
 
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 页面加载后的稳定等待与默认 CDP 端口。
+const PAGE_SETTLE_MS: u64 = 1200;
+const DEFAULT_CDP_PORT: u16 = 9222;

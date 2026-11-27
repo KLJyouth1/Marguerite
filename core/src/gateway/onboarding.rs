@@ -411,6 +411,7 @@ fn llm_profile_status() -> Value {
             let (resolved, source) = byok::resolve_api_key_with_source(
                 &p.id,
                 &p.provider,
+                &p.base_url,
                 &p.api_key,
                 &p.api_key_env,
                 None,
@@ -510,11 +511,18 @@ pub(crate) fn onboarding_status(ctx: &GatewayContext) -> Value {
     } else if llm_configured {
         use crate::model::byok;
         let (_, source) = match Config::active_profile_identity() {
-            Some((id, provider, declared)) => {
-                byok::resolve_api_key_with_source(&id, &provider, "", &declared, None)
+            Some((id, provider, declared, base_url)) => {
+                byok::resolve_api_key_with_source(&id, &provider, &base_url, "", &declared, None)
             }
-            // 无档案：只有全局槽可能提供密钥，归属标记按配置 provider 校验。
-            None => byok::resolve_api_key_with_source("", &live.model.provider, "", "", None),
+            // 无档案：只有全局槽可能提供密钥，归属按配置端点绑定校验。
+            None => byok::resolve_api_key_with_source(
+                "",
+                &live.model.provider,
+                &live.model.base_url,
+                "",
+                "",
+                None,
+            ),
         };
         if source == "explicit" || source == "stored" {
             ("explicit", String::new())
@@ -939,7 +947,7 @@ pub(crate) async fn onboarding_provider_probe(params: &Value) -> Value {
     let body = target.body;
 
     let client = match reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(15))
+        .timeout(std::time::Duration::from_secs(ONBOARDING_TIMEOUT_SECS))
         .build()
     {
         Ok(c) => c,
@@ -998,6 +1006,11 @@ pub(crate) async fn onboarding_provider_probe(params: &Value) -> Value {
         }),
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 引导巡检的上游超时（秒）。
+use crate::timeouts::ONBOARDING_TIMEOUT_SECS;
 
 #[cfg(test)]
 mod tests {

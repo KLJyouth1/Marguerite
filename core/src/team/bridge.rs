@@ -21,7 +21,9 @@ use std::time::Duration;
 
 use crate::domain::AgentMode;
 use crate::events::EventBus;
+use crate::governance::completion_gate::attribute_review_failure;
 use crate::governance::independent_review::{
+
     replay_artifacts, run_with_timeout as run_review_with_timeout, settle_with_review,
     ReviewOutcome, ReviewPacket,
 };
@@ -44,7 +46,7 @@ pub const TEAM_KERNEL_ENV: &str = "MARGUERITE_TEAM_KERNEL";
 /// 可靠性引擎环境变量名（与 `governance::reliability_engine` 同源）。
 pub const RELIABILITY_ENGINE_ENV: &str = "MARGUERITE_RELIABILITY_ENGINE";
 /// 单回合等待子体的默认超时（秒）。
-pub const DEFAULT_TURN_TIMEOUT_SECS: u64 = 180;
+use crate::timeouts::DEFAULT_TURN_TIMEOUT_SECS;
 /// 越权写被拒的默认阈值（超过即回退）。
 pub const DEFAULT_SCOPE_DENIAL_LIMIT: u32 = 3;
 
@@ -418,7 +420,7 @@ pub fn plan_with_switches(
         // 边界来源：下限 1 = 至少派发一个节点（编队最小宽度）；上限 64 =
         // `AdaptiveWidthPolicy::default().ceiling`（真实执行器的物理并发容量上限）。
         // 原写法 `max(1).min(64)` 与 `clamp(1, 64)` 逐值等价。
-        ceiling: formation.width_limit.clamp(1, 64),
+        ceiling: formation.width_limit.clamp(MIN_FORMATION_WIDTH, MAX_FORMATION_WIDTH),
     };
     Ok(TeamPlan {
         formation,
@@ -640,10 +642,14 @@ pub async fn execute(
     if let Some(reason) = review.reason() {
         // 复核失败/超时/无材料：结构化 warn，终态由 settle_with_review 落
         // done_unverified（或 blocked），绝不降级成成功。
+        // A2：同时记录失败归因，区分「超时 / 无材料 / 工件不可读 / 产物不匹配」，
+        // 便于事后判断该修代码、补测试基建还是重跑，而不是一律当成代码失败。
+        let attribution = attribute_review_failure(reason);
         tracing::warn!(
             session = %ctx.session,
             formation = %report.formation_id,
             reason = %reason,
+            attribution = attribution.as_str(),
             "独立复核未通过，终态不得判为 done_verified"
         );
     }
@@ -673,6 +679,22 @@ pub async fn execute(
             .map(|(id, output)| format!("[{id}] {output}"))
             .collect::<Vec<_>>()
             .join("\n\n")
+    };
+    // 独立复核未通过时，把「原因 + 归因」写进用户可见正文：只说明未验证与
+    // 该修哪里，**不改结算结论**（终态仍由 settlement 落 done_unverified/blocked）。
+    let lead_reply = match review.reason() {
+        Some(reason) => {
+            let note = format!(
+                "> ⚠️ 独立复核未通过：{reason}（归因：{}）",
+                attribute_review_failure(reason).label()
+            );
+            if lead_reply.is_empty() {
+                note
+            } else {
+                format!("{lead_reply}\n\n{note}")
+            }
+        }
+        None => lead_reply,
     };
     Ok(TeamRun {
         report,
@@ -759,6 +781,12 @@ fn node_is_write(node: &DagNode) -> bool {
 pub fn role_task_kind(role: &super::formation::RolePlan) -> TaskKind {
     role.task
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 队形宽度上下界：至少 1 席，最多 64 席。
+const MIN_FORMATION_WIDTH: u32 = 1;
+const MAX_FORMATION_WIDTH: u32 = 64;
 
 #[cfg(test)]
 mod tests {

@@ -28,6 +28,7 @@ use crate::security::CommandGuard;
 
 use super::path_guard;
 use super::{
+
     SandboxCapabilities, SandboxExecRequest, SandboxExecResult, SandboxHandle, SandboxProvider,
     SandboxSpec, SnapshotInfo, SnapshotOptions, BACKEND_LOCAL_PROCESS,
 };
@@ -241,12 +242,17 @@ pub async fn local_scope(
             workspace: workspace.to_path_buf(),
             extra_roots,
             env_allowlist,
-            timeout: Duration::from_secs(30),
+            timeout: Duration::from_secs(SANDBOX_TIMEOUT_SECS),
             max_output_bytes: crate::security::exec::DEFAULT_MAX_OUTPUT,
         })
         .await?;
     Ok(super::SandboxScope { provider, handle })
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 沙箱提供方探活的默认超时（秒）。
+const SANDBOX_TIMEOUT_SECS: u64 = 30;
 
 #[cfg(test)]
 mod tests {
@@ -519,6 +525,9 @@ mod tests {
     }
 
     /// 输出截断：stdout 不超过上限且标记 truncated。
+    ///
+    /// 工作量压到 300 行（≈11KB，仍远超 4096 上限）：2000 行在满载机器上（全量 6400+
+    /// 测试并行 + 其它构建）实测会撞 30s 超时，把「截断」测成「超时」。
     #[cfg(windows)]
     #[tokio::test]
     async fn output_is_truncated_by_provider() {
@@ -527,7 +536,7 @@ mod tests {
         let req = SandboxExecRequest {
             max_output_bytes: 4096,
             ..SandboxExecRequest::new(
-                "for /L %i in (1,1,2000) do @echo 0123456789012345678901234567890123456789",
+                "for /L %i in (1,1,300) do @echo 0123456789012345678901234567890123456789",
                 &ws,
             )
         };

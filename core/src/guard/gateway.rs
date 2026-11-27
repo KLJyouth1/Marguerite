@@ -8,9 +8,12 @@
 //! - 「要不要弹审批」由 [`crate::guard::approval_policy`] 的规则表判定，
 //!   本模块只负责挂起轨道与裁决语义，不内嵌工具黑名单。
 
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+
+use crate::events::{Envelope, EventType};
 
 /// 风险等级
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -147,8 +150,24 @@ pub struct ApprovalGate {
     pending: Mutex<Vec<PendingApproval>>,
     /// 最近裁决结果（id → outcome），供等待方跨轮询复查
     result: Mutex<Vec<(String, ApprovalOutcome)>>,
+    /// 已「到期暂停」的挂起项 id：交互会话里到期不等于拒绝，
+    /// 这些项保留在 `pending` 中等待晚到裁决（见 [`ApprovalGate::wait`]）。
+    paused: Mutex<HashSet<String>>,
+    /// 裁决唤醒通道：版本号单调递增，等待方订阅后无需轮询。
+    ///
+    /// **唯一的自增点必须是 [`ApprovalGate::record`]**：它是全部终态的落库点
+    /// （approve / deny / resolve / 超时 / 非交互 / 未知 id 都走这里）。把自增散到
+    /// 三个裁决方法里会得到多份唤醒语义，后续审批 bug 无法定位。
+    wake: tokio::sync::watch::Sender<u64>,
     timeout: Duration,
     interactive: AtomicBool,
+    /// 交互会话到期时是否「暂停」而非 fail-closed。
+    ///
+    /// 生产默认开启；`cfg(test)` 默认关闭 —— 测试进程没有真人裁决，
+    /// 开启会让「等晚到裁决」的用例永久挂起（与 `agent_gate()` 的 10ms
+    /// 测试超时同因）。需要验证暂停路径的用例显式
+    /// [`ApprovalGate::set_pause_on_expiry`]。
+    pause_on_expiry: AtomicBool,
 }
 
 impl ApprovalGate {
@@ -157,19 +176,115 @@ impl ApprovalGate {
         Self {
             pending: Mutex::new(Vec::new()),
             result: Mutex::new(Vec::new()),
+            paused: Mutex::new(HashSet::new()),
+            wake: tokio::sync::watch::channel(0).0,
             timeout,
             interactive: AtomicBool::new(true),
+            pause_on_expiry: AtomicBool::new(!cfg!(test)),
         }
     }
 
-    /// 记录消费结果（保留最近 [`MAX_RECORDED_RESULTS`] 条）。
+    /// 设置交互会话到期是否改为「暂停等晚到裁决」（生产默认开启）。
+    pub fn set_pause_on_expiry(&self, enabled: bool) {
+        self.pause_on_expiry.store(enabled, Ordering::SeqCst);
+    }
+
+    /// 到期暂停是否开启。
+    pub fn pause_on_expiry(&self) -> bool {
+        self.pause_on_expiry.load(Ordering::SeqCst)
+    }
+
+    /// 记录消费结果（保留最近 [`MAX_RECORDED_RESULTS`] 条），并唤醒所有等待方。
+    ///
+    /// 唤醒只在这里发：`send_replace` 即使当前没有订阅者也不失败；等待方
+    /// 「先订阅、再查结果」的顺序保证不会丢唤醒（见 [`ApprovalGate::wait`]）。
     fn record(&self, id: &str, o: ApprovalOutcome) {
-        let mut results = self.result.lock().unwrap_or_else(|e| e.into_inner());
-        results.push((id.to_string(), o));
-        if results.len() > MAX_RECORDED_RESULTS {
-            let drop_count = results.len() - MAX_RECORDED_RESULTS;
-            results.drain(0..drop_count);
+        // 终态落库即解除「到期暂停」：暂停项之后只可能被裁决或作废，
+        // 不清理会让 `paused` 集合长期增长（按 id 字符串泄漏）。
+        self.paused
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(id);
+        {
+            let mut results = self.result.lock().unwrap_or_else(|e| e.into_inner());
+            results.push((id.to_string(), o));
+            if results.len() > MAX_RECORDED_RESULTS {
+                let drop_count = results.len() - MAX_RECORDED_RESULTS;
+                results.drain(0..drop_count);
+            }
         }
+        // 先释放 borrow 的读锁再 send_replace：send_replace 要拿写锁，同一线程
+        // 持有读锁会自锁。
+        let next = {
+            let current = *self.wake.borrow();
+            current.wrapping_add(1)
+        };
+        self.wake.send_replace(next);
+    }
+
+    /// 该 pending 是否已被「到期暂停」。
+    fn is_paused(&self, id: &str) -> bool {
+        self.paused
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(id)
+    }
+
+    /// 本条 pending 是否已到期且**未被暂停**（暂停 = 交互会话等晚到裁决）。
+    fn dead(&self, pending: &PendingApproval) -> bool {
+        !self.is_paused(&pending.id) && pending.expired()
+    }
+
+    /// 到期暂停：保留挂起项，等待晚到裁决。返回是否成功标记。
+    fn pause(&self, id: &str) -> bool {
+        let guard = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(pending) = guard.iter().find(|p| p.id == id) else {
+            return false;
+        };
+        if !pending.interactive {
+            return false;
+        }
+        self.paused
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id.to_string());
+        true
+    }
+
+    /// 解除暂停（宿主/会话不再交互时恢复 fail-closed 口径）。
+    fn resume(&self, id: &str) {
+        self.paused
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(id);
+    }
+
+    /// 到期暂停时发一条 `blocked` 状态帧（复用 [`EventType::Status`]，
+    /// `blockedOn.code = "await_approval"`），让前端知道「在等你裁决」而不是失败。
+    fn notify_paused(&self, pending: &PendingApproval) {
+        let Some(bus) = crate::events::global_bus() else {
+            return;
+        };
+        let session = pending.session.clone().unwrap_or_default();
+        bus.publish(Envelope::new(
+            EventType::Status,
+            serde_json::json!({
+                "kind": "blocked",
+                "turn": pending.turn,
+                "task": pending.task,
+                "session_key": pending.session,
+                "approval_id": pending.id,
+                "tool": pending.tool,
+                "timeout_secs": pending.timeout.as_secs(),
+                "blockedOn": {
+                    "code": "await_approval",
+                    "params": { "approval_id": pending.id, "tool": pending.tool },
+                },
+                "message": "审批已到期，但当前是交互会话：回合已暂停（不算失败），等待你的裁决。",
+                "source": "guard.approval",
+            }),
+            session.as_str(),
+        ));
     }
 
     /// 查询已记录的结果。
@@ -255,7 +370,7 @@ impl ApprovalGate {
             .clone()
     }
 
-    /// 当前**未超时**的挂起审批（只读，不改变门控状态）。
+    /// 当前**未超时**（或到期但已暂停等晚到裁决）的挂起审批（只读，不改变门控状态）。
     ///
     /// 与 [`ApprovalGate::outcome`] 的分工：`outcome` 是**消费式**查询 —— 非交互模式直接
     /// 判 `Denied`、超时推进为 `Timeout`，都会改写状态；清单类只读接口（WebUI 快照）不能
@@ -265,7 +380,7 @@ impl ApprovalGate {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .iter()
-            .filter(|p| !p.expired())
+            .filter(|p| !self.dead(p))
             .cloned()
             .collect()
     }
@@ -275,13 +390,13 @@ impl ApprovalGate {
         self.live_pendings().into_iter().next()
     }
 
-    /// 批准指定审批（仅当 ID 匹配且未超时）
+    /// 批准指定审批（仅当 ID 匹配且未超时；到期暂停的项仍可被晚到裁决批准）
     pub fn approve(&self, id: &str) -> bool {
         let mut guard = self.pending.lock().unwrap_or_else(|e| e.into_inner());
         let Some(index) = guard.iter().position(|p| p.id == id) else {
             return false;
         };
-        if guard[index].expired() {
+        if self.dead(&guard[index]) {
             return false;
         }
         guard.remove(index);
@@ -305,15 +420,16 @@ impl ApprovalGate {
     /// 直接裁定指定审批（供 TUI 内联审批框等外部裁决通道使用）
     ///
     /// 与 [`ApprovalGate::approve`] / [`ApprovalGate::deny`] 不同，本方法允许显式传入
-    /// 任意 [`ApprovalOutcome`]。当 ID 匹配且挂起审批未超时时生效；已超时的挂起审批
-    /// 一律按 [`ApprovalOutcome::Timeout`] 处理（忽略外部传入的非超时结果），保持 fail-closed。
+    /// 任意 [`ApprovalOutcome`]。当 ID 匹配且挂起审批未超时时生效；已超时（且未处于
+    /// 到期暂停）的挂起审批一律按 [`ApprovalOutcome::Timeout`] 处理（忽略外部传入的
+    /// 非超时结果），保持 fail-closed。到期暂停的项接受晚到裁决。
     /// 返回是否成功裁定（ID 不匹配或不存在挂起审批时为 `false`）。
     pub fn resolve(&self, id: &str, outcome: ApprovalOutcome) -> bool {
         let mut guard = self.pending.lock().unwrap_or_else(|e| e.into_inner());
         let Some(index) = guard.iter().position(|p| p.id == id) else {
             return false;
         };
-        let effective = if guard[index].expired() {
+        let effective = if self.dead(&guard[index]) {
             ApprovalOutcome::Timeout
         } else {
             outcome
@@ -331,12 +447,21 @@ impl ApprovalGate {
         self.timeout
     }
 
-    /// 作废当前全部挂起审批（模式切换时调用）
+    /// 作废当前全部挂起审批（模式切换时调用）。
+    ///
+    /// 逐条落 `Denied` 终态再清空：等待方在 [`ApprovalGate::wait`] 里只认
+    /// [`ApprovalGate::record`] 的唤醒，若只 `clear()` 不落结果，等待方会白等到
+    /// 超时；而 `outcome()` 对「不存在的 id」本来就判 `Denied`，逐条落库不改变语义。
     pub fn cancel_pending(&self) {
-        self.pending
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear();
+        let ids: Vec<String> = {
+            let mut guard = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+            let ids = guard.iter().map(|p| p.id.clone()).collect();
+            guard.clear();
+            ids
+        };
+        for id in ids {
+            self.record(&id, ApprovalOutcome::Denied);
+        }
     }
 
     /// 查询审批结果（消费式：Approved/Denied/Timeout 后清除该 pending；结果可复查）
@@ -359,13 +484,73 @@ impl ApprovalGate {
             self.record(id, ApprovalOutcome::Denied);
             return ApprovalOutcome::Denied;
         }
-        if guard[index].expired() {
+        if self.dead(&guard[index]) {
             guard.remove(index);
             drop(guard);
             self.record(id, ApprovalOutcome::Timeout);
             return ApprovalOutcome::Timeout;
         }
         ApprovalOutcome::Pending
+    }
+
+    /// 等待挂起审批的终态，**不做轮询**。
+    ///
+    /// 结果语义与 [`ApprovalGate::outcome`] 一致（非交互 fail-closed、未知 id
+    /// `Denied`），唯一区别是**交互会话中的到期**：人还没裁决时回合不能报失败，
+    /// 因此到期改为「暂停」—— 挂起项保留、发一条 `blocked` 状态帧
+    /// （`blockedOn.code = "await_approval"`），继续等晚到裁决；宿主/会话变成
+    /// 非交互时才恢复 fail-closed（`Timeout`）。
+    /// - 裁决一落库，[`ApprovalGate::record`] 递增 `wake` 版本，这里立刻返回；
+    /// - 到期用 `tokio::time::sleep` 精确睡到 `created_at + timeout`，不空转。
+    ///
+    /// 三个审批入口（agent 工具回路 / 链式执行器 / 计划闸门）必须共用本函数，
+    /// 不许各留一份自造轮询。
+    pub async fn wait(&self, pending: &PendingApproval) -> ApprovalOutcome {
+        loop {
+            // 先订阅、再查结果：若 record 落在「查结果」之后、「await changed」之前，
+            // watch 的版本已经变化，`changed()` 会立即返回，不会丢唤醒。
+            let mut rx = self.wake.subscribe();
+            match self.outcome(&pending.id) {
+                ApprovalOutcome::Pending => {}
+                settled => return settled,
+            }
+            if self.is_paused(&pending.id) {
+                // 已暂停：只等裁决唤醒，不空转；周期性复核宿主是否还在，
+                // 宿主消失就恢复 fail-closed，避免无人可裁决时永久挂起。
+                tokio::select! {
+                    _ = rx.changed() => {}
+                    _ = tokio::time::sleep(Duration::from_secs(PAUSED_RECHECK_SECS)) => {
+                        if !self.is_interactive() {
+                            self.resume(&pending.id);
+                            return self.outcome(&pending.id);
+                        }
+                    }
+                }
+                continue;
+            }
+            // +1ms 保证睡过截止点：`expired()` 是严格大于，正好等于 deadline 时
+            // 仍会判 Pending。
+            let remaining = pending
+                .timeout
+                .saturating_sub(pending.created_at.elapsed())
+                + Duration::from_millis(BACKOFF_JITTER_MS);
+            tokio::select! {
+                _ = rx.changed() => {}
+                _ = tokio::time::sleep(remaining) => {
+                    // 到期：交互会话**暂停**而不是判死 —— 人还没裁决，回合不能
+                    // 报失败；fail-closed 只适用于无人可裁决的上下文。
+                    if self.pause_on_expiry()
+                        && pending.interactive
+                        && self.is_interactive()
+                        && self.pause(&pending.id)
+                    {
+                        self.notify_paused(pending);
+                        continue;
+                    }
+                    return self.outcome(&pending.id);
+                }
+            }
+        }
     }
 }
 
@@ -376,7 +561,7 @@ impl Default for ApprovalGate {
         let timeout = if secs > 0 {
             Duration::from_secs(secs)
         } else {
-            Duration::from_secs(60)
+            Duration::from_secs(DEFAULT_WINDOW_SECS)
         };
         Self::new(timeout)
     }
@@ -423,13 +608,28 @@ pub fn agent_gate() -> Arc<ApprovalGate> {
 /// TUI 的 `UiEffect::ResolveApproval` 走 `state.gate.resolve(id, …)`，故 TUI 必须在
 /// 启动时领养，否则智能体主链抬起的审批在 TUI 里无法裁决。
 pub fn install_agent_gate(gate: Arc<ApprovalGate>) -> bool {
-    let installed = AGENT_GATE.set(gate).is_ok();
+    let installed = AGENT_GATE.set(gate.clone()).is_ok();
+    // 重复领养**同一扇门**（`Arc` 同址）也算领养成功：CLI 的审批宿主先拿到
+    // `agent_gate()` 再交回来，此时 OnceLock 已是同一 Arc，`set` 必然返回 Err；
+    // 若这里不认这种情况，宿主位永远点不亮 → 刚装好的终端审批形同虚设。
+    let adopted = adoption_succeeded(installed, AGENT_GATE.get(), &gate);
     // 测试进程里没有真实宿主终端（不会有人按「允许」），若跟着点亮「宿主在场」，
     // 同进程内后续用例的高危工具调用就会白等一个审批超时（默认 60s）。
-    if installed && !cfg!(test) {
+    if adopted && !cfg!(test) {
         AGENT_GATE_ADOPTED.store(true, Ordering::SeqCst);
     }
     installed
+}
+
+/// 判定一次安装是否构成「宿主领养」：首次安装，或重复安装同一扇门（`Arc` 同址）。
+///
+/// 抽成纯函数是为了能在进程级 OnceLock 之外验证分支（测试进程刻意不点亮宿主位）。
+fn adoption_succeeded(
+    installed: bool,
+    existing: Option<&Arc<ApprovalGate>>,
+    incoming: &Arc<ApprovalGate>,
+) -> bool {
+    installed || existing.is_some_and(|e| Arc::ptr_eq(e, incoming))
 }
 
 /// agent 回路此刻是否存在**可裁决**该挂起项的宿主。
@@ -446,13 +646,21 @@ pub fn agent_approval_host_present() -> bool {
     AGENT_GATE_ADOPTED.load(Ordering::SeqCst) || crate::events::global_bus().is_some()
 }
 
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 失败退避的抖动（毫秒）与默认窗口（秒）。
+const BACKOFF_JITTER_MS: u64 = 1;
+const DEFAULT_WINDOW_SECS: u64 = 60;
+/// 到期暂停后复核宿主是否仍在的周期（秒）；宿主消失即恢复 fail-closed。
+const PAUSED_RECHECK_SECS: u64 = 30;
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn test_request_and_approve() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         let p = gate.request("edit_file", "{}".into(), RiskLevel::Medium);
         assert_eq!(gate.outcome(&p.id), ApprovalOutcome::Pending);
         assert!(gate.approve(&p.id));
@@ -462,7 +670,7 @@ mod tests {
 
     #[test]
     fn test_request_and_deny() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         let p = gate.request("exec", "[]".into(), RiskLevel::High);
         assert!(gate.deny(&p.id));
         assert_eq!(gate.outcome(&p.id), ApprovalOutcome::Denied);
@@ -470,7 +678,7 @@ mod tests {
 
     #[test]
     fn test_wrong_id_denied() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         let _p = gate.request("edit_file", "{}".into(), RiskLevel::Medium);
         assert_eq!(gate.outcome("ap_wrong"), ApprovalOutcome::Denied);
         assert!(!gate.approve("ap_wrong"));
@@ -483,7 +691,7 @@ mod tests {
     /// 失败——用户点完第一个才能看到第二个，批量写操作必然串行失败。
     #[test]
     fn parallel_pendings_coexist_with_distinct_ids() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         let a = gate.request("write_file", "{}".into(), RiskLevel::Medium);
         let b = gate.request("edit_file", "[]".into(), RiskLevel::Medium);
         let c = gate.request("delete_file", "{}".into(), RiskLevel::High);
@@ -506,7 +714,7 @@ mod tests {
     /// 归属信息（会话 / 回合 / 任务）逐条独立。
     #[test]
     fn parallel_pendings_carry_their_own_ownership() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         let a = gate.request_with(ApprovalRequest {
             tool: "write_file".into(),
             args: "{}".into(),
@@ -560,7 +768,7 @@ mod tests {
     /// 每一条 pending 可以带自己的超时（不强制全门统一）。
     #[test]
     fn each_pending_can_carry_its_own_timeout() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         let short = gate.request_with(ApprovalRequest {
             tool: "write_file".into(),
             args: "{}".into(),
@@ -572,11 +780,11 @@ mod tests {
             tool: "edit_file".into(),
             args: "{}".into(),
             risk: RiskLevel::Medium,
-            timeout: Some(Duration::from_secs(60)),
+            timeout: Some(Duration::from_secs(DEFAULT_WINDOW_SECS)),
             ..Default::default()
         });
         assert_eq!(short.timeout, Duration::from_millis(30));
-        assert_eq!(long.timeout, Duration::from_secs(60));
+        assert_eq!(long.timeout, Duration::from_secs(DEFAULT_WINDOW_SECS));
         std::thread::sleep(Duration::from_millis(60));
         assert_eq!(gate.outcome(&short.id), ApprovalOutcome::Timeout);
         assert_eq!(gate.outcome(&long.id), ApprovalOutcome::Pending);
@@ -584,7 +792,7 @@ mod tests {
 
     #[test]
     fn test_cancel_pending() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         gate.request("write_file", "{}".into(), RiskLevel::Medium);
         gate.request("edit_file", "{}".into(), RiskLevel::Medium);
         gate.cancel_pending();
@@ -605,7 +813,7 @@ mod tests {
 
     #[test]
     fn test_non_interactive_fail_closed() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         gate.set_interactive(false);
         let p = gate.request("edit_file", "{}".into(), RiskLevel::Medium);
         assert_eq!(gate.outcome(&p.id), ApprovalOutcome::Denied);
@@ -615,7 +823,7 @@ mod tests {
     /// 非交互是**逐条快照**：并发场景下为 A 关掉交互，不得把 B 的 pending 一起判死。
     #[test]
     fn non_interactive_snapshot_does_not_poison_other_pendings() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         let ok = gate.request_with(ApprovalRequest {
             tool: "write_file".into(),
             args: "{}".into(),
@@ -634,14 +842,14 @@ mod tests {
 
     #[test]
     fn test_request_defaults_to_default_origin() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         let p = gate.request("edit_file", "{}".into(), RiskLevel::Medium);
         assert_eq!(p.origin, ApprovalOrigin::Default);
     }
 
     #[test]
     fn test_request_with_origin_carries_selection() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         let p = gate.request_with_origin(
             "exec",
             "[]".into(),
@@ -666,7 +874,7 @@ mod tests {
 
     #[test]
     fn test_resolve_explicit_denied() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         let p = gate.request("edit_file", "{}".into(), RiskLevel::Medium);
         assert!(gate.resolve(&p.id, ApprovalOutcome::Denied));
         assert_eq!(gate.outcome(&p.id), ApprovalOutcome::Denied);
@@ -675,7 +883,7 @@ mod tests {
 
     #[test]
     fn test_resolve_explicit_approved() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         let p = gate.request("exec", "[]".into(), RiskLevel::High);
         assert!(gate.resolve(&p.id, ApprovalOutcome::Approved));
         assert_eq!(gate.outcome(&p.id), ApprovalOutcome::Approved);
@@ -683,7 +891,7 @@ mod tests {
 
     #[test]
     fn test_resolve_unknown_id_returns_false() {
-        let gate = ApprovalGate::new(Duration::from_secs(60));
+        let gate = ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS));
         let _p = gate.request("edit_file", "{}".into(), RiskLevel::Medium);
         // 未知 ID 不应裁定，且不破坏原挂起审批
         assert!(!gate.resolve("ap_unknown", ApprovalOutcome::Approved));
@@ -698,5 +906,130 @@ mod tests {
         // 已超时：即使显式传入 Approved，也按 Timeout 处理
         assert!(gate.resolve(&p.id, ApprovalOutcome::Approved));
         assert_eq!(gate.outcome(&p.id), ApprovalOutcome::Timeout);
+    }
+
+    #[test]
+    fn test_adoption_succeeded_first_install() {
+        // 首次安装：OnceLock 空，set 成功 → 领养成立
+        let gate = Arc::new(ApprovalGate::default());
+        assert!(adoption_succeeded(true, None, &gate));
+    }
+
+    #[test]
+    fn test_adoption_succeeded_same_arc_is_adoption() {
+        // 复发自证：CLI 审批宿主先 `agent_gate()` 再交回同一 Arc，`set` 返回 Err，
+        // 但宿主位必须点亮（修复前这里返回 false，导致终端审批永不生效）。
+        let gate = Arc::new(ApprovalGate::default());
+        assert!(adoption_succeeded(false, Some(&gate), &gate));
+    }
+
+    #[test]
+    fn test_adoption_succeeded_different_arc_is_ignored() {
+        // 后到者拿的是另一扇门：不认，避免覆盖先到宿主的裁决通道
+        let existing = Arc::new(ApprovalGate::default());
+        let incoming = Arc::new(ApprovalGate::default());
+        assert!(!adoption_succeeded(false, Some(&existing), &incoming));
+    }
+
+    /// 裁决唤醒必须在同一次调度内完成：`time::pause()` 下虚拟时钟不得前进。
+    /// 若实现退回 `sleep(50ms)` 轮询，这里会推进至少 50ms 而失败。
+    #[tokio::test(start_paused = true)]
+    async fn wait_wakes_on_decision_without_virtual_time() {
+        let gate = Arc::new(ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS)));
+        let pending = gate.request("edit_file", "{}".into(), RiskLevel::Medium);
+        let id = pending.id.clone();
+        let approver = {
+            let gate = Arc::clone(&gate);
+            async move {
+                tokio::task::yield_now().await;
+                assert!(gate.approve(&id));
+            }
+        };
+        let t0 = tokio::time::Instant::now();
+        let (_, outcome) = tokio::join!(approver, gate.wait(&pending));
+        assert_eq!(outcome, ApprovalOutcome::Approved);
+        assert_eq!(
+            tokio::time::Instant::now(),
+            t0,
+            "裁决唤醒推进了虚拟时间，说明仍在 sleep 轮询"
+        );
+    }
+
+    /// 到期返回 Timeout，且等待时长贴近 timeout，不空转。
+    ///
+    /// 这条用真实时钟而非 `start_paused`：`PendingApproval::expired()` 基于
+    /// `std::time::Instant`，`tokio::time::pause()` 只推进 tokio 时钟，无法让
+    /// 一个 pending 真正到期。
+    #[tokio::test]
+    async fn wait_returns_timeout_at_deadline() {
+        let gate = ApprovalGate::new(Duration::from_millis(20));
+        let pending = gate.request("edit_file", "{}".into(), RiskLevel::Medium);
+        let started = std::time::Instant::now();
+        let outcome = gate.wait(&pending).await;
+        assert_eq!(outcome, ApprovalOutcome::Timeout);
+        assert!(started.elapsed() >= Duration::from_millis(15));
+    }
+
+    /// 模式切换取消挂起：等待方必须立刻拿到 Denied，而不是等到超时。
+    #[tokio::test(start_paused = true)]
+    async fn wait_wakes_on_cancel() {
+        let gate = Arc::new(ApprovalGate::new(Duration::from_secs(DEFAULT_WINDOW_SECS)));
+        let pending = gate.request("edit_file", "{}".into(), RiskLevel::Medium);
+        let canceller = {
+            let gate = Arc::clone(&gate);
+            async move {
+                tokio::task::yield_now().await;
+                gate.cancel_pending();
+            }
+        };
+        let t0 = tokio::time::Instant::now();
+        let (_, outcome) = tokio::join!(canceller, gate.wait(&pending));
+        assert_eq!(outcome, ApprovalOutcome::Denied);
+        assert_eq!(tokio::time::Instant::now(), t0);
+    }
+
+    /// TASK B 回归：到期但仍是交互会话 → **暂停**，不判失败；晚到裁决照常生效。
+    ///
+    /// 修复前到期直接推进 `Timeout`，工具调用失败、回合被报成失败 ——
+    /// 用户看到的是「我正准备点允许，会话自己挂了」。
+    #[tokio::test]
+    async fn expired_interactive_pauses_and_accepts_late_decision() {
+        let gate = Arc::new(ApprovalGate::new(Duration::from_millis(20)));
+        // `cfg(test)` 下暂停默认关闭（测试进程没有真人裁决），本用例显式打开。
+        gate.set_pause_on_expiry(true);
+        let pending = gate.request("edit_file", "{}".into(), RiskLevel::Medium);
+        assert!(pending.interactive, "默认交互门创建的 pending 必须可裁决");
+        let id = pending.id.clone();
+        let approver = {
+            let gate = Arc::clone(&gate);
+            let id = id.clone();
+            async move {
+                // 明确越过原超时点：若到期仍 fail-closed，wait 早已返回 Timeout。
+                tokio::time::sleep(Duration::from_millis(120)).await;
+                assert!(gate.approve(&id), "暂停中的挂起项必须接受晚到裁决");
+            }
+        };
+        let (_, outcome) = tokio::join!(approver, gate.wait(&pending));
+        assert_eq!(outcome, ApprovalOutcome::Approved, "交互会话不得判失败");
+        assert!(!gate.is_paused(&id), "终态落库后必须解除暂停");
+    }
+
+    /// 非交互上下文 → 到期仍 fail-closed（与修复前行为一致）。
+    #[tokio::test]
+    async fn expired_non_interactive_still_fails_closed() {
+        let gate = ApprovalGate::new(Duration::from_millis(20));
+        // 即使暂停开关打开，非交互也不得暂停：无人可裁决必须立即拒绝。
+        gate.set_pause_on_expiry(true);
+        gate.set_interactive(false);
+        let pending = gate.request("edit_file", "{}".into(), RiskLevel::Medium);
+        assert!(!pending.interactive);
+        let started = std::time::Instant::now();
+        let outcome = gate.wait(&pending).await;
+        assert_eq!(outcome, ApprovalOutcome::Denied, "无人可裁决必须 fail-closed");
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "非交互必须立即拒绝，不得白等审批超时（实测 {:?}）",
+            started.elapsed()
+        );
     }
 }

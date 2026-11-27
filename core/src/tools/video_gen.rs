@@ -154,6 +154,40 @@ fn truncate(s: &str, n: usize) -> String {
     }
 }
 
+/// 当前档案未声明视频输出能力时，本地可执行的替代路径。
+///
+/// 顺序不是随意的：先给「不需要视频模型」的确定性本地工具，再给「真正的生成式视频」
+/// 的外部依赖。这样模型不会因为一次能力缺失就停住，也不会把本地动画工具冒充成
+/// 文生视频。工具是否真的注册由调用方按工具清单判断；本函数只负责给出稳定的回退建议。
+pub const VIDEO_FALLBACK_TOOLS: &[(&str, &str)] = &[
+    ("code_video", "源码逐字打字动画；纯本地 ffmpeg，不依赖视频模型"),
+    ("web_video", "HTML/CSS/JS 动效逐帧渲染；适合图表、网页动画、数据故事"),
+    ("manim_video", "数学/算法/几何讲解；需要本机 Manim，首次渲染较慢"),
+    ("code2video", "脚本/文档自动讲解片；确定性 Manim，不调用 LLM，无旁白"),
+];
+
+/// 把「没有视频模型」从一句报错升级成**可执行的下一步**。
+///
+/// 诚实边界：不承诺这些工具一定已安装；安装/模型下载属于外部依赖，必须让用户确认。
+pub fn no_video_capability_message(reason: &str) -> String {
+    let options = VIDEO_FALLBACK_TOOLS
+        .iter()
+        .map(|(tool, when)| format!("- `{tool}`：{when}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!(
+        "{reason}\n\n\
+         当前档案没有声明「视频输出」能力。不要假装生成，也不要返回占位文件。\n\
+         可以按以下顺序改走：\n\
+         1) 在「设置 → 模型服务 → 选中档案 → 多模态能力 → 视频输出」勾选并填写端点；\n\
+         2) 如果不需要生成式视频，改用本地确定性工具：\n{options}\n\
+         3) 如果确实需要文生视频/图生视频，接入本地开源栈\
+         （ComfyUI + Wan2.1 / HunyuanVideo / Stable Video Diffusion）\
+         或切换到已声明视频输出的云端模型；安装与模型下载属于外部依赖，需用户确认。\n\
+         4) 如果只是剪辑/转码/抽帧，不要调用 `video_generate`，改用 `media` 工具。"
+    )
+}
+
 /// 按文件头判定视频扩展名（上游有时不给 mime）。
 ///
 /// 判定顺序有讲究：AVI 与 WebM 都有固定魔数，MP4 的 `ftyp` 在偏移 4
@@ -385,12 +419,12 @@ fn poll_settings(ep: &MediaEndpoint, extra: &HashMap<String, String>) -> (u64, u
     };
     let interval = pick("poll_interval_ms")
         .and_then(|s| s.parse::<u64>().ok())
-        .unwrap_or(5000)
-        .clamp(500, 30_000);
+        .unwrap_or(DEFAULT_POLL_INTERVAL_MS)
+        .clamp(MIN_POLL_INTERVAL_MS, 30_000);
     let timeout = pick("poll_timeout_s")
         .and_then(|s| s.parse::<u64>().ok())
-        .unwrap_or(480)
-        .clamp(1, 900);
+        .unwrap_or(DEFAULT_POLL_TIMEOUT_SECS)
+        .clamp(MIN_POLL_TIMEOUT_SECS, MAX_POLL_TIMEOUT_SECS);
     let method = pick("status_method")
         .map(|s| s.to_ascii_uppercase())
         .filter(|s| s == "GET" || s == "POST")
@@ -426,9 +460,14 @@ fn build_body(ep: &MediaEndpoint, prompt: &str, extra: &HashMap<String, String>)
         "seed",
         "negative_prompt",
         "image",
+        "end_image",
         "response_format",
     ] {
         if let Some(v) = extra.get(key).map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            // 尾帧不是所有档案都有：没声明就不发，避免上游 400 被误读成「参数没生效」。
+            if key == "end_image" && !ep.supports_end_frame {
+                continue;
+            }
             body[key] = match key {
                 "duration" | "fps" | "seed" => json_number_or_text(v),
                 _ => json!(v),
@@ -447,6 +486,176 @@ fn json_number_or_text(v: &str) -> Value {
     } else {
         json!(v)
     }
+}
+
+/// 产物实测事实（只收本次要核对的三项：时长 / 帧率 / 宽高，外加帧数）。
+///
+/// 为什么不直接信上游回执：`job=succeeded` 只表示出片了，不表示参数被遵守。
+/// 实测同一交付里 240 帧变 239 帧、9.958 s 这类差异，只有测产物才知道。
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct VideoFacts {
+    pub duration_s: Option<f64>,
+    pub fps: Option<f64>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub frames: Option<u64>,
+}
+
+/// `ffprobe -print_format json` 输出 → 实测事实。纯函数，便于脱离 ffprobe 断言。
+pub fn parse_video_facts(raw: &str) -> Option<VideoFacts> {
+    let v: Value = serde_json::from_str(raw).ok()?;
+    let stream = v
+        .get("streams")
+        .and_then(Value::as_array)?
+        .iter()
+        .find(|s| s.get("codec_type").and_then(Value::as_str) == Some("video"))?;
+    let fps = stream
+        .get("avg_frame_rate")
+        .and_then(Value::as_str)
+        .and_then(parse_ratio);
+    let frames = stream
+        .get("nb_frames")
+        .and_then(Value::as_str)
+        .and_then(|s| s.trim().parse::<u64>().ok());
+    let duration_s = v
+        .get("format")
+        .and_then(|f| f.get("duration"))
+        .and_then(Value::as_str)
+        .and_then(|s| s.trim().parse::<f64>().ok())
+        .or_else(|| {
+            stream
+                .get("duration")
+                .and_then(Value::as_str)
+                .and_then(|s| s.trim().parse::<f64>().ok())
+        });
+    Some(VideoFacts {
+        duration_s,
+        fps,
+        width: stream.get("width").and_then(Value::as_u64).map(|n| n as u32),
+        height: stream.get("height").and_then(Value::as_u64).map(|n| n as u32),
+        frames,
+    })
+}
+
+/// `"24/1"` → `24.0`（ffprobe 的帧率是分数形式）。
+fn parse_ratio(raw: &str) -> Option<f64> {
+    let (num, den) = raw.split_once('/')?;
+    let n = num.trim().parse::<f64>().ok()?;
+    let d = den.trim().parse::<f64>().ok()?;
+    if d == 0.0 {
+        return None;
+    }
+    Some(n / d)
+}
+
+/// 请求参数 vs 产物实测：返回不一致项（空 = 一致）。
+///
+/// 容差口径：
+/// - 时长：±1 帧（按实测帧率折算，兜底 24fps）+ 50ms 封装余量；
+/// - 帧率：±0.01；
+/// - 宽高：必须精确相等（`size=1280x720`；`resolution=720p/1080p` 只比高度）。
+pub fn compare_requested(
+    requested: &HashMap<String, String>,
+    facts: &VideoFacts,
+) -> Vec<Value> {
+    let mut out = Vec::new();
+    let pick = |k: &str| {
+        requested
+            .get(k)
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+    };
+
+    if let (Some(req), Some(actual)) = (pick("duration"), facts.duration_s) {
+        if let Ok(req_s) = req.parse::<f64>() {
+            let tol = 1.0 / facts.fps.unwrap_or(FALLBACK_FPS) + DURATION_MUX_SLACK_S;
+            if (actual - req_s).abs() > tol {
+                out.push(json!({
+                    "field": "duration",
+                    "requested": req_s,
+                    "actual": round3(actual),
+                    "tolerance": round3(tol),
+                    "hint": "上游可能把 duration 读成别的键名或档位；核对该档案的 videoParams",
+                }));
+            }
+        }
+    }
+
+    if let (Some(req), Some(actual)) = (pick("fps"), facts.fps) {
+        if let Ok(req_f) = req.parse::<f64>() {
+            if (actual - req_f).abs() > 0.01 {
+                out.push(json!({
+                    "field": "fps",
+                    "requested": req_f,
+                    "actual": round3(actual),
+                }));
+            }
+        }
+    }
+
+    if let (Some(req), Some(w), Some(h)) = (pick("size"), facts.width, facts.height) {
+        let norm = req.to_ascii_lowercase().replace(' ', "");
+        if let Some((rw, rh)) = norm.split_once('x') {
+            let ok = rw.parse::<u32>().ok() == Some(w) && rh.parse::<u32>().ok() == Some(h);
+            if !ok {
+                out.push(json!({
+                    "field": "size",
+                    "requested": req,
+                    "actual": format!("{w}x{h}"),
+                }));
+            }
+        }
+    }
+
+    if let (Some(req), Some(h)) = (pick("resolution"), facts.height) {
+        let want = match req.to_ascii_lowercase().as_str() {
+            "720p" => Some(720),
+            "1080p" => Some(1080),
+            "2k" | "1440p" => Some(1440),
+            "4k" | "2160p" => Some(2160),
+            _ => None,
+        };
+        if let Some(want) = want {
+            if want != h {
+                out.push(json!({
+                    "field": "resolution",
+                    "requested": req,
+                    "actual": format!("{h}p"),
+                }));
+            }
+        }
+    }
+
+    out
+}
+
+fn round3(v: f64) -> f64 {
+    (v * 1000.0).round() / 1000.0
+}
+
+/// 用 ffprobe 读产物。失败返回**原因**（不返回空事实，避免把「没测到」读成「一致」）。
+fn probe_video_file(path: &std::path::Path) -> Result<VideoFacts, String> {
+    use crate::tools::media::{MediaRunner, SystemMediaRunner};
+    let args = vec![
+        "-v".to_string(),
+        "error".to_string(),
+        "-print_format".to_string(),
+        "json".to_string(),
+        "-show_format".to_string(),
+        "-show_streams".to_string(),
+        path.display().to_string(),
+    ];
+    let out = SystemMediaRunner
+        .run("ffprobe", &args, std::time::Duration::from_secs(FFPROBE_TIMEOUT_SECS))
+        .map_err(|e| format!("ffprobe 不可用或超时：{e}"))?;
+    if out.exit_code != 0 {
+        return Err(format!(
+            "ffprobe 退出码 {}：{}",
+            out.exit_code,
+            out.stderr.trim().chars().take(200).collect::<String>()
+        ));
+    }
+    parse_video_facts(&out.stdout).ok_or_else(|| "ffprobe 输出无法解析（不是含视频流的 JSON）".to_string())
 }
 
 /// `video_generate` 工具。
@@ -569,9 +778,16 @@ impl ToolExecutor for VideoGenerateTool {
     fn description(&self) -> &str {
         "文本/图片生成视频（多模态·视频输出）。使用当前档案声明的视频模型，\
          调用 OpenAI 兼容的 videos/generations 端点，把结果保存到工作区并登记为产物。\
-         prompt 必填；duration/size/resolution/aspect_ratio/fps/seed/negative_prompt/image 可选；\
+         prompt 必填；duration/size/resolution/aspect_ratio/fps/seed/negative_prompt/image/end_image 可选；\
          out 可指定文件名。未声明「视频输出」能力时会报错并给出配置指引（不会假装生成）。\
-         兼容同步返回与异步任务：上游只回任务 id 时自动轮询状态地址（status_url 可含 {id} 占位），\
+         \n**参数是否真的生效以产物实测为准**：落盘后会用 ffprobe 回读时长/帧率/宽高与请求比对，\
+         不一致时结果里的 paramCheck.ok=false 并列出每一处差异（job 成功 ≠ 参数被遵守）。\
+         \n**能力边界**：档案未声明尾帧能力时传 end_image 会直接报错；未声明主体参考能力时，\
+         图生视频只锁首帧、段内运镜由上游决定（结果里会带 capabilityWarnings）。\
+         \n**动态契约**：prompt 要写出主体从什么状态到什么状态的可观察变化；只写“高级/丝滑/电影感”\
+         或只让整张图推拉，容易被判成静态/低能量。需要时先加载 openmotion-director 技能把气质词\
+         编译成动作脚本，生成后用它的 audit 对真实帧复核。
+         \n兼容同步返回与异步任务：上游只回任务 id 时自动轮询状态地址（status_url 可含 {id} 占位），\
          默认每 5s 查一次、最多 480s，可用 poll_interval_ms / poll_timeout_s 覆盖。"
     }
 
@@ -579,6 +795,7 @@ impl ToolExecutor for VideoGenerateTool {
         json!({"type":"object","properties":{
             "prompt":{"type":"string","description":"视频描述（主体/动作/镜头运动/风格/氛围）"},
             "image":{"type":"string","description":"图生视频的首帧图片：URL 或 data URI（部分服务商支持）"},
+            "end_image":{"type":"string","description":"图生视频的尾帧图片：URL 或 data URI（仅档案声明尾帧能力时可用）"},
             "duration":{"type":"number","description":"时长（秒），如 5 / 10；上限由上游决定"},
             "size":{"type":"string","description":"画幅尺寸，如 1280x720 / 720x1280"},
             "resolution":{"type":"string","description":"分辨率档位，如 720p / 1080p（部分服务商与 size 二选一）"},
@@ -609,13 +826,31 @@ impl ToolExecutor for VideoGenerateTool {
             Ok(ep) => ep,
             Err(e) => {
                 return Ok(ToolResult::Error {
-                    message: e,
+                    message: no_video_capability_message(&e),
                     code: "NO_VIDEO_CAPABILITY".to_string(),
                 })
             }
         };
 
         let body = build_body(&ep, &prompt, args);
+        // 尾帧能力是档案声明的事实：没声明就明确拒绝，不要悄悄丢参数
+        // （丢掉之后上游照样出片，用户只会看到「尾帧没生效」）。
+        let wants_end_frame = args
+            .get("end_image")
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false);
+        if wants_end_frame && !ep.supports_end_frame {
+            return Ok(ToolResult::Error {
+                message: format!(
+                    "档案「{}」未声明尾帧能力，end_image 不会被发送。\n\
+                     修复方式：设置 → 模型服务 → 选中该档案 → 多模态能力 → 视频 → 勾选「支持尾帧」，\
+                     或改用支持首尾帧双端锚定的模型（Kling 的 start+end frame 一类）。\n\
+                     若只想约束开头，用 image（首帧）即可；注意 i2v 只锁首帧、不锁运动。",
+                    ep.profile_id
+                ),
+                code: "VIDEO_END_FRAME_UNSUPPORTED".to_string(),
+            });
+        }
         let resp = match self.transport.generate(&ep, &body).await {
             Ok(v) => v,
             Err(e) => {
@@ -721,6 +956,43 @@ impl ToolExecutor for VideoGenerateTool {
         }
         record_artifact("", &target.display().to_string(), GENERATED_KIND);
 
+        // 落盘后立刻测产物：参数是否被遵守，以这里为准而不是上游回执。
+        let (probe_value, param_check) = match probe_video_file(&target) {
+            Ok(facts) => {
+                let mismatches = compare_requested(args, &facts);
+                (
+                    json!({
+                        "duration_s": facts.duration_s.map(round3),
+                        "fps": facts.fps.map(round3),
+                        "width": facts.width,
+                        "height": facts.height,
+                        "frames": facts.frames,
+                    }),
+                    json!({
+                        "ok": mismatches.is_empty(),
+                        "mismatches": mismatches,
+                    }),
+                )
+            }
+            // 测不到就说测不到：`ok: null` + reason，绝不写成一致。
+            Err(reason) => (Value::Null, json!({"ok": null, "reason": reason})),
+        };
+
+        let mut capability_warnings: Vec<String> = Vec::new();
+        if args.get("image").map(|s| !s.trim().is_empty()).unwrap_or(false)
+            && !ep.supports_reference_subject
+        {
+            capability_warnings.push(
+                "该档案未声明主体参考能力：i2v 只锁首帧、不锁运动，段内运镜与人物身份由上游决定；\
+                 验收要看段内尺度曲线/身份一致性，不看首帧是否对得上。"
+                    .to_string(),
+            );
+        }
+        if wants_end_frame {
+            capability_warnings
+                .push("已按档案声明发送尾帧（end_image），是否真的锚住末端仍需对产物抽帧核对。".to_string());
+        }
+
         Ok(ToolResult::Success {
             data: json!({
                 "ok": true,
@@ -734,12 +1006,40 @@ impl ToolExecutor for VideoGenerateTool {
                 "asyncTask": poll_info
                     .as_ref()
                     .map(|(attempts, id)| json!({"attempts": attempts, "taskId": id})),
+                "capabilities": {
+                    "endFrame": ep.supports_end_frame,
+                    "referenceSubject": ep.supports_reference_subject,
+                },
+                "capabilityWarnings": capability_warnings,
+                // 产物实测（ffprobe）与请求参数的一致性判定。
+                "probe": probe_value,
+                "paramCheck": param_check,
             })
             .to_string(),
             metadata: HashMap::new(),
         })
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 视频生成缺省参数：5 秒、480p。
+const DEFAULT_POLL_INTERVAL_MS: u64 = 5000;
+const DEFAULT_POLL_TIMEOUT_SECS: u64 = 480;
+
+/// 轮询间隔下界（毫秒）。
+const MIN_POLL_INTERVAL_MS: u64 = 500;
+
+/// 轮询超时上界（秒）。
+const MAX_POLL_TIMEOUT_SECS: u64 = 900;
+/// 轮询超时下界（秒）。
+const MIN_POLL_TIMEOUT_SECS: u64 = 1;
+/// 时长容差里实测帧率缺失时的兜底帧率（fps）。
+const FALLBACK_FPS: f64 = 24.0;
+/// 时长容差的封装余量（秒）：50ms。
+const DURATION_MUX_SLACK_S: f64 = 0.05;
+/// ffprobe 读产物的超时（秒）。
+const FFPROBE_TIMEOUT_SECS: u64 = 15;
 
 #[cfg(test)]
 mod tests {
@@ -753,7 +1053,128 @@ mod tests {
             url: "https://x/v1/videos/generations".into(),
             api_key: "k".into(),
             params: None,
+            supports_end_frame: false,
+            supports_reference_subject: false,
         }
+    }
+
+    fn facts(duration_s: f64, fps: f64, w: u32, h: u32) -> VideoFacts {
+        VideoFacts {
+            duration_s: Some(duration_s),
+            fps: Some(fps),
+            width: Some(w),
+            height: Some(h),
+            frames: None,
+        }
+    }
+
+    fn args_of(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn no_video_capability_message_gives_actionable_fallbacks() {
+        let msg = no_video_capability_message("档案未声明视频输出");
+        assert!(msg.contains("档案未声明视频输出"));
+        assert!(msg.contains("设置 → 模型服务"));
+        for (tool, _) in VIDEO_FALLBACK_TOOLS {
+            assert!(
+                msg.contains(&format!("`{tool}`")),
+                "回退建议缺少本地工具 {tool}：{msg}"
+            );
+        }
+        assert!(msg.contains("ComfyUI"));
+        assert!(msg.contains("不要假装生成"));
+        assert!(msg.contains("`media`"));
+    }
+
+    #[test]
+    fn fallback_tool_order_is_local_first() {
+        let names: Vec<&str> = VIDEO_FALLBACK_TOOLS.iter().map(|(name, _)| *name).collect();
+        assert_eq!(
+            names,
+            vec!["code_video", "web_video", "manim_video", "code2video"],
+            "回退顺序必须先本地确定性工具、再外部生成式视频"
+        );
+        assert!(VIDEO_FALLBACK_TOOLS
+            .iter()
+            .all(|(name, when)| !name.trim().is_empty() && !when.trim().is_empty()));
+    }
+
+    #[test]
+    fn ffprobe_json_is_parsed_into_measured_facts() {
+        // 真实 ffprobe -print_format json 的形状（截取本工具用到的键）
+        let raw = r#"{"streams":[
+            {"codec_type":"audio","codec_name":"aac"},
+            {"codec_type":"video","width":1280,"height":720,
+             "avg_frame_rate":"24/1","nb_frames":"239","duration":"9.958000"}
+          ],"format":{"duration":"9.958000"}}"#;
+        let f = parse_video_facts(raw).expect("应能解析");
+        assert_eq!(f.width, Some(1280));
+        assert_eq!(f.height, Some(720));
+        assert_eq!(f.fps, Some(24.0));
+        assert_eq!(f.frames, Some(239));
+        assert!((f.duration_s.unwrap() - 9.958).abs() < 1e-6);
+        // 没有视频流时不得编出一个空事实
+        assert!(parse_video_facts(r#"{"streams":[{"codec_type":"audio"}]}"#).is_none());
+        assert!(parse_video_facts("<html>502</html>").is_none());
+    }
+
+    #[test]
+    fn one_frame_drift_is_tolerated_but_a_real_mismatch_is_not() {
+        // 请求 10s，实测 9.958s：差 0.042s < 1/24 + 0.05 ≈ 0.092s → 视为生效
+        let near = compare_requested(&args_of(&[("duration", "10")]), &facts(9.958, 24.0, 1280, 720));
+        assert!(near.is_empty(), "1 帧以内的漂移不该报不一致：{near:?}");
+
+        // 请求 5s，实测 10s：真的没生效
+        let far = compare_requested(&args_of(&[("duration", "5")]), &facts(10.0, 24.0, 1280, 720));
+        assert_eq!(far.len(), 1);
+        assert_eq!(far[0]["field"], "duration");
+        assert_eq!(far[0]["requested"], 5.0);
+        assert_eq!(far[0]["actual"], 10.0);
+    }
+
+    #[test]
+    fn size_and_resolution_mismatches_are_reported() {
+        let f = facts(5.0, 24.0, 1280, 720);
+        let size = compare_requested(&args_of(&[("size", "1920x1080")]), &f);
+        assert_eq!(size[0]["field"], "size");
+        assert_eq!(size[0]["actual"], "1280x720");
+        assert!(compare_requested(&args_of(&[("size", "1280x720")]), &f).is_empty());
+
+        let res = compare_requested(&args_of(&[("resolution", "1080p")]), &f);
+        assert_eq!(res[0]["field"], "resolution");
+        assert_eq!(res[0]["actual"], "720p");
+    }
+
+    #[test]
+    fn absent_request_keys_are_never_reported_as_mismatch() {
+        let f = facts(5.0, 24.0, 1280, 720);
+        assert!(compare_requested(&HashMap::new(), &f).is_empty());
+    }
+
+    #[test]
+    fn end_image_is_sent_only_when_the_profile_declares_it() {
+        let mut unsupported = ep();
+        unsupported.supports_end_frame = false;
+        let body = build_body(
+            &unsupported,
+            "x",
+            &args_of(&[("image", "a"), ("end_image", "b")]),
+        );
+        assert_eq!(body["image"], "a");
+        assert!(
+            body.get("end_image").is_none(),
+            "未声明尾帧能力时不得把 end_image 发给上游（会变成不可解释的 400）"
+        );
+
+        let mut supported = ep();
+        supported.supports_end_frame = true;
+        let body = build_body(&supported, "x", &args_of(&[("end_image", "b")]));
+        assert_eq!(body["end_image"], "b");
     }
 
     #[test]

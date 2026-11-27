@@ -38,6 +38,7 @@ pub mod elevated;
 pub mod escalation_rpc;
 pub mod events;
 pub mod fleet;
+pub mod mouse_cluster_rpc;
 /// 编队 RPC（`formation.compile` / `formation.run`）：真实 FormationPlan 与 execute_team。
 pub mod formation;
 pub mod goal;
@@ -80,6 +81,7 @@ pub mod protocol;
 pub mod queue_rpc;
 pub mod rate_limit;
 pub mod router;
+pub mod run_registry;
 pub mod sandbox;
 pub mod sandbox_paths;
 pub mod security_seam;

@@ -51,6 +51,7 @@ const DEVELOPER_METHODS: &[&str] = &[
     "kb.ingest_file",
     "kb.delete",
     "kb.update",
+    "kb.wiki.generate",
 ];
 const DEVELOPER_PREFIXES: &[&str] = &["dev.", "ops.host.", "ops.log."];
 const ADMIN_METHODS: &[&str] = &[
@@ -118,6 +119,7 @@ mod tests {
             "kb.ingest_file",
             "kb.delete",
             "kb.update",
+            "kb.wiki.generate",
         ] {
             assert_eq!(
                 requirement_for(method),

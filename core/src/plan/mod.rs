@@ -1622,7 +1622,7 @@ impl PlanStore {
              请保留已完成的成果，重新规划剩余步骤；不要重复已经完成的步骤。"
         );
         let outcome = self.replan_run(run_id, &observation, prompt, title, true)?;
-        let new_rev = match outcome.revision {
+        let mut new_rev = match outcome.revision {
             Some(rev) => rev,
             None => self.create_revision_in(
                 &observation,
@@ -1631,6 +1631,18 @@ impl PlanStore {
                 &run.session_id,
             ),
         };
+        // 重规划观测里带有「自动重规划触发」说明；旧实现让规划器把整段观测
+        // （含原始 prompt 与失败原因）塞进每个步骤标题。一次重规划标题就翻倍，
+        // 第二次再把失败原因嵌套进去——既撑爆上下文，又让产物路径重复出现。
+        // 原因码/详情已单独记录在 run.replan，标题只需保留任务本身。
+        sanitize_replan_revision(&mut new_rev);
+        if let Some(stored) = self
+            .revisions
+            .iter_mut()
+            .find(|r| r.revision_id == new_rev.revision_id)
+        {
+            sanitize_replan_revision(stored);
+        }
 
         let old_steps = run.steps.clone();
         let old_ids: HashSet<String> = old_steps
@@ -2899,6 +2911,40 @@ fn revise_on_store(
     s.find_revision(revision_id)?;
     let rev = s.create_revision(prompt, title, Some(revision_id));
     Some(revision_view(&rev))
+}
+
+/// 去除自动重规划注入到步骤标题里的原因说明，只保留任务本身。
+///
+/// 规划器会把 `auto_replan` 的观测文本原样带进标题：
+/// `原标题\n\n【自动重规划触发：artifact_missing】...`。
+/// 这段说明属于 `run.replan.reasonDetail`，不应进入步骤标题；否则每次重规划
+/// 都让标题膨胀一倍，且重复的产物路径会干扰步骤级门禁的路径提取。
+fn strip_replan_annotation(text: &str) -> String {
+    const MARK: &str = "【自动重规划触发";
+    match text.find(MARK) {
+        Some(idx) => {
+            let mut cut = idx;
+            while cut > 0 && text.as_bytes()[cut - 1] == b'\n' {
+                cut -= 1;
+            }
+            text[..cut].trim_end().to_string()
+        }
+        None => text.to_string(),
+    }
+}
+
+/// 对自动重规划生成的新修订做一次就地清洗（步骤标题/详情 + 重建 Markdown）。
+fn sanitize_replan_revision(rev: &mut PlanRevision) {
+    rev.title = strip_replan_annotation(&rev.title);
+    for step in &mut rev.steps {
+        for key in ["title", "details"] {
+            if let Some(raw) = step.get(key).and_then(Value::as_str) {
+                let clean = strip_replan_annotation(raw);
+                step[key] = json!(clean);
+            }
+        }
+    }
+    rev.markdown = steps_to_markdown(&rev.steps);
 }
 
 /// 由步骤序列重建计划 Markdown（供步骤编辑派生修订复用；含依赖标注）。
@@ -5276,6 +5322,14 @@ mod tests {
         let settled = &s.runs[0];
         assert_eq!(settled.status, RunStatus::Failed);
         assert_eq!(settled.steps[1]["status"], "blocked");
+    }
+
+    /// 自动重规划原因不得污染步骤标题；否则每轮重规划标题翻倍。
+    #[test]
+    fn strip_replan_annotation_keeps_only_task_title() {
+        let raw = "[架构设计] 产出设计稿\n\n【自动重规划触发：artifact_missing】缺失 design-spec.md\n请重新规划";
+        assert_eq!(strip_replan_annotation(raw), "[架构设计] 产出设计稿");
+        assert_eq!(strip_replan_annotation("普通标题"), "普通标题");
     }
 
     /// 产物缺失触发自动重规划：记录原因码 + 旧计划 diff + 旧修订可回滚。

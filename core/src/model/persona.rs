@@ -195,7 +195,7 @@ impl Moli {
 
     /// 渲染系统提示词（融合人格 + 内核 + 侧重排序）。
     pub fn system_prompt(&self) -> String {
-        let mut s = String::with_capacity(2048);
+        let mut s = String::with_capacity(PERSONA_BUFFER_BYTES);
         s.push_str(&format!("你是「{}」。", Self::NAME));
         s.push_str("你不是五个角色的切换，而是把五种气质熔成的一副完整人格：\n");
         for a in SourceArchetype::ALL {
@@ -227,6 +227,11 @@ impl Moli {
         s
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 人格渲染的预分配容量。
+const PERSONA_BUFFER_BYTES: usize = 2048;
 
 #[cfg(test)]
 mod tests {

@@ -147,6 +147,12 @@ impl AppRegistry {
         Ok(())
     }
 
+    /// 已登记句柄数。launch / attach 成功路径用它做入表回读：
+    /// 「拿到句柄」必须是句柄真进了注册表（后续 run_action 才认它），而不是驱动单方返回。
+    pub fn handle_count(&self) -> usize {
+        self.handles.lock().unwrap_or_else(|e| e.into_inner()).len()
+    }
+
     /// 已注册 + 运行中应用列表（前端 desktop.apps）。
     pub fn list_apps(&self) -> Vec<AppInfo> {
         let known = [

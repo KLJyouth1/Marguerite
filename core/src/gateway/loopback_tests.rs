@@ -23,6 +23,7 @@ use crate::gateway::methods::{dispatch_sync, GatewayContext};
 use crate::gateway::protocol::RpcError;
 use crate::guard::gateway::{ApprovalGate, RiskLevel};
 use crate::persistence::config::Config;
+use crate::persistence::session::SessionManager;
 
 /// 夹具上下文：临时 config 目录（隔离真实 ~/.marguerite）+ 指定事件总线。
 fn ctx_with_bus(bus: Arc<EventBus>) -> GatewayContext {
@@ -363,6 +364,90 @@ fn session_thinking_get_set_roundtrip_and_rejects_unknown_effort() {
     assert_eq!(no_key.code, "INVALID_REQUEST", "{no_key:?}");
 }
 
+/// 「一键回退到默认」必须真的可逆：clear 后读回 null + auto；再 set 仍生效。
+/// 反向验证锚点：删掉 `thinking_clear` 里的 `mirror_effort_to_db(key, None)`，
+/// 旧库会把档位复活，本用例必红。
+#[test]
+fn session_thinking_clear_reverts_to_auto_and_stays_reversible() {
+    let bus = Arc::new(EventBus::default());
+    let ctx = ctx_with_bus(bus);
+    let key = format!("loopback.thinking.clear.{}", uuid::Uuid::new_v4());
+
+    // 先落一行会话：`set_reasoning_settings` 只 UPDATE 已存在的行，
+    // 没有这行时 `mirror_effort_to_db` 会静默 bail（warn 日志），
+    // 下面的「清除也清掉了库里的副本」断言就会变成空断言。
+    let db_path = Config::config_dir().join("sessions.db");
+    let mut manager = SessionManager::new(&db_path);
+    manager.init().expect("sessions.db 应可初始化");
+    manager
+        .save_snapshot(&key, "idle", &[], 0)
+        .expect("应能创建会话行");
+
+    dispatch_sync(
+        &ctx,
+        "session.thinking.set",
+        &json!({ "sessionKey": key, "effort": "max" }),
+    )
+    .expect("set 应成功");
+
+    // 反向验证锚点①：`thinking_set` 的 `mirror_effort_to_db` 被删 → 这里读不到 "max"。
+    assert_eq!(
+        manager.get_reasoning_settings(&key).expect("应可读库").0,
+        Some("max".to_string()),
+        "显式档位必须同步进 sessions.db（否则重启后抽屉显示与运行时不一致）"
+    );
+
+    let cleared = dispatch_sync(
+        &ctx,
+        "session.thinking.clear",
+        &json!({ "sessionKey": key }),
+    )
+    .expect("clear 应成功");
+    assert!(cleared["effort"].is_null(), "{cleared}");
+    assert_eq!(cleared["mode"], "auto", "{cleared}");
+
+    // 反向验证锚点②：删掉 `thinking_clear` 里的 `mirror_effort_to_db(&key, None)`
+    // → 库里的 "max" 残留，这一行必红（「清除」只是内存假象）。
+    assert_eq!(
+        manager.get_reasoning_settings(&key).expect("应可读库").0,
+        None,
+        "清除档位必须同时清掉 sessions.db 的副本，不能留旧值复活"
+    );
+
+    let read_back = dispatch_sync(&ctx, "session.thinking.get", &json!({ "sessionKey": key }))
+        .expect("get 应可调用");
+    assert!(read_back["effort"].is_null(), "清除后不得复活旧档位: {read_back}");
+    assert_eq!(read_back["mode"], "auto", "{read_back}");
+    assert_eq!(
+        read_back["auto_effort"], "normal",
+        "默认按普通问答分层（不是 off）: {read_back}"
+    );
+
+    // 复杂任务文本：自动档位应随任务升档，证明「回退到自动」不是写死 normal。
+    let complex = dispatch_sync(
+        &ctx,
+        "session.thinking.get",
+        &json!({
+            "sessionKey": key,
+            "taskText": "重构这个 Rust 模块并修复内存泄漏，补上回归测试"
+        }),
+    )
+    .expect("get 应可调用");
+    assert_ne!(
+        complex["auto_effort"], "normal",
+        "复杂任务应自动升档: {complex}"
+    );
+
+    // 可逆：clear 之后仍能再次显式设定。
+    let set_again = dispatch_sync(
+        &ctx,
+        "session.thinking.set",
+        &json!({ "sessionKey": key, "effort": "deep" }),
+    )
+    .expect("clear 后 set 应成功");
+    assert_eq!(set_again["effort"], "deep", "{set_again}");
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 人工「接受（未验证）」（`session.acceptance.*`）—— Q2 的会话终态动作
 // ─────────────────────────────────────────────────────────────────────────────
@@ -379,10 +464,14 @@ fn session_acceptance_is_human_decision_not_completion() {
         "until": "2026-11-09T10:05:00+00:00",
     });
 
-    let fresh = dispatch_sync(&ctx, "session.acceptance.get", &window).expect("get 应可调用");
+    // `session.acceptance.get` 已于 2026-11-10 移除：`task.receipt` 已内嵌 acceptance，
+    // 前端零消费。断言保留，但读回直接走同一存储层（仍验证「跨调用持久化」）。
+    let turn = crate::gateway::task_receipt::window_key_for(&window);
+
+    let fresh = crate::session::acceptance::get(&key, &turn);
     assert!(
-        fresh["acceptance"].is_null(),
-        "从未接受时必须回 null（不得回填成已接受）: {fresh}"
+        fresh.is_none(),
+        "从未接受时必须无记录（不得回填成已接受）: {fresh:?}"
     );
 
     let set = dispatch_sync(
@@ -404,15 +493,14 @@ fn session_acceptance_is_human_decision_not_completion() {
     );
     assert_eq!(set["terminalStatus"], "accepted_unverified", "{set}");
 
-    let read_back =
-        dispatch_sync(&ctx, "session.acceptance.get", &window).expect("get 应可调用");
+    let read_back = crate::session::acceptance::get(&key, &turn).expect("落盘后必须可读回");
     assert_eq!(
-        read_back["acceptance"]["status"], "accepted_unverified",
-        "落盘后必须读回同一记录: {read_back}"
+        read_back.status, "accepted_unverified",
+        "落盘后必须读回同一记录"
     );
     assert_eq!(
-        read_back["acceptance"]["missing"][0], "verification.status=partial",
-        "接受时的缺口必须原样留存: {read_back}"
+        read_back.missing[0], "verification.status=partial",
+        "接受时的缺口必须原样留存"
     );
 
     // 没有 since/until 无法定位回合 → 响亮拒绝，不写垃圾记录。
@@ -424,8 +512,8 @@ fn session_acceptance_is_human_decision_not_completion() {
     let cleared = dispatch_sync(&ctx, "session.acceptance.clear", &window).expect("clear 应成功");
     assert_eq!(cleared["removed"], true, "{cleared}");
     assert_eq!(cleared["countsAsCompletion"], false, "{cleared}");
-    let after = dispatch_sync(&ctx, "session.acceptance.get", &window).expect("get 应可调用");
-    assert!(after["acceptance"].is_null(), "撤销后必须回到未接受: {after}");
+    let after = crate::session::acceptance::get(&key, &turn);
+    assert!(after.is_none(), "撤销后必须回到未接受: {after:?}");
 }
 
 #[path = "loopback_event_tests.rs"]

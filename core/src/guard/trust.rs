@@ -460,10 +460,17 @@ pub fn global() -> &'static Mutex<TrustStore> {
     TRUST_STORE.get_or_init(|| Mutex::new(TrustStore::new()))
 }
 
-/// 启动时恢复落盘的 Low/High 信任（best-effort）
+/// 启动时恢复落盘的 Low/High 信任（由 `main::run_main` 在进入 CLI/TUI/网关前
+/// 调用一次；幂等，失败留下可观测日志）。
 pub fn restore_global() -> usize {
     let mut g = global().lock().unwrap_or_else(|e| e.into_inner());
-    g.restore().unwrap_or(0)
+    match g.restore() {
+        Ok(count) => count,
+        Err(error) => {
+            tracing::warn!(%error, "信任库再恢复失败");
+            0
+        }
+    }
 }
 
 /// 序列化命中条目为 JSON（供 RPC/事件展示）
@@ -544,6 +551,7 @@ mod tests {
         let _ = tdb;
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
+
 
     #[test]
     fn revoke_persist_removes_authorization_from_database() {

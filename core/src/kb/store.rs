@@ -621,6 +621,9 @@ mod tests {
         assert_eq!(hit.source_path.as_deref(), Some("D:/workspace/guide.md"));
     }
 
+    // 11k 分片延迟基准已搬至 `core/tests/kb_shard_benchmark.rs`（集成基准，
+    // 运行方式见该文件头部；与 repo_map_live.rs 同形态）。
+
     #[test]
     fn chunking_splits_long_cjk_paragraph_without_whitespace() {
         let mut kb = KnowledgeBase::new();

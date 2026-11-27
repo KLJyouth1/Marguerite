@@ -3,10 +3,20 @@
 //! 对齐「拟建设计」：内置量化仪表盘——莱文斯坦相似度测质量、命中率与错误率可见；
 //! 供自愈环（crate::harness::distill 的 diagnose / mutate_prompt / EvolutionGate）
 //! 消费，形成「评估 → 诊断 → 改进 → 再评估」数据飞轮。
+//!
+//! # pass^k 可靠性评估（**尚未接线**）
+//!
+//! [`aggregate_pass_k`] / [`run_pass_k`] 提供 τ-bench 风格的 pass^k 原语：
+//! 同一任务重复 k 次，只有 **k 次全通过** 才算「可靠」，单次通过不算。
+//! 当前**没有任何生产路径调用它**，仅先供单测与未来的 CLI 使用；
+//! 不要据此宣称已集成到自愈环或任何调度器。
 
 use std::cmp;
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+
+use crate::model::failure_policy::FailureClass;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EvalTask {
@@ -275,6 +285,227 @@ pub fn acceleration_report(
     }
 }
 
+// ───────────────────────────────────────────────────────────────────────────
+// pass^k 可靠性评估（τ-bench 风格）—— 纯聚合 + 注入式执行器，尚未接线
+// ───────────────────────────────────────────────────────────────────────────
+
+/// 默认重复次数：3 次足以暴露偶发失败，又不会让每个任务的成本翻太多。
+pub const DEFAULT_K: u32 = 3;
+
+/// pass^k 的下限：0 次重复没有意义，至少跑一次。
+pub const MIN_K: u32 = 1;
+
+/// pass^k 的上限：k 每加 1，每个任务的执行成本就线性增加；k 过大时真实
+/// 通过率差异会被少数偶发失败带来的方差淹没，得到的是噪声而不是可靠性，
+/// 所以钳在一个小而可解释的范围内。
+pub const MAX_K: u32 = 16;
+
+/// 默认最多评估多少个任务（按输入顺序取前 N 个，结果确定）。
+pub const DEFAULT_MAX_TASKS: usize = 64;
+
+/// `max_tasks` 的上限，避免一次评估把预算全烧在一个报告上。
+pub const MAX_TASKS_CAP: usize = 1024;
+
+/// 至少评估一个任务。
+pub const MIN_TASKS: usize = 1;
+
+/// 执行器自身报错的失败直方图桶名。
+///
+/// 刻意不复用 [`FailureClass`] 的任何变体：执行器崩溃/超时并不等于任务失败
+/// 的五类归因，把两者混在一起会污染失败画像。直方图仍以既有分类名的
+/// `as_str()` 为键，本常量只补一个「无归因」桶，不新增失败分类枚举。
+pub const EXECUTOR_ERROR_KEY: &str = "executor_error";
+
+/// pass^k 评估配置。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PassKConfig {
+    /// 每个任务重复运行的次数；聚合时会再次钳到 `[MIN_K, MAX_K]`。
+    pub k: u32,
+    /// 最多评估的任务数；按输入顺序截断，保证确定性。
+    pub max_tasks: usize,
+}
+
+impl Default for PassKConfig {
+    fn default() -> Self {
+        Self {
+            k: DEFAULT_K,
+            max_tasks: DEFAULT_MAX_TASKS,
+        }
+    }
+}
+
+impl PassKConfig {
+    /// 构造配置，并把 `k` / `max_tasks` 钳进合法范围。
+    pub fn new(k: u32, max_tasks: usize) -> Self {
+        Self {
+            k: clamp_k(k),
+            max_tasks: max_tasks.clamp(MIN_TASKS, MAX_TASKS_CAP),
+        }
+    }
+
+    /// 生效的 k。外部可能直接改字段，聚合时再钳一次，避免越界。
+    pub fn clamped_k(&self) -> u32 {
+        clamp_k(self.k)
+    }
+}
+
+fn clamp_k(k: u32) -> u32 {
+    k.clamp(MIN_K, MAX_K)
+}
+
+/// 单次尝试的结果。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskRunOutcome {
+    /// 该次运行通过。
+    Passed,
+    /// 该次运行失败，且失败已归入既有五类失败分级。
+    Failed(FailureClass),
+    /// 执行器自身报错（无归因）—— 计为失败，但绝不 panic、也不臆造归因。
+    ExecutorError,
+}
+
+/// 一个任务在 k 次重复中的原始结果。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskSample {
+    pub id: String,
+    pub outcomes: Vec<TaskRunOutcome>,
+}
+
+/// 单个任务的可靠性读数。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskReliability {
+    pub id: String,
+    /// 实际记录到的运行次数（可能少于 k，此时不可能被判定为可靠）。
+    pub attempts: usize,
+    /// 通过的运行次数。
+    pub passes: usize,
+    /// 是否可靠：运行次数 ≥ k 且 **全部** 通过。
+    pub reliable: bool,
+}
+
+/// pass^k 汇总报告。
+///
+/// 两个比率都由整数计数导出（`pass_at_1 = pass_at_1_passes / pass_at_1_attempts`、
+/// `pass_hat_k = reliable_tasks / tasks`），判定与排序只用整数；f64 仅供展示，
+/// 不参与任何取舍。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PassKReport {
+    /// 参与评估的任务数。
+    pub tasks: usize,
+    /// 实际生效的重复次数。
+    pub k: u32,
+    /// 单次通过率 = 全部通过次数 / 全部运行次数。
+    pub pass_at_1: f64,
+    /// pass^k = 全部 k 次都通过的任务数 / 任务数。
+    pub pass_hat_k: f64,
+    /// `pass_at_1` 的精确分子（通过次数）。
+    pub pass_at_1_passes: usize,
+    /// `pass_at_1` 的精确分母（运行次数）。
+    pub pass_at_1_attempts: usize,
+    /// `pass_hat_k` 的精确分子（可靠任务数）。
+    pub reliable_tasks: usize,
+    /// 每个任务的读数，保持输入顺序。
+    pub per_task: Vec<TaskReliability>,
+    /// 失败直方图：键为既有 [`FailureClass::as_str`] 或 [`EXECUTOR_ERROR_KEY`]。
+    pub failure_histogram: BTreeMap<String, usize>,
+}
+
+fn ratio(numerator: usize, denominator: usize) -> f64 {
+    if denominator == 0 {
+        0.0
+    } else {
+        numerator as f64 / denominator as f64
+    }
+}
+
+/// 纯聚合：把每任务的 k 次结果折成 pass^k 报告。
+///
+/// - 可靠判定：`attempts >= k` 且全部通过（少跑一次都算「未证实」，不计入可靠）。
+/// - `pass_at_1` 以**运行次数**为分母，`pass_hat_k` 以**任务数**为分母。
+/// - 相同输入必得相同报告（任务顺序固定、直方图用 `BTreeMap` 有序）。
+pub fn aggregate_pass_k(config: &PassKConfig, samples: &[TaskSample]) -> PassKReport {
+    let k = config.clamped_k();
+    let k_usize = k as usize;
+    let mut per_task: Vec<TaskReliability> = Vec::new();
+    let mut failure_histogram: BTreeMap<String, usize> = BTreeMap::new();
+    let mut pass_at_1_passes = 0usize;
+    let mut pass_at_1_attempts = 0usize;
+    let mut reliable_tasks = 0usize;
+
+    for sample in samples.iter().take(config.max_tasks) {
+        let attempts = sample.outcomes.len();
+        let mut passes = 0usize;
+        for outcome in &sample.outcomes {
+            match outcome {
+                TaskRunOutcome::Passed => passes += 1,
+                TaskRunOutcome::Failed(class) => {
+                    *failure_histogram
+                        .entry(class.as_str().to_string())
+                        .or_default() += 1;
+                }
+                TaskRunOutcome::ExecutorError => {
+                    *failure_histogram
+                        .entry(EXECUTOR_ERROR_KEY.to_string())
+                        .or_default() += 1;
+                }
+            }
+        }
+        pass_at_1_passes += passes;
+        pass_at_1_attempts += attempts;
+        let reliable = attempts >= k_usize && passes == attempts;
+        if reliable {
+            reliable_tasks += 1;
+        }
+        per_task.push(TaskReliability {
+            id: sample.id.clone(),
+            attempts,
+            passes,
+            reliable,
+        });
+    }
+
+    let tasks = per_task.len();
+    PassKReport {
+        tasks,
+        k,
+        pass_at_1: ratio(pass_at_1_passes, pass_at_1_attempts),
+        pass_hat_k: ratio(reliable_tasks, tasks),
+        pass_at_1_passes,
+        pass_at_1_attempts,
+        reliable_tasks,
+        per_task,
+        failure_histogram,
+    }
+}
+
+/// 注入式 runner：对每个任务重复执行 k 次，再交给 [`aggregate_pass_k`]。
+///
+/// 执行器返回 `Ok(())` 表示通过；`Err(Some(class))` 表示可归类失败；
+/// `Err(None)` 表示执行器自身报错。三种 `Err` 都被**计为失败**，
+/// runner 不会 panic，也不会把错误吞成通过。
+pub fn run_pass_k<F>(config: &PassKConfig, task_ids: &[String], mut execute: F) -> PassKReport
+where
+    F: FnMut(&str) -> Result<(), Option<FailureClass>>,
+{
+    let k = config.clamped_k();
+    let samples: Vec<TaskSample> = task_ids
+        .iter()
+        .take(config.max_tasks)
+        .map(|id| TaskSample {
+            id: id.clone(),
+            outcomes: (0..k)
+                .map(|_| match execute(id) {
+                    Ok(()) => TaskRunOutcome::Passed,
+                    Err(Some(class)) => TaskRunOutcome::Failed(class),
+                    Err(None) => TaskRunOutcome::ExecutorError,
+                })
+                .collect(),
+        })
+        .collect();
+    aggregate_pass_k(config, &samples)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -451,5 +682,135 @@ mod tests {
         assert_eq!(results.len(), 2, "两轮化解");
         assert!(results[1].accepted, "末轮高分应落地");
         assert!(results[1].after >= results[1].before);
+    }
+
+    fn sample(id: &str, outcomes: Vec<TaskRunOutcome>) -> TaskSample {
+        TaskSample {
+            id: id.to_string(),
+            outcomes,
+        }
+    }
+
+    #[test]
+    fn pass_k_one_equals_pass_at_one() {
+        let config = PassKConfig::new(1, DEFAULT_MAX_TASKS);
+        let samples = vec![
+            sample("t1", vec![TaskRunOutcome::Passed]),
+            sample(
+                "t2",
+                vec![TaskRunOutcome::Failed(FailureClass::ToolMissing)],
+            ),
+            sample("t3", vec![TaskRunOutcome::Passed]),
+        ];
+        let report = aggregate_pass_k(&config, &samples);
+        assert_eq!(report.k, 1);
+        assert_eq!(report.pass_at_1_passes, 2);
+        assert_eq!(report.pass_at_1_attempts, 3);
+        assert_eq!(report.reliable_tasks, 2);
+        assert_eq!(
+            report.pass_hat_k, report.pass_at_1,
+            "k=1 时 pass^k 必须等于 pass@1"
+        );
+    }
+
+    #[test]
+    fn task_passing_two_of_three_is_not_reliable() {
+        let config = PassKConfig::new(3, DEFAULT_MAX_TASKS);
+        let samples = vec![sample(
+            "t1",
+            vec![
+                TaskRunOutcome::Passed,
+                TaskRunOutcome::Passed,
+                TaskRunOutcome::Failed(FailureClass::PolicyRefused),
+            ],
+        )];
+        let report = aggregate_pass_k(&config, &samples);
+        assert_eq!(report.pass_at_1_passes, 2);
+        assert_eq!(report.pass_at_1_attempts, 3);
+        assert_eq!(report.per_task[0].passes, 2);
+        assert!(!report.per_task[0].reliable, "2/3 不算可靠");
+        assert_eq!(report.reliable_tasks, 0);
+        assert_eq!(report.pass_hat_k, 0.0);
+    }
+
+    #[test]
+    fn failure_histogram_reuses_failure_class_names() {
+        let config = PassKConfig::new(3, DEFAULT_MAX_TASKS);
+        let samples = vec![sample(
+            "t1",
+            vec![
+                TaskRunOutcome::Failed(FailureClass::ToolMissing),
+                TaskRunOutcome::Failed(FailureClass::ToolMissing),
+                TaskRunOutcome::Failed(FailureClass::Transport),
+                TaskRunOutcome::ExecutorError,
+                TaskRunOutcome::Passed,
+            ],
+        )];
+        let report = aggregate_pass_k(&config, &samples);
+        assert_eq!(report.failure_histogram.get("tool_missing"), Some(&2));
+        assert_eq!(report.failure_histogram.get("transport"), Some(&1));
+        assert_eq!(report.failure_histogram.get(EXECUTOR_ERROR_KEY), Some(&1));
+        assert_eq!(
+            report.failure_histogram.get("passed"),
+            None,
+            "通过不进失败直方图"
+        );
+    }
+
+    #[test]
+    fn k_is_clamped_to_sane_range() {
+        assert_eq!(PassKConfig::new(0, DEFAULT_MAX_TASKS).k, MIN_K);
+        assert_eq!(PassKConfig::new(u32::MAX, DEFAULT_MAX_TASKS).k, MAX_K);
+        // 外部直接改字段也必须被钳住。
+        let mut config = PassKConfig::new(3, DEFAULT_MAX_TASKS);
+        config.k = 0;
+        let report = aggregate_pass_k(&config, &[sample("t", vec![TaskRunOutcome::Passed])]);
+        assert_eq!(report.k, MIN_K);
+    }
+
+    #[test]
+    fn report_is_deterministic_for_same_input() {
+        let config = PassKConfig::new(2, DEFAULT_MAX_TASKS);
+        let samples = vec![
+            sample(
+                "t1",
+                vec![
+                    TaskRunOutcome::Passed,
+                    TaskRunOutcome::Failed(FailureClass::ContextOverflow),
+                ],
+            ),
+            sample(
+                "t2",
+                vec![
+                    TaskRunOutcome::Passed,
+                    TaskRunOutcome::Failed(FailureClass::Transport),
+                ],
+            ),
+        ];
+        let a = aggregate_pass_k(&config, &samples);
+        let b = aggregate_pass_k(&config, &samples);
+        assert_eq!(a, b, "同一输入必须得到完全相同的报告");
+        let keys: Vec<&String> = a.failure_histogram.keys().collect();
+        assert_eq!(keys, vec!["context_overflow", "transport"], "直方图键有序");
+    }
+
+    #[test]
+    fn executor_error_is_counted_as_failure_without_panic() {
+        let config = PassKConfig::new(2, DEFAULT_MAX_TASKS);
+        let ids = vec!["t1".to_string()];
+        let mut calls = 0usize;
+        let report = run_pass_k(&config, &ids, |_id| {
+            calls += 1;
+            if calls == 1 {
+                Ok(())
+            } else {
+                Err(None)
+            }
+        });
+        assert_eq!(report.per_task[0].attempts, 2);
+        assert_eq!(report.per_task[0].passes, 1);
+        assert!(!report.per_task[0].reliable);
+        assert_eq!(report.failure_histogram.get(EXECUTOR_ERROR_KEY), Some(&1));
+        assert_eq!(report.pass_hat_k, 0.0);
     }
 }

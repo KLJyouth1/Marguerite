@@ -252,31 +252,60 @@ const EXPERT_ROSTERS: &[(&str, &[(&str, &str)])] = &[
     ),
 ];
 
-fn expert_roster(id: &str) -> Option<&'static [(&'static str, &'static str)]> {
-    EXPERT_ROSTERS
-        .iter()
-        .find(|(key, _)| *key == id)
-        .map(|(_, roster)| *roster)
+/// 解析团队 id → 名册 `(role, brief)`。
+///
+/// 静态专家团（[`EXPERT_ROSTERS`]）优先；未命中时查**交付团队契约**
+/// （[`crate::agent::team_contract`]）。契约团队的 brief 由 `SeatContract` 渲染，
+/// 因此「职责边界 / 不做什么 / 必须产出 / 验收门禁 / 升级路径」会随名册一起
+/// 进入 `roster_specs` 的成员任务提示（不是只存在文档里）。
+fn expert_roster(id: &str) -> Option<Vec<(String, String)>> {
+    if let Some((_, roster)) = EXPERT_ROSTERS.iter().find(|(key, _)| *key == id) {
+        return Some(
+            roster
+                .iter()
+                .map(|(role, brief)| ((*role).to_string(), (*brief).to_string()))
+                .collect(),
+        );
+    }
+    crate::agent::team_contract::roster(id)
 }
 
 /// 内建专家团目录（`id` + 角色标签），供对话产线的名册候选使用。
 ///
 /// 为什么导出而不是让产线自己列一份：名册一旦有两份，就会出现「UI 能选、执行不认识」
 /// 的漂移（DEF-10 同族）。这里返回 `&'static str`，调用方不可能改写它。
-pub fn builtin_rosters() -> Vec<(&'static str, Vec<&'static str>)> {
-    EXPERT_ROSTERS
+pub fn builtin_rosters() -> Vec<(&'static str, Vec<String>)> {
+    let mut out: Vec<(&'static str, Vec<String>)> = EXPERT_ROSTERS
         .iter()
-        .map(|(id, roster)| (*id, roster.iter().map(|(role, _)| *role).collect()))
-        .collect()
+        .map(|(id, roster)| {
+            (
+                *id,
+                roster.iter().map(|(role, _)| (*role).to_string()).collect(),
+            )
+        })
+        .collect();
+    // 契约团队与静态名册同源进入目录：`line.catalog` / `line run` 的可解析性校验
+    // 因此能认识 `delivery_squad`，不会把它判成「团队 id 不存在」。
+    for c in crate::agent::team_contract::contracts() {
+        out.push((c.id.as_str(), c.seats.iter().map(|s| s.role.clone()).collect()));
+    }
+    out
 }
 
 /// 内建角色标签全集（去重、保序）——产线 `fanout`/`relay` 阶段的候选名册。
-pub fn builtin_role_labels() -> Vec<&'static str> {
-    let mut out: Vec<&'static str> = Vec::new();
+pub fn builtin_role_labels() -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
     for entry in EXPERT_ROSTERS {
         for (role, _) in entry.1 {
-            if !out.contains(role) {
-                out.push(*role);
+            if !out.iter().any(|r| r == role) {
+                out.push((*role).to_string());
+            }
+        }
+    }
+    for c in crate::agent::team_contract::contracts() {
+        for s in &c.seats {
+            if !out.iter().any(|r| r == &s.role) {
+                out.push(s.role.clone());
             }
         }
     }
@@ -513,9 +542,7 @@ fn selected_rosters_checked(params: &Value) -> Result<Vec<(String, String)>, Str
             continue;
         }
         if let Some(roster) = expert_roster(&id) {
-            for (role, brief) in roster {
-                out.push(((*role).to_string(), (*brief).to_string()));
-            }
+            out.extend(roster);
             continue;
         }
         unknown.push(id);
@@ -647,11 +674,134 @@ pub fn team_compositions_remove(params: &Value) -> Value {
     team_compositions_list()
 }
 
-/// 团队 / 蜂群收尾写回项目进度文档（成员数 + 是否成功）。
+/// 失败归因分类：`run_failed` 帧与进度回写用它区分「成员级」与「编排级」失败，
+/// 让前端能按成因分别提示（成员超时 / 完成门禁拦截 / 编排层错误），而非一律「整轮失败」。
+const ATTR_MEMBER_TIMEOUT: &str = "member_timeout";
+const ATTR_MEMBER_GATE_BLOCKED: &str = "member_gate_blocked";
+const ATTR_ORCHESTRATION_ERROR: &str = "orchestration_error";
+
+/// 单个成员的执行归因（从 `member_results` 的失败占位前缀判定）。
+#[derive(Clone)]
+struct MemberOutcome {
+    id: String,
+    /// "succeeded" | "failed"
+    status: &'static str,
+    reason: Option<String>,
+}
+
+/// 把 `subagent_summaries` 的每条结论归类为成功/失败，并给出失败原因。
+///
+/// 失败前缀与 `agent/team.rs`（`[子专家…]` / `[成员 spawn 失败…]` / `[依赖…]`）
+/// 及 `orchestration` 执行器保持一致：成员真失败时结论不是「产物」而是失败占位串。
+fn classify_member_summary(summary: &str) -> (&'static str, Option<String>) {
+    let s = summary.trim_start();
+    const FAIL_MARKERS: &[(&str, &str)] = &[
+        ("[子专家执行失败]", "member_error"),
+        ("[子专家执行超时]", "member_timeout"),
+        ("[子专家未完成]", "member_incomplete"),
+        ("[子专家无结果返回]", "member_no_result"),
+        ("[成员 spawn 失败", "member_spawn_failed"),
+        ("[依赖失败：", "member_dependency_failed"),
+        ("[依赖环：", "member_dependency_cycle"),
+    ];
+    for (marker, kind) in FAIL_MARKERS {
+        if let Some(rest) = s.strip_prefix(marker) {
+            let reason = rest
+                .trim()
+                .trim_matches(|c| c == ']' || c == '：' || c == ':')
+                .trim();
+            let reason = if reason.is_empty() {
+                (*kind).to_string()
+            } else {
+                reason.to_string()
+            };
+            return ("failed", Some(reason));
+        }
+    }
+    ("succeeded", None)
+}
+
+/// 按成员聚合本轮结果：全部成员失败才判整轮失败；部分失败标 `partial`。
+struct TeamMemberAggregate {
+    details: Vec<MemberOutcome>,
+    total: usize,
+    succeeded: usize,
+    failed: usize,
+    all_failed: bool,
+    partial: bool,
+    ok: bool,
+}
+
+fn aggregate_team_members(out: &crate::orchestration::OrchestrationOutcome) -> TeamMemberAggregate {
+    let details: Vec<MemberOutcome> = out
+        .subagent_summaries
+        .iter()
+        .enumerate()
+        .map(|(index, summary)| {
+            let (status, reason) = classify_member_summary(summary);
+            MemberOutcome {
+                id: format!("member-{}", index + 1),
+                status,
+                reason,
+            }
+        })
+        .collect();
+    let total = details.len();
+    let failed = details.iter().filter(|d| d.status == "failed").count();
+    let succeeded = total - failed;
+    let all_failed = total > 0 && succeeded == 0;
+    let partial = total > 0 && failed > 0 && succeeded > 0;
+    // 无成员时回落到全局完成门禁裁决（保持旧语义）；有成员时按成员聚合：
+    // - 全部成员失败 → 整轮失败；
+    // - 部分成功 → ok（前端显示「N 成功 / M 失败」，不因单个成员未达标整轮红）；
+    // - 全部成员成功 → 仍尊重全局完成门禁（防幻觉/敷衍等整体裁决不放水）。
+    let ok = if total == 0 {
+        out.completion_verdict.allowed
+    } else if all_failed {
+        false
+    } else if partial {
+        true
+    } else {
+        out.completion_verdict.allowed
+    };
+    TeamMemberAggregate {
+        details,
+        total,
+        succeeded,
+        failed,
+        all_failed,
+        partial,
+        ok,
+    }
+}
+
+fn member_details_json(agg: &TeamMemberAggregate) -> Value {
+    json!(agg
+        .details
+        .iter()
+        .map(|d| json!({ "id": d.id, "status": d.status, "reason": d.reason }))
+        .collect::<Vec<_>>())
+}
+
+/// 本轮失败归因（用于 `run_failed` 帧的 `failureKind` 字段）：
+/// 全部成员失败 → `member_gate_blocked`；其余（编排层异常/超时）→ `orchestration_error`。
+fn failure_kind(agg: Option<&TeamMemberAggregate>) -> &'static str {
+    match agg {
+        Some(a) if a.all_failed => ATTR_MEMBER_GATE_BLOCKED,
+        _ => ATTR_ORCHESTRATION_ERROR,
+    }
+}
+
+/// 团队 / 蜂群收尾写回项目进度文档（成员数 + 是否成功 + 失败归因）。
 ///
 /// 未绑定项目时回落默认工作区（见 [`crate::gateway::chat::project_doc_roots`]）；
 /// 失败仅记日志，绝不影响编排结果。
-fn write_team_progress(session: &str, members: usize, ok: bool) {
+fn write_team_progress(
+    session: &str,
+    members: usize,
+    ok: bool,
+    failure_kind: Option<&str>,
+) {
     // 单测不得写真实用户目录（与 chat 路径同一约定）。
     if cfg!(test) {
         return;
@@ -662,10 +812,11 @@ fn write_team_progress(session: &str, members: usize, ok: bool) {
     if roots.is_empty() {
         return;
     }
-    let summary = format!(
-        "团队/蜂群收尾：{members} 名成员，{}",
-        if ok { "成功" } else { "失败" }
-    );
+    let summary = match (ok, failure_kind) {
+        (true, _) => format!("团队/蜂群收尾：{members} 名成员，成功"),
+        (false, Some(kind)) => format!("团队/蜂群收尾：{members} 名成员，失败（{kind}）"),
+        (false, None) => format!("团队/蜂群收尾：{members} 名成员，失败"),
+    };
     if let Err(e) = crate::context::project_docs::append_progress(&roots, session, "main", &summary)
     {
         tracing::warn!(err = %e, session = %session, "团队进度写回失败（不影响回合结果）");
@@ -760,7 +911,7 @@ pub async fn team_run_with(params: &Value, bus: Option<Arc<EventBus>>) -> Value 
     if outcome.is_err() {
         let cancelled = crate::orchestration::cancel::cancel_session(&session);
         match tokio::time::timeout(
-            std::time::Duration::from_secs(5),
+            std::time::Duration::from_secs(TEAM_DB_TIMEOUT_SECS),
             orch.wait_for_members(),
         )
         .await
@@ -769,17 +920,25 @@ pub async fn team_run_with(params: &Value, bus: Option<Arc<EventBus>>) -> Value 
             Err(_) => tracing::warn!(session = %session, cancelled, "团队超时：成员取消等待超过 5 秒，按超时终态返回"),
         }
     }
-    // 收尾写回项目进度（同步团队路径）：成员数 + 是否成功。
-    let (team_ok, team_members) = match &outcome {
-        Ok(Ok(out)) => (
-            out.completion_verdict.allowed,
-            out.subagent_summaries.len(),
-        ),
-        _ => (false, 0),
+    // 收尾写回项目进度（同步团队路径）：按成员聚合结果 + 失败归因。
+    let aggregate = match &outcome {
+        Ok(Ok(out)) => Some(aggregate_team_members(out)),
+        _ => None,
     };
-    write_team_progress(&session, team_members, team_ok);
+    let (team_ok, team_members) = match &aggregate {
+        Some(agg) => (agg.ok, agg.total),
+        None => (false, 0),
+    };
+    let team_failure_kind = failure_kind(aggregate.as_ref());
+    write_team_progress(
+        &session,
+        team_members,
+        team_ok,
+        (!team_ok).then_some(team_failure_kind),
+    );
     match outcome {
         Ok(Ok(out)) => {
+            let agg = aggregate_team_members(&out);
             let allowed = out.completion_verdict.allowed;
             let gate_error = (!allowed).then(|| {
                 if out.completion_verdict.warnings.is_empty() {
@@ -788,21 +947,52 @@ pub async fn team_run_with(params: &Value, bus: Option<Arc<EventBus>>) -> Value 
                     format!("完成门禁未通过：{}", out.completion_verdict.warnings.join("；"))
                 }
             });
+            // 有成员时以成员聚合为准（全部失败 / 部分失败 / 全成功）；
+            // 无成员时回落到全局完成门禁（保持旧语义）。
+            // 全部成员失败 → TEAM_ALL_MEMBERS_FAILED；其余未通过（全成功但全局门禁拦截 /
+            // 无成员门禁拦截）→ COMPLETION_GATE_BLOCKED；通过 → None。
+            let code = if agg.all_failed {
+                Some("TEAM_ALL_MEMBERS_FAILED")
+            } else if !agg.ok {
+                Some("COMPLETION_GATE_BLOCKED")
+            } else {
+                None
+            };
+            let error_value = if agg.ok {
+                Value::Null
+            } else {
+                Value::String(
+                    gate_error
+                        .clone()
+                        .unwrap_or_else(|| "团队执行未全部成功".to_string()),
+                )
+            };
             json!({
-                "ok": allowed,
-                "code": (!allowed).then_some("COMPLETION_GATE_BLOCKED"),
-                "error": gate_error,
+                "ok": agg.ok,
+                "code": code,
+                "error": error_value,
+                "partial": agg.partial,
                 "verificationStatus": if allowed { "passed" } else { "blocked" },
+                "completionAllowed": allowed,
+                "gateWarnings": out.completion_verdict.warnings,
                 "strategy": out.strategy.label(),
-                "members": out.subagent_summaries.len(),
-                "memberCount": out.subagent_summaries.len(),
+                "members": agg.total,
+                "memberCount": agg.total,
+                "successCount": agg.succeeded,
+                "failedCount": agg.failed,
+                "memberDetails": member_details_json(&agg),
                 "requestedMembers": members,
                 "rosterSize": roster.len(),
                 "summaries": out.subagent_summaries,
                 "lead_reply": out.lead_reply,
             })
         }
-        Ok(Err(e)) => json!({ "ok": false, "error": format!("团队编排失败: {e}") }),
+        Ok(Err(e)) => json!({
+            "ok": false,
+            "code": "TEAM_ORCHESTRATION_FAILED",
+            "failureKind": ATTR_ORCHESTRATION_ERROR,
+            "error": format!("团队编排失败: {e}"),
+        }),
         Err(_) => {
             let msg = format!("团队编排超时（{}s）", run_timeout.as_secs());
             if let (Some(bus), Some(run_id)) = (bus_for_watch, orch.last_run_id()) {
@@ -812,12 +1002,19 @@ pub async fn team_run_with(params: &Value, bus: Option<Arc<EventBus>>) -> Value 
                         "kind": "orchestration",
                         "phase": "run_failed",
                         "runId": run_id,
+                        "failureKind": ATTR_MEMBER_TIMEOUT,
                         "error": msg.clone(),
                     }),
                     session,
                 ));
             }
-            json!({ "ok": false, "error": msg, "timedOut": true })
+            json!({
+                "ok": false,
+                "code": "TEAM_TIMEOUT",
+                "failureKind": ATTR_MEMBER_TIMEOUT,
+                "error": msg,
+                "timedOut": true,
+            })
         }
     }
 }
@@ -979,7 +1176,7 @@ pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>
         if result.is_err() {
             let cancelled = crate::orchestration::cancel::cancel_session(&session_for_task);
             match tokio::time::timeout(
-                std::time::Duration::from_secs(5),
+                std::time::Duration::from_secs(TEAM_DB_TIMEOUT_SECS),
                 orch.wait_for_members(),
             )
             .await
@@ -989,15 +1186,22 @@ pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>
             }
         }
 
-        // 收尾写回项目进度（后台蜂群路径）：成员数 + 是否成功。
-        let (team_ok, team_members) = match &result {
-            Ok(Ok(out)) => (
-                out.completion_verdict.allowed,
-                out.subagent_summaries.len(),
-            ),
-            _ => (false, 0),
+        // 收尾写回项目进度（后台蜂群路径）：按成员聚合结果 + 失败归因。
+        let aggregate = match &result {
+            Ok(Ok(out)) => Some(aggregate_team_members(out)),
+            _ => None,
         };
-        write_team_progress(&session_for_task, team_members, team_ok);
+        let (team_ok, team_members) = match &aggregate {
+            Some(agg) => (agg.ok, agg.total),
+            None => (false, 0),
+        };
+        let team_failure_kind = failure_kind(aggregate.as_ref());
+        write_team_progress(
+            &session_for_task,
+            team_members,
+            team_ok,
+            (!team_ok).then_some(team_failure_kind),
+        );
 
         // 先把最终答复写回对话（`record_turn_persisted` 同时落 context 台账与 sessions.db），
         // 再更新长任务台账：这样用户刷新页面也能在历史里看到蜂群结论，而不是只有一个 taskId。
@@ -1009,22 +1213,46 @@ pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>
                     &out.lead_reply,
                 );
                 crate::gateway::chat::persist_session(&session_for_task);
+                let agg = aggregate_team_members(out);
                 let allowed = out.completion_verdict.allowed;
+                // 全部成员失败 → TEAM_ALL_MEMBERS_FAILED；其余未通过（全成功但全局门禁拦截 /
+                // 无成员门禁拦截）→ COMPLETION_GATE_BLOCKED；通过 → None。
+                let code = if agg.all_failed {
+                    Some("TEAM_ALL_MEMBERS_FAILED")
+                } else if !agg.ok {
+                    Some("COMPLETION_GATE_BLOCKED")
+                } else {
+                    None
+                };
                 json!({
-                    "ok": allowed,
-                    "code": (!allowed).then_some("COMPLETION_GATE_BLOCKED"),
+                    "ok": agg.ok,
+                    "code": code,
+                    "partial": agg.partial,
                     "verificationStatus": if allowed { "passed" } else { "blocked" },
+                    "completionAllowed": allowed,
+                    "gateWarnings": out.completion_verdict.warnings,
                     "lead_reply": out.lead_reply,
                     "summaries": out.subagent_summaries,
                     "strategy": out.strategy.label(),
-                    "members": out.subagent_summaries.len(),
-                    "memberCount": out.subagent_summaries.len(),
+                    "members": agg.total,
+                    "memberCount": agg.total,
+                    "successCount": agg.succeeded,
+                    "failedCount": agg.failed,
+                    "memberDetails": member_details_json(&agg),
                     "requestedMembers": members,
                     "rosterSize": roster_for_task.len(),
                 })
             }
-            Ok(Err(e)) => json!({ "error": e.to_string() }),
+            Ok(Err(e)) => json!({
+                "ok": false,
+                "code": "TEAM_ORCHESTRATION_FAILED",
+                "failureKind": ATTR_ORCHESTRATION_ERROR,
+                "error": e.to_string(),
+            }),
             Err(_) => json!({
+                "ok": false,
+                "code": "TEAM_TIMEOUT",
+                "failureKind": ATTR_MEMBER_TIMEOUT,
                 "error": format!("后台蜂群执行超时（{}s）", run_timeout.as_secs()),
             }),
         };
@@ -1038,8 +1266,16 @@ pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>
         // 停在「运行中」**（真机 2026-10-24 复现）。taskId 作为附加字段保留，便于对账。
         // 用户主动取消时，`dispatch_team_sized` 已经发过 `run_failed("已取消")`；
         // 再补一条「蜂群执行失败」只会把用户看得懂的原因覆盖掉。
-        let gate_blocked = matches!(&result, Ok(Ok(out)) if !out.completion_verdict.allowed);
-        if (!matches!(&result, Ok(Ok(_))) || gate_blocked) && !orch.is_cancelled() {
+        // 只有「全部成员失败」才补终态失败帧；部分失败是 ok:true（泳道应显示部分完成），
+        // 不再因单个成员未达标把整轮标红。
+        let all_failed = matches!(&aggregate, Some(agg) if agg.all_failed);
+        // 终态帧的失败归因：全部成员失败 → 门禁拦截；超时 → 成员超时；其余 → 编排层错误。
+        let frame_failure_kind = match &result {
+            Ok(Ok(_)) => ATTR_MEMBER_GATE_BLOCKED,
+            Ok(Err(_)) => ATTR_ORCHESTRATION_ERROR,
+            Err(_) => ATTR_MEMBER_TIMEOUT,
+        };
+        if (!matches!(&result, Ok(Ok(_))) || all_failed) && !orch.is_cancelled() {
             if let Some(bus) = bus_for_task {
                 bus.publish(crate::events::Envelope::new(
                     crate::events::EventType::Progress,
@@ -1048,6 +1284,7 @@ pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>
                         "phase": "run_failed",
                         "runId": run_id_for_fallback,
                         "taskId": tid2,
+                        "failureKind": frame_failure_kind,
                         "error": checkpoint.get("error").cloned().unwrap_or(json!("蜂群执行失败")),
                     }),
                     session_for_task.clone(),
@@ -1064,9 +1301,12 @@ pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>
         ) {
             tracing::warn!(task_id = %tid2, %error, "蜂群检查点写入失败");
         }
-        let terminal = match &result {
-            Ok(Ok(out)) if out.completion_verdict.allowed => reg.complete(&tid2),
-            _ => reg.fail(&tid2),
+        // 部分失败（partial）仍算完成，只有全部成员失败 / 超时 / 编排错误才标 fail。
+        let round_succeeded = matches!(&aggregate, Some(agg) if agg.ok);
+        let terminal = if round_succeeded {
+            reg.complete(&tid2)
+        } else {
+            reg.fail(&tid2)
         };
         if let Err(error) = terminal {
             tracing::warn!(task_id = %tid2, %error, "蜂群终态写入失败");
@@ -1098,6 +1338,7 @@ pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>
                     "phase": "run_failed",
                     "runId": run_id,
                     "taskId": tid_for_watch,
+                    "failureKind": ATTR_ORCHESTRATION_ERROR,
                     "error": format!("后台任务异常终止: {join_err}"),
                 }),
                 session_for_watch,
@@ -1133,7 +1374,7 @@ pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>
 fn latest_orchestration_run_id(bus: &EventBus, session: &str) -> Option<String> {
     // 与 `orchestration.status` 同口径：整段缓冲 + 墙钟过滤，不用 `Instant` 减法
     // （Windows 上开机不足窗口时长时会下溢成空集）。
-    let cutoff = chrono::Utc::now() - chrono::Duration::hours(6);
+    let cutoff = chrono::Utc::now() - chrono::Duration::hours(ACTIVE_WINDOW_HOURS);
     bus.history_all()
         .into_iter()
         .filter(|env| {
@@ -1147,6 +1388,15 @@ fn latest_orchestration_run_id(bus: &EventBus, session: &str) -> Option<String> 
             obj.get("runId")?.as_str().map(str::to_string)
         })
         .next_back()
+}
+
+/// `teams.contracts.list`：交付团队契约（机器可读定义原样返回）。
+///
+/// 契约不是说明文档的副本：它同时被 `selected_rosters_checked` 消费来生成
+/// 成员名册与任务简报（见 [`expert_roster`]），这里只是把同一份结构暴露给
+/// 前端与外部审计，避免「文档一套、执行一套」。
+pub fn team_contracts_list(_params: &Value) -> Value {
+    crate::agent::team_contract::contracts_json()
 }
 
 /// `experts.list`：列出行业领军人经验蒸馏的专家档案库。
@@ -1351,6 +1601,13 @@ mod terminal_tests {
             "MARGUERITE_TEAM_RUN_TIMEOUT_SECS",
             "30",
         );
+        // `team_run_with` 在 spawn_blocking 里 `long_running::global().register(...)` 落库；
+        // blocking 线程不继承线程本地的 OVERRIDE_CONFIG_DIR，只认进程环境变量 —— 不设这条
+        // 就会把「[蜂群] 实现登录功能」等夹具任务写进真实 `~/.marguerite/long_running.db`。
+        let _lrt_db = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_LONG_RUNNING_DB",
+            dir.join("long_running.db").as_os_str(),
+        );
         let session = format!("terminal-timeout-{}", uuid::Uuid::new_v4());
         let registered = crate::orchestration::cancel::register(&session, "external-observer");
 
@@ -1395,6 +1652,11 @@ mod terminal_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let previous = crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| c.borrow().clone());
         configure_provider(&dir, &url);
+        // 同上：team_run_with 的台账登记走 spawn_blocking，必须用进程环境变量隔离库路径。
+        let _lrt_db = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_LONG_RUNNING_DB",
+            dir.join("long_running.db").as_os_str(),
+        );
         let session = format!("terminal-gate-{}", uuid::Uuid::new_v4());
 
         let result = team_run_with(
@@ -1493,6 +1755,57 @@ mod roster_tests {
         assert_eq!(result["ok"], false, "保存失败不得返回正常列表：{result}");
         assert_eq!(result["code"], "TEAM_COMPOSITIONS_SAVE_FAILED");
         assert!(result.get("items").is_none());
+    }
+
+    #[test]
+    fn delivery_squad_contract_is_the_executable_roster() {
+        // 对话页 `teams: ["delivery_squad"]` 走的就是这条解析路径：
+        // 名册必须来自契约，且 brief 必须带边界/产出/门禁/升级四段。
+        let roster = selected_rosters(&json!({ "teams": ["delivery_squad"] }));
+        let roles: Vec<&str> = roster.iter().map(|(role, _)| role.as_str()).collect();
+        assert_eq!(
+            roles,
+            vec![
+                "需求分析",
+                "架构设计",
+                "前端架构",
+                "后端架构",
+                "数据集成",
+                "测试",
+                "交付上线",
+                "合规审查"
+            ],
+            "交付团队名册必须与契约席位一一对应"
+        );
+        for (role, brief) in &roster {
+            assert!(brief.contains("【必须产出】"), "{role} 缺产出声明");
+            assert!(brief.contains("【验收门禁 · 判定人："), "{role} 缺门禁");
+            assert!(brief.contains("【失败与升级】"), "{role} 缺升级路径");
+        }
+        // 目录里也要认识它（否则 line catalog / 可解析性校验会判「团队不存在」）。
+        assert!(builtin_rosters().iter().any(|(id, _)| *id == "delivery_squad"));
+        assert!(builtin_role_labels().iter().any(|r| r == "交付上线"));
+    }
+
+    #[test]
+    fn delivery_squad_contract_rpc_exposes_the_same_definition() {
+        let listed = team_contracts_list(&json!({}));
+        assert_eq!(listed["ok"], true);
+        let items = listed["items"].as_array().expect("items 必须是数组");
+        let squad = items
+            .iter()
+            .find(|c| c["id"] == "delivery_squad")
+            .expect("RPC 必须返回 delivery_squad");
+        assert_eq!(
+            squad["seats"].as_array().map(Vec::len),
+            Some(8),
+            "席位数量必须与执行名册一致"
+        );
+        // 契约的 gate 判定人必须写清是哪个真实执行体，不能只写「审核通过」。
+        assert!(squad["gate"]["judge"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("CompletionGate"));
     }
 }
 
@@ -1666,3 +1979,8 @@ mod entry_effort_tests {
         thinking_prefs::clear(&session).unwrap();
     }
 }
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 团队共享库的锁等待（秒）与活跃窗口（小时）。
+const TEAM_DB_TIMEOUT_SECS: u64 = 5;
+const ACTIVE_WINDOW_HOURS: i64 = 6;

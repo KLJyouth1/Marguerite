@@ -102,11 +102,25 @@ pub struct ResearchPipeline {
 /// LLM 研究能力（可注入；测试用 mock 取代真实调用）
 #[async_trait]
 pub trait ResearchLlm: Send + Sync {
-    /// 将研究查询分解为子问题。
-    async fn decompose(&self, query: &str) -> Vec<String>;
-    /// 基于来源综合研究报告。
-    async fn synthesize(&self, query: &str, sources: &[Source], sub_questions: &[String])
-        -> String;
+    /// 将研究查询分解为子问题；上游失败必须显式返回错误，不得伪装成结果。
+    async fn decompose(&self, query: &str) -> Result<Vec<String>, String>;
+    /// 基于来源综合研究报告；上游失败或空报告必须显式返回错误。
+    async fn synthesize(
+        &self,
+        query: &str,
+        sources: &[Source],
+        sub_questions: &[String],
+    ) -> Result<String, String>;
+
+    /// 是否为显式离线/测试占位后端；真实 LLM 实现返回 false。
+    fn is_placeholder(&self) -> bool {
+        false
+    }
+
+    /// 生产未配置的具体原因；真实后端与显式 Mock 都返回 None。
+    fn not_configured_reason(&self) -> Option<&'static str> {
+        None
+    }
 }
 
 /// 把 KB 检索结果映射为研究来源
@@ -116,19 +130,19 @@ fn to_source(r: &crate::kb::RetrievalResult, query: &str) -> Source {
         summary: r.chunk.clone(),
         category: "kb".to_string(),
         source_url: String::new(),
-        importance: (r.score * 10.0).round() as i64,
+        importance: (r.score * IMPORTANCE_SCALE).round() as i64,
         query: query.to_string(),
     }
 }
 
-/// 将研究查询分解为子问题（带优雅降级）。
-pub async fn decompose_query(query: &str, llm: &dyn ResearchLlm) -> Vec<String> {
-    let subs = llm.decompose(query).await;
-    if subs.is_empty() {
+/// 将研究查询分解为子问题（空分解才回退为原查询；上游错误如实上抛）。
+pub async fn decompose_query(query: &str, llm: &dyn ResearchLlm) -> Result<Vec<String>, String> {
+    let subs = llm.decompose(query).await?;
+    Ok(if subs.is_empty() {
         vec![query.to_string()]
     } else {
         subs
-    }
+    })
 }
 
 /// 检索子问题并提取相关信息（复用 KB BM25）。
@@ -142,13 +156,13 @@ pub fn search_and_extract(sub_questions: &[String], kb: &KnowledgeBase) -> Vec<S
     all
 }
 
-/// 综合所有来源生成研究报告（带优雅降级）。
+/// 综合所有来源生成研究报告（上游失败或空报告如实上抛）。
 pub async fn synthesize_report(
     query: &str,
     sources: &[Source],
     sub_questions: &[String],
     llm: &dyn ResearchLlm,
-) -> String {
+) -> Result<String, String> {
     llm.synthesize(query, sources, sub_questions).await
 }
 
@@ -171,12 +185,65 @@ pub async fn run_pipeline(
         status: "running".to_string(),
         created_at_ms: created,
         completed_at_ms: 0,
-        total_duration_ms: 0,
+        total_duration_ms: NO_DURATION_MS,
     };
+
+    if let Some(reason) = llm.not_configured_reason() {
+        pipeline.steps.push(ResearchStep {
+            id: format!("{pid}-decompose"),
+            step_type: StepType::Decompose,
+            query: query.to_string(),
+            status: StepStatus::Failed,
+            result: reason.to_string(),
+            sources: Vec::new(),
+            duration_ms: NO_DURATION_MS,
+        });
+        pipeline.final_report = format!("[未配置] 这次没有真实研究结果：{reason}。");
+        pipeline.status = "not_configured".to_string();
+        pipeline.completed_at_ms = Utc::now().timestamp_millis();
+        pipeline.total_duration_ms = (pipeline.completed_at_ms - pipeline.created_at_ms) as u64;
+        return pipeline;
+    }
+
+    if llm.is_placeholder() {
+        let reason = "当前未配置真实研究后端，或正在显式离线/测试占位模式".to_string();
+        pipeline.steps.push(ResearchStep {
+            id: format!("{pid}-decompose"),
+            step_type: StepType::Decompose,
+            query: query.to_string(),
+            status: StepStatus::Failed,
+            result: reason.clone(),
+            sources: Vec::new(),
+            duration_ms: NO_DURATION_MS,
+        });
+        pipeline.final_report = format!("[离线占位] 这次没有真实研究结果：{reason}。");
+        pipeline.status = "not_configured".to_string();
+        pipeline.completed_at_ms = Utc::now().timestamp_millis();
+        pipeline.total_duration_ms = (pipeline.completed_at_ms - pipeline.created_at_ms) as u64;
+        return pipeline;
+    }
 
     // Step 1: 分解
     let t0 = Utc::now().timestamp_millis();
-    let subs = decompose_query(query, llm).await;
+    let subs = match decompose_query(query, llm).await {
+        Ok(subs) => subs,
+        Err(error) => {
+            pipeline.steps.push(ResearchStep {
+                id: format!("{pid}-decompose"),
+                step_type: StepType::Decompose,
+                query: query.to_string(),
+                status: StepStatus::Failed,
+                result: error.clone(),
+                sources: Vec::new(),
+                duration_ms: (Utc::now().timestamp_millis() - t0) as u64,
+            });
+            pipeline.final_report = format!("这次没有真实研究结果：LLM 上游分解查询失败：{error}");
+            pipeline.status = "failed".to_string();
+            pipeline.completed_at_ms = Utc::now().timestamp_millis();
+            pipeline.total_duration_ms = (pipeline.completed_at_ms - pipeline.created_at_ms) as u64;
+            return pipeline;
+        }
+    };
     pipeline.steps.push(ResearchStep {
         id: format!("{pid}-decompose"),
         step_type: StepType::Decompose,
@@ -200,9 +267,45 @@ pub async fn run_pipeline(
         duration_ms: (Utc::now().timestamp_millis() - t0) as u64,
     });
 
+    if sources.is_empty() {
+        pipeline.steps.push(ResearchStep {
+            id: format!("{pid}-synthesize"),
+            step_type: StepType::Synthesize,
+            query: query.to_string(),
+            status: StepStatus::Failed,
+            result: "没有可引用的真实来源".to_string(),
+            sources: Vec::new(),
+            duration_ms: NO_DURATION_MS,
+        });
+        pipeline.final_report =
+            "这次没有真实研究结果：本地知识库未检索到任何可引用的真实来源。".to_string();
+        pipeline.status = "degraded".to_string();
+        pipeline.completed_at_ms = Utc::now().timestamp_millis();
+        pipeline.total_duration_ms = (pipeline.completed_at_ms - pipeline.created_at_ms) as u64;
+        return pipeline;
+    }
+
     // Step 3: 综合报告
     let t0 = Utc::now().timestamp_millis();
-    let report = synthesize_report(query, &sources, &subs, llm).await;
+    let report = match synthesize_report(query, &sources, &subs, llm).await {
+        Ok(report) => report,
+        Err(error) => {
+            pipeline.steps.push(ResearchStep {
+                id: format!("{pid}-synthesize"),
+                step_type: StepType::Synthesize,
+                query: query.to_string(),
+                status: StepStatus::Failed,
+                result: error.clone(),
+                sources: Vec::new(),
+                duration_ms: (Utc::now().timestamp_millis() - t0) as u64,
+            });
+            pipeline.final_report = format!("这次没有真实研究结果：LLM 上游综合报告失败：{error}");
+            pipeline.status = "failed".to_string();
+            pipeline.completed_at_ms = Utc::now().timestamp_millis();
+            pipeline.total_duration_ms = (pipeline.completed_at_ms - pipeline.created_at_ms) as u64;
+            return pipeline;
+        }
+    };
     pipeline.steps.push(ResearchStep {
         id: format!("{pid}-synthesize"),
         step_type: StepType::Synthesize,
@@ -229,7 +332,7 @@ pub struct MockResearchLlm;
 
 #[async_trait]
 impl ResearchLlm for MockResearchLlm {
-    async fn decompose(&self, query: &str) -> Vec<String> {
+    async fn decompose(&self, query: &str) -> Result<Vec<String>, String> {
         // 简单按中文/英文分隔符切分，便于测试多子问题；无分隔则返回原查询
         let normalized = query.replace(" and ", ",").replace(" 与 ", ",");
         let parts: Vec<String> = normalized
@@ -237,14 +340,19 @@ impl ResearchLlm for MockResearchLlm {
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .collect();
-        if parts.len() <= 1 {
+        Ok(if parts.len() <= 1 {
             vec![query.to_string()]
         } else {
             parts
-        }
+        })
     }
 
-    async fn synthesize(&self, query: &str, sources: &[Source], sub: &[String]) -> String {
+    async fn synthesize(
+        &self,
+        query: &str,
+        sources: &[Source],
+        sub: &[String],
+    ) -> Result<String, String> {
         let mut out = format!("## 研究报告：{query}\n\n### 关键发现\n");
         for s in sub {
             out.push_str(&format!("- 子问题：{s}\n"));
@@ -257,12 +365,43 @@ impl ResearchLlm for MockResearchLlm {
                 out.push_str(&format!("{}. [{}] {}\n", i + 1, src.category, src.title));
             }
         }
-        out
+        Ok(out)
+    }
+
+    fn is_placeholder(&self) -> bool {
+        true
+    }
+}
+
+/// 生产未配置真实模型时的显式占位；只用于返回 `not_configured`，不产生研究报告。
+pub struct NotConfiguredResearchLlm;
+
+#[async_trait]
+impl ResearchLlm for NotConfiguredResearchLlm {
+    async fn decompose(&self, _query: &str) -> Result<Vec<String>, String> {
+        Err("未配置真实研究后端".to_string())
+    }
+
+    async fn synthesize(
+        &self,
+        _query: &str,
+        _sources: &[Source],
+        _sub_questions: &[String],
+    ) -> Result<String, String> {
+        Err("未配置真实研究后端".to_string())
+    }
+
+    fn is_placeholder(&self) -> bool {
+        true
+    }
+
+    fn not_configured_reason(&self) -> Option<&'static str> {
+        Some("模型 API Key 为空，未配置真实研究后端")
     }
 }
 
 /// 真实 LLM 实现：复用 `model::llm::LLMClient`（OpenAI 兼容）。
-/// 上游失败时不抛错，降级为结构化占位，绝不阻断主流程。
+/// 上游失败与空报告显式返回错误，不再生成结构化占位。
 pub struct LlmResearch {
     client: crate::model::llm::LLMClient,
 }
@@ -276,7 +415,7 @@ impl LlmResearch {
 
 #[async_trait]
 impl ResearchLlm for LlmResearch {
-    async fn decompose(&self, query: &str) -> Vec<String> {
+    async fn decompose(&self, query: &str) -> Result<Vec<String>, String> {
         let prompt = format!(
             "将以下研究查询分解为3-5个具体子问题，每个聚焦一个方面。\
              以JSON数组格式返回，不要其他内容。\n查询：{query}\n\
@@ -295,17 +434,22 @@ impl ResearchLlm for LlmResearch {
                 if let (Some(s), Some(e)) = (text.find('['), text.rfind(']')) {
                     if let Ok(arr) = serde_json::from_str::<Vec<String>>(&text[s..=e]) {
                         if !arr.is_empty() {
-                            return arr;
+                            return Ok(arr);
                         }
                     }
                 }
-                vec![query.to_string()]
+                Ok(vec![query.to_string()])
             }
-            Err(_) => vec![query.to_string()],
+            Err(error) => Err(error.to_string()),
         }
     }
 
-    async fn synthesize(&self, query: &str, sources: &[Source], sub: &[String]) -> String {
+    async fn synthesize(
+        &self,
+        query: &str,
+        sources: &[Source],
+        sub: &[String],
+    ) -> Result<String, String> {
         let mut source_text = String::new();
         for (i, src) in sources.iter().enumerate().take(10) {
             source_text.push_str(&format!(
@@ -334,11 +478,19 @@ impl ResearchLlm for LlmResearch {
             }])
             .await
         {
-            Ok(resp) if !resp.content.trim().is_empty() => resp.content,
-            _ => format!("## 研究报告：{query}\n\n（视觉模型/LLM 不可用，返回结构化占位）"),
+            Ok(resp) if !resp.content.trim().is_empty() => Ok(resp.content),
+            Ok(_) => Err("上游返回空研究报告".to_string()),
+            Err(error) => Err(error.to_string()),
         }
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 重要度打分：把 0..1 的分数映射到 0..10。
+const IMPORTANCE_SCALE: f64 = 10.0;
+/// 耗时统计的初值：尚未执行。
+const NO_DURATION_MS: u64 = 0;
 
 #[cfg(test)]
 mod tests {
@@ -358,14 +510,14 @@ mod tests {
     async fn decompose_fallback_single() {
         let llm = MockResearchLlm;
         // 无分隔符 → 返回原查询
-        let subs = decompose_query("单体查询", &llm).await;
+        let subs = decompose_query("单体查询", &llm).await.unwrap();
         assert_eq!(subs, vec!["单体查询".to_string()]);
     }
 
     #[tokio::test]
     async fn decompose_splits_on_delimiter() {
         let llm = MockResearchLlm;
-        let subs = decompose_query("Rust 异步, BM25 检索", &llm).await;
+        let subs = decompose_query("Rust 异步, BM25 检索", &llm).await.unwrap();
         assert_eq!(subs.len(), 2);
     }
 
@@ -378,23 +530,79 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn run_pipeline_end_to_end() {
+    async fn mock_backend_is_not_configured_with_visible_offline_marker() {
         let kb = kb_with_docs();
         let llm = MockResearchLlm;
-        let p = run_pipeline("Rust 异步, BM25 检索", &kb, &llm, Some("test-1")).await;
-        assert_eq!(p.status, "done");
-        assert_eq!(p.steps.len(), 3);
-        assert!(p.steps.iter().all(|s| s.status == StepStatus::Done));
-        assert!(!p.final_report.is_empty());
-        assert!(p.final_report.contains("研究报告"));
+        let pipeline = run_pipeline("Rust 异步, BM25 检索", &kb, &llm, Some("test-1")).await;
+
+        assert_eq!(pipeline.status, "not_configured");
+        assert!(pipeline.final_report.contains("[离线占位]"));
+        assert!(pipeline.final_report.contains("没有真实研究结果"));
+        assert!(!pipeline.final_report.contains("研究完成"));
+        assert!(pipeline
+            .steps
+            .iter()
+            .any(|step| step.status == StepStatus::Failed));
+    }
+
+    struct StubResearchLlm;
+
+    #[async_trait::async_trait]
+    impl ResearchLlm for StubResearchLlm {
+        async fn decompose(&self, query: &str) -> Result<Vec<String>, String> {
+            Ok(vec![query.to_string()])
+        }
+
+        async fn synthesize(
+            &self,
+            _query: &str,
+            _sources: &[Source],
+            _sub_questions: &[String],
+        ) -> Result<String, String> {
+            Ok("由真实来源综合的报告".to_string())
+        }
     }
 
     #[tokio::test]
-    async fn run_pipeline_empty_kb_graceful() {
+    async fn empty_kb_without_sources_is_degraded_not_done() {
         let kb = KnowledgeBase::default();
-        let llm = MockResearchLlm;
-        let p = run_pipeline("孤立查询", &kb, &llm, Some("test-2")).await;
-        assert_eq!(p.status, "done");
-        assert!(p.final_report.contains("无本地来源"));
+        let llm = StubResearchLlm;
+        let pipeline = run_pipeline("孤立查询", &kb, &llm, Some("test-2")).await;
+
+        assert_eq!(pipeline.status, "degraded");
+        assert!(pipeline.final_report.contains("没有真实研究结果"));
+        assert!(!pipeline.final_report.contains("研究完成"));
+        assert!(pipeline
+            .steps
+            .iter()
+            .any(|step| step.status == StepStatus::Failed));
+    }
+
+    #[tokio::test]
+    async fn upstream_llm_failure_is_failed_not_placeholder_done() {
+        let server = crate::tests::mock_http::CountingHttpServer::start(
+            500,
+            "{\"error\":\"upstream failed\"}",
+            "application/json",
+        )
+        .await;
+        let config = crate::model::llm::LLMConfig {
+            base_url: server.url("/v1"),
+            api_key: "research-test".into(),
+            timeout_secs: 1,
+            ..Default::default()
+        };
+        let llm = LlmResearch::new(crate::model::llm::LLMClient::new(config));
+        let kb = kb_with_docs();
+
+        let pipeline = run_pipeline("上游失败", &kb, &llm, Some("upstream-failure")).await;
+
+        assert_eq!(pipeline.status, "failed");
+        assert!(pipeline.final_report.contains("没有真实研究结果"));
+        assert!(!pipeline.final_report.contains("结构化占位"));
+        assert!(pipeline
+            .steps
+            .iter()
+            .any(|step| step.status == StepStatus::Failed));
     }
 }

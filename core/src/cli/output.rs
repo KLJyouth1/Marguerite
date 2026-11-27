@@ -5,8 +5,6 @@
 //! - 成功：`{"ok":true,"data":...,"meta":{...}}`
 //! - 错误：`{"ok":false,"error":{"code","message","hint","retryable"},"meta":{...}}`
 
-use std::process;
-
 /// 分层退出码（AC-04 配套，与 `man 8 sysexits`/常见 CLI 约定对齐）
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExitCode {
@@ -30,6 +28,45 @@ impl ExitCode {
         self as i32
     }
 }
+
+/// 库层的「退出意图」：把退出码往上传，由最顶层 bin 决定真正的退出。
+///
+/// **库函数不得调用 `std::process::exit`**：`handle_direct` 这类方法会被单测直接调用，
+/// 也会被 RPC / GUI / TUI 复用；在库层杀进程，调用方连错误都接不住（单测进程直接消失，
+/// 表现为「rc=2、无失败用例」）。用这个类型把 `Usage(2)` / `Auth(3)` / `NotFound(4)` /
+/// `Temporary(5)` / `Conflict(9)` 的语义带过 `anyhow` 边界，`main` 再 `downcast` 出真实退出码。
+///
+/// 不复用 `anyhow!("...")`：那会被 `main` 统一折成退出码 1，
+/// 「参数写错」与「网络抖动」在下游脚本里就变成同一件事。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CliExit {
+    raw: i32,
+}
+
+impl CliExit {
+    /// 携带语义退出码（`Usage(2)` / `Auth(3)` / …）的库层退出意图
+    pub fn new(code: ExitCode) -> Self {
+        Self { raw: code.code() }
+    }
+
+    /// 透传子进程/判定结果的原始退出码（`exec` / `sandbox` / `dispatch` 用）
+    pub fn raw(code: i32) -> Self {
+        Self { raw: code }
+    }
+
+    /// 取回退出码（供 `main` 映射为进程退出码）
+    pub fn code(self) -> i32 {
+        self.raw
+    }
+}
+
+impl std::fmt::Display for CliExit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "cli exit with code {}", self.raw)
+    }
+}
+
+impl std::error::Error for CliExit {}
 
 /// 以 JSON 输出成功结果：`{"ok":true,"data":...,"meta":{...}}`
 pub fn print_json_ok(data: impl serde::Serialize) {
@@ -99,11 +136,6 @@ pub fn print_json_err(code: ExitCode, message: &str, hint: Option<&str>, retryab
         "{}",
         serde_json::to_string_pretty(&payload).unwrap_or_default()
     );
-}
-
-/// 以指定退出码结束进程（用于调用方显式控制退出语义）
-pub fn exit_with(code: ExitCode) -> ! {
-    process::exit(code.code());
 }
 
 #[cfg(test)]

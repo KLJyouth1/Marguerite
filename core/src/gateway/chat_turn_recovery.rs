@@ -40,6 +40,12 @@ pub struct TurnRecovery {
     turn_checkpoint_db: Option<PathBuf>,
     finish_attempt: Option<FinishAttempt>,
     on_exit: Option<Box<dyn FnOnce() + Send + 'static>>,
+    /// 外部（卡死看门狗）已经发布过真实失败终态时置位；此后迟到的 abort/panic
+    /// 收尾不得再补一条会误导用户的 `aborted` 收据。
+    terminal_flag: Option<Arc<std::sync::atomic::AtomicBool>>,
+    /// 回合启动时刻（RFC3339）。`chat.rs` 在 spawn 回合前构造本对象，故构造时刻
+    /// 即回合起点；终态帧用它补齐 `started_at`，与看门狗/业务失败路径同口径。
+    started_at: String,
 }
 
 impl TurnRecovery {
@@ -58,7 +64,26 @@ impl TurnRecovery {
             turn_checkpoint_db: None,
             finish_attempt: None,
             on_exit: None,
+            terminal_flag: None,
+            started_at: chrono::Utc::now().to_rfc3339(),
         }
+    }
+
+    /// 接入「终态已由他人发布」的互斥标记（卡死看门狗）。
+    ///
+    /// 生产调用点是 `gateway/chat.rs`；`core/tests/chat_turn_panic.rs` 用 `#[path]`
+    /// 单独 include 本文件，那里不含 chat.rs，于是该方法在该目标里必然「未被使用」。
+    /// 不加这个 allow 会让 `--all-targets` 的 dead_code 变成假红。
+    #[allow(dead_code)]
+    pub fn with_terminal_flag(mut self, flag: Arc<std::sync::atomic::AtomicBool>) -> Self {
+        self.terminal_flag = Some(flag);
+        self
+    }
+
+    fn already_terminal(&self) -> bool {
+        self.terminal_flag
+            .as_ref()
+            .is_some_and(|f| f.load(std::sync::atomic::Ordering::Relaxed))
     }
 
     pub fn with_task_checkpoint(mut self, store: CheckpointStore) -> Self {
@@ -150,6 +175,12 @@ impl TurnRecovery {
     }
 
     pub fn close_cancelled(&mut self) {
+        // 卡死看门狗已经发布过真实失败终态：这里的 abort 是**收口动作的后果**，
+        // 不能再补一条 `reason=aborted`（否则用户先看到「已判定卡死」，
+        // 立刻又被覆盖成「已取消」，真实原因丢失）。
+        if self.already_terminal() {
+            return;
+        }
         self.close_resources(TURN_ABORTED_CODE);
         self.bus.publish(Envelope::new(
             crate::events::EventType::Done,
@@ -161,6 +192,11 @@ impl TurnRecovery {
                 "text_snapshot": "",
                 "terminal": true,
                 "interrupted": true,
+                // 与业务失败/看门狗路径对齐：终态帧必须能独立回答「何时开始、
+                // 何时结束、原始原因是什么」，前端不必另查数据库。
+                "started_at": &self.started_at,
+                "finished_at": chrono::Utc::now().to_rfc3339(),
+                "raw_error": "turn aborted before completion",
             }),
             &self.session,
         ));
@@ -171,7 +207,10 @@ impl TurnRecovery {
         ));
     }
 
-    fn close_panic(&mut self) {
+    fn close_panic(&mut self, raw_error: &str) {
+        if self.already_terminal() {
+            return;
+        }
         self.close_resources(TURN_PANIC_CODE);
         self.bus.publish(Envelope::error_structured(
             &self.session,
@@ -183,6 +222,9 @@ impl TurnRecovery {
                 "terminal": true,
                 "interrupted": true,
                 "error_class": "panic",
+                "started_at": &self.started_at,
+                "finished_at": chrono::Utc::now().to_rfc3339(),
+                "raw_error": raw_error,
             }),
         ));
         self.bus.publish(Envelope::sessions_changed(
@@ -203,6 +245,20 @@ impl<T> Drop for AbortOnDrop<T> {
     }
 }
 
+/// 读取 panic payload 的文本形态，供终态帧 `raw_error` 使用。
+///
+/// `panic!("...")` 的 payload 是 `&str` / `String`；`panic_any(42)` 等非字符串
+/// payload 明确标注类型，不返回空串（空串会被读成「没有错误」）。
+fn panic_payload_text(payload: Box<dyn std::any::Any + Send>) -> String {
+    if let Some(text) = payload.downcast_ref::<&str>() {
+        (*text).to_string()
+    } else if let Some(text) = payload.downcast_ref::<String>() {
+        text.clone()
+    } else {
+        "non-string panic payload".to_string()
+    }
+}
+
 /// 观察一个真实回合任务；只有 `JoinError::is_panic` 进入 panic 收尾。
 pub async fn observe_turn<T>(task: JoinHandle<T>, mut recovery: TurnRecovery) -> TurnObservation
 where
@@ -212,7 +268,10 @@ where
     let observed = match (&mut task.0).await {
         Ok(_) => TurnObservation::Finished,
         Err(error) if error.is_panic() => {
-            recovery.close_panic();
+            // 取真实 panic payload 作为 raw_error，不编造占位文本；非字符串 payload
+            //（如 `panic_any(42)`）明确标注类型，避免把空串当「无错误」。
+            let raw_error = panic_payload_text(error.into_panic());
+            recovery.close_panic(&raw_error);
             TurnObservation::Panic
         }
         Err(_) => {
@@ -244,7 +303,7 @@ pub fn default_turn_checkpoint_db() -> PathBuf {
 fn interrupt_turn_checkpoint(db_path: &Path, session: &str, turn: &str) -> Result<(), String> {
     let connection = rusqlite::Connection::open(db_path).map_err(|e| e.to_string())?;
     connection
-        .busy_timeout(std::time::Duration::from_secs(5))
+        .busy_timeout(std::time::Duration::from_secs(BUSY_TIMEOUT_SECS))
         .map_err(|e| e.to_string())?;
     let now_ms = crate::agent::task_checkpoint::now_ms() as i64;
     connection
@@ -256,4 +315,68 @@ fn interrupt_turn_checkpoint(db_path: &Path, session: &str, turn: &str) -> Resul
         )
         .map(|_| ())
         .map_err(|e| e.to_string())
+}
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 恢复库的锁等待上限（秒）。
+use crate::timeouts::BUSY_TIMEOUT_SECS;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn recovery(bus: Arc<EventBus>) -> TurnRecovery {
+        TurnRecovery::new(bus, "sess", Some("turn-1"), "task-1")
+    }
+
+    #[test]
+    fn cancelled_terminal_carries_timing_and_raw_error() {
+        let bus = Arc::new(EventBus::default());
+        let mut rx = bus.subscribe("sess.done");
+        let mut r = recovery(Arc::clone(&bus));
+        r.close_cancelled();
+        let env = rx.try_recv().expect("应发布 done 终态帧");
+        assert_eq!(env.r#type, crate::events::EventType::Done);
+        assert_eq!(env.payload["terminal"].as_bool(), Some(true));
+        assert_eq!(env.payload["reason"].as_str(), Some("aborted"));
+        assert!(env.payload["started_at"]
+            .as_str()
+            .is_some_and(|s| !s.is_empty()));
+        assert!(env.payload["finished_at"]
+            .as_str()
+            .is_some_and(|s| !s.is_empty()));
+        assert_eq!(
+            env.payload["raw_error"].as_str(),
+            Some("turn aborted before completion")
+        );
+    }
+
+    #[test]
+    fn panic_terminal_carries_panic_payload_as_raw_error() {
+        let bus = Arc::new(EventBus::default());
+        let mut rx = bus.subscribe("sess.error");
+        let mut r = recovery(Arc::clone(&bus));
+        r.close_panic("boom: index out of bounds");
+        let env = rx.try_recv().expect("应发布 error 终态帧");
+        assert_eq!(env.r#type, crate::events::EventType::Error);
+        assert_eq!(env.payload["terminal"].as_bool(), Some(true));
+        assert_eq!(env.payload["error_class"].as_str(), Some("panic"));
+        assert_eq!(
+            env.payload["raw_error"].as_str(),
+            Some("boom: index out of bounds")
+        );
+        assert!(env.payload["started_at"].as_str().is_some());
+        assert!(env.payload["finished_at"].as_str().is_some());
+    }
+
+    #[test]
+    fn panic_payload_text_reads_str_and_string() {
+        assert_eq!(panic_payload_text(Box::new("boom")), "boom");
+        assert_eq!(panic_payload_text(Box::new(String::from("bang"))), "bang");
+        assert_eq!(
+            panic_payload_text(Box::new(7u32)),
+            "non-string panic payload"
+        );
+    }
 }

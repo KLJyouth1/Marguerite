@@ -2,7 +2,7 @@
 //!
 //! # 为什么单独一个模块
 //!
-//! 「什么算相关」此前在两处各写一遍：`tiered`（分层召回，默认关闭）用
+//! 「什么算相关」曾分散在两处各写一遍：`tiered`（分层召回，默认关闭）用
 //! `0.60 余弦 + 0.30 flyhash + 0.10 访问次数` 再叠一道绝对门 `cosine ≥ 0.35`；
 //! `long_term::search`（**默认开启**的 prompt 注入路）另有一份同值但独立命名的
 //! `SIM_THRESHOLD = 0.35`。两份阈值互不相干，改一处忘一处是结构性的，不是偶然的。
@@ -16,7 +16,7 @@
 //! 次序 `先比有无词面证据 → 再比 rank`（[`lexical_first`]）。
 //!
 //! - 不加权：两路标度不可比（一路是离散重合比例，一路是连续余弦），加权系数
-//!   只会变成第二个没人敢调的魔数 —— 旧实现那三个系数正是从未被测量过的例子。
+//!   只会变成第二个没人敢调的魔数 —— 那三个从未被测量过的系数正是现成反例。
 //! - 不用 RRF（秩倒数融合）：`1/(60+rank)` 把分数压进约 `[0, 0.033]`，规则二的
 //!   「不比最佳分差 40%」在那种标度上**无法成立**。这是在评审阶段推翻规格原方案的原因。
 //! - **次序也不取大**（被实测推翻的第二版）：只用 `max` 排序时，常驻回归
@@ -163,6 +163,45 @@ pub fn is_weak(rank: f64) -> bool {
     rank < WEAK_EVIDENCE
 }
 
+/// 额外重复次数的半饱和点：多记 4 次时重复项达 0.5。
+const REP_HALF_SATURATION: f64 = 4.0;
+/// 首末时间跨度的半饱和点（天）：跨度 30 天时时间项达 0.5。
+const SPAN_HALF_SATURATION_DAYS: f64 = 30.0;
+/// 跨度为 0 时仍保留的重复权重比例：重复本身即熟练度，不必跨天才有加分。
+const SPAN_BASE: f64 = 0.5;
+
+/// 重复度→时间压缩权重：把「这件事做过 N 次、首末跨了多长时间」沉淀成熟练度加分。
+///
+/// 只由**已落盘**的 `repeat_count` / `created_at` / `last_seen_at` 推导，刻意不取实时
+/// `now`，也不读访问计数 —— 对同一存储状态恒定，命中集合进 System 前缀时次序稳定
+/// （见 [`lexical_first`] 尾注的确定性 tie-break 纪律）。
+///
+/// 值域 `[0, 1)`：`repeat_count ≤ 1` 记 0（单次经验不改变既有纯余弦排序）；对额外
+/// 重复次数与首末跨度均单调递增，两端用半饱和有理式收口，防无界放大或溢出。
+pub fn repetition_weight(repeat_count: u64, created_at: &str, last_seen_at: &str) -> f64 {
+    if repeat_count <= 1 {
+        return 0.0;
+    }
+    let extra = (repeat_count - 1) as f64;
+    let rep_term = extra / (extra + REP_HALF_SATURATION);
+    let span_days = repetition_span_days(created_at, last_seen_at);
+    let span_term = span_days / (span_days + SPAN_HALF_SATURATION_DAYS);
+    rep_term * (SPAN_BASE + (1.0 - SPAN_BASE) * span_term)
+}
+
+/// 首末时间跨度（天）：解析失败或时间回退一律记 0（防御性，绝不 panic）。
+fn repetition_span_days(created_at: &str, last_seen_at: &str) -> f64 {
+    let secs = |s: &str| {
+        chrono::DateTime::parse_from_rfc3339(s)
+            .ok()
+            .map(|dt| dt.timestamp())
+    };
+    match (secs(created_at), secs(last_seen_at)) {
+        (Some(first), Some(last)) => (last - first).max(0) as f64 / 86_400.0,
+        _ => 0.0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,6 +302,57 @@ mod tests {
         assert!(
             keeps(cutoff(&[weak]), weak),
             "最好的那条不得被自己的截断线挡掉"
+        );
+    }
+
+    /// 单次经验（含防御性的 0）不加分：既有纯余弦排序对未重复条目保持不变。
+    #[test]
+    fn repetition_weight_is_zero_without_repeats() {
+        let t = "2026-01-01T00:00:00+00:00";
+        assert_eq!(repetition_weight(1, t, t), 0.0);
+        assert_eq!(repetition_weight(0, t, t), 0.0);
+    }
+
+    /// 有界 `[0,1)` + 对重复次数与时间跨度双向单调；极端计数不溢出/不 NaN。
+    #[test]
+    fn repetition_weight_is_bounded_and_monotonic() {
+        let first = "2026-01-01T00:00:00+00:00";
+        let last_short = "2026-01-08T00:00:00+00:00";
+        let last_long = "2026-06-01T00:00:00+00:00";
+        // 重复越多权重越高
+        let w2 = repetition_weight(2, first, last_short);
+        let w5 = repetition_weight(5, first, last_short);
+        let w50 = repetition_weight(50, first, last_short);
+        assert!(w2 > 0.0 && w2 < w5 && w5 < w50, "{w2} {w5} {w50}");
+        // 跨度越长权重越高
+        assert!(repetition_weight(5, first, last_long) > repetition_weight(5, first, last_short));
+        // 跨度为 0 仍因重复而加分（重复本身即熟练度）
+        assert!(repetition_weight(5, first, first) > 0.0);
+        // 有界且有限，u64::MAX 不溢出
+        for n in [2u64, 10, 1_000, u64::MAX] {
+            let w = repetition_weight(n, first, last_long);
+            assert!(w.is_finite() && (0.0..1.0).contains(&w), "n={n} w={w}");
+        }
+    }
+
+    /// 压缩确定性 = 前缀稳定：同一存储状态逐位相同；解析失败/时间回退退化为跨度 0。
+    #[test]
+    fn repetition_weight_is_deterministic_and_prefix_stable() {
+        let first = "2026-01-01T00:00:00+00:00";
+        let last = "2026-03-01T00:00:00+00:00";
+        let a = repetition_weight(7, first, last);
+        let b = repetition_weight(7, first, last);
+        assert_eq!(
+            a.to_bits(),
+            b.to_bits(),
+            "不依赖实时 now / 访问次数，必须逐位恒定"
+        );
+        let bad = repetition_weight(7, "not-a-date", last);
+        assert!(bad.is_finite() && (0.0..1.0).contains(&bad));
+        // 时间回退（last 早于 first）与跨度 0 等价，不产生负权重
+        assert_eq!(
+            repetition_weight(7, last, first),
+            repetition_weight(7, first, first)
         );
     }
 }

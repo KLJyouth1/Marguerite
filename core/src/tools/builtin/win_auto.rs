@@ -9,6 +9,57 @@ use crate::proc::SilentCommand;
 // 桌面自动化增强工具（窗口管理 / 剪贴板 / 进程管理 / 应用启动 / WPS 办公）
 // ---------------------------------------------------------------------------
 
+/// 写类窗口动作的 PowerShell 脚本（纯函数，便于单测钉住「假回执」）。
+///
+/// 历史缺陷：脚本无条件输出 `ok=<Win32 返回值>`，于是
+///   ① API 返回 false 仍被渲染成成功；
+///   ② 匹配到进程但 `MainWindowHandle` 为 0 时整段无输出，
+///      而 `run_powershell` 的空输出兜底会回「操作完成」。
+/// 现在逐窗口累计 ok / failed / no_handle，一个都没成功就写 stderr + `exit 1`，
+/// 由 `run_powershell` 如实转成 `POWERSHELL_ERROR`；部分成功也会回报明细。
+fn window_mutation_script(action: &str, title_q: &str) -> Option<String> {
+    let ps_verb = match action {
+        "focus" => "SetForegroundWindow($h)",
+        "minimize" => "CloseWindow($h)",
+        "maximize" => "ShowWindowAsync($h,3)",
+        "restore" => "ShowWindowAsync($h,9)",
+        "close" => "PostMessage($h,0x0010,0,0)",
+        _ => return None,
+    };
+    Some(format!(
+        r#"
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class WinCtl {{
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool CloseWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int n);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+}}
+"@
+$procs = @(Get-Process | Where-Object {{ $_.MainWindowTitle -like '*{title_q}*' }})
+if ($procs.Count -eq 0) {{
+    [Console]::Error.WriteLine('not_found: 未找到标题包含 {title_q} 的窗口')
+    exit 1
+}}
+$ok = @(); $failed = @(); $noHandle = @()
+foreach ($p in $procs) {{
+    $h = $p.MainWindowHandle
+    if ($h -eq [IntPtr]::Zero) {{ $noHandle += "$($p.Id):$($p.ProcessName)"; continue }}
+    $r = [WinCtl]::{ps_verb}
+    if ($r) {{ $ok += "$($p.Id):$($p.ProcessName)" }} else {{ $failed += "$($p.Id):$($p.ProcessName)" }}
+}}
+$detail = "action={action} ok=$($ok.Count) failed=[$($failed -join ';')] no_handle=[$($noHandle -join ';')]"
+if ($ok.Count -eq 0) {{
+    [Console]::Error.WriteLine("$detail; 没有任何窗口成功执行该动作")
+    exit 1
+}}
+$detail
+"#
+    ))
+}
+
 /// 窗口管理工具：列出/聚焦/最小化/最大化/关闭窗口
 pub(crate) fn window_manage_tool() -> Box<dyn ToolExecutor> {
     boxed(
@@ -59,34 +110,14 @@ $results | Sort-Object -Unique
                         if title.is_empty() {
                             return err(format!("{action} 操作需要 title 参数"), "INVALID_PARAMS");
                         }
-                        let (ps_verb, post) = match action.as_str() {
-                            "focus" => ("SetForegroundWindow($h)", ""),
-                            "minimize" => ("CloseWindow($h)", ""),
-                            "maximize" => ("ShowWindowAsync($h,3)", ""),
-                            "restore" => ("ShowWindowAsync($h,9)", ""),
-                            "close" => ("PostMessage($h,0x0010,0,0)", ""),
-                            _ => unreachable!(),
-                        };
                         // 标题是模型可控输入：经单引号转义后再拼进脚本（见 ps_single_quote）。
                         let title_q = ps_single_quote(&title);
-                        format!(r#"
-Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-public class WinCtl {{
-    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-    [DllImport("user32.dll")] public static extern bool CloseWindow(IntPtr h);
-    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int n);
-    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-}}
-"@
-$procs = Get-Process | Where-Object {{ $_.MainWindowTitle -like '*{title_q}*' }}
-foreach ($p in $procs) {{
-    $h = $p.MainWindowHandle
-    if ($h -ne [IntPtr]::Zero) {{ [void][WinCtl]::{ps_verb}; "$($p.ProcessName): OK{post}" }}
-}}
-if (-not $procs) {{ '未找到标题包含 {title_q} 的窗口' }}
-"#)
+                        match window_mutation_script(&action, &title_q) {
+                            Some(script) => script,
+                            None => {
+                                return err(format!("未知 action: {action}"), "INVALID_PARAMS");
+                            }
+                        }
                     }
                     _ => return err(format!("未知 action: {action}"), "INVALID_PARAMS"),
                 };
@@ -157,10 +188,13 @@ pub(crate) fn process_manage_tool() -> Box<dyn ToolExecutor> {
                 let ps = match action.as_str() {
                     "list" => {
                         if name.is_empty() {
-                            "Get-Process | Where-Object { $_.MainWindowTitle -ne '' -or $_.CPU -gt 1 } | Sort-Object CPU -Descending | Select-Object -First 50 | ForEach-Object { \"$($_.Id)|$($_.ProcessName)|$([math]::Round($_.CPU,1))s|$($_.MainWindowTitle)\" }".to_string()
+                            // 历史缺陷：只输出过滤后的行，模型无从知道「有多少进程没被列出」，
+                            // 受保护/无窗口/低 CPU 的进程看起来就像「不存在」，等价于当成 0。
+                            // 现在把总数与筛选口径一并交代，权限受限者不再被静默吞掉。
+                            "$all = @(Get-Process -ErrorAction SilentlyContinue); $rows = @($all | Where-Object { $_.MainWindowTitle -ne '' -or $_.CPU -gt 1 } | Sort-Object CPU -Descending | Select-Object -First 50 | ForEach-Object { \"$($_.Id)|$($_.ProcessName)|$([math]::Round($_.CPU,1))s|$($_.MainWindowTitle)\" }); $rows; \"（共 $($all.Count) 个进程；以上仅列有可见窗口或 CPU>1s 的前 50 个，其余（含权限受限、无窗口低 CPU）未列出）\"".to_string()
                         } else {
                             let name_q = ps_single_quote(&name);
-                            format!("Get-Process -Name '*{name_q}*' -ErrorAction SilentlyContinue | ForEach-Object {{ \"$($_.Id)|$($_.ProcessName)|$([math]::Round($_.CPU,1))s\" }}")
+                            format!("$rows = @(Get-Process -Name '*{name_q}*' -ErrorAction SilentlyContinue | ForEach-Object {{ \"$($_.Id)|$($_.ProcessName)|$([math]::Round($_.CPU,1))s\" }}); if ($rows.Count -eq 0) {{ '未找到名称匹配 {name_q} 的进程' }} else {{ $rows }}")
                         }
                     }
                     "start" => {
@@ -169,11 +203,14 @@ pub(crate) fn process_manage_tool() -> Box<dyn ToolExecutor> {
                         }
                         let args_str = args.get("args").cloned().unwrap_or_default();
                         let name_q = ps_single_quote(&name);
+                        // `-ErrorAction Stop`：旧脚本在启动失败（路径不存在/被策略拦截）时
+                        // 仍继续执行并回 `started:`，把失败渲染成成功。现在让错误终止脚本，
+                        // 由 run_powershell 如实转成 POWERSHELL_ERROR。
                         if args_str.is_empty() {
-                            format!("Start-Process '{name_q}'; 'started: {name_q}'")
+                            format!("Start-Process '{name_q}' -ErrorAction Stop; 'started: {name_q}'")
                         } else {
                             let args_q = ps_single_quote(&args_str);
-                            format!("Start-Process '{name_q}' -ArgumentList '{args_q}'; 'started: {name_q} {args_q}'")
+                            format!("Start-Process '{name_q}' -ArgumentList '{args_q}' -ErrorAction Stop; 'started: {name_q} {args_q}'")
                         }
                     }
                     "kill" => {
@@ -186,11 +223,16 @@ pub(crate) fn process_manage_tool() -> Box<dyn ToolExecutor> {
                         // `-Id`（注入点）；非数字时该语句本身也会报错。
                         let by_id = match name.trim().parse::<u64>() {
                             Ok(pid) => format!(
-                                "; Stop-Process -Id {pid} -Force -ErrorAction SilentlyContinue"
+                                "$targets += @(Get-Process -Id {pid} -ErrorAction SilentlyContinue); "
                             ),
                             Err(_) => String::new(),
                         };
-                        format!("Stop-Process -Name '*{name_q}*' -Force -ErrorAction SilentlyContinue{by_id}; 'killed: {name_q}'")
+                        // 历史缺陷：`-ErrorAction SilentlyContinue` + 无条件回 `killed:`，
+                        // 于是「权限不足/进程已退出/名字根本没匹配上」全都回报成功。
+                        // 现在逐进程 try/catch，只报真实结果；一个都没命中就明说未找到。
+                        format!(
+                            "$targets = @(); $targets += @(Get-Process -Name '*{name_q}*' -ErrorAction SilentlyContinue); {by_id}$killed = @(); $failed = @(); foreach ($p in $targets) {{ try {{ Stop-Process -Id $p.Id -Force -ErrorAction Stop; $killed += \"$($p.Id):$($p.ProcessName)\" }} catch {{ $failed += \"$($p.Id):$($p.ProcessName)($($_.Exception.Message))\" }} }}; if ($killed.Count -eq 0 -and $failed.Count -eq 0) {{ '未找到匹配进程: {name_q}' }} else {{ \"killed=[\" + ($killed -join ';') + \"] failed=[\" + ($failed -join ';') + \"]\" }}"
+                        )
                     }
                     _ => return err(format!("未知 action: {action}"), "INVALID_PARAMS"),
                 };
@@ -599,11 +641,7 @@ async fn run_python(interp: &str, script: &str, args: &[&str]) -> Result<ToolRes
             let stdout = String::from_utf8_lossy(&o.stdout).trim().to_string();
             let stderr = String::from_utf8_lossy(&o.stderr).trim().to_string();
             if o.status.success() {
-                ok(if stdout.is_empty() {
-                    "操作完成".to_string()
-                } else {
-                    stdout
-                })
+                ok(command_stdout_receipt(&stdout))
             } else {
                 err(format!("{stdout}\n{stderr}"), "PYTHON_ERROR")
             }
@@ -656,6 +694,21 @@ fn stage_payload(
     Ok(q)
 }
 
+/// 子进程成功退出时的 stdout 回执（PowerShell / Python 共用）。
+///
+/// 历史缺陷：stdout 为空直接回「操作完成」。但很多脚本在「什么都没做」时恰好
+/// 不输出（例如窗口匹配到进程却拿不到句柄），于是把失败渲染成成功。
+/// 现在如实声明「状态未确认」，让模型改用只读动作核对，而不是假装办成了。
+fn command_stdout_receipt(stdout: &str) -> String {
+    let trimmed = stdout.trim();
+    if trimmed.is_empty() {
+        "（命令已退出但无输出：无法确认目标状态是否改变，请用只读动作核对）"
+            .to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 /// 运行 PowerShell 脚本并返回结果（静默窗口）
 pub(crate) async fn run_powershell(script: &str) -> Result<ToolResult> {
     let mut cmd = tokio::process::Command::new("powershell");
@@ -678,16 +731,60 @@ pub(crate) async fn run_powershell(script: &str) -> Result<ToolResult> {
             let stdout = String::from_utf8_lossy(&o.stdout).trim().to_string();
             let stderr = String::from_utf8_lossy(&o.stderr).trim().to_string();
             if o.status.success() {
-                ok(if stdout.is_empty() {
-                    "操作完成".to_string()
-                } else {
-                    stdout
-                })
+                ok(command_stdout_receipt(&stdout))
             } else {
                 err(format!("{stdout}\n{stderr}"), "POWERSHELL_ERROR")
             }
         }
         Err(e) => err(format!("执行失败: {e}"), "EXEC_ERROR"),
+    }
+}
+
+#[cfg(test)]
+mod command_receipt_tests {
+    use super::*;
+
+    /// 「操作完成」这句谎话曾同时存在于 PowerShell 与 Python 两条执行通道。
+    #[test]
+    fn empty_stdout_no_longer_claims_success() {
+        for blank in ["", "   ", "\n\t "] {
+            let receipt = command_stdout_receipt(blank);
+            assert!(!receipt.contains("操作完成"), "空输出不得谎报成功：{receipt}");
+            assert!(receipt.contains("无法确认"), "空输出必须声明状态未确认：{receipt}");
+        }
+        assert_eq!(
+            command_stdout_receipt("  action=focus ok=1  "),
+            "action=focus ok=1"
+        );
+    }
+
+    /// 写类窗口动作必须能区分「成功 / API 返回 false / 无窗口句柄 / 没找到」，
+    /// 且一个都没成功时让进程非零退出，由 run_powershell 转成错误。
+    #[test]
+    fn window_mutation_script_refuses_false_success() {
+        for action in ["focus", "minimize", "maximize", "restore", "close"] {
+            let q = ps_single_quote("O'Brien");
+            let script = window_mutation_script(action, &q)
+                .unwrap_or_else(|| panic!("{action} 应生成脚本"));
+            assert!(script.contains("$ok = @()"), "{action} 缺成功计数");
+            assert!(script.contains("no_handle"), "{action} 缺无句柄分支");
+            assert!(script.contains("exit 1"), "{action} 全失败必须非零退出");
+            assert!(
+                script.contains("[Console]::Error.WriteLine"),
+                "{action} 必须写 stderr"
+            );
+            assert!(
+                script.contains(&format!("action={action}")),
+                "{action} 回执缺动作名"
+            );
+            assert!(script.contains("O''Brien"), "{action} 标题单引号未转义");
+        }
+    }
+
+    #[test]
+    fn window_mutation_script_rejects_unknown_action() {
+        assert!(window_mutation_script("nope", "x").is_none());
+        assert!(window_mutation_script("", "x").is_none());
     }
 }
 

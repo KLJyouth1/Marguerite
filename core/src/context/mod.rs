@@ -23,6 +23,6 @@ pub mod spool;
 pub use budget::{BudgetAlert, TokenBudget, TokenBudgetError};
 pub use cache::{CacheStats, SummaryCache};
 // 执行层刻意**不再导出**：`Stage` / `Occupancy` / `Record` 这类名字在同包里极易与
-// 其它模块的 glob 导入撞车，而目前还没有调用点。要用就走全路径
-// `crate::context::compaction::…`；等真有第二个消费方时再决定导出哪一个。
+// 其它模块的 glob 导入撞车。要用就走全路径 `crate::context::compaction::…`。
+// 生产调用点：`context::session::compaction_evidence`（压缩治理证据接线）。
 pub use paging::{ContextPage, PagingEngine, PagingOptions};

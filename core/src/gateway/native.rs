@@ -69,7 +69,16 @@ pub(crate) fn poker_start(params: &Value) -> Value {
         Ok(h) => h,
         Err(_) => return json!({ "ok": false, "error": "大厅锁获取失败" }),
     };
-    ok_or_err(hub.start_room(room_id))
+    // start_room 成功返回 ()：显式回 {ok:true}，否则 Null 会被 dispatch 的 is_null() 判成「未实现」。
+    match hub.start_room(room_id) {
+        Ok(()) => {
+            // 开局后回读房间真实状态：started:true 必须对应一个确实存在、已坐入玩家的房间，
+            // 而不是 start_room 单方返回 () 就宣称开局成功。
+            let players = hub.room(room_id).map(|r| r.players.len()).unwrap_or(0);
+            json!({ "ok": true, "roomId": room_id, "started": true, "players": players })
+        }
+        Err(e) => json!({ "ok": false, "error": e }),
+    }
 }
 
 /// `poker.action`：玩家动作（fold/check/call/raise/all_in）。
@@ -91,7 +100,11 @@ pub(crate) fn poker_do_action(params: &Value) -> Value {
         Ok(h) => h,
         Err(_) => return json!({ "ok": false, "error": "大厅锁获取失败" }),
     };
-    ok_or_err(hub.act(room_id, seat, kind, amount))
+    // act 成功返回 ()：同 poker.start，显式回 {ok:true}，避免 Null 被 dispatch 判成「未实现」。
+    match hub.act(room_id, seat, kind, amount) {
+        Ok(()) => json!({ "ok": true, "roomId": room_id, "seat": seat }),
+        Err(e) => json!({ "ok": false, "error": e }),
+    }
 }
 
 /// 单次自动行牌调用的最大步数，防止房间状态异常时无限循环。
@@ -232,5 +245,65 @@ mod poker_auto_guard_tests {
         let out = poker_auto(&json!({ "roomId": "room_does_not_exist" }));
         assert_eq!(out["ok"], false);
         assert!(out["error"].as_str().unwrap_or("").contains("不存在"));
+    }
+}
+
+#[cfg(test)]
+mod poker_rpc_success_contract_tests {
+    use super::*;
+    use serde_json::json;
+
+    /// start_hand 要求 ≥2 名玩家；建一个两人房供开局/动作契约测试用。
+    fn two_player_room() -> String {
+        let mut hub = crate::poker::global_hub().lock().expect("hub lock");
+        let id = hub.create_room("rpc-contract".into(), 5, 10);
+        hub.join_room(&id, "human".into(), 1000, true)
+            .expect("join human");
+        hub.join_room(&id, "bot".into(), 1000, false)
+            .expect("join bot");
+        id
+    }
+
+    /// 开局成功必须回非 null 的 {ok:true}：ok_or_err(Ok(())) 会序列化成 Null，
+    /// 被 dispatch 的 is_null() 判成 NOT_IMPLEMENTED —— 房间真开了局，客户端却抛「方法未实现」。
+    #[test]
+    fn start_success_is_a_non_null_ok_object() {
+        let room_id = two_player_room();
+        let out = poker_start(&json!({ "roomId": room_id }));
+        assert!(!out.is_null(), "开局成功不得回 Null（会被 dispatch 当未实现）: {out}");
+        assert_eq!(out["ok"], true, "开局成功必须回 ok:true: {out}");
+        assert_eq!(out["started"], true, "应明确标注已开局: {out}");
+    }
+
+    /// 玩家动作成功同样必须回非 null 的 {ok:true}（act 也返回 ()）。
+    #[test]
+    fn action_success_is_a_non_null_ok_object() {
+        let room_id = two_player_room();
+        assert_eq!(poker_start(&json!({ "roomId": room_id }))["ok"], true);
+        let seat = {
+            let hub = crate::poker::global_hub().lock().expect("hub lock");
+            hub.room(&room_id).expect("room exists").current_seat
+        };
+        let out = poker_do_action(&json!({ "roomId": room_id, "seat": seat, "action": "fold" }));
+        assert!(!out.is_null(), "动作成功不得回 Null: {out}");
+        assert_eq!(out["ok"], true, "动作成功必须回 ok:true: {out}");
+    }
+
+    /// 错误路径仍须如实回 {ok:false}：缺房 / 玩家不足都不能假成功。
+    #[test]
+    fn start_failure_still_reports_ok_false() {
+        let missing = poker_start(&json!({ "roomId": "no_such_room" }));
+        assert_eq!(missing["ok"], false);
+        assert!(missing["error"].as_str().unwrap_or("").contains("不存在"));
+
+        let solo = {
+            let mut hub = crate::poker::global_hub().lock().expect("hub lock");
+            let id = hub.create_room("solo".into(), 5, 10);
+            hub.join_room(&id, "only".into(), 1000, true).expect("join");
+            id
+        };
+        let out = poker_start(&json!({ "roomId": solo }));
+        assert_eq!(out["ok"], false, "玩家不足不得假成功: {out}");
+        assert!(out["error"].as_str().unwrap_or("").contains("2"));
     }
 }

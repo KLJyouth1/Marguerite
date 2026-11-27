@@ -82,6 +82,19 @@ pub enum EventType {
     ArtifactUpdated,
     /// 桌面动作完成（Epic C：对齐 Web UI 顶层事件 `desktop.action_done`）
     DesktopActionDone,
+    /// 编排成员启动（R1b：对齐 Web UI 顶层事件 `agent.started`）
+    ///
+    /// 为什么必须做成独立变体：`gateway/orchestrate.rs::publish_agent_event` 此前把
+    /// `agent.started` 塞进 `EventType::Status`，经 `envelope_to_frame` 出来的线名是
+    /// `session.event.status` —— `FleetView.vue` / `ExpertCenterView.vue` /
+    /// `useOrchestrationActivity.ts` 的 `rpc.on('agent.started')` 因此是死订阅，
+    /// 编排启动在界面上不可见。线键 `agent_started` 由 `events.rs` 映射为顶层名。
+    AgentStarted,
+    /// 编排成员停止（R1b：对齐 Web UI 顶层事件 `agent.stopped`）
+    ///
+    /// 同上，此前塞 `EventType::Done` 会让线名变成 `session.event.done`：既丢了
+    /// 「这是哪个编排结束」的区分度，又和真正的回合终态 `done` 撞名。
+    AgentStopped,
     /// 升级路径（M2-C4：护栏决定「停下问人」——高影响副作用/意图歧义/超时/成本超预算，
     /// 输出结构化 escalation；对齐 Web UI `session.event.escalation`）
     Escalation,
@@ -97,6 +110,11 @@ pub enum EventType {
     /// 「在 payload 里写个名字」对外**根本发不出去** —— 客户端等的是
     /// `session.event.review_done`，实际收到的永远是 `session.event.status`。
     ReviewDone,
+    /// 鼠标集群轨迹帧（`mouse.cluster` RPC 产出；线名 `agent.cluster_frame`）
+    ///
+    /// 覆盖层（agent-layer）按帧回放多指针轨迹：帧数据由 core 的
+    /// `desktop_automation::mouse_cluster` 真实生成，网关通道只读、不注入硬件指针。
+    MouseCluster,
 }
 
 impl EventType {
@@ -123,10 +141,13 @@ impl EventType {
             EventType::SessionsChanged => "sessions_changed",
             EventType::ArtifactUpdated => "artifact_updated",
             EventType::DesktopActionDone => "desktop_action_done",
+            EventType::AgentStarted => "agent_started",
+            EventType::AgentStopped => "agent_stopped",
             EventType::Escalation => "escalation",
             EventType::MemoryRecall => "memory_recall",
             EventType::RunHeartbeat => "run_heartbeat",
             EventType::ReviewDone => "review_done",
+            EventType::MouseCluster => "mouse_cluster",
         }
     }
 
@@ -158,10 +179,13 @@ impl EventType {
             "sessions_changed" => EventType::SessionsChanged,
             "artifact_updated" => EventType::ArtifactUpdated,
             "desktop_action_done" => EventType::DesktopActionDone,
+            "agent_started" => EventType::AgentStarted,
+            "agent_stopped" => EventType::AgentStopped,
             "escalation" => EventType::Escalation,
             "memory_recall" => EventType::MemoryRecall,
             "run_heartbeat" => EventType::RunHeartbeat,
             "review_done" => EventType::ReviewDone,
+            "mouse_cluster" => EventType::MouseCluster,
             _ => return None,
         })
     }
@@ -382,6 +406,37 @@ impl Envelope {
         )
     }
 
+    /// 模式切换事件（带提示）：用户用已弃用别名（如 `swarm`）切换、实际落到
+    /// 另一档时，把提示一并广播——前端已订阅 `mode.changed`，无需新造事件通道。
+    ///
+    /// 只服务**别名类**提示（用户确实切换了档位）。派发决策类提示（成本闸拦截 /
+    /// 全谱档成本披露）**不得**伪装成 `mode.changed`，它们挂在 `run_started` 首帧的
+    /// `notice` 字段上（见 `orchestration::Orchestrator::begin_orchestration`）——
+    /// 否则前端会以为用户自己换了档。
+    pub fn mode_changed_with_notice(
+        session: &str,
+        from: &str,
+        to: &str,
+        notice: &crate::mode::ModeNotice,
+    ) -> Self {
+        Envelope::new(
+            EventType::Status,
+            json!({
+                "kind": "mode.changed",
+                "from": from,
+                "to": to,
+                "notice": {
+                    "code": notice.code,
+                    "input": notice.input,
+                    "kind": notice.kind,
+                    "message": notice.message,
+                    "params": notice.params,
+                }
+            }),
+            session,
+        )
+    }
+
     /// 工具调用事件
     pub fn tool_call(session: &str, tool: &str, arg_keys: &[&str]) -> Self {
         Envelope::new(
@@ -450,6 +505,20 @@ impl Envelope {
         )
     }
 
+    /// 「这次失败还能不能重试」的权威判定（`None` = 非 provider 码，未判定）。
+    ///
+    /// 只对 provider 归类码作答，避免把计划步骤等业务码误判成「不可重试」。
+    /// 限流 / 超时 / 网络 / 上游 5xx 属瞬态 → 可重试；
+    /// 鉴权失效（401）、额度耗尽（402）、被策略拒答、未知归类 → 重试无意义。
+    fn provider_retryable(code: &str) -> Option<bool> {
+        match code.trim().to_ascii_uppercase().as_str() {
+            "RATE_LIMITED" | "TIMEOUT" | "NETWORK" | "SERVER" => Some(true),
+            "AUTH_FAILED" | "API_KEY_MISSING" | "QUOTA_EXCEEDED" | "REFUSED_BY_POLICY"
+            | "OTHER" => Some(false),
+            _ => None,
+        }
+    }
+
     /// 结构化错误事件（R65/B1）
     ///
     /// 在 [`Envelope::error`] 之上附加**可本地化插值**的结构化上下文字段
@@ -458,13 +527,17 @@ impl Envelope {
     ///
     /// `context` 必须是 JSON 对象；其中的键会并入 payload 顶层（不覆盖 `code` /
     /// `message`）。非对象 context 被忽略（保持载荷仍是合法错误帧）。
-    pub fn error_structured(
-        session: &str,
+    pub fn error_structured(        session: &str,
         code: &str,
         message: &str,
         context: serde_json::Value,
     ) -> Self {
         let mut payload = json!({ "code": code, "message": message });
+        // 「失败必须被看见」：错误帧自带权威的「还能不能重试」判定，前端无需猜。
+        // 单点收敛在这里，所有发布方（回合 / 计划 / 子代理 / 恢复）口径一致。
+        if let Some(retryable) = Self::provider_retryable(code) {
+            payload["retryable"] = json!(retryable);
+        }
         if let (Some(target), Some(extra)) = (payload.as_object_mut(), context.as_object()) {
             for (key, value) in extra {
                 // 保护权威字段：code / message 由签名决定，上下文不得覆写。
@@ -512,6 +585,44 @@ impl Envelope {
             }),
             session,
         )
+    }
+
+    /// 带无正文归因的用量事件。新增的七个字段全是标识、轮次或字节数；
+    /// 不携带 messages、工具参数或工具结果正文。
+    ///
+    /// `root_session`：子执行会话（编队节点 / 子代理）的用量帧额外携带父会话键，
+    /// 供前端父轮台账聚合（计量仍归子键 `session`，根归属只作旁路标识）。仅在
+    /// trace 置位时写入，主会话直接调用不带该字段，保持 P1-1 跨标签隔离。
+    #[allow(clippy::too_many_arguments)]
+    pub fn usage_with_trace(
+        session: &str,
+        model: &str,
+        prompt_tokens: u32,
+        completion_tokens: u32,
+        total_tokens: u32,
+        cache_read_tokens: u32,
+        cache_creation_tokens: u32,
+        trace: &crate::usage::TraceAttribution,
+    ) -> Self {
+        let mut payload = json!({
+            "model": model,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": total_tokens,
+            "cache_read_tokens": cache_read_tokens,
+            "cache_creation_tokens": cache_creation_tokens,
+            "run_id": trace.run_id,
+            "member_id": trace.member_id,
+            "call_id": trace.call_id,
+            "messages_bytes": trace.messages_bytes,
+            "tool_result_bytes": trace.tool_result_bytes,
+            "tool_name": trace.tool_name,
+            "step_index": trace.step_index,
+        });
+        if let Some(root) = trace.root_session.as_deref() {
+            payload["root_session"] = json!(root);
+        }
+        Envelope::new(EventType::Usage, payload, session)
     }
 
     /// 会话运行态变更事件（对齐 Web UI `sessions.changed`：turn 开始/结束触发列表刷新）。
@@ -654,6 +765,31 @@ mod tests {
         assert_eq!(env.payload["message"], "msg");
     }
 
+    /// 错误帧必须自带「还能不能重试」：瞬态可重试，额度/鉴权不可重试。
+    #[test]
+    fn test_error_structured_carries_retry_verdict() {
+        for (code, expected) in [
+            ("RATE_LIMITED", true),
+            ("TIMEOUT", true),
+            ("NETWORK", true),
+            ("SERVER", true),
+            ("QUOTA_EXCEEDED", false),
+            ("AUTH_FAILED", false),
+            ("API_KEY_MISSING", false),
+            ("REFUSED_BY_POLICY", false),
+            ("OTHER", false),
+        ] {
+            let env = Envelope::error_structured("s", code, "msg", json!({}));
+            assert_eq!(
+                env.payload["retryable"], expected,
+                "code={code} 的重试判定不符"
+            );
+        }
+        // 非 provider 业务码不臆断：宁可不给，也不误导。
+        let plan = Envelope::error_structured("s", "PLAN_STEP_FAILED", "msg", json!({}));
+        assert!(plan.payload.get("retryable").is_none());
+    }
+
     #[test]
     fn test_e2_v_missing_defaults_to_current() {
         let json = r#"{"type":"status","payload":{},"ts":"2026-08-04T00:00:00Z","session":"core","trace_id":"t1"}"#;
@@ -728,6 +864,10 @@ mod tests {
             (EventType::SessionsChanged, "sessions_changed"),
             (EventType::ArtifactUpdated, "artifact_updated"),
             (EventType::DesktopActionDone, "desktop_action_done"),
+            // R1b：编排生命周期 —— 新增变体必须进这张表，否则 as_str 与 from_wire
+            // 任一侧漏写都会在这里红（而不是像 `review.done` 那样两侧各写各的）。
+            (EventType::AgentStarted, "agent_started"),
+            (EventType::AgentStopped, "agent_stopped"),
             (EventType::MemoryRecall, "memory_recall"),
             (EventType::RunHeartbeat, "run_heartbeat"),
             (EventType::ReviewDone, "review_done"),
@@ -738,10 +878,19 @@ mod tests {
             // 往返：字符串 → 变体必须回来同一个。这条是「声明与实现漂移」的红线 ——
             // 初版 `SUPPORTED_EVENTS` 里写了 `review.done`，而枚举里没有对应变体，
             // 两侧各写各的谁都没报错；有了 from_wire，同类漏写会在这里红。
-            assert_eq!(EventType::from_wire(name), Some(ty), "{name} 无法反查回变体");
+            assert_eq!(
+                EventType::from_wire(name),
+                Some(ty),
+                "{name} 无法反查回变体"
+            );
         }
         // 反向：不在表里的名字必须解析失败（否则 from_wire 变成万能匹配，测试就失去意义）
-        for ghost in ["review.done", "taskBall.notify", "session.event.review_done", ""] {
+        for ghost in [
+            "review.done",
+            "taskBall.notify",
+            "session.event.review_done",
+            "",
+        ] {
             assert_eq!(EventType::from_wire(ghost), None, "{ghost} 不该被接受");
         }
     }
@@ -784,6 +933,83 @@ mod tests {
         assert_eq!(env.payload["total_tokens"], 1200);
         assert_eq!(env.payload["cache_read_tokens"], 640);
         assert_eq!(env.payload["cache_creation_tokens"], 128);
+    }
+
+    #[test]
+    fn usage_trace_fields_are_structured_without_message_body() {
+        let trace = crate::usage::TraceAttribution {
+            run_id: Some("run-7".into()),
+            member_id: Some("member-2".into()),
+            call_id: Some("request-9".into()),
+            messages_bytes: Some(4_096),
+            step_index: Some(3),
+            ..Default::default()
+        };
+        let env = Envelope::usage_with_trace(
+            "ws.s1",
+            "deepseek-chat",
+            1_000,
+            200,
+            1_200,
+            640,
+            128,
+            &trace,
+        );
+        assert_eq!(env.payload["run_id"], "run-7");
+        assert_eq!(env.payload["member_id"], "member-2");
+        assert_eq!(env.payload["call_id"], "request-9");
+        assert_eq!(env.payload["messages_bytes"], 4_096);
+        assert_eq!(env.payload["step_index"], 3);
+        assert!(env.payload.get("messages").is_none());
+        assert!(env.payload.get("input").is_none());
+        assert!(env.payload.get("output").is_none());
+        assert!(env.payload.get("argsPreview").is_none());
+        assert!(env.payload.get("outputPreview").is_none());
+    }
+
+    #[test]
+    fn usage_child_frame_carries_root_session_for_parent_ledger() {
+        // 子执行会话（编队节点）的用量帧：计量归子键 session，旁路 root_session 带父键，
+        // 让前端父轮台账能聚合子用量（修复「父会话台账空」）。
+        let trace = crate::usage::TraceAttribution {
+            root_session: Some("work-parent".into()),
+            ..Default::default()
+        };
+        let env = Envelope::usage_with_trace(
+            "work-parent#node-1",
+            "deepseek-chat",
+            1_000,
+            200,
+            1_200,
+            0,
+            0,
+            &trace,
+        );
+        // 计量会话仍是子键（不改归因），根归属作为旁路标识。
+        assert_eq!(env.session, "work-parent#node-1");
+        assert_eq!(env.payload["root_session"], "work-parent");
+        // 无正文不变量仍然成立。
+        assert!(env.payload.get("messages").is_none());
+        assert!(env.payload.get("input").is_none());
+        assert!(env.payload.get("output").is_none());
+    }
+
+    #[test]
+    fn usage_main_turn_omits_root_session_to_preserve_cross_tab_isolation() {
+        // 主会话直接调用（根==计量）不带 root_session —— P1-1 跨标签隔离不受影响，
+        // 无关标签的用量帧不会被误聚合。
+        let trace = crate::usage::TraceAttribution::default();
+        let env = Envelope::usage_with_trace(
+            "agent:main:webchat:tab-a",
+            "deepseek-chat",
+            10,
+            5,
+            15,
+            0,
+            0,
+            &trace,
+        );
+        assert!(env.payload.get("root_session").is_none());
     }
 
     #[test]

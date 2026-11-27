@@ -194,7 +194,24 @@ fn default_temperature() -> f32 {
 /// 「请求超时」而不是慢。这里跟自适应预算的 Standard 档对齐（180s）；
 /// 用户显式配置 `model.timeout_secs` 时仍以配置为准。
 pub(crate) fn default_timeout_secs() -> u64 {
-    crate::agent::budget_policy::resolve("[[budget:standard]]", 1, 0).llm_read_timeout_secs
+    crate::agent::budget_policy::resolve("[[budget:standard]]", ONE_MEMBER, NO_MEMBERS).llm_read_timeout_secs
+}
+
+/// 解析「生效三要素」对应的能力契约：端点精确匹配失败时再按 `provider + model` 兜底。
+///
+/// 为什么不能直接 `unwrap_or_default()`：用户手填端点与档案里的那条只要差一个尾部
+/// `/`、host 大小写或省略了 `https://`，精确匹配就是 `None`；空契约会让
+/// `apply_declared_thinking` 判 unsupported，**请求体一个思考字段都不写**
+/// （真机表现：UI 选了档位，模型完全没收到）。能力只由「哪一家的哪个模型」决定，
+/// 与端点字符串的书写形式无关，所以这里多查一次，仍然找不到才降级为空契约。
+fn declared_capability(
+    provider: &str,
+    model: &str,
+    base_url: &str,
+) -> crate::model::capability_contract::ModelCapabilityContract {
+    crate::model::selector::resolve_declared_capability(provider, model, base_url)
+        .or_else(|| crate::model::selector::resolve_capability_by_provider_model(provider, model))
+        .unwrap_or_default()
 }
 
 impl Default for LLMConfig {
@@ -221,7 +238,7 @@ impl LLMConfig {
     ///
     /// `fallback_effort` 只在**没有本轮 `TURN_EFFORT` 作用域**时生效（CLI 一次性执行、
     /// 后台任务等）；请求构造点始终优先使用用户本轮的显式档位。因此调用方必须显式
-    /// 声明这条路径的兜底意图，不能把策略藏在构造器里（旧实现写死 `Max`，导致
+    /// 声明这条路径的兜底意图，不能把策略藏在构造器里（写死 `Max` 会导致
     /// 「没有 UI 入口的路径偷偷按最高档烧预算」）。
     pub fn from_model_config(
         config: &crate::persistence::config::Config,
@@ -246,14 +263,10 @@ impl LLMConfig {
             // 协议来自 `config.yaml` 的 `[model] wire_api`；缺省 Chat。
             wire_api: m.wire_api,
             // 必须按三要素解析有效契约：Bloom 文本兜底与主聊天共享同一模型档案。
-            // 旧实现写 `Default::default()`，`apply_declared_thinking` 会直接判 unsupported，
+            // 写 `Default::default()` 会让 `apply_declared_thinking` 直接判 unsupported，
             // 一个思考字段都不发 —— 用户选了档也不生效。
-            capability: crate::model::selector::resolve_declared_capability(
-                &m.provider,
-                &m.model_name,
-                &m.base_url,
-            )
-            .unwrap_or_default(),
+            // [`declared_capability`] 在端点字符串失配时还会按 `provider + model` 再查一次。
+            capability: declared_capability(&m.provider, &m.model_name, &m.base_url),
         }
     }
 
@@ -272,9 +285,7 @@ impl LLMConfig {
         let api_key = cop.api_key.clone().unwrap_or_else(|| m.api_key.clone());
         // 副模型同样按「生效三要素」解析：provider/base_url 已按继承规则落定，
         // 不能沿用空契约，否则副模型选档永远 unsupported。
-        let capability =
-            crate::model::selector::resolve_declared_capability(&provider, &cop.model_name, &base_url)
-                .unwrap_or_default();
+        let capability = declared_capability(&provider, &cop.model_name, &base_url);
         Some(Self {
             provider: crate::model::provider_protocol::provider_for_id(&provider, &base_url),
             model: cop.model_name.clone(),
@@ -580,7 +591,7 @@ fn provider_timeout_error(
 
 /// 归类构造**响应解析/解码**失败（HTTP 已成功但正文不可用）。
 ///
-/// 这类错误此前是裸 `anyhow!("response parse error: …")`：没有稳定码、没有关联 id，
+/// 这类错误不能是裸 `anyhow!("response parse error: …")`：没有稳定码、没有关联 id，
 /// 到网关只能退化成 `orchestrator`。归到 `Other`（语义 `unknown`）但保留完整上下文。
 fn provider_transport_error(
     detail: String,
@@ -748,11 +759,18 @@ fn build_shared_client(config: &LLMConfig) -> reqwest::Client {
         return c;
     }
     probe_log!("[PROBE-cache] MISS base={}", key);
+    // 连接超时不得长于本次请求的读超时：否则用户/测试把 timeout_secs 调到 1s，
+    // 仍会先卡满 10s 的 TCP connect，表现为"超时配置没生效"。0 表示沿用默认上限。
+    let connect_timeout_secs = if effective_timeout == 0 {
+        CONNECT_TIMEOUT_SECS
+    } else {
+        CONNECT_TIMEOUT_SECS.min(effective_timeout)
+    };
     let mut builder = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
+        .connect_timeout(Duration::from_secs(connect_timeout_secs))
         // 用 **读空闲**上限（每次成功读到数据即重置），而不是整包总超时。
         //
-        // 此前用 `.timeout(timeout_secs)`（reqwest 的**整包**超时，含读体）：
+        // 不能用 `.timeout(timeout_secs)`（reqwest 的**整包**超时，含读体）：
         // 对「持续在出 token 的长推理」是致命的 —— 200 已返回、读体中途被掐，
         // 上层看到的就是 `response decode error (200): error decoding response body`
         // （实测最高频失败，142 次 plan_step_failed 的主因；且重试 3 次同样撞墙）。
@@ -871,6 +889,19 @@ impl LLMClient {
     /// 仅改 `max_tokens`，其余配置（thinking/context_window）保持原样。
     pub fn with_max_tokens(mut self, max_tokens: u32) -> Self {
         self.config.max_tokens = max_tokens;
+        self
+    }
+
+    /// **只上调**读超时（长任务保护）：不缩短用户显式配置的超时。
+    ///
+    /// 触发场景：1M 上下文或长程任务被 240s 的 Standard 读超时砍掉。
+    /// 下调没有意义——短任务本来就快，给宽一点不会变慢；给紧则会误杀慢模型。
+    /// `reqwest::Client` 按 `(base_url, timeout_secs)` 进程级复用，重建不会泄漏连接池。
+    pub fn with_timeout_secs(mut self, secs: u64) -> Self {
+        if secs > self.config.timeout_secs {
+            self.config.timeout_secs = secs;
+            self.client = build_shared_client(&self.config);
+        }
         self
     }
 
@@ -1010,6 +1041,23 @@ impl LLMClient {
         headers
     }
 
+    /// DeepSeek V4 系列在 thinking 模式下要求回传 `reasoning_content`：携带
+    /// `tool_calls` 的 assistant 消息即使没有思考正文，也必须带该键（空串），否则
+    /// 多轮工具调用会直接 400。V4 之前的 `deepseek-chat` / `deepseek-reasoner`
+    /// 不支持该字段，保持原样不动。
+    ///
+    /// `deepseek-flash` 是内置档案里 V4-Flash 的线上别名，实测同样命中该约束。
+    fn requires_reasoning_echo(&self) -> bool {
+        let model = self
+            .config
+            .model
+            .rsplit('/')
+            .next()
+            .unwrap_or(&self.config.model)
+            .to_ascii_lowercase();
+        model == "deepseek-flash" || model.starts_with("deepseek-v4")
+    }
+
     /// 将 Message 转换为 API 请求格式
     ///
     /// OpenAI function-calling 契约要求：工具结果消息（role=tool）前必须有一条
@@ -1023,19 +1071,14 @@ impl LLMClient {
         while i < messages.len() {
             match &messages[i] {
                 Message::Tool { .. } => {
-                    // 检查前一条是否是带 reasoning_content 的空 Assistant 消息（工具回路中保存的思考）
-                    let pending_reasoning = if let Some(prev) = out.last() {
-                        if prev["role"] == "assistant"
+                    // 检查前一条是否是空 Assistant 消息（工具回路中保存的思考载体）
+                    let carrier = out.last().filter(|prev| {
+                        prev["role"] == "assistant"
                             && prev["content"].as_str().unwrap_or("").is_empty()
-                        {
-                            prev.get("reasoning_content").cloned()
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    };
-                    if pending_reasoning.is_some() {
+                    });
+                    let pending_reasoning =
+                        carrier.and_then(|prev| prev.get("reasoning_content").cloned());
+                    if carrier.is_some() {
                         out.pop(); // 移除空 assistant 消息，reasoning_content 合并到 tool_calls 消息
                     }
                     // 收集连续 Tool 段
@@ -1085,7 +1128,19 @@ impl LLMClient {
                     });
                     if let Some(rc) = pending_reasoning {
                         assistant_msg["reasoning_content"] = rc;
+                    } else if self.requires_reasoning_echo() {
+                        // DeepSeek V4 在 thinking 模式（服务端默认开启）下要求：凡携带
+                        // tool_calls 的 assistant 消息必须回传 reasoning_content，
+                        // 即使该轮没有思考正文也要给空串，否则下一轮请求返回
+                        // `The reasoning_content in the thinking mode must be passed back to the API.`（HTTP 400）。
+                        assistant_msg["reasoning_content"] = serde_json::Value::String(String::new());
                     }
+                    tracing::debug!(
+                        target: "marguerite.model.llm",
+                        tool_calls = calls.len(),
+                        has_reasoning_content = assistant_msg["reasoning_content"].is_string(),
+                        "synthesized assistant.tool_calls message"
+                    );
                     out.push(assistant_msg);
                     // 每条 tool 结果消息
                     for (idx, (tname, _, toutput)) in segment.iter().enumerate() {
@@ -1374,7 +1429,7 @@ impl LLMClient {
         if self.is_anthropic() {
             let (system_blocks, api_messages) = self.messages_to_anthropic(messages);
             // W5.4：Anthropic 的前缀缓存是**显式断点**（cache_control），不是自动的。
-            // 旧实现 system 是纯字符串、tools 无断点 → 结构性不可用（命中恒 0）。
+            // system 若是纯字符串、tools 无断点 → 结构性不可用（命中恒 0）。
             // 三个断点：system / 最后一个 tool / 最后一条 user（Anthropic 上限 4）。
             // system 与最后一条 user 的断点由 `messages_to_anthropic` 负责，
             // 这里只补 tools 上的那个。
@@ -1462,6 +1517,29 @@ impl LLMClient {
             outcome.field,
             outcome.value.as_deref(),
         );
+        if tracing::enabled!(target: "marguerite.model.llm", tracing::Level::DEBUG) {
+            if let Some(arr) = body["messages"].as_array() {
+                let shape: Vec<String> = arr
+                    .iter()
+                    .map(|m| {
+                        let role = m["role"].as_str().unwrap_or("?");
+                        let rc = if m.get("reasoning_content").map(|v| v.is_string()).unwrap_or(false) {
+                            "+rc"
+                        } else {
+                            ""
+                        };
+                        let tc = if m.get("tool_calls").is_some() { "+tc" } else { "" };
+                        format!("{role}{rc}{tc}")
+                    })
+                    .collect();
+                tracing::debug!(
+                    target: "marguerite.model.llm",
+                    model = %self.config.model,
+                    shape = %shape.join(","),
+                    "chat request message shape"
+                );
+            }
+        }
         if let Some(tools) = tools {
             if !tools.is_empty() {
                 body["tools"] = serde_json::json!(tools
@@ -1573,7 +1651,7 @@ impl LLMClient {
     /// （`object:"chat.completion"` + `choices[]`）——它只实现了一半，非流式走了
     /// chat 兼容层。
     ///
-    /// 旧实现只认 `output[]`，遇到这种响应会产出**空 content + 全零 usage**，
+    /// 只认 `output[]` 的话，遇到这种响应会产出**空 content + 全零 usage**，
     /// 且不报错：用户看到"模型什么都没说"，用量台账记 0。这是最坏的失败形态——
     /// 看起来成功，实际什么都没拿到。
     ///
@@ -1609,7 +1687,15 @@ impl LLMClient {
         );
 
         let mut last_error = None;
-        let attempts = max_retries();
+        // 回环端点 + 1s 截止时间是离线探针配置：超时说明本机服务没起来，
+        // 再按 1s/2s 退避重试只会把一个已确定的失败拖长。
+        let attempts = if crate::model::router::is_loopback_endpoint(&self.config.base_url)
+            && self.config.timeout_secs <= 1
+        {
+            1
+        } else {
+            max_retries()
+        };
         // 每次尝试一个关联 id（随请求头发给 provider，并写进错误上下文/日志）。
         let model_name = self.config.model.clone();
         let provider_name = provider_label(&self.config);
@@ -1649,8 +1735,8 @@ impl LLMClient {
                     let status = resp.status().as_u16();
                     if resp.status().is_success() {
                         // v3.2：响应体读取/解码失败（decode）视为**可重试瞬态错误**。
-                        // 真实 LLM 长推理时偶发连接中断/分块损坏，此前 `resp.text().await?`
-                        // 的 `?` 直接把 decode 错误抛为最终错误，浪费了外层重试机会，
+                        // 真实 LLM 长推理时偶发连接中断/分块损坏，`resp.text().await?`
+                        // 的 `?` 会把 decode 错误直接抛为最终错误，浪费外层重试机会，
                         // 表现为「all failover candidates failed: error decoding response body」。
                         let body_text = match resp.text().await {
                             Ok(t) => t,
@@ -1761,9 +1847,9 @@ impl LLMClient {
         // 其 Tier 0 精确层即网关共享 PrefixCache —— 无论本 client 自带的 `cache` 是否为
         // 同一对象，读写一律收敛到该共享层。
         //
-        // 背景：此前仅在 `Arc::ptr_eq(layer.exact_arc(), cache)` 成立时才走三层接驳，
-        // 而 `AgentRuntime` 等组件经 `ModelRouter::new` 各自新建了独立 PrefixCache，
-        // 导致键虽稳定、查找却落在不同的私有表上，跨轮 Tier 0 命中率恒为 0。
+        // 不能只在 `Arc::ptr_eq(layer.exact_arc(), cache)` 成立时才走三层接驳：
+        // `AgentRuntime` 等组件经 `ModelRouter::new` 各自新建独立 PrefixCache，
+        // 键虽稳定、查找却落在不同的私有表上，跨轮 Tier 0 命中率会恒为 0。
         let layer = crate::cache::semantic_layer();
         let effective: Arc<PrefixCache> = match layer {
             Some(l) => l.exact_arc().clone(),
@@ -2157,7 +2243,7 @@ impl LLMClient {
                                                     first_token_ms,
                                                 );
                                                 // 进程级前缀缓存追踪 + 实例级服务端缓存计量，
-                                                // 与非流式路径对齐（修复前流式路径永不调用，
+                                                // 与非流式路径对齐（流式路径漏调用会让
                                                 // cache.status.server_calls 恒为 0）。
                                                 crate::cache::report_prefix_cache_usage(
                                                     crate::cache::total_input_tokens(
@@ -2252,7 +2338,15 @@ impl LLMClient {
         let messages_bytes = serialized_messages_bytes(&body);
 
         let mut last_error = None;
-        let attempts = max_retries();
+        // 回环端点 + 1s 截止时间是离线探针配置：超时说明本机服务没起来，
+        // 再按 1s/2s 退避重试只会把一个已确定的失败拖长。
+        let attempts = if crate::model::router::is_loopback_endpoint(&self.config.base_url)
+            && self.config.timeout_secs <= 1
+        {
+            1
+        } else {
+            max_retries()
+        };
         let model_name = self.config.model.clone();
         let provider_name = provider_label(&self.config);
         for attempt in 0..attempts {
@@ -2391,6 +2485,80 @@ impl LLMClient {
         let body = self.build_body(messages, true, Some(tools));
         let messages_bytes = serialized_messages_bytes(&body);
 
+        // A1：流式路径必须查客户端前缀缓存 —— 桌面主对话走的正是这条路径，
+        // 不查则 `client_hit_rate` 结构性恒为 0。这里与非流式缓存路径用**同一个 key 口径**
+        // （稳定前缀重排 + 完整请求体 + 工具定义），命中时直接合成单块流并记账。
+        let cache_slot: Option<(Arc<PrefixCache>, String)> = self.cache.as_ref().map(|own| {
+            let effective: Arc<PrefixCache> = match crate::cache::semantic_layer() {
+                Some(l) => l.exact_arc().clone(),
+                None => own.clone(),
+            };
+            let ordered = crate::context::optimize::reorder_stable_prefix(messages);
+            let prefix_hash = crate::cache::hash_text(
+                &crate::context::optimize::stable_prefix_text(&ordered),
+            );
+            let prefix_tokens =
+                crate::context::optimize::stable_prefix_tokens(&ordered, model_family(&self.config.model))
+                    as u32;
+            effective.note_prefix(prefix_hash, prefix_tokens);
+            let key_text = format!(
+                "{}{}",
+                self.cache_key_text(&ordered),
+                serde_json::to_string(tools).unwrap_or_default()
+            );
+            (effective, key_text)
+        });
+        let cache_hit = cache_slot.as_ref().and_then(|(effective, key_text)| {
+            match crate::cache::semantic_layer() {
+                Some(l) => {
+                    l.get_with_policy(key_text, crate::cache::semantic::TierPolicy::ExactOnly)
+                }
+                None => effective
+                    .get(crate::cache::hash_text(key_text))
+                    .map(|e| crate::cache::semantic::CachedResponse {
+                        content: e.content,
+                        completion_tokens: e.completion_tokens,
+                        tier: crate::cache::semantic::HitTier::Exact,
+                    }),
+            }
+        });
+        if let Some(hit) = cache_hit {
+            // 命中即省下整段 prefill：prompt_tokens 记 0（与
+            // `chat_complete_with_tools_cached` 同口径），但这一笔**必须写台账** ——
+            // 否则省下的 token 只活在内存里，历史用量与成本都少记。
+            let usage = TokenUsage {
+                prompt_tokens: 0,
+                completion_tokens: hit.completion_tokens,
+                total_tokens: hit.completion_tokens,
+                cache_read_input_tokens: 0,
+                cache_creation_input_tokens: 0,
+                cache_reported: false,
+                reasoning_tokens: 0,
+            };
+            crate::usage::record_attributed_with_trace_latency(
+                crate::usage::current_run().as_deref(),
+                crate::usage::current_session().as_deref().unwrap_or_default(),
+                &self.config.model,
+                &usage,
+                &crate::usage::current_trace_attribution(),
+                None,
+            );
+            let (tx, rx) = mpsc::channel(1);
+            let content = hit.content;
+            tokio::spawn(async move {
+                let _ = tx
+                    .send(Ok(LLMChunk {
+                        content: Some(content),
+                        thinking: None,
+                        finish_reason: Some("stop".to_string()),
+                        tool_calls: None,
+                        usage: Some(usage),
+                    }))
+                    .await;
+            });
+            return Ok(rx);
+        }
+
         let (tx, rx) = mpsc::channel(64);
         let client = self.client.clone();
         let model = self.config.model.clone();
@@ -2458,6 +2626,10 @@ impl LLMClient {
             }
 
             let mut tool_accum: Vec<PartialToolCall> = Vec::new();
+            // A1：流式入缓存所需的状态。只入「无工具调用 + 有 provider 真实 usage」
+            // 的正文（与 `chat_complete_with_tools_cached` 同契约：缓存无法重放 tool_calls）。
+            let mut assembled = String::new();
+            let mut streamed_usage: Option<TokenUsage> = None;
             // T7：流式 usage 记账旗标（first-wins）；见下方 Ok(parsed) 记账块。
             let mut usage_recorded = false;
             // 首 token 时延：口径同 `chat_complete_stream`。
@@ -2485,6 +2657,22 @@ impl LLMClient {
 
                             if let Some(data) = line.strip_prefix("data: ") {
                                 if data == "[DONE]" {
+                                    // A1：流末入缓存（无工具调用才算可重放答复）。
+                                    if tool_accum.is_empty() && !assembled.is_empty() {
+                                        if let (Some((effective, key_text)), Some(u)) =
+                                            (cache_slot.as_ref(), streamed_usage.as_ref())
+                                        {
+                                            effective.put(
+                                                crate::cache::hash_text(key_text),
+                                                CacheEntry {
+                                                    content: assembled.clone(),
+                                                    prompt_tokens: u.prompt_tokens,
+                                                    completion_tokens: u.completion_tokens,
+                                                    last_used_ms: crate::cache::now_ms(),
+                                                },
+                                            );
+                                        }
+                                    }
                                     if !tool_accum.is_empty() {
                                         let calls: Vec<ToolCall> = tool_accum
                                             .into_iter()
@@ -2614,6 +2802,13 @@ impl LLMClient {
                                                     .await;
                                             }
                                         }
+                                        // A1：累积正文与 provider 真实 usage，供流末入缓存。
+                                        if let Some(c) = &parsed.content {
+                                            assembled.push_str(c);
+                                        }
+                                        if let Some(u) = &parsed.usage {
+                                            streamed_usage = Some(u.clone());
+                                        }
                                         let chunk = LLMChunk {
                                             content: parsed.content,
                                             thinking: parsed.thinking,
@@ -2663,9 +2858,27 @@ impl LLMClient {
             }
 
             // 非 SSE 提供方兜底：部分兼容端点忽略 `stream: true`，一次性返回整份 JSON。
-            // 此前这类响应被逐行扫描后直接丢弃（剩余 buffer 从未消费），表现为
+            // 这类响应若被逐行扫描后直接丢弃（剩余 buffer 不消费），表现为
             // 「模型明明答了，客户端却拿到空文本」，从而把整个回合误判为空回复。
             // 这里在流末识别「整份 JSON」并翻译成与流式同形的 chunk 序列。
+            // A1：流自然结束（Anthropic 无 `[DONE]`）时入缓存；已走 `[DONE]` 的路径
+            // 提前 return，不会重复写。非 SSE 整份 JSON 兜底不在此入缓存（`assembled` 为空）。
+            if tool_accum.is_empty() && !assembled.is_empty() {
+                if let (Some((effective, key_text)), Some(u)) =
+                    (cache_slot.as_ref(), streamed_usage.as_ref())
+                {
+                    effective.put(
+                        crate::cache::hash_text(key_text),
+                        CacheEntry {
+                            content: assembled.clone(),
+                            prompt_tokens: u.prompt_tokens,
+                            completion_tokens: u.completion_tokens,
+                            last_used_ms: crate::cache::now_ms(),
+                        },
+                    );
+                }
+            }
+
             let leftover = buffer.trim().to_string();
             if leftover.is_empty() {
                 return;
@@ -2845,7 +3058,7 @@ fn effort_wire_ring() -> &'static std::sync::Mutex<std::collections::VecDeque<se
 ///
 /// 这是「推理档位到底有没有发出去」的唯一可自查证据：模型名是否在支持名单、
 /// 实际注入到哪个 wire 字段、值是什么、以及**构造请求时是否处在回合档位作用域内**
-/// （`turnScoped`）。此前不支持时**静默跳过**，用户切档完全无反馈 ——
+/// （`turnScoped`）。不支持时若**静默跳过**，用户切档完全无反馈 ——
 /// 体验上就是「档位是个玩具」。
 fn note_effort_wire(
     model: &str,
@@ -3156,8 +3369,8 @@ fn parse_chat_response(response_text: String, model: &str) -> Result<LLMResponse
     let mut content = choice.message.content.unwrap_or_default();
 
     // DSML 工具调用：某些 DeepSeek V4.1 系部署不返回结构化 `tool_calls`，而是把调用
-    // 编码进正文（`<｜｜DSML｜｜tool_calls>`）。此前这些调用被当成普通文本，**从未执行**，
-    // 于是子代理反复"我先定位文件"直到撞满轮数（2026-11-08 真机：PPT 分析 0 工具、832k 输入）。
+    // 编码进正文（`<｜｜DSML｜｜tool_calls>`）。这些调用若被当成普通文本就**不会执行**，
+    // 子代理会反复"我先定位文件"直到撞满轮数（2026-11-08 真机：PPT 分析 0 工具、832k 输入）。
     // 就地还原，并把标记从用户可见正文里剔掉。
     if tool_calls.is_empty() {
         if let Some((clean, decoded)) = crate::model::dsml::split_tool_calls(&content) {
@@ -3911,10 +4124,10 @@ fn parse_stream_chunk(data: &str, _model: &str) -> Result<ParsedChunk> {
 
     // T7 修复：usage 记账**不以 choices 为空为前提**。
     //
-    // 旧实现只在「usage-only 尾 chunk（choices 为空，OpenAI
-    // stream_options.include_usage 风格）」时记账；而 DeepSeek v4 API 实测
+    // 只在「usage-only 尾 chunk（choices 为空，OpenAI
+    // stream_options.include_usage 风格）」时记账是不够的：DeepSeek v4 API 实测
     // （QA curl 直验）把 usage 挂在**最后一个 content chunk**（choices 非空），
-    // 于是生产默认流式路径的用量全部丢失。
+    // 只认尾 chunk 会让生产默认流式路径的用量全部丢失。
     // 现在只要 chunk 携带有效 usage 就随 ParsedChunk 上传，由流循环按
     // first-wins 策略记账一次（见 `chat_complete_stream` /
     // `chat_stream_with_tools` 中的记账块）。
@@ -4081,6 +4294,112 @@ mod tests {
         assert_eq!(api_messages[0]["content"], "hello");
         assert_eq!(api_messages[1]["role"], "assistant");
         assert_eq!(api_messages[2]["role"], "system");
+    }
+
+    fn client_with_model(model: &str) -> LLMClient {
+        LLMClient::new(LLMConfig {
+            model: model.to_string(),
+            ..LLMConfig::default()
+        })
+    }
+
+    fn tool_message(name: &str, output: &str) -> Message {
+        Message::Tool {
+            name: name.to_string(),
+            input: r#"{"path":"a.txt"}"#.to_string(),
+            output: output.to_string(),
+            timestamp: chrono::Utc::now(),
+            elapsed_ms: None,
+        }
+    }
+
+    fn user_message(content: &str) -> Message {
+        Message::User {
+            content: content.to_string(),
+            timestamp: chrono::Utc::now(),
+        }
+    }
+
+    /// DeepSeek V4 的工具回路：assistant.tool_calls 必须回传 reasoning_content。
+    #[test]
+    fn deepseek_v4_tool_round_echoes_reasoning_content() {
+        for model in ["deepseek-flash", "deepseek-v4-pro", "deepseek-v4-flash"] {
+            let client = client_with_model(model);
+            let messages = vec![
+                user_message("读一下 a.txt"),
+                Message::Assistant {
+                    content: String::new(),
+                    timestamp: chrono::Utc::now(),
+                    thinking: Some("先确认路径".to_string()),
+                },
+                tool_message("read_file", "ok"),
+            ];
+            let api = client.messages_to_api(&messages);
+            assert_eq!(api.len(), 3, "{model}: 载体消息必须合并而不是重复");
+            assert_eq!(api[1]["role"], "assistant", "{model}");
+            assert_eq!(
+                api[1]["reasoning_content"],
+                serde_json::json!("先确认路径"),
+                "{model}: 思考正文必须回传给模型"
+            );
+            assert_eq!(
+                api[1]["tool_calls"][0]["id"], api[2]["tool_call_id"],
+                "{model}: 合成的 tool_call id 必须与 tool 结果配对"
+            );
+        }
+    }
+
+    /// 模型该轮没有思考正文时，V4 仍要求带 `reasoning_content` 键（空串）。
+    #[test]
+    fn deepseek_v4_tool_round_without_reasoning_still_echoes_empty_string() {
+        for model in ["deepseek-flash", "deepseek-v4-pro"] {
+            let client = client_with_model(model);
+            // 流式路径在模型未吐思考时不会写载体消息，只剩 tool 结果。
+            let messages = vec![user_message("读一下 a.txt"), tool_message("read_file", "ok")];
+            let api = client.messages_to_api(&messages);
+            assert_eq!(api.len(), 3, "{model}");
+            assert_eq!(api[1]["role"], "assistant", "{model}");
+            assert_eq!(
+                api[1]["reasoning_content"],
+                serde_json::json!(""),
+                "{model}: 缺思考正文时必须补空串，否则工具回路 400"
+            );
+        }
+    }
+
+    /// 非流式路径会无条件写入空载体（thinking=None），合并后不得残留两条 assistant。
+    #[test]
+    fn deepseek_v4_empty_carrier_is_merged_not_duplicated() {
+        let client = client_with_model("deepseek-v4-pro");
+        let messages = vec![
+            user_message("读一下 a.txt"),
+            Message::Assistant {
+                content: String::new(),
+                timestamp: chrono::Utc::now(),
+                thinking: None,
+            },
+            tool_message("read_file", "ok"),
+        ];
+        let api = client.messages_to_api(&messages);
+        assert_eq!(api.len(), 3, "空 assistant 载体必须被合并");
+        assert_eq!(api[1]["role"], "assistant");
+        assert_eq!(api[1]["reasoning_content"], serde_json::json!(""));
+    }
+
+    /// V4 之前的 DeepSeek 模型不认识 reasoning_content，载荷保持原样。
+    #[test]
+    fn deepseek_chat_tool_round_keeps_payload_unchanged() {
+        let client = client_with_model("deepseek-chat");
+        let messages = vec![user_message("读一下 a.txt"), tool_message("read_file", "ok")];
+        let api = client.messages_to_api(&messages);
+        assert_eq!(api.len(), 3);
+        assert!(
+            !api[1]
+                .as_object()
+                .expect("assistant must be object")
+                .contains_key("reasoning_content"),
+            "旧模型不得多出 reasoning_content 字段"
+        );
     }
 
     #[test]
@@ -4556,7 +4875,10 @@ mod tests {
 
         let mut config = crate::persistence::config::Config::default();
         config.model.provider = "deepseek".into();
-        config.model.model_name = "deepseek-v4-flash".into();
+        // `model_name` 是**上游 model id**，不是档案名（`effective_model_fields_at`
+        // 写回的也是 `profile.model`）。`deepseek-v4-flash` 是档案名，用它查能力
+        // 契约会三要素不匹配 → 空契约 → 思考字段被静默丢弃。
+        config.model.model_name = "deepseek-flash".into();
         config.model.base_url = "https://api.deepseek.com".into();
 
         let resolved = LLMConfig::from_model_config(
@@ -4617,7 +4939,8 @@ mod tests {
 
         let mut config = crate::persistence::config::Config::default();
         config.model.provider = "deepseek".into();
-        config.model.model_name = "deepseek-v4-flash".into();
+        // 同上：`model_name` 必须是上游 model id，否则能力契约解析为空。
+        config.model.model_name = "deepseek-flash".into();
         config.model.base_url = "https://api.deepseek.com".into();
 
         // 旧行为 `Max` 作兜底：作用域若没生效，请求体会是 "max"。
@@ -4663,7 +4986,8 @@ mod tests {
         config.model.base_url = "https://api.deepseek.com".into();
         config.model.copilot_model = Some(SecondaryModelConfig {
             provider: None,
-            model_name: "deepseek-v4-flash".into(),
+            // 副模型的 `model_name` 同样是上游 model id（理由见 Bloom 用例）。
+            model_name: "deepseek-flash".into(),
             api_key: None,
             base_url: None,
         });
@@ -5453,6 +5777,78 @@ mod tests {
         assert_eq!(calls.len(), 1);
         assert_eq!(calls[0].name, "echo");
         assert_eq!(calls[0].arguments, "{\"message\":\"hi\"}");
+    }
+
+    /// A1：流式路径必须查客户端前缀缓存。
+    ///
+    /// 主对话走 `chat_stream_with_tools`，此前这里**完全不查** `PrefixCache`，
+    /// 于是客户端命中率在主流路径上结构性恒为 0。行为级断言：
+    /// ① 第一次真实流式后，无工具调用的正文必须入缓存、查询计数真实增长；
+    /// ② 第二次同输入必须命中缓存（mock 只提供一次响应，命中即不再发网络请求）。
+    #[tokio::test]
+    async fn stream_path_hits_client_prefix_cache_on_second_identical_call() {
+        use crate::cache::PrefixCache;
+
+        let sse = concat!(
+            "data: {\"choices\":[{\"delta\":{\"content\":\"缓存正文\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":4,\"total_tokens\":13}}\n\n",
+            "data: [DONE]\n\n"
+        );
+        let url = mock_server(vec![(200, sse.to_string())]).await;
+        let config = LLMConfig {
+            base_url: url,
+            api_key: "k".to_string(),
+            timeout_secs: 5,
+            ..Default::default()
+        };
+        let own = Arc::new(PrefixCache::new(16));
+        let client = LLMClient::new(config).with_cache(own.clone());
+        // 与实现同一套「有效缓存」选择：装了多层缓存时 Tier 0 才是被查询的对象。
+        let effective = match crate::cache::semantic_layer() {
+            Some(l) => l.exact_arc().clone(),
+            None => own.clone(),
+        };
+        let messages = user_msg("同一输入");
+
+        let before = effective.stats();
+        let mut rx = client.chat_stream_with_tools(&messages, &[]).await.unwrap();
+        let mut text = String::new();
+        while let Some(item) = rx.recv().await {
+            let chunk = item.expect("第一次流式应成功");
+            if let Some(t) = chunk.content {
+                text.push_str(&t);
+            }
+        }
+        assert_eq!(text, "缓存正文");
+
+        let mid = effective.stats();
+        assert!(
+            mid.lookups > before.lookups,
+            "流式路径必须产生真实查询计数（此前恒 0：{} → {}）",
+            before.lookups,
+            mid.lookups
+        );
+        assert!(
+            !effective.is_empty(),
+            "无工具调用的流式正文必须写入客户端缓存"
+        );
+
+        let mut rx = client.chat_stream_with_tools(&messages, &[]).await.unwrap();
+        let mut second = String::new();
+        while let Some(item) = rx.recv().await {
+            let chunk = item.expect("第二次应命中缓存，不得再发网络请求");
+            if let Some(t) = chunk.content {
+                second.push_str(&t);
+            }
+        }
+        assert_eq!(second, "缓存正文");
+        let after = effective.stats();
+        assert!(
+            after.hits > mid.hits,
+            "第二次同输入必须命中客户端缓存（hits {} → {}）",
+            mid.hits,
+            after.hits
+        );
     }
 
     /// 非 SSE 提供方（忽略 `stream: true`，一次性返回整份 JSON）：流式客户端
@@ -6386,3 +6782,8 @@ mod tests {
         }
     }
 }
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// `resolve` 的单成员入参与无预置成员。
+const ONE_MEMBER: usize = 1;
+const NO_MEMBERS: usize = 0;

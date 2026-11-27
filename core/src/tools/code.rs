@@ -12,6 +12,7 @@
 //!   未装解释器时返回明确错误而非静默失败。
 
 use std::collections::HashMap;
+
 #[cfg(test)]
 use std::path::PathBuf;
 use std::process::Stdio;
@@ -148,7 +149,7 @@ pub fn code_exec_tool() -> Box<dyn crate::mcp::registry::ToolExecutor> {
                 .trim()
                 .to_ascii_lowercase();
             let timeout = match args.get("timeout_sec").and_then(|t| t.parse::<u64>().ok()) {
-                Some(s) => Duration::from_secs(s.min(120)),
+                Some(s) => Duration::from_secs(s.min(MAX_EXEC_TIMEOUT_SECS)),
                 None => DEFAULT_TIMEOUT,
             };
             let dry_run = parse_bool_flag(args.get("dry_run"));
@@ -402,6 +403,11 @@ fn render_scan_report(signals: &[RiskSignal], dry_run: bool, _executed: i32) -> 
     }
     s
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 代码执行的超时上限（秒）。
+const MAX_EXEC_TIMEOUT_SECS: u64 = 120;
 
 #[cfg(test)]
 mod tests {

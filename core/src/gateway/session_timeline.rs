@@ -237,7 +237,7 @@ fn load_attempts(session: &str) -> anyhow::Result<Vec<AttemptRow>> {
         let started: String = row.get(4)?;
         let finished: Option<String> = row.get(5)?;
         Ok(AttemptRow {
-            attempt: row.get(0)?,
+            attempt: row.get(COL_ATTEMPT)?,
             status: row.get::<_, String>(1)?,
             error_code: row.get(2)?,
             error_class: row.get(3)?,
@@ -720,7 +720,7 @@ pub fn timeline(params: &Value, bus: &EventBus) -> Value {
     let limit = params
         .get("limit")
         .and_then(Value::as_u64)
-        .map(|value| (value as usize).clamp(1, MAX_EVENTS))
+        .map(|value| (value as usize).clamp(MIN_EVENTS, MAX_EVENTS))
         .unwrap_or(MAX_EVENTS);
 
     let tools = match load_tool_rows(session) {
@@ -1111,6 +1111,12 @@ pub fn revert_range(params: &Value) -> Value {
     }
     result
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 事件表的列下标与返回条数上下界。
+const COL_ATTEMPT: usize = 0;
+const MIN_EVENTS: usize = 1;
 
 #[cfg(test)]
 mod tests {

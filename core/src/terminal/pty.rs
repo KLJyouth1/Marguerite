@@ -214,7 +214,7 @@ fn utf8_boundary_after(buf: &[u8], idx: usize) -> usize {
 /// 一个真实 PTY 会话。
 pub struct PtyTerminal {
     master: Mutex<Box<dyn MasterPty + Send>>,
-    writer: Mutex<Box<dyn Write + Send>>,
+    writer: Arc<Mutex<Box<dyn Write + Send>>>,
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
     output: Arc<OutputRing>,
     alive: Arc<AtomicBool>,
@@ -287,10 +287,14 @@ impl PtyTerminal {
             .master
             .try_clone_reader()
             .map_err(|e| anyhow!("无法读取终端输出: {e}"))?;
-        let writer = pair
-            .master
-            .take_writer()
-            .map_err(|e| anyhow!("无法写入终端: {e}"))?;
+        // ConPTY 会向终端侧发 `ESC[6n`（DSR，问光标位置）并**等应答**；
+        // 不应答就再也不会有后续输出（实测：只读到 4 字节 1b5b366e 就停住）。
+        // 所以 writer 必须能被读线程共享。
+        let writer = Arc::new(Mutex::new(
+            pair.master
+                .take_writer()
+                .map_err(|e| anyhow!("无法写入终端: {e}"))?,
+        ));
         let killer = child.clone_killer();
         let pid = child.process_id();
 
@@ -298,12 +302,12 @@ impl PtyTerminal {
         let alive = Arc::new(AtomicBool::new(true));
         let exit_code = Arc::new(Mutex::new(None));
 
-        spawn_reader_thread(reader, Arc::clone(&output));
+        spawn_reader_thread(reader, Arc::clone(&output), Arc::clone(&writer));
         spawn_waiter_thread(child, Arc::clone(&alive), Arc::clone(&exit_code));
 
         let terminal = Self {
             master: Mutex::new(pair.master),
-            writer: Mutex::new(writer),
+            writer,
             killer: Mutex::new(killer),
             output,
             alive,
@@ -526,7 +530,24 @@ fn force_kill_pid(pid: u32) {
     }
 }
 
-fn spawn_reader_thread(mut reader: Box<dyn Read + Send>, output: Arc<OutputRing>) {
+/// 诊断钩子：仅在 `MARGUERITE_PTY_TRACE` 设置时落盘，默认零开销、不影响行为。
+/// PTY 输出为空时靠它分辨「根本没读到」与「读到了但解码丢掉」。
+fn trace_pty(event: &str) {
+    if std::env::var_os("MARGUERITE_PTY_TRACE").is_none() {
+        return;
+    }
+    use std::io::Write as _;
+    let path = std::env::temp_dir().join("marguerite-pty-trace.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{event}");
+    }
+}
+
+fn spawn_reader_thread(
+    mut reader: Box<dyn Read + Send>,
+    output: Arc<OutputRing>,
+    writer: Arc<Mutex<Box<dyn Write + Send>>>,
+) {
     let _ = thread::Builder::new()
         .name("marguerite-pty-reader".to_string())
         .spawn(move || {
@@ -534,15 +555,32 @@ fn spawn_reader_thread(mut reader: Box<dyn Read + Send>, output: Arc<OutputRing>
             let mut buf = [0u8; 8192];
             loop {
                 match reader.read(&mut buf) {
-                    Ok(0) => break,
+                    Ok(0) => {
+                        trace_pty("EOF");
+                        break;
+                    }
                     Ok(n) => {
+                        let hex: String = buf[..n].iter().map(|b| format!("{b:02x}")).collect();
+                        trace_pty(&format!("READ {n} {hex}"));
+                        // DSR 应答：ConPTY 发 `ESC[6n` 后阻塞等 `ESC[row;colR`。
+                        // 不回就整个会话无输出（不是慢，是永远等）。
+                        if buf[..n].windows(4).any(|w| w == b"\x1b[6n") {
+                            if let Ok(mut w) = writer.lock() {
+                                let _ = w.write_all(b"\x1b[1;1R");
+                                let _ = w.flush();
+                            }
+                            trace_pty("DSR_REPLY 1;1");
+                        }
                         let text = decoder.push(&buf[..n]);
                         if !text.is_empty() {
                             output.push_str(&text);
                         }
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                    Err(_) => break,
+                    Err(e) => {
+                        trace_pty(&format!("ERR {:?} {e}", e.kind()));
+                        break;
+                    }
                 }
             }
             let tail = decoder.flush();

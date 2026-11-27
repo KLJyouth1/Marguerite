@@ -2,13 +2,13 @@
 //!
 //! 从本地文件系统或远程 URL 加载技能定义。
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use super::registry::{Skill, SkillSource};
 use anyhow::{bail, Context, Result};
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::security::skill_scan::SkillInstallScanner;
 
@@ -38,11 +38,31 @@ pub struct SkippedFile {
     pub reason: String,
 }
 
+/// 单个技能根的命中情况（哪个根命中、加载几个、跳过几个及原因）。
+///
+/// 多根加载（配置目录 → 仓库内置源 → 随包根）时，这份逐根报告是
+/// 「技能为什么可见 / 可见几个」的唯一可核对口径，不再靠猜。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RootReport {
+    /// 该根的绝对/相对路径（原样回显，便于对日志定位）
+    pub root: PathBuf,
+    /// 根是否存在且可扫描（false = 缺失或不可读，已 warn）
+    pub present: bool,
+    /// 该根贡献的技能数（去重后真正进入结果集的）
+    pub loaded: usize,
+    /// 该根被跳过的候选文件数
+    pub skipped: usize,
+    /// 跳过原因聚合（`reason` → 次数，按 reason 字典序，确定性）
+    pub skipped_reasons: Vec<(String, usize)>,
+}
+
 /// 递归扫描报告（确定性：同一目录树 → 同一报告）
 #[derive(Debug, Clone, Default)]
 pub struct ScanReport {
-    /// 技能根目录
+    /// 技能根目录（主根；多根时也指向主根，保持既有语义）
     pub root: PathBuf,
+    /// 各根命中明细（主根在前，附加根按注册顺序）
+    pub roots: Vec<RootReport>,
     /// 访问到的目录数（不含 root 本身）
     pub directories: usize,
     /// 实际处理的候选文件数（yaml + SKILL.md + 被跳过者）
@@ -217,6 +237,35 @@ pub(crate) fn parse_skill_md_capped(
     })
 }
 
+/// 解析顶层技能 YAML 正文（[`SkillData`]）；来源与默认等级由调用方决定。
+///
+/// `pub(crate)`：插件技能桥接（`skills/plugin_bridge.rs`）复用同一解析器，
+/// 避免出现「插件里的 YAML 与技能目录里的 YAML 两套解析规则」。
+pub(crate) fn parse_skill_yaml(
+    path: &Path,
+    content: &str,
+    source: SkillSource,
+    default_rank: u32,
+) -> Result<Skill> {
+    let data: SkillData = serde_yaml::from_str(content)
+        .with_context(|| format!("解析技能文件失败: {}", path.display()))?;
+    let rank = data.rank.unwrap_or(default_rank);
+    Ok(Skill {
+        name: data.name,
+        description: data.description,
+        version: data.version,
+        author: data.author,
+        intent: data.intent,
+        tools: data.tools,
+        prompt_template: data.prompt_template,
+        dependencies: data.dependencies,
+        source,
+        rating: data.rating,
+        uses: data.uses,
+        rank,
+    })
+}
+
 /// 把 `SKILL.md` 解析错误归类为稳定的跳过原因码
 fn md_skip_reason(err: &anyhow::Error) -> &'static str {
     let msg = err.to_string();
@@ -292,7 +341,6 @@ fn collect_entries(
     }
     Ok(())
 }
-
 
 /// 技能扫描器进程级单例：构造会编译 ~20 条正则，成本较高，故 `LazyLock` 复用，
 /// 避免 `load_all` 逐个技能加载时重复编译（与 `preflight::Preflight` 的 `LazyLock` 同思路）。
@@ -383,8 +431,10 @@ pub fn yaml_quote(s: &str) -> String {
 ///
 /// 负责从 YAML 文件加载技能定义，支持本地文件和远程 URL。
 pub struct SkillLoader {
-    /// 技能文件目录
+    /// 技能文件目录（主根：写入 / 启停 / 删除的唯一归属）
     skills_dir: PathBuf,
+    /// 只读附加根（随包技能，如 pyengine OpenSquilla 的 bundled/exp）
+    extra_roots: Vec<PathBuf>,
 }
 
 /// 一次技能启停的结果（`changed=false` 表示幂等，没有真的改文件）。
@@ -429,7 +479,20 @@ impl SkillLoader {
     pub fn new(skills_dir: &Path) -> Self {
         Self {
             skills_dir: skills_dir.to_path_buf(),
+            extra_roots: Vec::new(),
         }
+    }
+
+    /// 追加只读的随包技能根（如 pyengine OpenSquilla 的 `skills/bundled`）。
+    ///
+    /// 主根仍是写入 / 启停 / 删除的唯一归属；附加根只参与「扫描 + 加载」，
+    /// 避免把随包只读目录当成可改写目录。重复项与等于主根的项会被忽略。
+    pub fn with_extra_roots(mut self, roots: Vec<PathBuf>) -> Self {
+        self.extra_roots = roots
+            .into_iter()
+            .filter(|p| p.as_path() != self.skills_dir.as_path())
+            .collect();
+        self
     }
 
     /// 加载所有技能（保持既有签名）
@@ -443,9 +506,9 @@ impl SkillLoader {
     /// 递归扫描：顶层 YAML + 目录型 `SKILL.md`，返回技能与**确定性**报告。
     ///
     /// 规则（顺序敏感，保证同输入同输出）：
-    /// 1. 收集候选 → 按路径字符串排序；
-    /// 2. 逐文件处理（上限 [`MAX_SCAN_FILES`]，超出记 `scan-cap`）；
-    /// 3. 按名字去重：先到先得，重复者记 `duplicate-name`。
+    /// 1. 逐根收集候选（主根优先，附加根其次）→ 每根内按路径字符串排序；
+    /// 2. 逐文件处理（跨根共享 [`MAX_SCAN_FILES`] 预算，超出记 `scan-cap`）；
+    /// 3. 按名字去重：先到先得（主根同名技能优先），重复者记 `duplicate-name`。
     pub fn scan_all(&self) -> Result<SkillScan> {
         self.scan_with(MAX_PROMPT_CHARS, true)
     }
@@ -465,90 +528,155 @@ impl SkillLoader {
             ..Default::default()
         };
 
-        if !root.exists() {
-            info!("技能目录不存在: {}", root.display());
-            return Ok(SkillScan::default());
-        }
-
-        let mut candidates: Vec<PathBuf> = Vec::new();
-        let mut directories = 0usize;
-        collect_entries(
-            &root,
-            0,
-            &root,
-            &mut report,
-            &mut directories,
-            &mut candidates,
-            true,
-        )?;
-        report.directories = directories;
-        candidates.sort_by(|a, b| a.to_string_lossy().cmp(&b.to_string_lossy()));
-
         let mut skills: Vec<Skill> = Vec::new();
         let mut seen: HashSet<String> = HashSet::new();
+        // 跨根共享同一份文件预算：主根优先、附加根其次，避免「每根各 1200」
+        // 把总扫描量放大成 N 倍。
+        let mut processed = 0usize;
 
-        for (idx, path) in candidates.iter().enumerate() {
-            if idx >= MAX_SCAN_FILES {
-                report.skip(path, &root, "scan-cap");
+        let mut roots: Vec<&Path> = Vec::with_capacity(BUILTIN_ROOT_HEADROOM + self.extra_roots.len());
+        roots.push(root.as_path());
+        for extra in &self.extra_roots {
+            roots.push(extra.as_path());
+        }
+
+        // 逐根命中明细：多根加载必须能回答「哪个根命中、加载几个、跳过几个」。
+        let mut root_reports: Vec<RootReport> = Vec::with_capacity(roots.len());
+
+        for scan_root in roots {
+            if !scan_root.exists() {
+                // 主根缺失是常态（首次运行），但**不能静默**：warn 带路径，便于
+                // 定位「为什么技能列表是空的」。附加根缺失同理。
+                warn!("技能根不存在，已跳过: {}", scan_root.display());
+                root_reports.push(RootReport {
+                    root: scan_root.to_path_buf(),
+                    present: false,
+                    ..Default::default()
+                });
                 continue;
             }
-            report.files_scanned += 1;
 
-            let meta = match std::fs::metadata(path) {
-                Ok(m) => m,
-                Err(_) => {
-                    report.skip(path, &root, "read-error");
+            let mut candidates: Vec<PathBuf> = Vec::new();
+            let mut directories = 0usize;
+            if let Err(e) = collect_entries(
+                scan_root,
+                0,
+                scan_root,
+                &mut report,
+                &mut directories,
+                &mut candidates,
+                true,
+            ) {
+                // 附加根不可读不能拖垮主根：记日志后继续扫下一个来源。
+                if scan_root == root.as_path() {
+                    return Err(e);
+                }
+                warn!(
+                    "技能根不可读，已跳过: {}（原因: {}）",
+                    scan_root.display(),
+                    e
+                );
+                root_reports.push(RootReport {
+                    root: scan_root.to_path_buf(),
+                    present: false,
+                    ..Default::default()
+                });
+                continue;
+            }
+            report.directories += directories;
+            candidates.sort_by(|a, b| a.to_string_lossy().cmp(&b.to_string_lossy()));
+
+            let skipped_before = report.skipped.len();
+            let loaded_before = skills.len();
+
+            for path in candidates {
+                if processed >= MAX_SCAN_FILES {
+                    report.skip(&path, scan_root, "scan-cap");
                     continue;
                 }
-            };
-            if meta.len() > MAX_SKILL_FILE_BYTES {
-                report.skip(path, &root, "too-large");
-                continue;
-            }
+                processed += 1;
+                report.files_scanned += 1;
 
-            let is_skill_md = path.file_name().is_some_and(|n| n == "SKILL.md");
-            let skill = if is_skill_md {
-                let content = match std::fs::read_to_string(path) {
-                    Ok(c) => c,
+                let meta = match std::fs::metadata(&path) {
+                    Ok(m) => m,
                     Err(_) => {
-                        report.skip(path, &root, "read-error");
+                        report.skip(&path, scan_root, "read-error");
                         continue;
                     }
                 };
-                match parse_skill_md_capped(path, &content, &root, cap) {
-                    Ok(s) => s,
-                    Err(e) => {
-                        info!("跳过目录型技能 {}: {}", path.display(), e);
-                        report.skip(path, &root, md_skip_reason(&e));
-                        continue;
-                    }
+                if meta.len() > MAX_SKILL_FILE_BYTES {
+                    report.skip(&path, scan_root, "too-large");
+                    continue;
                 }
-            } else {
-                match self.load_from_path(path) {
-                    Ok(s) => s,
-                    Err(e) => {
-                        info!("跳过技能文件 {}: {}", path.display(), e);
-                        report.skip(path, &root, "parse-error");
-                        continue;
-                    }
-                }
-            };
 
-            if !seen.insert(skill.name.clone()) {
-                report.skip(path, &root, "duplicate-name");
-                continue;
+                let is_skill_md = path.file_name().is_some_and(|n| n == "SKILL.md");
+                let skill = if is_skill_md {
+                    let content = match std::fs::read_to_string(&path) {
+                        Ok(c) => c,
+                        Err(_) => {
+                            report.skip(&path, scan_root, "read-error");
+                            continue;
+                        }
+                    };
+                    match parse_skill_md_capped(&path, &content, scan_root, cap) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            info!("跳过目录型技能 {}: {}", path.display(), e);
+                            report.skip(&path, scan_root, md_skip_reason(&e));
+                            continue;
+                        }
+                    }
+                } else {
+                    match self.load_from_path(&path) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            info!("跳过技能文件 {}: {}", path.display(), e);
+                            report.skip(&path, scan_root, "parse-error");
+                            continue;
+                        }
+                    }
+                };
+
+                if !seen.insert(skill.name.clone()) {
+                    report.skip(&path, scan_root, "duplicate-name");
+                    continue;
+                }
+                if is_skill_md {
+                    report.skill_md += 1;
+                } else {
+                    report.yaml += 1;
+                }
+                if verbose {
+                    info!("加载技能: {} ({})", skill.name, path.display());
+                }
+                skills.push(skill);
             }
-            if is_skill_md {
-                report.skill_md += 1;
-            } else {
-                report.yaml += 1;
+
+            // 多根 fallback 下必须能看出「每个根贡献了什么」：只报总数会让
+            // 「内置根没生效」这类问题无从定位（这正是本次要修的那类问题）。
+            info!(
+                root = %scan_root.display(),
+                loaded = skills.len() - loaded_before,
+                skipped = report.skipped.len() - skipped_before,
+                "技能根扫描完成"
+            );
+
+            // 逐根记账与上面的日志同源（同一循环、同一计数）：`report.roots`
+            // 是这条扫描线的输出，不是另立的一套口径。
+            let mut reasons: BTreeMap<String, usize> = BTreeMap::new();
+            for skipped in &report.skipped[skipped_before..] {
+                *reasons.entry(skipped.reason.clone()).or_default() += 1;
             }
-            if verbose {
-                info!("加载技能: {} ({})", skill.name, path.display());
-            }
-            skills.push(skill);
+            root_reports.push(RootReport {
+                root: scan_root.to_path_buf(),
+                present: true,
+                loaded: skills.len() - loaded_before,
+                skipped: report.skipped.len() - skipped_before,
+                skipped_reasons: reasons.into_iter().collect(),
+            });
         }
 
+        report.roots = root_reports;
         Ok(SkillScan {
             skills,
             report,
@@ -934,6 +1062,20 @@ impl SkillLoader {
         let dest = self.skills_dir.join(format!("{name}.yaml"));
         std::fs::write(&dest, content)?;
 
+        // 落盘后回读校验：L2 扫描的是内存 `content`，必须确认「扫过的」与「真正落盘的」
+        // 逐字节一致。`fs::write` 的 `?` 只挡彻底失败，挡不住部分写 / 截断 / 落盘后被改写；
+        // 不回读就构造 Skill 报 success，属「描述（已安全落盘）与行为（未校验落盘）」不一致。
+        let landed = std::fs::read(&dest)
+            .with_context(|| format!("技能落盘后回读失败: {}", dest.display()))?;
+        if landed.as_slice() != content.as_bytes() {
+            bail!(
+                "技能落盘内容与扫描内容不一致（期望 {} 字节，实际 {} 字节）: {}",
+                content.len(),
+                landed.len(),
+                dest.display()
+            );
+        }
+
         // 日志必须在 `name` 被 move 进 `Skill` **之前**打：写在构造之后就是
         // 「借用已移走的值」（E0382），整套 `--lib` 直接编译不过。
         info!("技能已安装并通过安全扫描: {name}");
@@ -997,9 +1139,6 @@ impl SkillLoader {
             );
         }
 
-        let data: SkillData = serde_yaml::from_str(&content)
-            .with_context(|| format!("解析技能文件失败: {}", path.display()))?;
-
         let source = if path.starts_with(&self.skills_dir) {
             // 相对于技能目录的文件标记为 Builtin（如果来自内置目录）
             SkillSource::Builtin
@@ -1009,30 +1148,20 @@ impl SkillLoader {
             }
         };
 
-        let rank = data.rank.unwrap_or(match &source {
+        let default_rank = match &source {
             SkillSource::Builtin => super::registry::ranks::SYSTEM,
             SkillSource::Local { .. } => super::registry::ranks::USER,
             SkillSource::Remote { .. } => super::registry::ranks::COMMUNITY,
-        });
-
-        let skill = Skill {
-            name: data.name,
-            description: data.description,
-            version: data.version,
-            author: data.author,
-            intent: data.intent,
-            tools: data.tools,
-            prompt_template: data.prompt_template,
-            dependencies: data.dependencies,
-            source,
-            rating: data.rating,
-            uses: data.uses,
-            rank,
         };
 
-        Ok(skill)
+        parse_skill_yaml(path, &content, source, default_rank)
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 技能根目录预分配：多留 1 个槽位给内置目录。
+const BUILTIN_ROOT_HEADROOM: usize = 1;
 
 #[cfg(test)]
 mod tests {
@@ -1625,6 +1754,10 @@ prompt_template: "模板: {{text}}"
         let skill = loader.install_yaml("adder", good).unwrap();
         assert_eq!(skill.name, "adder");
         assert!(dir.join("adder.yaml").exists(), "良性技能应已落盘");
+
+        // 落盘回读不变量：真正落盘的字节必须与扫描过的内容逐字节一致（含中文 UTF-8）。
+        let landed = std::fs::read(dir.join("adder.yaml")).unwrap();
+        assert_eq!(landed.as_slice(), good.as_bytes(), "落盘内容须与安装内容逐字节一致");
 
         // 已安装的技能可被 load 读出
         let reloaded = loader.load("adder").unwrap();

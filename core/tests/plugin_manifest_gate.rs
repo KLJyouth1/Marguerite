@@ -94,17 +94,12 @@ fn manifests_are_self_consistent() {
         .unwrap_or_else(|e| panic!("清单依赖拓扑排序失败（环或缺失依赖）: {e}"));
     assert_eq!(ordered.len(), manifests.len(), "拓扑排序不得丢节点");
 
-    // 4) 防空壳清单：每份至少一个实质声明
+    // 4) 防空壳清单：每份至少一个实质声明（口径与 `validate()` 共用 `declares_content`）
     for (path, m) in &list {
-        let has_any = !m.capabilities.is_empty()
-            || !m.hooks.is_empty()
-            || !m.slash_commands.is_empty()
-            || !m.subagents.is_empty()
-            || !m.skills.is_empty()
-            || !m.events.is_empty();
         assert!(
-            has_any,
-            "空壳清单（无 capabilities/hooks/slash_commands/subagents/skills/events 任一）: {}",
+            m.declares_content(),
+            "空壳清单（{} 全空）: {}",
+            PluginManifest::CONTENT_FIELDS.join("/"),
             path.display()
         );
     }
@@ -295,5 +290,87 @@ fn s3_fully_declared_native_manifest_has_no_diagnostics() {
             .iter()
             .map(|d| format!("{}: {}", d.code, d.message))
             .collect::<Vec<_>>()
+    );
+}
+
+// ═══════════════════════ B1-05：`interface`（映射 v1 kind）+ `author` ═══════════════════════
+
+/// B1-05-1（回归）：磁盘上全部清单经**逐文件报告装载器**仍全部成功，零问题。
+///
+/// 读数打印：份数、有 `author` 的份数、已声明 `interface` 的份数。
+#[test]
+fn b1_05_reporting_loader_accepts_all_disk_manifests() {
+    let report = PluginManifest::load_dir_reporting(&manifest_dir())
+        .unwrap_or_else(|e| panic!("逐文件装载器读取清单目录失败: {e:#}"));
+    println!(
+        "B1-05 读数：清单 {} 份 / issues {} 条",
+        report.manifests.len(),
+        report.issues.len()
+    );
+    assert!(
+        report.issues.is_empty(),
+        "既有清单不得出现字段级问题，实际 {:?}",
+        report
+            .issues
+            .iter()
+            .map(|i| format!("[{}] {} @ {}: {}", i.code, i.item, i.file, i.message))
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        report.manifests.len() >= 16,
+        "应至少 16 份清单（基线），实际 {} 份",
+        report.manifests.len()
+    );
+    // 与严格装载器给出一致的清单集合（两条装载路径不得漂移）。
+    let strict = load_all();
+    assert_eq!(
+        report.manifests.len(),
+        strict.len(),
+        "逐文件装载器与 load_dir 的份数不一致"
+    );
+}
+
+/// B1-05-2（钉死当前事实）：全部清单 `author` 非空、`interface` 未声明。
+///
+/// 若将来给某份清单显式标注 `interface`，本用例会响亮失败并要求同步更新读数，
+/// 而不是让「字段已加但没人用」继续静默。
+#[test]
+fn b1_05_disk_manifests_have_author_and_no_interface_today() {
+    let list = load_all();
+    assert!(list.len() >= 16, "清单份数不足基线 16：{}", list.len());
+
+    let mut with_author = 0usize;
+    let mut with_interface = 0usize;
+    for (path, m) in &list {
+        let author = m
+            .author
+            .as_deref()
+            .unwrap_or_else(|| panic!("清单 {} 缺 author", path.display()));
+        assert!(
+            !author.trim().is_empty(),
+            "清单 {} 的 author 为空串",
+            path.display()
+        );
+        with_author += 1;
+        if m.interface.is_some() {
+            with_interface += 1;
+            println!(
+                "  已声明 interface：{} -> {:?} @ {}",
+                m.name,
+                m.interface_kind(),
+                path.display()
+            );
+        }
+    }
+    println!(
+        "B1-05 读数：{} 份清单，author 非空 {} 份，interface 已声明 {} 份",
+        list.len(),
+        with_author,
+        with_interface
+    );
+    assert_eq!(with_author, list.len(), "author 覆盖应等于清单份数");
+    assert_eq!(
+        with_interface, 0,
+        "当前事实为「零份清单声明 interface」；新增声明后请同步改本断言与读数"
     );
 }

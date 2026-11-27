@@ -54,6 +54,24 @@ pub fn search(params: &Value) -> Value {
     }
 }
 
+/// `codeintel.repo_map`：预算内的仓库符号地图（不新增页面）
+///
+/// 入参：`workspace?` / `focus?`（当前文件、符号或需求词）/ `maxTokens?`（默认 1024）。
+/// 输出里的 `text` 可直接注入上下文；`files[].rank` 只用于排序。
+pub fn repo_map(params: &Value) -> Value {
+    let focus = params.get("focus").and_then(Value::as_str).unwrap_or("");
+    let max_tokens = params
+        .get("maxTokens")
+        .and_then(Value::as_u64)
+        .or_else(|| params.get("max_tokens").and_then(Value::as_u64))
+        .unwrap_or(crate::codeintel::repo_map::DEFAULT_MAX_TOKENS as u64)
+        .min(crate::codeintel::repo_map::HARD_MAX_TOKENS as u64) as usize;
+    match CodeIntel::repo_map(&workspace_from(params), focus, max_tokens) {
+        Ok(map) => json!({ "ok": true, "repoMap": map }),
+        Err(e) => json!({ "ok": false, "error": e.to_string() }),
+    }
+}
+
 /// `codeintel.symbols`：按名称查询符号
 pub fn symbols(params: &Value) -> Value {
     let query = params.get("query").and_then(Value::as_str).unwrap_or("");
@@ -118,5 +136,67 @@ pub fn reuse_decisions(params: &Value) -> Value {
     match CodeIntel::reuse_decisions(&workspace_from(params), limit) {
         Ok(items) => json!({ "items": items, "count": items.len() }),
         Err(e) => json!({ "items": [], "count": 0, "error": e.to_string() }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::persistence::config::Config;
+
+    #[test]
+    fn repo_map_rpc_returns_budgeted_text() {
+        let root = std::env::temp_dir().join(format!(
+            "marguerite-repo-map-rpc-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(
+            root.join("src/alpha.rs"),
+            "pub fn alpha() {}\npub fn beta() { alpha(); }\n",
+        )
+        .unwrap();
+        Config::set_config_dir_override(root.join("config"));
+        let params = json!({
+            "workspace": root.to_string_lossy(),
+            "focus": "alpha",
+            "maxTokens": 256
+        });
+        let value = repo_map(&params);
+        assert_eq!(value["ok"], true, "RPC 不得静默失败: {value}");
+        let map = &value["repoMap"];
+        assert!(map["text"].as_str().unwrap_or("").contains("alpha"));
+        assert!(map["estimatedTokens"].as_u64().unwrap_or(u64::MAX) <= 256);
+        assert_eq!(map["cached"], false, "首次构建不应冒充缓存");
+        assert_eq!(
+            map["provenance"]["terminalOwner"],
+            crate::codeintel::repo_map::R1_OWNER,
+            "R1 终态只能由 CodeIntel::repo_map 盖章: {map}"
+        );
+        assert_eq!(map["provenance"]["upstream"], crate::codeintel::repo_map::R0_OWNER);
+        assert_eq!(map["provenance"]["cache"], "miss");
+        assert_eq!(map["provenance"]["semanticEdges"], false);
+        assert_eq!(
+            map["provenance"]["edgeKinds"][0],
+            crate::codeintel::repo_map::EDGE_INFERRED_IDENTIFIER,
+            "当前只有推断边，不得冒充语义边"
+        );
+
+        let again = repo_map(&params);
+        assert_eq!(again["repoMap"]["cached"], true, "同参数应命中索引代数缓存");
+        assert_eq!(again["repoMap"]["text"], map["text"]);
+        assert_eq!(again["repoMap"]["provenance"]["cache"], "hit");
+
+        crate::codeintel::CodeIntel::index(&root).unwrap();
+        let refreshed = repo_map(&params);
+        assert_eq!(
+            refreshed["repoMap"]["cached"], false,
+            "索引 refresh 后旧 repo map 必须失效"
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 }

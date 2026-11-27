@@ -37,9 +37,10 @@
 //! 自动探测需要 computer-use 感知层（VLMM 接地 + 多步 UIA）才能完成，本 RPC 链路
 //! 不做屏幕抓取，题面按 `未探测` 呈现 —— 详见 `team::current_membership_probe`。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+// 与 `methods.rs::py_call_timeout` 同值（3s）：WS dispatch 不能被慢侧车拖住
+use crate::timeouts::SIDECAR_FORWARD_TIMEOUT;
 
 use serde_json::{json, Value};
 
@@ -48,20 +49,39 @@ use crate::gateway::methods::GatewayContext;
 use crate::gateway::protocol::RpcError;
 use crate::gateway::server;
 use crate::gateway::team;
-use crate::mode::ask::{Answer, Question, QuestionQueue};
+use crate::mode::ask::{Answer, Question, QuestionOption, QuestionQueue};
 use uuid::Uuid;
 
-/// 转发侧车的超时：与 `methods.rs::py_call_timeout` 同值（3s）—— WS dispatch
-/// 不能被慢侧车拖住（tick 停发即前端断连降级）。
-const SIDECAR_FORWARD_TIMEOUT: Duration = Duration::from_secs(3);
+/// 字段的表单元数据（队列逻辑不关心，但它决定卡片怎么渲染/怎么跳过）。
+#[derive(Debug, Clone)]
+struct FieldMeta {
+    /// 是否必答。`false` = 可跳过（卡片显示 optional，提交时允许缺省）。
+    required: bool,
+    /// 默认值：卡片会预填；提交缺省时后端按默认值回填。
+    default: Option<String>,
+}
 
-/// 一个会话的进行中澄清队列（进程级注册表；每个会话至多一张开工问卷）。
+impl Default for FieldMeta {
+    fn default() -> Self {
+        Self {
+            required: true,
+            default: None,
+        }
+    }
+}
+
+/// 一个会话的进行中澄清队列（进程级注册表；每个会话至多一张卡）。
 struct SessionClarify {
     run_id: String,
     /// 阶段号（1 起）。request_id = `<run_id>-s<stage>`，阶段推进必须换 id。
     stage: u32,
     queue: QuestionQueue,
-    intro: &'static str,
+    intro: String,
+    /// tool_result 里 `step` 的前缀：团队开工 = `kickoff`（保持历史载荷不变），
+    /// 任意问题集 = `clarify`。
+    step_prefix: &'static str,
+    /// 按问题 id 索引的表单元数据；缺省 = required + 无默认值（团队问卷口径）。
+    meta: HashMap<String, FieldMeta>,
 }
 
 impl SessionClarify {
@@ -83,6 +103,18 @@ fn lock_registry() -> std::sync::MutexGuard<'static, HashMap<String, SessionClar
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// 该会话是否仍有**未回答**的澄清问题。
+///
+/// 用途：回合看门狗据此区分「在等用户回答」与「真的卡死」。等人期间没有任何
+/// 总线事件，如果只看 idle 时间，90 秒必杀——用户看到的就是「我只是在想怎么答，
+/// 会话却被判卡死」。
+pub fn session_has_pending(key: &str) -> bool {
+    lock_registry()
+        .get(key)
+        .map(|entry| entry.queue.pending_count() > 0)
+        .unwrap_or(false)
+}
+
 /// `chat.clarify` / `chat.clarify_submit` 的模块入口（由 `methods::dispatch` 在
 /// 大 match 之后、侧车代理之前拦截分派 —— 见 methods.rs 注册点注释）。
 pub(crate) async fn dispatch(
@@ -99,19 +131,64 @@ pub(crate) async fn dispatch(
 
 /// `chat.clarify`：开启（或快照）一个会话的澄清队列。
 ///
-/// - 会话已有队列 → 快照当前阶段并原 request_id 重发挂起载荷（前端按 requestId 去重，幂等安全）；
-/// - 参数带团队 id 且该团队有开工问卷 → 用 [`QuestionQueue`] 装载并开启第一阶段；
-/// - 两者皆无 → 侧车在线时转发（保留侧车自身交互工具的澄清兼容面），
-///   否则如实报 `CLARIFY_NO_QUESTIONNAIRE`（不伪造一张空问卷冒充成功）。
+/// 入参优先级：
+/// 1. **显式 `questions`**（阶段 A 新增）：承载任意问题集（多题、每题带选项/多选标记/
+///    默认值/可跳过标记），装载进 [`QuestionQueue`] 并开第一阶段。会话已有未完成队列时
+///    如实报 `CLARIFY_ALREADY_OPEN`，不静默覆盖（覆盖会让正在答题的卡片与用户已填内容作废）。
+/// 2. 会话已有队列 → 快照当前阶段并原 request_id 重发挂起载荷（前端按 requestId 去重，幂等安全）；
+/// 3. 参数带团队 id 且该团队有开工问卷 → 用 [`QuestionQueue`] 装载并开启第一阶段；
+/// 4. 以上皆无 → 侧车在线时转发（保留侧车自身交互工具的澄清兼容面），
+///    否则如实报 `CLARIFY_NO_QUESTIONNAIRE`（不伪造一张空问卷冒充成功）。
 async fn clarify_open(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError> {
     let key = crate::gateway::methods::session_key_param(params)?;
     let team_id =
         crate::gateway::_helpers::param_str_keys(params, &["teamId", "team_id", "team"], "");
+    // 显式问题集优先于 teamId：调用方已经明确给了 questions，就不再猜它想要哪份问卷。
+    let explicit = parse_questions(params)?;
     let local = {
         let mut reg = lock_registry();
         // 用 contains_key 判存在，而不是 `if let Some(entry)=reg.get_mut(..) … else reg.insert(..)`
         // —— 后者的 get_mut 借用会覆盖整个 if/else 链，else 分支再碰 reg 直接 E0499。
-        if reg.contains_key(&key) {
+        if let Some(parsed) = explicit {
+            if reg.contains_key(&key) {
+                let rid = reg
+                    .get(&key)
+                    .map(SessionClarify::request_id)
+                    .unwrap_or_default();
+                return Err(RpcError::new(
+                    "CLARIFY_ALREADY_OPEN",
+                    format!(
+                        "会话 {key} 已有进行中的澄清队列（request_id={rid}）；显式 questions \
+                         不会覆盖未完成队列，请先提交答案，或等它完成后再开新问题集"
+                    ),
+                ));
+            }
+            let intro = params
+                .get("intro")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("请确认以下问题")
+                .to_string();
+            let mut queue = QuestionQueue::new();
+            let enqueued = queue.ask_many(parsed.questions);
+            if enqueued.is_empty() {
+                return Err(RpcError::internal("questions 校验后没有任何问题入队"));
+            }
+            let mut entry = SessionClarify {
+                run_id: format!("clr-{}", Uuid::new_v4()),
+                stage: 1,
+                queue,
+                intro,
+                step_prefix: "clarify",
+                meta: parsed.meta,
+            };
+            let batch = entry.queue.ready_batch();
+            let rid = entry.request_id();
+            let summary = publish_stage_and_summary(ctx, &key, &entry, &rid, batch);
+            reg.insert(key.clone(), entry);
+            Some(summary)
+        } else if reg.contains_key(&key) {
             let entry = reg.get_mut(&key).expect("contains_key 刚确认存在");
             let batch = entry.queue.ready_batch();
             let rid = entry.request_id();
@@ -126,7 +203,9 @@ async fn clarify_open(ctx: &GatewayContext, params: &Value) -> Result<Value, Rpc
                 run_id: format!("clr-{}", Uuid::new_v4()),
                 stage: 1,
                 queue,
-                intro,
+                intro: intro.to_string(),
+                step_prefix: "kickoff",
+                meta: HashMap::new(),
             };
             let batch = entry.queue.ready_batch();
             let rid = entry.request_id();
@@ -166,8 +245,10 @@ fn publish_stage_and_summary(
         &entry.run_id,
         rid,
         entry.stage,
-        entry.intro,
+        entry.step_prefix,
+        &entry.intro,
         &batch,
+        &entry.meta,
     );
     Ok(json!({
         "ok": true,
@@ -266,7 +347,37 @@ fn submit_locked(
             None => ignored.push(name.clone()),
         }
     }
-    if recorded.is_empty() {
+    // 可跳过 / 带默认值的题：用户没提交时在这里收口。
+    // 不收口的话它们会永远挂在 pending 里，下一次 ready_batch 又把同一题抛回来
+    // —— 卡片会陷入「跳过→再问同一题」的死循环。
+    let mut defaulted: Vec<String> = Vec::new();
+    let mut skipped: Vec<String> = Vec::new();
+    let pending_now: Vec<Question> = entry.queue.pending().to_vec();
+    for q in pending_now {
+        let meta = entry.meta.get(&q.id).cloned().unwrap_or_default();
+        if let Some(default_value) = meta.default {
+            let value = json!(default_value);
+            if let Some(ans) = classify_answer(&q, &value) {
+                let selected = value_cloned_selected(&q, &value);
+                let custom = value_cloned_custom(&q, &value);
+                if entry.queue.answer(ans) {
+                    recorded.push(json!({
+                        "id": q.id,
+                        "selected": selected,
+                        "custom": custom,
+                        "defaulted": true,
+                    }));
+                    defaulted.push(q.id.clone());
+                }
+                continue;
+            }
+        }
+        if !meta.required {
+            entry.queue.skip(&q.id);
+            skipped.push(q.id.clone());
+        }
+    }
+    if recorded.is_empty() && skipped.is_empty() {
         return Some(Err(RpcError::new(
             "CLARIFY_NO_VALID_ANSWER",
             format!("提交的字段里没有任何可回填的挂起问题（ignored_fields={ignored:?}）"),
@@ -283,6 +394,8 @@ fn submit_locked(
         "answered_request_id": current_rid,
         "recorded": recorded,
         "ignored_fields": ignored,
+        "defaulted": defaulted,
+        "skipped": skipped,
         "completed": next.is_empty() && entry.queue.is_empty(),
         "pending_count": entry.queue.pending_count(),
     });
@@ -303,8 +416,10 @@ fn submit_locked(
         &run_id,
         &next_rid,
         entry.stage,
-        entry.intro,
+        entry.step_prefix,
+        &entry.intro,
         &next,
+        &entry.meta,
     );
     Some(Ok(json!({
         "ok": true,
@@ -313,11 +428,187 @@ fn submit_locked(
         "answered_request_id": current_rid,
         "recorded": recorded,
         "ignored_fields": ignored,
+        "defaulted": defaulted,
+        "skipped": skipped,
         "completed": false,
         "next_request_id": next_rid,
         "next_fields": next_fields,
         "pending_count": entry.queue.pending_count(),
     })))
+}
+
+/// `chat.clarify` 显式问题集的解析结果。
+struct ParsedQuestions {
+    questions: Vec<Question>,
+    meta: HashMap<String, FieldMeta>,
+}
+
+fn invalid_questions(message: impl Into<String>) -> RpcError {
+    RpcError::new("INVALID_REQUEST", message.into())
+}
+
+fn str_field<'a>(obj: &'a serde_json::Map<String, Value>, keys: &[&str]) -> Option<&'a str> {
+    for key in keys {
+        if let Some(text) = obj.get(*key).and_then(Value::as_str) {
+            let text = text.trim();
+            if !text.is_empty() {
+                return Some(text);
+            }
+        }
+    }
+    None
+}
+
+fn bool_field(obj: &serde_json::Map<String, Value>, keys: &[&str]) -> Option<bool> {
+    keys.iter()
+        .find_map(|key| obj.get(*key).and_then(Value::as_bool))
+}
+
+fn option_value(value: &Value, q_idx: usize, o_idx: usize) -> Result<QuestionOption, RpcError> {
+    match value {
+        Value::String(label) => {
+            let label = label.trim();
+            if label.is_empty() {
+                return Err(invalid_questions(format!(
+                    "questions[{q_idx}].options[{o_idx}] 的 label 不能为空"
+                )));
+            }
+            Ok(QuestionOption {
+                label: label.to_string(),
+                description: None,
+            })
+        }
+        Value::Object(obj) => {
+            let label = obj
+                .get("label")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| {
+                    invalid_questions(format!(
+                        "questions[{q_idx}].options[{o_idx}].label 不能为空"
+                    ))
+                })?;
+            let description = obj
+                .get("description")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            Ok(QuestionOption {
+                label: label.to_string(),
+                description,
+            })
+        }
+        _ => Err(invalid_questions(format!(
+            "questions[{q_idx}].options[{o_idx}] 必须是字符串或 {{label, description}} 对象"
+        ))),
+    }
+}
+
+/// 解析 `chat.clarify` 的 `questions` 入参（阶段 A：任意一次性问题集）。
+///
+/// 接受的形状（每题）：
+/// ```jsonc
+/// {
+///   "id": "q1",                       // 可省，省略时按序生成 q1/q2…；同批必须唯一
+///   "header": "可选小标题",
+///   "question": "问题文本",            // 也接受 prompt / label
+///   "options": ["甲", {"label":"乙","description":"…"}],  // 省略/空数组 = 纯自由文本
+///   "multi_select": false,            // 载荷会带上；前端 ClarifyCard 当前按单选渲染（阶段 B）
+///   "allow_other": true,              // 有 options 时默认 true
+///   "default": "甲",                   // 卡片预填；提交缺省时后端按默认值回填
+///   "required": true,                 // false = 可跳过（也接受 skippable: true）
+/// }
+/// ```
+///
+/// 校验失败必须响亮：空数组、非对象、重名 id、空题面、重复/空选项 label、
+/// 默认值既不在选项里又不允许自填 —— 全部 `INVALID_REQUEST` 并点名下标，
+/// 绝不装载一份「看起来成功但字段是坏的」问卷。
+fn parse_questions(params: &Value) -> Result<Option<ParsedQuestions>, RpcError> {
+    let Some(raw) = params.get("questions") else {
+        return Ok(None);
+    };
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let items = raw
+        .as_array()
+        .ok_or_else(|| invalid_questions("questions 必须是数组"))?;
+    if items.is_empty() {
+        return Err(invalid_questions(
+            "questions 不能为空数组（空问卷会渲染成一张没有字段的卡）",
+        ));
+    }
+    let mut questions = Vec::with_capacity(items.len());
+    let mut meta = HashMap::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    for (i, item) in items.iter().enumerate() {
+        let obj = item
+            .as_object()
+            .ok_or_else(|| invalid_questions(format!("questions[{i}] 必须是对象")))?;
+        let id = str_field(obj, &["id", "name"])
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("q{}", i + 1));
+        if !seen.insert(id.clone()) {
+            return Err(invalid_questions(format!(
+                "questions[{i}] 的 id「{id}」重复（回填按 id 索引，不能重名）"
+            )));
+        }
+        let question = str_field(obj, &["question", "prompt", "label"])
+            .ok_or_else(|| invalid_questions(format!("questions[{i}].question 不能为空")))?;
+        let header = str_field(obj, &["header"]).map(str::to_string);
+        let options = match obj.get("options") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(Value::Array(list)) => {
+                let mut out = Vec::with_capacity(list.len());
+                let mut labels: HashSet<String> = HashSet::new();
+                for (j, value) in list.iter().enumerate() {
+                    let option = option_value(value, i, j)?;
+                    if !labels.insert(option.label.clone()) {
+                        return Err(invalid_questions(format!(
+                            "questions[{i}].options 里 label「{}」重复（无法区分用户选了哪个）",
+                            option.label
+                        )));
+                    }
+                    out.push(option);
+                }
+                out
+            }
+            Some(_) => return Err(invalid_questions(format!("questions[{i}].options 必须是数组"))),
+        };
+        let multi_select = bool_field(obj, &["multi_select", "multiSelect"]).unwrap_or(false);
+        let allow_other = bool_field(obj, &["allow_other", "allowOther"])
+            .unwrap_or(!options.is_empty());
+        // required 与 skippable 是同一语义的正反写法；skippable 优先表达「可跳过」。
+        let required = bool_field(obj, &["required"]).unwrap_or(true)
+            && !bool_field(obj, &["skippable"]).unwrap_or(false);
+        let default_value = str_field(obj, &["default", "defaultValue"]).map(str::to_string);
+        if let Some(d) = &default_value {
+            if !options.is_empty() && !options.iter().any(|o| &o.label == d) && !allow_other {
+                return Err(invalid_questions(format!(
+                    "questions[{i}].default「{d}」不在选项中，且该题未允许自填"
+                )));
+            }
+        }
+        questions.push(Question {
+            id: id.clone(),
+            header,
+            question: question.to_string(),
+            options,
+            multi_select,
+            allow_other,
+            depends_on: None,
+        });
+        meta.insert(
+            id,
+            FieldMeta {
+                required,
+                default: default_value,
+            },
+        );
+    }
+    Ok(Some(ParsedQuestions { questions, meta }))
 }
 
 /// 把提交值分类成 [`Answer`]：命中选项标签进 `selected`；自由文本或
@@ -384,7 +675,8 @@ fn value_cloned_custom(q: &Question, value: &Value) -> Option<String> {
 
 /// 澄清 schema 的单字段序列化（形状对齐 `webui/src/utils/chat/clarify.ts` 解析器；
 /// 未知键会被前端忽略，因此这里只写前端消费过的键）。
-fn field_json(q: &Question) -> Value {
+fn field_json(q: &Question, meta: &HashMap<String, FieldMeta>) -> Value {
+    let m = meta.get(&q.id).cloned().unwrap_or_default();
     let mut obj = serde_json::Map::new();
     obj.insert("name".into(), json!(q.id));
     obj.insert("prompt".into(), json!(q.question));
@@ -396,7 +688,10 @@ fn field_json(q: &Question) -> Value {
             "choice"
         }),
     );
-    obj.insert("required".into(), json!(true));
+    obj.insert("required".into(), json!(m.required));
+    if let Some(default_value) = &m.default {
+        obj.insert("default".into(), json!(default_value));
+    }
     if !q.options.is_empty() {
         obj.insert(
             "options".into(),
@@ -434,14 +729,20 @@ fn field_json(q: &Question) -> Value {
 ///
 /// `session_key` 与 `key` 都要写 —— 前端的会话过滤读
 /// `payload.key || payload.session_key || payload.sessionKey`（streamEvents.ts）。
+///
+/// 参数多而彼此无隐含关系（会话键 / 运行 id / 阶段 / 文案 / 字段表都是并列输入），
+/// 抽结构体只会让两个调用点各多一层壳；这里显式放行 `too_many_arguments`。
+#[allow(clippy::too_many_arguments)]
 fn emit_paused(
     ctx: &GatewayContext,
     key: &str,
     run_id: &str,
     request_id: &str,
     stage: u32,
+    step_prefix: &str,
     intro: &str,
     fields: &[Question],
+    meta: &HashMap<String, FieldMeta>,
 ) {
     let payload = json!({
         "session_key": key,
@@ -452,10 +753,10 @@ fn emit_paused(
             "paused": true,
             "request_id": request_id,
             "run_id": run_id,
-            "step": format!("kickoff-stage-{stage}"),
+            "step": format!("{step_prefix}-stage-{stage}"),
             "clarify_schema": {
                 "intro": intro,
-                "fields": fields.iter().map(field_json).collect::<Vec<_>>(),
+                "fields": fields.iter().map(|q| field_json(q, meta)).collect::<Vec<_>>(),
             },
         }
     });
@@ -492,10 +793,15 @@ async fn forward_to_sidecar(method: &str, params: &Value) -> Option<Result<Value
         Ok(inner) => inner,
         Err(_) => Err(
             RpcError::internal(&format!("Python 侧车响应超时（{method}）"))
-                .with_retryable(true, Some(800)),
+                .with_retryable(true, Some(RETRY_AFTER_MS)),
         ),
     })
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 澄清后允许重试的等待时间（毫秒）。
+const RETRY_AFTER_MS: u64 = 800;
 
 #[cfg(test)]
 mod clarify_chain_tests {
@@ -898,7 +1204,7 @@ mod clarify_chain_tests {
             allow_other: true,
             depends_on: None,
         };
-        let f = field_json(&q);
+        let f = field_json(&q, &HashMap::new());
         assert_eq!(f["name"], "q1");
         assert_eq!(f["type"], "choice");
         assert_eq!(f["required"], true);
@@ -908,5 +1214,309 @@ mod clarify_chain_tests {
         assert_eq!(f["allow_other"], true);
         assert_eq!(f["header"], "头");
         assert!(f.get("multi_select").is_none(), "未多选时不铺多余键");
+    }
+
+    /// 阶段 A 验收 1：任意问题集（≥2 题、含选项、含多选标记、含默认值/可跳过）
+    /// 经 `chat.clarify` 下发后，载荷形状必须与
+    /// `webui/src/utils/chat/clarify.ts` 的现有解析器对得上。
+    #[tokio::test]
+    async fn arbitrary_question_set_payload_matches_the_existing_card_parser() {
+        let (ctx, bus) = test_ctx();
+        let key = unique_key("explicit");
+        let since = Instant::now();
+        let res = dispatch(
+            &ctx,
+            "chat.clarify",
+            json!({
+                "sessionKey": key,
+                "intro": "先确认两件事",
+                "questions": [
+                    {
+                        "id": "stack",
+                        "header": "技术栈",
+                        "question": "用哪套技术栈？",
+                        "options": [
+                            { "label": "Rust", "description": "原生核心" },
+                            { "label": "TypeScript", "description": "前端优先" }
+                        ],
+                        "multi_select": true,
+                        "default": "Rust"
+                    },
+                    {
+                        "question": "还有什么要补充的？",
+                        "skippable": true
+                    }
+                ]
+            }),
+        )
+        .await
+        .expect("显式问题集必须可开卡");
+        assert_eq!(res["ok"], true);
+        assert_eq!(res["fields"], json!(["stack", "q2"]));
+        assert_eq!(res["pending_count"], 2);
+        let rid = res["request_id"].as_str().unwrap().to_string();
+        assert!(rid.ends_with("-s1"), "阶段 request_id 必须可派生: {rid}");
+
+        let paused = clarify_results(&bus, since)
+            .into_iter()
+            .find(|r| r["paused"] == json!(true))
+            .expect("应发布挂起载荷");
+        assert_eq!(paused["kind"], "user_input");
+        assert_eq!(paused["request_id"], rid);
+        assert_eq!(paused["step"], "clarify-stage-1", "任意问题集不得冒用 kickoff");
+        let schema = &paused["clarify_schema"];
+        assert_eq!(schema["intro"], "先确认两件事");
+        assert!(
+            schema.get("presentation").is_none(),
+            "任意问题集不得拖入计划向导语义"
+        );
+        let fields = schema["fields"].as_array().unwrap();
+        assert_eq!(fields.len(), 2);
+
+        // 前端解析器（clarify.ts:33-60）实际消费的键：name/prompt/type/required/default/
+        // choices/options[].label/options[].description/allow_other/header。
+        // 这些键必须齐全且类型正确，卡片才能不改一行地渲染。
+        for field in fields {
+            assert!(
+                field["name"].as_str().is_some_and(|s| !s.is_empty()),
+                "{field}"
+            );
+            assert!(
+                field["prompt"].as_str().is_some_and(|s| !s.is_empty()),
+                "{field}"
+            );
+            assert!(
+                matches!(field["type"].as_str(), Some("choice" | "string" | "bool")),
+                "{field}"
+            );
+            assert!(field["required"].is_boolean(), "{field}");
+        }
+        let q1 = &fields[0];
+        assert_eq!(q1["name"], "stack");
+        assert_eq!(q1["type"], "choice");
+        assert_eq!(q1["required"], true);
+        assert_eq!(q1["default"], "Rust", "默认值必须随字段下发");
+        assert_eq!(
+            q1["multi_select"], true,
+            "多选标记必须随字段下发（解析器当前忽略，阶段 B 才渲染）"
+        );
+        assert_eq!(q1["allow_other"], true, "有选项时 allow_other 默认 true");
+        assert_eq!(q1["choices"], json!(["Rust", "TypeScript"]));
+        assert_eq!(q1["options"][0]["description"], "原生核心");
+        assert_eq!(q1["header"], "技术栈");
+        let q2 = &fields[1];
+        assert_eq!(q2["name"], "q2", "省略 id 时按序生成");
+        assert_eq!(q2["type"], "string");
+        assert_eq!(q2["required"], false, "skippable 必须落成 required=false");
+        assert!(
+            q2.get("multi_select").is_none(),
+            "未多选不铺多余键（解析器忽略未知键，但不制造噪声）"
+        );
+
+        // 提交：答第一题，跳过第二题 → 正常完成；跳过 != 回答
+        let done = dispatch(
+            &ctx,
+            "chat.clarify_submit",
+            json!({
+                "sessionKey": key,
+                "request_id": rid,
+                "fields": { "stack": "TypeScript" }
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(done["completed"], true);
+        assert_eq!(done["skipped"], json!(["q2"]));
+        assert_eq!(done["pending_count"], 0);
+        assert_eq!(done["recorded"][0]["selected"], json!(["TypeScript"]));
+        assert!(
+            done["recorded"][0].get("defaulted").is_none(),
+            "显式回答不得标成 defaulted"
+        );
+    }
+
+    /// 带默认值的可选题：用户没提交时按默认值回填（并标 defaulted），
+    /// 而不是伪造一条「用户回答了」或把题永远挂着。
+    #[tokio::test]
+    async fn omitted_optional_answer_is_filled_from_default() {
+        let (ctx, _bus) = test_ctx();
+        let key = unique_key("default");
+        let opened = dispatch(
+            &ctx,
+            "chat.clarify",
+            json!({
+                "sessionKey": key,
+                "questions": [
+                    { "id": "pick", "question": "选一个", "options": ["甲", "乙"] },
+                    { "id": "note", "question": "补充说明", "skippable": true, "default": "无" }
+                ]
+            }),
+        )
+        .await
+        .unwrap();
+        let rid = opened["request_id"].as_str().unwrap().to_string();
+        let done = dispatch(
+            &ctx,
+            "chat.clarify_submit",
+            json!({ "sessionKey": key, "request_id": rid, "fields": { "pick": "甲" } }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(done["completed"], true);
+        assert_eq!(done["defaulted"], json!(["note"]));
+        assert_eq!(done["skipped"], json!([]));
+        let note = done["recorded"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"] == "note")
+            .expect("默认值必须落成一条记录");
+        assert_eq!(note["defaulted"], true);
+        assert_eq!(note["custom"], "无");
+    }
+
+    /// 阶段 A 验收 2（负控）：deck_craft 开工问卷的挂起载荷逐字段不变。
+    /// 整个事件 payload 与「阶段 A 之前」的形状完全相等，只有动态 id 用同一来源代入。
+    #[tokio::test]
+    async fn deck_craft_pause_payload_stays_field_by_field_identical() {
+        let (ctx, bus) = test_ctx();
+        let key = unique_key("golden");
+        let since = Instant::now();
+        let res = dispatch(
+            &ctx,
+            "chat.clarify",
+            json!({ "sessionKey": key, "teamId": "deck_craft" }),
+        )
+        .await
+        .unwrap();
+        let rid = res["request_id"].as_str().unwrap().to_string();
+        let run_id = res["run_id"].as_str().unwrap().to_string();
+        let intro = res["intro"].clone();
+        let envelopes = bus.history(since);
+        let ev = envelopes
+            .iter()
+            .find(|e| e.r#type == EventType::ToolResult)
+            .expect("应发布 tool_result");
+        let expected = json!({
+            "session_key": key,
+            "key": key,
+            "tool": "clarify",
+            "result": {
+                "kind": "user_input",
+                "paused": true,
+                "request_id": rid,
+                "run_id": run_id,
+                "step": "kickoff-stage-1",
+                "clarify_schema": {
+                    "intro": intro,
+                    "fields": [{
+                        "name": "deck_form",
+                        "prompt": "这份 PPT 希望怎样生成？",
+                        "type": "choice",
+                        "required": true,
+                        "options": [
+                            {
+                                "label": "操控电脑",
+                                "description": "真实驱动本机安装的演示软件（如 WPS）生成页面"
+                            },
+                            {
+                                "label": "脚本生成",
+                                "description": "由脚本/程序直接产出大纲与 PPT 结构，不驱动本机软件"
+                            }
+                        ],
+                        "choices": ["操控电脑", "脚本生成"],
+                        "allow_other": true,
+                        "header": "生成方式"
+                    }]
+                }
+            }
+        });
+        assert_eq!(
+            ev.payload, expected,
+            "deck_craft 载荷必须逐字段保持原样（阶段 A 不得回归既有产出方）"
+        );
+    }
+
+    /// 显式问题集的坏入参一律响亮拒绝；已开队列不被静默覆盖。
+    #[tokio::test]
+    async fn explicit_questions_fail_loudly_and_never_replace_an_open_card() {
+        let (ctx, _bus) = test_ctx();
+        let key = unique_key("bad-input");
+
+        let empty = dispatch(
+            &ctx,
+            "chat.clarify",
+            json!({ "sessionKey": key, "questions": [] }),
+        )
+        .await
+        .expect_err("空问题集必须拒绝");
+        assert_eq!(empty.code, "INVALID_REQUEST");
+        assert!(empty.message.contains("不能为空数组"), "{}", empty.message);
+
+        let dup = dispatch(
+            &ctx,
+            "chat.clarify",
+            json!({
+                "sessionKey": key,
+                "questions": [
+                    { "id": "same", "question": "第一题" },
+                    { "id": "same", "question": "第二题" }
+                ]
+            }),
+        )
+        .await
+        .expect_err("重名 id 必须拒绝");
+        assert_eq!(dup.code, "INVALID_REQUEST");
+        assert!(dup.message.contains("重复"), "{}", dup.message);
+
+        let bad_default = dispatch(
+            &ctx,
+            "chat.clarify",
+            json!({
+                "sessionKey": key,
+                "questions": [{
+                    "question": "选一个",
+                    "options": ["甲"],
+                    "allow_other": false,
+                    "default": "乙"
+                }]
+            }),
+        )
+        .await
+        .expect_err("默认值不在选项且禁止自填时必须拒绝");
+        assert_eq!(bad_default.code, "INVALID_REQUEST");
+        assert!(
+            bad_default.message.contains("default"),
+            "{}",
+            bad_default.message
+        );
+
+        // 已有队列：显式问题集不得覆盖（前端正在答题，换 request_id 会清空已填内容）
+        let opened = dispatch(
+            &ctx,
+            "chat.clarify",
+            json!({ "sessionKey": key, "teamId": "deck_craft" }),
+        )
+        .await
+        .unwrap();
+        let rid = opened["request_id"].as_str().unwrap().to_string();
+        let conflict = dispatch(
+            &ctx,
+            "chat.clarify",
+            json!({
+                "sessionKey": key,
+                "questions": [{ "question": "新问题" }]
+            }),
+        )
+        .await
+        .expect_err("未完成队列必须拒绝显式问题集");
+        assert_eq!(conflict.code, "CLARIFY_ALREADY_OPEN");
+        assert!(conflict.message.contains(&rid), "{}", conflict.message);
+        // 原队列仍可快照，request_id 未变
+        let snapshot = dispatch(&ctx, "chat.clarify", json!({ "sessionKey": key }))
+            .await
+            .unwrap();
+        assert_eq!(snapshot["request_id"], rid);
+        assert_eq!(snapshot["fields"][0], "deck_form");
     }
 }

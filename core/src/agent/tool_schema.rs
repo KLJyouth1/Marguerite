@@ -35,9 +35,15 @@ pub const TOOL_SCHEMA_CONTEXT_WINDOW: usize = 128 * 1024;
 pub const TOOL_SCHEMA_BUDGET_FRACTION: usize = 4;
 /// 首轮至多暴露的真实工具数（另加一个轻量发现工具）。
 ///
-/// W4.3：固定为 20，并**只**放固定高频面（不再按本轮请求词预热）——
-/// 工具面逐轮变化会破坏 KV 前缀，也让模型无法形成稳定的「我有哪些工具」心智模型。
-const MAX_INITIAL_TOOLS: usize = 20;
+/// W4.3：固定高频面（不再按本轮请求词预热）——工具面逐轮变化会破坏 KV 前缀，
+/// 也让模型无法形成稳定的「我有哪些工具」心智模型。
+///
+/// 22 = 原 20 件高频面 + `tool_output_retrieve` + `append_file`。两者都是
+/// **系统提示点名要求**的入口：截断提示让模型调 `tool_output_retrieve` 取回全文，
+/// 长产物写作提示让模型先 `write_file` 再 `append_file` 分块续写。被提示点名却不在
+/// 首轮可见面时，模型只能拿到 `TOOL_SCHEMA_NOT_LOADED`（或误以为工具不存在而
+/// 一次性硬写、被输出上限截断）——提示与可见面互相矛盾。
+const MAX_INITIAL_TOOLS: usize = 22;
 
 /// 固定高频面（W4.3）：按「用户最常要求、最能减少脚本」排序。
 ///
@@ -49,6 +55,7 @@ pub const FIXED_FACE: &[&str] = &[
     "list_dir",
     "str_replace_editor",
     "write_file",
+    "append_file",
     "apply_patch",
     "grep",
     "web_search",
@@ -67,12 +74,17 @@ pub const FIXED_FACE: &[&str] = &[
     "computer_use",
     "shell_exec",
     "code_exec",
+    // 截断提示（`context::middle_truncate`）会明确要求模型调用它取回全文；
+    // 被系统提示点名的工具必须首轮可见，否则提示与可见面互相矛盾。
+    "tool_output_retrieve",
 ];
 
 // 常量级防漂移：固定面长度必须与首轮上限一致（否则多出的工具永远不可见）。
 const _: () = assert!(FIXED_FACE.len() <= MAX_INITIAL_TOOLS);
 /// 单次发现最多加入的 schema 数，防止一次模糊查询重新塞回整个目录。
 const MAX_DISCOVERED_TOOLS: usize = 8;
+/// 常驻工具 description 被硬预算收敛时的最小保留字符数（避免截空、保住语义轮廓）。
+const RESIDENT_DESC_FLOOR: usize = 16;
 
 /// 会话级稳定工具面（W4.2）。
 ///
@@ -94,6 +106,11 @@ pub struct SessionToolFace {
     visible: HashSet<String>,
     /// 是否启用按需发现（宽目录 + 无保留名冲突）。
     discovery_enabled: bool,
+    /// 首轮可见面被调用方显式收窄（Bloom 锚定）。
+    ///
+    /// `available` 仍是**全量目录**，`visible` 只由收窄集合 + 发现结果决定；
+    /// `reconcile` 因此不得再补常驻面，否则锚定会被静默绕过。
+    pinned: bool,
 }
 
 impl SessionToolFace {
@@ -103,6 +120,7 @@ impl SessionToolFace {
             available: normalize_available(available, mode),
             visible: HashSet::new(),
             discovery_enabled: false,
+            pinned: false,
         };
         face.discovery_enabled = face.catalog_needs_discovery();
         if face.discovery_enabled {
@@ -129,8 +147,9 @@ impl SessionToolFace {
     ///
     /// 只在会话开场调用一次（`AgentRuntime` 的会话槽位负责冻结），因此工具数组
     /// 不会逐轮变化。核心工具在 [`crate::agent::sparse_activation::CORE_TOOL_NAMES`]
-    /// 里，永远先于 top-k 进入可见面；但硬预算安全阀仍可剔除超大 schema
-    /// （“核心不可被 top-k 挤掉”不等于“核心永不受预算约束”）。
+    /// 里，永远先于 top-k 进入可见面；硬预算安全阀会优先剔除**非核心**，
+    /// 只有只剩核心且仍超预算时才动核心（“核心不可被 top-k 挤掉”不等于
+    /// “核心永不受预算约束”，但核心要排在最后被牺牲）。
     pub fn bootstrap_scoped(
         available: Vec<ToolDef>,
         mode: ModeKind,
@@ -149,6 +168,7 @@ impl SessionToolFace {
             available: normalize_available(available, mode),
             visible: HashSet::new(),
             discovery_enabled: false,
+            pinned: false,
         };
         face.discovery_enabled = face.catalog_needs_discovery();
         if !face.discovery_enabled {
@@ -193,6 +213,70 @@ impl SessionToolFace {
         }
         face.fit_budget();
         face
+    }
+
+    /// 收窄首轮面的新会话工具面（Bloom 锚定）。
+    ///
+    /// `catalog` 是**全量目录**（发现器据此加载任意未暴露工具），`visible` 是锚定态允许
+    /// 首轮可见的少量工具。区别只在可见面：目录不随之缩小，否则 `discovery_enabled`
+    /// 会被误判为 false，发现器与所有惰性工具一起变成 `TOOL_SCHEMA_NOT_LOADED`。
+    ///
+    /// **常驻集合优先**：锚定只负责“少暴露非常驻工具”，不得把
+    /// `CORE_TOOL_NAMES ∩ available`（读写/终端/技能发现等）裁出首轮面。
+    /// 曾经 Bloom 冷启动只暴露 `shell_exec` + `str_replace_editor` 两件，
+    /// 模型因此自述“没有 read_file / use_skill”，只能先花一轮去发现。
+    pub fn bootstrap_narrowed(
+        catalog: Vec<ToolDef>,
+        visible: &[ToolDef],
+        mode: ModeKind,
+    ) -> Self {
+        let mut face = Self {
+            // 关键：目录保持全量。收窄只作用于首轮可见面，发现器才有东西可加载。
+            available: normalize_available(catalog, mode),
+            visible: HashSet::new(),
+            discovery_enabled: false,
+            pinned: true,
+        };
+        face.discovery_enabled = face.catalog_needs_discovery();
+        if !face.discovery_enabled {
+            // 目录本来就窄：收窄没有意义，全量暴露与旧行为一致。
+            face.visible = face
+                .available
+                .iter()
+                .map(|tool| tool.name.clone())
+                .collect();
+            return face;
+        }
+        for tool in visible {
+            if face
+                .available
+                .iter()
+                .any(|candidate| candidate.name == tool.name)
+            {
+                face.visible.insert(tool.name.clone());
+            }
+        }
+        // 常驻集合优先：锚定/收窄只能决定“非常驻工具是否首轮可见”，
+        // 不能把核心读写与技能发现工具挡在首轮之外（见函数文档的历史缺陷）。
+        face.insert_resident_face();
+        face.fit_budget();
+        face
+    }
+
+    /// 把常驻集合（`CORE_TOOL_NAMES`/`FIXED_FACE` 中当前目录里存在的工具）加入可见面。
+    ///
+    /// 只在目录确实包含该工具时插入；不存在的名字静默跳过（工具面由注册表决定）。
+    fn insert_resident_face(&mut self) {
+        let preferred: &[&str] = if crate::agent::sparse_activation::enabled() {
+            crate::agent::sparse_activation::CORE_TOOL_NAMES
+        } else {
+            FIXED_FACE
+        };
+        for name in preferred.iter().copied() {
+            if self.available.iter().any(|tool| tool.name == name) {
+                self.visible.insert(name.to_string());
+            }
+        }
     }
 
     /// 会话内阶段边界（任务类型切换/失败重规划）时，按路由结果**只增不减**地
@@ -240,10 +324,34 @@ impl SessionToolFace {
             .cloned()
             .collect();
         if self.discovery_enabled {
-            tools.push(discover_tool_def());
+            // 渐进披露：非常驻工具以「名字｜一行描述」常驻在发现器描述里，
+            // 完整 schema 只在发现后进入下一轮。这样既不撑爆首轮预算，
+            // 也不让模型误以为“工具不存在”。
+            tools.push(discover_tool_def_with_index(&self.hidden_tool_index()));
         }
         tools.sort_by(|a, b| a.name.cmp(&b.name));
         tools
+    }
+
+    /// 未暴露工具的轻量索引（名字 + 一行描述，按名字排序，确定性）。
+    fn hidden_tool_index(&self) -> Vec<(String, String)> {
+        let mut items: Vec<(String, String)> = self
+            .available
+            .iter()
+            .filter(|tool| !self.visible.contains(&tool.name))
+            .map(|tool| {
+                let line = tool
+                    .description
+                    .lines()
+                    .find(|line| !line.trim().is_empty())
+                    .unwrap_or("")
+                    .trim();
+                let line: String = line.chars().take(48).collect();
+                (tool.name.clone(), line)
+            })
+            .collect();
+        items.sort_by(|a, b| a.0.cmp(&b.0));
+        items
     }
 
     /// 追加暴露工具：只增不减；不存在于当前目录的名字被忽略（不报错）。
@@ -320,9 +428,12 @@ impl SessionToolFace {
                 .iter()
                 .map(|tool| tool.name.clone())
                 .collect();
-        } else {
+        } else if !self.pinned {
             // 稀疏激活只补核心工具；legacy 路径补固定高频面。两条路径都要覆盖
             // 「目录后新增的固定工具」，否则它们会被发现器意外隐藏。
+            //
+            // `pinned`（Bloom 锚定）跳过这一步：可见面由锚定集合 + 发现结果决定，
+            // 补常驻面等于静默绕过锚定。
             let preferred: &[&str] = if crate::agent::sparse_activation::enabled() {
                 crate::agent::sparse_activation::CORE_TOOL_NAMES
             } else {
@@ -367,19 +478,25 @@ impl SessionToolFace {
     }
 
     /// 首轮 schema 不得超出本轮实际上下文预算（含发现工具）。
+    ///
+    /// **常驻集合不可裁剪**：预算不足时只剔非常驻工具（同组内 schema 最大优先），
+    /// 非常驻剔完仍超预算就停手并告警——宁可少暴露非常驻工具，也不让
+    /// read_file / write_file / use_skill 之类核心能力在首轮消失。
+    /// 每次裁剪都留一条 `tool_face_budget_trim` 告警（裁了谁、剩多少预算），
+    /// 不做静默截断。
     fn fit_budget(&mut self) {
         let budget = crate::agent::turn_budget::context_window_tokens() as usize
             / TOOL_SCHEMA_BUDGET_FRACTION;
+        let mut trimmed: Vec<String> = Vec::new();
         loop {
-            if estimate_tool_schema_tokens(&self.active_tools()) <= budget {
-                return;
+            let used = estimate_tool_schema_tokens(&self.active_tools());
+            if used <= budget {
+                break;
             }
-            // 确定性剔除：schema 最大的工具优先（同尺寸按名字倒序），保证同目录同结果。
-            // 注意：硬预算守卫优先于“核心常驻”——单个 140KB 的 schema 不得把首轮撑爆；
-            // 核心不可被 **top-k** 挤掉，但可以被这个安全阀移除（既有回归锁已钉死）。
             let mut ranked: Vec<(usize, String)> = self
                 .visible
                 .iter()
+                .filter(|name| !self.is_resident_tool(name))
                 .filter_map(|name| {
                     self.available
                         .iter()
@@ -392,13 +509,99 @@ impl SessionToolFace {
                         })
                 })
                 .collect();
-            ranked.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+            ranked.sort_by(|a, b| {
+                b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1))
+            });
             match ranked.first() {
                 Some((_, name)) => {
-                    self.visible.remove(name);
+                    if self.visible.remove(name) {
+                        trimmed.push(name.clone());
+                    }
                 }
-                None => return,
+                None => {
+                    // 只剩常驻集合仍超预算：常驻工具不许从可见面剔除，但单个超大 schema
+                    // （如 140KB description 的 read_file）仍必须被收敛——否则"首轮
+                    // 不得超预算"的硬约束形同虚设。只截 description，保住 name /
+                    // parameters / 可见性，核心能力首轮依旧可调用。截断后重新估算，
+                    // 确保落回与 metrics 相同的预算口径。
+                    self.shrink_resident_descriptions_to_budget(budget);
+                    let used_after = estimate_tool_schema_tokens(&self.active_tools());
+                    if used_after > budget {
+                        // 描述已压到下限仍超预算：如实告警，不再继续裁核心工具。
+                        tracing::warn!(
+                            event = "tool_face_budget_exceeded",
+                            used_tokens = used_after,
+                            budget_tokens = budget,
+                            resident_tools = self.visible.len(),
+                            "常驻工具 schema 已超预算，description 收敛到下限后仍无法满足预算"
+                        );
+                    }
+                    break;
+                }
             }
+        }
+        if !trimmed.is_empty() {
+            trimmed.sort();
+            tracing::warn!(
+                event = "tool_face_budget_trim",
+                removed = ?trimmed,
+                removed_count = trimmed.len(),
+                visible_tools = self.visible.len(),
+                used_tokens = estimate_tool_schema_tokens(&self.active_tools()),
+                budget_tokens = budget,
+                "首轮工具 schema 超预算：已按“非常驻优先”裁剪，常驻集合保持可见"
+            );
+        }
+    }
+
+    /// 把可见常驻工具的 description 折半收敛，直到首轮估算落回预算内。
+    ///
+    /// 触发条件：`fit_budget` 已剔完所有非常驻工具，但单个常驻工具的 schema
+    /// 仍超预算——此时无法靠"剔除"解决，因为常驻集合必须保持可见。只动
+    /// description：保留 name / parameters / visible，核心能力不会被移除。
+    ///
+    /// 每轮挑"可见 + 常驻 + description 最长"的工具折半，用重新估算（而非推算）
+    /// 对齐 [`estimate_tool_schema_tokens`] 的 JSON 转义口径；按字符截断保证 UTF-8
+    /// 安全，真被截短时补省略号表示内容已收敛。`RESIDENT_DESC_FLOOR` 防止截空，
+    /// 到达下限即停手，绝不把工具从可见面摘掉。
+    fn shrink_resident_descriptions_to_budget(&mut self, budget: usize) {
+        // 折半收敛至多 32 轮足矣（140k 字符约 13 轮落回预算）；上限兜底防意外死循环。
+        for _ in 0..32 {
+            if estimate_tool_schema_tokens(&self.active_tools()) <= budget {
+                return;
+            }
+            let victim = self
+                .available
+                .iter()
+                .filter(|tool| {
+                    self.visible.contains(&tool.name)
+                        && self.is_resident_tool(&tool.name)
+                        && tool.description.chars().count() > RESIDENT_DESC_FLOOR
+                })
+                .max_by_key(|tool| tool.description.chars().count())
+                .map(|tool| tool.name.clone());
+            let Some(name) = victim else {
+                return; // 没有可再收敛的常驻工具
+            };
+            if let Some(tool) = self.available.iter_mut().find(|tool| tool.name == name) {
+                let count = tool.description.chars().count();
+                let keep = (count / 2).max(RESIDENT_DESC_FLOOR);
+                let shortened: String = tool.description.chars().take(keep).collect();
+                tool.description = if keep < count {
+                    format!("{shortened}…")
+                } else {
+                    shortened
+                };
+            }
+        }
+    }
+
+    /// 是否为常驻集合成员（`CORE_TOOL_NAMES`；稀疏路由关闭时用 `FIXED_FACE`）。
+    fn is_resident_tool(&self, name: &str) -> bool {
+        if crate::agent::sparse_activation::enabled() {
+            crate::agent::sparse_activation::is_core_tool(name)
+        } else {
+            FIXED_FACE.contains(&name)
         }
     }
 }
@@ -603,6 +806,25 @@ impl ToolDisclosure {
         Self::assemble(face, request, mode)
     }
 
+    /// 收窄面 + 全量目录（Bloom 锚定）：目录对齐用 `catalog`，可见面保持锚定收窄。
+    ///
+    /// `visible` 只用于可读性与断言（面在创建时已按它收窄），`reconcile` 因 `pinned`
+    /// 不会再补常驻工具；发现器仍可把任意未暴露工具真正加载进可见面。
+    pub fn with_face_narrowed(
+        catalog: &[ToolDef],
+        _visible: &[ToolDef],
+        request: &str,
+        mode: ModeKind,
+        face: Arc<Mutex<SessionToolFace>>,
+    ) -> Self {
+        {
+            // 目录对齐用全量目录；`pinned` 面不会因此补常驻工具。
+            let mut guard = face.lock().unwrap_or_else(|e| e.into_inner());
+            guard.reconcile(catalog.to_vec(), mode);
+        }
+        Self::assemble(face, request, mode)
+    }
+
     /// 本轮的会话面（供运行时/测试观察；扩展结果跨轮保留）。
     pub fn face(&self) -> Arc<Mutex<SessionToolFace>> {
         Arc::clone(&self.face)
@@ -749,11 +971,41 @@ impl ToolDisclosure {
     }
 }
 
+/// 渐进披露索引最多列出的工具条数（其余靠 query 精确检索）。
+const MAX_INDEX_ITEMS: usize = 80;
+
 /// 构造发现工具的 schema；仅作 function calling 描述，不执行外部动作。
 pub fn discover_tool_def() -> ToolDef {
+    discover_tool_def_with_index(&[])
+}
+
+/// 带「未展开工具索引」的发现工具 schema。
+///
+/// `index` 是当前未暴露工具的 (名字, 一行描述)。索引常驻在描述里，让模型在首轮
+/// 就知道哪些能力存在、需要时用 `_marguerite_discover_tools` 展开完整 schema。
+pub fn discover_tool_def_with_index(index: &[(String, String)]) -> ToolDef {
+    let mut description = String::from(
+        "按需查找当前未加载的工具。输入自然语言能力或工具名；系统会将匹配工具的完整参数 schema 加入下一轮，随后即可直接调用。它只发现工具，不执行操作。",
+    );
+    if !index.is_empty() {
+        description.push_str("\n\n未展开工具（名字｜一句描述，完整 schema 需调用本工具发现）：\n");
+        for (name, line) in index.iter().take(MAX_INDEX_ITEMS) {
+            if line.is_empty() {
+                description.push_str(&format!("- {name}\n"));
+            } else {
+                description.push_str(&format!("- {name}｜{line}\n"));
+            }
+        }
+        if index.len() > MAX_INDEX_ITEMS {
+            description.push_str(&format!(
+                "……另有 {} 个未列出；请用 query 精确检索。\n",
+                index.len() - MAX_INDEX_ITEMS
+            ));
+        }
+    }
     ToolDef {
         name: DISCOVER_TOOLS_NAME.to_string(),
-        description: "按需查找当前未加载的工具。输入自然语言能力或工具名；系统会将匹配工具的完整参数 schema 加入下一轮，随后即可直接调用。它只发现工具，不执行操作。".to_string(),
+        description,
         parameters: json!({
             "type": "object",
             "properties": {
@@ -1019,6 +1271,103 @@ mod tests {
             .any(|tool| tool.name == "office_automation"));
     }
 
+    /// 不变量：首轮可见面必须包含 `CORE_TOOL_NAMES ∩ available`，
+    /// 即使非常驻工具的 schema 把预算撑爆也不得裁掉常驻集合。
+    #[test]
+    fn initial_face_keeps_resident_core_under_budget_pressure() {
+        let core = [
+            "read_file",
+            "write_file",
+            "str_replace_editor",
+            "list_dir",
+            "shell_exec",
+            "list_skills",
+            "use_skill",
+        ];
+        let mut tools: Vec<ToolDef> = core
+            .iter()
+            .map(|name| {
+                // read_file 故意给一个超大 schema：常驻集合即使超预算也不得被裁。
+                let desc = if *name == "read_file" {
+                    "x".repeat(2_000_000)
+                } else {
+                    "核心工具".to_string()
+                };
+                tool(name, &desc)
+            })
+            .collect();
+        // 目录必须 > MAX_INITIAL_TOOLS 才会启用发现器（否则窄目录全量暴露）。
+        for i in 0..30 {
+            tools.push(tool(&format!("filler_{i}"), "普通工具"));
+        }
+        // 非常驻工具用超大 schema 撑爆任何合理预算（8MB ASCII ≈ 2.7M tokens，
+        // 即使上下文窗口按 1M 计算也会触发裁剪）。
+        tools.push(tool("giant_0", &"x".repeat(8_000_000)));
+        for i in 1..4 {
+            tools.push(tool(&format!("giant_{i}"), "普通非常驻工具"));
+        }
+        let disclosure = ToolDisclosure::new(&tools, "读一个文件", ModeKind::Agent);
+        let names: Vec<String> = disclosure
+            .active_tools()
+            .into_iter()
+            .map(|tool| tool.name)
+            .collect();
+        for required in core {
+            assert!(
+                names.iter().any(|name| name == required),
+                "预算裁剪不得移除常驻工具 {required}：{names:?}"
+            );
+        }
+        // 非常驻的超大 schema 被裁掉，但名字仍留在发现器索引里。
+        assert!(!names.iter().any(|name| name == "giant_0"), "{names:?}");
+        let discover = disclosure
+            .active_tools()
+            .into_iter()
+            .find(|tool| tool.name == DISCOVER_TOOLS_NAME)
+            .expect("宽目录应启用发现器");
+        assert!(
+            discover.description.contains("giant_0"),
+            "未展开工具必须留在索引里：{}",
+            discover.description
+        );
+        let available = disclosure.metrics().available_tools;
+        assert!(
+            disclosure.metrics().initially_exposed_tools >= core.len().min(available),
+            "initially_exposed 必须覆盖常驻集合"
+        );
+    }
+
+    /// 回归锁：Bloom 锚定冷启动只给 shell_exec/str_replace_editor 时，
+    /// 常驻读写与技能发现工具仍必须首轮可见（历史缺陷：模型自述“没有 read_file”）。
+    #[test]
+    fn anchored_narrowed_face_still_exposes_resident_core() {
+        let catalog = vec![
+            tool("read_file", "读取文件"),
+            tool("write_file", "写入文件"),
+            tool("str_replace_editor", "编辑文件"),
+            tool("shell_exec", "执行命令"),
+            tool("list_skills", "列出技能"),
+            tool("use_skill", "加载技能"),
+            tool("office_automation", "生成 Office 文档"),
+        ];
+        let anchored = vec![
+            tool("shell_exec", "执行命令"),
+            tool("str_replace_editor", "编辑文件"),
+        ];
+        let face = SessionToolFace::bootstrap_narrowed(catalog, &anchored, ModeKind::Agent);
+        let names: Vec<String> = face
+            .active_tools()
+            .into_iter()
+            .map(|tool| tool.name)
+            .collect();
+        for required in ["read_file", "write_file", "list_skills", "use_skill"] {
+            assert!(
+                names.iter().any(|name| name == required),
+                "锚定收窄不得移除常驻工具 {required}：{names:?}"
+            );
+        }
+    }
+
     #[test]
     fn ask_mode_does_not_advertise_or_discover_denied_write_tools() {
         let tools = vec![
@@ -1109,7 +1458,9 @@ mod tests {
 
     #[test]
     fn oversized_schema_is_removed_to_respect_the_hard_initial_budget() {
-        let mut tools: Vec<ToolDef> = (0..20)
+        // 目录必须严格超过 MAX_INITIAL_TOOLS（22）才会启用发现器；
+        // 正好 22 件会被当作窄目录全量暴露，这条预算守卫根本没被触发。
+        let mut tools: Vec<ToolDef> = (0..22)
             .map(|i| tool(&format!("special_tool_{i}"), "专用能力"))
             .collect();
         tools.push(tool("read_file", &"x".repeat(140_000)));
@@ -1205,6 +1556,79 @@ mod tests {
                 "会话工具面不得随用户文本变化：{request}"
             );
         }
+    }
+
+    #[test]
+    fn bloom_narrow_face_deadlock_repro() {
+        let catalog = wide_catalog();
+        let anchor = crate::mode::anchoring::AnchorState::new();
+        let narrowed = crate::orchestration::bloom_anchor_tools(&anchor, &catalog);
+        assert_eq!(narrowed.len(), 2, "Anchored 阶段只允许 2 件工具");
+
+        let face = Arc::new(Mutex::new(SessionToolFace::bootstrap_narrowed(
+            catalog.clone(),
+            &narrowed,
+            ModeKind::Bloom,
+        )));
+        let mut disclosure = ToolDisclosure::with_face_narrowed(
+            &catalog,
+            &narrowed,
+            "帮我截个图",
+            ModeKind::Bloom,
+            face,
+        );
+
+        assert!(
+            disclosure.is_discovery_tool(DISCOVER_TOOLS_NAME),
+            "Bloom 收窄面必须仍带发现器；否则发现器自身也会同码 TOOL_SCHEMA_NOT_LOADED"
+        );
+        // 常驻集合（CORE_TOOL_NAMES）在锚定态也必须首轮可见：
+        // 历史缺陷是 Bloom 冷启动只给 2 件工具，模型因此自述“没有 computer_use/read_file”。
+        assert!(
+            disclosure.permits("computer_use"),
+            "常驻集合不得被锚定收窄裁掉"
+        );
+        assert!(disclosure.permits("shell_exec"), "锚定工具必须可用");
+        assert!(
+            !disclosure.permits("special_0"),
+            "非常驻工具仍应由发现器按需展开"
+        );
+
+        let output = disclosure.discover("special_0");
+        assert!(
+            disclosure.permits("special_0"),
+            "发现后必须真正把 schema 装上：{output}"
+        );
+        assert!(
+            disclosure
+                .active_tools()
+                .iter()
+                .any(|tool| tool.name == "special_0"),
+            "下一轮请求必须包含 special_0"
+        );
+        assert!(
+            !disclosure.permits("__not_a_tool"),
+            "目录外工具不得被放行"
+        );
+    }
+
+    /// 截断提示点名的 `tool_output_retrieve` 必须在首轮可见。
+    ///
+    /// 修复前：它只在目录里、不在固定面，宽目录下首轮不可见 → 模型照提示调用
+    /// 直接拿到 `TOOL_SCHEMA_NOT_LOADED`。修复后：常驻首轮面。
+    #[test]
+    fn tool_output_retrieve_is_in_the_first_round_face() {
+        let mut catalog = wide_catalog();
+        catalog.push(tool(
+            "tool_output_retrieve",
+            "取回被截断的工具输出全文（按指纹）",
+        ));
+        let face = SessionToolFace::bootstrap(catalog, ModeKind::Agent);
+        assert!(face.discovery_enabled, "宽目录应启用按需发现");
+        assert!(
+            face.exposes("tool_output_retrieve"),
+            "截断提示点名的工具必须首轮可见，否则模型调用直接 TOOL_SCHEMA_NOT_LOADED"
+        );
     }
 
     #[test]

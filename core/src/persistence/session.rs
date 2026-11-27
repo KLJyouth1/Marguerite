@@ -67,6 +67,11 @@ pub struct TurnAttempt {
     pub request_id: Option<String>,
     pub started_at: String,
     pub finished_at: Option<String>,
+    /// 上游原始错误原文（归因用；成功/取消时为 None）。
+    ///
+    /// 只加字段不改既有查询语义：`failed` 时它是「为什么失败」的唯一痕迹，
+    /// 任务总览要直接展示它，而不是让用户自己翻日志。
+    pub error_message: Option<String>,
 }
 
 /// `LIKE` 模式里的元字符转义（查询里有 `%`/`_` 时不能当通配符）。
@@ -160,12 +165,14 @@ impl SessionManager {
 
     /// 初始化数据库
     pub fn init(&mut self) -> Result<()> {
-        let db = Connection::open(&self.db_path)?;
+        let mut connection = Connection::open(&self.db_path)?;
         // W3（2026-10-30）：这个库每轮至少写 2 条（会话快照 + 消息行），工具回合再各加
         // 1–2 条，全部走 autocommit。默认的 DELETE+FULL 意味着每条语句一次 fsync ——
         // 与 long_running 当年「8279 条后全量重写 49.5 s」同一类病灶，只是这里单次更小、
         // 次数更多，用户感知从「卡住」变成「SSD 一直在写」。
-        crate::persistence::apply_sqlite_write_pragmas(&db, "sessions.db", "NORMAL");
+        crate::persistence::apply_sqlite_write_pragmas(&connection, "sessions.db", "NORMAL");
+        // 先取得写锁再查列，避免并发连接同时判断缺列后重复 ALTER。
+        let db = connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS sessions (
                 session_id TEXT PRIMARY KEY,
@@ -267,6 +274,37 @@ impl SessionManager {
         if !has_tool_ok_col {
             db.execute_batch("ALTER TABLE session_messages ADD COLUMN tool_ok INTEGER;")?;
         }
+        // 迁移（失败可归因）：工具行必须能回答「失败属于哪一轮、从何时开始」。
+        // `timestamp` 是**结束**时间；`started_at` 与之配对给出耗时区间；
+        // `turn_id` 是网关发起的回合标识（`turn-<uuid>`），复盘时据此串起整轮证据。
+        // 旧库只增列：历史行这两列为 NULL（诚实降级，不伪造归属）。
+        let has_turn_id_col: bool = db
+            .prepare("PRAGMA table_info(session_messages)")?
+            .query_map([], |row| row.get::<_, String>(1))?
+            .filter_map(|r| r.ok())
+            .any(|name| name == "turn_id");
+        if !has_turn_id_col {
+            db.execute_batch("ALTER TABLE session_messages ADD COLUMN turn_id TEXT;")?;
+        }
+        let has_started_at_col: bool = db
+            .prepare("PRAGMA table_info(session_messages)")?
+            .query_map([], |row| row.get::<_, String>(1))?
+            .filter_map(|r| r.ok())
+            .any(|name| name == "started_at");
+        if !has_started_at_col {
+            db.execute_batch("ALTER TABLE session_messages ADD COLUMN started_at TEXT;")?;
+        }
+        // 迁移（失败可归因）：回合尝试行保留**原始错误原文**。`error_code` /
+        // `error_class` 是给人看的分类，追根因必须能看到上游原话（401/402 正文、
+        // 超时文案等）。旧库只增列，历史行 NULL。
+        let has_error_msg_col: bool = db
+            .prepare("PRAGMA table_info(turn_attempts)")?
+            .query_map([], |row| row.get::<_, String>(1))?
+            .filter_map(|r| r.ok())
+            .any(|name| name == "error_message");
+        if !has_error_msg_col {
+            db.execute_batch("ALTER TABLE turn_attempts ADD COLUMN error_message TEXT;")?;
+        }
         // 迁移（2026-11-02 发送侧幂等）：客户端消息 id。同一 (session, client_message_id)
         // 只允许一行 —— 丢响应重试 / 前端重发同一请求时，DB 从结构上拒绝第二条。
         // 旧库该列为 NULL，不影响既有行；partial unique index 只约束非空值。
@@ -277,6 +315,16 @@ impl SessionManager {
             .any(|name| name == "client_message_id");
         if !has_client_msg_col {
             db.execute_batch("ALTER TABLE session_messages ADD COLUMN client_message_id TEXT;")?;
+        }
+        // 附件元数据（JSON 数组：name/mime/size/id）。历史回填凭它重建 chip，
+        // 不把文件内容写进消息正文（正文仍是用户原话）。
+        let has_attachments_col: bool = db
+            .prepare("PRAGMA table_info(session_messages)")?
+            .query_map([], |row| row.get::<_, String>(1))?
+            .filter_map(|r| r.ok())
+            .any(|name| name == "attachments");
+        if !has_attachments_col {
+            db.execute_batch("ALTER TABLE session_messages ADD COLUMN attachments TEXT;")?;
         }
         db.execute_batch(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_session_messages_client_id
@@ -306,7 +354,8 @@ impl SessionManager {
         crate::bot::migration::ensure_column(&db, "sessions.db", "sessions", "agent_id", "TEXT")
             .map_err(|e| anyhow::anyhow!(e))?;
         db.execute_batch("CREATE INDEX IF NOT EXISTS idx_sessions_agent ON sessions(agent_id);")?;
-        self.db = Some(db);
+        db.commit()?;
+        self.db = Some(connection);
         Ok(())
     }
 
@@ -607,6 +656,24 @@ impl SessionManager {
         })
     }
 
+    /// 该 key 是否已在 `sessions` 表落库。
+    ///
+    /// 只回答「存在与否」，不伪造快照成功：`load_snapshot` 的
+    /// `QueryReturnedNoRows` 仍如实返回 Err，由上层决定它是「键未落库」还是
+    /// 「读库真失败」。查询本身失败（锁超时、库损坏等）也照常返回 Err。
+    pub fn session_exists(&self, session_id: &str) -> Result<bool> {
+        let db = self.db()?;
+        match db.query_row(
+            "SELECT 1 FROM sessions WHERE session_id = ?1 LIMIT 1",
+            rusqlite::params![session_id],
+            |_| Ok(()),
+        ) {
+            Ok(()) => Ok(true),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     /// 列出会话
     pub fn list_sessions(&self, limit: usize) -> Result<Vec<SessionInfo>> {
         self.query_sessions(Some(limit))
@@ -795,15 +862,21 @@ impl SessionManager {
         }
     }
 
-    /// 更新会话摘要/标题（sessions.patch RPC 后端实现）
+    /// 更新会话摘要/标题（sessions.patch RPC 后端实现）。
+    ///
+    /// 行不存在（affected rows = 0）必须报错：旧实现忽略受影响行数直接
+    /// `Ok(())`，调用方据此回 `ok:true`，而 `sessions.get/list` 仍是旧标题。
     pub fn update_summary(&self, session_id: &str, title: Option<&str>) -> Result<()> {
         let db = self.db()?;
         match title {
             Some(t) if !t.is_empty() => {
-                db.execute(
+                let updated = db.execute(
                     "UPDATE sessions SET summary = ?1, updated_at = ?2 WHERE session_id = ?3",
                     rusqlite::params![t, Utc::now().to_rfc3339(), session_id],
                 )?;
+                if updated == 0 {
+                    anyhow::bail!("会话不存在: {session_id}");
+                }
             }
             _ => {}
         }
@@ -1059,6 +1132,37 @@ impl SessionManager {
         Ok(true)
     }
 
+    /// 给刚写入的用户消息补附件元数据（JSON 数组文本）。
+    ///
+    /// 为什么是「补写」而不是「随消息一起插」：附件落盘（materialize）在用户消息
+    /// 落盘之后，失败要整轮报错；先插后补能保持既有的失败语义不变。返回受影响
+    /// 行数，0 表示没匹配到（重试去重/无 client id 的旧调用），调用方只记日志。
+    pub fn set_message_attachments(
+        &self,
+        session_id: &str,
+        client_message_id: Option<&str>,
+        attachments_json: &str,
+    ) -> Result<usize> {
+        let db = self.db()?;
+        let cmid = client_message_id.map(str::trim).filter(|s| !s.is_empty());
+        let affected = match cmid {
+            Some(cmid) => db.execute(
+                "UPDATE session_messages SET attachments = ?1
+                 WHERE session_id = ?2 AND client_message_id = ?3 AND role = 'user'",
+                rusqlite::params![attachments_json, session_id, cmid],
+            )?,
+            // 无 client id（CLI/TUI 旧调用）：认最后一条用户行。
+            None => db.execute(
+                "UPDATE session_messages SET attachments = ?1
+                 WHERE id = (SELECT id FROM session_messages
+                             WHERE session_id = ?2 AND role = 'user'
+                             ORDER BY id DESC LIMIT 1)",
+                rusqlite::params![attachments_json, session_id],
+            )?,
+        };
+        Ok(affected)
+    }
+
     /// 该会话是否已落盘过这个客户端消息 id（发送侧幂等预检）。
     pub fn has_client_message(&self, session_id: &str, client_message_id: &str) -> Result<bool> {
         let db = self.db()?;
@@ -1151,7 +1255,14 @@ impl SessionManager {
         Ok(())
     }
 
-    /// 收口一次回合尝试（成功 / 失败），写入错误分类与 provider request_id。
+    /// 收口一次回合尝试（成功 / 失败），写入错误分类、provider request_id
+    /// 与**原始错误原文**（`error_message`）。
+    ///
+    /// `error_message` 是归因的最低要求：只有分类码（`HTTP_402`）时，复盘只能
+    /// 知道「发生过」，看不到上游到底说了什么（余额不足 / 模型不存在 / 限流）。
+    // 8 个参数与 `turn_attempts` 表的列一一对应；拆成 struct 会让所有调用点
+    // 多一层包装而收益有限，这里显式豁免并保留逐列语义。
+    #[allow(clippy::too_many_arguments)]
     pub fn finish_turn_attempt(
         &self,
         task_id: &str,
@@ -1159,13 +1270,14 @@ impl SessionManager {
         error_code: Option<&str>,
         error_class: Option<&str>,
         request_id: Option<&str>,
+        error_message: Option<&str>,
         finished_at: &str,
     ) -> Result<()> {
         let db = self.db()?;
         db.execute(
             "UPDATE turn_attempts SET
                 status = ?2, error_code = ?3, error_class = ?4,
-                request_id = ?5, finished_at = ?6
+                request_id = ?5, error_message = ?6, finished_at = ?7
              WHERE task_id = ?1",
             rusqlite::params![
                 task_id,
@@ -1173,10 +1285,67 @@ impl SessionManager {
                 error_code,
                 error_class,
                 request_id,
+                error_message,
                 finished_at
             ],
         )?;
         Ok(())
+    }
+
+    /// 把一条仍在 `running` 的回合尝试收口为终态；已收口则**不动**。
+    ///
+    /// 取消路径需要它：`sessions.abort` 只 abort 运行句柄，若直接 `UPDATE` 会把
+    /// 同时完成的成功回合覆盖成 `cancelled`（把成功说成取消，同样是不实状态）。
+    /// 返回 `true` = 本次真的把 running 行收口了。
+    pub fn finish_turn_attempt_if_running(
+        &self,
+        task_id: &str,
+        status: &str,
+        error_code: Option<&str>,
+        error_class: Option<&str>,
+        error_message: Option<&str>,
+        finished_at: &str,
+    ) -> Result<bool> {
+        let db = self.db()?;
+        let changed = db.execute(
+            "UPDATE turn_attempts SET
+                status = ?2, error_code = ?3, error_class = ?4,
+                error_message = ?5, finished_at = ?6
+             WHERE task_id = ?1 AND status = 'running'",
+            rusqlite::params![
+                task_id,
+                status,
+                error_code,
+                error_class,
+                error_message,
+                finished_at
+            ],
+        )?;
+        Ok(changed > 0)
+    }
+
+    /// 回合仍在 running 时标注失败原因（不改 status / finished_at）。
+    ///
+    /// 计划子步骤失败（如预算硬顶）发生在回合中途：若不在此落库，回合收口的
+    /// partial 分支只能写 null，复盘与 UI 都拿不到原因。只动 running 行的错误三列。
+    pub fn annotate_running_turn_attempt(
+        &self,
+        session_id: &str,
+        error_code: &str,
+        error_class: &str,
+        error_message: &str,
+    ) -> Result<bool> {
+        let db = self.db()?;
+        let changed = db.execute(
+            "UPDATE turn_attempts SET error_code = ?2, error_class = ?3, error_message = ?4
+             WHERE id = (
+                 SELECT id FROM turn_attempts
+                 WHERE session_id = ?1 AND status = 'running'
+                 ORDER BY id DESC LIMIT 1
+             )",
+            rusqlite::params![session_id, error_code, error_class, error_message],
+        )?;
+        Ok(changed > 0)
     }
 
     /// 会话最近一次尝试（按写入顺序）。`chat.retry` 据此判断「是否有正在跑的尝试」
@@ -1185,7 +1354,8 @@ impl SessionManager {
         let db = self.db()?;
         let row = db.query_row(
             "SELECT session_id, client_request_id, attempt, task_id, status,
-                    error_code, error_class, request_id, started_at, finished_at
+                    error_code, error_class, request_id, started_at, finished_at,
+                    error_message
              FROM turn_attempts WHERE session_id = ?1 ORDER BY id DESC LIMIT 1",
             rusqlite::params![session_id],
             row_to_turn_attempt,
@@ -1197,12 +1367,37 @@ impl SessionManager {
         }
     }
 
+    /// 一次查询取回**每个会话最近一次**回合尝试（任务总览用）。
+    ///
+    /// 为什么不逐会话调 [`Self::latest_turn_attempt`]：`sessions.list` 单次可返回
+    /// 200 行，逐行查询就是 200 次 SQLite 往返（每次还带 prepare）。这里用一条
+    /// `MAX(id) GROUP BY session_id` 的关联子查询换一次往返，语义完全一致。
+    pub fn latest_turn_attempts(&self) -> Result<std::collections::HashMap<String, TurnAttempt>> {
+        let db = self.db()?;
+        let mut stmt = db.prepare(
+            "SELECT a.session_id, a.client_request_id, a.attempt, a.task_id, a.status,
+                    a.error_code, a.error_class, a.request_id, a.started_at, a.finished_at,
+                    a.error_message
+             FROM turn_attempts a
+             JOIN (SELECT session_id, MAX(id) AS id FROM turn_attempts GROUP BY session_id) m
+               ON a.id = m.id",
+        )?;
+        let rows = stmt.query_map([], row_to_turn_attempt)?;
+        let mut out = std::collections::HashMap::new();
+        for row in rows {
+            let attempt = row?;
+            out.insert(attempt.session_id.clone(), attempt);
+        }
+        Ok(out)
+    }
+
     /// 会话的全部尝试（升序；供测试与审计查询）。
     pub fn turn_attempts(&self, session_id: &str) -> Result<Vec<TurnAttempt>> {
         let db = self.db()?;
         let mut stmt = db.prepare(
             "SELECT session_id, client_request_id, attempt, task_id, status,
-                    error_code, error_class, request_id, started_at, finished_at
+                    error_code, error_class, request_id, started_at, finished_at,
+                    error_message
              FROM turn_attempts WHERE session_id = ?1 ORDER BY id",
         )?;
         let rows = stmt
@@ -1210,6 +1405,24 @@ impl SessionManager {
             .filter_map(Result::ok)
             .collect();
         Ok(rows)
+    }
+
+    /// 测试辅助：读取指定尝试的原始错误原文（`error_message` 列）。
+    ///
+    /// `TurnAttempt` 故意不扩字段（会牵动所有查询与构造点）；归因验收只需要
+    /// 「这一行的 error_message 到底有没有写进去」，单点读取即可。
+    #[cfg(test)]
+    pub fn turn_attempt_error_message(&self, task_id: &str) -> Result<Option<String>> {
+        let db = self.db()?;
+        match db.query_row(
+            "SELECT error_message FROM turn_attempts WHERE task_id = ?1",
+            rusqlite::params![task_id],
+            |row| row.get(0),
+        ) {
+            Ok(v) => Ok(v),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e.into()),
+        }
     }
 
     /// 追加一条**工具调用**记录（`role='tool'`）。
@@ -1231,10 +1444,45 @@ impl SessionManager {
         ok: Option<bool>,
         timestamp_rfc3339: &str,
     ) -> Result<()> {
+        self.append_tool_message_audited(
+            session_id,
+            tool_name,
+            tool_input,
+            tool_output,
+            elapsed_ms,
+            ok,
+            timestamp_rfc3339,
+            None,
+            None,
+        )
+        .map(|_| ())
+    }
+
+    /// 带回合归属的工具行落盘（失败归因用）。
+    ///
+    /// 与 [`Self::append_tool_message`] 的唯一区别是多写 `turn_id` / `started_at`
+    /// 两列，并返回新行 id（供去重命中时补写归属）。`content` 在失败行里带上
+    /// **错误原文首行**——历史侧若只读 `content` 也不会再只看到 `[shell_exec]`。
+    ///
+    /// `timestamp_rfc3339` 是**结束**时间；`started_at` 由调用方按真实开始时刻给。
+    #[allow(clippy::too_many_arguments)]
+    pub fn append_tool_message_audited(
+        &self,
+        session_id: &str,
+        tool_name: &str,
+        tool_input: &str,
+        tool_output: &str,
+        elapsed_ms: Option<u64>,
+        ok: Option<bool>,
+        timestamp_rfc3339: &str,
+        turn_id: Option<&str>,
+        started_at: Option<&str>,
+    ) -> Result<i64> {
         let db = self.db()?;
         let now = Utc::now().to_rfc3339();
         let input = truncate_chars(tool_input.trim(), MAX_STORED_TOOL_FIELD_CHARS);
         let output = truncate_chars(tool_output.trim(), MAX_STORED_TOOL_FIELD_CHARS);
+        let content = tool_row_content(tool_name, &output, ok);
         let tx = db.unchecked_transaction()?;
         tx.execute(
             "INSERT OR IGNORE INTO sessions
@@ -1244,19 +1492,23 @@ impl SessionManager {
         )?;
         tx.execute(
             "INSERT INTO session_messages
-                (session_id, role, content, tool_name, tool_input, tool_output, elapsed_ms, tool_ok, timestamp)
-             VALUES (?1, 'tool', ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                (session_id, role, content, tool_name, tool_input, tool_output, elapsed_ms,
+                 tool_ok, timestamp, turn_id, started_at)
+             VALUES (?1, 'tool', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             rusqlite::params![
                 session_id,
-                format!("[{tool_name}]"),
+                content,
                 tool_name,
                 input,
                 output,
                 elapsed_ms.map(|ms| ms as i64),
                 ok.map(|v| if v { 1i64 } else { 0i64 }),
-                timestamp_rfc3339
+                timestamp_rfc3339,
+                turn_id.map(str::trim).filter(|s| !s.is_empty()),
+                started_at,
             ],
         )?;
+        let row_id = tx.last_insert_rowid();
         tx.execute(
             "UPDATE sessions SET
                 message_count = (SELECT COUNT(*) FROM session_messages WHERE session_id = ?1),
@@ -1265,6 +1517,28 @@ impl SessionManager {
             rusqlite::params![session_id, now],
         )?;
         tx.commit()?;
+        Ok(row_id)
+    }
+
+    /// 去重命中时补写回合归属（旧行由引擎侧先落盘、只有网关知道 `turn_id`）。
+    pub fn backfill_tool_audit(
+        &self,
+        row_id: i64,
+        turn_id: Option<&str>,
+        started_at: Option<&str>,
+    ) -> Result<()> {
+        let db = self.db()?;
+        db.execute(
+            "UPDATE session_messages SET
+                turn_id = COALESCE(turn_id, ?2),
+                started_at = COALESCE(started_at, ?3)
+             WHERE id = ?1",
+            rusqlite::params![
+                row_id,
+                turn_id.map(str::trim).filter(|s| !s.is_empty()),
+                started_at,
+            ],
+        )?;
         Ok(())
     }
 
@@ -1584,10 +1858,13 @@ fn tool_activity_db() -> &'static std::sync::Mutex<SessionManager> {
     })
 }
 
-fn tool_activity_seen() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
-    static SEEN: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+// 幂等台账：key → 已写入的 `session_messages.id`（0 = 已认领、行 id 未知）。
+// 存行 id 是为了让「引擎先写、网关后到」的重复事件还能补写回合归属，
+// 而不是像旧实现那样直接 return 把 `turn_id` 永久丢掉。
+fn tool_activity_seen() -> &'static std::sync::Mutex<std::collections::HashMap<String, i64>> {
+    static SEEN: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, i64>>> =
         std::sync::OnceLock::new();
-    SEEN.get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
+    SEEN.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
 }
 
 /// 记一次工具活动（`role='tool'` 行），供**网关桥**与**计划路径**共用。
@@ -1606,6 +1883,44 @@ pub fn append_tool_activity(
     elapsed_ms: Option<u64>,
     ok: Option<bool>,
 ) {
+    append_tool_activity_impl(
+        session, call_id, tool, input, output, elapsed_ms, ok, None, None,
+    );
+}
+
+/// 带回合归属的工具活动落盘（失败归因用）。
+///
+/// `turn_id` / `started_at` 只由知道回合身份的调用方（网关事件桥）提供；
+/// 去重命中时仍会补写到既有行上，保证「引擎先写、网关后到」不丢归属。
+#[allow(clippy::too_many_arguments)]
+pub fn append_tool_activity_audited(
+    session: &str,
+    call_id: Option<&str>,
+    tool: &str,
+    input: &str,
+    output: &str,
+    elapsed_ms: Option<u64>,
+    ok: Option<bool>,
+    turn_id: Option<&str>,
+    started_at: Option<&str>,
+) {
+    append_tool_activity_impl(
+        session, call_id, tool, input, output, elapsed_ms, ok, turn_id, started_at,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn append_tool_activity_impl(
+    session: &str,
+    call_id: Option<&str>,
+    tool: &str,
+    input: &str,
+    output: &str,
+    elapsed_ms: Option<u64>,
+    ok: Option<bool>,
+    turn_id: Option<&str>,
+    started_at: Option<&str>,
+) {
     let tool = tool.trim();
     if session.trim().is_empty() || tool.is_empty() {
         return;
@@ -1614,7 +1929,7 @@ pub fn append_tool_activity(
     // 传不过去，一旦落盘就会把测试会话混进用户的 `~/.marguerite/sessions.db`。
     // 集成测试（tests/ 目录）编译时不带 cfg(test)，仍按真实路径验证。
     if cfg!(test) {
-        let _ = (call_id, input, output, elapsed_ms, ok);
+        let _ = (call_id, input, output, elapsed_ms, ok, turn_id, started_at);
         return;
     }
     use std::hash::{Hash, Hasher};
@@ -1628,28 +1943,55 @@ pub fn append_tool_activity(
             format!("{session}|h:{:016x}", hasher.finish())
         }
     };
-    {
+    let existing = {
         let mut seen = tool_activity_seen()
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        if !seen.insert(key) {
-            return;
+        if let Some(row_id) = seen.get(&key).copied() {
+            Some(row_id)
+        } else {
+            // 先认领再落盘：并发重复事件只有一个写入者，其余走补写分支。
+            if seen.len() > MAX_TOOL_ACTIVITY_KEYS {
+                seen.clear();
+            }
+            seen.insert(key.clone(), 0);
+            None
         }
-        if seen.len() > MAX_TOOL_ACTIVITY_KEYS {
-            seen.clear();
-        }
-    }
+    };
     let manager = tool_activity_db().lock().unwrap_or_else(|e| e.into_inner());
-    if let Err(e) = manager.append_tool_message(
+    if let Some(row_id) = existing {
+        if row_id > 0 && (turn_id.is_some() || started_at.is_some()) {
+            if let Err(e) = manager.backfill_tool_audit(row_id, turn_id, started_at) {
+                tracing::warn!(err = %e, session = %session, tool = %tool, "工具行回合归属补写失败（忽略）");
+            }
+        }
+        return;
+    }
+    let timestamp = Utc::now().to_rfc3339();
+    match manager.append_tool_message_audited(
         session,
         tool,
         input,
         output,
         elapsed_ms,
         ok,
-        &Utc::now().to_rfc3339(),
+        &timestamp,
+        turn_id,
+        started_at,
     ) {
-        tracing::warn!(err = %e, session = %session, tool = %tool, "工具活动落盘失败（忽略）");
+        Ok(row_id) => {
+            tool_activity_seen()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(key, row_id);
+        }
+        Err(e) => {
+            tool_activity_seen()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&key);
+            tracing::warn!(err = %e, session = %session, tool = %tool, "工具活动落盘失败（忽略）");
+        }
     }
 }
 
@@ -1696,6 +2038,25 @@ fn backfill_placeholder_summary(
     Ok(())
 }
 
+/// 工具行的正文（`content` 列）：成功保持 `[tool]`，失败带**错误原文首行**。
+///
+/// 为什么必须写进 `content`：历史/复盘/支持包有多条读取链只取 `content`，
+/// 失败行若仍是 `[shell_exec]`，现象就是「40 条失败但查不出原因」。
+/// 完整原文仍在 `tool_output`；这里只是让最短路径也能看到原因。
+fn tool_row_content(tool_name: &str, tool_output: &str, ok: Option<bool>) -> String {
+    let failed = matches!(ok, Some(false))
+        || tool_output.trim_start().starts_with("[工具错误")
+        || tool_output.trim_start().starts_with("[工具超时");
+    if !failed {
+        return format!("[{tool_name}]");
+    }
+    let first_line = tool_output.lines().next().unwrap_or("").trim();
+    if first_line.is_empty() {
+        return format!("[{tool_name}] 失败（未记录错误原文）");
+    }
+    format!("[{tool_name}] {}", truncate_chars(first_line, 240))
+}
+
 /// 按字符（不是字节）截断，避免切断多字节字符导致乱码。
 fn truncate_chars(text: &str, max_chars: usize) -> String {    if text.chars().count() <= max_chars {
         return text.to_string();
@@ -1710,14 +2071,15 @@ fn row_to_turn_attempt(row: &rusqlite::Row<'_>) -> rusqlite::Result<TurnAttempt>
     Ok(TurnAttempt {
         session_id: row.get(0)?,
         client_request_id: row.get(1)?,
-        attempt: row.get::<_, i64>(2)? as u32,
-        task_id: row.get(3)?,
-        status: row.get(4)?,
+        attempt: row.get::<_, i64>(COL_ATTEMPT)? as u32,
+        task_id: row.get(COL_TASK_ID)?,
+        status: row.get(COL_STATUS)?,
         error_code: row.get(5)?,
         error_class: row.get(6)?,
         request_id: row.get(7)?,
         started_at: row.get(8)?,
         finished_at: row.get(9)?,
+        error_message: row.get(10)?,
     })
 }
 
@@ -2050,6 +2412,23 @@ mod tests {
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
 
+    /// `update_summary` 命中 0 行时必须报错（与 `set_reasoning_settings` 同口径）。
+    /// 旧实现忽略 affected rows 直接 `Ok(())`，调用方据此回 `ok:true`。
+    #[test]
+    fn test_update_summary_reports_zero_row_update() {
+        let (manager, tmp_dir) = setup_manager("ss_update_summary_missing");
+
+        let err = manager
+            .update_summary("session-missing", Some("新标题"))
+            .expect_err("行不存在时 affected rows = 0，必须报错");
+        assert!(
+            err.to_string().contains("会话不存在"),
+            "错误信息要能指明原因: {err}"
+        );
+
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
     /// 存量修复：init 必须把「有内容但仍是占位标题」的旧数据补成真实标题，
     /// 且**只**动占位符（用户重命名过的标题不受影响）。
     #[test]
@@ -2236,6 +2615,44 @@ mod tests {
 
         drop(manager);
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn concurrent_session_initialization_preserves_legacy_data() {
+        let dir = std::env::temp_dir().join(format!("marg_session_init_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("sessions.db");
+        {
+            let db = Connection::open(&path).unwrap();
+            db.execute_batch(
+                "CREATE TABLE sessions (
+                    session_id TEXT PRIMARY KEY, summary TEXT NOT NULL,
+                    state TEXT NOT NULL, message_count INTEGER, tokens_used INTEGER,
+                    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+                );
+                INSERT INTO sessions VALUES ('existing', 'keep me', 'idle', 0, 7, 'before', 'before');",
+            ).unwrap();
+        }
+        let barrier = std::sync::Barrier::new(8);
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..8).map(|_| scope.spawn(|| {
+                barrier.wait();
+                let mut manager = SessionManager::new(&path);
+                manager.init().unwrap();
+                let info = manager.get_session("existing").unwrap().unwrap();
+                assert_eq!(info.summary, "keep me");
+                assert_eq!(info.tokens_used, 7);
+                let count: u32 = manager.db().unwrap().query_row(
+                    "SELECT count(*) FROM pragma_table_info('turn_attempts') WHERE name = 'error_message'",
+                    [], |row| row.get(0),
+                ).unwrap();
+                assert_eq!(count, 1);
+            })).collect();
+            for handle in handles {
+                handle.join().unwrap();
+            }
+        });
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -2772,6 +3189,57 @@ mod bot_ownership_tests {
             mgr.ensure_agent_session("b", "routine-target-a").is_err(),
             "routine 只能绑定到发起它的 bot 的会话"
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 会话表的列下标（与 SELECT 顺序绑定）。
+const COL_ATTEMPT: usize = 2;
+const COL_TASK_ID: usize = 3;
+const COL_STATUS: usize = 4;
+
+#[cfg(test)]
+mod annotate_running_tests {
+    use super::*;
+
+    #[test]
+    fn annotate_writes_error_without_finishing_and_survives_partial_finish() {
+        let dir = std::env::temp_dir().join(format!("marg_annotate_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut mgr = SessionManager::new(&dir.join("sessions.db"));
+        mgr.init().unwrap();
+        mgr.begin_turn_attempt("s-ann", None, 1, "task-ann", "2026-11-17T00:00:00Z")
+            .unwrap();
+        assert!(
+            mgr.annotate_running_turn_attempt(
+                "s-ann",
+                "BUDGET_EXHAUSTED",
+                "plan_step",
+                "hard_cap: tokens 180767/157284"
+            )
+            .unwrap()
+        );
+        let row = mgr.latest_turn_attempt("s-ann").unwrap().unwrap();
+        assert_eq!(row.status, "running", "标注不得改变运行态");
+        assert_eq!(row.error_code.as_deref(), Some("BUDGET_EXHAUSTED"));
+        // partial 收口读回透传（chat.rs Ok 分支同款路径）后原因仍在。
+        mgr.finish_turn_attempt(
+            "task-ann",
+            "partial",
+            row.error_code.as_deref(),
+            row.error_class.as_deref(),
+            None,
+            row.error_message.as_deref(),
+            "2026-11-17T00:01:00Z",
+        )
+        .unwrap();
+        assert_eq!(
+            mgr.turn_attempt_error_message("task-ann").unwrap().as_deref(),
+            Some("hard_cap: tokens 180767/157284")
+        );
+        // 已收口后再标注不得命中任何行（没有 running 行）。
+        assert!(!mgr.annotate_running_turn_attempt("s-ann", "X", "y", "z").unwrap());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

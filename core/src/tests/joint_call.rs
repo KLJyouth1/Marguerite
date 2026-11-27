@@ -140,14 +140,16 @@ fn routing_resolves_models_consistently() {
     assert_eq!(resolve_role_model("unknown-role", "fallback"), "fallback");
 
     // 意图/复杂度级：默认路由规则（纯解析，不触网）
+    // 路由改写在「清单未探测到」时 fail-closed，故先声明该端点清单已探测。
+    crate::model::model_id_guard::test_support::seed_catalog_for("http://127.0.0.1:1", &[]);
     let router = ModelRouter::new(&offline_cfg("http://127.0.0.1:1"));
     assert_eq!(
         router
             .select_model(&IntentType::Code, Complexity::Medium)
             .config
             .model,
-        "deepseek-v4-flash",
-        "中等复杂度代码应路由到 flash"
+        "deepseek-flash",
+        "中等复杂度代码应路由到 flash（名字以 routing_rules.json 的上游 id 为准）"
     );
     assert_eq!(
         router

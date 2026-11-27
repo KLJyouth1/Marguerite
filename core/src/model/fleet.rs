@@ -131,7 +131,7 @@ impl FleetConfig {
                 allowed_tools: vec![],
                 system_prompt: "你是架构师，负责分析需求、设计方案、拆解任务。输出结构化计划。"
                     .to_string(),
-                max_concurrency: 1,
+                max_concurrency: SINGLE_CONCURRENCY,
             },
         );
 
@@ -146,7 +146,7 @@ impl FleetConfig {
                 allowed_tools: vec![],
                 system_prompt: "你是构建者，负责按计划执行任务、调用工具、编写代码。简洁高效。"
                     .to_string(),
-                max_concurrency: 3,
+                max_concurrency: TRIO_CONCURRENCY,
             },
         );
 
@@ -161,7 +161,7 @@ impl FleetConfig {
                 allowed_tools: vec![],
                 system_prompt: "你是审查者，负责验证结果、发现问题、给出改进建议。严格但建设性。"
                     .to_string(),
-                max_concurrency: 1,
+                max_concurrency: SINGLE_CONCURRENCY,
             },
         );
 
@@ -310,12 +310,19 @@ impl FleetRouter {
                 binding: binding.clone(),
                 source: FleetDecisionSource::Failover {
                     from: failed_role.to_string(),
-                    attempt: pos + 1,
+                    attempt: pos + ATTEMPT_STEP,
                 },
             })
         })
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 各角色的默认并发度与尝试序号步长。
+const SINGLE_CONCURRENCY: usize = 1;
+const TRIO_CONCURRENCY: usize = 3;
+const ATTEMPT_STEP: usize = 1;
 
 #[cfg(test)]
 mod tests {

@@ -5,6 +5,7 @@
 //! 长期记忆：语义向量存储与分层检索（嵌入后端可插拔，默认零依赖特征哈希）。
 
 pub mod behavior;
+pub mod candidate;
 pub mod compact;
 pub mod cross_project;
 pub mod embedding;
@@ -14,6 +15,7 @@ pub mod experience;
 pub mod federated;
 pub mod flyhash;
 pub mod gateway;
+pub mod governance;
 pub mod hooks;
 pub mod home_memory;
 pub mod lexical;
@@ -57,7 +59,7 @@ mod recall_probe;
 /// `Mutex`，5s 足够覆盖跨进程的短事务；真等不到仍然失败，但那时是真的写不进去。
 /// 跨进程等锁上限（秒）。取值理由：进程内已有 `Mutex` 兜住并发，这里只需覆盖
 /// 「另一个进程正在提交短事务」的窗口；再长会让失败路径变成长时间卡顿。
-const BUSY_TIMEOUT_SECS: u64 = 5;
+use crate::timeouts::BUSY_TIMEOUT_SECS;
 
 pub(crate) fn tune_connection(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.busy_timeout(std::time::Duration::from_secs(BUSY_TIMEOUT_SECS))?;
@@ -66,6 +68,7 @@ pub(crate) fn tune_connection(db: &rusqlite::Connection) -> rusqlite::Result<()>
     Ok(())
 }
 
+pub use self::candidate::{MemoryCandidate, MemoryRecallLedger};
 pub use self::compact::{
     compact_messages, hybrid_retrieve, render_timeline, token_economics, MemoryHit, Observation,
     TokenEconomics,

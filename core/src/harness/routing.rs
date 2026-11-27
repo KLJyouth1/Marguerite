@@ -193,9 +193,13 @@ impl std::fmt::Debug for HarnessRouter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::model_id_guard::test_support::seed_catalog_for;
     use crate::persistence::config::Config;
 
     fn router() -> HarnessRouter {
+        // 路由改写在「上游清单未探测到」时是 fail-closed 的，单测不联网，
+        // 因此先声明清单已探测；否则所有断言都会退化为「返回主模型」。
+        seed_catalog_for(&Config::default().model.base_url, &[]);
         let model_router = Arc::new(ModelRouter::new(&Config::default()));
         HarnessRouter::new(model_router)
     }
@@ -203,7 +207,9 @@ mod tests {
     #[test]
     fn test_quality_first_differs_from_cost_first() {
         let r = router();
-        // 默认路由表：Code+Complex → deepseek-v4-pro(优先级100)，Code+Medium → deepseek-v4-flash(80)
+        // 默认路由表：Code+Complex → deepseek-v4-pro(优先级100)，Code+Medium → deepseek-flash(80)
+        // 名字以 `routing_rules.json` 为准（那是发给上游的 model id）；早先这里写的
+        // `deepseek-v4-flash` 是**档案名**，只因守卫拦下改写、断言退化成主模型才碰巧通过。
         let quality = r.resolve_with(
             RoutingPolicy::QualityFirst,
             &IntentType::Code,
@@ -220,7 +226,7 @@ mod tests {
             "QualityFirst 与 CostFirst 必须选出不同模型（得到 {quality} / {cost}）"
         );
         assert_eq!(quality, "deepseek-v4-pro");
-        assert_eq!(cost, "deepseek-v4-flash");
+        assert_eq!(cost, "deepseek-flash");
     }
 
     #[test]
@@ -232,7 +238,7 @@ mod tests {
                 &IntentType::Code,
                 Complexity::Medium
             ),
-            "deepseek-v4-flash"
+            "deepseek-flash"
         );
         assert_eq!(
             r.resolve_with(
@@ -304,7 +310,7 @@ mod tests {
         assert_eq!(r.policy(), RoutingPolicy::CostFirst);
         assert_eq!(
             r.resolve(&IntentType::Code, Complexity::Complex),
-            "deepseek-v4-flash"
+            "deepseek-flash"
         );
     }
 

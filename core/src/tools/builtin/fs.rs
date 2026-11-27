@@ -156,7 +156,8 @@ pub(crate) fn write_file_tool(
     let workspace: RootSet = workspace.into();
     boxed(
         "write_file",
-        "写入（覆盖）工作区内文件，写入前自动快照旧版本。参数: path, content",
+        "写入（覆盖）工作区内文件，写入前自动快照旧版本。单次 content 建议不超过 8000 字符；\
+         更大的文件先用本工具写首段，再用 append_file 逐段追加。参数: path, content",
         json!({"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}}}),
         Arc::new(move |args| {
             let ws = workspace.clone();
@@ -198,9 +199,10 @@ pub(crate) fn write_file_tool(
                 );
                 // 记录产物到当前会话（R1 + R4：无 SESSION 时回退默认会话并告警）
                 let sess = current_session();
-                crate::tools::file_change::record_artifact(
+                crate::tools::file_change::record_artifact_at(
                     &sess,
                     p,
+                    &abs,
                     if existed { "modified" } else { "created" },
                 );
                 ok(format!("wrote {} bytes to {}", content.len(), p))
@@ -216,7 +218,8 @@ pub(crate) fn append_file_tool(
     let workspace: RootSet = workspace.into();
     boxed(
         "append_file",
-        "向工作区内文件追加内容，追加前自动快照。参数: path, content",
+        "向工作区内文件追加内容，追加前自动快照。用于大文件分段写入：每段 4000–6000 字符，\
+         写完用 read_file 核对结尾。参数: path, content",
         json!({"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}}}),
         Arc::new(move |args| {
             let ws = workspace.clone();
@@ -247,7 +250,7 @@ pub(crate) fn append_file_tool(
                     .open(&abs)?;
                 f.write_all(content.as_bytes())?;
                 let sess = current_session();
-                crate::tools::file_change::record_artifact(&sess, p, "appended");
+                crate::tools::file_change::record_artifact_at(&sess, p, &abs, "appended");
                 ok(format!("appended {} bytes to {}", content.len(), p))
             })
         }),
@@ -395,7 +398,14 @@ pub(crate) fn grep_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExecutor> 
                 let max: usize = args.get("max").and_then(|m| m.parse().ok()).unwrap_or(200);
                 let mut all = Vec::new();
                 for root in &roots {
-                    walk_files(root, &mut all);
+                    // path 可以直接指向单个文件：审计场景「grep 某个具体文件」是常态。
+                    // 旧实现对 file 调 read_dir 静默失败 → 恒返回 0 match(es)，
+                    // 而内容明明有命中（五路审计实证）。目录仍走 walk_files。
+                    if root.is_file() {
+                        all.push(root.clone());
+                    } else {
+                        walk_files(root, &mut all);
+                    }
                 }
                 all.sort();
                 all.dedup();
@@ -420,8 +430,14 @@ pub(crate) fn grep_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExecutor> 
                     };
                     let rel = roots
                         .iter()
-                        .find_map(|root| f.strip_prefix(root).ok())
-                        .unwrap_or(f)
+                        .find_map(|root| {
+                            // f == root（path 直指文件本身）时 strip_prefix 得空路径，
+                            // 回落到文件名，避免出现 ":2:line2" 这种丢文件名的命中行。
+                            f.strip_prefix(root)
+                                .ok()
+                                .filter(|p| !p.as_os_str().is_empty())
+                        })
+                        .unwrap_or_else(|| std::path::Path::new(f.file_name().unwrap_or(f.as_os_str())))
                         .to_string_lossy()
                         .replace('\\', "/");
                     for (i, line) in content.lines().enumerate() {
@@ -536,7 +552,7 @@ pub(crate) fn edit_file_tool(
                 std::fs::write(&abs, &replaced)?;
                 crate::tools::file_change::record_file_change(p, "modify", &content, &replaced, "edit_file");
                 let sess = current_session();
-                crate::tools::file_change::record_artifact(&sess, p, "modified");
+                crate::tools::file_change::record_artifact_at(&sess, p, &abs, "modified");
                 ok(format!("edited {} ({}->{} bytes)", p, content.len(), replaced.len()))
             })
         }),

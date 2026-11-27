@@ -98,9 +98,18 @@ pub fn ensure_column(
     let state = if present {
         ColumnState::Skipped
     } else {
-        conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
-            .map_err(|e| format!("{store}:{table}.{column} 迁移失败: {e}"))?;
-        ColumnState::Migrated
+        match conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {ddl}")) {
+            Ok(()) => ColumnState::Migrated,
+            Err(e) => {
+                // 存在性检查与 ALTER 之间不是原子的：另一个进程可能刚好补上了这一列。
+                // 只有列确实存在时才把 duplicate column 视为成功，其余错误照常上抛。
+                if column_present(conn, table, column).unwrap_or(false) {
+                    ColumnState::Skipped
+                } else {
+                    return Err(format!("{store}:{table}.{column} 迁移失败: {e}"));
+                }
+            }
+        }
     };
     tracing::debug!(
         store,

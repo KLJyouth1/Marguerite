@@ -31,14 +31,36 @@ use crate::memory::long_term::LocalEmbedding;
 use crate::memory::Observation;
 use crate::types::Message;
 
+thread_local! {
+    /// 单测隔离：把记忆根目录换成隔离空目录，避免并行用例或在线网关写入真实
+    /// `USERPROFILE` 记忆库，使两次同源召回读到漂移的快照。默认 None 走真实路径。
+    static MEMORY_ROOT_OVERRIDE: std::cell::RefCell<Option<PathBuf>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 /// 记忆根目录（对齐 TRAE/WorkBuddy 记忆协议）
 fn memory_root() -> PathBuf {
+    if let Some(p) = MEMORY_ROOT_OVERRIDE.with(|c| c.borrow().clone()) {
+        return p;
+    }
     std::env::var_os("USERPROFILE")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("C:\\Users"))
         .join(".trae-cn")
         .join("memory")
         .join("projects")
+}
+
+/// 单测专用：覆盖记忆根目录（thread_local，并行安全）。
+#[cfg(test)]
+pub fn set_memory_root_override_for_test(path: PathBuf) {
+    MEMORY_ROOT_OVERRIDE.with(|c| *c.borrow_mut() = Some(path));
+}
+
+/// 单测专用：清除记忆根目录覆盖。
+#[cfg(test)]
+pub fn clear_memory_root_override_for_test() {
+    MEMORY_ROOT_OVERRIDE.with(|c| *c.borrow_mut() = None);
 }
 
 /// 关注的记忆文件（project_memory.md 优先，其次 topics.md）
@@ -307,7 +329,7 @@ fn writeback_candidates(q_vec: &[f64]) -> Vec<(u64, String, String, u64, f64)> {
 /// params: `{ query: string, limit?: number }`
 pub fn cross_project_search(params: &Value) -> Value {
     let query = params.get("query").and_then(Value::as_str).unwrap_or("");
-    let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(6) as usize;
+    let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(DEFAULT_CROSS_LIMIT) as usize;
     if query.trim().is_empty() {
         return json!({ "items": [], "root": memory_root().to_string_lossy() });
     }
@@ -386,7 +408,7 @@ pub fn cross_project_search(params: &Value) -> Value {
     let items: Vec<Value> = hits
         .into_iter()
         .filter(|h| seen.insert(format!("{}.{}.{}", h.project, h.file, h.line)))
-        .take(limit.clamp(1, MAX_ITEMS))
+        .take(limit.clamp(MIN_CROSS_LIMIT, MAX_ITEMS))
         .map(|h| {
             json!({
                 "project": h.project,
@@ -685,6 +707,12 @@ pub fn snippets_to_stable_prefix(snips: &[(String, String)]) -> Option<Message> 
         .collect();
     as_stable_prefix(&observations)
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 跨项目检索的默认条数与下界。
+const DEFAULT_CROSS_LIMIT: u64 = 6;
+const MIN_CROSS_LIMIT: usize = 1;
 
 #[cfg(test)]
 mod tests {

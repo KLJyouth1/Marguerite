@@ -90,8 +90,8 @@ impl FactChecker {
         let Some(mcp) = &self.mcp else {
             return vec![];
         };
-        // 克隆以获取可变引用（McpClient 为轻量共享结构）
-        let mut mcp = mcp.clone();
+        // 克隆以获取共享句柄（McpClient 为轻量共享结构，工具缓存内部可变）
+        let mcp = mcp.clone();
         if !mcp.is_connected() {
             return vec![];
         }
@@ -334,7 +334,7 @@ mod tests {
     #[tokio::test]
     async fn test_check_with_mcp_no_lookup_tool() {
         let url = mock_mcp_server(false, false).await;
-        let mut client = McpClient::new(&url);
+        let client = McpClient::new(&url);
         client.connect().await.unwrap();
         let checker = FactChecker::new().with_mcp(client);
         let issues = checker.check_with_mcp("fs.readFileSync('./a.txt');").await;
@@ -344,7 +344,7 @@ mod tests {
     #[tokio::test]
     async fn test_check_with_mcp_full() {
         let url = mock_mcp_server(true, false).await;
-        let mut client = McpClient::new(&url);
+        let client = McpClient::new(&url);
         client.connect().await.unwrap();
         let checker = FactChecker::new().with_mcp(client);
         let issues = checker.check_with_mcp("fs.readFileSync('./a.txt');").await;
@@ -355,7 +355,7 @@ mod tests {
     #[tokio::test]
     async fn test_check_with_mcp_call_error() {
         let url = mock_mcp_server(true, true).await;
-        let mut client = McpClient::new(&url);
+        let client = McpClient::new(&url);
         client.connect().await.unwrap();
         let checker = FactChecker::new().with_mcp(client);
         let issues = checker.check_with_mcp("fs.readFileSync('./a.txt');").await;

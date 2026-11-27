@@ -56,6 +56,10 @@ pub struct Args {
     pub tools: bool,
     /// `--agent <id>`：以指定智能体的人设执行单指令链（供 `marguerite -p "..." --agent <id>` 消费）
     pub agent: Option<String>,
+    /// `--approve <ask|auto|never>`：工具回路高危操作的审批策略。
+    ///
+    /// `None` = 未显式指定：TTY 上按 `ask`（逐个询问），非 TTY 上按 `never`（拒绝）。
+    pub approve: Option<String>,
     /// `--probe` / `--deep`：显式联网深度探测（供 `doctor --probe` 消费）。
     /// 默认关闭：doctor 的默认路径必须保持离线、快速。
     pub probe: bool,
@@ -82,6 +86,7 @@ impl Default for Args {
             continue_last: false,
             tools: false,
             agent: None,
+            approve: None,
             probe: false,
         }
     }
@@ -102,6 +107,7 @@ pub const SUBCOMMANDS: &[&str] = &[
     "subagent",
     "team",
     "browser",
+    "mouse",
     "chat",
     "gateway",
     "goal",
@@ -149,6 +155,17 @@ const SUBCOMMAND_FLAGS_WITH_VALUE: &[&str] = &[
     "--turn",
     "--as",
     "--reason",
+    // mouse cluster：所有者规格、时长、帧率、网格尺寸
+    "--owners",
+    "--seconds",
+    "--fps",
+    "--cols",
+    "--rows",
+    "--targets",
+    // overlay：跑完后继续停留的秒数（观察静止态，不立即消失）
+    "--idle-tail",
+    "--x",
+    "--y",
 ];
 
 /// 子命令后置旗标（布尔）：无值，仅透传给 handler。
@@ -163,6 +180,11 @@ const SUBCOMMAND_BOOL_FLAGS: &[&str] = &[
     // model deploy/ollama deploy 的「部署后立即激活」旗标（P2·A：与桌面
     // models.local.deploy 的 activate 参数对齐，CLI 侧仅透传由 handler 消费）。
     "--activate",
+    // mouse cluster：真实注入与真实点击（两个都必须显式给）
+    "--live",
+    "--clicks",
+    "--right",
+    "--double",
 ];
 
 fn subcommand_flag_with_value(flag: &str) -> bool {
@@ -273,6 +295,37 @@ fn parse_args_from(raw: &[String]) -> Args {
                     }
                 }
             }
+            // 会话恢复与工具回路是**全局**旗标：`-p` 单发也要能续上次任务、
+            // 也能带工具回路（此前只有 `chat` 消费它们，`-p` 完全忽略）。
+            "--resume" => match raw.get(i + 1) {
+                Some(v) if !v.starts_with('-') => {
+                    args.resume = Some(v.clone());
+                    i += 1;
+                }
+                // 值缺失：语义退化为「恢复最近一次会话」，与子命令内解析保持同一口径
+                _ => args.continue_last = true,
+            },
+            "--continue" | "-c" => {
+                args.continue_last = true;
+            }
+            "--tools" | "-t" => {
+                args.tools = true;
+            }
+            "--approve" => match raw.get(i + 1) {
+                Some(value) if !value.starts_with('-') => {
+                    if super::approval_host::ApproveMode::parse(value).is_some() {
+                        args.approve = Some(value.clone());
+                    } else {
+                        args.usage_errors.push(format!(
+                            "--approve 只接受 ask|auto|never，实际为 '{value}'"
+                        ));
+                    }
+                    i += 1;
+                }
+                _ => args
+                    .usage_errors
+                    .push("--approve 需要 <ask|auto|never> 参数".to_string()),
+            },
             // 检查是否为子命令
             sub => {
                 if SUBCOMMANDS.contains(&sub) {
@@ -335,6 +388,58 @@ fn parse_args_from(raw: &[String]) -> Args {
                                         j += 1;
                                     }
                                 }
+                                continue;
+                            }
+                            if raw[j] == "--approve" {
+                                // 与顶层同一口径：值合法才写入，非法/缺失记 usage_errors。
+                                // 必须在子命令循环内消费：否则 `--approve auto` 被顶层吃掉后，
+                                // 其后的 prompt 变成裸词 → 被判「未知子命令」（P0 回归）。
+                                match raw.get(j + 1) {
+                                    Some(v) if !v.starts_with('-') => {
+                                        if super::approval_host::ApproveMode::parse(v).is_some() {
+                                            args.approve = Some(v.clone());
+                                        } else {
+                                            args.usage_errors.push(format!(
+                                                "--approve 只接受 ask|auto|never，实际为 '{v}'"
+                                            ));
+                                        }
+                                        j += 2;
+                                        continue;
+                                    }
+                                    _ => {
+                                        args.usage_errors.push(
+                                            "--approve 需要 <ask|auto|never> 参数".to_string(),
+                                        );
+                                        j += 1;
+                                        continue;
+                                    }
+                                }
+                            }
+                            if raw[j] == "--resume" {
+                                // 与顶层同义：值缺失退化为「恢复最近一次会话」
+                                match raw.get(j + 1) {
+                                    Some(v) if !v.starts_with('-') => {
+                                        args.resume = Some(v.clone());
+                                        j += 2;
+                                        continue;
+                                    }
+                                    _ => {
+                                        args.continue_last = true;
+                                        j += 1;
+                                        continue;
+                                    }
+                                }
+                            }
+                            if raw[j] == "--output-format" {
+                                // 与顶层同义：只认 json，其它值保持人读输出
+                                if let Some(v) = raw.get(j + 1) {
+                                    if v == "json" {
+                                        args.json = true;
+                                    }
+                                    j += 2;
+                                    continue;
+                                }
+                                j += 1;
                                 continue;
                             }
                             if raw[j] == "--continue" || raw[j] == "-c" {
@@ -429,6 +534,53 @@ mod tests {
     fn test_parse_file() {
         let args = parse_args_with(&["marguerite", "-f", "main.rs"]);
         assert_eq!(args.file, Some(PathBuf::from("main.rs")));
+    }
+
+    #[test]
+    fn test_global_session_flags_apply_to_direct_mode() {
+        // `-p` 与 chat 共用会话/工具旗标：此前 `-p` 会把这些当成未知选项
+        let args = parse_args_with(&["marguerite", "-p", "继续", "--continue"]);
+        assert_eq!(args.mode, CliMode::Direct);
+        assert!(args.continue_last);
+        assert!(args.unknown_flags.is_empty(), "{:?}", args.unknown_flags);
+
+        let args = parse_args_with(&["marguerite", "-p", "继续", "-c"]);
+        assert!(args.continue_last, "-c 是 --continue 的短形式");
+
+        let args = parse_args_with(&["marguerite", "-p", "继续", "--resume", "abc12345"]);
+        assert_eq!(args.resume.as_deref(), Some("abc12345"));
+
+        let args = parse_args_with(&["marguerite", "-p", "继续", "--tools"]);
+        assert!(args.tools);
+        let args = parse_args_with(&["marguerite", "-p", "继续", "-t"]);
+        assert!(args.tools);
+    }
+
+    #[test]
+    fn test_resume_without_value_degrades_to_continue_last() {
+        // 与子命令内解析保持同一口径：缺值不吞后续选项，语义退化为「最近一次会话」
+        let args = parse_args_with(&["marguerite", "-p", "继续", "--resume", "--json"]);
+        assert_eq!(args.resume, None);
+        assert!(args.continue_last);
+        assert!(args.json);
+    }
+
+    #[test]
+    fn test_approve_accepts_only_known_modes() {
+        for mode in ["ask", "auto", "never"] {
+            let args = parse_args_with(&["marguerite", "-p", "x", "--approve", mode]);
+            assert_eq!(args.approve.as_deref(), Some(mode));
+            assert!(args.usage_errors.is_empty(), "{mode} 不应报用法错误");
+        }
+        let args = parse_args_with(&["marguerite", "-p", "x", "--approve", "always"]);
+        assert!(args.approve.is_none());
+        assert!(
+            args.usage_errors.iter().any(|e| e.contains("--approve")),
+            "非法取值必须是用法错误：{:?}",
+            args.usage_errors
+        );
+        let args = parse_args_with(&["marguerite", "-p", "x", "--approve"]);
+        assert!(args.usage_errors.iter().any(|e| e.contains("--approve")));
     }
 
     #[test]
@@ -815,6 +967,62 @@ mod tests {
         assert_eq!(args.mode, CliMode::Subcommand("chat".to_string()));
         assert!(args.json);
         assert_eq!(args.sub_args, vec!["解释 tokio".to_string()]);
+    }
+
+    #[test]
+    fn test_chat_flags_before_prompt_keep_prompt_as_positional() {
+        // P0 回归：`chat --json -t --approve auto "解释 tokio"` 曾把 prompt 判成
+        // 「未知子命令」——`--approve` 不在子命令循环里，回到顶层后 `auto` 被当作
+        // 它的值消费，真正的 prompt 成了裸词。旗标与位置参数必须任意顺序。
+        let args = parse_args_with(&[
+            "marguerite",
+            "chat",
+            "--json",
+            "-t",
+            "--approve",
+            "auto",
+            "解释 tokio",
+        ]);
+        assert_eq!(args.mode, CliMode::Subcommand("chat".to_string()));
+        assert!(args.json);
+        assert!(args.tools);
+        assert_eq!(args.approve.as_deref(), Some("auto"));
+        assert!(args.usage_errors.is_empty(), "合法旗标不应产生用法错误");
+        assert_eq!(args.sub_args, vec!["解释 tokio".to_string()]);
+        assert!(args.unknown_subcommand.is_none(), "prompt 不得被当作子命令");
+    }
+
+    #[test]
+    fn test_chat_invalid_approve_value_is_usage_error_without_eating_prompt() {
+        let args = parse_args_with(&[
+            "marguerite",
+            "chat",
+            "--approve",
+            "sometimes",
+            "解释 tokio",
+        ]);
+        assert_eq!(args.sub_args, vec!["解释 tokio".to_string()]);
+        assert!(
+            args.usage_errors.iter().any(|e| e.contains("--approve")),
+            "非法审批值必须留下用法错误，实际: {:?}",
+            args.usage_errors
+        );
+    }
+
+    #[test]
+    fn test_chat_resume_and_output_format_before_prompt() {
+        let args = parse_args_with(&[
+            "marguerite",
+            "chat",
+            "--resume",
+            "abc123",
+            "--output-format",
+            "json",
+            "继续",
+        ]);
+        assert_eq!(args.resume.as_deref(), Some("abc123"));
+        assert!(args.json);
+        assert_eq!(args.sub_args, vec!["继续".to_string()]);
     }
 
     #[test]

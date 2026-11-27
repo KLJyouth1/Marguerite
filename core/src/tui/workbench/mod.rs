@@ -294,26 +294,47 @@ impl RealEngine {
             Some(cp) if !cp.is_empty() => cp.clone(),
             _ => hint,
         };
+        // 白话理解层：与经验/跨项目记忆同一片段注入（模糊需求、错误前提、收尾词）。
+        // 纯规则、零网络；寒暄返回空串，不影响既有路径。
+        let understanding = crate::governance::IntentReading::analyze(&text).to_hint();
+        let hint = match (hint.is_empty(), understanding.is_empty()) {
+            (_, true) => hint,
+            (true, false) => understanding,
+            (false, false) => format!("{hint}\n{understanding}"),
+        };
         // 自动编排器：每条输入由它离线分析并自动选定 Solo / MAX 双带队 / 专家团队 / 集群形态，
         // 用户（及本 TUI）不手动选择编排形态——形态只能由编排内核自动得出。
+        //
+        // MCP 装配是同步 IO（连接 + 拉工具目录，单台上限 10s）。这里在 async 上下文里，
+        // 必须走 `*_async` 入口把它放到阻塞池，否则会占住运行时线程（current_thread
+        // 测试运行时下连进程内 mock 服务都无法 accept）。
         let mut orch = match (&self.workspaces, &self.workspace) {
-            (Some(roots), _) if !roots.is_empty() => Orchestrator::new_with_workspace_roots(
-                config,
-                roots.clone(),
-                self.credentials.clone(),
-                self.cache.clone(),
-            ),
-            (_, Some(ws)) => Orchestrator::new_with_workspace_credentials_cache(
-                config,
-                ws.clone(),
-                self.credentials.clone(),
-                self.cache.clone(),
-            ),
-            _ => Orchestrator::new_with_credentials_and_cache(
-                config,
-                self.credentials.clone(),
-                self.cache.clone(),
-            ),
+            (Some(roots), _) if !roots.is_empty() => {
+                Orchestrator::new_with_workspace_roots_async(
+                    config,
+                    roots.clone(),
+                    self.credentials.clone(),
+                    self.cache.clone(),
+                )
+                .await
+            }
+            (_, Some(ws)) => {
+                Orchestrator::new_with_workspace_credentials_cache_async(
+                    config,
+                    ws.clone(),
+                    self.credentials.clone(),
+                    self.cache.clone(),
+                )
+                .await
+            }
+            _ => {
+                Orchestrator::new_with_credentials_and_cache_async(
+                    config,
+                    self.credentials.clone(),
+                    self.cache.clone(),
+                )
+                .await
+            }
         };
         orch.set_turn_allowed_tools(self.turn_allowed_tools.clone());
         // 关键：把进程级运行时模式（前端 mode.switch 切换的 Plan/Agent/Bloom）

@@ -881,6 +881,9 @@ impl<'p> DagScheduler<'p> {
     }
 
     /// 取消所有未终结节点。返回被取消的节点 id。
+    ///
+    /// 这是**整组**语义，只保留给用户显式中止；止损必须走 [`Self::cancel_chain`]，
+    /// 否则一条链的连续失败会把其他毫不相关的链一起取消。
     pub fn cancel(&mut self) -> Vec<String> {
         self.cancelled = true;
         self.running.clear();
@@ -894,6 +897,119 @@ impl<'p> DagScheduler<'p> {
         }
         cancelled
     }
+
+    /// 止损取消范围：只取消 `anchor` 所在依赖链（无向连通分量）上的未终结节点。
+    ///
+    /// 取舍：按依赖连通分量划「链」，而不是按角色/领地——角色可能跨链复用，
+    /// 领地只约束写冲突，两者都会误伤；依赖边才是真实的因果链。拿不到 anchor
+    /// 归属时返回 `owned=false` 且**不取消任何节点**，由调用方降级为只记录。
+    pub fn cancel_chain(&mut self, anchor: &str) -> ChainCancel {
+        let Some(chain) = self.chain_of(anchor) else {
+            return ChainCancel {
+                owned: false,
+                cancelled: Vec::new(),
+                kept: self.unsettled_ids(),
+                chain: Vec::new(),
+            };
+        };
+        let mut cancelled = Vec::new();
+        for id in &chain {
+            let Some(runtime) = self.nodes.get_mut(id) else {
+                continue;
+            };
+            // 语义边界（此前这里对整条连通分量一律标 Cancelled，与本函数自己的注释
+            // 「被取消节点的下游必须转 Blocked」相矛盾）：
+            // - 锚点：Pending/Running 都停（用户点的就是它）；
+            // - 同链其它节点：只有**正在运行**的必须停，Pending 的交给
+            //   `refresh_blocked()` 标 Blocked —— 它们从没开始过，报「已取消」会把
+            //   「被取消」和「因上游停下而未运行」混成一个状态，事后无法复盘。
+            let anchor_node = id == anchor;
+            let stop = if anchor_node {
+                matches!(runtime.state, NodeState::Pending | NodeState::Running)
+            } else {
+                matches!(runtime.state, NodeState::Running)
+            };
+            if !stop {
+                continue;
+            }
+            if runtime.node.write {
+                if let Some(territory) = runtime.node.territory.clone() {
+                    self.locked_territories.remove(&territory);
+                }
+            }
+            runtime.state = NodeState::Cancelled;
+            cancelled.push(id.clone());
+        }
+        for id in &cancelled {
+            self.running.remove(id);
+        }
+        // 无条件执行：锚点已终结（Failed/已完成）时也要把下游 Pending 标 Blocked，
+        // 否则它们会被继续派发。该函数幂等，重复调用无副作用。
+        self.refresh_blocked();
+        ChainCancel {
+            owned: true,
+            cancelled,
+            kept: self.unsettled_ids(),
+            chain: chain.into_iter().collect(),
+        }
+    }
+
+    /// 与 `anchor` 同处一个依赖连通分量的全部节点（含已终结）；anchor 不存在 → None。
+    fn chain_of(&self, anchor: &str) -> Option<BTreeSet<String>> {
+        if !self.nodes.contains_key(anchor) {
+            return None;
+        }
+        let mut chain: BTreeSet<String> = [anchor.to_string()].into_iter().collect();
+        loop {
+            let mut grew = false;
+            let mut additions = Vec::new();
+            for (id, runtime) in &self.nodes {
+                if chain.contains(id) {
+                    continue;
+                }
+                let depends_on_chain = runtime.node.deps.iter().any(|dep| chain.contains(dep));
+                let upstream_of_chain = chain.iter().any(|member| {
+                    self.nodes
+                        .get(member)
+                        .is_some_and(|r| r.node.deps.iter().any(|dep| dep == id))
+                });
+                if depends_on_chain || upstream_of_chain {
+                    additions.push(id.clone());
+                }
+            }
+            for id in additions {
+                chain.insert(id);
+                grew = true;
+            }
+            if !grew {
+                return Some(chain);
+            }
+        }
+    }
+
+    fn unsettled_ids(&self) -> Vec<String> {
+        self.nodes
+            .iter()
+            .filter(|(_, runtime)| {
+                matches!(runtime.state, NodeState::Pending | NodeState::Running)
+            })
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+}
+
+/// 一次链级止损取消的结果（可审计）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChainCancel {
+    /// anchor 是否在 DAG 中有归属；false 表示「拿不到链归属」，未取消任何节点。
+    pub owned: bool,
+    /// 本次被取消的节点。
+    pub cancelled: Vec<String>,
+    /// 取消后仍未终结（继续运行）的节点。
+    pub kept: Vec<String>,
+    /// 与 anchor 同链的全部节点（含已终结）。
+    pub chain: Vec<String>,
 }
 
 #[cfg(test)]
@@ -928,6 +1044,57 @@ mod tests {
             state_changed: false,
             cost_units: 0,
         }
+    }
+
+    #[test]
+    fn cancel_chain_stops_only_its_own_chain() {
+        let mut s = scheduler(
+            vec![
+                DagNode::new("a1", "worker-1", RoleKind::Worker),
+                DagNode::new("a2", "worker-1", RoleKind::Worker)
+                    .with_deps(vec!["a1".to_string()]),
+                DagNode::new("a3", "worker-1", RoleKind::Worker)
+                    .with_deps(vec!["a1".to_string()]),
+                DagNode::new("b1", "worker-2", RoleKind::Worker),
+            ],
+            4,
+        );
+        s.dispatch_batch();
+
+        let cancel = s.cancel_chain("a1");
+        assert!(cancel.owned);
+        assert_eq!(cancel.cancelled, vec!["a1".to_string()]);
+        assert_eq!(
+            cancel.chain,
+            vec!["a1".to_string(), "a2".to_string(), "a3".to_string()]
+        );
+        assert_eq!(cancel.kept, vec!["b1".to_string()], "另一条链必须继续运行");
+        assert_eq!(s.status("a1"), Some(NodeState::Cancelled));
+        assert_eq!(s.status("a2"), Some(NodeState::Blocked));
+        assert_eq!(s.status("b1"), Some(NodeState::Running));
+    }
+
+    #[test]
+    fn cancel_chain_without_ownership_cancels_nothing() {
+        let mut s = scheduler(
+            vec![
+                DagNode::new("n1", "worker-1", RoleKind::Worker),
+                DagNode::new("n2", "worker-2", RoleKind::Worker),
+            ],
+            4,
+        );
+        s.dispatch_batch();
+
+        let cancel = s.cancel_chain("ghost");
+        assert!(!cancel.owned, "拿不到链归属必须降级为只记录");
+        assert!(cancel.cancelled.is_empty());
+        assert_eq!(cancel.kept, vec!["n1".to_string(), "n2".to_string()]);
+        assert_eq!(
+            s.status("n1"),
+            Some(NodeState::Running),
+            "无归属时不许整组停机"
+        );
+        assert_eq!(s.status("n2"), Some(NodeState::Running));
     }
 
     #[test]

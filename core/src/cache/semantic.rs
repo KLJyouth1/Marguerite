@@ -63,9 +63,9 @@ pub trait Embedder: Send + Sync + std::fmt::Debug {
 /// 真实嵌入后端适配器：把进程级 [`EmbeddingProvider`]（`embeddings.backend` 可切成真实模型）
 /// 接到 [`Embedder`] 接缝上。
 ///
-/// 这是文档 1「语义缓存未接真实 embedding」的收口：此前生产路径（`cache::install_semantic_layer`、
-/// `agent::bloom_cache::embedding_similarity`）**写死** `LocalNgramEmbedder`/`LocalEmbedding`，
-/// 于是配置了真实嵌入后端也不会被语义缓存使用。
+/// 这是文档 1「语义缓存未接真实 embedding」的收口：生产路径（`cache::install_semantic_layer`、
+/// `agent::bloom_cache::embedding_similarity`）若**写死** `LocalNgramEmbedder`/`LocalEmbedding`，
+/// 配置了真实嵌入后端也不会被语义缓存使用。
 ///
 /// 持有构造时捕获的 `Arc<dyn Embedding>` 而非每次读全局：热路径少一次加锁，
 /// 且单测可注入假后端验证「缓存真的用了它」，不必改动进程级全局（避免并行测试串扰）。
@@ -592,8 +592,8 @@ fn semantic_default_enabled() -> bool {
 ///   因为近似命中一旦误判就会返回一个错误的缓存答案；要它生效必须显式选入。
 ///
 /// 这也是文档 1「语义缓存未接真实 embedding」的第二半：光把嵌入器接上真实后端还不够——
-/// 生产路径此前既不选入 Tier 2（网关强制关闭）、也从不传 `TierPolicy::Full`，
-/// 于是整个语义层永远走不到，真实嵌入后端配了也无从生效。
+/// 生产路径若不选入 Tier 2（网关强制关闭）、也从不传 `TierPolicy::Full`，
+/// 整个语义层就永远走不到，真实嵌入后端配了也无从生效。
 #[must_use]
 pub fn tier2_opted_in(raw: Option<&str>) -> bool {
     matches!(

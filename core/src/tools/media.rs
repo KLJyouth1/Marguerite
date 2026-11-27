@@ -566,10 +566,10 @@ impl MaterialFetcher for HttpMaterialFetcher {
         let ssrf = Arc::new(SsrfGuard::new());
         let redirect_ssrf = ssrf.clone();
         let client = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(15))
-            .timeout(Duration::from_secs(120))
+            .connect_timeout(Duration::from_secs(MEDIA_CONNECT_SECS))
+            .timeout(Duration::from_secs(MEDIA_TIMEOUT_SECS))
             .redirect(reqwest::redirect::Policy::custom(move |attempt| {
-                if attempt.previous().len() >= 5 {
+                if attempt.previous().len() >= MAX_MEDIA_ATTEMPTS {
                     return attempt.error("too many redirects");
                 }
                 if redirect_ssrf.check(attempt.url().as_str()).is_err() {
@@ -1638,6 +1638,13 @@ pub fn summarize_probe(raw: &str) -> serde_json::Value {
         "audio_streams": audio_count,
     })
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 媒体下载：连接超时 15s、总超时 120s、最多重试 5 次。
+const MEDIA_CONNECT_SECS: u64 = 15;
+const MEDIA_TIMEOUT_SECS: u64 = 120;
+const MAX_MEDIA_ATTEMPTS: usize = 5;
 
 #[cfg(test)]
 mod tests {

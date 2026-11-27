@@ -1077,7 +1077,7 @@ impl PyEngineSidecar {
         // 连同存活时长与 stderr 尾部一起变成结构化证据：既进返回错误，也进跨重启的
         // 证据槽——启动失败后 `PyEngineSidecar` 不会被构造，实例字段无处可挂，
         // 只有进程级槽能保证 UI 后来仍读得到死因。
-        if let Some(evidence) = early_exit_reason(&cfg, &child, &started_at, Duration::from_secs(12)).await {
+        if let Some(evidence) = early_exit_reason(&cfg, &child, &started_at, Duration::from_secs(EARLY_EXIT_WINDOW_SECS)).await {
             // 用 spawn 时就取到的 pid（而非此刻的 `Child::id()`——后者已被 tokio
             // 融合成 None），这样记录文件缺失时也能新建一条，证据得以跨重启可读。
             record_exit_evidence(spawned_pid, cfg.port, evidence.clone());
@@ -1287,7 +1287,7 @@ pub async fn early_exit_reason(
         if tokio::time::Instant::now() >= deadline {
             return None;
         }
-        sleep(Duration::from_millis(200)).await;
+        sleep(Duration::from_millis(READY_POLL_MS)).await;
     }
 }
 
@@ -1526,6 +1526,8 @@ async fn preflight_python_dependencies(cfg: &SidecarConfig) {
     // 与 spawn 同口径设置 PYTHONPATH：预检必须探到**侧车真正会看到的**模块集合，
     // 否则会出现「预检说有、启动说没有」的第二种假象。
     cmd.env("PYTHONPATH", &cfg.pyengine_src);
+    // 与 spawn 同口径：预检也不许在安装目录里写字节码。
+    cmd.env("PYTHONPYCACHEPREFIX", pycache_prefix_dir());
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
 
     let output = match timeout(PROBE_TIMEOUT, cmd.output()).await {
@@ -1601,6 +1603,17 @@ async fn preflight_python_dependencies(cfg: &SidecarConfig) {
     }
 }
 
+/// 字节码缓存目录：`<data_dir>/pycache`（Windows 即 `%LOCALAPPDATA%\Marguerite\pycache`）。
+///
+/// 为什么要重定向（2026-11-10 真机证据）：打包后的 pyengine 源码位于**安装目录**
+/// `<install>/resources/pyengine/src`，CPython 默认在源文件旁边建 `__pycache__`，
+/// 真机实测安装目录被写入 1269 个 `.pyc`（24.5 MB）；卸载器只删安装清单里的文件，
+/// 这些全成残留。设 `PYTHONPYCACHEPREFIX` 后字节码缓存镜像进用户目录，
+/// 安装目录恢复只读语义，卸载残留为 0，而缓存收益（跳过重复编译）仍然保留。
+pub(crate) fn pycache_prefix_dir() -> PathBuf {
+    Config::data_dir().join("pycache")
+}
+
 async fn spawn_once(
     cfg: &SidecarConfig,
     eff_home: &Path,
@@ -1631,6 +1644,8 @@ async fn spawn_once(
         cmd.env("PYTHONPATH", pp);
     }
     cmd.env("OPENSQUILLA_HOME", eff_home);
+    // 字节码缓存不落安装目录（见 `pycache_prefix_dir` 的注释）。
+    cmd.env("PYTHONPYCACHEPREFIX", pycache_prefix_dir());
     // token 主通道：Python default_gateway_token() 优先读该环境变量；
     // 落盘失败（如沙箱/杀软拦截）时仍保证双引擎桥可用。
     cmd.env("OPENSQUILLA_GATEWAY_TOKEN", &cfg.shared_token);
@@ -1796,12 +1811,67 @@ async fn check_health(cfg: &SidecarConfig, wait: Duration) -> bool {
             // 「有回答」本身即存活证据：侧车限流曾对 /health 回 **429**（实测 21/90 次），
             // 旧判定 `is_success()` 会把限流读成「引擎已死」→ 杀掉健康引擎。
             // 只有 5xx（应用真的坏了）与传输失败才算不健康。
-            Ok(resp) => health_status_is_alive(resp.status().as_u16()),
+            Ok(resp) => {
+                let alive = health_status_is_alive(resp.status().as_u16());
+                if alive {
+                    // 侧车被复用时「进程活着」不等于「跑的是磁盘上这份代码」。
+                    if let Ok(body) = resp.text().await {
+                        warn_if_sidecar_code_stale(&body);
+                    }
+                }
+                alive
+            }
             Err(_) => false,
         }
     })
     .await
     .unwrap_or(false)
+}
+
+/// 从 `/ready` 回包里取出「比进程新的源文件」列表；非 `code_stale` 时返回 `None`。
+///
+/// 单独抽成纯函数是为了能脱离进程与网络做断言（判定口径不能被日志格式绑死）。
+pub(crate) fn sidecar_code_stale_files(body: &str) -> Option<Vec<String>> {
+    let value: serde_json::Value = serde_json::from_str(body).ok()?;
+    if value.get("code_stale").and_then(serde_json::Value::as_bool) != Some(true) {
+        return None;
+    }
+    Some(
+        value
+            .get("code_newer_files")
+            .and_then(serde_json::Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default(),
+    )
+}
+
+/// 侧车存活但代码落后时的**一次性**告警。
+///
+/// 守护任务每 2s 探一次 `/ready`，所以只能响一次；否则日志会被同一条事实刷满。
+/// 不复用这条路自动重启侧车：进程里可能有在飞的 turn，重启该由用户决定。
+fn warn_if_sidecar_code_stale(body: &str) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static WARNED: AtomicBool = AtomicBool::new(false);
+    let Some(files) = sidecar_code_stale_files(body) else {
+        return;
+    };
+    if WARNED.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let sample = if files.is_empty() {
+        "<未列出>".to_string()
+    } else {
+        files.join(", ")
+    };
+    eprintln!(
+        "[pyengine] 警告：侧车正在运行旧代码（磁盘上的源文件比进程新，示例：{sample}）。\
+新加的 RPC/接口不会生效；请重启侧车（退出应用或「设置 → 重启辅助引擎」）后重新验证。"
+    );
 }
 
 /// 探活复用的 HTTP 客户端（进程级单例）。
@@ -2065,7 +2135,6 @@ fn read_process_rss_windows(pid: u32) -> Option<u64> {
     }
 }
 
-
 /// 从任意目录计算绝对 `pyengine/src` 路径（供集成测试覆盖）
 pub fn resolve_src_for(dir: &Path) -> Option<PathBuf> {
     for rel in ["pyengine/src", "../pyengine/src"] {
@@ -2223,6 +2292,30 @@ mod health_verdict_tests {
     }
 }
 
+// 子进程分支的识别标记：父进程设置后，被派生的同一测试二进制直接睡到被杀。
+// 供 stability_hardening_tests / sidecar_reuse_tests 共用。
+#[cfg(test)]
+const SLEEP_HELPER_ENV: &str = "MARGUERITE_DRAIN_SLEEP_HELPER";
+
+/// 派生一个「必定长时间存活」的子进程，供判活 / 硬杀 / attach 类夹具使用。
+///
+/// 用当前测试二进制自派生，而不是 `cmd /c "ping -n 30 127.0.0.1 > nul"`：
+/// 后者在本机不可控——`ping` 被 PATH 上的 Python 脚本顶掉会立刻报错退出、
+/// `> nul` 经参数传递不生效、系统命令还可能被安全策略拦截，任一情况都会让
+/// 子进程秒退，使「判活 / 硬杀 / attach」夹具量具失效。自派生完全由本测试掌握。
+#[cfg(all(test, windows))]
+fn spawn_sleep_child(test_name: &str) -> std::process::Child {
+    let exe = std::env::current_exe().expect("当前测试二进制路径可用");
+    std::process::Command::new(exe)
+        .arg("--exact")
+        .arg(test_name)
+        .env(SLEEP_HELPER_ENV, "1")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("派生 sleep helper 子进程")
+}
+
 /// P0-1 / P0-2 / P0-4 / P1-6：侧车稳定性加固单测。
 #[cfg(test)]
 mod stability_hardening_tests {
@@ -2233,6 +2326,30 @@ mod stability_hardening_tests {
     fn watchdog_probe_targets_ready_not_static_health() {
         assert_eq!(ready_probe_path(), "/ready");
         assert_ne!(ready_probe_path(), "/health", "静态 /health 只证明 TCP 在，会放过卡死的引擎");
+    }
+
+    /// 复用的旧侧车：`/ready` 报 `code_stale=true` 时必须能取出证据文件名。
+    #[test]
+    fn stale_sidecar_payload_yields_the_newer_files() {
+        let body = r#"{"ready":true,"status":"ready","code_stale":true,
+            "code_newer_files":["gateway/rpc_new.py","gateway/app.py"]}"#;
+        assert_eq!(
+            sidecar_code_stale_files(body),
+            Some(vec![
+                "gateway/rpc_new.py".to_string(),
+                "gateway/app.py".to_string()
+            ])
+        );
+    }
+
+    #[test]
+    fn fresh_sidecar_payload_is_not_flagged() {
+        let body = r#"{"ready":true,"status":"ready","code_stale":false}"#;
+        assert_eq!(sidecar_code_stale_files(body), None);
+        // 老版本侧车没有这个字段：不能因此误报
+        assert_eq!(sidecar_code_stale_files(r#"{"ready":true}"#), None);
+        // 非 JSON（例如反代回的错误页）同样不误报
+        assert_eq!(sidecar_code_stale_files("<html>502</html>"), None);
     }
 
     fn policy() -> RestartLoopPolicy {
@@ -2361,32 +2478,44 @@ mod stability_hardening_tests {
     }
 
     /// P0-4：drain 窗口内子进程不肯退 → 超时硬杀（200ms 预算 vs 30s 睡眠）。
+    ///
+    /// 夹具用「当前测试二进制自派生」而不是 `cmd /C ping` / `sh -c sleep`：
+    /// 外部命令在本机不可控——`ping` 被 PATH 上的 Python 脚本顶掉、`>nul` 经
+    /// `cmd /C` 参数传递不生效、系统命令还可能被安全策略拦截，任一情况都会让
+    /// 子进程在 200ms 预算内以 code 0 秒退，量具遂把「硬杀逻辑正确」误判成失败。
+    /// 自派生子进程的行为完全由本测试掌握，跨平台且不依赖任何外部可执行文件。
     #[tokio::test]
     async fn drain_or_kill_kills_after_budget() {
-        #[cfg(windows)]
-        let mut child = {
-            let mut c = Command::new("cmd");
-            c.args(["/C", "ping", "-n", "30", "127.0.0.1", ">nul"]);
-            c.spawn().unwrap()
-        };
-        #[cfg(not(windows))]
-        let mut child = {
-            let mut c = Command::new("sh");
-            c.args(["-c", "sleep 30"]);
-            c.spawn().unwrap()
-        };
-        let started = Instant::now();
-        drain_or_kill(&mut child, Duration::from_millis(200)).await;
-        assert!(
-            started.elapsed() < Duration::from_secs(5),
-            "drain 超时后必须立刻硬杀，实际 {:?}",
-            started.elapsed()
-        );
+        // 子进程分支：睡到被父进程硬杀，永不自然退出。
+        if std::env::var_os(SLEEP_HELPER_ENV).is_some() {
+            std::thread::sleep(Duration::from_secs(30));
+            return;
+        }
+
+        let exe = std::env::current_exe().expect("当前测试二进制路径可用");
+        let mut child = Command::new(exe)
+            .arg("--exact")
+            .arg("pyengine::sidecar::stability_hardening_tests::drain_or_kill_kills_after_budget")
+            .env(SLEEP_HELPER_ENV, "1")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("派生 sleep helper 子进程");
+
+        // 30s 只是防挂死守卫（`drain_or_kill` 自身预算 200ms）；不断言墙钟耗时，
+        // 否则机器饿死时会把「硬杀逻辑正确」误判成失败（量具坏）。
+        tokio::time::timeout(
+            Duration::from_secs(30),
+            drain_or_kill(&mut child, Duration::from_millis(READY_POLL_MS)),
+        )
+        .await
+        .expect("drain 超时后必须硬杀，不得挂死");
+        // 功能不变量：长睡眠的子进程在 drain 预算后被硬杀 → 已退出且非成功退出。
         let status = child.try_wait().unwrap();
         assert!(status.is_some(), "睡眠子进程应被 drain 超时后硬杀");
+        assert!(!status.unwrap().success(), "被硬杀的子进程不应成功退出");
     }
 }
-
 
 /// S5：`save_last_exit` 在**记录文件不存在**时必须新建一条。
 ///
@@ -2734,10 +2863,14 @@ python  32484 user   12u  IPv4 0x1234      0t0  TCP 127.0.0.1:61750 (LISTEN)\n";
     #[test]
     #[cfg(windows)]
     fn pid_is_alive_tracks_a_real_process() {
-        let mut child = std::process::Command::new("cmd")
-            .args(["/c", "ping -n 30 127.0.0.1 > nul"])
-            .spawn()
-            .expect("起测试进程");
+        // 子进程分支：睡到被父进程杀掉，保证判活窗口内一直存活。
+        if std::env::var_os(SLEEP_HELPER_ENV).is_some() {
+            std::thread::sleep(Duration::from_secs(30));
+            return;
+        }
+        let mut child = spawn_sleep_child(
+            "pyengine::sidecar::sidecar_reuse_tests::pid_is_alive_tracks_a_real_process",
+        );
         let pid = child.id();
         assert!(pid != 0);
         // 给它一点真正起来的时间；刚 spawn 的 pid 可能尚未出现在 tasklist 里。
@@ -2781,6 +2914,11 @@ python  32484 user   12u  IPv4 0x1234      0t0  TCP 127.0.0.1:61750 (LISTEN)\n";
     #[tokio::test]
     #[cfg(windows)]
     async fn attach_guard_records_evidence_when_adopted_process_dies() {
+        // 子进程分支：睡到被父进程 attach 并杀掉，保证 attach 前提「进程在跑」成立。
+        if std::env::var_os(SLEEP_HELPER_ENV).is_some() {
+            std::thread::sleep(Duration::from_secs(30));
+            return;
+        }
         // 隔离记录文件，避免写到真实用户数据目录。
         let dir = std::env::temp_dir().join(format!(
             "marguerite-attach-guard-{}",
@@ -2789,10 +2927,9 @@ python  32484 user   12u  IPv4 0x1234      0t0  TCP 127.0.0.1:61750 (LISTEN)\n";
         let _ = std::fs::remove_dir_all(&dir);
         set_record_path_override(dir.join("sidecar.json"));
 
-        let mut child = std::process::Command::new("cmd")
-            .args(["/c", "ping -n 30 127.0.0.1 > nul"])
-            .spawn()
-            .expect("起测试进程");
+        let mut child = spawn_sleep_child(
+            "pyengine::sidecar::sidecar_reuse_tests::attach_guard_records_evidence_when_adopted_process_dies",
+        );
         let pid = child.id();
 
         // 等它真正在 tasklist 里出现，保证 attach 的「进程在跑」前提成立。
@@ -2965,3 +3102,8 @@ python  32484 user   12u  IPv4 0x1234      0t0  TCP 127.0.0.1:61750 (LISTEN)\n";
         assert_eq!(cands[0].pid, Some(111));
     }
 }
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 侧车早退判定窗口（秒）与就绪轮询间隔（毫秒）。
+const EARLY_EXIT_WINDOW_SECS: u64 = 12;
+const READY_POLL_MS: u64 = 200;

@@ -142,7 +142,7 @@ pub(crate) fn build_panel_http_client(
     tls_verify: bool,
     tls_ca_cert: Option<&str>,
 ) -> reqwest::Client {
-    let mut builder = reqwest::Client::builder().timeout(std::time::Duration::from_secs(20));
+    let mut builder = reqwest::Client::builder().timeout(std::time::Duration::from_secs(BAOTA_TIMEOUT_SECS));
 
     if let Some(path) = tls_ca_cert {
         match std::fs::read(path) {
@@ -994,6 +994,11 @@ pub fn register_baota_tools(registry: &mut ToolRegistry) -> Result<()> {
 // ─────────────────────────────────────────────────────────────────────────
 // 测试
 // ─────────────────────────────────────────────────────────────────────────
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 面板 API 的请求超时（秒）。
+const BAOTA_TIMEOUT_SECS: u64 = 20;
 
 #[cfg(test)]
 mod tests {

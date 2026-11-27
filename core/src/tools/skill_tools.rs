@@ -6,7 +6,7 @@
 //! - `create_skill`：把 name/description/prompt_template/triggers 写成新 YAML 文件
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -71,6 +71,61 @@ pub fn resolve_skills_dir(configured: &str) -> PathBuf {
     fallback
 }
 
+/// 随包（发行版内置）技能根的候选相对路径。
+///
+/// - 开发树：`gui/src-tauri/resources/pyengine/src/opensquilla/skills`
+///   （`bundled/` 102 个 + `exp/` 24 个 `SKILL.md`）
+/// - 打包树：Tauri 资源目录挂在 exe 旁，相对路径缩短为 `resources/pyengine/...`
+const SHIPPED_SKILLS_REL: [&str; 2] = [
+    "gui/src-tauri/resources/pyengine/src/opensquilla/skills",
+    "resources/pyengine/src/opensquilla/skills",
+];
+
+/// 向上探测的最大层数（cwd / exe 各探测一次）
+const SHIPPED_PROBE_DEPTH: usize = 6;
+
+/// 查找随包技能根（pyengine OpenSquilla skills）。
+///
+/// 与 [`resolve_skills_dir`] 的差异：这里**只读**，不创建目录、不回退数据目录；
+/// 找不到就返回 `None`（诚实缺失，不编造路径）。
+pub fn resolve_shipped_skills_dir() -> Option<PathBuf> {
+    let mut starts: Vec<PathBuf> = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        starts.push(cwd);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            starts.push(dir.to_path_buf());
+        }
+    }
+    for start in starts {
+        let mut base = Some(start.as_path());
+        for _ in 0..=SHIPPED_PROBE_DEPTH {
+            let Some(dir) = base else { break };
+            for rel in SHIPPED_SKILLS_REL {
+                let candidate = dir.join(rel);
+                if candidate.is_dir() {
+                    return Some(candidate);
+                }
+            }
+            base = dir.parent();
+        }
+    }
+    None
+}
+
+/// 构造「主根 + 随包只读根」的技能加载器。
+///
+/// 模型可见面（`list_skills` / `search_skills` / `use_skill` 与提示里的技能索引）
+/// 统一走这一个口径；写入 / 启停 / 删除仍只落在主根，随包技能不会被改名或删除。
+pub fn skill_loader_for(primary: &Path) -> SkillLoader {
+    let extras: Vec<PathBuf> = resolve_shipped_skills_dir()
+        .filter(|p| p.as_path() != primary)
+        .into_iter()
+        .collect();
+    SkillLoader::new(primary).with_extra_roots(extras)
+}
+
 fn ok(data: String) -> Result<ToolResult> {
     Ok(ToolResult::Success {
         data,
@@ -128,32 +183,133 @@ pub fn register_skill_tools(registry: &mut ToolRegistry, skills_dir: PathBuf) {
             Arc::new(move |_args| {
                 let dir = dir.clone();
                 Box::pin(async move {
-                    let loader = SkillLoader::new(dir.as_path());
+                    // PY-04：优先消费侧车只读清单 `skills.bundled.list`，让工具面与
+                    // 技能页同源。任何不可用都必须回落本地扫描并**标注来源**，
+                    // 绝不静默返回空清单（空清单会被模型读成「没有技能」）。
+                    let mut sidecar_note: Option<String> = None;
+                    let mut sidecar_skills: Vec<(String, String, Vec<String>)> = Vec::new();
+                    match crate::gateway::server::py_client() {
+                        None => sidecar_note = Some("侧车不可用：无客户端".to_string()),
+                        Some(client) => {
+                            match client.call("skills.bundled.list", json!({})).await {
+                                Err(e) => {
+                                    sidecar_note =
+                                        Some(format!("侧车调用失败：{}", e.message));
+                                }
+                                Ok(v) => {
+                                    if v.get("loader_available").and_then(|b| b.as_bool())
+                                        == Some(true)
+                                    {
+                                        if let Some(arr) =
+                                            v.get("skills").and_then(|s| s.as_array())
+                                        {
+                                            for s in arr {
+                                                let name = s
+                                                    .get("name")
+                                                    .and_then(|x| x.as_str())
+                                                    .unwrap_or("")
+                                                    .trim()
+                                                    .to_string();
+                                                if name.is_empty() {
+                                                    continue;
+                                                }
+                                                sidecar_skills.push((
+                                                    name,
+                                                    s.get("description")
+                                                        .and_then(|x| x.as_str())
+                                                        .unwrap_or("")
+                                                        .to_string(),
+                                                    s.get("triggers")
+                                                        .and_then(|t| t.as_array())
+                                                        .map(|a| {
+                                                            a.iter()
+                                                                .filter_map(|x| {
+                                                                    x.as_str().map(str::to_string)
+                                                                })
+                                                                .collect()
+                                                        })
+                                                        .unwrap_or_default(),
+                                                ));
+                                            }
+                                        }
+                                    } else {
+                                        sidecar_note = Some(
+                                            "侧车技能加载器不可用（loader_available=false）"
+                                                .to_string(),
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if sidecar_note.is_none() && sidecar_skills.is_empty() {
+                        // 侧车在线且 loader 可用，但 bundled 层确实为空：也要写明，
+                        // 免得「本地扫描」被误解成侧车没响应。
+                        sidecar_note = Some("侧车清单为空".to_string());
+                    }
+
+                    let loader = skill_loader_for(dir.as_path());
                     match loader.scan_index() {
                         Ok(scan) => {
-                            let skills = scan.skills;
-                            if skills.is_empty() {
-                                return ok("当前无可用技能。可用 create_skill 创建。".into());
+                            let local = scan.skills;
+                            let mut lines: Vec<String> = Vec::new();
+                            let mut seen: std::collections::HashSet<String> =
+                                std::collections::HashSet::new();
+                            for (name, desc, triggers) in &sidecar_skills {
+                                seen.insert(name.clone());
+                                lines.push(format!(
+                                    "- {name}: {desc}\n  触发词: {}",
+                                    if triggers.is_empty() {
+                                        "（无）".to_string()
+                                    } else {
+                                        triggers.join(", ")
+                                    }
+                                ));
                             }
-                            let lines: Vec<String> = skills
-                                .iter()
-                                .map(|s| {
-                                    format!(
-                                        "- {} (v{}): {}\n  触发词: {}",
-                                        s.name,
-                                        s.version,
-                                        s.description,
-                                        if s.intent.is_empty() {
-                                            "（无）".to_string()
-                                        } else {
-                                            s.intent.join(", ")
-                                        }
-                                    )
-                                })
-                                .collect();
+                            let mut local_extra = 0usize;
+                            for s in &local {
+                                if !seen.insert(s.name.clone()) {
+                                    continue;
+                                }
+                                local_extra += 1;
+                                lines.push(format!(
+                                    "- {} (v{}): {}\n  触发词: {}",
+                                    s.name,
+                                    s.version,
+                                    s.description,
+                                    if s.intent.is_empty() {
+                                        "（无）".to_string()
+                                    } else {
+                                        s.intent.join(", ")
+                                    }
+                                ));
+                            }
+                            let total = sidecar_skills.len() + local_extra;
+                            if total == 0 {
+                                return ok(format!(
+                                    "当前无可用技能（来源: 本地扫描；{}）。可用 create_skill 创建。",
+                                    sidecar_note.unwrap_or_else(|| "侧车在线但清单为空".to_string())
+                                ));
+                            }
+                            let source = if sidecar_skills.is_empty() {
+                                format!(
+                                    "本地扫描（{}）",
+                                    sidecar_note.unwrap_or_else(|| "侧车在线但清单为空".to_string())
+                                )
+                            } else if local_extra == 0 {
+                                "侧车 skills.bundled.list".to_string()
+                            } else {
+                                format!(
+                                    "侧车 skills.bundled.list（bundled={}）+ 本地扫描（其他={}）",
+                                    sidecar_skills.len(),
+                                    local_extra
+                                )
+                            };
                             ok(format!(
-                                "可用技能（{}个）:\n{}",
-                                skills.len(),
+                                "可用技能（{}个，来源: {}）:\n{}",
+                                total,
+                                source,
                                 lines.join("\n")
                             ))
                         }
@@ -191,7 +347,7 @@ pub fn register_skill_tools(registry: &mut ToolRegistry, skills_dir: PathBuf) {
                         Some(n) if !n.trim().is_empty() => n.trim().to_string(),
                         _ => return err("use_skill 需要非空 name 参数".into(), "INVALID_PARAMS"),
                     };
-                    let loader = SkillLoader::new(dir.as_path());
+                    let loader = skill_loader_for(dir.as_path());
                     let skill = match loader.load(&name) {
                         Ok(s) => s,
                         Err(e) => return err(format!("技能 '{name}' 不存在或加载失败: {e}"), "SKILL_NOT_FOUND"),
@@ -423,7 +579,7 @@ pub fn register_skill_tools(registry: &mut ToolRegistry, skills_dir: PathBuf) {
                         .and_then(|v| v.parse::<u64>().ok())
                         .map(|n| n.clamp(1, 20) as usize)
                         .unwrap_or(5);
-                    let loader = SkillLoader::new(dir.as_path());
+                    let loader = skill_loader_for(dir.as_path());
                     let scan = match loader.scan_index() {
                         Ok(s) => s,
                         Err(e) => return err(format!("扫描技能目录失败: {e}"), "SKILL_SCAN_ERROR"),
@@ -617,6 +773,91 @@ mod tests {
         assert!(v.is_allowed(), "良性技能内容应放行: {:?}", v.reason);
     }
 
+    /// 随包技能面统一：pyengine `opensquilla/skills` 下真实存在的技能，
+    /// `list_skills` 与加载路径都必须命中（此前只扫单根，模型完全看不到）。
+    ///
+    /// 样本每次运行随机挑选（`RandomState` 随机键排序取前 3），
+    /// 断言对任意 3 个当前不可见技能都成立，避免固定样本掩盖回归。
+    #[tokio::test]
+    async fn bundled_skills_are_listed_and_loadable() {
+        use std::collections::HashSet;
+        use std::collections::hash_map::RandomState;
+        use std::hash::BuildHasher;
+
+        let primary = resolve_skills_dir("skills");
+        let shipped = resolve_shipped_skills_dir().expect(
+            "仓库内应存在随包技能根 gui/src-tauri/resources/pyengine/src/opensquilla/skills",
+        );
+        assert_ne!(primary, shipped, "主根与随包根不应是同一目录");
+
+        let primary_scan = SkillLoader::new(&primary).scan_index().unwrap();
+        let primary_names: HashSet<String> =
+            primary_scan.skills.iter().map(|s| s.name.clone()).collect();
+        let shipped_scan = SkillLoader::new(&shipped).scan_index().unwrap();
+        assert!(
+            shipped_scan.skills.len() >= 100,
+            "随包技能根应至少有 100 个技能，实际 {}",
+            shipped_scan.skills.len()
+        );
+
+        // 「当前不可见」= 只扫主根时看不到；排除已被停用的名字（停用是显式状态）。
+        let plain = SkillLoader::new(&primary);
+        let mut invisible: Vec<String> = shipped_scan
+            .skills
+            .iter()
+            .map(|s| s.name.clone())
+            .filter(|n| !primary_names.contains(n) && !plain.is_disabled(n))
+            .collect();
+        invisible.sort();
+        assert!(
+            invisible.len() >= 3,
+            "至少应有 3 个随包技能当前不可见，实际 {}",
+            invisible.len()
+        );
+
+        let state = RandomState::new();
+        let mut ranked: Vec<(u64, String)> = invisible
+            .into_iter()
+            .map(|n| (state.hash_one(&n), n))
+            .collect();
+        ranked.sort();
+        let picked: Vec<String> = ranked.into_iter().take(3).map(|(_, n)| n).collect();
+
+        // list_skills 的工具口径
+        let mut registry = ToolRegistry::new();
+        register_skill_tools(&mut registry, primary.clone());
+        let listed = registry
+            .execute_local_tool("list_skills", &HashMap::new())
+            .await
+            .unwrap();
+        let data = match listed {
+            ToolResult::Success { data, .. } => data,
+            other => panic!("list_skills 应成功: {other:?}"),
+        };
+
+        for name in &picked {
+            // 负控：只扫主根时这些技能确实不存在（证明修复前不可见）。
+            assert!(
+                plain.load(name).is_err(),
+                "负控失败：单根加载器不应能看到随包技能 {name}"
+            );
+
+            // 正控：统一口径的加载器能命中，且拿到非空正文。
+            let loaded = skill_loader_for(&primary)
+                .load(name)
+                .unwrap_or_else(|e| panic!("随包技能 {name} 应可加载: {e}"));
+            assert_eq!(loaded.name, *name, "加载到的技能名必须与请求一致");
+            assert!(
+                !loaded.prompt_template.trim().is_empty(),
+                "技能 {name} 的正文不应为空"
+            );
+            assert!(
+                data.contains(name.as_str()),
+                "list_skills 必须列出随包技能 {name}"
+            );
+        }
+    }
+
     /// resolve_skills_dir：绝对存在的目录原样返回（回归守卫，不触真实数据目录）。
     #[test]
     fn resolve_skills_dir_returns_absolute_existing_dir() {
@@ -626,6 +867,43 @@ mod tests {
         std::fs::create_dir_all(&skills).unwrap();
         let resolved = resolve_skills_dir(skills.to_str().unwrap());
         assert_eq!(resolved, skills);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// PY-04：侧车不可用时，`list_skills` 必须回落本地扫描并写明来源；
+    /// 返回空清单或隐去来源都算回归（模型会把空清单读成「没有技能」）。
+    #[tokio::test]
+    async fn list_skills_falls_back_with_explicit_source_when_sidecar_unavailable() {
+        let base = std::env::temp_dir().join(format!(
+            "mgt-list-skills-src-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&base).unwrap();
+        std::fs::write(
+            base.join("alpha.yaml"),
+            "name: alpha\ndescription: 侧车不可用时的本地技能\nversion: \"1.0.0\"\nauthor: test\nintent:\n  - alpha\ntools: []\nprompt_template: |\n  你好 {{text}}\n",
+        )
+        .unwrap();
+        let mut registry = ToolRegistry::new();
+        register_skill_tools(&mut registry, base.clone());
+        let listed = registry
+            .execute_local_tool("list_skills", &HashMap::new())
+            .await
+            .unwrap();
+        let data = match listed {
+            ToolResult::Success { data, .. } => data,
+            other => panic!("list_skills 应成功: {other:?}"),
+        };
+        assert!(data.contains("来源: "), "输出必须标注来源: {data}");
+        assert!(
+            !data.contains("当前无可用技能"),
+            "本地技能不得因侧车不可用被判成「没有技能」: {data}"
+        );
+        assert!(data.contains("alpha"), "本地技能必须可见: {data}");
+        if crate::gateway::server::py_client().is_none() {
+            assert!(data.contains("来源: 本地扫描"), "必须写明回落来源: {data}");
+            assert!(data.contains("侧车不可用"), "必须说明侧车为何不可用: {data}");
+        }
         let _ = std::fs::remove_dir_all(&base);
     }
 

@@ -133,6 +133,9 @@ impl HistoryPage {
             "canonicalAvailable": true,
             "canonical_complete": true,
             "canonicalComplete": true,
+            // 能读出消息页，说明该键已在 sessions 表落库（增量字段，与旧路径同形）。
+            "session_exists": true,
+            "sessionExists": true,
             "returned": self.messages.len(),
             "total": self.total,
         })
@@ -165,6 +168,8 @@ struct FullRow {
     tool_output: String,
     elapsed_ms: Option<i64>,
     tool_ok: Option<bool>,
+    /// 用户消息的附件元数据（JSON 数组文本），由 `chat.send` materialize 后补写。
+    attachments: Option<String>,
 }
 
 /// 只为本页读取正文。全量扫描的是 id/role/时间戳等窄元数据，用于保持既有
@@ -258,6 +263,27 @@ pub fn load_history_page(
                     .filter(|text| !text.is_empty())
                 {
                     value["reasoning_content"] = json!(thought);
+                }
+            }
+            // 附件 chip 回填：只回传元数据，不把文件内容塞回消息正文。
+            if role == "user" {
+                if let Some(raw) = full
+                    .attachments
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|text| !text.is_empty())
+                {
+                    match serde_json::from_str::<Value>(raw) {
+                        Ok(parsed) if parsed.as_array().map(|a| !a.is_empty()).unwrap_or(false) => {
+                            value["attachments"] = parsed;
+                        }
+                        _ => {
+                            tracing::warn!(
+                                session = %session,
+                                "会话历史里的 attachments 元数据不是合法数组，已忽略"
+                            );
+                        }
+                    }
                 }
             }
             value
@@ -381,7 +407,8 @@ fn load_full_rows(
         .collect();
     let mut stmt = conn.prepare(
         "SELECT id, role, content, thinking, COALESCE(tool_name, ''),
-                COALESCE(tool_input, ''), COALESCE(tool_output, ''), elapsed_ms, tool_ok
+                COALESCE(tool_input, ''), COALESCE(tool_output, ''), elapsed_ms, tool_ok,
+                attachments
          FROM session_messages
          WHERE session_id = ?1 AND id BETWEEN ?2 AND ?3 ORDER BY id",
     )?;
@@ -397,6 +424,7 @@ fn load_full_rows(
                 tool_output: row.get(6)?,
                 elapsed_ms: row.get(7)?,
                 tool_ok: row.get::<_, Option<i64>>(8)?.map(|value| value != 0),
+                attachments: row.get(9)?,
             },
         ))
     })?;
@@ -491,6 +519,49 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(dir);
     }
+
+    #[test]
+    fn history_returns_persisted_attachment_metadata_for_reopened_sessions() {
+        let (dir, manager) = temp_db("attachments");
+        let db_path = dir.join("sessions.db");
+        let key = "agent:main:webchat:attach-history";
+        manager
+            .append_message_with_client_id(
+                key,
+                "user",
+                "看附件",
+                "2026-01-01T00:00:00Z",
+                None,
+                None,
+                Some("cm-attach-1"),
+            )
+            .expect("user row");
+        let meta = r#"[{"name":"notes.txt","mime":"text/plain","size":12,"sha256_ref":"f931483574e7"}]"#;
+        assert_eq!(
+            manager
+                .set_message_attachments(key, Some("cm-attach-1"), meta)
+                .expect("补写附件元数据"),
+            1,
+            "必须命中刚写入的那条用户消息"
+        );
+
+        let page = load_history_page(&db_path, key, 50, None, None)
+            .expect("history read")
+            .expect("session exists");
+        let user = page
+            .messages
+            .iter()
+            .find(|row| row["role"] == "user")
+            .expect("user row present");
+        assert_eq!(user["attachments"][0]["name"], "notes.txt");
+        assert_eq!(user["attachments"][0]["mime"], "text/plain");
+        assert_eq!(user["attachments"][0]["size"], 12);
+        assert_eq!(user["attachments"][0]["sha256_ref"], "f931483574e7");
+        // 正文仍然是用户原话，附件不污染消息内容。
+        assert_eq!(user["text"], "看附件");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
 
     #[test]
     fn history_pages_keep_ids_tools_thinking_and_dangling_runs() {

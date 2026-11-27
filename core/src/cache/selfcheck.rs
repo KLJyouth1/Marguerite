@@ -75,8 +75,8 @@ pub struct SelfCheck {
 impl SelfCheck {
     pub fn new() -> Self {
         Self {
-            attempts: 0,
-            max_retries: 2,
+            attempts: NO_ATTEMPTS,
+            max_retries: MAX_SELFCHECK_RETRIES,
             circuit_open: false,
         }
     }
@@ -101,7 +101,7 @@ impl SelfCheck {
             };
         }
         let retryable = is_retryable(&result.diagnostics) && is_retryable(&result.output);
-        let next_attempt = self.attempts + 1;
+        let next_attempt = self.attempts + ATTEMPT_STEP;
         let retry = retryable && next_attempt <= self.max_retries;
         let circuit_open = retryable && next_attempt > self.max_retries;
         CheckResult {
@@ -153,6 +153,14 @@ fn repair_hint(diagnostics: &str, retry: bool, circuit_open: bool) -> String {
     }
     format!("命令失败且不可重试；请修复确定性约束：{}", diagnostics)
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 首次自检：还没重试过。
+const NO_ATTEMPTS: usize = 0;
+/// 自检最多重试 2 次；每次重试把计数加 1。
+const MAX_SELFCHECK_RETRIES: usize = 2;
+const ATTEMPT_STEP: usize = 1;
 
 #[cfg(test)]
 mod tests {

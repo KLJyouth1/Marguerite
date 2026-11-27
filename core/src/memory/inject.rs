@@ -186,6 +186,16 @@ pub fn remember(text: &str, meta: &str) -> bool {
     if t.chars().count() < 8 {
         return false;
     }
+    // 治理开关打开时，写入必须带来源（会话键）与注入的写入时刻；关闭时为 `None`，
+    // 写入路径与引入治理前逐字节一致（不带新列、不做取代）。
+    let provenance = if crate::memory::governance::feature_enabled() {
+        Some(crate::memory::governance::Provenance::for_session(
+            meta,
+            crate::cache::now_ms(),
+        ))
+    } else {
+        None
+    };
     let inserted = if let Some(path) = persistent_path() {
         let mut guard = match lock_persistent(&path) {
             Ok(guard) => guard,
@@ -198,7 +208,7 @@ pub fn remember(text: &str, meta: &str) -> bool {
             tracing::warn!(path = %path.display(), "分层记忆库打开后状态为空");
             return false;
         };
-        match slot.store.remember(t, meta) {
+        match slot.store.remember(t, meta, provenance.as_ref()) {
             Ok(outcome) => outcome.inserted,
             Err(error) => {
                 tracing::warn!(%error, path = %path.display(), "分层记忆写入失败");
@@ -311,17 +321,190 @@ pub fn tier_cutoff_rule() -> (f64, bool) {
     g.cutoff_rule()
 }
 
+/// 治理审计读：返回持久分层记忆库里的**全部**行（含被取代的历史与来源字段）。
+///
+/// 开关关闭时返回空表（治理列不存在，也不该假装有数据）；这是「默认召回排除
+/// 被取代行、审计显式包含」里的显式通道。
+pub fn governance_audit() -> Vec<crate::memory::governance::GovernanceRow> {
+    if !crate::memory::governance::feature_enabled() {
+        return Vec::new();
+    }
+    let Some(path) = persistent_path() else {
+        return Vec::new();
+    };
+    let guard = match lock_persistent(&path) {
+        Ok(guard) => guard,
+        Err(error) => {
+            tracing::warn!(%error, path = %path.display(), "治理审计读取前打开失败");
+            return Vec::new();
+        }
+    };
+    match guard.as_ref() {
+        Some(slot) => match slot.store.governance_audit() {
+            Ok(rows) => rows,
+            Err(error) => {
+                tracing::warn!(%error, "治理审计读取失败");
+                Vec::new()
+            }
+        },
+        None => Vec::new(),
+    }
+}
+
+/// 维护入口：按**注入的** `now_ms` 下调活跃记忆等级（只降不升、永不删除）。
+///
+/// 时间必须由调用方给出：遗忘是策略，不是墙钟的副产品；测试要能钉住时间。
+/// 开关关闭时返回 `None`（不写库，也不产生「看起来做了维护」的假记录）。
+pub fn maintain_governance(
+    now_ms: u64,
+) -> Option<crate::memory::governance::MaintenanceReport> {
+    if !crate::memory::governance::feature_enabled() {
+        return None;
+    }
+    let path = persistent_path()?;
+    let mut guard = lock_persistent(&path).ok()?;
+    let slot = guard.as_mut()?;
+    match slot.store.maintain(now_ms) {
+        Ok(report) => Some(report),
+        Err(error) => {
+            tracing::warn!(%error, "治理维护失败");
+            None
+        }
+    }
+}
+
+/// 审计召回：显式**包含**被取代的历史行（默认 [`recall`] 只回活跃值）。
+///
+/// 返回正文行（不含引用块）：审计目的是「看见旧值与来源」，不是注入 prompt。
+/// 开关关闭时返回空表 —— 治理列不存在时不假装有审计数据。
+pub fn recall_audit(query: &str, top_k: usize) -> Vec<String> {
+    if !crate::memory::governance::feature_enabled() {
+        return Vec::new();
+    }
+    let Some(path) = persistent_path() else {
+        return Vec::new();
+    };
+    let mut guard = match lock_persistent(&path) {
+        Ok(guard) => guard,
+        Err(error) => {
+            tracing::warn!(%error, path = %path.display(), "审计召回前打开失败");
+            return Vec::new();
+        }
+    };
+    let Some(slot) = guard.as_mut() else {
+        return Vec::new();
+    };
+    match slot.store.recall_including_superseded(query, top_k) {
+        Ok(hits) => hits.into_iter().map(|hit| hit.entry.text).collect(),
+        Err(error) => {
+            tracing::warn!(%error, "审计召回失败");
+            Vec::new()
+        }
+    }
+}
+
+/// 单条记忆引用：把「用了哪条记忆」变成可解析、可归因、可统计的定位符。
+///
+/// 格式刻意不用 Codex 的 `<file>:<start>-<end>`：我们的记忆在 sqlite / 向量库里，
+/// 没有文件行号。这里用 `mem:<layer>/<id>|note=[...]`，`layer` 取分层名
+/// （`sensory` / `short` / `long`），`id` 是条目主键，`note` 是短摘要。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemoryCitation {
+    /// 记忆分层（`sensory` / `short` / `long`）。
+    pub layer: String,
+    /// 条目主键。
+    pub id: String,
+    /// 短摘要（用于人读与归因；解码后不保证与原文本逐字节相同）。
+    pub note: String,
+}
+
+impl MemoryCitation {
+    /// 编码成一行引用。
+    #[must_use]
+    pub fn encode(&self) -> String {
+        let note = sanitize_note(&self.note);
+        format!("mem:{}/{}|note=[{}]", self.layer, self.id, note)
+    }
+
+    /// 从一行引用解析回结构体；不是引用行时返回 `None`。
+    #[must_use]
+    pub fn parse(line: &str) -> Option<Self> {
+        let rest = line.trim().strip_prefix("mem:")?;
+        let (layer_id, note_part) = rest.split_once("|note=[")?;
+        let note = note_part.strip_suffix(']')?;
+        let (layer, id) = layer_id.split_once('/')?;
+        if layer.is_empty() || id.is_empty() {
+            return None;
+        }
+        Some(Self {
+            layer: layer.to_string(),
+            id: id.to_string(),
+            note: note.to_string(),
+        })
+    }
+
+    /// 从完整的引用块解析出全部引用（不是引用块时返回空）。
+    #[must_use]
+    pub fn parse_block(block: &str) -> Vec<Self> {
+        let Some(body) = block
+            .trim()
+            .strip_prefix(CITATION_OPEN)
+            .and_then(|rest| rest.strip_suffix(CITATION_CLOSE))
+        else {
+            return Vec::new();
+        };
+        body.lines().filter_map(Self::parse).collect()
+    }
+}
+
+/// 引用块的开 / 闭标签。块内每行一条 `mem:` 引用。
+pub const CITATION_OPEN: &str = "<mem-citations>";
+/// 引用块的闭合标签。
+pub const CITATION_CLOSE: &str = "</mem-citations>";
+
+/// 一次召回的结果：注入行 + 与行对应的引用。
+#[derive(Debug, Clone, Default)]
+pub struct CitedRecall {
+    /// 可直接注入的正文行（已带 `[分层记忆]` 前缀）。
+    pub lines: Vec<String>,
+    /// 与 `lines` 一一对应的引用（仅被保留的行才有）。
+    pub citations: Vec<MemoryCitation>,
+}
+
+impl CitedRecall {
+    /// 渲染唯一引用块；没有引用时返回 `None`（不产生空块）。
+    #[must_use]
+    pub fn citation_block(&self) -> Option<String> {
+        if self.citations.is_empty() {
+            return None;
+        }
+        let mut out = String::from(CITATION_OPEN);
+        for citation in &self.citations {
+            out.push('\n');
+            out.push_str(&citation.encode());
+        }
+        out.push('\n');
+        out.push_str(CITATION_CLOSE);
+        Some(out)
+    }
+}
+
 /// 召回：按开关选择「意图路由计划」或「历史预算」，再交给 [`recall_with_plan`]。
 ///
 /// 开关关闭（默认）时与引入意图路由前逐字节等价：top_k = 3、字符预算 = 1200。
 /// 开关打开时由 `memory::retrieval_intent::plan` 决定取多少、取哪几层。
 pub fn recall(query: &str) -> Option<Vec<String>> {
+    recall_cited(query).map(|recalled| recalled.lines)
+}
+
+/// 与 [`recall`] 同源，但同时带回每条命中的引用（供注入层拼引用块）。
+pub fn recall_cited(query: &str) -> Option<CitedRecall> {
     let plan = if crate::memory::retrieval_intent::feature_enabled() {
         crate::memory::retrieval_intent::plan(query)
     } else {
         crate::memory::retrieval_intent::RetrievalPlan::legacy()
     };
-    recall_with_plan(query, &plan)
+    recall_with_plan_cited(query, &plan)
 }
 
 /// 按显式计划召回（可单测、无环境变量依赖）。
@@ -332,6 +515,14 @@ pub fn recall_with_plan(
     query: &str,
     plan: &crate::memory::retrieval_intent::RetrievalPlan,
 ) -> Option<Vec<String>> {
+    recall_with_plan_cited(query, plan).map(|recalled| recalled.lines)
+}
+
+/// [`recall_with_plan`] 的带引用版本。
+pub fn recall_with_plan_cited(
+    query: &str,
+    plan: &crate::memory::retrieval_intent::RetrievalPlan,
+) -> Option<CitedRecall> {
     if plan.top_k == 0 || plan.char_budget == 0 {
         return None;
     }
@@ -364,7 +555,7 @@ pub fn recall_with_plan(
     if hits.is_empty() {
         return None;
     }
-    let mut out = Vec::new();
+    let mut recalled = CitedRecall::default();
     let mut used = 0usize;
     for h in hits {
         // 弱证据仍会注入（相对截断认为它是本查询能拿到的最好几条之一），
@@ -376,13 +567,35 @@ pub fn recall_with_plan(
             break;
         }
         used += cost;
-        out.push(line);
+        recalled.citations.push(MemoryCitation {
+            layer: h.entry.tier.label().to_string(),
+            id: h.entry.id.to_string(),
+            note: note_of(&h.entry.text),
+        });
+        recalled.lines.push(line);
     }
-    if out.is_empty() {
+    if recalled.lines.is_empty() {
         None
     } else {
-        Some(out)
+        Some(recalled)
     }
+}
+
+/// 引用摘要：单行、限长；只用于归因，不承担正文职责。
+pub(crate) fn note_of(text: &str) -> String {
+    const MAX_NOTE_CHARS: usize = 60;
+    let flat = text.trim().replace(['\n', '\r'], " ");
+    if flat.chars().count() > MAX_NOTE_CHARS {
+        let head: String = flat.chars().take(MAX_NOTE_CHARS).collect();
+        format!("{head}…")
+    } else {
+        flat
+    }
+}
+
+/// 引用摘要里不允许出现会破坏 `|note=[...]` 结构的字符。
+fn sanitize_note(note: &str) -> String {
+    note.replace(['\n', '\r', ']'], " ")
 }
 
 /// 组装成一段可直接塞进 System 消息的文本（带标题与来源标识）。
@@ -580,5 +793,125 @@ mod tests {
         assert!(lines.len() <= 5, "不得超过计划 top_k: {lines:?}");
         let total: usize = lines.iter().map(|l| l.chars().count()).sum();
         assert!(total <= 2_000, "不得超过计划预算: {total}");
+    }
+
+    fn cite(layer: &str, id: &str, note: &str) -> MemoryCitation {
+        MemoryCitation {
+            layer: layer.to_string(),
+            id: id.to_string(),
+            note: note.to_string(),
+        }
+    }
+
+    /// 没有召回 → 不产生引用块（不注入空标签）。
+    #[test]
+    fn citation_absent_when_nothing_recalled() {
+        let _g = lock();
+        reset_for_test();
+        assert!(recall_cited("任何查询").is_none(), "空库不得产生召回");
+        assert!(
+            CitedRecall::default().citation_block().is_none(),
+            "没有引用时不得渲染空块"
+        );
+    }
+
+    /// 两条命中 → 两条引用，每条都有 id 与 note；且引用块唯一。
+    #[test]
+    fn citations_count_matches_recalled_lines() {
+        let recalled = CitedRecall {
+            lines: vec![
+                "[分层记忆] 部署前先激活授权".to_string(),
+                "[分层记忆] 发布前检查磁盘空间".to_string(),
+            ],
+            citations: vec![
+                cite("long", "42", "部署前先激活授权"),
+                cite("long", "43", "发布前检查磁盘空间"),
+            ],
+        };
+        assert_eq!(recalled.citations.len(), 2);
+        let block = recalled.citation_block().expect("有引用必须成块");
+        assert_eq!(block.matches(CITATION_OPEN).count(), 1, "块必须唯一: {block}");
+        assert_eq!(block.matches(CITATION_CLOSE).count(), 1, "块必须闭合: {block}");
+        assert_eq!(MemoryCitation::parse_block(&block).len(), 2);
+        for citation in &recalled.citations {
+            assert!(!citation.id.is_empty());
+            assert!(!citation.note.is_empty());
+        }
+    }
+
+    /// 真实召回路径：每条注入行都必须有且只有一条引用（数量对齐）。
+    #[test]
+    fn citations_align_with_real_recalled_lines() {
+        let _g = lock();
+        reset_for_test();
+        remember("发布快照前先激活授权，再检查磁盘空间", "s1");
+        remember("发布快照失败时先读最内层错误再重试", "s1");
+        let mut plan = crate::memory::retrieval_intent::RetrievalPlan::legacy();
+        plan.top_k = 2;
+        plan.char_budget = 2_000;
+        let recalled = recall_with_plan_cited("发布快照 激活授权 磁盘空间", &plan).expect("应命中");
+        assert_eq!(
+            recalled.citations.len(),
+            recalled.lines.len(),
+            "引用数必须与注入行数一致"
+        );
+        assert!(recalled.citations.iter().all(|c| !c.id.is_empty()));
+    }
+
+    /// 引用块可被解析器逐条还原成结构体（编码 ↔ 解码闭环）。
+    #[test]
+    fn citation_roundtrip() {
+        let citations = vec![
+            cite("long", "42", "部署前先激活授权"),
+            cite("short", "7", "弱相关候选：发布节奏"),
+        ];
+        let block = CitedRecall {
+            lines: Vec::new(),
+            citations: citations.clone(),
+        }
+        .citation_block()
+        .expect("有引用必须成块");
+        assert!(block.starts_with(CITATION_OPEN));
+        assert!(block.ends_with(CITATION_CLOSE));
+        assert_eq!(MemoryCitation::parse_block(&block), citations);
+
+        // 单行也要能独立还原。
+        let line = citations[0].encode();
+        assert_eq!(MemoryCitation::parse(&line), Some(citations[0].clone()));
+        assert_eq!(MemoryCitation::parse("普通文本"), None);
+    }
+
+    /// 治理接线：经**真实写入入口**落下的记忆必须带会话来源（不是平行存储）。
+    #[test]
+    fn governance_provenance_is_recorded_through_the_inject_path() {
+        let _g = lock();
+        let _force = crate::memory::governance::force_for_test();
+        let dir = std::env::temp_dir().join(format!(
+            "mgt-inject-governance-{}-{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).expect("建隔离配置目录");
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        reset_for_test();
+
+        let text = "记住：部署前必须激活授权，脚本在 /scripts/verify.sh";
+        assert!(remember(text, "agent:main:webchat:7"));
+        let rows = governance_audit();
+        let row = rows
+            .iter()
+            .find(|r| r.text == text)
+            .unwrap_or_else(|| panic!("治理审计必须看到刚写入的行：{rows:?}"));
+        assert_eq!(row.source, "agent:main:webchat:7", "来源必须是写作的会话键");
+        assert_eq!(
+            row.confidence,
+            Some(crate::memory::governance::Confidence::Medium)
+        );
+        assert_eq!(row.meta, "agent:main:webchat:7");
+        assert!(row.at_ms > 0, "写入时刻必须落库");
+        assert!(row.is_active());
+
+        reset_for_test();
+        std::fs::remove_dir_all(&dir).expect("清理隔离配置目录");
     }
 }

@@ -4,7 +4,8 @@
 //! - **策略层**（Rust 网关恒可用）；
 //! - **执行后端**（`local-process` 真实可用，但 `isolated=false`）；
 //! - **容器后端**（Docker 本机缺失 → `status="unsupported"` + 原因，绝不静默成功）；
-//! - **OS 级隔离运行时**（未内置）。
+//! - **OS 级隔离运行时**（Windows 原生：离线账户 + 防火墙/WFP + ACL，经 pyengine 安装；
+//!   本模块只做**真实探测**与**诚实降级**，探测口径见 [`crate::sandbox::runtime`]）。
 
 use crate::gateway::methods::GatewayContext;
 use crate::persistence::config::Config;
@@ -15,12 +16,63 @@ use crate::sandbox::{SandboxProvider, SandboxSpec, SnapshotOptions};
 use serde_json::{json, Value};
 use std::path::Path;
 
+/// 受限令牌开关是否打开（`MARGUERITE_RUST_EXEC_TOKEN=restricted`，**默认关**）。
+///
+/// 关掉时 `security::exec` 与改造前逐字节等价（13 条基线快照 digest
+/// `61b292d7…3263` 不变），因此「写/注册表写/去特权」这几项只在开关打开时成立。
+fn rust_exec_token_enabled() -> bool {
+    if !cfg!(windows) {
+        return false;
+    }
+    std::env::var("MARGUERITE_RUST_EXEC_TOKEN")
+        .map(|value| value.trim().eq_ignore_ascii_case("restricted"))
+        .unwrap_or(false)
+}
+
 /// `sandbox.status`：沙箱运行时状态（策略层 + 执行后端 + OS 级）
 pub fn sandbox_status(_ctx: &GatewayContext) -> Value {
     let run_mode = policy_store::run_mode_get();
+    let isolation = crate::sandbox::runtime::probe(false);
     json!({
         "policy": "ready",
-        "isolation": "not_bundled",
+        "isolation": isolation.runtime.code(),
+        "isolationState": isolation.state.setup_state(),
+        // 诚实边界：Rust exec 尚未绑定 OS 级隔离（见 sandbox.capability.status 同名字段），
+        // 但已绑定 Job Object 做进程树围栏（rustExecContainment）。
+        "rustExecIsolated": false,
+        // 受限令牌口径（只有 `MARGUERITE_RUST_EXEC_TOKEN=restricted` 时生效；默认关）。
+        "rustExecTokenMode": if rust_exec_token_enabled() { "restricted" } else { "off" },
+        // 写隔离 / 注册表写 / 去特权：开关打开时**实测**成立（见
+        // exec.rs 的 restricted_token_probe_matrix 读数：
+        //   写 Windows 目录 关=WROTE / 开=DENIED；写 HKLM 关=WROTE / 开=DENIED；
+        //   写临时目录 开=WROTE；写 HKCU 开=WROTE；特权列表 开=只剩 SeChangeNotifyPrivilege）。
+        // 开关关掉时它们**不成立**，所以这里跟随开关值，而不是恒 true。
+        "rustExecWriteConfined": rust_exec_token_enabled(),
+        "rustExecRegistryWriteConfined": rust_exec_token_enabled(),
+        "rustExecPrivilegesStripped": rust_exec_token_enabled(),
+        // 文件读：**仍然开放**。限制 SID 含 Everyone / Users / Authenticated Users，
+        // 实测受限令牌下读取 `%SystemRoot%\System32\drivers\etc\hosts` 成功。
+        "rustExecReadOpen": true,
+        // 网络：**没有**任何拦截。实测证据见
+        // `artifacts/rust-exec-baseline/baseline-std.json` 的 `loopback-network=NET-OK`，
+        // 且 std / 新 spawner 两种方式结果一致。字段含义是「未受限」，不是「已隔离」。
+        "rustExecNetworkOpen": true,
+        // 显式标注：网络隔离**未实现**。不用 `rustExecNetworkOpen:false` 暗示「已关住」。
+        "rustExecNetworkMode": "unimplemented",
+        // 覆盖面：只有 `security::exec` 这一条路径；独立 spawn 的入口见 notCovered，
+        // 不允许把本报告读成「所有 Rust 子进程都管住了」。
+        "rustExecCoverage": {
+            "covered": ["security::exec"],
+            "notCovered": [
+                "terminal/backend.rs",
+                "sandbox/mod.rs:145 (ProcessRunner)",
+                "mcp/host.rs",
+                "browser",
+                "pyengine/sidecar",
+                "git / tools / governance 等独立 spawn"
+            ]
+        },
+        "rustExecContainment": if cfg!(windows) { "job-object" } else { "process-group" },
         "backend": crate::sandbox::BACKEND_LOCAL_PROCESS,
         "platform": std::env::consts::OS,
         "run_mode": run_mode,
@@ -67,20 +119,68 @@ pub fn sandbox_capability_status() -> Value {
         crate::sandbox::provider::ConfiguredBackend::Local => crate::sandbox::BACKEND_LOCAL_PROCESS,
         crate::sandbox::provider::ConfiguredBackend::Docker => "docker-unsupported",
     };
+    // OS 级隔离：以真实探测结果为准（Windows 原生沙箱 = 离线账户 + 防火墙/WFP + ACL）。
+    // ⚠️ 诚实边界：该隔离只约束 **pyengine 执行的工具**；Rust `security::exec` 是
+    // cwd + 命令护栏 + Job Object 进程树围栏（`crate::sandbox::job`），开关打开时再加
+    // 受限令牌（写/注册表写/去特权），但**读与网络仍然开放**，因此 `rustExecIsolated`
+    // 恒为 false，且不把 "isolation" 塞进 capabilities（避免过度宣称）。
+    let runtime = crate::sandbox::runtime::probe(false);
+    let isolation_ready = runtime.state == crate::sandbox::runtime::RuntimeState::Ready;
     json!({
         "available": true,
         "backend": crate::sandbox::BACKEND_LOCAL_PROCESS,
         "platform": std::env::consts::OS,
         "code": "ready",
-        "isolation": "not_bundled",
+        "isolation": if isolation_ready { runtime.runtime.code() } else { "not_bundled" },
+        // 隔离运行时的机器可读状态：ready / not_installed / cannot_install / broken。
+        "isolationState": runtime.state.code(),
+        "isolationDetail": runtime.detail,
+        // 隔离的适用范围与 Rust 侧真实情况（不许把 sidecar 隔离说成整机隔离）。
+        "isolationAppliesTo": "pyengine-tools",
+        "rustExecIsolated": false,
+        // 受限令牌口径（默认关；只有显式设置 MARGUERITE_RUST_EXEC_TOKEN=restricted 才生效）。
+        "rustExecTokenMode": if rust_exec_token_enabled() { "restricted" } else { "off" },
+        // 写 / 注册表写 / 去特权：开关打开时实测成立（读数见 sandbox.status 同名字段注释），
+        // 关掉时不成立 → 跟随开关值。
+        "rustExecWriteConfined": rust_exec_token_enabled(),
+        "rustExecRegistryWriteConfined": rust_exec_token_enabled(),
+        "rustExecPrivilegesStripped": rust_exec_token_enabled(),
+        // 读仍然开放（限制 SID 含 Everyone/Users，实测读系统文件成功）；不能因为上了令牌就改口。
+        "rustExecReadOpen": true,
+        // 如实说明：Rust exec 的网络**没有**被限制（实测可直连回环端口，见 Step 0 快照）。
+        "rustExecNetworkOpen": true,
+        // 显式标注：网络隔离未实现（`false` 会被读成「已隔离」，这里不用）。
+        "rustExecNetworkMode": "unimplemented",
+        // 覆盖范围与已知遗漏：只覆盖 security::exec，其它独立 spawn 不在本机制内。
+        "rustExecCoverage": {
+            "covered": ["security::exec"],
+            "notCovered": [
+                "terminal/backend.rs",
+                "sandbox/mod.rs:145 (ProcessRunner)",
+                "mcp/host.rs",
+                "browser",
+                "pyengine/sidecar",
+                "git / tools / governance 等独立 spawn"
+            ]
+        },
+        // Rust exec 的真实进程围栏：Windows = Job Object（超时用 TerminateJobObject），
+        // Unix = 进程组。注意它是**生命周期**约束，不是安全隔离。
+        "rustExecContainment": if cfg!(windows) { "job-object" } else { "process-group" },
         // 真实生效的执行入口：默认 legacy（开关关闭）；local-process 需显式环境变量。
         "executionBackend": execution_backend,
         "executionBackendWarning": warning,
-        "reason": "安全模式策略层（文件/命令/网络护栏）与本地进程执行后端已就绪；\
-             OS 级隔离运行时未内置，docker 后端 unsupported（见 providers）",
-        "setupSupported": false,
-        "restartRequired": false,
-        "probeVersion": 1,
+        "reason": if isolation_ready {
+            "策略层（文件/命令/网络护栏）+ 本地进程执行后端 + Windows 原生隔离运行时均已就绪"
+        } else {
+            "安全模式策略层（文件/命令/网络护栏）与本地进程执行后端已就绪；\
+             OS 级隔离运行时尚未就绪（见 isolationState / sandbox.setup.status），docker 后端 unsupported"
+        },
+        // Windows 上安装链真实存在（pyengine windows_default），不是占位。
+        "setupSupported": cfg!(windows),
+        "setupState": runtime.state.setup_state(),
+        "restartRequired": runtime.restart_required,
+        "downloadRequired": false,
+        "probeVersion": 2,
         "capabilities": capabilities,
         // 前端/诊断按此渲染，不允许把 local-process 说成「已启用隔离」。
         "providers": [local, docker],
@@ -118,14 +218,49 @@ pub fn sandbox_provider_capabilities(params: &Value) -> Value {
 }
 
 /// `sandbox.setup.status`（对齐 webui `SandboxSetupStatusPayload`）
-pub fn sandbox_setup_status() -> Value {
-    json!({
-        "state": "unavailable",
-        "platform": std::env::consts::OS,
-        "message": "Rust 网关未内置 OS 级沙箱运行时（策略层与本地进程后端可用）",
-        "requiresAdmin": false,
-        "detail": "sandbox.policy.* / sandbox.provider.capabilities 已由 Rust 网关提供；docker 后端 unsupported",
-    })
+///
+/// 2026-11-11 修正：此前恒返回 `state="unavailable"` +「Rust 网关未内置 OS 级沙箱运行时」，
+/// 即使 pyengine 的 Windows 原生沙箱（离线账户 + 防火墙/WFP + ACL）已经装好也照弹错误。
+/// 现在改为**真实探测**：marker 齐全 → `ready`；marker 缺失 → `not_setup`（可修，无需下载/重启）；
+/// marker 损坏/版本不符 → `failed`；本平台无安装链 → `unavailable`。
+///
+/// 参数：`refresh`（可选，bool）→ 绕过 WSL / 资产哈希的 60s 缓存重新探测。
+pub fn sandbox_setup_status(params: &Value) -> Value {
+    let refresh = params
+        .get("refresh")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    crate::sandbox::runtime::probe(refresh).to_json()
+}
+
+/// `sandbox.setup.ensure` 的诚实降级（侧车离线/超时，安装没能开始）。
+///
+/// 真正的安装动作（创建离线本地账户、防火墙/WFP 规则、ACL）在 pyengine：
+/// `opensquilla.sandbox.backend.windows_default_setup`。Rust 不复制这套提权逻辑，
+/// 也不假装已经装上——这里只如实报「为什么这次没装成」。
+pub fn sandbox_setup_ensure_fallback(code: &str) -> Value {
+    let mut payload = crate::sandbox::runtime::probe(false).to_json();
+    let (message, detail) = match code {
+        "sidecar_offline" => (
+            "装不了：安装需要 Python 侧车执行一次提权初始化，但侧车当前未运行",
+            "code=sidecar_offline；安装入口 sandbox.setup.ensure 由 pyengine windows_default_setup 提供",
+        ),
+        "sidecar_timeout" => (
+            "装不了：提权安装超时未返回（通常停在 UAC 弹窗上）",
+            "code=sidecar_timeout；请确认 UAC 弹窗后重试；安装仍在侧车进行时会体现为 setting_up",
+        ),
+        _ => (
+            "装不了：安装未执行",
+            "code=unknown；见 sandbox.setup.status 的 evidence 字段",
+        ),
+    };
+    payload["state"] = json!("failed");
+    payload["reasonCode"] = json!(code);
+    payload["message"] = json!(message);
+    payload["detail"] = json!(detail);
+    payload["requiresAdmin"] = json!(cfg!(windows));
+    payload["retryable"] = json!(true);
+    payload
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -282,7 +417,21 @@ mod tests {
     fn capability_status_reports_local_and_docker_honestly() {
         let v = sandbox_capability_status();
         assert_eq!(v["backend"], crate::sandbox::BACKEND_LOCAL_PROCESS);
-        assert_eq!(v["isolation"], "not_bundled");
+        // 隔离字段必须来自真实探测：本机没装时是 not_bundled，装好后是 windows-native。
+        let isolation = v["isolation"].as_str().unwrap_or_default();
+        assert!(
+            matches!(isolation, "not_bundled" | "windows-native"),
+            "isolation 不得是别的值: {isolation}"
+        );
+        assert!(
+            matches!(
+                v["isolationState"].as_str().unwrap_or_default(),
+                "ready" | "not_installed" | "cannot_install" | "broken"
+            ),
+            "isolationState 必须可判定: {}",
+            v["isolationState"]
+        );
+        assert_eq!(v["downloadRequired"], false, "本路线不允许二次下载");
         let providers = v["providers"].as_array().expect("providers 必须是数组");
         assert_eq!(providers.len(), 2);
         let local = providers
@@ -303,6 +452,53 @@ mod tests {
             docker["reason"].as_str().unwrap_or_default().len() > 8,
             "unsupported 必须带真实原因: {docker:?}"
         );
+    }
+
+    /// 反例：`sandbox.setup.status` 不许再恒返回「未内置 OS 级沙箱运行时」。
+    #[test]
+    fn setup_status_is_probe_driven_and_never_blank() {
+        let v = sandbox_setup_status(&json!({}));
+        let state = v["state"].as_str().unwrap_or_default();
+        assert!(
+            matches!(state, "ready" | "not_setup" | "setting_up" | "failed" | "unavailable"),
+            "state 必须是 webui 已知五态之一: {state}"
+        );
+        assert_eq!(v["downloadRequired"], false);
+        assert!(
+            v["message"].as_str().unwrap_or_default().len() > 8,
+            "message 必须是人读原因: {v}"
+        );
+        assert!(
+            v["evidence"].is_object(),
+            "必须附探测证据，不能只给结论: {v}"
+        );
+        let reason = v["reasonCode"].as_str().unwrap_or_default();
+        assert!(
+            matches!(reason, "ready" | "not_installed" | "cannot_install" | "broken"),
+            "reasonCode 必须三分类可判定: {reason}"
+        );
+        if reason != "ready" {
+            assert_eq!(v["retryable"].as_bool(), Some(true), "未就绪必须可重试");
+        }
+    }
+
+    #[test]
+    fn ensure_fallback_distinguishes_offline_and_timeout() {
+        let offline = sandbox_setup_ensure_fallback("sidecar_offline");
+        assert_eq!(offline["state"], "failed");
+        assert_eq!(offline["reasonCode"], "sidecar_offline");
+        assert_eq!(offline["retryable"], true);
+        assert!(offline["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("侧车"));
+
+        let timeout = sandbox_setup_ensure_fallback("sidecar_timeout");
+        assert_eq!(timeout["reasonCode"], "sidecar_timeout");
+        assert!(timeout["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("UAC"));
     }
 
     #[test]

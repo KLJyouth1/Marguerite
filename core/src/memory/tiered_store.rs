@@ -9,6 +9,7 @@ use std::time::Duration;
 use anyhow::{anyhow, Result};
 use rusqlite::{Connection, ErrorCode};
 
+use crate::memory::governance;
 use crate::memory::tiered::{write_key, MemoryTierVariant, TieredEntry, TieredMemory, TieredWrite};
 
 pub(crate) const MAX_PER_TIER: usize = 512;
@@ -18,10 +19,17 @@ pub(crate) struct TieredStore {
     db: Connection,
     memory: TieredMemory,
     data_version: i64,
+    /// 治理开关（来源/取代/遗忘）。关闭时一行 schema 都不加、读写路径不变。
+    governance: bool,
 }
 
 impl TieredStore {
     pub(crate) fn open(path: &Path) -> Result<Self> {
+        Self::open_with_governance(path, governance::feature_enabled())
+    }
+
+    /// 显式传入治理开关：用例需要在「开 / 关」两侧取证，不能依赖进程环境变量。
+    pub(crate) fn open_with_governance(path: &Path, governance_enabled: bool) -> Result<Self> {
         if let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir)?;
         }
@@ -49,6 +57,10 @@ impl TieredStore {
              CREATE UNIQUE INDEX IF NOT EXISTS idx_tiered_active_dedup
                 ON tiered_memory(dedup_key) WHERE superseded_by IS NULL;",
         )?;
+        // 治理列只在开关打开时补：关闭时**不写任何 schema**（与引入本模块前一致）。
+        if governance_enabled {
+            governance::ensure_schema(&db)?;
+        }
         crate::persistence::harden_private_file(path)?;
         let memory = load_memory(&db)?;
         let data_version = current_data_version(&db)?;
@@ -56,6 +68,7 @@ impl TieredStore {
             db,
             memory,
             data_version,
+            governance: governance_enabled,
         })
     }
 
@@ -83,7 +96,51 @@ impl TieredStore {
         top_k: usize,
     ) -> Result<Vec<crate::memory::tiered::TieredHit>> {
         self.refresh()?;
-        Ok(self.memory.progressive_retrieve(query, top_k))
+        let mut hits = self.memory.progressive_retrieve(query, top_k);
+        if self.governance {
+            // 只降级、不删除：下调等级乘进命中分后按同一排序口径重排；
+            // 同时把本轮命中回写进库，让遗忘策略的 hit_count / last_hit 有真实来源。
+            let ranks = governance::rank_map(&self.db)?;
+            governance::apply_rank(&mut hits, &ranks);
+            governance::record_hits(&self.db, &hits, crate::cache::now_ms())?;
+        }
+        Ok(hits)
+    }
+
+    /// 审计召回：**包含**被取代的历史行（默认召回只给活跃行）。
+    ///
+    /// 只读、不写命中计数：审计视图不应该反过来改变遗忘策略的输入。
+    /// 治理开关关闭时同样可用 —— 它不依赖新增列，读的是表里既有的取代留痕。
+    pub(crate) fn recall_including_superseded(
+        &self,
+        query: &str,
+        top_k: usize,
+    ) -> Result<Vec<crate::memory::tiered::TieredHit>> {
+        let mut all = load_memory_with_superseded(&self.db)?;
+        Ok(all.progressive_retrieve(query, top_k))
+    }
+
+    /// 审计读：来源、取代关系、降级等级。开关关闭时返回空表（治理列不存在）。
+    pub(crate) fn governance_audit(&self) -> Result<Vec<governance::GovernanceRow>> {
+        if !self.governance {
+            return Ok(Vec::new());
+        }
+        governance::audit_rows(&self.db)
+    }
+
+    /// 维护入口：按确定性遗忘策略下调活跃行等级（只降不升、永不删除）。
+    ///
+    /// `now_ms` 由调用方注入；开关关闭时是 no-op（返回空报告）。
+    pub(crate) fn maintain(&mut self, now_ms: u64) -> Result<governance::MaintenanceReport> {
+        if !self.governance {
+            return Ok(governance::MaintenanceReport::default());
+        }
+        governance::maintain(&self.db, now_ms)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_db(&self) -> &Connection {
+        &self.db
     }
 
     fn begin_immediate_with_retry(&self) -> Result<usize> {
@@ -109,7 +166,20 @@ impl TieredStore {
         }
     }
 
-    pub(crate) fn remember(&mut self, text: &str, meta: &str) -> Result<TieredWrite> {
+    /// 写入一条记忆。`provenance` 为 `Some` 且治理开关打开时，写入携带来源列、
+    /// 并对同主题键的旧行做「取代而不覆盖」；否则与引入治理前完全一致。
+    pub(crate) fn remember(
+        &mut self,
+        text: &str,
+        meta: &str,
+        provenance: Option<&governance::Provenance>,
+    ) -> Result<TieredWrite> {
+        let governed = self.governance && provenance.is_some();
+        let topic = if governed {
+            governance::topic_key(text)
+        } else {
+            None
+        };
         let retries = self.begin_immediate_with_retry()?;
         let result = (|| -> Result<(TieredMemory, TieredWrite)> {
             let mut memory = load_memory(&self.db)?;
@@ -119,24 +189,52 @@ impl TieredStore {
                     .get(outcome.id)
                     .cloned()
                     .ok_or_else(|| anyhow!("新记忆 id={} 未进入活跃池", outcome.id))?;
-                self.db.execute(
-                    "INSERT INTO tiered_memory (
-                        id, tier, text, meta, dedup_key, created_at, access_count,
-                        last_access, cluster_id, superseded_by, conflict_winner, conflict_reason
-                     ) VALUES (?1, 'long', ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULL, ?9, ?10)",
-                    rusqlite::params![
-                        entry.id,
-                        entry.text,
-                        entry.meta,
-                        write_key(text),
-                        entry.created_at,
-                        entry.access_count,
-                        entry.last_access,
-                        entry.cluster_id,
-                        entry.conflict_reason.as_ref().map(|_| entry.id),
-                        entry.conflict_reason,
-                    ],
-                )?;
+                if let Some(provenance) = provenance.filter(|_| governed) {
+                    self.db.execute(
+                        "INSERT INTO tiered_memory (
+                            id, tier, text, meta, dedup_key, created_at, access_count,
+                            last_access, cluster_id, superseded_by, conflict_winner, conflict_reason,
+                            source, at_ms, confidence, topic_key, governance_rank
+                         ) VALUES (?1, 'long', ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULL, ?9, ?10,
+                                   ?11, ?12, ?13, ?14, ?15)",
+                        rusqlite::params![
+                            entry.id,
+                            entry.text,
+                            entry.meta,
+                            write_key(text),
+                            entry.created_at,
+                            entry.access_count,
+                            entry.last_access,
+                            entry.cluster_id,
+                            entry.conflict_reason.as_ref().map(|_| entry.id),
+                            entry.conflict_reason,
+                            provenance.source,
+                            provenance.at_ms as i64,
+                            provenance.confidence.as_str(),
+                            topic.as_deref().unwrap_or(""),
+                            governance::UNRANKED,
+                        ],
+                    )?;
+                } else {
+                    self.db.execute(
+                        "INSERT INTO tiered_memory (
+                            id, tier, text, meta, dedup_key, created_at, access_count,
+                            last_access, cluster_id, superseded_by, conflict_winner, conflict_reason
+                         ) VALUES (?1, 'long', ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULL, ?9, ?10)",
+                        rusqlite::params![
+                            entry.id,
+                            entry.text,
+                            entry.meta,
+                            write_key(text),
+                            entry.created_at,
+                            entry.access_count,
+                            entry.last_access,
+                            entry.cluster_id,
+                            entry.conflict_reason.as_ref().map(|_| entry.id),
+                            entry.conflict_reason,
+                        ],
+                    )?;
+                }
                 if let Some(old_id) = outcome.superseded {
                     let updated = self.db.execute(
                         "UPDATE tiered_memory
@@ -149,6 +247,21 @@ impl TieredStore {
                             "冲突审计必须更新旧记录 id={old_id} 恰好一行，实际 {updated}"
                         ));
                     }
+                }
+                // 同主题键取代：显式 `key = value` 的 key 相同即视为同一主题，
+                // 即使两段文本的词面/近邻证据不足以让 `tiered` 判成同族。
+                if governed {
+                    if let Some(topic) = &topic {
+                        let reason = format!(
+                            "治理取代：同主题键「{topic}」由 id={} 取代（旧行保留供审计）",
+                            outcome.id
+                        );
+                        let replaced =
+                            governance::supersede_topic(&self.db, topic, outcome.id, &reason)?;
+                        memory.drop_ids(&replaced);
+                    }
+                    let now_ms = provenance.map(|p| p.at_ms).unwrap_or_else(crate::cache::now_ms);
+                    governance::maintain(&self.db, now_ms)?;
                 }
                 for old_id in &outcome.evicted {
                     self.db
@@ -195,13 +308,32 @@ fn busy_threads() -> &'static std::sync::Mutex<std::collections::HashSet<std::th
 }
 
 fn load_memory(db: &Connection) -> Result<TieredMemory> {
+    let entries = load_entries(db, true)?;
+    Ok(TieredMemory::restore_long(entries, next_id(db)?, MAX_PER_TIER))
+}
+
+/// 审计视图专用：连被取代的历史行一起恢复（默认召回永远看不到它们）。
+fn load_memory_with_superseded(db: &Connection) -> Result<TieredMemory> {
+    let entries = load_entries(db, false)?;
+    Ok(TieredMemory::restore_long(entries, next_id(db)?, MAX_PER_TIER))
+}
+
+fn load_entries(db: &Connection, active_only: bool) -> Result<Vec<TieredEntry>> {
+    let sql = if active_only {
+        "SELECT id, text, meta, created_at, access_count, last_access, cluster_id,
+                conflict_reason, superseded_by
+         FROM tiered_memory
+         WHERE superseded_by IS NULL AND tier = 'long'
+         ORDER BY id"
+    } else {
+        "SELECT id, text, meta, created_at, access_count, last_access, cluster_id,
+                conflict_reason, superseded_by
+         FROM tiered_memory
+         WHERE tier = 'long'
+         ORDER BY id"
+    };
     let entries = db
-        .prepare(
-            "SELECT id, text, meta, created_at, access_count, last_access, cluster_id, conflict_reason
-             FROM tiered_memory
-             WHERE superseded_by IS NULL AND tier = 'long'
-             ORDER BY id",
-        )?
+        .prepare(sql)?
         .query_map([], |row| {
             Ok(TieredEntry {
                 id: row.get::<_, i64>(0)? as u64,
@@ -212,11 +344,15 @@ fn load_memory(db: &Connection) -> Result<TieredMemory> {
                 access_count: row.get::<_, i64>(4)? as u64,
                 last_access: row.get(5)?,
                 cluster_id: row.get::<_, i64>(6)? as u64,
-                superseded_by: None,
+                superseded_by: row.get::<_, Option<i64>>(8)?.map(|id| id as u64),
                 conflict_reason: row.get(7)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(entries)
+}
+
+fn next_id(db: &Connection) -> Result<u64> {
     let max_id: i64 = db.query_row(
         "SELECT COALESCE(MAX(id), 0) FROM tiered_memory",
         [],
@@ -227,8 +363,7 @@ fn load_memory(db: &Connection) -> Result<TieredMemory> {
         [],
         |row| row.get(0),
     )?;
-    let next_id = max_id.max(sequence).saturating_add(1) as u64;
-    Ok(TieredMemory::restore_long(entries, next_id, MAX_PER_TIER))
+    Ok(max_id.max(sequence).saturating_add(1) as u64)
 }
 
 #[cfg(test)]
@@ -258,12 +393,14 @@ mod tests {
             .remember(
                 "deployment requires running verify script before packaging desktop application",
                 "s1",
+                None,
             )
             .expect("第一次写入");
         let second = store
             .remember(
                 "deployment requires running the verify script before packaging the desktop application",
                 "s1",
+                None,
             )
             .expect("近似重复写入应完成裁决");
         assert!(first.inserted);
@@ -282,12 +419,14 @@ mod tests {
             .remember(
                 "gateway approval card folds after reconnect and needs persistent state",
                 "s1",
+                None,
             )
             .expect("第一条同族记忆");
         let second = store
             .remember(
                 "approval card folding after gateway reconnect should preserve session state",
                 "s1",
+                None,
             )
             .expect("第二条同族记忆");
         assert!(first.inserted && second.inserted, "同族不等于重复");
@@ -302,10 +441,10 @@ mod tests {
         let dir = temp_dir("conflict");
         let mut store = TieredStore::open(&dir.join("tiered.sqlite")).expect("打开记忆库");
         let first = store
-            .remember("deploy_target = windows desktop production", "s1")
+            .remember("deploy_target = windows desktop production", "s1", None)
             .expect("旧值");
         let second = store
-            .remember("deploy_target = linux server production", "s1")
+            .remember("deploy_target = linux server production", "s1", None)
             .expect("冲突新值");
         assert!(second.inserted, "较新的冲突值应成为保留项：{second:?}");
         assert_eq!(second.superseded, Some(first.id));
@@ -346,13 +485,13 @@ mod tests {
         let dir = temp_dir("conflict-rollback");
         let mut store = TieredStore::open(&dir.join("tiered.sqlite")).expect("打开记忆库");
         store
-            .remember("deploy_target = windows desktop production", "s1")
+            .remember("deploy_target = windows desktop production", "s1", None)
             .expect("写入 Windows");
         store
-            .remember("deploy_target = linux server production", "s1")
+            .remember("deploy_target = linux server production", "s1", None)
             .expect("切到 Linux");
         let third = store
-            .remember("deploy_target = windows desktop production", "s1")
+            .remember("deploy_target = windows desktop production", "s1", None)
             .expect("回切 Windows 不得撞历史唯一键");
         assert!(third.inserted, "{third:?}");
         let active_text: String = store
@@ -375,7 +514,7 @@ mod tests {
         let text = "release checklist requires full verification before packaging";
         {
             let mut store = TieredStore::open(&path).expect("首次打开记忆库");
-            let outcome = store.remember(text, "release").expect("写入待重启记忆");
+            let outcome = store.remember(text, "release", None).expect("写入待重启记忆");
             assert!(outcome.inserted);
         }
         {
@@ -395,7 +534,7 @@ mod tests {
         let text = "cross connection readers must observe committed memory";
         let mut writer = TieredStore::open(&path).expect("写连接");
         let mut reader = TieredStore::open(&path).expect("读连接");
-        writer.remember(text, "s1").expect("提交写入");
+        writer.remember(text, "s1", None).expect("提交写入");
         let hits = reader.recall(text, 5).expect("另一连接召回前刷新");
         assert_eq!(hits.len(), 1, "读连接不得长期使用陈旧快照：{hits:?}");
         assert_eq!(hits[0].entry.text, text);
@@ -429,14 +568,14 @@ mod tests {
         let writer_a = std::thread::spawn(move || {
             let mut store = store_a;
             barrier_a.wait();
-            store.remember(&text_a, "concurrent")
+            store.remember(&text_a, "concurrent", None)
         });
         let barrier_b = Arc::clone(&barrier);
         let text_b = text.to_string();
         let writer_b = std::thread::spawn(move || {
             let mut store = store_b;
             barrier_b.wait();
-            store.remember(&text_b, "concurrent")
+            store.remember(&text_b, "concurrent", None)
         });
         barrier.wait();
         let deadline = std::time::Instant::now() + Duration::from_secs(1);

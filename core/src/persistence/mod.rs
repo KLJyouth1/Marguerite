@@ -16,6 +16,7 @@ thread_local! {
 
 pub mod activity_store;
 pub mod config;
+pub(crate) mod fault_inject;
 pub mod safe_mode;
 pub mod session;
 pub mod task_queue;

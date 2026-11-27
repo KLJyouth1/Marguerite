@@ -23,6 +23,23 @@ use crate::persistence::config::Config;
 static JSON_WRITES: AtomicU64 = AtomicU64::new(0);
 static JSON_WRITE_BYTES: AtomicU64 = AtomicU64::new(0);
 
+// 测试专用「按线程」捕获：并行用例里别的线程也会成功落盘，
+// 拿全局快照的差值断言「本次写 +1」会被邻测试污染（实测 3≠1）。
+// 捕获只统计发起捕获的线程自己的写入，断言保持严格相等。
+#[cfg(test)]
+thread_local! {
+    static CAPTURE: std::cell::RefCell<Option<(u64, u64)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+pub(crate) fn with_captured_tally<R>(f: impl FnOnce() -> R) -> (R, u64, u64) {
+    CAPTURE.with(|c| *c.borrow_mut() = Some((0, 0)));
+    let out = f();
+    let (n, b) = CAPTURE.with(|c| c.borrow_mut().take().unwrap_or((0, 0)));
+    (out, n, b)
+}
+
 /// 记一次**成功**的落盘。
 ///
 /// 只挂在少数几条真正的写出口（`write_json_atomic`、工具输出 spool、路由决策日志）
@@ -35,6 +52,13 @@ static JSON_WRITE_BYTES: AtomicU64 = AtomicU64::new(0);
 pub fn tally_write(bytes: u64) {
     JSON_WRITES.fetch_add(1, Ordering::Relaxed);
     JSON_WRITE_BYTES.fetch_add(bytes, Ordering::Relaxed);
+    #[cfg(test)]
+    CAPTURE.with(|c| {
+        if let Some((n, b)) = c.borrow_mut().as_mut() {
+            *n += 1;
+            *b += bytes;
+        }
+    });
 }
 
 /// `(次数, 字节)`。
@@ -257,12 +281,12 @@ mod tests {
     /// 计数只加在成功写之后，且口径是「次数 + 字节」两个数都要有。
     #[test]
     fn tally_counts_calls_and_bytes() {
-        let (before_count, before_bytes) = write_tally();
-        tally_write(128);
-        tally_write(256);
-        let (after_count, after_bytes) = write_tally();
-        assert_eq!(after_count - before_count, 2, "两次调用应计两次");
-        assert_eq!(after_bytes - before_bytes, 384, "字节应按实累加");
+        let (_, count, bytes) = with_captured_tally(|| {
+            tally_write(128);
+            tally_write(256);
+        });
+        assert_eq!(count, 2, "两次调用应计两次");
+        assert_eq!(bytes, 384, "字节应按实累加");
     }
 
     /// 写出口真的在计数：`write_json_atomic` 成功一次 ⇒ 计数 +1；失败不计数。
@@ -277,17 +301,19 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("a.json");
 
-        let (c0, b0) = write_tally();
-        crate::persistence::write_json_atomic(&path, "{\"ok\":true}").unwrap();
-        let (c1, b1) = write_tally();
-        assert_eq!(c1 - c0, 1, "成功落盘必须计数");
-        assert_eq!(b1 - b0, 11, "计数的是实际写出字节");
+        let (ok, c1, b1) =
+            with_captured_tally(|| crate::persistence::write_json_atomic(&path, "{\"ok\":true}"));
+        ok.unwrap();
+        assert_eq!(c1, 1, "成功落盘必须计数");
+        assert_eq!(b1, 11, "计数的是实际写出字节");
 
         // 失败（父目录在一个已存在的普通文件下面）不得计数，否则「写了 N 次」失真。
         let not_a_dir = dir.join("a.json");
-        let before = write_tally();
-        assert!(crate::persistence::write_json_atomic(&not_a_dir.join("x").join("y.json"), "{}").is_err());
-        assert_eq!(write_tally(), before, "失败的写不得计入");
+        let (failed, c2, b2) = with_captured_tally(|| {
+            crate::persistence::write_json_atomic(&not_a_dir.join("x").join("y.json"), "{}")
+        });
+        assert!(failed.is_err());
+        assert_eq!((c2, b2), (0, 0), "失败的写不得计入");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

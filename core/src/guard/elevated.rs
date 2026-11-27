@@ -229,17 +229,45 @@ pub fn global() -> &'static ElevatedStore {
             );
             // 「完全权限」是设置里的**全局默认档位**：会话台账里没有显式档位时才回落。
             // 读盘失败按「未设置」处理（保守方向：继续要求审批）。
-            match crate::persistence::config::Config::load() {
-                Ok(cfg) => {
-                    let raw = cfg.permissions.default_mode.trim().to_string();
-                    store.set_default_mode(if raw.is_empty() { None } else { Some(raw) });
-                }
-                Err(error) => {
-                    tracing::warn!(err = %error, "读取 permissions.default_mode 失败，按未设置处理");
+            //
+            // 优先级（2026-11-25）：UI 运行模式（`run-mode.json`）> `permissions.default_mode`。
+            // 因为前者是用户在界面上的**最近一次显式选择**，后者可能是旧配置；
+            // 反过来会让「刚选了安全模式，重启又恢复旁路」。
+            // 文件缺失时不猜任何放行状态（fail-closed）。
+            if let Some(from_run_mode) = persisted_run_mode_default() {
+                store.set_default_mode(Some(from_run_mode));
+            } else {
+                match crate::persistence::config::Config::load() {
+                    Ok(cfg) => {
+                        let raw = cfg.permissions.default_mode.trim().to_string();
+                        store.set_default_mode(if raw.is_empty() { None } else { Some(raw) });
+                    }
+                    Err(error) => {
+                        tracing::warn!(err = %error, "读取 permissions.default_mode 失败，按未设置处理");
+                    }
                 }
             }
             store
         })
+    }
+}
+
+/// 从 `data_dir/run-mode.json` 读取用户显式选择的运行模式，映射为提权默认档位。
+///
+/// 返回 `None` 表示「没有显式选择」——此时保持逐次确认（fail-closed）。
+/// 文件缺失、JSON 损坏、值不认识，一律返回 `None`，绝不猜一个放行状态。
+///
+/// 只在生产路径（`cfg(not(test))` 的全局 store 初始化）调用；测试用内存 store，
+/// 因此测试编译时它没有调用点，按同一 cfg 排除，避免 `dead_code`。
+#[cfg(not(test))]
+fn persisted_run_mode_default() -> Option<String> {
+    let path = crate::persistence::config::Config::data_dir().join("run-mode.json");
+    let raw = std::fs::read_to_string(path).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    match value.get("runMode").and_then(|v| v.as_str())? {
+        "full" => Some("full".to_string()),
+        "safe" => Some("off".to_string()),
+        _ => None,
     }
 }
 

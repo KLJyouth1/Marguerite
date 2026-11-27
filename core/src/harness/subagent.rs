@@ -290,7 +290,7 @@ impl IsolatedSpec {
         let task = task.into();
         // 不再一律 120s：同一个 120s 对「统计文件数」够用，对「实现一个模块并验证」
         // 必然截断。按任务信号解析（Standard 档通常 30 分钟），仍受硬护栏约束。
-        let timeout = crate::agent::budget_policy::resolve(&task, 1, 0).run_timeout;
+        let timeout = crate::agent::budget_policy::resolve(&task, ONE_MEMBER, NO_MEMBERS).run_timeout;
         Self {
             task,
             context: String::new(),
@@ -558,30 +558,41 @@ impl IsolatedSubagents {
         // 绝不假装隔离成功。
         let mut worktree_skipped_reason: Option<String> = None;
         let mut worktree: Option<(WorktreeHandle, OwnedSemaphorePermit)> = None;
-        if self.use_worktree && spec.write_hazard {
-            let slot = self
-                .worktree_slots
-                .as_ref()
-                .and_then(|slots| slots.clone().try_acquire_owned().ok());
-            match slot {
-                Some(permit) => {
-                    let mgr = self
-                        .worktrees
-                        .as_ref()
-                        .ok_or_else(|| anyhow!("worktree 已启用但管理器缺失（内部不一致）"))?;
-                    let name = format!("task-{}", Uuid::new_v4().simple());
-                    let mgr2 = mgr.clone();
-                    let handle = tokio::task::spawn_blocking(move || mgr2.alloc(&name))
-                        .await
-                        .map_err(|e| anyhow!("worktree 分配任务异常：{e}"))??;
-                    worktree = Some((handle, permit));
+        if self.use_worktree {
+            if spec.write_hazard {
+                let slot = self
+                    .worktree_slots
+                    .as_ref()
+                    .and_then(|slots| slots.clone().try_acquire_owned().ok());
+                match slot {
+                    Some(permit) => {
+                        let mgr = self
+                            .worktrees
+                            .as_ref()
+                            .ok_or_else(|| anyhow!("worktree 已启用但管理器缺失（内部不一致）"))?;
+                        let name = format!("task-{}", Uuid::new_v4().simple());
+                        let mgr2 = mgr.clone();
+                        let handle = tokio::task::spawn_blocking(move || mgr2.alloc(&name))
+                            .await
+                            .map_err(|e| anyhow!("worktree 分配任务异常：{e}"))??;
+                        worktree = Some((handle, permit));
+                    }
+                    None => {
+                        // 写类成员没有隔离树 = 会和兄弟成员共用主工作区互相覆盖。
+                        // 这里必须显式失败：静默降级会把「隔离失败」伪装成「正常并行」。
+                        return Err(anyhow!(
+                            "worktree_limit_reached(limit={}): 隔离名额已满，写类成员拒绝在共享主工作区执行",
+                            self.worktree_limit
+                        ));
+                    }
                 }
-                None => {
-                    worktree_skipped_reason = Some(format!(
-                        "worktree_limit_reached(limit={})",
-                        self.worktree_limit
-                    ));
-                }
+            } else {
+                // 只读成员不需要独立树，但必须留下「未隔离」的痕迹，便于事后区分
+                // 「本来就不写」与「想隔离但没拿到名额」。
+                worktree_skipped_reason = Some(format!(
+                    "worktree_not_required(limit={}): 未隔离、只读",
+                    self.worktree_limit
+                ));
             }
         }
 
@@ -742,7 +753,7 @@ impl IsolatedSubagents {
             if Instant::now() >= deadline {
                 return status;
             }
-            tokio::time::sleep(Duration::from_millis(20)).await;
+            tokio::time::sleep(Duration::from_millis(SUBAGENT_POLL_MS)).await;
         }
     }
 }
@@ -756,6 +767,13 @@ impl std::fmt::Debug for IsolatedSubagents {
             .finish()
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// `resolve` 的单成员入参与默认轮询间隔。
+const ONE_MEMBER: usize = 1;
+const NO_MEMBERS: usize = 0;
+const SUBAGENT_POLL_MS: u64 = 20;
 
 #[cfg(test)]
 mod tests {
@@ -1128,6 +1146,112 @@ mod tests {
         assert!(
             write_outcome.worktree_skipped_reason.is_none(),
             "正常回流不应有跳过原因"
+        );
+
+        let _ = std::fs::remove_dir_all(&repo);
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[tokio::test]
+    async fn test_worktree_slot_exhausted_write_member_fails_explicitly() {
+        let Some(repo) = temp_git_repo("slot-write") else {
+            return;
+        };
+        let data = temp_data_dir("slot-write-data");
+        let runtime = IsolatedSubagents::new(
+            manager(2, Duration::from_millis(200)),
+            &data,
+            100_000,
+        )
+        .with_worktree(repo.clone(), "sess")
+        .expect("临时仓库应可作为 worktree 基");
+        let slots = runtime.worktree_slots.as_ref().expect("应已创建名额").clone();
+        let mut held = Vec::new();
+        for _ in 0..runtime.worktree_limit() {
+            held.push(slots.clone().try_acquire_owned().expect("应能占满全部名额"));
+        }
+
+        let err = runtime
+            .run(
+                IsolatedSpec::new("修复 src/lib.rs", "你是编码专家")
+                    .with_write_hazard(true)
+                    .with_timeout(Duration::from_millis(200)),
+            )
+            .await
+            .expect_err("名额满时写类成员必须明确失败")
+            .to_string();
+        assert!(err.contains("隔离名额已满"), "错误必须说清原因：{err}");
+        assert!(err.contains("worktree_limit_reached"), "保留结构化原因：{err}");
+
+        drop(held);
+        let _ = std::fs::remove_dir_all(&repo);
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[tokio::test]
+    async fn test_worktree_slot_exhausted_read_member_continues_with_marker() {
+        let Some(repo) = temp_git_repo("slot-read") else {
+            return;
+        };
+        let data = temp_data_dir("slot-read-data");
+        let runtime = IsolatedSubagents::new(
+            manager(2, Duration::from_millis(200)),
+            &data,
+            100_000,
+        )
+        .with_worktree(repo.clone(), "sess")
+        .expect("临时仓库应可作为 worktree 基");
+        let slots = runtime.worktree_slots.as_ref().expect("应已创建名额").clone();
+        let mut held = Vec::new();
+        for _ in 0..runtime.worktree_limit() {
+            held.push(slots.clone().try_acquire_owned().expect("应能占满全部名额"));
+        }
+
+        let outcome = runtime
+            .run(
+                IsolatedSpec::new("枚举仓库目录", "你是代码分析专家")
+                    .with_timeout(Duration::from_millis(200)),
+            )
+            .await
+            .expect("只读成员不得因名额满而失败");
+        assert!(outcome.worktree.is_none());
+        let reason = outcome
+            .worktree_skipped_reason
+            .expect("只读成员也必须留下未隔离记录");
+        assert!(reason.contains("未隔离、只读"), "记录必须标注只读：{reason}");
+
+        drop(held);
+        let _ = std::fs::remove_dir_all(&repo);
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[tokio::test]
+    async fn test_worktree_slot_available_allocs_tree() {
+        let Some(repo) = temp_git_repo("slot-ok") else {
+            return;
+        };
+        let data = temp_data_dir("slot-ok-data");
+        let runtime = IsolatedSubagents::new(
+            manager(2, Duration::from_millis(200)),
+            &data,
+            100_000,
+        )
+        .with_worktree(repo.clone(), "sess")
+        .expect("临时仓库应可作为 worktree 基");
+
+        let outcome = runtime
+            .run(
+                IsolatedSpec::new("修复 src/lib.rs", "你是编码专家")
+                    .with_write_hazard(true)
+                    .with_timeout(Duration::from_millis(200)),
+            )
+            .await
+            .expect("名额有空时写类成员应正常执行");
+        assert!(outcome.worktree.is_some(), "名额有空必须建树");
+        assert!(
+            outcome.worktree_skipped_reason.is_none(),
+            "正常建树不应有跳过原因：{:?}",
+            outcome.worktree_skipped_reason
         );
 
         let _ = std::fs::remove_dir_all(&repo);

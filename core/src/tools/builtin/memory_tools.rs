@@ -4,12 +4,28 @@
 
 use super::*;
 
-pub(crate) fn user_memory_dir() -> PathBuf {
-    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        PathBuf::from(local).join("Marguerite")
+/// 记忆库**文件**路径：与 `gateway/memory.rs` 的 `ExperienceLedger` 同源。
+///
+/// 之前这里返回的是数据目录本身，工具把目录当 SQLite 文件打开，写/搜/列全部失败
+/// （模型看到的 `memory_*` 永远“打不开库”），而 `memory.*` RPC 用的是同一个盘上的
+/// 另一个文件。路径口径必须与 RPC 完全一致：`MARGUERITE_DATA_DIR` > 线程级覆盖
+/// （单测隔离）> `Config::data_dir()`，再拼 `marguerite_experience.db`。
+pub(crate) fn memory_db_path() -> PathBuf {
+    memory_data_dir().join("marguerite_experience.db")
+}
+
+/// 记忆数据目录：口径与 `gateway::memory::open_ledger` 一致。
+fn memory_data_dir() -> PathBuf {
+    #[cfg(test)]
+    let dir = if std::env::var_os("MARGUERITE_DATA_DIR").is_some() {
+        crate::persistence::config::Config::data_dir()
     } else {
-        std::env::temp_dir().join("marguerite-memory")
-    }
+        crate::persistence::config::Config::current_config_dir_override()
+            .unwrap_or_else(crate::persistence::config::Config::data_dir)
+    };
+    #[cfg(not(test))]
+    let dir = crate::persistence::config::Config::data_dir();
+    dir
 }
 
 pub(crate) fn memory_tools(db_path: PathBuf) -> Vec<Box<dyn ToolExecutor>> {

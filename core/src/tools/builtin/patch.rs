@@ -8,8 +8,9 @@ use super::*;
 // 上游等价工具（二开）：apply_patch / glob_file_search / todo_write
 //
 // 对齐上游 CLI 核心工具面中本工作台此前缺失的三件套：
-// - `apply_patch`：统一 diff 补丁应用（上游的「major lever」，比单串替换
-//   `edit_file` 更强：一个补丁可精确改动多处、支持新增/删除整行块）。
+// - `apply_patch`：统一 diff 补丁应用（语义与上游的「major lever」一致：一个补丁
+//   可精确改动多处；但**语法是 unified diff**，不接受上游 Codex 的
+//   `*** Begin Patch` freeform envelope —— 见下方描述与误用护栏）。
 // - `glob_file_search`：glob 模式文件检索（`find_files` 只做名字子串，glob 支持
 //   `**`/`*`/`?` 通配，更贴近「按模式定位」的真实检索需求）。
 // - `todo_write`：结构化任务清单（对齐上游 todo_write/update_plan，让 Agent
@@ -51,7 +52,11 @@ pub(crate) fn parse_hunk_range(s: &str) -> Result<(usize, usize)> {
 }
 
 /// 在 `haystack` 中定位 `needle` 子序列：优先从 `start` 精确匹配，失败则线性扫描。
-pub(crate) fn locate_sequence(haystack: &[String], needle: &[String], start: usize) -> Option<usize> {
+pub(crate) fn locate_sequence(
+    haystack: &[String],
+    needle: &[String],
+    start: usize,
+) -> Option<usize> {
     if needle.is_empty() {
         return Some(start.min(haystack.len()));
     }
@@ -151,6 +156,38 @@ pub(crate) fn patch_target_path(patch: &str) -> Option<String> {
     })
 }
 
+/// 识别「上游 Codex freeform 补丁语法」并返回可照做的纠正指令。
+///
+/// 只匹配 envelope 的**结构性**标记（首行 `*** Begin Patch` 或行首
+/// `*** Update File:` / `*** Add File:` / `*** Delete File:`），不匹配正文里
+/// 恰好出现的同名字符串，避免把合法新增行误判成误用。
+pub(crate) fn reject_codex_freeform_patch(patch: &str) -> Option<String> {
+    let mut lines = patch.lines().map(str::trim_start);
+    let first = lines.find(|line| !line.is_empty())?;
+    let structural = first.starts_with("*** Begin Patch")
+        || first.starts_with("*** Update File:")
+        || first.starts_with("*** Add File:")
+        || first.starts_with("*** Delete File:")
+        || patch.lines().map(str::trim_start).any(|line| {
+            line.starts_with("*** Update File:")
+                || line.starts_with("*** Add File:")
+                || line.starts_with("*** Delete File:")
+                || line.trim() == "*** End Patch"
+        });
+    if !structural {
+        return None;
+    }
+    Some(
+        "apply_patch 只接受 unified diff（必须有 `@@ -a,b +c,d @@` hunk 头），\
+         检测到 Codex 上游的 `*** Begin Patch` / `*** Update File:` freeform 语法；本工具不解析该语法。\n\
+         请改用下列任一形式重试：\n\
+         1) unified diff：`--- a/<path>`、`+++ b/<path>`，随后每个改动块以 `@@ -<start>,<count> +<start>,<count> @@` 开头，\
+         上下文行以空格、删除行以 `-`、新增行以 `+` 开头；\n\
+         2) 单点替换用 edit_file；整文件写入用 write_file。"
+            .to_string(),
+    )
+}
+
 pub(crate) fn apply_patch_tool(
     workspace: impl Into<RootSet>,
     versions: Arc<Option<VersionManager>>,
@@ -158,7 +195,7 @@ pub(crate) fn apply_patch_tool(
     let workspace: RootSet = workspace.into();
     boxed(
         "apply_patch",
-        "应用 unified diff 补丁到工作区文件（对齐上游 apply_patch）。patch 为包含 @@ hunk 头的补丁文本，可含 +++ b/path 头；若省略头则需显式 path。参数: patch(必填), path(可选，补丁含 +++ 头时可省略)",
+        "应用 unified diff 补丁到工作区文件。**本工具只接受 unified diff**：补丁必须含 `@@ -a,b +c,d @@` hunk 头，可选 `--- a/path` / `+++ b/path` 文件头；不接受 Codex 上游的 `*** Begin Patch` / `*** Update File:` freeform 语法。参数: patch(必填), path(可选，补丁含 +++ 头时可省略)",
         json!({"type":"object","properties":{
             "patch":{"type":"string"},
             "path":{"type":"string"}
@@ -168,6 +205,12 @@ pub(crate) fn apply_patch_tool(
             let versions = versions.clone();
             Box::pin(async move {
                 let patch = args.get("patch").ok_or_else(|| anyhow!("missing 'patch'"))?;
+                // 上游语法误用护栏：模型若按 `*** Begin Patch` 写补丁，apply_hunks
+                // 只会报「未找到 @@ hunk 头」，错误太晚也太含糊。这里在解析前就给出
+                // 可直接照做的纠正指令，避免模型在同一形状上反复重试。
+                if let Some(hint) = reject_codex_freeform_patch(patch) {
+                    return err(hint, "INVALID_PARAMS");
+                }
                 let header = patch_target_path(patch);
                 let p = args
                     .get("path")
@@ -315,10 +358,14 @@ pub(crate) fn todo_write_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExec
     let workspace: RootSet = workspace.into();
     boxed(
         "todo_write",
-        "写入/读取结构化任务清单（对齐 todo_write 机制）。action=set(替换清单)|get(读取)。set 时 items 为 JSON 数组 [{step,status}]，status=completed|in_progress|pending。持久化到 .marguerite/todos.json。参数: action(必填), items(set 时必填，JSON 数组字符串)",
+        "维护当前任务清单（跨轮可见，用户在看板实时看到）。何时用：1) 任务 ≥3 步或跨多轮；2) 用户给了多目标/验收标准；3) 执行中范围或顺序变化；4) 有并行子任务需标注；5) 长任务防遗漏；6) 用户要求看进度；7) 收尾核对完成度。不要用于单步琐事、纯问答、已在 plans.* 执行中的计划。状态机：pending→in_progress→completed，同一时刻最多一个 in_progress；完成立刻改，不批量补记；失败/取消保留原项并写进 explanation，不删除。action=set 整体替换，get 读取。items 为数组 [{step,status}]，status 只能是 completed|in_progress|pending，取值已写进 items 的 schema。展示分工：harness 已渲染清单，回复里不要逐条复述，只说变化与下一步。参数: action(必填), items(set 时必填), explanation(可选)",
         json!({"type":"object","properties":{
             "action":{"type":"string","enum":["set","get"]},
-            "items":{"type":"string"}
+            "items":{"type":"array","description":"action=set 时必填；每项 {step,status}，status 只能取 completed|in_progress|pending","items":{"type":"object","properties":{
+                "step":{"type":"string"},
+                "status":{"type":"string","enum":["completed","in_progress","pending"]}
+            },"required":["step"]}},
+            "explanation":{"type":"string","description":"可选：一句话说明本次清单变化的原因/失败原因，展示给用户"}
         },"required":["action"]}),
         Arc::new(move |args| {
             let ws = workspace.clone();
@@ -327,24 +374,52 @@ pub(crate) fn todo_write_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExec
                 let action = args.get("action").map(|s| s.as_str()).unwrap_or("get");
                 match action {
                     "set" => {
-                        let items_json = args.get("items").cloned().unwrap_or_default();
-                        let items: serde_json::Value = serde_json::from_str(&items_json)
-                            .map_err(|e| anyhow!("items 需为 JSON 数组字符串: {e}"))?;
-                        if !items.is_array() {
-                            return err("items 需为 JSON 数组".into(), "INVALID_PARAMS");
-                        }
+                        let raw = args.get("items").cloned().unwrap_or_default();
+                        let items = match parse_todo_items(&raw) {
+                            Ok(items) => items,
+                            Err(message) => return err(message, "INVALID_PARAMS"),
+                        };
+                        let explanation = args
+                            .get("explanation")
+                            .map(|s| s.trim())
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or("");
                         if let Some(parent) = store.parent() {
                             std::fs::create_dir_all(parent)?;
                         }
-                        std::fs::write(&store, items.to_string())?;
-                        let n = items.as_array().map(|a| a.len()).unwrap_or(0);
-                        ok(format!("已记录 {n} 项任务清单"))
+                        let record = json!({"items": &items, "explanation": explanation});
+                        std::fs::write(&store, record.to_string())?;
+                        let count = |status: &str| {
+                            items
+                                .iter()
+                                .filter(|i| i.get("status").and_then(|s| s.as_str()) == Some(status))
+                                .count()
+                        };
+                        let mut msg = format!(
+                            "已记录 {} 项任务清单（completed {} / in_progress {} / pending {}）",
+                            items.len(),
+                            count("completed"),
+                            count("in_progress"),
+                            count("pending")
+                        );
+                        if !explanation.is_empty() {
+                            msg.push_str(&format!("；说明：{explanation}"));
+                        }
+                        ok(msg)
                     }
                     _ => {
                         if !store.exists() {
                             return ok("任务清单为空".into());
                         }
-                        ok(std::fs::read_to_string(&store)?)
+                        let raw = std::fs::read_to_string(&store)?;
+                        // 兼容旧格式（裸数组）与新格式（{items, explanation}）。
+                        match serde_json::from_str::<serde_json::Value>(&raw) {
+                            Ok(serde_json::Value::Array(items)) => {
+                                ok(json!({"items": items}).to_string())
+                            }
+                            Ok(value) => ok(value.to_string()),
+                            Err(_) => ok(raw),
+                        }
                     }
                 }
             })
@@ -352,3 +427,96 @@ pub(crate) fn todo_write_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExec
     )
 }
 
+/// 解析 `todo_write.items`，兼容四种输入形态：原生数组、JSON 数组字符串、
+/// 双重编码的数组字符串、`{"items":[...]}` 包装；单项允许简写为字符串。
+pub(crate) fn parse_todo_items(raw: &str) -> Result<Vec<serde_json::Value>, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("action=set 需提供 items（数组或 JSON 数组字符串）".to_string());
+    }
+    let mut value: serde_json::Value = serde_json::from_str(trimmed)
+        .map_err(|e| format!("items 不是合法 JSON：{e}"))?;
+    // 模型可能把数组再包一层字符串（旧调用习惯），再解一次。
+    if let serde_json::Value::String(inner) = &value {
+        value = serde_json::from_str(inner.trim())
+            .map_err(|e| format!("items 字符串不是合法 JSON 数组：{e}"))?;
+    }
+    if let serde_json::Value::Object(map) = &value {
+        if let Some(inner) = map.get("items") {
+            value = inner.clone();
+        }
+    }
+    let arr = value
+        .as_array()
+        .ok_or_else(|| "items 需为数组 [{step,status}]".to_string())?;
+    const ALLOWED: &[&str] = &["completed", "in_progress", "pending"];
+    let mut out = Vec::with_capacity(arr.len());
+    for (i, item) in arr.iter().enumerate() {
+        // 兼容简写：直接给一段 step 文本。
+        if let Some(step) = item.as_str() {
+            let step = step.trim();
+            if step.is_empty() {
+                return Err(format!("items[{i}] 不能为空字符串"));
+            }
+            out.push(json!({"step": step, "status": "pending"}));
+            continue;
+        }
+        let obj = item
+            .as_object()
+            .ok_or_else(|| format!("items[{i}] 需为对象 {{step,status}}"))?;
+        let step = obj
+            .get("step")
+            .and_then(|s| s.as_str())
+            .unwrap_or("")
+            .trim();
+        if step.is_empty() {
+            return Err(format!("items[{i}].step 不能为空"));
+        }
+        let status = obj
+            .get("status")
+            .and_then(|s| s.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("pending");
+        if !ALLOWED.contains(&status) {
+            return Err(format!(
+                "items[{i}].status='{status}' 非法，只允许 completed|in_progress|pending"
+            ));
+        }
+        out.push(json!({"step": step, "status": status}));
+    }
+    // 「同一时刻最多一个 in_progress」是描述里对模型的**承诺**，必须在这里兑现。
+    //
+    // 只在描述里写、代码不校验，等于允许模型交出一份自相矛盾的清单（两个 in_progress），
+    // 而看板会如实显示成「同时在推两件事」—— 用户看到的就是假进度。
+    // 报错而不是静默改写：静默改写会让模型以为自己写对了，下一轮继续这么写。
+    let running: Vec<usize> = out
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| item.get("status").and_then(|s| s.as_str()) == Some("in_progress"))
+        .map(|(i, _)| i)
+        .collect();
+    if running.len() > 1 {
+        let names: Vec<String> = running
+            .iter()
+            .map(|i| {
+                out[*i]
+                    .get("step")
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("")
+                    .to_string()
+            })
+            .collect();
+        return Err(format!(
+            "同一时刻只能有一个 in_progress，当前有 {} 个：{}。请把其中 {} 改为 pending 或 completed 后重试。",
+            running.len(),
+            names.join(" / "),
+            running[1..]
+                .iter()
+                .map(|i| format!("items[{i}]"))
+                .collect::<Vec<_>>()
+                .join("、")
+        ));
+    }
+    Ok(out)
+}

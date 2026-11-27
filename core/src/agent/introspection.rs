@@ -177,7 +177,7 @@ fn model_source() -> String {
         return "环境变量 MARGUERITE_MODEL".to_string();
     }
     match Config::active_profile_identity() {
-        Some((id, _, _)) if !id.trim().is_empty() => format!("模型档案 {id}"),
+        Some((id, _, _, _)) if !id.trim().is_empty() => format!("模型档案 {id}"),
         _ => "config.yaml".to_string(),
     }
 }

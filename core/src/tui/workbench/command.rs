@@ -150,7 +150,18 @@ pub fn dispatch(state: &mut WorkbenchState, raw: &str) -> Vec<UiEffect> {
 
     match cmd {
         "mode" => match ModeKind::from_name(args) {
-            Some(m) => vec![UiEffect::SwitchMode(m)],
+            Some(m) => {
+                // 别名降级必须看得见：`/mode swarm` 落到 Bloom，而 Bloom 只在复杂扇出
+                // 任务上才走蜂群、其余走双领队。提示直接进对话流，避免用户以为切到了
+                // 蜂群却拿到双领队（文案与网关 `mode.switch` 的 `notice` 同源）。
+                if let Some(n) = crate::mode::alias_notice(args) {
+                    state.chat.messages.push(ChatMessage {
+                        role: ChatRole::System,
+                        content: n.message,
+                    });
+                }
+                vec![UiEffect::SwitchMode(m)]
+            }
             None => vec![UiEffect::Render],
         },
         "plan" => vec![UiEffect::SwitchMode(ModeKind::Plan)],
@@ -491,6 +502,28 @@ mod tests {
         ));
     }
 
+    /// `/mode swarm` 不能静默落到 Bloom：对话流里必须出现「蜂群只在复杂扇出时触发」的提示。
+    #[test]
+    fn test_dispatch_mode_swarm_is_announced() {
+        let mut s = WorkbenchState::new("s1".into(), "m".into());
+        let eff = dispatch(&mut s, "/mode swarm");
+        assert!(matches!(
+            eff.as_slice(),
+            [UiEffect::SwitchMode(ModeKind::Bloom)]
+        ));
+        let last = s.chat.messages.last().expect("必须播报别名提示");
+        assert_eq!(last.role, ChatRole::System);
+        assert!(
+            last.content.contains("蜂群"),
+            "提示必须说清蜂群的可达条件：{}",
+            last.content
+        );
+        // 规范名不播报（否则每次切模式都多一句噪声）
+        let mut s2 = WorkbenchState::new("s2".into(), "m".into());
+        dispatch(&mut s2, "/mode bloom");
+        assert!(s2.chat.messages.is_empty(), "规范名不应产生提示消息");
+    }
+
     #[test]
     fn test_dispatch_mode_invalid_ignored() {
         let mut s = WorkbenchState::new("s1".into(), "m".into());
@@ -574,7 +607,13 @@ mod tests {
         let mut s = WorkbenchState::new("s1".into(), "m".into());
         let eff = dispatch(&mut s, "/model");
         assert!(
-            matches!(eff.as_slice(), [UiEffect::SwitchRailTab(RailTab::Models), UiEffect::ModelAction(ModelOp::List)]),
+            matches!(
+                eff.as_slice(),
+                [
+                    UiEffect::SwitchRailTab(RailTab::Models),
+                    UiEffect::ModelAction(ModelOp::List)
+                ]
+            ),
             "/model 应先切到模型面板再列档案，实际: {eff:?}"
         );
         assert_eq!(s.rail_tab, RailTab::Models, "面板打开后状态必须同步");
@@ -582,7 +621,13 @@ mod tests {
         let mut s2 = WorkbenchState::new("s2".into(), "m".into());
         let eff = dispatch(&mut s2, "/models list");
         assert!(
-            matches!(eff.as_slice(), [UiEffect::SwitchRailTab(RailTab::Models), UiEffect::ModelAction(ModelOp::List)]),
+            matches!(
+                eff.as_slice(),
+                [
+                    UiEffect::SwitchRailTab(RailTab::Models),
+                    UiEffect::ModelAction(ModelOp::List)
+                ]
+            ),
             "/models list 与 /model 同义，实际: {eff:?}"
         );
     }

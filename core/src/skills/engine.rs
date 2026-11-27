@@ -784,7 +784,11 @@ mod tests {
                 provider: "deepseek".to_string(),
                 api_key: "sk-test-fake".to_string(),
                 base_url: "https://api.deepseek.com".to_string(),
-                model_name: "deepseek-v4-flash".to_string(),
+                // 用上游真实模型 id：`seed_models.json` 已把 Flash 档案的 `model`
+                // 纠正为 `deepseek-flash`（`model/preflight.rs` 记录 `deepseek-v4-flash`
+                // 在 DeepSeek 不存在）。本用例只借它验证「本轮档位赢过构造兜底」，
+                // 模型名必须能命中已声明 `reasoning_effort` 的档案。
+                model_name: "deepseek-flash".to_string(),
                 ..Default::default()
             },
             ..Default::default()

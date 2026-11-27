@@ -11,7 +11,7 @@ use std::time::Instant;
 
 use tokio::sync::mpsc;
 
-use crate::events::envelope::Envelope;
+use crate::events::envelope::{Envelope, EventType};
 use tracing::warn;
 
 /// 回放缓冲默认上限
@@ -92,7 +92,29 @@ impl EventBus {
         for tx in targets {
             match tx.try_send(env.clone()) {
                 Ok(_) => {}
-                Err(mpsc::error::TrySendError::Full(_)) => {
+                Err(mpsc::error::TrySendError::Full(rejected)) => {
+                    // 终态帧（Error / Done）是客户端唯一的「本轮结束」证据：
+                    // 缓冲满时丢弃会让界面永远停在流式中（真机表现为只收到心跳、
+                    // 无声卡死）。这里改为异步排队，等订阅者腾出空间后补送，
+                    // 绝不静默丢终态。非终态继续按反压策略丢弃并计数。
+                    if Self::is_terminal(&rejected) {
+                        match tokio::runtime::Handle::try_current() {
+                            Ok(handle) => {
+                                handle.spawn(async move {
+                                    // 订阅者断开时 send 返回 Err，属正常回收，忽略即可。
+                                    let _ = tx.send(rejected).await;
+                                });
+                            }
+                            Err(_) => {
+                                self.dropped.fetch_add(1, Ordering::Relaxed);
+                                warn!(
+                                    route = route,
+                                    "订阅者缓冲已满且无 Tokio 运行时，终态帧无法排队补送"
+                                );
+                            }
+                        }
+                        continue;
+                    }
                     self.dropped.fetch_add(1, Ordering::Relaxed);
                     warn!(
                         route = route,
@@ -116,6 +138,14 @@ impl EventBus {
     /// 因订阅者缓冲满而累计丢弃的事件数（可观测性 / 反压告警）
     pub fn dropped_events(&self) -> u64 {
         self.dropped.load(Ordering::Relaxed)
+    }
+
+    /// 是否为「回合终态」事件：客户端据此结束流式渲染。
+    ///
+    /// 只有 Error / Done 属于终态；Thinking / Text / Progress 等中间帧丢失可接受，
+    /// 但终态帧丢失会让界面永久停在流式中，因此两者采用不同的投递保证。
+    pub fn is_terminal(env: &Envelope) -> bool {
+        matches!(env.r#type, EventType::Error | EventType::Done)
     }
 
     /// 回放 `since` 之后发布的事件（断线重连补全）
@@ -313,6 +343,45 @@ mod tests {
     fn test_publish_no_subscribers_no_panic() {
         let bus = EventBus::default();
         bus.publish(env("core", EventType::Error)); // 无订阅者，不应 panic
+    }
+
+    /// 终态帧在订阅者缓冲满时不得丢弃：这是「失败必须被看见」的最后一道保证。
+    /// 旧实现用 `try_send`，满即丢 —— 客户端只会看到心跳，界面永远停在流式中。
+    #[tokio::test]
+    async fn terminal_error_survives_full_subscriber_buffer() {
+        let bus = EventBus::default();
+        let mut rx = bus.subscribe("**");
+        // 精确填满订阅者缓冲（不读走任何一条）。
+        for i in 0..SUBSCRIBER_BUFFER_CAPACITY {
+            bus.publish(env(&format!("s{i}"), EventType::Progress));
+        }
+        assert_eq!(bus.dropped_events(), 0, "填满阶段不应丢帧");
+
+        bus.publish(env("terminal", EventType::Error));
+        let got_error = tokio::time::timeout(Duration::from_secs(2), async {
+            while let Some(envelope) = rx.recv().await {
+                if envelope.r#type == EventType::Error {
+                    return true;
+                }
+            }
+            false
+        })
+        .await
+        .expect("终态帧必须在订阅者腾出空间后补送，而不是被丢弃");
+        assert!(got_error, "必须收到 Error 终态帧");
+        assert_eq!(bus.dropped_events(), 0, "终态帧不得计入丢弃");
+    }
+
+    /// 非终态帧仍遵循反压策略：缓冲满时丢弃并计数（不能因为终态保送而失去告警）。
+    #[tokio::test]
+    async fn non_terminal_frames_still_drop_under_backpressure() {
+        let bus = EventBus::default();
+        let _rx = bus.subscribe("**");
+        for i in 0..SUBSCRIBER_BUFFER_CAPACITY {
+            bus.publish(env(&format!("s{i}"), EventType::Progress));
+        }
+        bus.publish(env("progress-overflow", EventType::Progress));
+        assert_eq!(bus.dropped_events(), 1, "缓冲满时非终态帧必须计入丢弃");
     }
 
     #[test]

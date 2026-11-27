@@ -29,6 +29,21 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+/// 跨领地写规则的 id（参数层命中）。
+///
+/// 它虽然写在规则表里，但**不是可裁决的审批项**：真正的墙在路径解析层，
+/// 越界路径无论是否获批都会失败。因此调用方必须把它当「规则禁止」，
+/// 而不是「等人点头」——见 [`WORKSPACE_BOUNDARY_CODE`]。
+pub const CROSS_TERRITORY_RULE: &str = "args.cross-territory-write";
+
+/// 工作区边界规则命中的错误码。
+///
+/// 单独立码（不复用 `APPROVAL_DENIED` / `APPROVAL_UNAVAILABLE`）：
+/// - `APPROVAL_DENIED` = 用户否决；
+/// - `APPROVAL_UNAVAILABLE` = 没有审批通道（等人）；
+/// - 本码 = **规则禁止**，换审批通道、获批、提权都无效。
+pub const WORKSPACE_BOUNDARY_CODE: &str = "WORKSPACE_BOUNDARY_DENIED";
+
 /// 审批等级（规则表的第三段）
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -83,6 +98,13 @@ pub enum ArgMatch {
         keys: Vec<String>,
         /// glob 模式（`*` 通配）
         pattern: String,
+    },
+    /// 任一键的字符串化值属于给定集合（大小写不敏感；动作级分档用）
+    ValueIn {
+        /// 参数键
+        keys: Vec<String>,
+        /// 允许的值集合
+        values: Vec<String>,
     },
     /// 任一键存在且为真（`true` / `"true"` / `"yes"` / `"1"` / `"force"` / `1`）
     Truthy {
@@ -457,27 +479,36 @@ fn unattended_safe(tool: &str, args: &Value, workspace: Option<&Path>) -> bool {
 
 /// 参数里是否有越界路径（任一键命中即算）。
 fn path_args_escape(args: &Value, workspace: Option<&Path>) -> bool {
-    let Some(obj) = args.as_object() else {
-        return false;
-    };
+    first_escaping_path(args, workspace).is_some()
+}
+
+/// 返回第一个越出工作区的路径参数（供「规则禁止」的错误文案点名目标）。
+///
+/// 与 [`path_args_escape`] 同一口径（同一组键、同一 [`path_escapes`] 判定），
+/// 只是把「有没有」细化成「是哪一个」——错误文案必须能被用户拿去做动作，
+/// 只说「越界」而不说「越的是哪条路径」等于让人去猜。
+pub fn first_escaping_path(args: &Value, workspace: Option<&Path>) -> Option<String> {
+    let obj = args.as_object()?;
     for key in ["path", "file", "target", "source", "destination", "workspace"] {
         if let Some(value) = obj.get(key) {
             match value {
-                Value::String(text) if path_escapes(text, workspace) => return true,
-                Value::Array(items)
-                    if items.iter().any(|item| {
-                        item.as_str()
-                            .map(|text| path_escapes(text, workspace))
-                            .unwrap_or(false)
-                    }) =>
-                {
-                    return true;
+                Value::String(text) if path_escapes(text, workspace) => {
+                    return Some(text.clone());
+                }
+                Value::Array(items) => {
+                    if let Some(hit) = items
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .find(|text| path_escapes(text, workspace))
+                    {
+                        return Some(hit.to_string());
+                    }
                 }
                 _ => {}
             }
         }
     }
-    false
+    None
 }
 
 /// 单个路径是否越出工作区。
@@ -522,6 +553,22 @@ fn arg_matches(arg: &ArgMatch, args: &Value, workspace: Option<&Path>) -> bool {
                     _ => None,
                 })
                 .map(|text| glob_match(pattern, &text))
+                .unwrap_or(false)
+        }),
+        ArgMatch::ValueIn { keys, values } => keys.iter().any(|key| {
+            obj.get(key)
+                .and_then(|value| match value {
+                    Value::String(text) => Some(text.clone()),
+                    Value::Number(num) => Some(num.to_string()),
+                    Value::Bool(flag) => Some(flag.to_string()),
+                    _ => None,
+                })
+                .map(|text| {
+                    let text = text.trim();
+                    values
+                        .iter()
+                        .any(|candidate| candidate.eq_ignore_ascii_case(text))
+                })
                 .unwrap_or(false)
         }),
         ArgMatch::Truthy { keys } => keys.iter().any(|key| obj.get(key).map(truthy).unwrap_or(false)),
@@ -631,6 +678,13 @@ fn default_rules() -> Vec<ApprovalRule> {
         "list_skills",
         "use_skill",
         "ssh_hosts",
+        // 只读运维巡检：`gateway/ops_dispatch` 的动作白名单只含
+        // list_hosts/status/list_files/tail_logs/inspect_process，写动作在
+        // 网关层一律 `OPS_FORBIDDEN_WRITE`，所以这里按只读放行。
+        "ops_list_hosts",
+        "ops_status",
+        "ops_tail_logs",
+        "ops_inspect_process",
         "web_fetch",
         "web_search",
         "web_research",
@@ -644,6 +698,39 @@ fn default_rules() -> Vec<ApprovalRule> {
             tool,
             ApprovalLevel::Allow,
             "只读/幂等操作，不打断执行",
+        ));
+    }
+
+    // 模型身份变量不是密钥：子代理被要求回答「你用什么模型」时会读
+    // MARGUERITE_MODEL / ANTHROPIC_MODEL 等；这些值不包含凭据，走审批只会
+    // 让简单问答堆出几十张「敏感操作」卡。只放行名字里带 model 的变量，
+    // API_KEY / TOKEN / SECRET 等仍按默认 ask（fail-closed）。
+    rules.push(ApprovalRule::with_arg(
+        "args.read-env.model-identity",
+        "read_env",
+        ArgMatch::ValueGlob {
+            keys: vec!["name".to_string()],
+            pattern: "*model*".to_string(),
+        },
+        ApprovalLevel::Allow,
+        "模型身份变量不是凭据；密钥类环境变量仍按默认审批",
+    ));
+
+    // ── 远程执行：工具层不弹卡，审批统一由远端命令门呈现 ──
+    //
+    // `ssh_exec` / `ssh_probe` 的审批**没有消失**，只是位置下沉到
+    // `gateway::collab::remote_command_approval_blocked`（ApprovalGate →
+    // 控制台审批卡 → 裁决），卡上带 host/user/command，比工具层那张信息更全。
+    // 旧行为是两层各弹一张：用户先确认「工具 ssh_exec」，再确认「远端命令」，
+    // 连着问两遍。这里显式 Allow 只关掉**工具层**那张，远端门照旧 fail-closed。
+    // 约束：任何新的 ssh 执行入口都必须走 `collab_ssh_exec/probe`，
+    // 否则会绕过唯一那张审批卡。
+    for tool in ["ssh_exec", "ssh_probe"] {
+        rules.push(ApprovalRule::tool_only(
+            &format!("tool.remote.{tool}"),
+            tool,
+            ApprovalLevel::Allow,
+            "审批由远端命令门统一呈现（同一张卡带 host/command），工具层不重复打断",
         ));
     }
 
@@ -747,7 +834,6 @@ fn default_rules() -> Vec<ApprovalRule> {
         "stop_service",
         "shutdown",
         "process_manage",
-        "computer_use",
         "system_control",
         "window_manage",
         "clipboard",
@@ -762,7 +848,6 @@ fn default_rules() -> Vec<ApprovalRule> {
         "install",
         "npm_install",
         "pip_install",
-        "ssh_exec",
         "automation",
         "overwrite",
         "truncate",
@@ -780,6 +865,40 @@ fn default_rules() -> Vec<ApprovalRule> {
         ));
     }
 
+    // ── 第二层：computer_use 动作级分档（读类不打断、写类必问）──
+    //
+    // `computer_use` 已从上面的整工具 ask 表移除：整工具必问会让 `screenshot`
+    // 与 `click` 同权重，且 Plan 档连截图都过不去。分档只按 `action`：
+    // - 只读观察类 → Allow（不改变界面；改界面动作仍由下一档拦住）；
+    // - 改界面类 → Ask（任何写类动作不得自动放行）；
+    // - 缺失 / 未知 action → 不命中任何规则，由 `default_ask()` fail-closed 兜底。
+    rules.push(ApprovalRule::with_arg(
+        "args.computer_use.observe",
+        "computer_use",
+        ArgMatch::ValueIn {
+            keys: vec!["action".to_string()],
+            values: crate::tools::computer_use::OBSERVE_ACTIONS
+                .iter()
+                .map(|action| (*action).to_string())
+                .collect(),
+        },
+        ApprovalLevel::Allow,
+        "只读观察类动作（截图/感知/定位/窗口列表）不改变界面，自动放行；改界面动作仍需人工批准",
+    ));
+    rules.push(ApprovalRule::with_arg(
+        "args.computer_use.mutate",
+        "computer_use",
+        ArgMatch::ValueIn {
+            keys: vec!["action".to_string()],
+            values: crate::tools::computer_use::MUTATE_ACTIONS
+                .iter()
+                .map(|action| (*action).to_string())
+                .collect(),
+        },
+        ApprovalLevel::Ask,
+        "改界面类动作（点击/输入/拖动/滚动/窗口变更/序列等）必须人工批准，任何写类动作不得自动放行",
+    ));
+
     // ── 第二层：参数模式（升级为 ask）──
     let write_tools = "write*|edit*|append*|apply_patch|str_replace_editor|git|fs_write|*_file";
     rules.push(ApprovalRule::with_arg(
@@ -795,7 +914,7 @@ fn default_rules() -> Vec<ApprovalRule> {
         "带覆盖/强制参数：目标原有内容可能被替换",
     ));
     rules.push(ApprovalRule::with_arg(
-        "args.cross-territory-write",
+        CROSS_TERRITORY_RULE,
         "write*|edit*|append*|apply_patch|str_replace_editor|copy*|move*|delete*|make_dir|create*|fs_write|*_file",
         ArgMatch::PathOutsideWorkspace {
             keys: [
@@ -811,7 +930,7 @@ fn default_rules() -> Vec<ApprovalRule> {
             .collect(),
         },
         ApprovalLevel::Ask,
-        "目标路径越出工作区根：写盘前必须人工确认（无宿主时 fail-closed 拒绝）",
+        "目标路径越出工作区根：工作区边界规则直接禁止，审批不可豁免",
     ));
     rules.push(ApprovalRule::with_arg(
         "args.permanent-delete",
@@ -994,6 +1113,49 @@ mod tests {
         assert!(d.reason.contains("未命中"));
     }
 
+    /// P1：`computer_use` 按 action 分档——只读观察不打断，改界面必须批准。
+    ///
+    /// 变异说明：把 `computer_use` 放回工具层 ask 表（整工具必问），只读断言立刻变红；
+    /// 把改界面规则降级成 Allow，写类断言立刻变红。
+    #[test]
+    fn computer_use_actions_are_graded() {
+        let p = policy();
+        for action in crate::tools::computer_use::OBSERVE_ACTIONS {
+            let d = p.evaluate(&ApprovalInput::new(
+                "computer_use",
+                &json!({ "action": action }),
+            ));
+            assert_eq!(d.level, ApprovalLevel::Allow, "{action} 应自动放行");
+            assert_eq!(d.rule.as_deref(), Some("args.computer_use.observe"));
+            assert!(d.reason.contains("只读观察"));
+        }
+        for action in crate::tools::computer_use::MUTATE_ACTIONS {
+            let d = p.evaluate(&ApprovalInput::new(
+                "computer_use",
+                &json!({ "action": action }),
+            ));
+            assert_eq!(d.level, ApprovalLevel::Ask, "{action} 必须人工批准");
+            assert_eq!(d.rule.as_deref(), Some("args.computer_use.mutate"));
+            assert!(d.reason.contains("必须人工批准"));
+        }
+        // 缺失 / 未知 action：fail-closed，仍是 Ask，绝不能 Allow。
+        for args in [json!({}), json!({ "action": "not_an_action" })] {
+            let d = p.evaluate(&ApprovalInput::new("computer_use", &args));
+            assert_eq!(
+                d.level,
+                ApprovalLevel::Ask,
+                "未知动作必须 fail-closed：{args}"
+            );
+        }
+        // 不存在任何“整工具级”规则：旧整工具 ask 会压过动作分档，不得复活。
+        assert!(
+            !p.rules()
+                .iter()
+                .any(|rule| rule.tool == "computer_use" && rule.arg.is_none()),
+            "computer_use 不得再有整工具级规则（会压过动作分档）"
+        );
+    }
+
     /// deny 压过 allow：同一工具同时命中 allow 与 deny 规则时取 deny。
     #[test]
     fn deny_beats_allow_regardless_of_order() {
@@ -1125,6 +1287,24 @@ mod tests {
             p.evaluate(&traversal).rule.as_deref(),
             Some(RULE_UNATTENDED_WRITE)
         );
+    }
+
+    /// 模型身份变量读取不弹卡；密钥类读取仍必须问人。
+    #[test]
+    fn read_env_allows_model_identity_but_not_secrets() {
+        let p = policy();
+        let model = p.evaluate(&ApprovalInput::new(
+            "read_env",
+            &json!({ "name": "MARGUERITE_MODEL" }),
+        ));
+        assert_eq!(model.level, ApprovalLevel::Allow);
+        assert_eq!(model.rule.as_deref(), Some("args.read-env.model-identity"));
+
+        let secret = p.evaluate(&ApprovalInput::new(
+            "read_env",
+            &json!({ "name": "MARGUERITE_API_KEY" }),
+        ));
+        assert_eq!(secret.level, ApprovalLevel::Ask);
     }
 
     /// 规则表里的 deny 是真实可命中的等级：关机命令直接拒绝，不给确认通道。

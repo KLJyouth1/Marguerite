@@ -31,6 +31,8 @@ fn mcp(name: &str, enabled: bool) -> McpServerConfig {
         env: HashMap::new(),
         url: None,
         enabled,
+        dsn: None,
+        secret_env: Vec::new(),
     }
 }
 
@@ -76,6 +78,7 @@ fn resolves_skill_prompt_plugin_expansion_and_turn_mcp_scope() {
     assert!(resolved.mcp_servers[0].enabled, "explicit reference enables this turn only");
     let tools = resolved.allowed_local_tools.expect("skill refs scope local tools");
     assert!(tools.contains("read_file"));
+    assert!(tools.contains("append_file"), "技能轮次必须保留分块续写能力");
     assert!(tools.contains("web_search"));
     assert!(tools.contains("spreadsheet"));
     assert!(tools.contains("use_skill"));

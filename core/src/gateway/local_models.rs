@@ -22,6 +22,9 @@ use crate::proc::SilentCommand;
 
 use crate::persistence::config::Config;
 
+/// Ollama 服务默认端口（http 且地址未显式带端口时的兜底）。
+const OLLAMA_DEFAULT_PORT: u16 = 11434;
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 目录（data-driven，可热扩展；shipped gate 六要素）
 // ─────────────────────────────────────────────────────────────────────────────
@@ -335,6 +338,10 @@ impl LocalModelStore {
                     "running_marked": m.started,
                     "managed": false,
                     "added_ms": m.added_ms,
+                    // 进程级实时进度：没在下载 / 解析不到真实输出时恒为 null（绝不估算）。
+                    "progress": download_progress_json(&m.id),
+                    // 最近一次失败时保留的 stderr/stdout 尾部；成功或重新下载即清空。
+                    "last_error": download_error_json(&m.id),
                 })
             })
             .collect()
@@ -544,7 +551,7 @@ fn detect_ram_bytes() -> u64 {
 fn detect_cores() -> u32 {
     std::thread::available_parallelism()
         .map(|n| n.get() as u32)
-        .unwrap_or(4)
+        .unwrap_or(DEFAULT_MODEL_LIMIT)
 }
 
 /// GPU 探测结果。
@@ -1100,7 +1107,339 @@ pub fn local_recommend(params: &Value) -> Value {
     r
 }
 
-/// `models.local.download`：一键下载意图（Ollama 可用则真拉取；否则如实给官方命令/URL）。
+fn download_flight() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
+    static FLIGHT: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+        std::sync::OnceLock::new();
+    FLIGHT.get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
+}
+
+fn download_in_flight(id: &str) -> bool {
+    download_flight()
+        .lock()
+        .map(|set| set.contains(id))
+        .unwrap_or(false)
+}
+
+fn set_download_in_flight(id: &str, active: bool) {
+    if let Ok(mut set) = download_flight().lock() {
+        if active {
+            set.insert(id.to_string());
+        } else {
+            set.remove(id);
+        }
+    }
+}
+
+/// 一次 `ollama pull` 输出行解析出的进度（只含 CLI 真实打印出的数值）。
+#[derive(Debug, Clone, Default, PartialEq)]
+struct PullProgress {
+    percent: Option<u8>,
+    completed_bytes: Option<u64>,
+    total_bytes: Option<u64>,
+}
+
+/// `models.local.status` 回给前端的进度快照；解析不到真实值时整个字段为 null。
+#[derive(Debug, Clone, Serialize)]
+struct DownloadProgress {
+    percent: Option<u8>,
+    completed_bytes: Option<u64>,
+    total_bytes: Option<u64>,
+    updated_ms: u64,
+}
+
+type ProgressMap = std::collections::HashMap<String, DownloadProgress>;
+
+fn download_progress_map() -> &'static std::sync::Mutex<ProgressMap> {
+    static PROGRESS: std::sync::OnceLock<std::sync::Mutex<ProgressMap>> = std::sync::OnceLock::new();
+    PROGRESS.get_or_init(|| std::sync::Mutex::new(ProgressMap::new()))
+}
+
+fn download_error_map() -> &'static std::sync::Mutex<std::collections::HashMap<String, String>> {
+    static ERRORS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, String>>> =
+        std::sync::OnceLock::new();
+    ERRORS.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+fn record_download_progress(id: &str, update: PullProgress) {
+    let Ok(mut map) = download_progress_map().lock() else {
+        return;
+    };
+    let entry = map.entry(id.to_string()).or_insert(DownloadProgress {
+        percent: None,
+        completed_bytes: None,
+        total_bytes: None,
+        updated_ms: now_ms(),
+    });
+    if update.percent.is_some() {
+        entry.percent = update.percent;
+    }
+    if update.completed_bytes.is_some() {
+        entry.completed_bytes = update.completed_bytes;
+    }
+    if update.total_bytes.is_some() {
+        entry.total_bytes = update.total_bytes;
+    }
+    entry.updated_ms = now_ms();
+}
+
+fn clear_download_progress(id: &str) {
+    if let Ok(mut map) = download_progress_map().lock() {
+        map.remove(id);
+    }
+}
+
+fn download_progress_json(id: &str) -> Value {
+    match download_progress_map().lock() {
+        Ok(map) => map
+            .get(id)
+            .and_then(|p| serde_json::to_value(p).ok())
+            .unwrap_or(Value::Null),
+        Err(_) => Value::Null,
+    }
+}
+
+fn set_download_error(id: &str, detail: Option<String>) {
+    if let Ok(mut map) = download_error_map().lock() {
+        match detail {
+            Some(detail) if !detail.is_empty() => {
+                map.insert(id.to_string(), detail);
+            }
+            _ => {
+                map.remove(id);
+            }
+        }
+    }
+}
+
+fn download_error_json(id: &str) -> Value {
+    match download_error_map().lock() {
+        Ok(map) => map.get(id).map_or(Value::Null, |d| json!(d)),
+        Err(_) => Value::Null,
+    }
+}
+
+/// 去掉 ANSI CSI/OSC 控制序列（ollama 在进度条覆盖写时会带转义码）。
+fn strip_ansi_controls(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut chars = raw.chars();
+    while let Some(ch) = chars.next() {
+        if ch != '\u{1b}' {
+            out.push(ch);
+            continue;
+        }
+        match chars.next() {
+            Some('[') => {
+                for c in chars.by_ref() {
+                    if ('@'..='~').contains(&c) {
+                        break;
+                    }
+                }
+            }
+            Some(']') => {
+                let mut prev = '\0';
+                for c in chars.by_ref() {
+                    if c == '\u{7}' || (prev == '\u{1b}' && c == '\\') {
+                        break;
+                    }
+                    prev = c;
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// 解析 `1.2 GB` / `512 MB` 这类「数值 + 单位」前缀为字节数（二进制单位）。
+/// 单位缺失或无法识别时返回 None —— 宁可不显示，也不猜。
+fn parse_size_token(raw: &str) -> Option<u64> {
+    let s = raw.trim_start();
+    let mut num_end = 0usize;
+    for (idx, ch) in s.char_indices() {
+        if ch.is_ascii_digit() || ch == '.' {
+            num_end = idx + ch.len_utf8();
+        } else {
+            break;
+        }
+    }
+    if num_end == 0 {
+        return None;
+    }
+    let number: f64 = s[..num_end].parse().ok()?;
+    if !number.is_finite() || number < 0.0 {
+        return None;
+    }
+    let rest = s[num_end..].trim_start();
+    let unit_end = rest
+        .find(|c: char| !c.is_ascii_alphabetic())
+        .unwrap_or(rest.len());
+    let unit = rest[..unit_end].to_ascii_lowercase();
+    let multiplier: u64 = match unit.as_str() {
+        "b" | "byte" | "bytes" => 1,
+        "kb" | "kib" => 1024,
+        "mb" | "mib" => 1024 * 1024,
+        "gb" | "gib" => 1024 * 1024 * 1024,
+        "tb" | "tib" => 1024 * 1024 * 1024 * 1024,
+        _ => return None,
+    };
+    Some((number * multiplier as f64) as u64)
+}
+
+/// 从 `pulling <digest>: 42% ▕…▏ 1.2 GB/2.8 GB` 里取「已完成/总量」字节数。
+/// 行内没有进度条结束符 `▏` 就不猜，直接返回 (None, None)。
+fn parse_pull_sizes(tail: &str) -> (Option<u64>, Option<u64>) {
+    let Some(bar) = tail.rfind('▏') else {
+        return (None, None);
+    };
+    let rest = tail[bar + '▏'.len_utf8()..].trim();
+    let (left, right) = match rest.split_once('/') {
+        Some((l, r)) => (l, r),
+        None => return (None, None),
+    };
+    (parse_size_token(left), parse_size_token(right))
+}
+
+/// 解析 ollama 的一行 `pulling` 输出。不是进度行 / 取不到真实数值时返回 None。
+fn parse_pull_progress_line(raw: &str) -> Option<PullProgress> {
+    for segment in raw.split(['\r', '\n']) {
+        let line = strip_ansi_controls(segment);
+        let line = line.trim();
+        if !line.starts_with("pulling ") {
+            continue;
+        }
+        let Some(pct_idx) = line.find('%') else {
+            continue;
+        };
+        let digits: String = line[..pct_idx]
+            .chars()
+            .rev()
+            .take_while(|c| c.is_ascii_digit())
+            .collect::<Vec<char>>()
+            .into_iter()
+            .rev()
+            .collect();
+        let percent = digits
+            .parse::<u16>()
+            .ok()
+            .filter(|p| *p <= 100)
+            .map(|p| p as u8);
+        let (completed_bytes, total_bytes) = parse_pull_sizes(&line[pct_idx + 1..]);
+        if percent.is_none() && completed_bytes.is_none() {
+            continue;
+        }
+        return Some(PullProgress {
+            percent,
+            completed_bytes,
+            total_bytes,
+        });
+    }
+    None
+}
+
+/// 失败时保留的输出尾部：最后若干行、最多 800 字符，避免把整段日志塞进台账。
+fn tail_summary(lines: &[String]) -> String {
+    let joined = lines.join("\n");
+    let trimmed = joined.trim();
+    if trimmed.chars().count() <= 800 {
+        return trimmed.to_string();
+    }
+    let tail: String = trimmed.chars().rev().take(800).collect();
+    tail.chars().rev().collect()
+}
+
+fn consume_pull_segment(
+    segment: &str,
+    model_id: &str,
+    collect_tail: bool,
+    tail: &mut std::collections::VecDeque<String>,
+) {
+    if let Some(update) = parse_pull_progress_line(segment) {
+        record_download_progress(model_id, update);
+        return;
+    }
+    if !collect_tail {
+        return;
+    }
+    let line = strip_ansi_controls(segment).trim().to_string();
+    if !line.is_empty() {
+        tail.push_back(line);
+        if tail.len() > 20 {
+            tail.pop_front();
+        }
+    }
+}
+
+/// 后台按块读子进程输出：`\r` 与 `\n` 都当分隔符（ollama 在 TTY 下用 `\r` 原地刷进度）。
+/// 进度行写进进程级进度表，非进度行进错误尾部候选。
+fn spawn_pull_reader<R: std::io::Read + Send + 'static>(
+    reader: R,
+    model_id: String,
+    collect_tail: bool,
+) -> std::thread::JoinHandle<Vec<String>> {
+    std::thread::spawn(move || {
+        let mut reader = reader;
+        let mut tail: std::collections::VecDeque<String> = std::collections::VecDeque::new();
+        let mut chunk = [0u8; 8192];
+        let mut carry: Vec<u8> = Vec::new();
+        loop {
+            let read = match std::io::Read::read(&mut reader, &mut chunk) {
+                Ok(0) => 0,
+                Ok(n) => n,
+                Err(_) => 0,
+            };
+            if read == 0 {
+                if !carry.is_empty() {
+                    let text = String::from_utf8_lossy(&carry).into_owned();
+                    consume_pull_segment(&text, &model_id, collect_tail, &mut tail);
+                }
+                break;
+            }
+            carry.extend_from_slice(&chunk[..read]);
+            let mut start = 0usize;
+            let mut idx = 0usize;
+            while idx < carry.len() {
+                if carry[idx] == b'\r' || carry[idx] == b'\n' {
+                    if idx > start {
+                        let text = String::from_utf8_lossy(&carry[start..idx]).into_owned();
+                        consume_pull_segment(&text, &model_id, collect_tail, &mut tail);
+                    }
+                    start = idx + 1;
+                }
+                idx += 1;
+            }
+            carry.drain(..start);
+            // 极端情况下单行超过 64 KiB（无分隔符）：丢弃缓冲，绝不无限增长。
+            if carry.len() > 64 * 1024 {
+                carry.clear();
+            }
+        }
+        tail.into_iter().collect()
+    })
+}
+
+#[cfg(not(test))]
+fn spawn_ollama_pull(tag: &str) -> std::io::Result<std::process::Child> {
+    std::process::Command::new("ollama")
+        .silent()
+        .arg("pull")
+        .arg(tag)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+}
+
+#[cfg(test)]
+fn spawn_ollama_pull(_tag: &str) -> std::io::Result<std::process::Child> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "测试态不派发真实下载",
+    ))
+}
+
+/// `models.local.download`：Ollama 可用且 tag 在场时真派发 `ollama pull`，
+/// 回 accepted+pid+轮询入口，子进程退出码决定台账 ready/not_installed；
+/// 否则诚实登记意图并给官方命令/URL，绝不宣称已下载。
 pub fn local_download(params: &Value) -> Value {
     let id = params.get("id").and_then(Value::as_str).unwrap_or("");
     let entry = local_catalog().into_iter().find(|e| e.id == id);
@@ -1123,8 +1462,9 @@ pub fn local_download(params: &Value) -> Value {
             started: false,
             added_ms: now_ms(),
         });
-    // 当前实现不管理下载进程：清除旧版永远悬挂的 downloading，保留已确认 ready。
-    if m.status != "ready" {
+    let running = download_in_flight(&entry.id);
+    // 进程重启后残留的 downloading 无退出码可等，复位后允许重新派发。
+    if m.status != "ready" && !(running && m.status == "downloading") {
         m.status = "not_installed".into();
     }
     m.label = entry.label.clone();
@@ -1133,23 +1473,102 @@ pub fn local_download(params: &Value) -> Value {
         return json!({ "ok": false, "code": "local_model.save_failed", "error": error });
     }
 
-    json!({
-        "ok": true,
-        "status": status,
-        "managed": false,
-        "ollama_present": ollama,
-        "entry": entry.to_json(),
-        "action": if ollama && !entry.ollama_tag.is_empty() {
-            format!(
-                "未启动下载；当前版本不管理 Ollama 下载进程。请手动执行 `ollama pull {}`，或从 {} 下载",
-                entry.ollama_tag, entry.hf_repo
-            )
+    if !ollama || entry.ollama_tag.is_empty() || status == "ready" || running {
+        let action = if status == "ready" {
+            "模型已就绪，无需下载".to_string()
+        } else if running {
+            "下载已在进行中；经 models.local.status 回读台账状态".to_string()
+        } else if ollama {
+            format!("未启动下载：目录缺少 Ollama tag。请从 {} 下载", entry.hf_repo)
         } else {
             format!(
                 "未启动下载；Ollama 不可用。请安装 Ollama 后手动执行 `ollama pull {}`，或从 {} 下载",
                 entry.ollama_tag, entry.hf_repo
             )
-        },
+        };
+        return json!({
+            "ok": true,
+            "accepted": running,
+            "status": status,
+            "managed": false,
+            "ollama_present": ollama,
+            "entry": entry.to_json(),
+            "action": action,
+        });
+    }
+
+    let mut child = match spawn_ollama_pull(&entry.ollama_tag) {
+        Ok(child) => child,
+        Err(error) => {
+            return json!({
+                "ok": false,
+                "code": "local_model.download_spawn_failed",
+                "error": format!("启动 `ollama pull {}` 失败：{error}", entry.ollama_tag),
+            });
+        }
+    };
+    let pid = child.id();
+    if let Some(m) = store.managed.get_mut(&entry.id) {
+        m.status = "downloading".into();
+    }
+    if let Err(error) = store.save() {
+        let _ = child.kill();
+        let _ = child.wait();
+        return json!({ "ok": false, "code": "local_model.save_failed", "error": error });
+    }
+    set_download_in_flight(&entry.id, true);
+    // 新一轮下载开始：清掉上一轮的进度与错误尾部，避免旧值冒充新进度。
+    clear_download_progress(&entry.id);
+    set_download_error(&entry.id, None);
+    let model_id = entry.id.clone();
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let stdout_reader = stdout.map(|s| spawn_pull_reader(s, model_id.clone(), true));
+    let stderr_reader = stderr.map(|s| spawn_pull_reader(s, model_id.clone(), true));
+    std::thread::spawn(move || {
+        let outcome = child.wait();
+        // 先排空管道再落库：保证退出时最后一行进度已解析、尾部已收集。
+        let mut tail: Vec<String> = Vec::new();
+        if let Some(handle) = stdout_reader {
+            tail.extend(handle.join().unwrap_or_default());
+        }
+        if let Some(handle) = stderr_reader {
+            tail.extend(handle.join().unwrap_or_default());
+        }
+        let mut store = LocalModelStore::load();
+        if let Some(m) = store.managed.get_mut(&model_id) {
+            if m.status == "downloading" {
+                m.status = match &outcome {
+                    Ok(status) if status.success() => "ready".into(),
+                    _ => "not_installed".into(),
+                };
+                if m.status == "ready" {
+                    set_download_error(&model_id, None);
+                } else {
+                    let detail = tail_summary(&tail);
+                    if !detail.is_empty() {
+                        set_download_error(&model_id, Some(detail));
+                    }
+                }
+                let _ = store.save();
+            }
+        }
+        clear_download_progress(&model_id);
+        set_download_in_flight(&model_id, false);
+    });
+    json!({
+        "ok": true,
+        "accepted": true,
+        "status": "downloading",
+        "managed": false,
+        "ollama_present": true,
+        "download_pid": pid,
+        "poll": "models.local.status",
+        "entry": entry.to_json(),
+        "action": format!(
+            "已启动 `ollama pull {}`（pid {pid}）；退出码决定台账 ready/not_installed，经 models.local.status 回读",
+            entry.ollama_tag
+        ),
     })
 }
 
@@ -1410,7 +1829,88 @@ pub async fn local_deploy(ctx: &crate::gateway::methods::GatewayContext, params:
     })
 }
 
-/// `models.local.start` / `models.local.stop`：记录运行标记，不管理真实进程。
+fn start_probe_root(params: &Value, profile_id: &str) -> String {
+    let explicit = params
+        .get("baseUrl")
+        .or_else(|| params.get("base_url"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or("");
+    if !explicit.is_empty() {
+        return normalize_ollama_root(explicit);
+    }
+    if !profile_id.is_empty() {
+        if let Ok(sel) = crate::model::selector::ModelSelector::load() {
+            if let Some(profile) = sel.registry().list().iter().find(|p| p.id == profile_id) {
+                if !profile.base_url.trim().is_empty() {
+                    return normalize_ollama_root(&profile.base_url);
+                }
+            }
+        }
+    }
+    resolve_ollama_base_url(params)
+}
+
+fn probe_ollama_ready(root: &str, tag: &str) -> Result<Value, String> {
+    use std::io::{Read, Write};
+    use std::net::{TcpStream, ToSocketAddrs};
+    use std::time::Duration;
+    let (scheme, rest) = root.split_once("://").unwrap_or(("http", root));
+    let authority = rest.split('/').next().unwrap_or(rest);
+    let default_port: u16 = if scheme == "https" { 443 } else { OLLAMA_DEFAULT_PORT };
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((h, p)) => (h, p.parse::<u16>().map_err(|_| format!("非法端口：{p}"))?),
+        None => (authority, default_port),
+    };
+    let addr = format!("{host}:{port}")
+        .to_socket_addrs()
+        .map_err(|e| format!("解析 {host}:{port} 失败：{e}"))?
+        .next()
+        .ok_or_else(|| format!("无法解析地址 {host}"))?;
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(3))
+        .map_err(|e| format!("连接 Ollama 服务 {addr} 失败：{e}"))?;
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .map_err(|e| e.to_string())?;
+    stream
+        .set_write_timeout(Some(Duration::from_secs(3)))
+        .map_err(|e| e.to_string())?;
+    if scheme == "https" {
+        return Ok(json!({ "addr": addr.to_string(), "tcp_connected": true, "http_checked": false }));
+    }
+    let request = format!(
+        "GET /api/tags HTTP/1.1\r\nHost: {authority}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
+    );
+    stream
+        .write_all(request.as_bytes())
+        .map_err(|e| format!("发送 /api/tags 请求失败：{e}"))?;
+    let mut raw = Vec::new();
+    stream
+        .read_to_end(&mut raw)
+        .map_err(|e| format!("读取 /api/tags 响应失败：{e}"))?;
+    let text = String::from_utf8_lossy(&raw);
+    let status_line = text.lines().next().unwrap_or("");
+    if !status_line.contains(" 200") {
+        return Err(format!("Ollama /api/tags 未返回 200：{status_line}"));
+    }
+    let body = text.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
+    if !tag.is_empty()
+        && !body.contains(&format!("\"{tag}\""))
+        && !body.contains(&format!("\"{tag}:"))
+    {
+        return Err(format!("模型 {tag} 不在 Ollama /api/tags 就绪列表"));
+    }
+    Ok(json!({
+        "addr": addr.to_string(),
+        "tcp_connected": true,
+        "http_status": 200,
+        "model_checked": !tag.is_empty(),
+    }))
+}
+
+/// `models.local.start`：先探测 Ollama 服务端口与 `/api/tags` 模型就绪，
+/// 探测通过才写运行标记并回证据；失败回 ok:false。
+/// `models.local.stop`：仅记录运行标记，不管理真实进程。
 pub fn local_set_started(params: &Value, started: bool) -> Value {
     let id = params.get("id").and_then(Value::as_str).unwrap_or("");
     let mut store = LocalModelStore::load();
@@ -1420,18 +1920,43 @@ pub fn local_set_started(params: &Value, started: bool) -> Value {
     if !m.deployed {
         return json!({ "ok": false, "error": "请先部署该模型", "code": "local_model.not_deployed" });
     }
+    let mut probe = Value::Null;
+    if started {
+        let root = start_probe_root(params, &m.profile_id);
+        match probe_ollama_ready(&root, &m.ollama_tag) {
+            Ok(evidence) => probe = evidence,
+            Err(error) => {
+                return json!({
+                    "ok": false,
+                    "code": "local_model.service_unreachable",
+                    "error": error,
+                });
+            }
+        }
+    }
     m.started = started;
     if let Err(error) = store.save() {
         return json!({ "ok": false, "code": "local_model.save_failed", "error": error });
     }
-    json!({
-        "ok": true,
-        "started": started,
-        "running_marked": started,
-        "managed": false,
-        "ollama_present": ollama_present(),
-        "note": "仅记录运行标记；未执行进程启动、停止或健康检查，真实进程仍由用户/服务管理。",
-    })
+    if started {
+        json!({
+            "ok": true,
+            "started": true,
+            "running_marked": true,
+            "managed": false,
+            "service_probe": probe,
+            "note": "已探测 Ollama 服务与模型就绪后记录运行标记；进程生命周期仍由用户/服务管理。",
+        })
+    } else {
+        json!({
+            "ok": true,
+            "started": false,
+            "running_marked": false,
+            "managed": false,
+            "ollama_present": ollama_present(),
+            "note": "仅记录运行标记；未执行进程停止，真实进程仍由用户/服务管理。",
+        })
+    }
 }
 
 /// `models.local.remove`：从台账移除（可选同时移除路由档案）。
@@ -1778,6 +2303,18 @@ fn upsert_ollama_profile(
     });
     upsert.map_err(|e| format!("档案写入失败: {e}"))?;
 
+    // 落盘回读：save 不报错 ≠ 档案真进了 models.json。重新加载确认该 profile 在场，
+    // 避免「写成功但没落全」的假部署（deployed:true 必须是磁盘事实）。
+    let persisted = crate::model::selector::ModelSelector::load()
+        .map_err(|e| format!("档案回读失败: {e}"))?;
+    let profiles = persisted.registry().list();
+    if profiles.iter().all(|p| p.id != profile_id) {
+        return Err(format!(
+            "档案写入后回读失败：models.json 中找不到 {profile_id}（共 {} 个档案）",
+            profiles.len()
+        ));
+    }
+
     let mut activated = false;
     if activate {
         crate::gateway::llm_profile::activate_profile_by_id(ctx, &profile_id)?;
@@ -1977,6 +2514,11 @@ pub fn local_finetune_cancel(params: &Value) -> Value {
     }
     json!({ "ok": true, "cancelled": id })
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 本地模型列表默认返回条数。
+const DEFAULT_MODEL_LIMIT: u32 = 4;
 
 #[cfg(test)]
 mod tests {
@@ -2416,11 +2958,17 @@ mod tests {
     fn download_records_intent_without_side_effect() {
         let _g = lock_home();
         let v = local_download(&json!({ "id": "qwen3-4b" }));
-        assert_eq!(v["ok"], true);
-        assert!(v["status"].as_str().is_some());
-        assert!(v["action"]
-            .as_str()
-            .is_some_and(|s| s.contains("ollama pull")));
+        if ollama_present() {
+            assert_eq!(v["ok"], false, "测试态不得真派发下载: {v}");
+            assert_eq!(v["code"], "local_model.download_spawn_failed");
+        } else {
+            assert_eq!(v["ok"], true);
+            assert_eq!(v["accepted"], false);
+            assert!(v["status"].as_str().is_some());
+            assert!(v["action"]
+                .as_str()
+                .is_some_and(|s| s.contains("ollama pull")));
+        }
 
         let managed = LocalModelStore::load().managed_json();
         assert!(
@@ -2448,13 +2996,99 @@ mod tests {
     fn download_is_explicitly_unmanaged_instead_of_fake_downloading() {
         let _g = lock_home();
         let v = local_download(&json!({ "id": "qwen3-4b" }));
-        assert_eq!(v["ok"], true, "{v}");
-        assert_eq!(v["managed"], false);
-        assert_eq!(v["status"], "not_installed");
-        assert!(v["action"]
-            .as_str()
-            .unwrap_or("")
-            .contains("未启动下载"));
+        if ollama_present() {
+            assert_eq!(v["ok"], false, "{v}");
+            assert_ne!(v["status"], "downloading");
+        } else {
+            assert_eq!(v["ok"], true, "{v}");
+            assert_eq!(v["managed"], false);
+            assert_eq!(v["accepted"], false);
+            assert_eq!(v["status"], "not_installed");
+            assert!(v["action"]
+                .as_str()
+                .unwrap_or("")
+                .contains("未启动下载"));
+        }
+    }
+
+    #[test]
+    fn parse_pull_progress_line_reads_real_percent_and_bytes() {
+        let line = "pulling 8934d96d3f08:  42% ▕███████████████          ▏ 1.2 GB/2.8 GB  1.1 MB/s  2m3s";
+        let p = parse_pull_progress_line(line).expect("进度行应被解析");
+        assert_eq!(p.percent, Some(42));
+        assert_eq!(p.completed_bytes, Some((1.2 * 1024.0 * 1024.0 * 1024.0) as u64));
+        assert_eq!(p.total_bytes, Some((2.8 * 1024.0 * 1024.0 * 1024.0) as u64));
+
+        // 带 ANSI 转义与回车覆盖写时仍能取到真实值。
+        let noisy = "\u{1b}[?25lpulling abc123: 100% ▕████▏ 512 MB/512 MB\u{1b}[?25h";
+        let p = parse_pull_progress_line(noisy).expect("带转义码的进度行应被解析");
+        assert_eq!(p.percent, Some(100));
+        assert_eq!(p.completed_bytes, Some(512 * 1024 * 1024));
+        assert_eq!(p.total_bytes, Some(512 * 1024 * 1024));
+    }
+
+    #[test]
+    fn pull_reader_handles_cr_overwrite_and_keeps_tail() {
+        let id = "test:pull-reader";
+        clear_download_progress(id);
+        set_download_error(id, None);
+        let input = std::io::Cursor::new(
+            "pulling abc:  10% ▕██▏ 100 MB/1 GB\rpulling abc:  20% ▕████▏ 200 MB/1 GB\rfailed: boom\n"
+                .as_bytes()
+                .to_vec(),
+        );
+        let tail = spawn_pull_reader(input, id.to_string(), true)
+            .join()
+            .unwrap_or_default();
+        let progress = download_progress_json(id);
+        assert_eq!(progress["percent"], json!(20));
+        assert_eq!(progress["completed_bytes"], json!(200u64 * 1024 * 1024));
+        assert_eq!(progress["total_bytes"], json!(1024u64 * 1024 * 1024));
+        assert!(tail.iter().any(|line| line.contains("failed: boom")));
+        clear_download_progress(id);
+    }
+
+    #[test]
+    fn parse_pull_progress_line_ignores_unrelated_lines() {
+        for line in [
+            "pulling manifest",
+            "verifying sha256 digest",
+            "writing manifest",
+            "success",
+            "",
+            // 有百分比但缺 `pulling ` 前缀 → 不是进度行。
+            " 42% ▕████▏ 1.2 GB/2.8 GB",
+        ] {
+            assert!(
+                parse_pull_progress_line(line).is_none(),
+                "无关行不得产出进度: {line}"
+            );
+        }
+        // 没有真实字节数（缺进度条结束符）时只保留 percent，不估算字节。
+        let p = parse_pull_progress_line("pulling abc123: 7%").expect("percent 仍应保留");
+        assert_eq!(p.percent, Some(7));
+        assert_eq!(p.completed_bytes, None);
+        assert_eq!(p.total_bytes, None);
+    }
+
+    fn fake_ollama_tags_server(tag: &str) -> (String, std::thread::JoinHandle<()>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let body = format!("{{\"models\":[{{\"name\":\"{tag}\"}}]}}");
+        let handle = std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buf = [0u8; 2048];
+                let _ = stream.read(&mut buf);
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = stream.write_all(resp.as_bytes());
+            }
+        });
+        (format!("http://{addr}"), handle)
     }
 
     #[test]
@@ -2479,12 +3113,24 @@ mod tests {
             serde_json::to_string_pretty(&store).unwrap(),
         )
         .unwrap();
-        let started = local_set_started(&json!({ "id": "qwen3-4b" }), true);
-        let stopped = local_set_started(&json!({ "id": "qwen3-4b" }), false);
+        let unreachable =
+            local_set_started(&json!({ "id": "qwen3-4b", "baseUrl": "http://127.0.0.1:1" }), true);
+        assert_eq!(unreachable["ok"], false, "服务探测失败不得启动: {unreachable}");
+        assert_eq!(unreachable["code"], "local_model.service_unreachable");
+        assert!(!LocalModelStore::load().managed["qwen3-4b"].started);
+
+        let (base, server) = fake_ollama_tags_server("qwen3:4b");
+        let started = local_set_started(&json!({ "id": "qwen3-4b", "baseUrl": base }), true);
+        server.join().unwrap();
         assert_eq!(started["ok"], true, "{started}");
         assert_eq!(started["managed"], false);
         assert_eq!(started["running_marked"], true);
-        assert!(started["note"].as_str().unwrap_or("").contains("仅记录"));
+        assert_eq!(started["service_probe"]["tcp_connected"], true);
+        assert_eq!(started["service_probe"]["http_status"], 200);
+        assert_eq!(started["service_probe"]["model_checked"], true);
+
+        let stopped = local_set_started(&json!({ "id": "qwen3-4b" }), false);
+        assert_eq!(stopped["ok"], true, "{stopped}");
         assert_eq!(stopped["managed"], false);
         assert_eq!(stopped["running_marked"], false);
         assert!(stopped["note"].as_str().unwrap_or("").contains("仅记录"));
@@ -2516,7 +3162,9 @@ mod tests {
         let mut blocked_permissions = original_permissions.clone();
         blocked_permissions.set_readonly(true);
         std::fs::set_permissions(store_path(), blocked_permissions).unwrap();
-        let result = local_set_started(&json!({ "id": "qwen3-4b" }), true);
+        let (base, server) = fake_ollama_tags_server("qwen3:4b");
+        let result = local_set_started(&json!({ "id": "qwen3-4b", "baseUrl": base }), true);
+        server.join().unwrap();
         std::fs::set_permissions(store_path(), original_permissions).unwrap();
         let persisted = LocalModelStore::load();
         assert_eq!(result["ok"], false, "台账保存失败不得返回 ok:true：{result}");

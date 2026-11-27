@@ -112,6 +112,9 @@ impl ToolExecutor for McpToolExecutor {
         &self,
         args: &std::collections::HashMap<String, String>,
     ) -> Result<ToolResult> {
+        if let Some(denied) = validate_tool_args(&self.tool_name, &self.input_schema, args) {
+            return Ok(denied);
+        }
         let scope = ToolExecutionScope::ambient();
         self.reliability
             .execute_with_policy(&self.tool_name, args, &scope, || self.call_once(args))
@@ -120,6 +123,150 @@ impl ToolExecutor for McpToolExecutor {
 
     fn input_schema(&self) -> serde_json::Value {
         self.input_schema.clone()
+    }
+}
+
+/// 执行前的参数契约校验：`required`、字符串 `enum`，以及标量/JSON 文本类型。
+///
+/// 设计取舍：模型参数在进入注册表前已被扁平化为 `String`（嵌套对象/数组是
+/// JSON 文本），因此类型校验按**文本可解析性**做：
+/// - number/integer 必须能解析为对应数字；
+/// - boolean 接受 `true/false/1/0/yes/no`（工具自身通常也会做一次归一）；
+/// - object/array 只在文本以 `{` / `[` 开头时强制解析（历史工具接受逗号分隔列表，
+///   不能把合法旧用法误判成类型错误）；
+/// - string 不做额外约束。
+///
+/// 所有失败统一为 [`crate::tools::error_codes::INVALID_PARAMS`]，消息点名首个非法字段，
+/// 减少模型的盲重试。
+fn validate_tool_args(
+    name: &str,
+    schema: &serde_json::Value,
+    args: &HashMap<String, String>,
+) -> Option<ToolResult> {
+    let schema = schema.as_object()?;
+    if let Some(required) = schema.get("required").and_then(|r| r.as_array()) {
+        let missing: Vec<&str> = required
+            .iter()
+            .filter_map(|v| v.as_str())
+            .filter(|key| !args.contains_key(*key))
+            .collect();
+        if !missing.is_empty() {
+            return Some(ToolResult::Error {
+                code: crate::tools::error_codes::INVALID_PARAMS.to_string(),
+                message: format!(
+                    "工具 '{name}' 缺少必填参数: {}（schema required 校验，未进入工具主体）",
+                    missing.join(", ")
+                ),
+            });
+        }
+    }
+    if let Some(props) = schema.get("properties").and_then(|p| p.as_object()) {
+        for (key, prop) in props {
+            let Some(value) = args.get(key) else { continue };
+            let value = value.trim();
+            if let Some(raw_enum) = prop.get("enum").and_then(|e| e.as_array()) {
+                let allowed: Vec<&str> = raw_enum.iter().filter_map(|v| v.as_str()).collect();
+                // 非纯字符串枚举（数字/布尔）不在本层校验，避免误杀。
+                if !allowed.is_empty()
+                    && !allowed.iter().any(|a| a.eq_ignore_ascii_case(value))
+                {
+                    return Some(ToolResult::Error {
+                        code: crate::tools::error_codes::INVALID_PARAMS.to_string(),
+                        message: format!(
+                            "工具 '{name}' 的参数 '{key}' 值 '{value}' 不在允许范围: {}（未进入工具主体）",
+                            allowed.join(" | ")
+                        ),
+                    });
+                }
+            }
+            if let Some(expected) = schema_types(prop) {
+                if !value.is_empty() && !schema_type_matches(value, &expected) {
+                    return Some(ToolResult::Error {
+                        code: crate::tools::error_codes::INVALID_PARAMS.to_string(),
+                        message: format!(
+                            "工具 '{name}' 的参数 '{key}' 类型不匹配：期望 {}，实际 '{value}'（schema type 校验，未进入工具主体）",
+                            expected.join(" | ")
+                        ),
+                    });
+                }
+            }
+        }
+    }
+    None
+}
+
+/// 读取 schema 的 `type`，兼容 `type: "string"` 与 `type: ["string", "null"]`。
+fn schema_types(prop: &serde_json::Value) -> Option<Vec<String>> {
+    match prop.get("type") {
+        Some(serde_json::Value::String(kind)) => Some(vec![kind.clone()]),
+        Some(serde_json::Value::Array(kinds)) => {
+            let types: Vec<String> = kinds
+                .iter()
+                .filter_map(|k| k.as_str().map(str::to_string))
+                .collect();
+            (!types.is_empty()).then_some(types)
+        }
+        _ => None,
+    }
+}
+
+/// 扁平化字符串能否满足 schema 声明的任一类型。
+fn schema_type_matches(value: &str, expected: &[String]) -> bool {
+    expected.iter().any(|kind| match kind.as_str() {
+        "string" => true,
+        "number" => value.parse::<f64>().is_ok_and(f64::is_finite),
+        "integer" => value.parse::<i64>().is_ok(),
+        "boolean" => matches!(
+            value.to_ascii_lowercase().as_str(),
+            "true" | "false" | "1" | "0" | "yes" | "no"
+        ),
+        // 空字符串表示「未提供」，调用方会按缺省逻辑处理；这里不能因空值拒绝。
+        "null" => value.eq_ignore_ascii_case("null"),
+        // 只在文本看起来像 JSON 时才强制解析：保留逗号分隔列表等历史用法。
+        "object" => {
+            if !value.starts_with('{') {
+                return true;
+            }
+            serde_json::from_str::<serde_json::Value>(value)
+                .map(|v| v.is_object())
+                .unwrap_or(false)
+        }
+        "array" => {
+            if !value.starts_with('[') {
+                return true;
+            }
+            serde_json::from_str::<serde_json::Value>(value)
+                .map(|v| v.is_array())
+                .unwrap_or(false)
+        }
+        // 未识别的 JSON Schema 关键字不阻断：本层只拦确定性错误。
+        _ => true,
+    })
+}
+
+/// 把「参数被降级忽略」的说明附到结果上。
+///
+/// 降级（例如 `grep_search.include` 在桌面端没有实现）必须留痕，否则模型会把
+/// 「全工作区命中」误读成「筛选后的结果」，基于错误的范围下结论。说明同时写进
+/// `data`（模型实际读到的正文）与 `metadata`（调用方/界面可结构化取用）。
+///
+/// 只对成功结果附注：失败结果本身已说清问题，再叠一段降级说明只会稀释错误。
+/// 没有任何参数被忽略时原样返回，不得凭空多出提示。
+fn with_port_notes(result: ToolResult, notes: &[String]) -> ToolResult {
+    if notes.is_empty() {
+        return result;
+    }
+    match result {
+        ToolResult::Success {
+            mut data,
+            mut metadata,
+        } => {
+            let note = notes.join("；");
+            data.push_str(&format!("\n[note] {note}"));
+            metadata.insert("port_notes".to_string(), note);
+            ToolResult::Success { data, metadata }
+        }
+        other => other,
     }
 }
 
@@ -396,6 +543,12 @@ pub struct ToolRegistry {
     scope: Option<ToolScopeView>,
     /// 本轮显式技能/插件引用对应的本地工具白名单；MCP 由本轮配置单独限定。
     turn_allowed_tools: RwLock<Option<BTreeSet<String>>>,
+    /// 本轮 MCP 激活视图（`endpoint → 允许的工具名（已清洗）`）。
+    ///
+    /// `None` = 尚未接路由（全部可见，向后兼容）；`Some` 时**只**对本轮
+    /// `activation::plan` 选中的工具放行。视图里没有的 endpoint 视为「非 catalog
+    /// 托管」（用户自定义 server），不受路由器管辖——不静默丢弃用户的接入。
+    mcp_activation_view: RwLock<Option<HashMap<String, BTreeSet<String>>>>,
 }
 
 /// scoped 注册表的父表 + 策略（子表自身不持有任何工具）。
@@ -419,6 +572,33 @@ impl ToolRegistry {
             reliability: None,
             scope: None,
             turn_allowed_tools: RwLock::new(None),
+            mcp_activation_view: RwLock::new(None),
+        }
+    }
+
+    /// 设置本轮 MCP 激活视图（`None` 恢复「全部可见」）。
+    pub fn set_mcp_activation_view(&self, view: Option<HashMap<String, BTreeSet<String>>>) {
+        *self
+            .mcp_activation_view
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = view;
+    }
+
+    /// 该 MCP 工具的可见性：视图缺失/非托管 endpoint 一律可见；托管 endpoint
+    /// 只放行本轮注入的工具（清洗名比较，与广告/派发同一函数）。
+    fn mcp_tool_visible(&self, client: &McpClient, tool_name: &str) -> bool {
+        let guard = self
+            .mcp_activation_view
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
+        match guard.as_ref() {
+            None => true,
+            Some(view) => match view.get(&client.endpoint_identity()) {
+                None => true,
+                Some(allowed) => {
+                    allowed.contains(&crate::mcp::client::sanitize_mcp_tool_name(tool_name))
+                }
+            },
         }
     }
 
@@ -646,6 +826,9 @@ impl ToolRegistry {
         // 查 MCP 客户端
         for client in &self.mcp_clients {
             if let Some(tool) = client.get_tool(name) {
+                if !self.mcp_tool_visible(client, &tool.name) {
+                    continue;
+                }
                 return Some(Box::new(McpToolExecutor::new(
                     client.clone(),
                     &tool,
@@ -684,8 +867,10 @@ impl ToolRegistry {
             // 从缓存中获取工具名称
             // 注意：这里只返回已缓存的工具，不会触发网络请求
             // 完整的工具列表需要通过 list_tools_async 获取
-            for tool in &client.tools_cache {
-                names.push(tool.name.clone());
+            for tool in &client.cached_tools() {
+                if self.mcp_tool_visible(client, &tool.name) {
+                    names.push(tool.name.clone());
+                }
             }
         }
 
@@ -717,7 +902,10 @@ impl ToolRegistry {
             .collect();
         for client in &self.mcp_clients {
             let server = client.label();
-            for tool in &client.tools_cache {
+            for tool in &client.cached_tools() {
+                if !self.mcp_tool_visible(client, &tool.name) {
+                    continue;
+                }
                 items.push(ToolInfo {
                     name: tool.name.clone(),
                     description: tool.description.clone(),
@@ -745,8 +933,10 @@ impl ToolRegistry {
 
         // 从 MCP 客户端缓存中获取工具名称（不会触发网络请求）
         for client in &self.mcp_clients {
-            for tool in &client.tools_cache {
-                names.push(tool.name.clone());
+            for tool in &client.cached_tools() {
+                if self.mcp_tool_visible(client, &tool.name) {
+                    names.push(tool.name.clone());
+                }
             }
         }
 
@@ -768,12 +958,17 @@ impl ToolRegistry {
         }
 
         for client in &self.mcp_clients {
-            if client.get_tool(name).is_some() {
-                return true;
+            if let Some(tool) = client.get_tool(name) {
+                if self.mcp_tool_visible(client, &tool.name) {
+                    return true;
+                }
             }
         }
 
-        false
+        // 跨面桥接：技能正文里的网关工具名要么能派发到真实工具，要么能给出
+        // **明确的不可用裁决**。两者都必须让工具回路走进 `execute_local_tool`，
+        // 否则模型只会看到含糊的「工具不存在」，然后换名字继续瞎试。
+        crate::tools::port_names::port_entry(name).is_some()
     }
 
     /// 移除本地工具
@@ -848,21 +1043,72 @@ impl ToolRegistry {
             return Ok(result);
         }
         let canonical = self.resolve_alias(name);
-        if !self.turn_allows(canonical) {
+        // 跨面桥接（技能正文单一真源）：正文里写的是网关工具名（`execute_code`
+        // / `exec_command` / `publish_artifact` …），桌面端注册名不同。解析必须
+        // 发生在**本地派发之前**，否则模型照着技能正文调用只会拿到「工具不存在」。
+        //
+        // 未登记的名字 `decide` 返回 None，行为与接线前逐字节一致（拼写错误
+        // 仍然报「不存在」，不会被这张表静默吞掉）。
+        let mut port_args: Option<std::collections::HashMap<String, String>> = None;
+        let mut port_notes: Vec<String> = Vec::new();
+        let mut dispatch = canonical;
+        if let Some(decision) = crate::tools::port_names::decide(canonical, args) {
+            match decision {
+                crate::tools::port_names::PortDecision::Unavailable { message } => {
+                    return Ok(ToolResult::Error {
+                        message,
+                        code: crate::tools::port_names::CODE_UNAVAILABLE.to_string(),
+                    });
+                }
+                crate::tools::port_names::PortDecision::UnsupportedArg { message } => {
+                    return Ok(ToolResult::Error {
+                        message,
+                        code: crate::tools::port_names::CODE_UNSUPPORTED_ARG.to_string(),
+                    });
+                }
+                crate::tools::port_names::PortDecision::Dispatch {
+                    target,
+                    args,
+                    notes,
+                } => {
+                    dispatch = target;
+                    port_args = Some(args);
+                    port_notes = notes;
+                }
+            }
+        }
+        let effective_args = port_args.as_ref().unwrap_or(args);
+        // 白名单按「调用方写出来的名字」与「实际派发名」双重放行：显式引用技能
+        // 工具名的场景（`execute_code`）不该因为桌面端真名不同而被判越权。
+        if !self.turn_allows(canonical) && !self.turn_allows(dispatch) {
             return Ok(ToolResult::Error {
                 message: format!("工具 {name} 不在本轮显式能力引用的工具白名单内"),
                 code: "CAPABILITY_TOOL_DENIED".to_string(),
             });
         }
-        let tool = self
-            .local_tools
-            .get(canonical)
-            .ok_or_else(|| anyhow::anyhow!("Tool '{}' not found in local registry", name))?;
+        let tool = match self.local_tools.get(dispatch) {
+            Some(tool) => tool,
+            None if port_args.is_some() => {
+                // 桥接表指向了没注册的工具 = 注册表装配不完整，必须点名而不是
+                // 退化成「工具不存在」让模型自己猜。
+                return Ok(ToolResult::Error {
+                    message: format!(
+                        "跨面桥接：'{canonical}' 在桌面端应派发到 '{dispatch}'，但该工具未注册（注册表装配不完整）"
+                    ),
+                    code: crate::tools::port_names::CODE_ALIAS_TARGET_MISSING.to_string(),
+                });
+            }
+            None => anyhow::bail!("Tool '{}' not found in local registry", name),
+        };
+        if let Some(denied) = validate_tool_args(dispatch, &tool.input_schema(), effective_args) {
+            return Ok(denied);
+        }
         let reliability = self.reliability_handle();
         let scope = ToolExecutionScope::ambient();
-        reliability
-            .execute_with_policy(name, args, &scope, || tool.execute(args))
-            .await
+        let result = reliability
+            .execute_with_policy(name, effective_args, &scope, || tool.execute(effective_args))
+            .await?;
+        Ok(with_port_notes(result, &port_notes))
     }
 
     /// 获取本地工具数量
@@ -920,7 +1166,10 @@ impl ToolRegistry {
         }
         let mut items = Vec::new();
         for client in &self.mcp_clients {
-            for tool in &client.tools_cache {
+            for tool in &client.cached_tools() {
+                if !self.mcp_tool_visible(client, &tool.name) {
+                    continue;
+                }
                 // 与派发侧（`McpClient::get_tool`）共用同一清洗函数，二者不得分叉。
                 let name = crate::mcp::client::sanitize_mcp_tool_name(&tool.name);
                 items.push((name, tool.description.clone(), tool.input_schema.clone()));
@@ -1168,12 +1417,12 @@ mod tests {
     fn test_list_tools_with_mcp_cache() {
         let mut registry = ToolRegistry::new();
         registry.register_local(Box::new(MockTool::new("local", false)));
-        let mut client = McpClient::new("http://localhost:8080");
-        client.tools_cache = vec![McpTool {
+        let client = McpClient::new("http://localhost:8080");
+        client.replace_cached_tools(vec![McpTool {
             name: "remote".to_string(),
             description: "remote desc".to_string(),
             input_schema: serde_json::json!({}),
-        }];
+        }]);
         registry.add_mcp_client(Arc::new(client));
 
         let tools = registry.list_tools();
@@ -1189,12 +1438,12 @@ mod tests {
     #[tokio::test]
     async fn test_mcp_tool_executor_via_cache() {
         let mut registry = ToolRegistry::new();
-        let mut client = McpClient::new("http://localhost:8080");
-        client.tools_cache = vec![McpTool {
+        let client = McpClient::new("http://localhost:8080");
+        client.replace_cached_tools(vec![McpTool {
             name: "remote_tool".to_string(),
             description: "remote desc".to_string(),
             input_schema: serde_json::json!({"type": "object"}),
-        }];
+        }]);
         registry.add_mcp_client(Arc::new(client));
 
         assert!(registry.has_tool("remote_tool"));
@@ -1212,12 +1461,12 @@ mod tests {
     fn test_list_tools_dedup() {
         let mut registry = ToolRegistry::new();
         registry.register_local(Box::new(MockTool::new("dup", false)));
-        let mut client = McpClient::new("http://localhost:8080");
-        client.tools_cache = vec![McpTool {
+        let client = McpClient::new("http://localhost:8080");
+        client.replace_cached_tools(vec![McpTool {
             name: "dup".to_string(),
             description: "".to_string(),
             input_schema: serde_json::Value::Null,
-        }];
+        }]);
         registry.add_mcp_client(Arc::new(client));
         let tools = registry.list_tools();
         assert_eq!(tools.len(), 1);
@@ -1227,12 +1476,12 @@ mod tests {
     fn test_describe_tools_for_llm_merges_mcp() {
         let mut registry = ToolRegistry::new();
         registry.register_local(Box::new(MockTool::new("local_a", false)));
-        let mut client = McpClient::new("http://localhost:8080");
-        client.tools_cache = vec![McpTool {
+        let client = McpClient::new("http://localhost:8080");
+        client.replace_cached_tools(vec![McpTool {
             name: "remote_b".to_string(),
             description: "remote desc".to_string(),
             input_schema: serde_json::json!({"type": "object"}),
-        }];
+        }]);
         registry.add_mcp_client(Arc::new(client));
 
         let all = registry.describe_tools_for_llm();
@@ -1245,12 +1494,12 @@ mod tests {
     fn test_describe_tools_for_llm_local_wins_on_collision() {
         let mut registry = ToolRegistry::new();
         registry.register_local(Box::new(MockTool::new("dup", false)));
-        let mut client = McpClient::new("http://localhost:8080");
-        client.tools_cache = vec![McpTool {
+        let client = McpClient::new("http://localhost:8080");
+        client.replace_cached_tools(vec![McpTool {
             name: "dup".to_string(),
             description: "remote desc".to_string(),
             input_schema: serde_json::Value::Null,
-        }];
+        }]);
         registry.add_mcp_client(Arc::new(client));
 
         let all = registry.describe_tools_for_llm();
@@ -1263,8 +1512,8 @@ mod tests {
     fn test_describe_tools_detects_local_mcp_collision() {
         let mut registry = ToolRegistry::new();
         registry.register_local(Box::new(MockTool::new("dup", false)));
-        let mut client = McpClient::new("http://localhost:8080");
-        client.tools_cache = vec![
+        let client = McpClient::new("http://localhost:8080");
+        client.replace_cached_tools(vec![
             McpTool {
                 name: "dup".to_string(),
                 description: "remote desc".to_string(),
@@ -1275,7 +1524,7 @@ mod tests {
                 description: "remote unique".to_string(),
                 input_schema: serde_json::Value::Null,
             },
-        ];
+        ]);
         registry.add_mcp_client(Arc::new(client));
 
         assert_eq!(
@@ -1297,12 +1546,12 @@ mod tests {
     fn test_describe_tools_detects_cross_server_collision() {
         let mut registry = ToolRegistry::new();
         for url in ["http://a:1", "http://b:1"] {
-            let mut client = McpClient::new(url);
-            client.tools_cache = vec![McpTool {
+            let client = McpClient::new(url);
+            client.replace_cached_tools(vec![McpTool {
                 name: "shared".to_string(),
                 description: format!("from {url}"),
                 input_schema: serde_json::Value::Null,
-            }];
+            }]);
             registry.add_mcp_client(Arc::new(client));
         }
 
@@ -1318,12 +1567,12 @@ mod tests {
     fn test_describe_tools_no_collision() {
         let mut registry = ToolRegistry::new();
         registry.register_local(Box::new(MockTool::new("local_a", false)));
-        let mut client = McpClient::new("http://localhost:8080");
-        client.tools_cache = vec![McpTool {
+        let client = McpClient::new("http://localhost:8080");
+        client.replace_cached_tools(vec![McpTool {
             name: "remote_b".to_string(),
             description: "remote desc".to_string(),
             input_schema: serde_json::json!({}),
-        }];
+        }]);
         registry.add_mcp_client(Arc::new(client));
 
         assert!(registry.detect_tool_name_collisions().is_empty());
@@ -1409,12 +1658,12 @@ mod tests {
     #[test]
     fn add_mcp_client_rejects_duplicate_endpoint() {
         let mut registry = ToolRegistry::new();
-        let mut client = McpClient::new("http://localhost:8080");
-        client.tools_cache = vec![McpTool {
+        let client = McpClient::new("http://localhost:8080");
+        client.replace_cached_tools(vec![McpTool {
             name: "remote".to_string(),
             description: "desc".to_string(),
             input_schema: serde_json::Value::Null,
-        }];
+        }]);
         let client = Arc::new(client);
         registry.add_mcp_client(client.clone());
         registry.add_mcp_client(client); // 同端点重复接入
@@ -1477,8 +1726,8 @@ mod tests {
         let mut registry = ToolRegistry::new();
         registry.register_local(Box::new(mock_with_desc("a", "local a")));
         registry.register_local(Box::new(mock_with_desc("b", "local b")));
-        let mut client = McpClient::new("http://mcp:1");
-        client.tools_cache = vec![
+        let client = McpClient::new("http://mcp:1");
+        client.replace_cached_tools(vec![
             McpTool {
                 name: "c".to_string(),
                 description: "remote c".to_string(),
@@ -1489,7 +1738,7 @@ mod tests {
                 description: "remote d".to_string(),
                 input_schema: serde_json::Value::Null,
             },
-        ];
+        ]);
         let client = Arc::new(client);
         registry.add_mcp_client(client.clone());
 
@@ -1591,6 +1840,147 @@ mod tests {
         fn input_schema(&self) -> serde_json::Value {
             serde_json::json!({"type": "object"})
         }
+    }
+
+    /* ── 参数契约校验（required / enum） ─────────────────────────────── */
+
+    struct SchemaTool {
+        calls: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    #[async_trait]
+    impl ToolExecutor for SchemaTool {
+        fn name(&self) -> &str {
+            "schema_tool"
+        }
+
+        fn description(&self) -> &str {
+            "schema 校验用 mock"
+        }
+
+        async fn execute(&self, _args: &HashMap<String, String>) -> Result<ToolResult> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(ToolResult::Success {
+                data: "executed".to_string(),
+                metadata: HashMap::new(),
+            })
+        }
+
+        fn input_schema(&self) -> serde_json::Value {
+            serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["get", "set"]},
+                    "path": {"type": "string"},
+                    "count": {"type": "integer"},
+                    "ratio": {"type": "number"},
+                    "flag": {"type": "boolean"},
+                    "payload": {"type": "object"}
+                },
+                "required": ["path"]
+            })
+        }
+    }
+
+    fn schema_registry() -> (ToolRegistry, Arc<std::sync::atomic::AtomicUsize>) {
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut registry = ToolRegistry::new();
+        registry.register_local(Box::new(SchemaTool {
+            calls: Arc::clone(&calls),
+        }));
+        (registry, calls)
+    }
+
+    #[tokio::test]
+    async fn missing_required_args_are_rejected_before_execution() {
+        let (registry, calls) = schema_registry();
+        let r = registry
+            .execute_local_tool("schema_tool", &HashMap::new())
+            .await
+            .unwrap();
+        match r {
+            ToolResult::Error { code, message } => {
+                assert_eq!(code, "INVALID_PARAMS");
+                assert!(message.contains("path"), "必须报出缺失字段名: {message}");
+            }
+            other => panic!("缺参必须被拒，实际: {other:?}"),
+        }
+        assert_eq!(
+            calls.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "被拒调用不得进入工具主体"
+        );
+    }
+
+    #[tokio::test]
+    async fn invalid_enum_value_is_rejected_but_case_insensitive_value_passes() {
+        let (registry, calls) = schema_registry();
+        let mut bad = HashMap::new();
+        bad.insert("path".to_string(), "a.rs".to_string());
+        bad.insert("action".to_string(), "delete".to_string());
+        match registry.execute_local_tool("schema_tool", &bad).await.unwrap() {
+            ToolResult::Error { code, message } => {
+                assert_eq!(code, "INVALID_PARAMS");
+                assert!(message.contains("get | set"), "{message}");
+            }
+            other => panic!("非法枚举必须被拒，实际: {other:?}"),
+        }
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 0);
+
+        let mut ok = HashMap::new();
+        ok.insert("path".to_string(), "a.rs".to_string());
+        ok.insert("action".to_string(), "SET".to_string());
+        assert!(registry
+            .execute_local_tool("schema_tool", &ok)
+            .await
+            .unwrap()
+            .is_success());
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn invalid_scalar_types_are_rejected_before_execution() {
+        let (registry, calls) = schema_registry();
+        for (key, value, expected) in [
+            ("count", "many", "integer"),
+            ("ratio", "NaN", "number"),
+            ("flag", "maybe", "boolean"),
+            ("payload", "{not json}", "object"),
+        ] {
+            let mut args = HashMap::new();
+            args.insert("path".to_string(), "a.rs".to_string());
+            args.insert(key.to_string(), value.to_string());
+            match registry.execute_local_tool("schema_tool", &args).await.unwrap() {
+                ToolResult::Error { code, message } => {
+                    assert_eq!(code, crate::tools::error_codes::INVALID_PARAMS);
+                    assert!(message.contains(key), "必须点名字段: {message}");
+                    assert!(message.contains(expected), "必须报出期望类型: {message}");
+                }
+                other => panic!("{key}={value} 必须被拒，实际: {other:?}"),
+            }
+        }
+        assert_eq!(
+            calls.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "类型不匹配不得进入工具主体"
+        );
+    }
+
+    #[tokio::test]
+    async fn valid_scalar_and_json_text_types_pass_prevalidation() {
+        let (registry, calls) = schema_registry();
+        let mut args = HashMap::new();
+        args.insert("path".to_string(), "a.rs".to_string());
+        args.insert("count".to_string(), "3".to_string());
+        args.insert("ratio".to_string(), "0.5".to_string());
+        args.insert("flag".to_string(), "YES".to_string());
+        args.insert("payload".to_string(), "{\"k\":1}".to_string());
+        assert!(registry
+            .execute_local_tool("schema_tool", &args)
+            .await
+            .unwrap()
+            .is_success());
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 
     fn enabled_reliability() -> Arc<crate::tools::reliability::ToolReliability> {
@@ -1710,12 +2100,12 @@ mod scope_tests {
     #[test]
     fn scoped_view_does_not_advertise_mcp_tools_it_cannot_dispatch() {
         let mut parent = ToolRegistry::new();
-        let mut client = McpClient::new("http://localhost:8080");
-        client.tools_cache = vec![crate::mcp::client::McpTool {
+        let client = McpClient::new("http://localhost:8080");
+        client.replace_cached_tools(vec![crate::mcp::client::McpTool {
             name: "remote".to_string(),
             description: "undispatchable in scope".to_string(),
             input_schema: serde_json::json!({"type":"object"}),
-        }];
+        }]);
         parent.add_mcp_client(Arc::new(client));
         let policy = Arc::new(ToolAccessPolicy::new(["remote".to_string()], true, None));
         let scoped = ToolRegistry::scoped(Arc::new(parent), policy, ".");

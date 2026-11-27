@@ -188,6 +188,13 @@ pub struct ArtifactEntry {
     /// 文件内容 SHA-256（十六进制小写）；用于内联编辑前的竞态校验。
     /// 目录类产物或文件不可读时为 None。
     pub sha256: Option<String>,
+    /// 登记时的**绝对路径**（仅进程内使用，不序列化到前端）。
+    ///
+    /// `path` 是相对工作区的展示路径，不能直接交给 `Path::is_file()`：
+    /// 进程 cwd 不是会话工作区，回查必然判「文件不存在」。回执 / 产物面板
+    /// 的磁盘核验必须走这一份绝对路径。
+    #[serde(skip)]
+    pub abs_path: Option<String>,
 }
 
 fn artifact_ledger() -> &'static Mutex<ArtifactLedger> {
@@ -210,6 +217,18 @@ pub fn record_artifact(session: &str, path: &str, kind: &str) {
         );
     }
     record_artifact_with_session(&resolved, path, kind);
+}
+
+/// 记录产物并显式提供磁盘绝对路径。
+///
+/// 文件类工具（`write_file` / `append_file` / `edit_file`）已经解析出 `abs`，
+/// 必须把它一起交给台账：只存相对路径会让回执的「产物是否还在磁盘」永远为假，
+/// 也会让大小 / SHA256 退化成 0 / 空。
+pub fn record_artifact_at(session: &str, path: &str, abs_path: &std::path::Path, kind: &str) {
+    let resolved = crate::usage::SESSION
+        .try_with(|s| s.to_string())
+        .unwrap_or_else(|_| session.to_string());
+    record_artifact_with_session_at(&resolved, path, Some(abs_path), kind);
 }
 
 /// 核心记录（带 `artifact.updated` 事件广播）：所有入口最终都走这里。
@@ -262,6 +281,15 @@ pub fn looks_like_temp_helper(name: &str) -> bool {
 
 /// 登记后向网关总线发布 `artifact.updated`（未启动网关时 `global_bus()` 为 None → no-op）。
 pub fn record_artifact_with_session(session: &str, path: &str, kind: &str) {
+    record_artifact_with_session_at(session, path, None, kind);
+}
+
+fn record_artifact_with_session_at(
+    session: &str,
+    path: &str,
+    abs_path: Option<&std::path::Path>,
+    kind: &str,
+) {
     let name = std::path::Path::new(path)
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
@@ -287,10 +315,13 @@ pub fn record_artifact_with_session(session: &str, path: &str, kind: &str) {
         );
         return;
     }
-    let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    let disk_path = abs_path
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| std::path::PathBuf::from(path));
+    let size = std::fs::metadata(&disk_path).map(|m| m.len()).unwrap_or(0);
     let id = format!("artifact:{}:{}", session, path);
     let mime = mime_for(path);
-    let sha256 = sha256_of(path);
+    let sha256 = sha256_of(&disk_path.to_string_lossy());
     let ts = chrono::Utc::now().timestamp();
     let entry = ArtifactEntry {
         id: id.clone(),
@@ -302,6 +333,7 @@ pub fn record_artifact_with_session(session: &str, path: &str, kind: &str) {
         mime: mime.clone(),
         session_key: session.to_string(),
         sha256: sha256.clone(),
+        abs_path: abs_path.map(|p| p.to_string_lossy().to_string()),
     };
     {
         let mut l = artifact_ledger().lock().unwrap_or_else(|e| e.into_inner());
@@ -665,6 +697,33 @@ mod tests {
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// 真机缺陷回归（B19）：文件工具用相对路径展示，但产物台账必须保留
+    /// 登记时的绝对路径，否则回执的磁盘核验与大小/SHA256 全部退化为假/0/空。
+    #[test]
+    fn artifact_at_preserves_disk_identity_for_relative_display_path() {
+        let _guard = LEDGER_TEST_LOCK.lock().unwrap();
+        let ws = tmp_ws("artifact-at");
+        let session = format!("ws.artifact.at.{}", uuid::Uuid::new_v4());
+        let abs = ws.join("artifacts").join("probe.md");
+        std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
+        std::fs::write(&abs, "第一段\n第二段\n").unwrap();
+
+        record_artifact_at(&session, "artifacts/probe.md", &abs, "appended");
+        let listed = list_artifacts(&session, None, 10).0;
+        assert_eq!(listed.len(), 1, "应登记一条产物: {listed:?}");
+        let item = &listed[0];
+        assert_eq!(item.path, "artifacts/probe.md", "前端展示仍用相对路径");
+        assert_eq!(item.size, 20, "大小必须按绝对路径读取");
+        assert!(item.sha256.as_deref().is_some_and(|h| h.len() == 64), "必须记录 SHA256");
+        assert!(
+            item.abs_path.as_deref().is_some_and(|p| std::path::Path::new(p).is_file()),
+            "必须保留可回查的绝对路径"
+        );
+
+        clear_artifacts(&session);
+        let _ = std::fs::remove_dir_all(&ws);
     }
 
     /// 真机缺陷回归：脚本新建的交付物必须能被差分登记（此前面板完全看不到）。

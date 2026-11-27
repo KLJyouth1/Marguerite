@@ -361,6 +361,33 @@ fn is_failed_stage_output(text: &str) -> bool {
         && (text.contains("失败") || text.contains("无结果") || text.contains("超时"))
 }
 
+/// 依赖失败传播：返回「自身失败或被任意上游失败波及」的节点集合。
+///
+/// 为什么需要它：执行器把「无结果 / spawn 失败」写成一段占位文本放进 `outputs`，
+/// 下游节点仍会照常被 spawn 并把占位文本当成上游产出注入——失败被当成结论继续
+/// 放大。此函数给出确定性的波及范围，调度层据此跳过下游而不是继续执行。
+pub fn propagate_dependency_failures(
+    nodes: &[TaskNode],
+    failed: &HashSet<String>,
+) -> HashSet<String> {
+    let mut affected = failed.clone();
+    loop {
+        let mut grew = false;
+        for node in nodes {
+            if affected.contains(&node.id) {
+                continue;
+            }
+            if node.deps.iter().any(|dep| affected.contains(dep)) {
+                affected.insert(node.id.clone());
+                grew = true;
+            }
+        }
+        if !grew {
+            return affected;
+        }
+    }
+}
+
 /// Kahn 拓扑分层：返回按依赖约束可分层的节点 id 批次（同批可并行）。
 ///
 /// - 稳定排序：每层按 priority 降序、id 升序（消除集合迭代不确定性）；
@@ -419,6 +446,7 @@ pub async fn run_dag(
 ) -> HashMap<String, String> {
     let layers = topo_layers(nodes);
     let mut outputs: HashMap<String, String> = HashMap::new();
+    let mut failed: HashSet<String> = HashSet::new();
 
     for (li, layer) in layers.iter().enumerate() {
         emit(
@@ -430,10 +458,21 @@ pub async fn run_dag(
                 layer.len()
             ),
         );
+        let blocked = propagate_dependency_failures(nodes, &failed);
         for id in layer {
             let Some(node) = nodes.iter().find(|n| n.id == *id) else {
                 continue;
             };
+            // 上游失败已被写成占位文本；继续 spawn 只会把占位当结论往下传。
+            if blocked.contains(id) {
+                outputs.insert(
+                    node.id.clone(),
+                    format!("[子任务 {} 因依赖失败跳过]", node.role),
+                );
+                failed.insert(node.id.clone());
+                emit(bus, format!("子代理「{}」跳过：上游失败", node.role));
+                continue;
+            }
             let deps_out = node
                 .deps
                 .iter()
@@ -461,6 +500,7 @@ pub async fn run_dag(
                 Err(e) => {
                     emit(bus, format!("子代理「{}」启动失败：{e}", node.role));
                     outputs.insert(node.id.clone(), format!("[子任务 {} 失败: {e}]", node.role));
+                    failed.insert(node.id.clone());
                 }
             }
         }
@@ -471,14 +511,20 @@ pub async fn run_dag(
             if outputs.contains_key(id) {
                 continue;
             }
-            let node = nodes.iter().find(|n| n.id == *id).unwrap();
+            let Some(node) = nodes.iter().find(|n| n.id == *id) else {
+                continue;
+            };
             match subagents.get_result(id).await {
                 Some(r) => {
+                    if is_failed_stage_output(&r) {
+                        failed.insert(id.clone());
+                    }
                     outputs.insert(id.clone(), r);
                     emit(bus, format!("子代理「{}」完成", node.role));
                 }
                 None => {
                     outputs.insert(id.clone(), format!("[子任务 {} 无结果]", node.role));
+                    failed.insert(id.clone());
                     emit(bus, format!("子代理「{}」无结果", node.role));
                 }
             }
@@ -537,6 +583,18 @@ mod tests {
         assert_eq!(layers[0], vec!["t1"]);
         assert_eq!(layers[1], vec!["t2"]);
         assert_eq!(layers[2], vec!["t3"]);
+    }
+
+    #[test]
+    fn test_dependency_failures_propagate_downstream() {
+        let nodes = decompose("实现登录功能", DagKind::Build);
+        let failed: HashSet<String> = ["t1".to_string()].into_iter().collect();
+        let affected = propagate_dependency_failures(&nodes, &failed);
+        // t3 依赖 t1；t4 依赖 t3 —— 失败必须传到底，不能只跳一层。
+        assert!(affected.contains("t3"));
+        assert!(affected.contains("t4"));
+        // t2 与 t1 无依赖关系，不受影响。
+        assert!(!affected.contains("t2"));
     }
 
     #[test]

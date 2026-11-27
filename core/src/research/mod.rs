@@ -56,11 +56,33 @@ impl ResearchCapability {
 
     /// 执行深度研究 pipeline，返回结构化的研究产物。
     pub async fn research(&self, query: &str, pipeline_id: Option<&str>) -> ResearchPipeline {
+        // 与 `/knowledge` 页面同源：页面里持久化的文档必须参与检索，
+        // 否则默认空库会让研究永远 0 来源（能力存在、数据不在）。
+        let page = crate::kb::gateway::knowledge_snapshot();
+        self.research_with_page(query, &page, pipeline_id).await
+    }
+
+    /// 以给定的「页面库」为底执行研究（单测注入点），并并入本能力自己的增量文档。
+    ///
+    /// 页面库是持久化权威源；`add_document` 写入的是本次会话的补充材料。
+    /// 两边都为空时 pipeline 仍如实返回无来源，不伪造。
+    async fn research_with_page(
+        &self,
+        query: &str,
+        page: &KnowledgeBase,
+        pipeline_id: Option<&str>,
+    ) -> ResearchPipeline {
         // 仅短暂持有两把锁取出所需数据（KB 克隆出 owned 副本、Arc 克隆），
         // 立即释放锁后再跨 .await 调用 run_pipeline——避免持有 MutexGuard 跨 await
         // （std::sync::MutexGuard 非 Send，会导致工具 future 非 Send）。
         let llm = self.llm.lock().unwrap().clone();
-        let kb = self.kb.lock().unwrap().clone();
+        let mut kb = page.clone();
+        {
+            let own = self.kb.lock().unwrap();
+            for doc in own.documents() {
+                kb.add_document(&doc.title, &doc.chunks.join("\n"));
+            }
+        }
         run_pipeline(query, &kb, &*llm, pipeline_id).await
     }
 }
@@ -69,3 +91,67 @@ pub use pipeline::{
     decompose_query, run_pipeline, search_and_extract, synthesize_report, LlmResearch,
     MockResearchLlm, ResearchLlm, ResearchPipeline, ResearchStep, Source, StepStatus, StepType,
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 已配置的离线桩：MockResearchLlm 会被判成 not_configured，无法验证检索链路。
+    struct StubLlm;
+
+    #[async_trait::async_trait]
+    impl ResearchLlm for StubLlm {
+        async fn decompose(&self, query: &str) -> Result<Vec<String>, String> {
+            Ok(vec![query.to_string()])
+        }
+
+        async fn synthesize(
+            &self,
+            _query: &str,
+            sources: &[Source],
+            _sub_questions: &[String],
+        ) -> Result<String, String> {
+            Ok(format!("找到 {} 个来源", sources.len()))
+        }
+    }
+
+    /// `/knowledge` 页面库里有一条文档时，研究必须引用到它（同源）。
+    #[tokio::test]
+    async fn research_uses_page_knowledge_base_documents() {
+        let mut page = KnowledgeBase::new();
+        page.add_document(
+            "Rust 异步运行时",
+            "Tokio 是 Rust 生态的异步运行时，负责任务调度与 I/O 驱动。",
+        );
+        let cap = ResearchCapability::new(KnowledgeBase::new(), Arc::new(StubLlm));
+        let p = cap
+            .research_with_page("Rust 异步运行时", &page, Some("ptr-test"))
+            .await;
+        let sources: Vec<&Source> = p.steps.iter().flat_map(|s| s.sources.iter()).collect();
+        assert!(
+            !sources.is_empty(),
+            "页面库有文档时研究必须引用到它，status={}",
+            p.status
+        );
+        assert!(
+            sources.iter().any(|s| s.title.contains("Rust")),
+            "steps={:?}",
+            p.steps
+        );
+    }
+
+    /// 页面库为空时仍要诚实报无来源（degraded），不许伪造。
+    #[tokio::test]
+    async fn research_stays_honest_when_page_kb_is_empty() {
+        let cap = ResearchCapability::new(KnowledgeBase::new(), Arc::new(StubLlm));
+        let p = cap
+            .research_with_page("不存在的主题", &KnowledgeBase::new(), None)
+            .await;
+        assert!(
+            p.steps.iter().all(|s| s.sources.is_empty()),
+            "空库不得产出伪造来源：{:?}",
+            p.steps
+        );
+        assert_eq!(p.status, "degraded", "空库必须如实降级：{}", p.status);
+    }
+}

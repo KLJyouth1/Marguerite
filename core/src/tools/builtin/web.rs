@@ -95,7 +95,7 @@ pub(crate) fn shell_exec_tool(
                 let cmd = args.get("command").ok_or_else(|| anyhow!("missing 'command'"))?;
                 let timeout = match args.get("timeout_sec").and_then(|t| t.parse::<u64>().ok()) {
                     // 上限与 agent 工具回路的 900s 对齐：再长就该走长任务队列而不是 shell。
-                    Some(s) => Duration::from_secs(s.clamp(1, 900)),
+                    Some(s) => Duration::from_secs(s.clamp(MIN_FETCH_TIMEOUT_SECS, MAX_FETCH_TIMEOUT_SECS)),
                     None => DEFAULT_TIMEOUT,
                 };
                 let shell = match args
@@ -495,6 +495,12 @@ pub(crate) struct BrowserEntry {
 
 pub(crate) const BROWSER_SESSION_TTL: Duration = Duration::from_secs(600);
 pub(crate) const BROWSER_SESSION_MAX: usize = 8;
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 网页抓取超时的上下界（秒）。
+const MIN_FETCH_TIMEOUT_SECS: u64 = 1;
+const MAX_FETCH_TIMEOUT_SECS: u64 = 900;
 
 #[cfg(test)]
 mod egress_tests {

@@ -15,6 +15,7 @@ pub mod decisions;
 pub mod decompose;
 pub mod degradation_ladder;
 pub mod independent_review;
+pub mod intent_reading;
 pub mod persona_charter;
 pub mod quality_metrics;
 pub mod reliability_engine;
@@ -30,6 +31,10 @@ pub use brief::{
     HardConstraintViolation, RequirementBrief,
 };
 pub use decompose::{decompose, Difficulty, RiskLevel, TaskDag, TaskNode, MVP_SLICE_THRESHOLD};
+pub use intent_reading::{
+    ClarificationDecision, ClarificationGate, ClarificationMode, ImplicitRequirement,
+    IntentReading, PremiseConflict, TrailingKind, TrailingSignal, VagueReading,
+};
 pub use wish::{TaskKind, WishDraft, WishParser};
 pub use completion_gate::{
     BlockReason, CompletionClaim, CompletionGate, CompletionVerdict, Criterion, ShellRunner,

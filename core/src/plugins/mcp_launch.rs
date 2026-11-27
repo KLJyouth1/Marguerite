@@ -270,16 +270,56 @@ pub async fn start(
     }))
 }
 
-/// 停止并回收插件进程（kill + drop）。
+/// 停止并回收插件进程（kill + wait + drop）。
 pub async fn stop(name: &str) -> Value {
     let removed = procs().lock().await.remove(name);
     let was_running = removed.is_some();
-    drop(removed);
+    // kill_on_drop 只在 drop 时发 kill 信号、不等收尸：显式 kill + wait 确认进程真的退出，
+    // 退出码进响应 —— 「已停止」必须是进程侧事实，不是句柄从表里消失。
+    let exit_code = match removed {
+        Some(mut proc) => {
+            let _ = proc.child.kill().await;
+            proc.child.wait().await.ok().and_then(|status| status.code())
+        }
+        None => None,
+    };
     set_snapshot(
         name,
         json!({ "running": false, "tools": [], "error": Value::Null }),
     );
-    json!({ "ok": true, "name": name, "stopped": was_running })
+    json!({ "ok": true, "name": name, "stopped": was_running, "exitCode": exit_code })
+}
+
+/// 用子进程真实状态刷新快照：崩溃/退出后不得继续报 `running: true`。
+///
+/// 快照只在 start/call 时写入；`list` / `is_running` / `state` 若只读快照，
+/// 进程死后仍会报「运行中」，模型会继续对死进程发 `tools/call`。
+/// 这里用 `try_lock` + `try_wait` 做非阻塞复核：拿不到锁就保持快照，
+/// 不把一次状态查询变成阻塞等待。
+fn refresh_liveness() {
+    let Ok(mut procs) = procs().try_lock() else {
+        return;
+    };
+    let mut dead: Vec<(String, String)> = Vec::new();
+    for (name, proc) in procs.iter_mut() {
+        match proc.child.try_wait() {
+            Ok(Some(status)) => {
+                dead.push((name.clone(), format!("进程已退出（{status}）")));
+            }
+            // 仍存活
+            Ok(None) => {}
+            Err(err) => {
+                dead.push((name.clone(), format!("进程状态不可查询：{err}")));
+            }
+        }
+    }
+    for (name, reason) in dead {
+        procs.remove(&name);
+        set_snapshot(
+            &name,
+            json!({ "running": false, "tools": [], "error": reason }),
+        );
+    }
 }
 
 /// 运行中插件与工具（来自快照，不阻塞）。
@@ -287,6 +327,7 @@ pub async fn stop(name: &str) -> Value {
 /// 只返回 `running = true` 的条目：方法语义是"当前运行中的插件"。
 /// 已停止的插件仍保留在快照里供 `state()`/coverage 解释「曾经启动过」。
 pub fn list() -> Value {
+    refresh_liveness();
     let guard = snapshot().lock().unwrap_or_else(|e| e.into_inner());
     let mut items: Vec<Value> = guard
         .iter()
@@ -315,6 +356,22 @@ pub fn list() -> Value {
 /// 调用插件工具。
 pub async fn call(name: &str, tool: &str, args: Value) -> Result<Value, String> {
     let mut guard = procs().lock().await;
+    // 快照说 running 不代表进程还活着：先向子进程要一次真实状态，
+    // 已退出就移除并回报原因，而不是把调用打到死进程上再抛 IO 错。
+    let dead_status = match guard.get_mut(name) {
+        Some(proc) => proc.child.try_wait().ok().flatten(),
+        None => None,
+    };
+    if let Some(status) = dead_status {
+        let reason = format!("插件 `{name}` 进程已退出（{status}），请重新 plugins.mcp.start");
+        guard.remove(name);
+        drop(guard);
+        set_snapshot(
+            name,
+            json!({ "running": false, "tools": [], "error": reason }),
+        );
+        return Err(reason);
+    }
     let proc = guard
         .get_mut(name)
         .ok_or_else(|| format!("插件 `{name}` 未运行（先 plugins.mcp.start）"))?;
@@ -325,8 +382,9 @@ pub async fn call(name: &str, tool: &str, args: Value) -> Result<Value, String> 
     Ok(json!({ "ok": true, "name": name, "tool": tool, "result": result }))
 }
 
-/// 某个插件是否在运行（给 coverage 用，读快照）。
+/// 某个插件是否在运行（给 coverage 用，读快照 + 子进程真实状态）。
 pub fn is_running(name: &str) -> bool {
+    refresh_liveness();
     snapshot()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -338,6 +396,7 @@ pub fn is_running(name: &str) -> bool {
 
 /// 某个插件的运行态（快照）：`{running, tools, error}`；未知插件返回 `running=false`。
 pub fn state(name: &str) -> Value {
+    refresh_liveness();
     snapshot()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -346,7 +405,10 @@ pub fn state(name: &str) -> Value {
         .unwrap_or_else(|| json!({ "running": false, "tools": [], "error": Value::Null }))
 }
 
-/// 关闭全部插件进程（进程退出前的兜底；网关正常退出时调用）。
+/// 关闭全部插件进程（网关 `serve` 返回时由 `gateway/server.rs` 调用；最多等 2s）。
+///
+/// 进程被强杀（无机会执行 Rust 代码）时本函数不会运行，因此它只是正常/错误退出
+/// 路径的兜底，不是「任何情况下都不留孤儿」的保证。
 pub async fn stop_all() -> usize {
     let mut guard = procs().lock().await;
     let names: Vec<String> = guard.keys().cloned().collect();
@@ -355,6 +417,46 @@ pub async fn stop_all() -> usize {
     }
     guard.clear();
     names.len()
+}
+
+/// 测试夹具：登记一个真实存活、但不会说 MCP 协议的子进程。
+///
+/// 用于验证「停用/退出是否真的收掉了运行体」，不依赖外部服务或配置文件。
+#[cfg(test)]
+pub(crate) async fn debug_insert_running_proc(name: &str) {
+    let mut command = if cfg!(windows) {
+        let mut c = Command::new("cmd");
+        c.args(["/C", "ping -n 30 127.0.0.1 > NUL"]);
+        c
+    } else {
+        let mut c = Command::new("sh");
+        c.args(["-c", "sleep 30"]);
+        c
+    };
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .expect("spawn test child");
+    let stdin = child.stdin.take().expect("test child stdin");
+    let stdout = child.stdout.take().expect("test child stdout");
+    procs().lock().await.insert(
+        name.to_string(),
+        Proc {
+            child,
+            stdin,
+            stdout: BufReader::new(stdout),
+            seq: 0,
+            tools: Vec::new(),
+            timeout: Duration::from_secs(5),
+        },
+    );
+    set_snapshot(
+        name,
+        json!({ "running": true, "tools": [], "error": Value::Null }),
+    );
 }
 
 #[cfg(test)]
@@ -468,5 +570,27 @@ mod tests {
         let v = list();
         assert_eq!(v["ok"], true);
         assert!(v["plugins"].is_array());
+    }
+
+    /// 回归：`stop` 必须真的收掉运行体，而不是只改快照。
+    #[tokio::test]
+    async fn stop_kills_registered_process_and_clears_snapshot() {
+        let name = "test-stop-plugin";
+        debug_insert_running_proc(name).await;
+        assert!(is_running(name), "插入后应报运行中");
+        let v = stop(name).await;
+        assert_eq!(v["ok"], true);
+        assert_eq!(v["stopped"], true);
+        assert!(!is_running(name), "stop 后不得再报运行中");
+    }
+
+    /// 回归：网关退出兜底必须能回收全部运行体。
+    #[tokio::test]
+    async fn stop_all_reclaims_registered_processes() {
+        let name = "test-stop-all-plugin";
+        debug_insert_running_proc(name).await;
+        let reclaimed = stop_all().await;
+        assert!(reclaimed >= 1, "至少应回收刚登记的 1 个进程");
+        assert!(!is_running(name), "stop_all 后不得再报运行中");
     }
 }

@@ -19,16 +19,17 @@ use crate::persistence::config::Config;
 /// 后者能看到前者的结果，不再互相覆盖。
 static CONFIG_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
-fn persist_api_key_patch(provider: &str, value: &str) -> Result<(), String> {
+fn persist_api_key_patch(provider: &str, base_url: &str, value: &str) -> Result<(), String> {
     if !value.is_empty() {
-        return Config::write_env_key_for_active(provider, value)
+        return Config::write_env_key_for_active(provider, base_url, value)
             .map(|_| ())
             .ok_or_else(|| "API Key 写入 .env 失败，配置未保存".to_string());
     }
 
-    let active = Config::active_profile_identity()
-        .filter(|(_, active_provider, _)| active_provider.eq_ignore_ascii_case(provider.trim()));
-    let (slot, existed, removed) = if let Some((id, _, _)) = active {
+    let active = Config::active_profile_identity().filter(|(_, active_provider, _, _)| {
+        active_provider.eq_ignore_ascii_case(provider.trim())
+    });
+    let (slot, existed, removed) = if let Some((id, _, _, _)) = active {
         let slot = Config::env_slot_name(&id);
         let existed = Config::read_env_vars()
             .get(&slot)
@@ -76,66 +77,135 @@ fn parse_timeout_secs(raw: &Value) -> Option<u64> {
     (secs > 0).then_some(secs)
 }
 
-/// Rust 侧**真正认识**的补丁叶子键（点路径）。
+/// 补丁叶子的期望类型（与 `RECOGNIZED_PATCHES` 表一一对应）。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PatchKind {
+    Bool,
+    Str,
+    StrOrNull,
+    UInt,
+    Int,
+    Float,
+    Array,
+    /// 数字或数字字符串（`parse_timeout_secs` 同时接受两种）
+    Duration,
+}
+
+impl PatchKind {
+    fn expected_label(self) -> &'static str {
+        match self {
+            PatchKind::Bool => "boolean",
+            PatchKind::Str => "string",
+            PatchKind::StrOrNull => "string|null",
+            PatchKind::UInt => "unsigned integer",
+            PatchKind::Int => "integer",
+            PatchKind::Float => "number",
+            PatchKind::Array => "array",
+            PatchKind::Duration => "number|numeric string",
+        }
+    }
+}
+
+fn got_label(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "null",
+        Value::Bool(_) => "boolean",
+        Value::Number(_) => "number",
+        Value::String(_) => "string",
+        Value::Array(_) => "array",
+        Value::Object(_) => "object",
+    }
+}
+
+fn patch_value_matches(kind: PatchKind, value: &Value) -> bool {
+    match kind {
+        PatchKind::Bool => value.is_boolean(),
+        PatchKind::Str => value.is_string(),
+        PatchKind::StrOrNull => value.is_null() || value.is_string(),
+        PatchKind::UInt => value.as_u64().is_some(),
+        PatchKind::Int => value.as_i64().is_some(),
+        PatchKind::Float => value.as_f64().is_some(),
+        PatchKind::Array => value.is_array(),
+        PatchKind::Duration => parse_timeout_secs(value).is_some(),
+    }
+}
+
+/// Rust 侧**真正认识**的补丁叶子键（点路径）与期望类型。
 ///
-/// 只服务于 `changed=false` 时诚实回报 `ignoredKeys`：前端/侧车可以据此区分
-/// 「已落地但值没变」与「Rust 根本没认这个键」。新增接收分支时必须同步这里，
+/// 类型表同时服务三件事：白名单判定、`ignoredKeys` 的诚实回报、以及
+/// 「认识但类型不符」的显式点名。新增接收分支时必须同步这里，
 /// 否则会把已生效的键误报为忽略（宁缺勿滥：只列确定没认的）。
-const RECOGNIZED_PATCH_KEYS: &[&str] = &[
-    "naming.enabled",
-    "privacy.disable_network_observability",
-    "memory.auto_capture_enabled",
-    "memory.dream.enabled",
-    "memory.dream.auto_schedule",
-    "memory.embedding.backend",
-    "memory.embedding.model",
-    "context.compaction.enabled",
-    "context.compaction.auto",
-    "context.compaction.threshold_ratio",
-    "context.compaction.headroom_tokens",
-    "context.compaction.retain_ratio",
-    "context.compaction.output_reserve_tokens",
-    "context.handoff.enabled",
-    "context.handoff.new_session_inject",
-    "context.handoff.ratio",
-    "squilla_router.enabled",
-    "squilla_router.visual_mode",
-    "squilla_router.self_learning.enabled",
-    "model.provider",
-    "model.model_name",
-    "model.base_url",
-    "model.api_key",
-    "model.timeout_secs",
-    "guard.syntax",
-    "guard.semantic",
-    "guard.fact",
-    "guard.contract",
-    "bloom.parallel_enabled",
-    "plan.auto_decompose",
-    "plan.require_approval",
-    "plan.max_steps",
-    "plan.checkpoint_interval_steps",
-    "plan.heartbeat_interval_s",
-    "plan.step_timeout_secs",
-    "model_routing.mode",
-    "model_routing.fusionModel",
-    "model_routing.fusion_model",
-    "model_routing.crossProviderTiers",
-    "model_routing.cross_provider_tiers",
-    "model_routing.candidateModels",
-    "model_routing.candidate_models",
-    "log.level",
-    "control_ui.default_locale",
-    "permissions.default_mode",
-    "skills.coding_mode",
-    "llm_request_timeout_seconds",
+const RECOGNIZED_PATCHES: &[(&str, PatchKind)] = &[
+    ("naming.enabled", PatchKind::Bool),
+    (
+        "privacy.disable_network_observability",
+        PatchKind::Bool,
+    ),
+    ("memory.auto_capture_enabled", PatchKind::Bool),
+    ("memory.dream.enabled", PatchKind::Bool),
+    ("memory.dream.auto_schedule", PatchKind::Bool),
+    ("memory.embedding.backend", PatchKind::Str),
+    ("memory.embedding.model", PatchKind::StrOrNull),
+    ("context.compaction.enabled", PatchKind::Bool),
+    ("context.compaction.auto", PatchKind::Bool),
+    ("context.compaction.threshold_ratio", PatchKind::Float),
+    ("context.compaction.headroom_tokens", PatchKind::UInt),
+    ("context.compaction.retain_ratio", PatchKind::Float),
+    (
+        "context.compaction.output_reserve_tokens",
+        PatchKind::UInt,
+    ),
+    ("context.handoff.enabled", PatchKind::Bool),
+    ("context.handoff.new_session_inject", PatchKind::Bool),
+    ("context.handoff.ratio", PatchKind::Float),
+    ("squilla_router.enabled", PatchKind::Bool),
+    ("squilla_router.visual_mode", PatchKind::Str),
+    (
+        "squilla_router.self_learning.enabled",
+        PatchKind::Bool,
+    ),
+    ("model.provider", PatchKind::Str),
+    ("model.model_name", PatchKind::Str),
+    ("model.base_url", PatchKind::Str),
+    ("model.api_key", PatchKind::Str),
+    ("model.timeout_secs", PatchKind::Duration),
+    ("guard.syntax", PatchKind::Bool),
+    ("guard.semantic", PatchKind::Bool),
+    ("guard.fact", PatchKind::Bool),
+    ("guard.contract", PatchKind::Bool),
+    ("bloom.parallel_enabled", PatchKind::Bool),
+    ("plan.auto_decompose", PatchKind::Bool),
+    ("plan.require_approval", PatchKind::Bool),
+    ("plan.max_steps", PatchKind::UInt),
+    ("plan.checkpoint_interval_steps", PatchKind::UInt),
+    ("plan.heartbeat_interval_s", PatchKind::Int),
+    ("plan.step_timeout_secs", PatchKind::UInt),
+    ("model_routing.mode", PatchKind::Str),
+    ("model_routing.fusionModel", PatchKind::Str),
+    ("model_routing.fusion_model", PatchKind::Str),
+    ("model_routing.crossProviderTiers", PatchKind::Bool),
+    ("model_routing.cross_provider_tiers", PatchKind::Bool),
+    ("model_routing.candidateModels", PatchKind::Array),
+    ("model_routing.candidate_models", PatchKind::Array),
+    ("log.level", PatchKind::Str),
+    ("control_ui.default_locale", PatchKind::Str),
+    ("permissions.default_mode", PatchKind::Str),
+    ("skills.coding_mode", PatchKind::Bool),
+    ("llm_request_timeout_seconds", PatchKind::Duration),
 ];
 
-/// 把嵌套补丁对象摊平成点路径叶子（`{a:{b:1}}` → `["a.b"]`）。
-fn collect_patch_leaves(
-    patches: &serde_json::Map<String, Value>,
+fn recognized_patch_kind(path: &str) -> Option<PatchKind> {
+    RECOGNIZED_PATCHES
+        .iter()
+        .find(|(key, _)| *key == path)
+        .map(|(_, kind)| *kind)
+}
+
+/// 把嵌套补丁对象摊平成点路径叶子（`{a:{b:1}}` → `[("a.b", 1)]`）。
+fn collect_patch_leaves<'a>(
+    patches: &'a serde_json::Map<String, Value>,
     prefix: &str,
-    out: &mut Vec<String>,
+    out: &mut Vec<(String, &'a Value)>,
 ) {
     for (key, value) in patches {
         let path = if prefix.is_empty() {
@@ -145,19 +215,77 @@ fn collect_patch_leaves(
         };
         match value {
             Value::Object(map) if !map.is_empty() => collect_patch_leaves(map, &path, out),
-            _ => out.push(path),
+            _ => out.push((path, value)),
         }
     }
 }
 
-/// 本次补丁里 Rust 没认的键（点路径）。`changed=false` 时用于诚实回报。
-fn ignored_patch_keys(patches: &serde_json::Map<String, Value>) -> Vec<String> {
+/// 对每个补丁叶子分类：不认识 / 认识但类型不符 / 正常。
+///
+/// 返回 `(ignored_keys, ignored_details)`：
+/// - `ignored_keys` 含两类键，旧消费方（只看这个字段）也不会把「被丢弃」
+///   误读成「已落地」；
+/// - `ignored_details` 用 `reason` 区分 `unrecognized_key` 与 `type_mismatch`，
+///   后者带 `expected`/`got`，供界面点名到具体字段。
+fn classify_patch_keys(
+    patches: &serde_json::Map<String, Value>,
+) -> (Vec<String>, Vec<Value>) {
     let mut leaves = Vec::new();
     collect_patch_leaves(patches, "", &mut leaves);
-    leaves
-        .into_iter()
-        .filter(|path| !RECOGNIZED_PATCH_KEYS.contains(&path.as_str()))
-        .collect()
+    let mut seen = std::collections::HashSet::new();
+    let mut ignored_keys = Vec::new();
+    let mut details = Vec::new();
+    for (path, value) in leaves {
+        if !seen.insert(path.clone()) {
+            continue;
+        }
+        match recognized_patch_kind(&path) {
+            None => {
+                ignored_keys.push(path.clone());
+                details.push(json!({
+                    "key": path,
+                    "reason": "unrecognized_key",
+                }));
+            }
+            Some(kind) if !patch_value_matches(kind, value) => {
+                // 数字/数字字符串都算「类型对」；`0`、`"abc"` 这类能对上类型
+                // 但解析不出正整数的，单独标 `invalid_value`，避免出现
+                // 「期望 number，收到 number」这种自相矛盾的点名。
+                let (reason, expected) = if kind == PatchKind::Duration
+                    && (value.is_number() || value.is_string())
+                {
+                    ("invalid_value", "positive integer|numeric string")
+                } else {
+                    ("type_mismatch", kind.expected_label())
+                };
+                ignored_keys.push(path.clone());
+                details.push(json!({
+                    "key": path,
+                    "reason": reason,
+                    "expected": expected,
+                    "got": got_label(value),
+                }));
+            }
+            Some(_) => {}
+        }
+    }
+    (ignored_keys, details)
+}
+
+/// `llm_profiles[provider]` 槽位的写入规则（纯函数，便于表驱动回归）。
+///
+/// - 生效档案永远可写（它是唯一权威）；
+/// - 槽位已被生效档案占用时，非生效档案不得覆盖；
+/// - 槽位为空时首次写入（`list()` 按 id 排序，结果确定）。
+fn should_insert_profile_entry(
+    has_entry: bool,
+    slot_is_active: bool,
+    incoming_is_active: bool,
+) -> bool {
+    if incoming_is_active {
+        return true;
+    }
+    !has_entry && !slot_is_active
 }
 
 /// `config.get`（Rust 离线回退）：返回当前配置快照。
@@ -187,6 +315,11 @@ pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
         // 此前只有单一主 provider 条目，保存的档案在设置页不可见（空状态）。
         let mut m = serde_json::Map::new();
         let mut rows: Vec<Value> = Vec::new();
+        // 同 provider 多档案时，`llm_profiles`（provider→档案）只能保留一份。
+        // 旧实现无条件 insert：内置种子与用户自建的同名档案并存时，留下的是
+        // id 排序靠后的那份，与 `active` 无关 —— 设置页显示 A、引擎实际跑 B，
+        // 就是用户看到的「模型漂移」。规则：生效档案优先，非生效档案不得覆盖。
+        let mut active_slots: std::collections::HashSet<String> = std::collections::HashSet::new();
         if let Ok(sel) = crate::model::selector::ModelSelector::load() {
             let active_id = sel.registry().active.clone();
             for p in sel.registry().list() {
@@ -195,18 +328,24 @@ pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
                 if skip {
                     continue;
                 }
-                m.insert(
-                    p.provider.clone(),
-                    json!({
-                        "model": p.model,
-                        "base_url": p.base_url,
-                        "profileId": p.id,
-                        "label": p.label,
-                        // 档案级协议：同一个人可能既有 chat 的本地端点，
-                        // 也有 responses 的云端服务商，列表必须能分辨。
-                        "wire_api": p.wire_api.as_key(),
-                    }),
-                );
+                let is_active = p.id == active_id;
+                let entry = json!({
+                    "model": p.model,
+                    "base_url": p.base_url,
+                    "profileId": p.id,
+                    "label": p.label,
+                    // 档案级协议：同一个人可能既有 chat 的本地端点，
+                    // 也有 responses 的云端服务商，列表必须能分辨。
+                    "wire_api": p.wire_api.as_key(),
+                });
+                let occupied = m.contains_key(&p.provider);
+                let slot_is_active = active_slots.contains(&p.provider);
+                if should_insert_profile_entry(occupied, slot_is_active, is_active) {
+                    m.insert(p.provider.clone(), entry);
+                }
+                if is_active {
+                    active_slots.insert(p.provider.clone());
+                }
                 // 追加「按档案 id 列的数组」——与上面的 provider→档案 映射**并存**。
                 //
                 // 为什么必须另开一个字段（而不是复用 `llm_profiles`）：那个映射以
@@ -310,13 +449,15 @@ pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
                 "enabled": cfg.squilla_router.self_learning.enabled,
             },
             "enabled": cfg.squilla_router.enabled,
-            "preset_binding": "follow_primary",
-            "default_tier": "",
+            // preset_binding / default_tier / tiers 的所有权在侧车，Rust 没有
+            // 对应字段。离线回退**不伪造**默认值（旧实现固定回
+            // `preset_binding: "follow_primary"`，会把用户的自定义路由在
+            // 离线时静默显示成 recommended）；缺键时前端自己的保守回退
+            // （legacy / balanced / 空 tiers）生效。
             // 回读真实写入值（此前硬编码 ""，前端保存后重载永远是空串）。
             "visual_mode": cfg.squilla_router.visual_mode,
             // 离线回退必须回读自己写入的镜像值，否则设置页保存后重载会回弹为 false。
             "cross_provider_tiers": cfg.model_routing.cross_provider_tiers,
-            "tiers": {},
         },
         "llm_ensemble": {
             // 离线回退：Rust 没有 `llm_ensemble` 配置段，镜像值存在 `bloom.*`。
@@ -646,7 +787,9 @@ pub(crate) fn config_patch_local(_ctx: &GatewayContext, params: &Value) -> Value
         // 否则写带归属标记的全局槽；单槽写入会让第二家 provider 覆盖第一家。
         if let Some(v) = model.get("api_key").and_then(Value::as_str) {
             if cfg.model.api_key != v {
-                if let Err(error) = persist_api_key_patch(&cfg.model.provider, v) {
+                if let Err(error) =
+                    persist_api_key_patch(&cfg.model.provider, &cfg.model.base_url, v)
+                {
                     return json!({ "ok": false, "error": error });
                 }
                 cfg.model.api_key = v.to_string();
@@ -799,7 +942,7 @@ pub(crate) fn config_patch_local(_ctx: &GatewayContext, params: &Value) -> Value
         if cfg.model.api_key != v {
             cfg.model.api_key = v.to_string();
             changed.set(true);
-            Config::write_env_key_for_active(&cfg.model.provider, v);
+            Config::write_env_key_for_active(&cfg.model.provider, &cfg.model.base_url, v);
         }
     }
     apply_bool(&patches, "guard.syntax", &mut cfg.guard.syntax);
@@ -929,15 +1072,19 @@ pub(crate) fn config_patch_local(_ctx: &GatewayContext, params: &Value) -> Value
         }
     }
 
+    let (ignored_keys, ignored_details) = classify_patch_keys(&patches);
+
     if !changed.get() {
-        // `changed=false` 不等于「全部落地」：前端可能发来 Rust 根本没认的键。
-        // 如实列出它们，让上层（mirror_config_write）能区分「已落地」与「被忽略」。
+        // `changed=false` 不等于「全部落地」：前端可能发来 Rust 根本没认的键，
+        // 或认识但类型不对（如布尔位传了字符串）。两类都必须点名，
+        // 否则界面会把「被丢弃」渲染成保存成功。
         return json!({
             "ok": true,
             "restartRequired": false,
             "changed": false,
             "linked": [],
-            "ignoredKeys": ignored_patch_keys(&patches),
+            "ignoredKeys": ignored_keys,
+            "ignoredDetails": ignored_details,
         });
     }
 
@@ -963,6 +1110,10 @@ pub(crate) fn config_patch_local(_ctx: &GatewayContext, params: &Value) -> Value
                 "ok": true,
                 "restartRequired": restart_required,
                 "changed": true,
+                // 关键：同批有合法键成功也**不能**省掉被丢弃的键。
+                // 否则「一个键成功」会掩盖另一个键的类型错误。
+                "ignoredKeys": ignored_keys,
+                "ignoredDetails": ignored_details,
             });
             if !linked.is_empty() {
                 res["linked"] = json!(linked);
@@ -989,6 +1140,26 @@ mod tests {
             started_at: Instant::now(),
             bus: Arc::new(EventBus::default()),
         }
+    }
+
+    /// 同一 provider 下多份档案时，`llm_profiles` 槽位必须让生效档案胜出。
+    ///
+    /// 真机缺陷：内置种子与用户自建的同名档案并存，旧实现无条件 insert，
+    /// 留下的是 id 排序靠后的那份 → 设置页显示的不是引擎实际在跑的那份。
+    #[test]
+    fn profile_map_keeps_the_active_entry_for_duplicate_providers() {
+        // 空槽位：非生效可先写入（确定性首次写入）。
+        assert!(should_insert_profile_entry(false, false, false));
+        // 槽位已被生效档案占用：任何非生效档案都不得覆盖。
+        assert!(!should_insert_profile_entry(true, true, false));
+        // 槽位已有非生效条目：保持首次写入（list 按 id 排序，结果稳定），
+        // 不允许后来的同 provider 档案把它换掉 —— 否则设置页的展示会随
+        // 档案新增而跳变，用户同样会感知为「漂移」。
+        assert!(!should_insert_profile_entry(true, false, false));
+        // 生效档案永远可写（含覆盖先写入的非生效条目）。
+        assert!(should_insert_profile_entry(true, false, true));
+        // 极端顺序：生效先到、槽位标记已生效，后到的非生效必须被挡住。
+        assert!(!should_insert_profile_entry(true, true, false));
     }
 
     /// E3/K1 凭证护栏回归（P0-2）：config.get 响应**任何位置**都不得出现
@@ -1679,6 +1850,93 @@ mod tests {
             !dir.join("config.yaml").exists() || !Config::load().unwrap().extra.contains_key("ui"),
             "忽略键不得被静默写进配置"
         );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 负控：布尔位传字符串必须被点名，且绝不能变成 `changed:true`。
+    #[test]
+    fn type_mismatch_is_named_and_never_reported_as_changed() {
+        let dir = isolated_dir("type-mismatch");
+        let _g = lock_config_dir_for_test();
+        Config::set_config_dir_override(dir.clone());
+        let ctx = test_ctx();
+
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "guard.syntax": "true" } }),
+        );
+        assert_eq!(
+            res["changed"], false,
+            "布尔位传字符串不得被当成变更: {res}"
+        );
+        let ignored: Vec<&str> = res["ignoredKeys"]
+            .as_array()
+            .expect("必须带 ignoredKeys")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert!(ignored.contains(&"guard.syntax"), "{ignored:?}");
+
+        let details = res["ignoredDetails"]
+            .as_array()
+            .expect("必须带 ignoredDetails");
+        let detail = details
+            .iter()
+            .find(|d| d["key"] == "guard.syntax")
+            .expect("类型不符必须逐键带原因");
+        assert_eq!(detail["reason"], "type_mismatch", "{detail}");
+        assert_eq!(detail["expected"], "boolean", "{detail}");
+        assert_eq!(detail["got"], "string", "{detail}");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 同批里有合法键成功时，被丢弃的类型错误键也必须在回包里点名。
+    #[test]
+    fn type_mismatch_survives_a_successful_sibling_key() {
+        let dir = isolated_dir("type-mismatch-mixed");
+        let _g = lock_config_dir_for_test();
+        Config::set_config_dir_override(dir.clone());
+        let ctx = test_ctx();
+
+        let before_naming = Config::load().unwrap().naming.enabled;
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": {
+                "naming.enabled": !before_naming,
+                "guard.syntax": "true",
+            } }),
+        );
+        assert_eq!(res["ok"], true, "{res}");
+        assert_eq!(res["changed"], true, "合法键应正常生效: {res}");
+        assert_eq!(
+            Config::load().unwrap().naming.enabled,
+            !before_naming,
+            "合法键必须真的落盘"
+        );
+
+        let ignored: Vec<&str> = res["ignoredKeys"]
+            .as_array()
+            .expect("changed=true 也必须带 ignoredKeys")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert!(
+            ignored.contains(&"guard.syntax"),
+            "一个键成功不得掩盖另一个键的类型错误: {ignored:?}"
+        );
+        assert!(
+            !ignored.contains(&"naming.enabled"),
+            "正常生效的键不得被误报: {ignored:?}"
+        );
+        let detail = res["ignoredDetails"]
+            .as_array()
+            .expect("changed=true 也必须带 ignoredDetails")
+            .iter()
+            .find(|d| d["key"] == "guard.syntax")
+            .expect("类型错误必须带原因");
+        assert_eq!(detail["reason"], "type_mismatch", "{detail}");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

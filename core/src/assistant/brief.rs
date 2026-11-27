@@ -394,6 +394,16 @@ pub fn build_brief(scope: &AssistantScope, query: &str, max_chars: Option<usize>
 
     let pinned = load_pins();
     let preferences = profile.to_preferences();
+    // 主动关注的待办只取“消息正文”三条：简报是提示，不是收件箱镜像。
+    // 取不到（文件缺失 / 关闭）就是空表，不编造。
+    let open_loops: Vec<String> = super::proactive::open_loops_value(
+        &super::proactive::load_state(),
+        chrono::Utc::now().timestamp_millis(),
+        3,
+    )
+    .into_iter()
+    .filter_map(|v| v.get("message").and_then(Value::as_str).map(str::to_string))
+    .collect();
     let outcome = projection::project(ProjectionInput {
         layer: Layer::from_scope(scope),
         workspace: workspace.clone(),
@@ -409,7 +419,7 @@ pub fn build_brief(scope: &AssistantScope, query: &str, max_chars: Option<usize>
         pinned,
         preferences,
         facts: outcome.facts,
-        open_loops: Vec::new(),
+        open_loops,
         max_chars,
         dropped_facts: outcome.dropped,
         projection_policy: Some(outcome.policy),

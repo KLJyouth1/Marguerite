@@ -11,7 +11,25 @@ fn load_tui_config() -> Result<marguerite_core::persistence::config::Config> {
     ))
 }
 
-fn main() -> Result<()> {
+/// 唯一的进程退出点：库层只返回「想退出成几号」（`CliExit`），由这里落实。
+///
+/// 这样 `handle_direct` 之类被单测 / RPC / GUI 复用的库函数不会 `process::exit`，
+/// 调用方拿到的是可处理的错误；同时保留分层退出码（2/3/4/5/9），
+/// 不让 `anyhow` 把它们统一折成 1。
+fn main() -> std::process::ExitCode {
+    match run_main() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(error) => match error.downcast::<marguerite_core::cli::CliExit>() {
+            Ok(exit) => std::process::ExitCode::from(exit.code() as u8),
+            Err(other) => {
+                eprintln!("Error: {other:#}");
+                std::process::ExitCode::FAILURE
+            }
+        },
+    }
+}
+
+fn run_main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
 
     // 纯元信息与用法错误复用 Program 的早退路径，不得触发预检写链或交互界面。
@@ -47,9 +65,25 @@ fn main() -> Result<()> {
         }
     }
 
+    // 半隔离告警必须早于「跳过预检」分支：只设了 MARGUERITE_DATA_DIR、漏了
+    // OPENSQUILLA_STATE_DIR 的机器，跑 mouse 这类只读命令时同样在读真实 state，
+    // 但它们恰恰不做预检 —— 告警若只挂在 default_paths() 里就永远不响。
+    // 该函数自带进程内 once 标记，且只读环境变量，无副作用。
+    if !safe_mode {
+        marguerite_core::persistence::upgrade_guard::warn_half_isolation_once();
+    }
+
     // 升级第一道防护：任何 Config 读取、迁移、seed 或 save 之前，先备份并验证。
     // 失败时绝不进入正常启动；这样损坏原件不会被后续默认初始化路径覆写。
-    if !safe_mode {
+    //
+    // 例外：只读命令（mouse …、gateway/serve --health、doctor、model list 等查询）
+    // 不迁移 schema、不写台账。实测它们会被 274MB 全量快照拖到 47s 以上
+    // （`--version` 仅 0.8s）。写命令（config / migrate / serve / session list …）不受影响。
+    let skip_startup_snapshot = marguerite_core::persistence::upgrade_guard::command_skips_preflight(&args);
+    if skip_startup_snapshot {
+        eprintln!("[upgrade-guard] 跳过启动快照：该命令不迁移数据（实测可省 ~40s）");
+    }
+    if !safe_mode && !skip_startup_snapshot {
         match marguerite_core::persistence::upgrade_guard::startup_preflight() {
             Ok(report) => {
                 if let Some(repair) = report.repair.filter(|repair| repair.verified) {
@@ -69,6 +103,16 @@ fn main() -> Result<()> {
                 std::process::exit(2);
             }
         }
+    }
+
+    // 启动恢复：落盘的信任授予与跨会话 Backlog 必须在任何工具执行 / 队列 RPC 之前
+    // 回到内存。此前 `guard::trust::restore_global` 与 `task_queue::restore_global`
+    // 全仓零调用点 —— 持久化写了却从不读回，重启后用户授予的 High 信任与排队任务
+    // 都会「凭空消失」。
+    let restored_trust = marguerite_core::guard::trust::restore_global();
+    let restored_backlog = marguerite_core::automation::task_queue::restore_global();
+    if restored_trust > 0 || restored_backlog > 0 {
+        eprintln!("[startup] 已恢复信任 {restored_trust} 条、队列任务 {restored_backlog} 条");
     }
 
     if args.len() == 1 {

@@ -124,24 +124,6 @@ pub fn chmod_0600(path: &Path) -> Result<()> {
         .map_err(|e| anyhow!("chmod 0600 {}: {}", path.display(), e))
 }
 
-/// 解析 API Key 的最终值（多 provider 并存）：
-///
-/// 显式传入 > 档案声明的环境变量名（`stored_env`）> 档案分槽
-/// `MARGUERITE_API_KEY_<PROFILE_ID>`（进程环境变量 → `.env`）
-/// > 全局 `MARGUERITE_API_KEY`（进程环境变量 → `.env`，受归属标记约束）
-/// > 解密 `models.json` 中的令牌 > 明文回退 > 空
-///
-/// # 为什么必须读 `.env`
-///
-/// 旧实现只读**进程环境变量**，而 `Config::write_env_key*` 写的是 `.env` 文件 ——
-/// 于是「设置页里明明填了密钥」在非 `Config::load` 路径上永远解析不出来。
-/// 现在两处共用同一个读取入口（[`Config::read_env_vars`]），写入即可见。
-///
-/// # 归属标记（跨域泄漏护栏）
-///
-/// 全局槽只有一个，若 B 家密钥覆盖了 A 家、又切回 A 家的端点，就会把 B 的钥匙
-/// 发给 A。写入全局槽时记录 `MARGUERITE_API_KEY_PROVIDER`；解析时标记与 `provider`
-/// 不符则**拒绝**使用该全局密钥。标记缺省（升级前用户）放行以保持兼容。
 /// 该端点是否**不需要 API Key**（本地推理服务：Ollama / LM Studio / vLLM 回环）。
 ///
 /// # 为什么必须是一个共享判据（2026-10-21 修）
@@ -179,14 +161,27 @@ pub fn chmod_0600(path: &Path) -> Result<()> {
 /// `check_model_api_probe_on_valid_key_is_ok` 与
 /// `check_model_api_probe_on_rejects_bad_key_without_leaking_it` 两条**一直失败**
 /// （mock 只能绑回环），而 clippy 长期是红的、测试套件没人跑完，失败长期无人发现。
+/// 是否为**具名本地推理运行时**（`ollama` / `lmstudio` / `llama.cpp` …）。
+///
+/// 与 [`is_keyless_endpoint`] 的关键区别：后者还把 `custom + 回环` 判为免密钥，
+/// 但那可能是云端出口代理（S2 泄露场景），需要 `api_key_gate` 的「未绑定全局 key」
+/// fail-closed 守卫兜底；而本函数命中的是**具名本地运行时**，其后绝无云端鉴权，
+/// 一把未绑定的全局云 key 与它无关。因此 gate 必须豁免它们，否则「配过云 key
+/// 再切本地 ollama」会被误拦，且错误给出的绑定路径反而会把云 key 泄给本地端点。
+///
+/// host 列表的**单一真源**：[`is_keyless_endpoint`] 复用本函数，禁止再抄一份。
+pub fn is_local_runtime(provider: &str) -> bool {
+    matches!(
+        provider.trim().to_ascii_lowercase().as_str(),
+        "ollama" | "llamacpp" | "llama.cpp" | "llama_cpp" | "lmstudio" | "koboldcpp" | "local"
+            | "ggml" | "opencode" | "tabby"
+    )
+}
+
 pub fn is_keyless_endpoint(provider: &str, base_url: &str) -> bool {
     let p = provider.trim().to_ascii_lowercase();
     // 1) 本地推理运行时：与地址无关
-    if matches!(
-        p.as_str(),
-        "ollama" | "llamacpp" | "llama.cpp" | "llama_cpp" | "lmstudio" | "koboldcpp" | "local"
-            | "ggml" | "opencode" | "tabby"
-    ) {
+    if is_local_runtime(&p) {
         return true;
     }
     // 2) 已知云厂商（custom 除外）：即使在回环也要鉴权
@@ -197,35 +192,144 @@ pub fn is_keyless_endpoint(provider: &str, base_url: &str) -> bool {
     crate::model::router::is_loopback_endpoint(base_url)
 }
 
-pub fn resolve_api_key(
-    profile_id: &str,
-    provider: &str,
-    stored: &str,
-    stored_env: &str,
-    explicit: Option<&str>,
-) -> String {
-    resolve_api_key_with_source(profile_id, provider, stored, stored_env, explicit).0
+/// 把端点 URL 归一化成可比较的身份串（去掉首尾空白与尾部 `/`，统一小写）。
+///
+/// 只用于**归属比较**，不参与实际请求 URL 的拼接。
+pub fn normalize_endpoint(base_url: &str) -> String {
+    base_url.trim().trim_end_matches('/').to_ascii_lowercase()
 }
 
-/// [`resolve_api_key`] 的带来源版本：返回 `(密钥, 来源)`。
+/// 档案归属标记：`profile:<档案 id>`。
+pub fn binding_token_for_profile(profile_id: &str) -> String {
+    format!("profile:{}", profile_id.trim())
+}
+
+/// 端点归属标记：`endpoint:<归一化 base_url>`，仅无档案的 config-only 场景使用。
+pub fn binding_token_for_endpoint(base_url: &str) -> String {
+    format!("endpoint:{}", normalize_endpoint(base_url))
+}
+
+/// 密钥解析过程中发现的可诊断问题。
 ///
-/// 来源取值：`"explicit"`（调用方显式传入）、实际命中的**环境变量名**
-/// （档案声明名 / 分槽名 / `MARGUERITE_API_KEY`）、`"stored"`（密文或明文回退）、
-/// 空串（完全无凭据）。
+/// 这里只描述事实与修复路径，不在这里决定 RPC 错误码映射之外的任何行为；
+/// 网关层按 [`KeyIssue::code`] 返回给客户端。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KeyIssue {
+    /// 存在全局密钥 `MARGUERITE_API_KEY`，但它没有绑定到当前档案/端点（或绑定在别处）。
+    /// 按 fail-closed 处理：不得把这把 key 发给未绑定的端点。
+    UnboundGlobalKey {
+        profile_id: String,
+        base_url: String,
+        binding: Option<String>,
+        legacy_provider_marker: Option<String>,
+    },
+}
+
+impl KeyIssue {
+    /// 明确错误码：客户端据此提示「去绑定」而不是笼统的“没配置”。
+    pub const CODE: &'static str = "API_KEY_UNBOUND";
+
+    pub fn code(&self) -> &'static str {
+        Self::CODE
+    }
+
+    /// 面向用户的诊断文本：说明拒绝了什么、为什么、以及**绑到哪个档案**。
+    pub fn message(&self) -> String {
+        match self {
+            KeyIssue::UnboundGlobalKey {
+                profile_id,
+                base_url,
+                binding,
+                legacy_provider_marker,
+            } => {
+                let target = if profile_id.trim().is_empty() {
+                    format!("端点 {}（当前没有生效档案）", base_url)
+                } else {
+                    format!("档案 '{}'（端点 {}）", profile_id, base_url)
+                };
+                let profile_token = if profile_id.trim().is_empty() {
+                    String::new()
+                } else {
+                    binding_token_for_profile(profile_id)
+                };
+                let endpoint_token = binding_token_for_endpoint(base_url);
+                let mut msg = format!(
+                    "检测到全局密钥 MARGUERITE_API_KEY，但它没有绑定到当前{target}。\
+为避免把别家 provider 的密钥发到该端点，本次请求已按 fail-closed 拒绝。\
+绑定方式（任选其一）：① 在桌面端设置页把密钥保存到该档案（会写入分槽 {}）；\
+② 在 .env 写入 MARGUERITE_API_KEY_BINDING={}；\
+③ 单端点场景可写 MARGUERITE_API_KEY_BINDING={}",
+                    if profile_id.trim().is_empty() {
+                        "MARGUERITE_API_KEY_<档案ID>".to_string()
+                    } else {
+                        Config::env_slot_name(profile_id)
+                    },
+                    if profile_token.is_empty() {
+                        "<profile:档案ID>"
+                    } else {
+                        profile_token.as_str()
+                    },
+                    endpoint_token,
+                );
+                if let Some(legacy) = legacy_provider_marker {
+                    if !legacy.trim().is_empty() {
+                        msg.push_str(&format!(
+                            "。注意：检测到旧标记 MARGUERITE_API_KEY_PROVIDER={}，\
+该标记按 provider 标签判定、无法区分同标签的不同端点，已停用",
+                            legacy.trim()
+                        ));
+                    }
+                }
+                if let Some(b) = binding {
+                    if !b.trim().is_empty() {
+                        msg.push_str(&format!("（当前 MARGUERITE_API_KEY_BINDING={}）", b.trim()));
+                    }
+                }
+                msg
+            }
+        }
+    }
+}
+
+/// 一次密钥解析的完整结果（key + 来源 + 可诊断问题）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyResolution {
+    pub key: String,
+    pub source: String,
+    pub issue: Option<KeyIssue>,
+}
+
+fn resolved(key: String, source: &str) -> KeyResolution {
+    KeyResolution {
+        key,
+        source: source.to_string(),
+        issue: None,
+    }
+}
+
+/// **唯一**的密钥解析实现（配置层与会话层都必须调用它，禁止再复制判定逻辑）。
 ///
-/// 设置页需要如实告诉用户「读的是哪个变量」。若在调用方另写一份判定逻辑，
-/// 迟早会与解析链分叉（UI 说读 A、引擎实际读 B）；因此来源信息必须由
-/// **同一条解析链**产出。
-pub fn resolve_api_key_with_source(
+/// 优先级：
+/// 1. 调用方显式传入；
+/// 2. 档案声明的 `api_key_env`；
+/// 3. 档案专属槽 `MARGUERITE_API_KEY_<档案ID>`；
+/// 4. 全局槽 `MARGUERITE_API_KEY`——**仅当** `MARGUERITE_API_KEY_BINDING` 精确绑定到
+///    当前 `profile:<id>` 或当前 `endpoint:<base_url>` 时才可用；
+/// 5. 档案内密文/明文回退。
+///
+/// 全局槽未绑定（含升级前只有全局 key、没有标记的形态）→ **fail-closed**：
+/// 返回空 key + [`KeyIssue::UnboundGlobalKey`]，由网关回 `API_KEY_UNBOUND` 并给出绑定路径。
+pub fn resolve_api_key_checked(
     profile_id: &str,
-    provider: &str,
+    _provider: &str,
+    base_url: &str,
     stored: &str,
     stored_env: &str,
     explicit: Option<&str>,
-) -> (String, String) {
+) -> KeyResolution {
     if let Some(e) = explicit {
         if !e.is_empty() {
-            return (e.to_string(), "explicit".to_string());
+            return resolved(e.to_string(), "explicit");
         }
     }
     let dotenv = Config::read_env_vars();
@@ -243,7 +347,7 @@ pub fn resolve_api_key_with_source(
     let declared_env = stored_env.trim();
     if !declared_env.is_empty() {
         if let Some(v) = lookup(declared_env) {
-            return (v, declared_env.to_string());
+            return resolved(v, declared_env);
         }
     }
 
@@ -252,30 +356,97 @@ pub fn resolve_api_key_with_source(
     if !profile_id.trim().is_empty() {
         let slot = Config::env_slot_name(profile_id);
         if let Some(v) = lookup(&slot) {
-            return (v, slot);
+            return resolved(v, &slot);
         }
     }
 
-    // 2) 全局槽：仅在归属标记为空或与当前 provider 相符时可用。
-    let global_allowed = lookup(Config::ENV_KEY_PROVIDER_MARKER)
-        .map(|m| m.trim().is_empty() || m.eq_ignore_ascii_case(provider.trim()))
-        .unwrap_or(true);
-    if global_allowed {
-        if let Some(v) = lookup("MARGUERITE_API_KEY") {
-            return (v, "MARGUERITE_API_KEY".to_string());
+    // 2) 全局槽：必须精确绑定到档案 id 或端点。
+    //    不再用 provider 标签判定——`custom` 是大量第三方端点的共用标签，
+    //    标签相同不代表密钥同源（会把 A 家 key 发到 B 家端点）。
+    let binding = lookup(Config::ENV_KEY_BINDING)
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty());
+    let global = lookup("MARGUERITE_API_KEY");
+    let mut issue = None;
+    if let Some(key) = global {
+        let profile_token = if profile_id.trim().is_empty() {
+            None
+        } else {
+            Some(binding_token_for_profile(profile_id))
+        };
+        let endpoint_token = if base_url.trim().is_empty() {
+            None
+        } else {
+            Some(binding_token_for_endpoint(base_url))
+        };
+        let bound = match binding.as_deref() {
+            Some(b) if profile_token.as_deref() == Some(b) => true,
+            Some(b) if endpoint_token.as_deref() == Some(b) => true,
+            _ => false,
+        };
+        if bound {
+            return resolved(key, "MARGUERITE_API_KEY");
         }
+        issue = Some(KeyIssue::UnboundGlobalKey {
+            profile_id: profile_id.trim().to_string(),
+            base_url: base_url.trim().to_string(),
+            binding,
+            legacy_provider_marker: lookup(Config::ENV_KEY_PROVIDER_MARKER),
+        });
     }
 
     if is_encrypted(stored) {
         if let Ok(p) = decrypt_api_key(stored) {
-            return (p, "stored".to_string());
+            return resolved(p, "stored");
         }
     }
-    if stored.is_empty() {
-        (String::new(), String::new())
-    } else {
-        (stored.to_string(), "stored".to_string())
+    if !stored.is_empty() {
+        return resolved(stored.to_string(), "stored");
     }
+    KeyResolution {
+        key: String::new(),
+        source: String::new(),
+        issue,
+    }
+}
+
+pub fn resolve_api_key(
+    profile_id: &str,
+    provider: &str,
+    base_url: &str,
+    stored: &str,
+    stored_env: &str,
+    explicit: Option<&str>,
+) -> String {
+    resolve_api_key_checked(profile_id, provider, base_url, stored, stored_env, explicit).key
+}
+
+/// [`resolve_api_key`] 的带来源版本：返回 `(密钥, 来源)`。
+///
+/// 来源取值：`"explicit"`（调用方显式传入）、实际命中的**环境变量名**
+/// （档案声明名 / 分槽名 / `MARGUERITE_API_KEY`）、`"stored"`（密文或明文回退）、
+/// 空串（完全无凭据）。
+///
+/// 设置页需要如实告诉用户「读的是哪个变量」。若在调用方另写一份判定逻辑，
+/// 迟早会与解析链分叉（UI 说读 A、引擎实际读 B）；因此来源信息必须由
+/// **同一条解析链**产出。
+pub fn resolve_api_key_with_source(
+    profile_id: &str,
+    provider: &str,
+    base_url: &str,
+    stored: &str,
+    stored_env: &str,
+    explicit: Option<&str>,
+) -> (String, String) {
+    let r = resolve_api_key_checked(profile_id, provider, base_url, stored, stored_env, explicit);
+    (r.key, r.source)
+}
+
+/// 只做诊断：当前档案/端点是否存在「全局 key 未绑定」的问题。
+///
+/// 网关的 api_key_gate 用它把“静默无 Authorization”变成 `API_KEY_UNBOUND` + 绑定路径。
+pub fn diagnose_key_issue(profile_id: &str, provider: &str, base_url: &str) -> Option<KeyIssue> {
+    resolve_api_key_checked(profile_id, provider, base_url, "", "", None).issue
 }
 
 /// 解码 base64url 主密钥并校验长度
@@ -292,11 +463,12 @@ fn decode_key(key_b64: &str) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
+    use crate::tests::test_serialization::{lock_blocking, unique_temp_path, EnvVarGuard};
 
-    /// 串行化所有会读写进程级环境变量（`MARGUERITE_API_KEY*`）的测试，
-    /// 避免并行执行时相互污染（预存的测试隔离缺陷：全局 env 被并发写入）。
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
+    /// 串行化所有会读写进程级环境变量（`MARGUERITE_API_KEY*`）的测试。
+    fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+        lock_blocking()
+    }
 
     #[test]
     fn test_encrypt_decrypt_roundtrip() {
@@ -331,53 +503,60 @@ mod tests {
 
     #[test]
     fn test_resolve_prefers_explicit() {
-        let _guard = ENV_LOCK.lock().unwrap();
-        std::env::set_var("MARGUERITE_API_KEY", "env-global");
-        let r = resolve_api_key("deepseek-chat", "deepseek", "stored", "", Some("explicit-k"));
+        let _guard = lock_tests();
+        let _env = EnvVarGuard::set("MARGUERITE_API_KEY", "env-global");
+        let r = resolve_api_key(
+            "deepseek-chat",
+            "deepseek",
+            "",
+            "stored",
+            "",
+            Some("explicit-k"),
+        );
         assert_eq!(r, "explicit-k");
-        std::env::remove_var("MARGUERITE_API_KEY");
     }
 
     #[test]
     fn test_resolve_env_fallback() {
-        let _guard = ENV_LOCK.lock().unwrap();
-        std::env::set_var("MARGUERITE_API_KEY_MY_MODEL", "env-per-profile");
-        let r = resolve_api_key("my-model", "custom", "stored", "", None);
+        let _guard = lock_tests();
+        let _env = EnvVarGuard::set("MARGUERITE_API_KEY_MY_MODEL", "env-per-profile");
+        let r = resolve_api_key("my-model", "custom", "", "stored", "", None);
         assert_eq!(r, "env-per-profile");
-        std::env::remove_var("MARGUERITE_API_KEY_MY_MODEL");
     }
 
     /// 每个用例独立的配置目录（thread-local override），避免读写真实 `~/.marguerite`。
     fn isolated_dir() -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("mgt_byok_{}", uuid::Uuid::new_v4()));
+        let dir = unique_temp_path("byok");
         std::fs::create_dir_all(&dir).unwrap();
         Config::set_config_dir_override(dir.clone());
         dir
     }
 
     /// 清空可能存在的进程级密钥键，确保断言只反映 `.env` 的内容。
-    fn clear_process_env() {
-        for key in [
+    fn clear_process_env() -> Vec<EnvVarGuard> {
+        [
             "MARGUERITE_API_KEY",
             "MARGUERITE_API_KEY_PROVIDER",
+            "MARGUERITE_API_KEY_BINDING",
             "MARGUERITE_API_KEY_X",
             "MARGUERITE_API_KEY_DEEPSEEK_PRIMARY",
             "MARGUERITE_API_KEY_OPENAI_PRIMARY",
             "MARGUERITE_TEST_DECLARED_KEY",
-        ] {
-            std::env::remove_var(key);
-        }
+        ]
+        .into_iter()
+        .map(EnvVarGuard::remove)
+        .collect()
     }
 
     #[test]
     fn test_resolve_stored_plaintext() {
-        let _guard = ENV_LOCK.lock().unwrap();
+        let _guard = lock_tests();
         let dir = isolated_dir();
-        clear_process_env();
+        let _env = clear_process_env();
         // cwd 下的 `core/.env` 可能带真实全局密钥：写入不匹配的归属标记，
         // 明确验证「无槽可用时回退 stored 明文」而不是被环境污染。
         Config::write_env_key_for("__other__", "sk-from-other-provider");
-        let r = resolve_api_key("x", "x", "stored-plain", "", None);
+        let r = resolve_api_key("x", "x", "", "stored-plain", "", None);
         assert_eq!(r, "stored-plain");
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -385,12 +564,12 @@ mod tests {
     /// 根因回归：写入 `.env` 的档案分槽必须能被解析出来（旧实现只读进程环境变量）。
     #[test]
     fn test_resolve_reads_slot_written_to_dotenv() {
-        let _guard = ENV_LOCK.lock().unwrap();
+        let _guard = lock_tests();
         let dir = isolated_dir();
-        clear_process_env();
+        let _env = clear_process_env();
         assert!(Config::write_env_key_slot("deepseek-primary", "sk-deepseek-file").is_some());
         assert_eq!(
-            resolve_api_key("deepseek-primary", "deepseek", "", "", None),
+            resolve_api_key("deepseek-primary", "deepseek", "", "", "", None),
             "sk-deepseek-file"
         );
         let _ = std::fs::remove_dir_all(dir);
@@ -399,32 +578,36 @@ mod tests {
     /// 多 provider 并存：两家密钥互不覆盖，删一家不影响另一家。
     #[test]
     fn test_two_providers_keep_their_own_keys() {
-        let _guard = ENV_LOCK.lock().unwrap();
+        let _guard = lock_tests();
         let dir = isolated_dir();
-        clear_process_env();
+        let _env = clear_process_env();
 
         assert!(Config::write_env_key_slot("deepseek-primary", "sk-ds").is_some());
         assert!(Config::write_env_key_slot("openai-primary", "sk-oa").is_some());
-        // 全局槽属于 openai（写入归属标记），用于验证删除 DeepSeek 分槽后不会串用别家密钥。
+        // 全局槽写入旧式 provider 标记：新解析链把它视为“未绑定”，
+        // 用于验证删除 DeepSeek 分槽后不会串用别家密钥。
         assert!(Config::write_env_key_for("openai", "sk-global-oa").is_some());
 
         assert_eq!(
-            resolve_api_key("deepseek-primary", "deepseek", "", "", None),
+            resolve_api_key("deepseek-primary", "deepseek", "", "", "", None),
             "sk-ds"
         );
         assert_eq!(
-            resolve_api_key("openai-primary", "openai", "", "", None),
+            resolve_api_key("openai-primary", "openai", "", "", "", None),
             "sk-oa"
         );
 
         // 删掉 DeepSeek 的分槽：OpenAI 的分槽必须原样保留
         assert!(Config::remove_env_key_slot("deepseek-primary"));
         assert_eq!(
-            resolve_api_key("openai-primary", "openai", "", "", None),
+            resolve_api_key("openai-primary", "openai", "", "", "", None),
             "sk-oa"
         );
-        // DeepSeek 此时无可用密钥（全局槽归属 openai，必须拒绝跨 provider 复用）
-        assert_eq!(resolve_api_key("deepseek-primary", "deepseek", "", "", None), "");
+        // DeepSeek 此时无可用密钥（全局槽未绑定到任何档案，必须拒绝复用）
+        assert_eq!(
+            resolve_api_key("deepseek-primary", "deepseek", "", "", "", None),
+            ""
+        );
 
         let content = std::fs::read_to_string(dir.join(".env")).unwrap();
         assert!(content.contains("MARGUERITE_API_KEY_OPENAI_PRIMARY=sk-oa"), "{content}");
@@ -432,24 +615,146 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// 跨域泄漏护栏：全局密钥带归属标记时，绝不能被别家 provider 解析到。
+    /// 跨域泄漏护栏（修复后口径）：全局密钥只能被 `MARGUERITE_API_KEY_BINDING`
+    /// 精确绑定到的档案/端点使用；provider 标签不再具备任何放行能力。
     #[test]
-    fn test_marked_global_key_never_crosses_providers() {
-        let _guard = ENV_LOCK.lock().unwrap();
+    fn test_global_key_requires_explicit_binding() {
+        let _guard = lock_tests();
         let dir = isolated_dir();
-        clear_process_env();
+        let _env = clear_process_env();
+        let env_path = dir.join(".env");
 
+        // 旧式 provider 标记：不再放行（两家都拿不到）。
         assert!(Config::write_env_key_for("deepseek", "sk-global-ds").is_some());
         assert_eq!(
-            resolve_api_key("openai-primary", "openai", "", "", None),
+            resolve_api_key("deepseek-primary", "deepseek", "", "", "", None),
+            "",
+            "旧式 provider 标记不足以证明密钥归属"
+        );
+        assert_eq!(
+            resolve_api_key("openai-primary", "openai", "", "", "", None),
             "",
             "A 家的全局密钥不得发给 B 家"
         );
+
+        // 精确绑定到档案：只有该档案能拿到。
+        assert!(Config::write_env_var_to(
+            &env_path,
+            Config::ENV_KEY_BINDING,
+            &binding_token_for_profile("deepseek-primary")
+        )
+        .is_some());
         assert_eq!(
-            resolve_api_key("deepseek-primary", "deepseek", "", "", None),
+            resolve_api_key("deepseek-primary", "deepseek", "", "", "", None),
             "sk-global-ds"
         );
+        assert_eq!(
+            resolve_api_key("openai-primary", "openai", "", "", "", None),
+            ""
+        );
 
+        // 端点绑定（无档案的 config-only 场景）：尾部斜杠归一化后仍匹配。
+        assert!(Config::write_env_var_to(
+            &env_path,
+            Config::ENV_KEY_BINDING,
+            &binding_token_for_endpoint("https://api.example.com/v1")
+        )
+        .is_some());
+        assert_eq!(
+            resolve_api_key("", "custom", "https://api.example.com/v1/", "", "", None),
+            "sk-global-ds"
+        );
+        assert_eq!(
+            resolve_api_key("", "custom", "https://api.other.com/v1", "", "", None),
+            ""
+        );
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// 回归护栏（2026-11-16 修复）：升级前的 `.env` 只有全局槽 `MARGUERITE_API_KEY`、
+    /// 没有 `MARGUERITE_API_KEY_BINDING` 时，必须 **fail-closed**：
+    /// 任何档案/端点都解析不到这把 key，并返回可诊断的 `API_KEY_UNBOUND`。
+    ///
+    /// 修复前行为（已由抓包证实）：`MARGUERITE_API_KEY=CANARY…`、active 档案
+    /// `b-custom(provider=custom)` 时，B 的端点收到 `Authorization: Bearer CANARY…`。
+    #[test]
+    fn global_key_without_owner_marker_must_not_leak_to_other_provider() {
+        let _guard = lock_tests();
+        let dir = isolated_dir();
+        let _env = clear_process_env();
+        // 模拟升级前的真实 `.env` 形态：只有一把全局密钥，没有任何归属标记。
+        assert!(Config::write_env_var_to(
+            &dir.join(".env"),
+            "MARGUERITE_API_KEY",
+            "CANARY-NOT-A-REAL-KEY"
+        )
+        .is_some());
+
+        let r = resolve_api_key_checked(
+            "b-custom",
+            "custom",
+            "http://127.0.0.1:8799/v1",
+            "",
+            "",
+            None,
+        );
+        assert!(
+            r.key.is_empty(),
+            "无归属标记的全局密钥不能被任意 provider 复用（A 家 key 发给 B 家）"
+        );
+        let issue = r.issue.expect("必须显式报告未绑定，不能静默继续");
+        assert_eq!(issue.code(), "API_KEY_UNBOUND");
+        let msg = issue.message();
+        assert!(msg.contains("b-custom"), "错误里必须指出该绑哪个档案：{msg}");
+        assert!(
+            msg.contains("MARGUERITE_API_KEY_BINDING"),
+            "错误里必须给出绑定路径：{msg}"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// 回归护栏（2026-11-16 修复）：两家服务商都用 `provider=custom` 时，
+    /// 旧实现会按标签放行；修复后 provider 标签不再参与判定，
+    /// 未绑定档案/端点的全局密钥一律拒绝，并提示旧标记已停用。
+    #[test]
+    fn same_provider_label_must_not_share_one_global_key() {
+        let _guard = lock_tests();
+        let dir = isolated_dir();
+        let _env = clear_process_env();
+        let env_path = dir.join(".env");
+        assert!(Config::write_env_var_to(
+            &env_path,
+            "MARGUERITE_API_KEY",
+            "CANARY-NOT-A-REAL-KEY"
+        )
+        .is_some());
+        assert!(Config::write_env_var_to(
+            &env_path,
+            "MARGUERITE_API_KEY_PROVIDER",
+            "custom"
+        )
+        .is_some());
+
+        let r = resolve_api_key_checked("b-custom", "custom", "http://127.0.0.1:8799/v1", "", "", None);
+        assert!(
+            r.key.is_empty(),
+            "provider 标签相同不代表密钥同源；全局槽不能按标签放行给其它 custom 档案"
+        );
+        let msg = r.issue.expect("必须报告未绑定").message();
+        assert!(msg.contains("旧标记"), "应提示旧标记已停用：{msg}");
+
+        // 显式绑定到端点后，同一把 key 才可用（证明“绑了就能用”，不是死锁）。
+        assert!(Config::write_env_var_to(
+            &env_path,
+            Config::ENV_KEY_BINDING,
+            &binding_token_for_endpoint("http://127.0.0.1:8799/v1")
+        )
+        .is_some());
+        assert_eq!(
+            resolve_api_key("b-custom", "custom", "http://127.0.0.1:8799/v1", "", "", None),
+            "CANARY-NOT-A-REAL-KEY"
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -459,9 +764,9 @@ mod tests {
     /// 3) 变量缺失时才回落到分槽。
     #[test]
     fn test_declared_env_beats_stale_slot() {
-        let _guard = ENV_LOCK.lock().unwrap();
+        let _guard = lock_tests();
         let dir = isolated_dir();
-        clear_process_env();
+        let _env = clear_process_env();
         assert!(Config::write_env_key_slot("deepseek-primary", "sk-stale-slot").is_some());
         assert!(Config::write_env_var_to(
             &dir.join(".env"),
@@ -475,6 +780,7 @@ mod tests {
                 "deepseek-primary",
                 "deepseek",
                 "",
+                "",
                 "MARGUERITE_TEST_DECLARED_KEY",
                 None
             ),
@@ -483,7 +789,14 @@ mod tests {
         );
         // 变量不存在 → 回落到分槽（明确、可解释）
         assert_eq!(
-            resolve_api_key("deepseek-primary", "deepseek", "", "MARGUERITE_UNSET_KEY", None),
+            resolve_api_key(
+                "deepseek-primary",
+                "deepseek",
+                "",
+                "",
+                "MARGUERITE_UNSET_KEY",
+                None
+            ),
             "sk-stale-slot"
         );
 

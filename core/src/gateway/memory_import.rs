@@ -653,7 +653,15 @@ pub fn start(params: &Value) -> Result<Value, (String, String)> {
             })).collect::<Vec<_>>(),
         },
     });
-    guard.jobs.insert(job_id, job);
+    guard.jobs.insert(job_id.clone(), job);
+    // 入表回读：insert 之后立刻确认 job 真在台账里（status/retry 都按 jobId 查表），
+    // 避免「返回了 job 但表里没有」的假启动。
+    if !guard.jobs.contains_key(&job_id) {
+        return Err((
+            "MEMORY_IMPORT_INVALID_OUTPUT".into(),
+            "job 入表后回读失败：台账中找不到该 jobId".into(),
+        ));
+    }
     Ok(ret_job)
 }
 

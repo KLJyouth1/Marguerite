@@ -6,15 +6,18 @@
 //!   （`MARGUERITE_DATA_DIR` 可整体隔离）；
 //! - 原子写（tmp + rename），写到一半崩溃不会留下半份 checkpoint；
 //! - 重启后列出 checkpoint 仍为 `running` / `queued_for_replay` 的「被中断」任务；
-//! - 操作员可 list / abandon / mark_for_replay / finalize。
+//! - 操作员可 list / abandon / finalize。
 //!
 //! # 一期不做（二期，架构级，未假装实现）
-//! - 步骤级精确续跑：一期 replay 是「整任务重发」，不是从断点接着跑；
+//! - **重放**：checkpoint 只存 `session_id` / `title`（用户消息前 80 字，已截断），
+//!   没有可重发的原始输入，也没有任何消费者会重放状态位 —— 因此 `mark_for_replay`
+//!   已删除，`tasks.checkpoint.replay` 如实回 `TASK_REPLAY_UNSUPPORTED`；
+//! - 步骤级精确续跑（计划路径已改走 `plan::checkpoint`，见下）；
 //! - 已落副作用的幂等账本（重跑前的去重/补偿）；
 //! - 跨进程文件锁。
 //!
-//! 一期 replay 语义 = `reset_and_reissue`：把状态重置为可重发，由调用方重新
-//! 发起整任务。
+//! `queued_for_replay` 仍在 [`INTERRUPTED_STATUSES`] 里：它是 Python 侧与历史数据
+//! 可能留下的状态，读取时必须继续当成「在飞」列出来。
 //!
 //! # 计划路径已改用步骤级续跑（2026-11-02）
 //!
@@ -174,11 +177,6 @@ impl CheckpointStore {
         self.change_status(task_id, "abandoned")
     }
 
-    /// 标记为重放（一期：重置后整任务重发）。
-    pub fn mark_for_replay(&self, task_id: &str) -> Option<TaskCheckpoint> {
-        self.change_status(task_id, "queued_for_replay")
-    }
-
     /// 完成（默认 succeeded，也可传 failed / cancelled 等）。
     pub fn finalize(&self, task_id: &str, status: &str) -> Option<TaskCheckpoint> {
         self.change_status(task_id, status)
@@ -187,7 +185,9 @@ impl CheckpointStore {
     /// 熔断暂停（P3-1）：把 checkpoint 标记为 [`PAUSED_FOR_ROLLBACK`]，即「可回滚点」。
     ///
     /// 任务尚未建立 checkpoint 时返回 `None`，不凭空造一份（伪造回滚点比没有更糟）。
-    /// 恢复语义由操作员决定：`mark_for_replay` 重发，或 `abandon` 放弃。
+    /// 恢复语义由操作员决定：当前不支持重放（`queued_for_replay` 只表示「仍在飞、
+    /// 会被 [`INTERRUPTED_STATUSES`] 算作中断」，没有任何消费者会据它重发），
+    /// 恢复只能靠 `abandon` 放弃。
     pub fn pause_for_rollback(&self, task_id: &str) -> Option<TaskCheckpoint> {
         self.change_status(task_id, PAUSED_FOR_ROLLBACK)
     }
@@ -319,7 +319,7 @@ mod tests {
     }
 
     #[test]
-    fn abandon_and_replay_status_transitions() {
+    fn abandon_status_transition() {
         let dir = unique_dir();
         let store = CheckpointStore::open(&dir).unwrap();
         store.record(TaskCheckpoint::new("x", "s", "X")).unwrap();
@@ -327,14 +327,20 @@ mod tests {
         assert_eq!(abandoned.status, "abandoned");
         // abandoned 不算在飞
         assert!(store.list_interrupted().is_empty());
-        // 新任务走 replay
-        store.record(TaskCheckpoint::new("y", "s", "Y")).unwrap();
-        let replay = store.mark_for_replay("y").unwrap();
-        assert_eq!(replay.status, "queued_for_replay");
-        // queued_for_replay 仍算在飞
-        assert_eq!(store.list_interrupted().len(), 1);
         // 缺失任务返回 None
         assert!(store.abandon("nope").is_none());
+    }
+
+    #[test]
+    fn legacy_queued_for_replay_still_counted_as_interrupted() {
+        let dir = unique_dir();
+        let store = CheckpointStore::open(&dir).unwrap();
+        store.record(TaskCheckpoint::new("legacy", "s", "L")).unwrap();
+        // `mark_for_replay` 已删除，但 Python 侧/历史数据可能仍留下该状态：
+        // 读取时必须继续当成「在飞」列出（见本模块文档对 INTERRUPTED_STATUSES 的说明）。
+        let legacy = store.finalize("legacy", "queued_for_replay").unwrap();
+        assert_eq!(legacy.status, "queued_for_replay");
+        assert_eq!(store.list_interrupted().len(), 1);
     }
 
     #[test]

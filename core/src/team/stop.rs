@@ -136,9 +136,12 @@ impl StopLossDetector {
         None
     }
 
-    /// 记录审批结果；拒绝/超时的签名会在下一次同命令调用时触发止损。
+    /// 记录审批结果；拒绝/超时/无通道的签名会在下一次同命令调用时触发止损。
     pub fn observe_approval(&mut self, code: &str, tool: &str, args: &str) {
-        if code == "APPROVAL_DENIED" || code == "APPROVAL_TIMEOUT" {
+        if matches!(
+            code,
+            "APPROVAL_DENIED" | "APPROVAL_TIMEOUT" | "APPROVAL_UNAVAILABLE"
+        ) {
             self.blocked.insert(format!("{tool}\u{1f}{args}"));
         }
     }
@@ -222,6 +225,16 @@ mod tests {
         detector.observe_approval("APPROVAL_TIMEOUT", "shell", "git push");
         assert!(detector.observe_tool_call("shell", "git push").is_some());
         assert!(detector.observe_tool_call("shell", "git status").is_none());
+    }
+
+    #[test]
+    fn approval_unavailable_is_also_blocked() {
+        let mut detector = StopLossDetector::new();
+        detector.observe_approval("APPROVAL_UNAVAILABLE", "shell", "rm -rf build");
+        let signal = detector
+            .observe_tool_call("shell", "rm -rf build")
+            .expect("无审批通道后重试同一命令必须触发止损");
+        assert_eq!(signal.code, StopCode::ApprovalRetry);
     }
 
     #[test]

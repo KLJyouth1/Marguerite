@@ -1,8 +1,8 @@
 //! 结构化步骤错误（P1-5 / T05）：把「plan runner 该不该重试」从**中文子串嗅探**
 //! 换成一个确定性的类别裁决。
 //!
-//! 背景：`plan::runner::is_retryable_step_error` 此前只看错误文本里是否含「治理门」
-//! /「宪法」/反思门 marker。于是任何**恰好包含这些词**的瞬时错误（例如 LLM 输出的
+//! 背景：`plan::runner::is_retryable_step_error` 若只看错误文本里是否含「治理门」
+//! /「宪法」/反思门 marker，任何**恰好包含这些词**的瞬时错误（例如 LLM 输出的
 //! 讨论里出现「治理门设计」随后网络超时）会被误判为「确定性裁决、不可重试」，
 //! 白白放弃一次本可成功的退避重试。
 //!
@@ -70,7 +70,7 @@ impl StepError {
 }
 
 impl fmt::Display for StepError {
-    /// 输出与旧实现逐字一致的文案（`src` 断言不受影响）。
+    /// 输出与纯文本错误逐字一致的文案（`src` 断言不受影响）。
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.message)
     }
@@ -125,7 +125,7 @@ pub fn classify_step_error(err: &AnyhowError) -> StepErrorKind {
 ///
 /// - 治理门 / 宪法 / 反思门禁：确定性裁决 → **不可重试**；
 /// - provider 归类：限流 / 5xx / 网络 / 超时 → 可重试；鉴权 / 其它 → 不可重试；
-/// - 未知：可重试（与旧实现方向一致：旧实现只排除确定性裁决，其余放行重试）。
+/// - 未知：可重试（只排除确定性裁决，其余放行重试）。
 pub fn is_retryable_step_error(err: &AnyhowError) -> bool {
     match classify_step_error(err) {
         StepErrorKind::GovernanceGate
@@ -145,7 +145,7 @@ pub fn is_retryable_step_error(err: &AnyhowError) -> bool {
 /// 仅凭文本判定可重试性（无 `anyhow` 链的调用方，如 `cache::selfcheck`）。
 ///
 /// 与 [`is_retryable_step_error`] 的兜底口径一致：确定性裁决（治理门/宪法/反思门禁）
-/// 不可重试，其余可重试。等价于旧实现 `!contains(...)`，行为不变。
+/// 不可重试，其余可重试。即 `!contains(...)` 的语义，裁决口径不变。
 pub fn is_retryable_step_error_message(message: &str) -> bool {
     deterministic_kind_from_message(message).is_none()
 }

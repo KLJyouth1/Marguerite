@@ -59,6 +59,7 @@ mod search_quality;  // 检索质量门禁（引擎首页/空壳识别，P0-3）
 mod utils;           // json_query_tool/diff_tool/count_lines/read_env
 mod patch;           // apply_patch_tool/glob_file_search
 mod win_auto;        // window_manage/clipboard/process_manage/office_automation
+mod dsh_plugin;      // dsh_plugin（@deepseek-ai/dsh 插件真执行）
 #[cfg(test)]
 mod tests;           // helpers (setup/put) + registration + FS/editor/utils tests
 #[cfg(test)]
@@ -90,6 +91,7 @@ pub(crate) use search_quality::*;
 pub(crate) use utils::*;
 pub(crate) use patch::*;
 pub(crate) use win_auto::*;
+pub(crate) use dsh_plugin::*;
 
 // Cross-module type re-exports
 pub(crate) use web_search::SearchResult;
@@ -173,6 +175,16 @@ pub fn register_builtin_tools_with_roots(
         // `artifacts.*` 与 `team.members` RPC 处理函数，界面与工具面共用同一份数据。
         crate::tools::workbench::artifacts_tool(),
         crate::tools::workbench::team_board_tool(),
+        // 控制面聚合工具（第一批）：会话 / 项目。只转调既有 RPC 处理函数，
+        // 写类动作回读核对后再报成功（诚实回执，见模块头）。
+        crate::tools::workbench_control::workbench_session_tool(),
+        crate::tools::workbench_control::workbench_project_tool(),
+        // 控制面聚合工具（第一批）：任务队列 / 长任务、定时 / 目标。
+        crate::tools::workbench_control::workbench_task_tool(),
+        crate::tools::workbench_control::workbench_schedule_tool(),
+        // 控制面聚合工具（第一批）：插件/MCP/工具注册表、审批/台账/模式治理。
+        crate::tools::workbench_control::workbench_registry_tool(),
+        crate::tools::workbench_control::workbench_govern_tool(),
         // 协作战术推演：纯计算、只读，与 `tactics.*` RPC 共用处理函数。
         crate::tools::tactics_tool::tactics_tool(),
         crate::tools::code::code_exec_tool(),
@@ -183,6 +195,11 @@ pub fn register_builtin_tools_with_roots(
         web_research_tool(ssrf.clone()),
         browser_tool(ws.clone(), vision_cap.clone()),
         system_control_tool(),
+        // 图片 OCR（2026-11-11）：系统自带 Windows.Media.Ocr，零安装、离线。
+        // `ocr_image` 识别工作区内图片；`ocr_screen` 截屏识别并把**屏幕坐标**
+        // 带回来，Agent 可据此调用既有键鼠工具点到工作台外的界面元素。
+        crate::tools::ocr_tool::ocr_image_tool(ws.primary().to_path_buf()),
+        crate::tools::ocr_tool::ocr_screen_tool(ws.primary().to_path_buf()),
         window_manage_tool(),
         clipboard_tool(),
         process_manage_tool(),
@@ -211,6 +228,10 @@ pub fn register_builtin_tools_with_roots(
         // 从「纯叙事」变为可调用工具。
         Box::new(crate::tools::macros::AutoRecordTool::new()),
         Box::new(crate::tools::macros::AutoReplayTool::new()),
+        // dsh 生态（2026-11-09）：此前 `dist/market/dsh-manifests/*.plugin.json` 里
+        // 每个插件都写着「不执行 Cordis 插件，entry 恒为 null」—— 只有声明没有执行面。
+        // 本工具走真执行：Node 宿主加载 dsh 包并调用其方法，超时杀树、失败关闭。
+        dsh_plugin_tool(ws.primary().to_path_buf()),
     ];
 
     // 外部工具适配器（2026-11-02）：两个 Cargo feature 默认关闭，未启用时
@@ -242,7 +263,7 @@ pub fn register_builtin_tools_with_roots(
         }
     }
     // 记忆层工具（SQLite 持久化 + 语义检索），与 self-evolution 台账共用 ExperienceLedger
-    tools.extend(memory_tools(user_memory_dir()));
+    tools.extend(memory_tools(memory_db_path()));
 
     for t in tools {
         registry.register_local(t);

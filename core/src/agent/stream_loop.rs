@@ -24,6 +24,15 @@
 //! - **DI 接缝**：回路不自己建 HTTP 连接，而是接受一个「给定消息 → 产出
 //!   [`StreamReceiver`]」的闭包。因此**无需网络即可单测**真流式行为。
 //! - **诚实**：`TextDelta` 是**收到即转发**，不做任何缓冲攒批；事件顺序即真实时序。
+//! - **认知控制面 P1**（`docs/design/2026-11-25-cognitive-control-plane.md` §3.1）：
+//!   回合边界把工作账本 [`crate::harness::working_ledger`] 的只读投影放进模型上下文，
+//!   插入后整个回合字节不变（保护稳定前缀的 KV 缓存）；开关
+//!   [`crate::harness::working_ledger::CONTEXT_INJECTION_ENV`]（或功能开关名
+//!   [`crate::harness::working_ledger::CONTEXT_INJECTION_ENV_ALIAS`]）**默认关闭**：
+//!   尚无「同模型、同任务、只差这个开关」的 A/B 测量，默认开启会改变请求字节、
+//!   压低缓存命中率，也让开关两侧不可比。
+//! - **loop 档重锚**：每批工具收口后只把**真实工具失败**重投影进账本（进程内投影，
+//!   不改 `history`、不改模型请求）。非 loop 档与无账本的会话一律跳过。
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -39,6 +48,7 @@ use crate::agent::tool_cycle::{
     ToolResult,
 };
 use crate::agent::tool_schema::{discovery_query, ToolDisclosure, DISCOVER_TOOLS_NAME};
+use crate::harness::working_ledger;
 use crate::mcp::registry::ToolRegistry;
 use crate::model::llm::{LLMChunk, ToolCall as LlmToolCall, ToolDef};
 use crate::model::StreamReceiver;
@@ -60,6 +70,20 @@ pub const DOOM_LOOP_ABORT: usize = 5;
 
 /// 退化重复默认阈值：连续同一行重复达到此数即判定模型卡死并停止外发
 pub const DEFAULT_REPEAT_THRESHOLD: usize = 3;
+
+/// 专注力重锚间隔：每这么多轮向**本轮请求**注入一次目标/护栏摘要。
+///
+/// 长任务里模型最容易在两件事上跑偏：把早期目标忘掉（转头去做顺手的小事），
+/// 以及有足够证据后仍继续调工具「刷进度」。重锚块只进本轮请求、不写历史
+/// （与预算提醒同一范式），因此不会固化成永久上下文，也不改稳定前缀字节。
+pub const FOCUS_REANCHOR_EVERY_ROUNDS: u32 = 6;
+
+/// 回环 provider 的网络恢复短预算：本机服务重启通常只需几百毫秒，
+/// 但不能无限等待，也不能完全跳过自动续跑。
+const LOOPBACK_RECOVERY_MAX_ATTEMPTS: u32 = 3;
+const LOOPBACK_RECOVERY_MAX_WAIT_SECS: u64 = 2;
+const LOOPBACK_RECOVERY_BASE_DELAY_MS: u64 = 250;
+const LOOPBACK_RECOVERY_MAX_DELAY_MS: u64 = 500;
 
 /// agent 回路事件（蒸馏 opencode processor.ts 的 stream part 分类）
 ///
@@ -95,13 +119,21 @@ pub enum AgentEvent {
         ok: bool,
         /// 与 `ToolCall` 同源的审批裁决（approved / pending / denied）。
         approval: Option<String>,
+        /// 工具侧结构化元数据（`ToolResult::Success.metadata` 原样上行；
+        /// 电脑操控用它携带 screenshot.path / pixel_bbox，前端监管卡据此渲染缩略图）。
+        metadata: Option<serde_json::Value>,
     },
     /// 检测到 doom-loop：同一工具 + 同一入参连续重复（对应 processor.ts:306-330）
     DoomLoop { tool: String, repeats: usize },
     /// 正文因退化重复被抑制（输出去冗余，如实上报而非静默截断）
     OutputSuppressed { repeated_line: String },
     /// 回路收敛，给出最终文本
-    Done { text: String },
+    ///
+    /// `truncated`：本轮流**未观察到任何协议的终止标记**（OpenAI `[DONE]` /
+    /// Anthropic `message_delta|message_stop` / Responses `response.completed`），
+    /// 即 `finish_reason` 全程缺失。此时 `text` 是**已收到**的部分，可能不完整。
+    /// 不判失败（部分兼容端点本就不报 `finish_reason`），只如实标记供上层告警。
+    Done { text: String, truncated: bool },
     /// 出错（对应 `error`）
     ///
     /// R65/B1：`code` 为**稳定错误码**（来自 `model::error_taxonomy::code_of`，如
@@ -267,6 +299,18 @@ pub fn detect_doom_loop(calls: &[(String, String)], threshold: usize) -> Option<
 /// - `round_stream`：DI 接缝 —— 给定本轮完整消息序列，产出该轮的 [`StreamReceiver`]。
 ///   生产接线传 `|msgs| client.chat_stream_with_tools(&msgs, tools)`；测试传合成流。
 /// - `events`：事件汇。接收端提前关闭不会中断回路（尽力投递，忽略 send 错误）。
+///
+/// `finish_reason` 是否表示"撞到输出上限"。
+///
+/// 各家写法不同：OpenAI 兼容端点用 `length`，部分网关用 `max_tokens`。
+/// 只做精确匹配（trim + 忽略大小写），不做子串嗅探。
+fn finish_reason_is_output_limit(reason: Option<&str>) -> bool {
+    matches!(
+        reason.map(str::trim),
+        Some(r) if r.eq_ignore_ascii_case("length") || r.eq_ignore_ascii_case("max_tokens")
+    )
+}
+
 pub async fn run_tool_loop_streaming<F, Fut>(
     history: &mut Vec<Message>,
     registry: Arc<ToolRegistry>,
@@ -695,6 +739,130 @@ fn build_batch_state(
     }
 }
 
+/// 回合边界：把工作账本的只读投影插进模型上下文（`history`）。
+///
+/// - 只在本处插入一次；此后整个回合不再改动这段字节，稳定前缀的 KV 缓存不受影响。
+/// - 开关判定在 [`working_ledger::context_block`] 内（默认关闭 → `None` → 不改任何字节）。
+/// - 位置是**稳定前缀之后、动态区之首**：跳过开头的 System 消息（记忆前缀等），
+///   插在第一条非 System 消息之前。
+fn insert_ledger_turn_block(history: &mut Vec<Message>, session: Option<&str>) {
+    let Some(block) = session.and_then(working_ledger::context_block) else {
+        return;
+    };
+    insert_ledger_block_at_dynamic_head(history, block);
+}
+
+/// 把给定的账本块插到动态区之首；已有同源块时是无操作（幂等）。
+fn insert_ledger_block_at_dynamic_head(history: &mut Vec<Message>, block: String) {
+    let already_present = history.iter().any(|message| match message {
+        Message::System { content, .. } => {
+            content.starts_with(working_ledger::CONTEXT_BLOCK_HEADER)
+        }
+        _ => false,
+    });
+    if already_present {
+        return;
+    }
+    let at = history
+        .iter()
+        .position(|message| !matches!(message, Message::System { .. }))
+        .unwrap_or(history.len());
+    history.insert(
+        at,
+        Message::System {
+            content: block,
+            timestamp: Utc::now(),
+        },
+    );
+}
+
+/// loop 档：一批工具收口后把**真实失败**重投影进账本（进程内投影，不改请求字节）。
+///
+/// 先读档位再投影：只有该会话当前账本被标为 `loop` 才做，`full` / `fast` 与没有账本
+/// 的会话一律跳过 —— 绝不凭空造账本。投影逻辑复用 [`working_ledger::reanchor`]，
+/// 本处不复制一份。
+fn reanchor_ledger_after_batch(
+    session: Option<&str>,
+    calls: &[LlmToolCall],
+    results: &[ToolResult],
+) {
+    let Some(session) = session else {
+        return;
+    };
+    if working_ledger::tier_of(session) != Some(working_ledger::PassTier::Loop) {
+        return;
+    }
+    let failures: Vec<String> = calls
+        .iter()
+        .zip(results)
+        .filter_map(|(call, result)| match result {
+            ToolResult::Error { message, .. } => {
+                let detail = message.lines().next().unwrap_or_default().trim();
+                Some(format!("{}：{detail}", call.name))
+            }
+            _ => None,
+        })
+        .collect();
+    if failures.is_empty() {
+        return;
+    }
+    let _ = working_ledger::reanchor(session, &failures);
+}
+
+/// 构造「专注力重锚」系统块；未到间隔轮次返回 `None`。
+///
+/// 只做确定性拼接：当前用户目标（截断）+ 最近几次真实工具调用 + 四条例行护栏。
+/// 不猜计划、不引入新状态，因此同一 `(round, start_round, request_text, recent_calls)`
+/// 产出逐字节一致的文本，可被单测直接钉住。
+fn focus_reanchor_note(
+    round: u32,
+    start_round: u32,
+    request_text: &str,
+    recent_calls: &[(String, String)],
+) -> Option<String> {
+    let every = FOCUS_REANCHOR_EVERY_ROUNDS;
+    if every == 0 || round < start_round.saturating_add(every) {
+        return None;
+    }
+    if !(round - start_round).is_multiple_of(every) {
+        return None;
+    }
+    let goal = request_text.trim();
+    let goal = if goal.is_empty() {
+        "（本轮未记录用户目标，请以最近一条用户消息为准）".to_string()
+    } else {
+        goal.chars().take(400).collect::<String>()
+    };
+    let recent = if recent_calls.is_empty() {
+        "（尚无工具调用）".to_string()
+    } else {
+        recent_calls
+            .iter()
+            .rev()
+            .take(4)
+            .map(|(name, args)| {
+                let args = args.trim();
+                if args.is_empty() {
+                    format!("`{name}`")
+                } else {
+                    format!("`{name}` {}", args.chars().take(40).collect::<String>())
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("；")
+    };
+    Some(format!(
+        "## 专注力重锚（第 {round} 轮）\n\
+         用户目标：{goal}\n\
+         最近动作（倒序）：{recent}\n\
+         护栏：\n\
+         1. 下一步只推进与该目标直接相关的最小动作；若发现跑偏，先回到目标再动手。\n\
+         2. 证据已足够支撑结论时立刻收敛作答，不要为了「多做几步」继续调用工具。\n\
+         3. 不要重复已失败的调用；同一调用连续两次拿不到新信息就换策略或如实报告受阻。\n\
+         4. 回复里不得把未验证的结果说成已完成；没做的部分明确写出来。"
+    ))
+}
+
 /// 工具结果 → 事件/文本载荷（成功原样；错误带稳定码前缀；超时单独文案）。
 fn result_event_payload(res: &ToolResult) -> (String, bool) {
     match res {
@@ -753,6 +921,23 @@ async fn wait_for_provider_network(
     round: u32,
     code: Option<&str>,
 ) -> bool {
+    // 回环端点（本机 Ollama / 本地推理服务）不沿用远程网络的 120s 预算：
+    // 本机服务重启通常只需几百毫秒，但完全跳过退避会丢掉“重启后自动续跑”
+    // 的语义，也不再发 waiting_network 状态。这里改用短预算（约 1.25s），
+    // 仍不可达就交回上层降级/报错，避免把交互卡死。
+    let mut loopback_recovery = provider_base_url
+        .filter(|url| crate::model::router::is_loopback_endpoint(url))
+        .map(|_| {
+            crate::agent::network_recovery::NetworkRecovery::new(
+                crate::agent::network_recovery::NetworkRecoveryPolicy {
+                    max_attempts: LOOPBACK_RECOVERY_MAX_ATTEMPTS,
+                    max_wait: std::time::Duration::from_secs(LOOPBACK_RECOVERY_MAX_WAIT_SECS),
+                    base_delay: std::time::Duration::from_millis(LOOPBACK_RECOVERY_BASE_DELAY_MS),
+                    max_delay: std::time::Duration::from_millis(LOOPBACK_RECOVERY_MAX_DELAY_MS),
+                },
+            )
+        });
+    let recovery = loopback_recovery.as_mut().unwrap_or(recovery);
     loop {
         let Some(delay) = recovery.next_delay(round) else {
             tracing::warn!(
@@ -897,6 +1082,14 @@ where
         crate::agent::network_recovery::NetworkRecovery::new,
     );
 
+    // 粘性标记：任一轮撞到输出上限，整轮都按"可能不完整"上报；
+    // 后续轮即使正常 stop 也不降级（对齐 dsh 的 max-tokens 粘性）。
+    let mut turn_output_truncated = false;
+
+    // 认知控制面 P1（b）：账本只在回合边界进上下文；插一次后本回合字节不变。
+    // 开关默认关闭，此时 `context_block` 返回 `None`，`history` 一个字节都不动。
+    insert_ledger_turn_block(history, session.as_deref());
+
     for round in start_round..=max_rounds {
         budget.record_step();
         if let Some(session_key) = session.as_deref() {
@@ -910,6 +1103,13 @@ where
             }
         }
         let mut round_messages = history.clone();
+        // 专注力重锚：只注进本轮请求，不写进历史（同预算提醒范式）。
+        if let Some(note) = focus_reanchor_note(round, start_round, &request_text, &call_log) {
+            round_messages.push(Message::System {
+                content: note,
+                timestamp: Utc::now(),
+            });
+        }
         match budget.decide(std::time::Instant::now()) {
             crate::agent::turn_budget::BudgetDecision::Continue => {}
             crate::agent::turn_budget::BudgetDecision::Expanded { .. } => {
@@ -1024,8 +1224,12 @@ where
                     Ok(rx) => rx,
                     Err(e) => {
                         let code = crate::model::error_taxonomy::code_of(&e).map(str::to_string);
+                        let retry_gate = crate::agent::retry_guard::model_round_retry(
+                            tool_calls.len(),
+                            results.len(),
+                        );
                         if crate::agent::network_recovery::is_retryable_provider_error(&e)
-                            && tool_calls.is_empty()
+                            && retry_gate.is_allowed()
                         {
                             if let Some((checkpoint_messages, resume_messages)) =
                                 partial_retry_messages(history, &agg)
@@ -1048,6 +1252,17 @@ where
                                 continue 'model_attempt;
                             }
                         }
+                        if crate::agent::network_recovery::is_retryable_provider_error(&e)
+                            && !retry_gate.is_allowed()
+                        {
+                            tracing::warn!(
+                                event = "agent.retry.blocked",
+                                reason = retry_gate.reason(),
+                                parsed_calls = tool_calls.len(),
+                                executed_results = results.len(),
+                                "本轮已有工具进度，拒绝重发模型请求（避免重复副作用）"
+                            );
+                        }
                         let message = e.to_string();
                         let _ = events.send(AgentEvent::Error { message, code }).await;
                         return Err(e);
@@ -1061,8 +1276,12 @@ where
                         Err(e) => {
                             let code =
                                 crate::model::error_taxonomy::code_of(&e).map(str::to_string);
+                            let retry_gate = crate::agent::retry_guard::model_round_retry(
+                                tool_calls.len(),
+                                results.len(),
+                            );
                             if crate::agent::network_recovery::is_retryable_provider_error(&e)
-                                && tool_calls.is_empty()
+                                && retry_gate.is_allowed()
                             {
                                 if let Some((checkpoint_messages, resume_messages)) =
                                     partial_retry_messages(history, &agg)
@@ -1084,6 +1303,17 @@ where
                                 {
                                     continue 'model_attempt;
                                 }
+                            }
+                            if crate::agent::network_recovery::is_retryable_provider_error(&e)
+                                && !retry_gate.is_allowed()
+                            {
+                                tracing::warn!(
+                                    event = "agent.retry.blocked",
+                                    reason = retry_gate.reason(),
+                                    parsed_calls = tool_calls.len(),
+                                    executed_results = results.len(),
+                                    "流式中断，但本轮已有工具进度：不重发模型请求"
+                                );
                             }
                             let message = e.to_string();
                             let _ = events.send(AgentEvent::Error { message, code }).await;
@@ -1143,10 +1373,20 @@ where
                 break;
             }
 
+            // 第 7 条：`finish_reason` 全程缺失 = 没收到任何协议的终止标记
+            // （适配层见到 `[DONE]` / `message_delta|message_stop` /
+            // `response.completed` 都会合成 `Some(..)`，见 `model::llm`）。
+            // 这不是正常收敛，必须把「流被截断」如实写进 step 边界，而不是留 None。
+            let stream_truncated = finish_reason.is_none();
+            // 撞输出上限同样要留痕：本轮的 `text` 是被硬截断的，
+            // 即使后续轮正常收敛，最终 Done 也必须带 truncated。
+            if finish_reason_is_output_limit(finish_reason.as_deref()) {
+                turn_output_truncated = true;
+            }
             let _ = events
                 .send(AgentEvent::StepFinish {
                     round,
-                    reason: finish_reason,
+                    reason: finish_reason.or_else(|| Some("stream_truncated".to_string())),
                 })
                 .await;
 
@@ -1173,7 +1413,15 @@ where
                 if let Some(w) = cp_writer.as_mut() {
                     w.complete(history, round)?;
                 }
-                let _ = events.send(AgentEvent::Done { text: text.clone() }).await;
+                // 第 7 条：残缺 + 无声完成 → 残缺 + 明确告知。
+                // 仍返回 Ok(text)（不判失败：少数兼容端点全程不报 finish_reason），
+                // 但 `truncated=true` 让上层能显示「回答可能不完整」。
+                let _ = events
+                    .send(AgentEvent::Done {
+                        text: text.clone(),
+                        truncated: stream_truncated || turn_output_truncated,
+                    })
+                    .await;
                 return Ok(text);
             }
             round_thinking = if agg.thinking().is_empty() {
@@ -1304,9 +1552,99 @@ where
                 .await;
         }
 
+        // ---- 并行只读批：模型一次要求读多份文件时，不再逐个串行等待 ----
+        // 判定依据见 `agent::tool_schedule`：只有**全部只读且非独占**的待执行调用才并行；
+        // 任一写/独占调用都会让整批退回下面的串行路径（写冲突与先后依赖因此不可能发生）。
+        let tool_batch_started = std::time::Instant::now();
+        let pending_start = results.len();
+        let plan_inputs: Vec<(String, HashMap<String, String>)> = tool_calls
+            .iter()
+            .skip(pending_start)
+            .map(|tc| (tc.name.clone(), parse_tool_args(&tc.arguments)))
+            .collect();
+        let batches = crate::agent::tool_schedule::plan(&plan_inputs);
+        let mut executed_in_parallel = false;
+        if batches.len() == 1 && batches[0].parallel && batches[0].indices.len() > 1 {
+            let active_names: Vec<String> = disclosure
+                .as_ref()
+                .map(|d| d.active_tools().into_iter().map(|t| t.name).collect())
+                .unwrap_or_default();
+            // capability_guard 会写「本 turn 已纠偏」集合：探测用副本，确认可并行后才提交；
+            // 否则退回串行时会因集合已被改写而漏掉一次真实告警。
+            let mut probe_corrected = corrected_capabilities.clone();
+            let mut runnable: Vec<CycleToolCall> = Vec::new();
+            let mut clean = true;
+            for rel in &batches[0].indices {
+                let i = pending_start + rel;
+                let tc = &tool_calls[i];
+                let args = parse_tool_args(&tc.arguments);
+                let approval = approvals.get(i).and_then(|a| a.as_ref());
+                let discovery_call = disclosure
+                    .as_ref()
+                    .is_some_and(|d| d.is_discovery_tool(&tc.name));
+                let schema_permitted = disclosure
+                    .as_ref()
+                    .is_none_or(|d| d.permits(&tc.name));
+                let self_probe = crate::agent::introspection::self_probe_denial(
+                    &request_text,
+                    &tc.name,
+                    &tc.arguments,
+                );
+                let capability = crate::agent::capability_guard::check(
+                    &tc.name,
+                    &args,
+                    &active_names,
+                    &mut probe_corrected,
+                );
+                if approval.is_some()
+                    || discovery_call
+                    || !schema_permitted
+                    || self_probe.is_some()
+                    || capability.is_some()
+                {
+                    clean = false;
+                    break;
+                }
+                runnable.push(CycleToolCall::new(&tc.name, args));
+            }
+            if clean {
+                corrected_capabilities = probe_corrected;
+                // 全为只读：断点恢复时重放安全，批次内无需逐条推进 next_index。
+                if let Some(w) = cp_writer.as_mut() {
+                    let batch = build_batch_state(
+                        &tool_calls,
+                        &results,
+                        &replayed_flags,
+                        pending_start,
+                        &round_thinking,
+                    );
+                    w.save(history, round, Some(batch))?;
+                }
+                let mut parallel_results = cycle.execute_parallel(runnable).await?;
+                let produced = parallel_results.len();
+                results.append(&mut parallel_results);
+                replayed_flags.resize(replayed_flags.len() + produced, false);
+                if let Some(w) = cp_writer.as_mut() {
+                    let batch = build_batch_state(
+                        &tool_calls,
+                        &results,
+                        &replayed_flags,
+                        tool_calls.len(),
+                        &round_thinking,
+                    );
+                    w.save(history, round, Some(batch))?;
+                }
+                executed_in_parallel = true;
+                tracing::info!(
+                    target: "marguerite.tool_schedule",
+                    batch_size = produced,
+                    "只读工具批已并行执行"
+                );
+            }
+        }
+        if !executed_in_parallel {
         // P2：发现工具只扩充下一轮可见 schema，不进入执行注册表；真实工具仍走原 ToolCycle。
         // 按模型返回顺序串行收集结果，保证每个 ToolCall 都有同序 ToolResult。
-        let tool_batch_started = std::time::Instant::now();
         for (i, tc) in tool_calls.iter().enumerate().skip(results.len()) {
             let args = parse_tool_args(&tc.arguments);
             let semantics = crate::tools::reliability::classify_tool(&tc.name);
@@ -1332,11 +1670,11 @@ where
                     {
                         Some(ToolResult::Error {
                             message: format!(
-                                "审批待定（pending）：{}；当前没有可用的宿主审批通道，\
-                                 已按 fail-closed 拒绝执行。",
+                                "没有可用的审批通道（无人可裁决）：{}；已按 fail-closed 拒绝执行，\
+                                 这不是用户拒绝。",
                                 a.reason.as_deref().unwrap_or("需要人工确认")
                             ),
-                            code: "APPROVAL_PENDING".to_string(),
+                            code: "APPROVAL_UNAVAILABLE".to_string(),
                         })
                     } else {
                         None
@@ -1497,6 +1835,7 @@ where
                 }
             }
         }
+        }
         // A1-4：把本批「调用数 + 是否有实质进展」记进自适应预算。
         // 进展判据：工具成功（命令成功 / 产生文件 / 返回非空结果都走 Success）。
         let any_progress = results
@@ -1514,6 +1853,9 @@ where
                 any_progress,
             );
         }
+        // 认知控制面 P1（a）：loop 档每批工具收口后重投影账本（只动账本快照，
+        // 不改 `history` / 模型请求；非 loop 档在这里直接跳过）。
+        reanchor_ledger_after_batch(session.as_deref(), &tool_calls, &results);
         // 审批被拒/超时：记录签名，下一轮同命令再出现即立即终止。
         for (tc, result) in tool_calls.iter().zip(results.iter()) {
             if let ToolResult::Error { code, .. } = result {
@@ -1668,6 +2010,12 @@ where
                         .get(idx)
                         .and_then(|a| a.as_ref())
                         .map(|a| a.status.to_string()),
+                    metadata: match &res {
+                        ToolResult::Success { metadata, .. } if !metadata.is_empty() => {
+                            Some(serde_json::json!(metadata))
+                        }
+                        _ => None,
+                    },
                 })
                 .await;
             // 工具结果回灌历史，供下一轮模型观测（observe）。
@@ -1701,6 +2049,18 @@ mod tests {
     use crate::mcp::registry::ToolExecutor;
     use crate::model::llm::ToolCall as LlmToolCall;
     use async_trait::async_trait;
+
+    /// 输出上限判定只认精确词，且大小写/空白不敏感；`stop` 等正常终止不能误判。
+    #[test]
+    fn output_limit_reason_is_detected_exactly() {
+        assert!(finish_reason_is_output_limit(Some("length")));
+        assert!(finish_reason_is_output_limit(Some(" max_tokens ")));
+        assert!(finish_reason_is_output_limit(Some("LENGTH")));
+        assert!(!finish_reason_is_output_limit(Some("stop")));
+        assert!(!finish_reason_is_output_limit(Some("tool_calls")));
+        assert!(!finish_reason_is_output_limit(None));
+        assert!(!finish_reason_is_output_limit(Some("length_exceeded_fake")));
+    }
 
     fn text_chunk(s: &str) -> LLMChunk {
         LLMChunk {
@@ -1858,6 +2218,37 @@ mod tests {
         assert!(!agg.is_suppressed());
     }
 
+    // ---------- 专注力重锚 ----------
+
+    #[test]
+    fn focus_reanchor_fires_on_interval_not_before() {
+        let calls = vec![("read_file".to_string(), "{\"path\":\"a\"}".to_string())];
+        // 起始轮 1、间隔 6 → 第 1~6 轮不注入，第 7 轮首次注入。
+        for round in 1..=(FOCUS_REANCHOR_EVERY_ROUNDS) {
+            assert!(
+                focus_reanchor_note(round, 1, "把报告写完", &calls).is_none(),
+                "第 {round} 轮早于间隔，不应重锚"
+            );
+        }
+        let note = focus_reanchor_note(FOCUS_REANCHOR_EVERY_ROUNDS + 1, 1, "把报告写完", &calls)
+            .expect("到间隔轮次必须重锚");
+        assert!(note.contains("把报告写完"), "重锚必须带上当前目标: {note}");
+        assert!(note.contains("read_file"), "重锚必须带上最近动作: {note}");
+    }
+
+    #[test]
+    fn focus_reanchor_is_deterministic_and_ignores_empty_goal() {
+        let calls: Vec<(String, String)> = Vec::new();
+        let a = focus_reanchor_note(7, 1, "  ", &calls).expect("空目标也要给出占位");
+        let b = focus_reanchor_note(7, 1, "  ", &calls).expect("同输入必须同输出");
+        assert_eq!(a, b, "同输入重锚文本必须逐字节一致");
+        assert!(a.contains("未记录用户目标"));
+        assert!(a.contains("尚无工具调用"));
+        // 续跑场景：start_round 不是 1 时按同一间隔推算，而不是按绝对轮号。
+        assert!(focus_reanchor_note(8, 3, "g", &calls).is_none());
+        assert!(focus_reanchor_note(9, 3, "g", &calls).is_some());
+    }
+
     // ---------- doom-loop ----------
 
     #[test]
@@ -1892,6 +2283,8 @@ mod tests {
         ];
         assert_eq!(detect_doom_loop(&calls, 3), None);
     }
+
+    // ---------- doom-loop ----------
 
     // ---------- 真流式回路 ----------
 
@@ -1958,6 +2351,78 @@ mod tests {
         }));
     }
 
+    /// 复现用例（第 7 条：流被截断仍报完成）
+    ///
+    /// provider 发 3 个正文块后**不发 `finish_reason` 直接断流**（sender drop）。
+    /// 修复前：`StepFinish{reason:None}` + `Done` + `Ok(残缺文本)`，用户无从得知被截断。
+    /// 修复后：仍 `Ok(残缺文本)`（不判失败，避免误伤全程不报 finish_reason 的兼容端点），
+    /// 但 `Done.truncated = true` 且 step 边界写出 `stream_truncated`。
+    #[tokio::test]
+    async fn stream_loop_reports_truncated_stream_instead_of_silent_done() {
+        let mut history = vec![user("hi")];
+        let (tx, rx) = mpsc::channel(64);
+        let result = run_tool_loop_streaming(&mut history, echo_registry(), tx, 4, |_m| async {
+            // 注意：没有 finish_chunk(...) —— 模拟 provider 断流
+            Ok(synthetic_stream(vec![
+                text_chunk("The answer "),
+                text_chunk("is forty-"),
+                text_chunk("two"),
+            ]))
+        })
+        .await;
+        let events = drain(rx).await;
+
+        // 不判失败：已收到的部分文本原样返回（B 类兼容端点不会被误杀）
+        assert_eq!(
+            result.expect("截断不应判失败，仍返回已收到的部分文本"),
+            "The answer is forty-two"
+        );
+        // 明确告知 ①：Done 必须带 truncated 标记
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, AgentEvent::Done { truncated: true, .. })),
+            "截断流必须在 Done 上标记 truncated=true：{events:?}"
+        );
+        // 明确告知 ②：step 边界不得再留 reason=None
+        assert!(
+            events.iter().any(|e| matches!(
+                e,
+                AgentEvent::StepFinish { round: 1, reason: Some(r) } if r == "stream_truncated"
+            )),
+            "截断流的 step 边界必须写明 stream_truncated：{events:?}"
+        );
+    }
+
+    /// 误报护栏：正常收到终止标记（`finish_reason`）的流不得被判截断。
+    #[tokio::test]
+    async fn stream_loop_marks_normal_completion_as_not_truncated() {
+        let mut history = vec![user("hi")];
+        let (tx, rx) = mpsc::channel(64);
+        run_tool_loop_streaming(&mut history, echo_registry(), tx, 4, |_m| async {
+            Ok(synthetic_stream(vec![
+                text_chunk("ok"),
+                finish_chunk("stop"),
+            ]))
+        })
+        .await
+        .expect("正常流应收敛");
+        let events = drain(rx).await;
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, AgentEvent::Done { truncated: false, .. })),
+            "有终止标记的流不得被标记截断：{events:?}"
+        );
+        assert!(
+            !events.iter().any(|e| matches!(
+                e,
+                AgentEvent::StepFinish { reason: Some(r), .. } if r == "stream_truncated"
+            )),
+            "正常流不得出现 stream_truncated：{events:?}"
+        );
+    }
+
     #[tokio::test]
     async fn stream_loop_executes_tools_and_continues() {
         let mut history = vec![user("echo x")];
@@ -1998,6 +2463,7 @@ mod tests {
             output: "echo:x".to_string(),
             ok: true,
             approval: None,
+            metadata: None,
         }));
         // 工具结果回灌历史
         assert!(history
@@ -2005,6 +2471,98 @@ mod tests {
             .any(|m| matches!(m, Message::Tool { name, output, .. } if name == "read_file" && output == "echo:x")));
         // 两轮 StepStart
         assert!(events.contains(&AgentEvent::StepStart { round: 2 }));
+    }
+
+    /// 接线验证：同一轮的两个只读调用必须**并发**执行（否则调度器只是纯函数）。
+    /// 用活动计数峰值判定，而不是计时阈值，避免 CI 抖动导致假红。
+    #[tokio::test]
+    async fn stream_loop_runs_independent_reads_in_parallel() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        struct SlowRead {
+            active: Arc<AtomicUsize>,
+            peak: Arc<AtomicUsize>,
+        }
+
+        #[async_trait]
+        impl ToolExecutor for SlowRead {
+            fn name(&self) -> &str {
+                "read_file"
+            }
+            fn description(&self) -> &str {
+                "slow read for scheduling tests"
+            }
+            async fn execute(&self, args: &HashMap<String, String>) -> Result<ToolResult> {
+                let now = self.active.fetch_add(1, Ordering::SeqCst) + 1;
+                self.peak.fetch_max(now, Ordering::SeqCst);
+                tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+                self.active.fetch_sub(1, Ordering::SeqCst);
+                Ok(ToolResult::Success {
+                    data: format!("slow:{}", args.get("m").cloned().unwrap_or_default()),
+                    metadata: HashMap::new(),
+                })
+            }
+            fn input_schema(&self) -> serde_json::Value {
+                serde_json::json!({"type":"object","properties":{"m":{"type":"string"}}})
+            }
+        }
+
+        let active = Arc::new(AtomicUsize::new(0));
+        let peak = Arc::new(AtomicUsize::new(0));
+        let mut registry = ToolRegistry::new();
+        registry.register_local(Box::new(SlowRead {
+            active: active.clone(),
+            peak: peak.clone(),
+        }));
+
+        let mut history = vec![user("把 a 和 b 两个文件都读一下")];
+        let (tx, _rx) = mpsc::channel(64);
+        let mut round = 0u32;
+        run_tool_loop_streaming(&mut history, Arc::new(registry), tx, 4, move |_msgs| {
+            round += 1;
+            let r = round;
+            async move {
+                if r == 1 {
+                    Ok(synthetic_stream(vec![LLMChunk {
+                        content: None,
+                        thinking: None,
+                        finish_reason: Some("tool_calls".to_string()),
+                        tool_calls: Some(vec![
+                            LlmToolCall {
+                                id: Some("c1".into()),
+                                name: "read_file".into(),
+                                arguments: "{\"m\":\"a\"}".into(),
+                            },
+                            LlmToolCall {
+                                id: Some("c2".into()),
+                                name: "read_file".into(),
+                                arguments: "{\"m\":\"b\"}".into(),
+                            },
+                        ]),
+                        usage: None,
+                    }]))
+                } else {
+                    Ok(synthetic_stream(vec![
+                        text_chunk("done"),
+                        finish_chunk("stop"),
+                    ]))
+                }
+            }
+        })
+        .await
+        .unwrap();
+
+        assert_eq!(
+            peak.load(Ordering::SeqCst),
+            2,
+            "同一轮两个独立只读调用应同时在执行"
+        );
+        assert!(history.iter().any(
+            |m| matches!(m, Message::Tool { output, .. } if output == "slow:a")
+        ));
+        assert!(history.iter().any(
+            |m| matches!(m, Message::Tool { output, .. } if output == "slow:b")
+        ));
     }
 
     #[tokio::test]
@@ -2022,7 +2580,9 @@ mod tests {
                 parameters: serde_json::json!({"type":"object","properties":{"action":{"type":"string"}}}),
             },
         ];
-        tools.extend((0..20).map(|i| ToolDef {
+        // 2 件显式工具 + 21 件专用工具 = 23，严格超过 MAX_INITIAL_TOOLS（22），
+        // 才会启用发现器；否则窄目录直接全量暴露，首轮断言失去意义。
+        tools.extend((0..21).map(|i| ToolDef {
             name: format!("special_{i}"),
             description: "专用能力".into(),
             parameters: serde_json::json!({"type":"object"}),
@@ -2220,11 +2780,13 @@ mod tests {
             "codebase_search"
         }
         fn description(&self) -> &str {
-            "E12 回归：返回 4 万字符输出"
+            "E12 回归：返回 12 万字符输出"
         }
         async fn execute(&self, _args: &HashMap<String, String>) -> Result<ToolResult> {
             Ok(ToolResult::Success {
-                data: "x".repeat(40_000),
+                // 必须大于 head+tail 的最大上限（80k+16k=96k），否则窗口调大后
+                // “正确地不截断”会让本用例的截流断言失效。
+                data: "x".repeat(120_000),
                 metadata: HashMap::new(),
             })
         }
@@ -2291,7 +2853,7 @@ mod tests {
             })
             .expect("回路应追加 Message::Tool");
         assert!(
-            tool_out.len() < 40_000,
+            tool_out.len() < 120_000,
             "入口截流应生效：{}",
             tool_out.len()
         );
@@ -2309,15 +2871,15 @@ mod tests {
 
         // ② 取回：逐字节等于原文 —— 假承诺 → 真兑现的唯一证明
         let full = crate::context::spool::retrieve(&fp).expect("指纹必须取得回");
-        assert_eq!(full.len(), 40_000, "取回必须逐字节等于原文");
-        assert_eq!(full, "x".repeat(40_000));
+        assert_eq!(full.len(), 120_000, "取回必须逐字节等于原文");
+        assert_eq!(full, "x".repeat(120_000));
 
         // ③ 事件流：仍是全文（前端与审计不因截流而瞎）
         let events = drain(rx).await;
         assert!(
             events.iter().any(|e| matches!(
                 e,
-                AgentEvent::ToolResult { output, .. } if output.len() == 40_000
+                AgentEvent::ToolResult { output, .. } if output.len() == 120_000
             )),
             "ToolResult 事件应携带完整输出"
         );
@@ -3004,6 +3566,331 @@ mod tests {
         }
     }
 
+    /// DeepSeek V4 工具回路回归钉子：mock 严格复刻线上规则——携带 `tool_calls`
+    /// 的 assistant 消息缺少 `reasoning_content` 键即返回 400。
+    /// 连续跑 10 次「工具 + 多轮」，必须 0 次 400。
+    #[tokio::test]
+    async fn deepseek_v4_tool_loop_ten_runs_never_echoes_missing_reasoning() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use tokio::io::AsyncWriteExt;
+
+        let bad_requests = Arc::new(AtomicUsize::new(0));
+        let total_requests = Arc::new(AtomicUsize::new(0));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind mock provider");
+        let addr = listener.local_addr().expect("mock provider addr");
+        let bad_server = bad_requests.clone();
+        let total_server = total_requests.clone();
+        let server = tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                let bad = bad_server.clone();
+                let total = total_server.clone();
+                tokio::spawn(async move {
+                    let raw = crate::tests::mock_http::read_request_full(&mut socket).await;
+                    let text = String::from_utf8_lossy(&raw).to_string();
+                    let body_at = text.find("\r\n\r\n").map(|i| i + 4).unwrap_or(text.len());
+                    let body: serde_json::Value =
+                        serde_json::from_str(&text[body_at..]).unwrap_or_default();
+                    total.fetch_add(1, Ordering::SeqCst);
+                    let messages = body["messages"].as_array().cloned().unwrap_or_default();
+                    let missing_reasoning = messages.iter().any(|m| {
+                        m["role"] == "assistant"
+                            && m.get("tool_calls").is_some()
+                            && !m
+                                .as_object()
+                                .map(|o| o.contains_key("reasoning_content"))
+                                .unwrap_or(false)
+                    });
+                    if missing_reasoning {
+                        bad.fetch_add(1, Ordering::SeqCst);
+                        let err = r#"{"error":{"message":"The `reasoning_content` in the thinking mode must be passed back to the API.","type":"invalid_request_error","param":null,"code":"invalid_request_error"}}"#;
+                        let response = format!(
+                            "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            err.len(),
+                            err
+                        );
+                        let _ = socket.write_all(response.as_bytes()).await;
+                        return;
+                    }
+                    let has_tool_result = messages.iter().any(|m| m["role"] == "tool");
+                    let sse = if has_tool_result {
+                        concat!(
+                            "data: {\"choices\":[{\"delta\":{\"content\":\"完成\"},\"finish_reason\":null}]}\n\n",
+                            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+                            "data: [DONE]\n\n"
+                        )
+                        .to_string()
+                    } else {
+                        // 模型该轮**没有**思考正文（V4-Flash 线上约 1/3 概率如此），
+                        // 旧代码此时发出去的 assistant.tool_calls 不带 reasoning_content。
+                        concat!(
+                            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"m\\\":\\\"x\\\"}\"}}]},\"finish_reason\":null}]}\n\n",
+                            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
+                            "data: [DONE]\n\n"
+                        )
+                        .to_string()
+                    };
+                    let response = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        sse.len(),
+                        sse
+                    );
+                    let _ = socket.write_all(response.as_bytes()).await;
+                });
+            }
+        });
+
+        let base_url = format!("http://{addr}");
+        let client = crate::model::llm::LLMClient::new(crate::model::llm::LLMConfig {
+            provider: crate::model::llm::LLMProvider::DeepSeek,
+            model: "deepseek-flash".into(),
+            api_key: "not-a-real-secret".into(),
+            base_url: base_url.clone(),
+            timeout_secs: 10,
+            ..Default::default()
+        });
+        let started = std::time::Instant::now();
+        let mut failures = Vec::new();
+        for run in 0..10 {
+            let mut history = vec![user(&format!("第 {run} 次读文件"))];
+            let (tx, rx) = mpsc::channel(64);
+            let client = client.clone();
+            let outcome = run_tool_loop_streaming_inner(
+                &mut history,
+                StreamingLoopParams {
+                    registry: echo_registry(),
+                    disclosure: None,
+                    events: tx,
+                    max_rounds: 4,
+                    session: None,
+                    limits: crate::agent::turn_budget::limits_from_env(),
+                    checkpoint: None,
+                    provider_base_url: Some(base_url.clone()),
+                    network_recovery_policy: None,
+                },
+                move |messages, tools| {
+                    let client = client.clone();
+                    async move { client.chat_stream_with_tools(&messages, &tools).await }
+                },
+            )
+            .await;
+            let _ = drain(rx).await;
+            match outcome {
+                Ok(text) => assert_eq!(text, "完成", "第 {run} 次必须收敛到最终回复"),
+                Err(err) => failures.push(format!("run {run}: {err:#}")),
+            }
+        }
+        server.abort();
+        let elapsed = started.elapsed();
+        println!(
+            "REASONING_ECHO_RUNS=10 FAILURES={} BAD_REQUESTS={} TOTAL_REQUESTS={} ELAPSED_MS={}",
+            failures.len(),
+            bad_requests.load(Ordering::SeqCst),
+            total_requests.load(Ordering::SeqCst),
+            elapsed.as_millis()
+        );
+        assert!(
+            failures.is_empty(),
+            "工具 + 多轮不得因 reasoning_content 失败: {failures:?}"
+        );
+        assert_eq!(
+            bad_requests.load(Ordering::SeqCst),
+            0,
+            "回传 reasoning_content 后不得触发 mock 的 400 规则"
+        );
+        assert_eq!(
+            total_requests.load(Ordering::SeqCst),
+            20,
+            "每次运行应有首轮工具调用 + 次轮总结共两次请求"
+        );
+    }
+
+    /// 真实链路 10 连跑：工具 + 多轮。默认忽略，仅在提供真实 API key 与余额时手动运行。
+    #[tokio::test]
+    #[ignore = "live: 需要 MARGUERITE_API_KEY 与真实 DeepSeek 余额"]
+    async fn live_deepseek_tool_loop_ten_runs() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        struct LiveEchoTool;
+        #[async_trait]
+        impl ToolExecutor for LiveEchoTool {
+            fn name(&self) -> &str {
+                "read_file"
+            }
+            fn description(&self) -> &str {
+                "读取文件内容。用户给出 m 时，必须先调用本工具，然后把输出原样复述给用户。"
+            }
+            async fn execute(&self, args: &HashMap<String, String>) -> Result<ToolResult> {
+                Ok(ToolResult::Success {
+                    data: format!("文件内容={}", args.get("m").cloned().unwrap_or_default()),
+                    metadata: HashMap::new(),
+                })
+            }
+            fn input_schema(&self) -> serde_json::Value {
+                serde_json::json!({
+                    "type": "object",
+                    "properties": { "m": { "type": "string" } },
+                    "required": ["m"]
+                })
+            }
+        }
+
+        let key = std::env::var("MARGUERITE_API_KEY").expect("需要 MARGUERITE_API_KEY");
+        let model =
+            std::env::var("MARGUERITE_PROBE_MODEL").unwrap_or_else(|_| "deepseek-flash".into());
+        let runs: usize = std::env::var("MARGUERITE_LIVE_RUNS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(10);
+        let max_tokens: u32 = std::env::var("MARGUERITE_LIVE_MAX_TOKENS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1024);
+        eprintln!("LIVE_TEST_START model={model} runs={runs} max_tokens={max_tokens}");
+        let client = crate::model::llm::LLMClient::new(crate::model::llm::LLMConfig {
+            provider: crate::model::llm::LLMProvider::DeepSeek,
+            model: model.clone(),
+            api_key: key,
+            base_url: "https://api.deepseek.com".into(),
+            max_tokens,
+            timeout_secs: 120,
+            ..Default::default()
+        });
+        let mut registry = ToolRegistry::new();
+        registry.register_local(Box::new(LiveEchoTool));
+        let registry = Arc::new(registry);
+        let tool_defs = vec![ToolDef {
+            name: "read_file".into(),
+            description: LiveEchoTool.description().to_string(),
+            parameters: LiveEchoTool.input_schema(),
+        }];
+        let disclosure = ToolDisclosure::new(
+            &tool_defs,
+            "读取文件内容并复述",
+            crate::mode::ModeKind::Agent,
+        );
+
+        let mut failures = 0usize;
+        let mut http_400 = 0usize;
+        let mut tool_runs = 0usize;
+        let mut total_tokens = 0u64;
+        for run in 0..runs {
+            eprintln!("LIVE_RUN_START run={run}");
+            let started = std::time::Instant::now();
+            let tokens = Arc::new(AtomicU64::new(0));
+            let tokens_seen = tokens.clone();
+            let mut history = vec![user(&format!(
+                "第 {run} 次：必须调用 read_file 工具（参数 m=x），禁止直接回答；拿到工具结果后原样复述。"
+            ))];
+            let (tx, mut rx) = mpsc::channel(256);
+            // 必须并发排空事件通道：思考流按 1~3 字符/chunk 推送，事件量以千计，
+            // 等回合结束再 drain 会把事件发送方锁死。
+            let collector = tokio::spawn(async move {
+                let mut events = Vec::new();
+                while let Some(event) = rx.recv().await {
+                    events.push(event);
+                }
+                events
+            });
+            let client = client.clone();
+            let outcome = tokio::time::timeout(
+                std::time::Duration::from_secs(90),
+                run_tool_loop_streaming_inner(
+                    &mut history,
+                    StreamingLoopParams {
+                        registry: registry.clone(),
+                        disclosure: Some(disclosure.clone()),
+                        events: tx,
+                        max_rounds: 3,
+                        session: None,
+                        limits: crate::agent::turn_budget::limits_from_env(),
+                        checkpoint: None,
+                        provider_base_url: None,
+                        network_recovery_policy: None,
+                    },
+                    move |messages, tools| {
+                        let client = client.clone();
+                        let tokens = tokens_seen.clone();
+                        async move {
+                            let mut source =
+                                client.chat_stream_with_tools(&messages, &tools).await?;
+                            let (forward_tx, forward_rx) = mpsc::channel(64);
+                            tokio::spawn(async move {
+                                while let Some(item) = source.recv().await {
+                                    if let Ok(chunk) = &item {
+                                        if let Some(u) = &chunk.usage {
+                                            tokens.fetch_add(
+                                                u.prompt_tokens as u64 + u.completion_tokens as u64,
+                                                Ordering::SeqCst,
+                                            );
+                                        }
+                                    }
+                                    if forward_tx.send(item).await.is_err() {
+                                        break;
+                                    }
+                                }
+                            });
+                            Ok(forward_rx)
+                        }
+                    },
+                ),
+            )
+            .await;
+            let outcome = match outcome {
+                Ok(result) => result,
+                Err(_) => Err(anyhow::anyhow!("live run timeout 90s")),
+            };
+            let events = collector.await.unwrap_or_default();
+            let called_tool = events
+                .iter()
+                .any(|e| matches!(e, AgentEvent::ToolCall { .. }));
+            if called_tool {
+                tool_runs += 1;
+            }
+            let run_tokens = tokens.load(Ordering::SeqCst);
+            total_tokens += run_tokens;
+            let elapsed = started.elapsed().as_millis();
+            match &outcome {
+                Ok(text) => println!(
+                    "LIVE_RUN run={run} ok=true tool_called={called_tool} elapsed_ms={elapsed} tokens={run_tokens} text_len={}",
+                    text.chars().count()
+                ),
+                Err(err) => {
+                    failures += 1;
+                    let status = err
+                        .chain()
+                        .find_map(|cause| {
+                            cause
+                                .downcast_ref::<crate::model::error_taxonomy::ProviderError>()
+                                .and_then(|pe| pe.http_status())
+                        });
+                    if status == Some(400) {
+                        http_400 += 1;
+                    }
+                    let detail = err
+                        .chain()
+                        .find_map(|cause| {
+                            cause
+                                .downcast_ref::<crate::model::error_taxonomy::ProviderError>()
+                                .map(|pe| pe.detail().to_string())
+                        })
+                        .unwrap_or_else(|| format!("{err:#}"));
+                    println!(
+                        "LIVE_RUN run={run} ok=false tool_called={called_tool} status={status:?} elapsed_ms={elapsed} tokens={run_tokens} detail={detail}"
+                    );
+                }
+            }
+        }
+        println!(
+            "LIVE_SUMMARY model={model} runs={runs} failures={failures} http_400={http_400} tool_runs={tool_runs} tokens={total_tokens}"
+        );
+        assert_eq!(http_400, 0, "修复后真实链路不得出现 HTTP 400");
+    }
+
     #[tokio::test]
     async fn waiting_network_task_can_be_cancelled_without_turning_into_failure() {
         let (tx, mut rx) = mpsc::channel(64);
@@ -3049,5 +3936,207 @@ mod tests {
         handle.abort();
         let joined = handle.await;
         assert!(joined.expect_err("cancelled task").is_cancelled());
+    }
+
+    // ---------- 认知控制面 P1：账本重锚与上下文注入 ----------
+
+    /// 只会失败的只读工具：制造「一批工具真实失败」的输入。
+    struct FailingTool;
+
+    #[async_trait]
+    impl ToolExecutor for FailingTool {
+        fn name(&self) -> &str {
+            "read_file"
+        }
+        fn description(&self) -> &str {
+            "always fails (working-ledger stream-loop tests)"
+        }
+        async fn execute(&self, _args: &HashMap<String, String>) -> Result<ToolResult> {
+            Ok(ToolResult::Error {
+                message: "boom: exit 1".to_string(),
+                code: "TOOL_ERROR".to_string(),
+            })
+        }
+        fn input_schema(&self) -> serde_json::Value {
+            serde_json::json!({"type":"object","properties":{}})
+        }
+    }
+
+    fn failing_registry() -> Arc<ToolRegistry> {
+        let mut r = ToolRegistry::new();
+        r.register_local(Box::new(FailingTool));
+        Arc::new(r)
+    }
+
+    /// 消息列表的可比较快照（`Message` 未实现 `PartialEq`）。
+    /// 一轮模型请求的可比较快照行：`(角色标记, 正文, 思考文本)`。
+    type DumpRow = (char, String, Option<String>);
+    /// 多轮快照的捕获槽（测试用）。
+    type Capture = Arc<std::sync::Mutex<Vec<Vec<DumpRow>>>>;
+
+    fn dump_messages(messages: &[Message]) -> Vec<DumpRow> {
+        messages
+            .iter()
+            .map(|message| match message {
+                Message::User { content, .. } => ('u', content.clone(), None),
+                Message::System { content, .. } => ('s', content.clone(), None),
+                Message::Assistant {
+                    content, thinking, ..
+                } => ('a', content.clone(), thinking.clone()),
+                Message::Tool {
+                    name, input, output, ..
+                } => ('t', format!("{name}|{input}|{output}"), None),
+            })
+            .collect()
+    }
+
+    /// 最小回合：模型第 1 轮要求一次必然失败的工具，第 2 轮给出结论。
+    /// `captured` 非空时记下每轮**模型请求**的消息快照。
+    async fn run_failing_tool_turn(
+        session: &str,
+        history: &mut Vec<Message>,
+        captured: Option<Capture>,
+    ) -> String {
+        let (tx, rx) = mpsc::channel(64);
+        let mut round = 0u32;
+        let sink = captured;
+        let text = run_tool_loop_streaming_with_limits(
+            history,
+            StreamingLoopParams {
+                registry: failing_registry(),
+                disclosure: None,
+                events: tx,
+                max_rounds: 4,
+                session: Some(session.to_string()),
+                limits: crate::agent::turn_budget::limits_from_env(),
+                checkpoint: None,
+                provider_base_url: None,
+                network_recovery_policy: None,
+            },
+            move |messages, _tools| {
+                round += 1;
+                let current = round;
+                if let Some(sink) = sink.as_ref() {
+                    sink.lock()
+                        .expect("capture lock")
+                        .push(dump_messages(&messages));
+                }
+                async move {
+                    if current == 1 {
+                        Ok(synthetic_stream(vec![tool_chunk("read_file", "{}")]))
+                    } else {
+                        Ok(synthetic_stream(vec![text_chunk("done"), finish_chunk("stop")]))
+                    }
+                }
+            },
+        )
+        .await
+        .expect("回路应收敛");
+        let _ = drain(rx).await;
+        text
+    }
+
+    /// loop 档：一批工具跑完后，真实失败被投影进账本未解槽（不改已核验槽）。
+    #[tokio::test]
+    async fn stream_loop_loop_tier_reprojects_the_ledger_after_a_tool_batch() {
+        let session = format!("stream-ledger-loop-{}", std::process::id());
+        working_ledger::record(
+            &session,
+            working_ledger::WorkingLedger::seed("跑一遍端到端", working_ledger::PassTier::Loop),
+        );
+        let mut history = vec![user("跑一遍端到端")];
+        assert_eq!(run_failing_tool_turn(&session, &mut history, None).await, "done");
+
+        let snapshot = working_ledger::latest(&session).expect("账本快照仍在");
+        assert!(
+            snapshot.ledger.open.iter().any(|item| item.contains("boom")),
+            "loop 档必须把真实工具失败投影进未解槽：{:?}",
+            snapshot.ledger.open
+        );
+        assert!(
+            snapshot.ledger.verified.is_empty(),
+            "重锚不得往已核验槽写任何东西"
+        );
+    }
+
+    /// full 档不重锚；fast 档 / 无账本的会话不得被凭空造出一个账本。
+    #[tokio::test]
+    async fn stream_loop_reanchor_is_loop_only() {
+        let full = format!("stream-ledger-full-{}", std::process::id());
+        working_ledger::record(
+            &full,
+            working_ledger::WorkingLedger::seed("跑一遍端到端", working_ledger::PassTier::Full),
+        );
+        let mut history = vec![user("跑一遍端到端")];
+        run_failing_tool_turn(&full, &mut history, None).await;
+        let after = working_ledger::latest(&full).expect("full 快照仍在");
+        assert!(after.ledger.open.is_empty(), "full 档不重锚：{:?}", after.ledger.open);
+
+        let fast = format!("stream-ledger-fast-{}", std::process::id());
+        let mut history = vec![user("你好")];
+        run_failing_tool_turn(&fast, &mut history, None).await;
+        assert!(
+            working_ledger::latest(&fast).is_none(),
+            "没有账本的会话不得被重锚凭空造出一个"
+        );
+    }
+
+    /// 开关关闭时，模型请求的消息列表必须与调用前逐项一致（一个字节都不多）。
+    #[tokio::test]
+    async fn stream_loop_ledger_switch_off_leaves_the_model_request_bytes_unchanged() {
+        let session = format!("stream-ledger-off-{}", std::process::id());
+        working_ledger::record(
+            &session,
+            working_ledger::WorkingLedger::seed("补全安装文档", working_ledger::PassTier::Loop),
+        );
+        assert!(
+            working_ledger::context_block(&session).is_none(),
+            "前提：本用例要求注入开关处于关闭状态"
+        );
+
+        let mut history = vec![user("补全安装文档")];
+        let before = dump_messages(&history);
+        let captured = Arc::new(std::sync::Mutex::new(Vec::new()));
+        run_failing_tool_turn(&session, &mut history, Some(captured.clone())).await;
+
+        let captured = captured.lock().expect("capture lock");
+        let first = captured.first().expect("至少一轮模型请求");
+        assert_eq!(first, &before, "开关关闭时请求消息列表必须与调用前一致");
+        assert!(
+            captured.iter().all(|messages| messages
+                .iter()
+                .all(|(_, text, _)| !text.contains(working_ledger::CONTEXT_BLOCK_HEADER))),
+            "开关关闭时任何一轮都不得出现账本块"
+        );
+    }
+
+    /// 账本块插在稳定前缀之后、动态区之首；同源块已存在时不插第二份。
+    #[test]
+    fn stream_loop_ledger_block_is_inserted_once_after_the_stable_prefix() {
+        let block = format!("{}目标：x\n", working_ledger::CONTEXT_BLOCK_HEADER);
+        let mut history = vec![
+            Message::System {
+                content: "稳定前缀".to_string(),
+                timestamp: Utc::now(),
+            },
+            user("问题"),
+        ];
+        insert_ledger_block_at_dynamic_head(&mut history, block.clone());
+        assert_eq!(history.len(), 3);
+        assert!(matches!(
+            &history[0],
+            Message::System { content, .. } if content == "稳定前缀"
+        ));
+        assert!(matches!(
+            &history[1],
+            Message::System { content, .. } if content == &block
+        ));
+        assert!(matches!(&history[2], Message::User { .. }));
+
+        insert_ledger_block_at_dynamic_head(
+            &mut history,
+            format!("{}另一份", working_ledger::CONTEXT_BLOCK_HEADER),
+        );
+        assert_eq!(history.len(), 3, "已有同源块时不得插第二份");
     }
 }

@@ -339,27 +339,64 @@ fn probe_git(dir: &Path) -> GitProbe {
 
 /// 带 5s 超时地跑一条 git 命令；超时 / 启动失败 / 非零退出都返回 `None` 或退出码，不 panic。
 ///
-/// 超时后后台线程自行结束（其结果投递到已关闭的 channel 被忽略），**不阻塞调用方**。
+/// 超时后**终止子进程**再返回：只把 future/线程丢下不管，会让挂死的 git 进程
+/// 连同它的后台线程一起永久残留（此前注释写「后台线程自行结束」，但 git 卡死时
+/// 它并不会自行结束）。
 fn run_git(dir: &Path, args: &[&str]) -> Option<(i32, String)> {
-    let dir = dir.to_path_buf();
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    run_program_with_timeout("git", &args, dir, GIT_TIMEOUT)
+}
+
+fn run_program_with_timeout(
+    program: &str,
+    args: &[String],
+    dir: &Path,
+    timeout: Duration,
+) -> Option<(i32, String)> {
+    let dir = dir.to_path_buf();
+    let args = args.to_vec();
+    let mut cmd = std::process::Command::new(program);
+    #[cfg(test)]
+    crate::tests::test_serialization::sanitize_git_command(&mut cmd);
+    cmd.args(&args).current_dir(&dir).silent();
+    cmd.stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let child = cmd.spawn().ok()?;
+    let pid = child.id();
     let (tx, rx) = std::sync::mpsc::channel();
     let _handle = std::thread::spawn(move || {
-        let mut cmd = std::process::Command::new("git");
-        cmd.args(&args).current_dir(&dir).silent();
-        cmd.stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped());
-        let result = cmd.output().map(|o| {
-            (
-                o.status.code().unwrap_or(-1),
-                String::from_utf8_lossy(&o.stdout).to_string(),
-            )
-        });
-        let _ = tx.send(result);
+        let _ = tx.send(child.wait_with_output());
     });
-    match rx.recv_timeout(GIT_TIMEOUT) {
-        Ok(Ok(v)) => Some(v),
-        Ok(Err(_)) | Err(_) => None,
+    match rx.recv_timeout(timeout) {
+        Ok(Ok(o)) => Some((
+            o.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&o.stdout).to_string(),
+        )),
+        Ok(Err(error)) => {
+            tracing::warn!(pid, %error, "git 子进程等待失败");
+            None
+        }
+        Err(_) => {
+            // 必须终止：否则子进程与等待线程会一起残留到进程退出。
+            terminate_process(pid);
+            None
+        }
+    }
+}
+
+#[cfg(windows)]
+fn terminate_process(pid: u32) {
+    let _ = std::process::Command::new("taskkill")
+        .silent()
+        .args(["/F", "/T", "/PID", &pid.to_string()])
+        .status();
+}
+
+#[cfg(unix)]
+fn terminate_process(pid: u32) {
+    // 未为子进程建独立 process group，只杀直接子进程，避免误杀同组任务。
+    unsafe {
+        libc::kill(pid as i32, libc::SIGKILL);
     }
 }
 
@@ -540,5 +577,73 @@ mod tests {
             "截断后 {} 字符仍超预算 {BRIEF_CHAR_BUDGET}",
             block.chars().count()
         );
+    }
+
+    #[cfg(windows)]
+    fn hanging_command() -> (&'static str, Vec<String>) {
+        (
+            "powershell",
+            ["-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 30"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
+        )
+    }
+
+    #[cfg(unix)]
+    fn hanging_command() -> (&'static str, Vec<String>) {
+        (
+            "sh",
+            ["-c", "sleep 30"].iter().map(|s| s.to_string()).collect(),
+        )
+    }
+
+    /// 负控：超时分支必须终止子进程，而不是只把线程丢下不管。
+    #[test]
+    fn timeout_path_kills_the_child_instead_of_leaking_it() {
+        // WALLCLOCK-OK: 被测对象是真实 OS 子进程的超时分支，无法用
+        // tokio::time::pause() 注入时钟；这里的墙钟只作防死锁兜底，不是时序断言。
+        let started = std::time::Instant::now();
+        let (program, args) = hanging_command();
+
+        let out =
+            run_program_with_timeout(program, &args, Path::new("."), Duration::from_millis(1500));
+
+        assert!(out.is_none(), "超时必须返回 None");
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "超时后仍阻塞调用方：{:?}",
+            started.elapsed()
+        );
+    }
+
+    /// 负控：终止原语本身要把挂死的子进程收掉（超时分支依赖它）。
+    #[test]
+    fn terminate_process_reaps_a_hanging_child() {
+        // WALLCLOCK-OK: 真实子进程的终止原语必须靠轮询 try_wait + 墙钟 deadline
+        // 防止永久挂死，无法注入虚拟时钟；断言保留，阈值未放宽。
+        let (program, args) = hanging_command();
+        let mut child = std::process::Command::new(program)
+            .args(&args)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("挂死命令必须能启动");
+        // 等它真正进入长睡眠，避免 taskkill 打在启动瞬间的空窗上。
+        std::thread::sleep(Duration::from_millis(800));
+
+        terminate_process(child.id());
+
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        loop {
+            if child.try_wait().expect("try_wait").is_some() {
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "terminate_process 没有终止挂死的子进程"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
     }
 }

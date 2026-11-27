@@ -118,7 +118,7 @@ pub fn sensory_search(params: &Value) -> Value {
         .and_then(Value::as_str)
         .unwrap_or("");
     let query = params.get("query").and_then(Value::as_str).unwrap_or("");
-    let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(20) as usize;
+    let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(DEFAULT_MEMORY_LIMIT) as usize;
     if session_key.is_empty() || query.is_empty() {
         return json!({ "items": [] });
     }
@@ -138,7 +138,7 @@ pub fn sensory_search(params: &Value) -> Value {
     let items: Vec<Value> = scored
         .into_iter()
         .take(limit.max(1))
-        .map(|(overlap, _, e)| json!({ "text": truncate_chars(&e.text, 400), "overlap": overlap }))
+        .map(|(overlap, _, e)| json!({ "text": truncate_chars(&e.text, EXCERPT_CHARS), "overlap": overlap }))
         .collect();
     json!({ "items": items, "total": ctx.entries.len() })
 }
@@ -148,7 +148,7 @@ pub fn sensory_search(params: &Value) -> Value {
 /// `agentId` / `sessionKey` 给出时按 bot 归属过滤；都不给 = Legacy（只看旧共享行）。
 pub fn short_term_search(params: &Value) -> Value {
     let query = params.get("query").and_then(Value::as_str).unwrap_or("");
-    let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(20) as usize;
+    let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(DEFAULT_MEMORY_LIMIT) as usize;
     if query.is_empty() {
         return json!({ "items": [] });
     }
@@ -179,7 +179,7 @@ pub fn short_term_search(params: &Value) -> Value {
 /// `agentId` / `sessionKey` 给出时按 bot 归属过滤；都不给 = Legacy（只看旧共享行）。
 pub fn long_term_search(params: &Value) -> Value {
     let query = params.get("query").and_then(Value::as_str).unwrap_or("");
-    let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(20) as usize;
+    let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(DEFAULT_MEMORY_LIMIT) as usize;
     if query.is_empty() {
         return json!({ "items": [] });
     }
@@ -364,6 +364,12 @@ pub fn layers_status(_params: &Value) -> Value {
         ],
     })
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 记忆检索的默认条数与摘要截断长度。
+const DEFAULT_MEMORY_LIMIT: u64 = 20;
+const EXCERPT_CHARS: usize = 400;
 
 #[cfg(test)]
 mod tests {

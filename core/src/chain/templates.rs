@@ -240,8 +240,8 @@ fn step(
         step_type,
         target: target.to_string(),
         params,
-        max_retries: 1,
-        timeout_sec: 60,
+        max_retries: DEFAULT_MAX_RETRIES,
+        timeout_sec: DEFAULT_TIMEOUT_SEC,
         fallback: None,
         requires_approval: false,
         guard: false,
@@ -281,6 +281,12 @@ fn step_fallback(
     s.fallback = Some(Box::new(fallback));
     s
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 模板链的缺省重试次数与单步超时（秒）。
+const DEFAULT_MAX_RETRIES: u32 = 1;
+const DEFAULT_TIMEOUT_SEC: u64 = 60;
 
 #[cfg(test)]
 mod tests {

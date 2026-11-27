@@ -312,7 +312,7 @@ pub struct DispatchRequest {
 }
 
 fn default_timeout() -> u64 {
-    600
+    DEFAULT_DISPATCH_TIMEOUT_SECS
 }
 
 impl DispatchRequest {
@@ -731,6 +731,10 @@ async fn binary_exists(bin: &Path) -> bool {
         .await
         .is_ok()
 }
+
+
+/// 分派请求的默认超时（秒）。
+const DEFAULT_DISPATCH_TIMEOUT_SECS: u64 = 600;
 
 #[cfg(test)]
 mod tests {

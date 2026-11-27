@@ -100,7 +100,7 @@ impl FailoverPolicy {
         let selected = candidates.first().cloned().ok_or(FailoverError::NoCredentials {
             unavailable_count: skipped.len(),
         })?;
-        Ok(FailoverDecision { selected, candidates, skipped, fallback: false, attempts: 0 })
+        Ok(FailoverDecision { selected, candidates, skipped, fallback: false, attempts: NO_ATTEMPTS })
     }
 
     /// Execute candidates in deterministic order; failed providers are skipped locally.
@@ -122,7 +122,7 @@ impl FailoverPolicy {
                     selected: candidate.clone(),
                     fallback: attempts > 1,
                     attempts,
-                    failures: attempts - 1,
+                    failures: attempts - FIRST_FAILURE,
                 });
             }
         }
@@ -135,6 +135,12 @@ impl FailoverPolicy {
         candidates
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 故障转移：首次决策没有历史失败，失败计数从 1 起算。
+const NO_ATTEMPTS: usize = 0;
+const FIRST_FAILURE: usize = 1;
 
 #[cfg(test)]
 mod tests {

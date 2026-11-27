@@ -62,7 +62,8 @@ pub fn artifacts_list(params: &Value) -> Value {
             "session_key": a.session_key,
             "sha256": a.sha256.as_deref().unwrap_or(""),
             // 磁盘实况：登记过不等于还在（可能被移动/删除/外部清理）。
-            "present": std::path::Path::new(&a.path).exists(),
+            // 用登记时的绝对路径核验；相对路径的 cwd 不是会话工作区。
+            "present": std::path::Path::new(a.abs_path.as_deref().unwrap_or(&a.path)).exists(),
         })).collect::<Vec<_>>(),
         "has_more": has_more,
         "next_cursor": next_cursor,
@@ -80,7 +81,7 @@ fn artifact_value(a: &ArtifactEntry) -> Value {
         "mime": a.mime.as_deref().unwrap_or(""),
         "session_key": a.session_key,
         "sha256": a.sha256.as_deref().unwrap_or(""),
-        "present": std::path::Path::new(&a.path).is_file(),
+        "present": std::path::Path::new(a.abs_path.as_deref().unwrap_or(&a.path)).is_file(),
     })
 }
 
@@ -130,8 +131,8 @@ pub fn artifacts_register(params: &Value) -> Value {
 
 /// `artifacts.open_in_system`：调用 OS 默认程序打开已登记产物。
 ///
-/// 无 id 时的裸 `path` 只允许**工作区根目录内**的普通文件（W3.2）：旧实现直接
-/// `cmd /c start <任意路径>`，等于给前端开了一个任意文件/可执行程序的启动口。
+/// 无 id 时的裸 `path` 只允许**工作区根目录内**的普通文件（W3.2）：直接
+/// `cmd /c start <任意路径>` 等于给前端开一个任意文件/可执行程序的启动口。
 /// 已登记产物按台账路径放行（可能在临时目录），但仍拦截可执行扩展名与控制字符。
 pub fn artifacts_open_in_system(params: &Value) -> Value {
     let id = params.get("id").and_then(Value::as_str).unwrap_or("");
@@ -280,7 +281,7 @@ pub fn artifacts_edit_inline(params: &Value) -> Value {
 /// 图片显示即可，代价是缩略图网格会拉整图（已知差距，见 AGENTS.md）。
 ///
 /// Rust 台账里查不到 id 时**兜底问侧车**（R61）：控制台展示的产物有两种来源 —— Rust
-/// `artifacts.register` 登记的与侧车台账里的。此前 Rust 一律 404，于是「Python 引擎产出的产物
+/// `artifacts.register` 登记的与侧车台账里的。Rust 若一律 404，「Python 引擎产出的产物
 /// 点下载必失败」。侧车离线则保持 404（不假装成功、也不把 501 伪装成下载结果）。
 pub async fn artifact_download(
     State(state): State<std::sync::Arc<GatewayState>>,
@@ -324,12 +325,12 @@ pub async fn artifact_download(
             Some(resp) if resp.status() != StatusCode::NOT_FOUND => resp,
             // 侧车 404：回本进程同形的载荷（前端只认 code=NOT_FOUND）
             Some(_) => artifact_not_found(),
-            // 侧车离线：保持既有 404 语义（此前行为逐字不变）
+            // 侧车离线：保持既有 404 语义（契约逐字不变）
             None => artifact_not_found(),
         };
     };
     // 会话归属：pyengine 的同一路由在会话键缺失/不符时回 404（`_session_id_for_download`
-    // 拿不到会话即 NOT_FOUND）。此前 Rust 只认 id，于是换一个会话键（或不带）也能读走
+    // 拿不到会话即 NOT_FOUND）。Rust 若只认 id，换一个会话键（或不带）也能读走
     // 别的会话的产物 —— 与侧车契约分歧，也是越权面。回 404 而不是 403 同样是刻意的：
     // 403 会泄露「这个 id 存在」。
     if requested_session_key(&headers, &uri).as_deref() != Some(entry.session_key.as_str()) {

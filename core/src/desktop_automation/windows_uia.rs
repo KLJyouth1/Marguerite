@@ -21,7 +21,9 @@
 //! - 结果经 `mpsc` 通道回传，配合 `recv_timeout` 兜底「目标窗口无响应」——绝不让调用方永久挂死；
 //! - [`WindowsUiaSource`] 自身保持**零状态**（`Default + Clone`），因此天然 `Send + Sync`。
 //!
-//! 代价是每次快照约 1–3 ms 的线程创建开销；换来的是「无跨公寓 UB + 无残留 COM 状态 + 超时可控」。
+//! 代价是每次快照约 1–3 ms 的线程创建开销；换来的是「无跨公寓 UB + 超时可控」。
+//! 注意超时只是**放弃等待**：COM 调用无法安全强杀，工作线程要等系统调用自己返回
+//! 才会结束，因此卡死窗口会短暂留下一个线程（不是进程，也不再阻塞调用方）。
 //!
 //! # 失败语义（沿用仓内 vision 通道惯例）
 //!
@@ -36,6 +38,7 @@ use std::time::Duration;
 
 use windows::Win32::Foundation::{FALSE, HWND};
 use windows::Win32::System::Com::{
+
     CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_APARTMENTTHREADED, SAFEARRAY,
 };
 use windows::Win32::System::Ole::{
@@ -268,7 +271,7 @@ fn visit(
             if let Ok(ids) = read_runtime_id(&c) {
                 out.push((format_runtime_id(&ids), c.clone()));
             }
-            visit(walker, &c, out, depth + 1, limits);
+            visit(walker, &c, out, depth + DEPTH_STEP, limits);
             child = walker.GetNextSiblingElement(&c).ok();
         }
     }
@@ -687,7 +690,7 @@ fn locate(uia: &IUIAutomation, ref_id: &str) -> Result<IUIAutomationElement, A11
     let walker = unsafe { uia.ControlViewWalker() }
         .map_err(|e| A11yError::OsFailure(format!("取 ControlViewWalker 失败: {e}")))?;
     let mut raw: Vec<(String, IUIAutomationElement)> = Vec::new();
-    visit(&walker, &root, &mut raw, 0, Limits::default());
+    visit(&walker, &root, &mut raw, ROOT_DEPTH, Limits::default());
     raw.iter()
         .find(|(id, _)| *id == want)
         .map(|(_, e)| e.clone())
@@ -701,7 +704,7 @@ fn enumerate_foreground(limits: Limits) -> Result<UiSnapshot, A11yError> {
         let walker = unsafe { uia.ControlViewWalker() }
             .map_err(|e| A11yError::OsFailure(format!("取 ControlViewWalker 失败: {e}")))?;
         let mut raw: Vec<(String, IUIAutomationElement)> = Vec::new();
-        visit(&walker, &root, &mut raw, 0, limits);
+        visit(&walker, &root, &mut raw, ROOT_DEPTH, limits);
         let mut nodes = Vec::new();
         for (ref_id, el) in &raw {
             if nodes.len() >= limits.max_nodes {
@@ -789,6 +792,12 @@ impl A11ySource for WindowsUiaSource {
         perform_by_ref(ref_id, op)
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// UIA 树遍历：根深度为 0，每下钻一层加 1。
+const ROOT_DEPTH: usize = 0;
+const DEPTH_STEP: usize = 1;
 
 #[cfg(test)]
 mod tests {

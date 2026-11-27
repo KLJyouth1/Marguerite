@@ -299,13 +299,16 @@ fn receipt_with(conn: Option<&Connection>, session: &str, window: &Window, limit
         .into_iter()
         .filter(|a| window.contains(Utc.timestamp_opt(a.ts, 0).single().unwrap_or_else(Utc::now)))
         .map(|a| {
-            let path = std::path::Path::new(&a.path);
+            // 展示路径相对工作区；进程 cwd 不是工作区，磁盘核验必须用登记时
+            // 保存的绝对路径。旧条目没有 abs_path 时退回原路径（如实判缺失）。
+            let disk = a.abs_path.as_deref().unwrap_or(&a.path);
+            let path = std::path::Path::new(disk);
             let on_disk = path.is_file();
             let actual_size = std::fs::metadata(path)
                 .ok()
                 .filter(|metadata| metadata.is_file())
                 .map(|metadata| metadata.len());
-            let actual_sha256 = crate::tools::file_change::sha256_of(&a.path);
+            let actual_sha256 = crate::tools::file_change::sha256_of(disk);
             let validation_error = if on_disk && actual_size.is_some_and(|size| size > 0) {
                 crate::tools::ooxml::validate_office_container(path)
                     .err()

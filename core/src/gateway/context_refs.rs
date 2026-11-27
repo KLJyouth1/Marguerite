@@ -533,6 +533,7 @@ mod tests {
             mime: Some("text/markdown".to_string()),
             session_key: "s".to_string(),
             sha256: None,
+            abs_path: Some(path.display().to_string()),
         };
         let rendered = render_artifact(&entry).expect("registered text artifact should render");
         assert!(rendered.contains("report.md"));

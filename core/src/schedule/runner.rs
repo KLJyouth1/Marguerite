@@ -59,7 +59,7 @@ pub fn tick_interval_from_env() -> Duration {
         .ok()
         .and_then(|raw| raw.trim().parse::<u64>().ok())
         .unwrap_or(DEFAULT_TICK_INTERVAL_MS)
-        .clamp(50, 3_600_000);
+        .clamp(MIN_TICK_MS, 3_600_000);
     Duration::from_millis(ms)
 }
 
@@ -78,11 +78,14 @@ pub fn local_time(ms: i64) -> String {
 ///
 /// 会话消息是投递本体；Status 事件只用于通知在线客户端刷新历史。
 /// `delivery_key` 同时作为会话消息幂等键，重复发布不会写第二条。
+///
+/// 返回值是「会话消息是否真的落库」：`cron.run` 手动触发必须据此回真话
+/// （写库失败时不能回 `ok:true`），调度循环则只关心条数、可忽略。
 pub fn publish_delivery(
     bus: &EventBus,
     sessions: &crate::persistence::session::SessionManager,
     d: &DueDelivery,
-) {
+) -> bool {
     let kind = if d.missed {
         "schedule.missed"
     } else {
@@ -161,6 +164,7 @@ pub fn publish_delivery(
         }),
         d.reminder.session.as_str(),
     ));
+    persisted
 }
 
 /// 启动补跑：只补进程启动前就已错过的项，每项合并为一次。
@@ -211,7 +215,7 @@ pub fn next_wake_at(store: &ScheduleStore, now_ms: i64, interval: Duration) -> i
     match store.next_due_at() {
         Some(next) if next > now_ms => now_ms.saturating_add((next - now_ms).min(interval_ms)),
         // 已到期却仍未被 claim 成功（多连接竞争/写锁）：50ms 后重试，避免 1ms 忙等。
-        Some(_) => now_ms.saturating_add(50),
+        Some(_) => now_ms.saturating_add(TICK_STEP_MS),
         None => now_ms.saturating_add(interval_ms),
     }
 }
@@ -274,7 +278,7 @@ pub async fn spawn_default(bus: EventBus) {
                         path = %session_path.display(),
                         "会话历史库打开失败，5s 后重试（提醒不会冒充已送达）"
                     );
-                    tokio::time::sleep(Duration::from_secs(5)).await;
+                    tokio::time::sleep(Duration::from_secs(SCHEDULE_POLL_SECS)).await;
                     continue;
                 }
                 let (_tx, rx) = tokio::sync::watch::channel(false);
@@ -287,11 +291,18 @@ pub async fn spawn_default(bus: EventBus) {
                     err = %e,
                     "提醒台账打开失败，5s 后重试（不阻塞网关启动）"
                 );
-                tokio::time::sleep(Duration::from_secs(5)).await;
+                tokio::time::sleep(Duration::from_secs(SCHEDULE_POLL_SECS)).await;
             }
         }
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 调度轮询：最小粒度 50ms，扫表间隔 5s。
+const MIN_TICK_MS: u64 = 50;
+const TICK_STEP_MS: i64 = 50;
+const SCHEDULE_POLL_SECS: u64 = 5;
 
 #[cfg(test)]
 mod tests {

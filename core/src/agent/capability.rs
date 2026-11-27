@@ -115,7 +115,12 @@ fn build(workspace: &std::path::Path) -> Value {
     };
     let mut names = registry.list_tools();
     names.sort();
-    let mcp_tool_count = registry.describe_mcp_tools().len();
+    // 这里**不能**用 `registry.describe_mcp_tools().len()` 报「已连接工具数」：
+    // 本函数新建的 registry（见上）从未 `add_mcp_client`，该值结构上恒为 0 ——
+    // 它表达的不是「现在没有连接」，而是「本函数看不到运行期连接」。
+    // 运行期真实连接数属于 Gateway/Orchestrator 状态；拿不到就如实报 null，
+    // 绝不把「未知」写成 0（用户口径与设计稿 G15）。
+    let mcp_tool_count = Value::Null;
     let has = |needle: &str| names.iter().any(|n| n.contains(needle));
 
     // ── 内置面：判据是"真实工具名里有没有它"，不是文档写了没有 ──
@@ -128,8 +133,10 @@ fn build(workspace: &std::path::Path) -> Value {
         },
         {
             "id": "terminal",
-            "available": true,
-            "entry": "sandbox.terminal.spawn|write|key|resize|status|shells（真实 PTY：ConPTY/openpty）",
+            // 旧值硬编码 true：工具被 patch 掉或注册失败时仍宣称可用。
+            // 与其余表面同一判据——按**真实工具名**是否存在回答。
+            "available": has("terminal"),
+            "entry": "terminal 工具 / sandbox.terminal.spawn|input|key|resize|read|status|kill|list|shells（真实 PTY：ConPTY/openpty）",
             "note": "交互式终端；shell 可选 pwsh / Windows PowerShell / cmd / Git Bash / WSL"
         },
         {
@@ -153,8 +160,8 @@ fn build(workspace: &std::path::Path) -> Value {
         {
             "id": "computer_use",
             "available": has("computer"),
-            "entry": "computer_use.action（截图 + grounding + 坐标）",
-            "note": "任意桌面软件；受屏幕/权限限制"
+            "entry": "computer_use.action（app_cli 有状态应用 CLI / desktop_action UIA / 截图 + grounding + 坐标）",
+            "note": "任意桌面软件；优先结构化 CLI，其次 UIA，最后像素；受屏幕/权限限制"
         },
         {
             "id": "web",
@@ -192,7 +199,7 @@ fn build(workspace: &std::path::Path) -> Value {
         .collect();
     let skills_dir = crate::tools::skill_tools::resolve_skills_dir(&config.skills.skills_dir);
     let (skill_count, skill_error) =
-        match crate::skills::loader::SkillLoader::new(&skills_dir).load_all() {
+        match crate::tools::skill_tools::skill_loader_for(&skills_dir).load_all() {
             Ok(list) => (list.len(), Value::Null),
             Err(e) => (0, json!(e.to_string())),
         };
@@ -329,6 +336,23 @@ mod tests {
                 .unwrap_or_else(|| panic!("缺少内置面 {id}"));
             assert_eq!(s["available"], true, "内置面 {id} 应可用");
         }
+    }
+
+    #[test]
+    fn mcp_connected_tool_count_is_unknown_not_a_fake_zero() {
+        let v = selfcheck(&json!({}));
+        // 自检注册表没有接入 MCP client，无法观测运行期连接数。
+        // 报 null（未知）；一旦有人改回 `describe_mcp_tools().len()`，这里必须红。
+        assert!(
+            v["tools"]["mcpConnectedTools"].is_null(),
+            "mcpConnectedTools 必须为 null（未知），实际 {:?}",
+            v["tools"]["mcpConnectedTools"]
+        );
+        assert!(
+            v["mcp"]["connectedTools"].is_null(),
+            "mcp.connectedTools 必须为 null（未知），实际 {:?}",
+            v["mcp"]["connectedTools"]
+        );
     }
 
     #[test]

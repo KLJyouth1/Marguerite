@@ -15,6 +15,7 @@ pub mod hybrid;
 pub mod integrity;
 pub mod project_graph;
 pub mod store;
+pub mod wiki;
 
 pub use denoiser::{filter_documents, noise_reason, NoiseReport};
 pub use graph::{Edge, KnowledgeGraph, RelationKind};
@@ -23,6 +24,7 @@ pub use integrity::{
     audit, audit_sources, IntegrityReport, SourceAuditReport, SourceDrift, SourceVerdict,
 };
 pub use store::{apply_changes, ApplyReport, KbSource, KnowledgeBase, RetrievalResult};
+pub use wiki::{generate as generate_repo_wiki, WikiReport, WIKI_TAG};
 
 #[cfg(test)]
 mod tests {

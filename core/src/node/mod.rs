@@ -236,7 +236,7 @@ pub fn hash_token(token: &str) -> String {
     let mut h = Sha256::new();
     h.update(token.as_bytes());
     let out = h.finalize();
-    let mut s = String::with_capacity(64);
+    let mut s = String::with_capacity(NODE_ID_BUFFER_BYTES);
     for b in out {
         s.push_str(&format!("{b:02x}"));
     }
@@ -576,6 +576,11 @@ pub fn to_audit_record(e: &NodeEvent) -> crate::audit_store::AuditRecord {
         .unwrap_or_else(|| e.at_ms.to_string());
     crate::audit_store::AuditRecord::new(ts, "node", format!("node.{}", e.kind.as_str()), &e.target, &e.detail)
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 节点标识渲染的预分配容量。
+const NODE_ID_BUFFER_BYTES: usize = 64;
 
 #[cfg(test)]
 mod tests {

@@ -240,7 +240,7 @@ async fn run_artifacts_tool(args: HashMap<String, String>) -> Result<ToolResult>
                         a.name,
                         a.kind,
                         a.size,
-                        std::path::Path::new(&a.path).exists()
+                        std::path::Path::new(a.abs_path.as_deref().unwrap_or(&a.path)).exists()
                     )),
                     None => {
                         return err(

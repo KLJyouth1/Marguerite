@@ -16,6 +16,7 @@
 
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -34,11 +35,84 @@ pub const DEFAULT_BRANCH: &str = "master";
 
 const CONFIG_FILE: &str = "content-source.json";
 const CONTENT_DIR: &str = "content";
-const HTTP_TIMEOUT_SECS: u64 = 10;
+/// Marker left behind while an apply update is mutating content.
+///
+/// The marker is intentionally separate from `content-source.json`: if the
+/// process is interrupted between two file writes, the next startup can
+/// surface that fact instead of presenting a normal-looking update state.
+const UPDATE_IN_PROGRESS_FILE: &str = "update-in-progress";
+// HTTP 超时上限已并入 `crate::timeouts` 单一真源（UPDATE_HTTP_TIMEOUT_SECS），
+// 与 approvals/sidecar 同一集中化模式；调用点直接引用，不再本地写死。
 /// 单个响应体上限（防止异常响应把内存吃光）。
 const MAX_BODY_BYTES: u64 = 32 * 1024 * 1024;
 const GITHUB_API_BASE: &str = "https://api.github.com";
 const GITHUB_RAW_BASE: &str = "https://raw.githubusercontent.com";
+
+// ───────────────────────────────────────────────────────────────────────────
+// 运行期网络闸门
+// ───────────────────────────────────────────────────────────────────────────
+//
+// `public` / `internal` 是 **gui crate** 的 feature，core 拿不到 `cfg(feature)`，
+// 所以通道差异只能通过运行期开关从 gui 注入（见 `gui/src-tauri/src/lib.rs` 的 `run()`）。
+//
+// **边界（务必保持）**：本开关只管「外网」更新源。本地回环（127.0.0.0/8、::1、
+// localhost）永远放行——桌面端主窗口、网关 WS、Python 侧车全部走环回，一旦被这个
+// 开关关掉，整个应用会不可用。判定逻辑集中在 [`is_loopback_url`]，新增外网调用点
+// 必须经 [`ensure_network_allowed`]，不得直接把 `network_enabled()` 当白名单用。
+
+static NETWORK_ENABLED: AtomicBool = AtomicBool::new(true);
+
+#[cfg(test)]
+thread_local! {
+    /// 单测并行隔离：cargo test 在同一进程内多线程跑，若直接翻转全局原子，
+    /// 会让同文件其它用例在窗口期被误拦。仅测试构建使用，生产只有原子开关。
+    static NETWORK_ENABLED_TEST_OVERRIDE: std::cell::Cell<Option<bool>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// 关闭 / 开启外网更新检查。`internal` 通道在启动早期调用 `false`。
+pub fn set_network_enabled(enabled: bool) {
+    #[cfg(test)]
+    NETWORK_ENABLED_TEST_OVERRIDE.with(|cell| cell.set(Some(enabled)));
+    #[cfg(not(test))]
+    NETWORK_ENABLED.store(enabled, Ordering::SeqCst);
+}
+
+/// 外网更新检查是否开启（默认 `true`）。
+pub fn network_enabled() -> bool {
+    #[cfg(test)]
+    if let Some(value) = NETWORK_ENABLED_TEST_OVERRIDE.with(|cell| cell.get()) {
+        return value;
+    }
+    NETWORK_ENABLED.load(Ordering::SeqCst)
+}
+
+/// 目标是否为本机回环。**只认** `localhost` / `127.0.0.0/8` / `::1`。
+fn is_loopback_url(url: &str) -> bool {
+    let Ok(parsed) = reqwest::Url::parse(url) else {
+        return false;
+    };
+    let Some(host) = parsed.host_str() else {
+        return false;
+    };
+    // IPv6 在 URL 里带方括号（`[::1]`），`IpAddr::from_str` 不接受，需先剥掉。
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    if host.eq_ignore_ascii_case("localhost") || host.eq_ignore_ascii_case("localhost.localdomain") {
+        return true;
+    }
+    host.parse::<std::net::IpAddr>()
+        .map(|ip| ip.is_loopback())
+        .unwrap_or(false)
+}
+
+/// 请求发出前的唯一闸门：外网且已关闭 → `FetchError::Disabled`；回环恒放行。
+fn ensure_network_allowed(url: &str) -> Result<(), FetchError> {
+    if network_enabled() || is_loopback_url(url) {
+        Ok(())
+    } else {
+        Err(FetchError::Disabled)
+    }
+}
 
 fn user_agent() -> String {
     format!("Marguerite-Desktop/{}", env!("CARGO_PKG_VERSION"))
@@ -158,6 +232,34 @@ fn content_dir(root: &Path) -> PathBuf {
     root.join(CONTENT_DIR)
 }
 
+fn update_in_progress_path(root: &Path) -> PathBuf {
+    root.join(UPDATE_IN_PROGRESS_FILE)
+}
+
+fn update_in_progress(root: &Path) -> bool {
+    update_in_progress_path(root).is_file()
+}
+
+fn begin_update(root: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(root)?;
+    let marker = update_in_progress_path(root);
+    let tmp = marker.with_extension("tmp");
+    let body = format!("startedAt={}\n", chrono::Utc::now().to_rfc3339());
+    std::fs::write(&tmp, body.as_bytes())?;
+    if marker.exists() {
+        std::fs::remove_file(&marker)?;
+    }
+    std::fs::rename(tmp, marker)
+}
+
+fn finish_update(root: &Path) {
+    if let Err(error) = std::fs::remove_file(update_in_progress_path(root)) {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            tracing::warn!(%error, "更新状态标记清理失败");
+        }
+    }
+}
+
 fn kind_dir(root: &Path, kind: &str) -> PathBuf {
     content_dir(root).join(kind)
 }
@@ -188,6 +290,7 @@ fn config_view(root: &Path, loaded: &LoadedConfig) -> Value {
         "currentVersion": env!("CARGO_PKG_VERSION"),
         "checkedAt": loaded.cfg.checked_at,
         "syncedAt": loaded.cfg.synced_at,
+        "updateInProgress": update_in_progress(root),
         "content": {
             "skills": count_entries(&kind_dir(root, "skills")),
             "plugins": count_entries(&kind_dir(root, "plugins")),
@@ -263,6 +366,8 @@ fn update_config_set_at(root: &Path, params: &Value) -> Value {
 enum FetchError {
     Network(String),
     Status(u16),
+    /// 运行期闸门关闭（internal 通道）。必须与「网络故障」「无 Release」可区分。
+    Disabled,
 }
 
 trait HttpFetch {
@@ -273,9 +378,11 @@ struct UreqFetcher;
 
 impl HttpFetch for UreqFetcher {
     fn get(&self, url: &str) -> Result<Vec<u8>, FetchError> {
+        // 最后一道防线：即使上层漏判，也绝不把外网请求发出去。
+        ensure_network_allowed(url)?;
         // User-Agent 是 GitHub API 的硬要求（缺失直接 403），超时 10s 兜底。
         let agent = ureq::AgentBuilder::new()
-            .timeout(Duration::from_secs(HTTP_TIMEOUT_SECS))
+            .timeout(Duration::from_secs(crate::timeouts::UPDATE_HTTP_TIMEOUT_SECS))
             .user_agent(&user_agent())
             .build();
         match agent.get(url).call() {
@@ -297,6 +404,10 @@ fn fetch_error_code(err: &FetchError) -> (String, String) {
     match err {
         FetchError::Status(code) => (format!("HTTP_{code}"), format!("远端返回 HTTP {code}")),
         FetchError::Network(msg) => ("NET_ERROR".into(), format!("网络请求失败：{msg}")),
+        FetchError::Disabled => (
+            "NETWORK_DISABLED".into(),
+            "当前构建已关闭外网更新检查（internal 通道不联网），本次请求未发出".into(),
+        ),
     }
 }
 
@@ -355,6 +466,10 @@ fn update_check_at(root: &Path, fetcher: &dyn HttpFetch, api_base: &str) -> Valu
         api_base.trim_end_matches('/'),
         loaded.cfg.repo
     );
+    // 闸门在取数前：关闭时立即返回明确错误，绝不落到 fetcher（避免真实 DNS/TCP）。
+    if let Err(err) = ensure_network_allowed(&url) {
+        return fetch_error_value(&err);
+    }
     let body = match fetcher.get(&url) {
         Ok(body) => body,
         Err(FetchError::Status(404)) => {
@@ -694,6 +809,9 @@ fn sync_content_at(root: &Path, fetcher: &dyn HttpFetch, raw_base: &str, apply: 
         "{}/{repo}/{branch}/update-manifest.json",
         raw_base.trim_end_matches('/')
     );
+    if let Err(err) = ensure_network_allowed(&manifest_url) {
+        return fetch_error_value(&err);
+    }
     let manifest_bytes = match fetcher.get(&manifest_url) {
         Ok(bytes) => bytes,
         Err(FetchError::Status(404)) => {
@@ -806,6 +924,16 @@ fn sync_content_at(root: &Path, fetcher: &dyn HttpFetch, raw_base: &str, apply: 
         });
     }
 
+    if let Err(error) = begin_update(root) {
+        return json!({
+            "ok": false,
+            "code": "UPDATE_STATE_WRITE_FAILED",
+            "message": format!("更新状态标记写入失败：{error}"),
+            "applied": false,
+            "total": total,
+        });
+    }
+
     let stamp = chrono::Utc::now().format("%Y%m%d%H%M%S%3f").to_string();
     let mut written: Vec<(PathBuf, Option<Vec<u8>>)> = Vec::new();
     for item in &prepared {
@@ -817,6 +945,7 @@ fn sync_content_at(root: &Path, fetcher: &dyn HttpFetch, raw_base: &str, apply: 
             .join(&item.name)
             .join(&item.local_rel);
         if let Err(error) = write_atomic(&target, &item.bytes, &stamp) {
+            finish_update(root);
             return content_write_failed(
                 "APPLY_FAILED",
                 format!("写入 `{}` 失败：{error}", item.path),
@@ -832,6 +961,7 @@ fn sync_content_at(root: &Path, fetcher: &dyn HttpFetch, raw_base: &str, apply: 
     let mut cfg = loaded.cfg;
     cfg.synced_at = Some(chrono::Utc::now().to_rfc3339());
     if let Err(error) = save_config_at(root, &cfg) {
+        finish_update(root);
         return content_write_failed(
             "SYNC_STATE_WRITE_FAILED",
             format!("syncedAt 落盘失败：{error}"),
@@ -840,6 +970,7 @@ fn sync_content_at(root: &Path, fetcher: &dyn HttpFetch, raw_base: &str, apply: 
             total,
         );
     }
+    finish_update(root);
     let (added, changed, unchanged) = diff_lists(&prepared);
     json!({
         "ok": true,
@@ -1355,5 +1486,86 @@ mod tests {
         assert_eq!(res["ok"], false);
         assert_eq!(res["code"], "CHECKSUM_MISMATCH");
         assert!(!root.path().join("content/skills/a/SKILL.md").exists());
+    }
+
+    // ── 运行期网络闸门 ───────────────────────────────────────────────────
+
+    /// 测试结束（含 panic 展开）恢复原值；只影响当前线程。
+    struct NetworkFlagGuard {
+        previous: bool,
+    }
+
+    impl NetworkFlagGuard {
+        fn new(enabled: bool) -> Self {
+            let previous = network_enabled();
+            set_network_enabled(enabled);
+            Self { previous }
+        }
+    }
+
+    impl Drop for NetworkFlagGuard {
+        fn drop(&mut self) {
+            set_network_enabled(self.previous);
+        }
+    }
+
+    /// 任何一次调用都视为「真的发出请求」，用于证明闸门拦在传输层之前。
+    struct PanicFetcher;
+
+    impl HttpFetch for PanicFetcher {
+        fn get(&self, _url: &str) -> Result<Vec<u8>, FetchError> {
+            panic!("网络闸门关闭时不得调用传输层");
+        }
+    }
+
+    #[test]
+    fn network_gate_defaults_to_enabled() {
+        assert!(network_enabled(), "默认必须放行，public 通道行为不变");
+    }
+
+    #[test]
+    fn network_gate_blocks_external_updates_without_touching_transport() {
+        let root = TempRoot::new();
+        write_config(root.path(), "owner/name", "main");
+        let _gate = NetworkFlagGuard::new(false);
+
+        let checked = update_check_at(root.path(), &PanicFetcher, "https://api.example.test");
+        assert_eq!(checked["ok"], false);
+        assert_eq!(checked["code"], "NETWORK_DISABLED");
+
+        let synced =
+            sync_content_at(root.path(), &PanicFetcher, "https://raw.example.test", false);
+        assert_eq!(synced["ok"], false);
+        assert_eq!(synced["code"], "NETWORK_DISABLED", "{synced}");
+
+        // 「被闸门拦下」不得被当成一次成功的检查/同步。
+        let view = update_config_get_at(root.path());
+        assert!(view["checkedAt"].is_null());
+        assert!(view["syncedAt"].is_null());
+    }
+
+    #[test]
+    fn network_gate_leaves_loopback_untouched() {
+        let _gate = NetworkFlagGuard::new(false);
+
+        assert!(is_loopback_url("http://127.0.0.1:18790/health"));
+        assert!(is_loopback_url("http://localhost:18790/"));
+        assert!(is_loopback_url("http://[::1]:18790/ws"));
+        assert!(is_loopback_url("ws://localhost:18790/ws"));
+        assert!(!is_loopback_url("https://api.github.com"));
+        // 域名里出现 127.0.0.1 不算回环（必须按 host 解析，不能做子串匹配）。
+        assert!(!is_loopback_url("https://127.0.0.1.evil.test/"));
+
+        assert!(ensure_network_allowed("http://127.0.0.1:18790/health").is_ok());
+        assert!(matches!(
+            ensure_network_allowed("https://api.github.com"),
+            Err(FetchError::Disabled)
+        ));
+
+        // 入口同样不拦回环：FakeFetcher 会被真正调用（无路由 → 404 → NO_RELEASES）。
+        let root = TempRoot::new();
+        write_config(root.path(), "owner/name", "main");
+        let res = update_check_at(root.path(), &FakeFetcher::new(), "http://127.0.0.1:18790");
+        assert_eq!(res["code"], "NO_RELEASES", "{res}");
     }
 }

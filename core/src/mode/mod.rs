@@ -25,6 +25,8 @@ use crate::guard::gateway::{ApprovalGate, ApprovalOrigin};
 
 pub mod anchoring;
 pub mod ask;
+pub mod capability_profile;
+pub mod persist;
 pub mod privileges;
 pub mod spec;
 pub mod swarm;
@@ -34,12 +36,32 @@ pub use spec::{ApprovalAction, ApprovalPolicy, BloomSpec, ModeSpec, ModelParams}
 
 /// 进程级运行时模式（`mode.switch` RPC 可改；优先于静态 `config.bloom.parallel_enabled`）。
 ///
-/// 让「Bloom 模式开启」成为**运行时开关**而非仅启动时配置：前端 `mode.switch`
-/// 立即生效（本次会话即走 Bloom 并行编排），无需重启网关。默认 `Agent`。
+/// 让「模式切换」成为**运行时开关**而非仅启动时配置：前端 `mode.switch`
+/// 立即生效（本次会话即按新模式执行），无需重启网关。
+///
+/// **启动恢复**：槽位首次初始化时从 `config.yaml` 的 `mode.current` 读回上次选择
+/// （见 [`persist::restore_runtime_mode_from_disk`]）。此前这里硬编码 `Agent`，
+/// 于是用户切到 Plan / Ensemble / Omni 后重启即被静默丢弃。
 static RUNTIME_MODE: OnceLock<Mutex<ModeKind>> = OnceLock::new();
 
+/// 槽位初值：生产进程走磁盘恢复；单测进程固定 `Agent`。
+///
+/// 为什么单测不读盘：配置目录覆盖是**线程局部**的，并行用例各不相同；若首次
+/// `runtime_mode()` 读真实 `~/.marguerite/config.yaml`，既会产生磁盘副作用，
+/// 也会让断言随开发机配置漂移。恢复逻辑本身由 `persist::tests` 显式覆盖。
+fn initial_runtime_mode() -> ModeKind {
+    #[cfg(test)]
+    {
+        ModeKind::Agent
+    }
+    #[cfg(not(test))]
+    {
+        persist::restore_runtime_mode_from_disk()
+    }
+}
+
 fn runtime_mode_slot() -> &'static Mutex<ModeKind> {
-    RUNTIME_MODE.get_or_init(|| Mutex::new(ModeKind::Agent))
+    RUNTIME_MODE.get_or_init(|| Mutex::new(initial_runtime_mode()))
 }
 
 /// 读取当前运行时模式（默认 `Agent`）。
@@ -107,6 +129,11 @@ pub enum ModeKind {
     /// Bloom 模式：统一整合锚定/PTC/YOLO/MAX/AUTO/SWARM/DEEP（策划 §二升级）。
     /// 与 Ensemble 并列：Bloom = 带 anchoring+ptc 三阶段晋升 + 统一配置的
     /// 声明式强编排；Ensemble 保留为兼容老配置的扁平编排。
+    ///
+    /// 蜂群（SWARM）在 Bloom 下**可达**：`bias_strategy` 对 DeepParallel 只做下界抬升
+    /// （地板 `DualLeader`，不压制 `Cluster`/`ExpertTeam`），扇出形态到达形态判定后再过
+    /// 成本闸（角色数 ≥ 2 且既有会话预算健康）才升为蜂群；闸不过则退双领队并**播报**
+    /// 理由码，不静默。别名 `swarm` 落点仍是本档，切换入口会同时给出可见提示。
     Bloom,
     /// 超星 x · 全谱超模（Omni-Transcend）：梁神两阶段锚定 + Plan 探索 +
     /// MAX 深想(4 层/4 验) + YOLO 免确认快照执行 + DEEP 双模型/SWARM/AUTO 工作台全域增强。
@@ -138,7 +165,10 @@ impl ModeKind {
             "ensemble" => Some(ModeKind::Ensemble),
             "bloom" => Some(ModeKind::Bloom),
             "omni-transcend" | "omni" | "omnix" | "ostar" => Some(ModeKind::OmniTranscend),
-            // 已弃用别名：映射到 Bloom（原 bloom 升级后不再走 Ensemble 别名）
+            // 已弃用别名：映射到 Bloom（原 bloom 升级后不再走 Ensemble 别名）。
+            // `swarm` 也在这一档，但 Bloom 下蜂群只在**复杂扇出 + 成本闸通过**时触发；
+            // 为保证用户不会「敲 swarm 拿到双领队却没人告诉他」，切换入口必须把这句
+            // 提示显示出来——统一由 [`alias_notice`] 提供文案。
             "yolo" | "max" | "auto" | "swarm" | "deep" | "ptc" => Some(ModeKind::Bloom),
             _ => None,
         }
@@ -178,6 +208,46 @@ impl ModeKind {
 impl std::fmt::Display for ModeKind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.as_str())
+    }
+}
+
+/// 「你说的不是你以为的那个东西」提示：别名降级、成本闸拦截、显式档成本披露共用本结构。
+///
+/// 由来：`/mode swarm` 落到 `Bloom`，而 Bloom 只在**复杂扇出 + 成本闸通过**时才走
+/// 蜂群；`OmniTranscend` 不设闸，但开几个成员不能无声。任何一种「你选的 X 变成 Y」
+/// 若没有提示，用户就会在不知情的情况下拿到别的东西——那是静默降级。
+///
+/// 三种提示必须走**同一条通道**（同一个结构、同一个渲染位），且**不得以 thinking 为
+/// 唯一出口**：thinking 可能被关掉或折叠，关掉以后用户就什么都看不见了。所以文案由
+/// 所有入口共享（网关回包、`mode.changed` 事件、TUI 对话流），不允许各写一份。
+///
+/// `code` 是机器码，webui 用它取 i18n（`mode.aliasNotice.<code>`，取不到时回退
+/// `message`）；`params` 只放**机器可读的 ASCII 数据**（原因码 / 整数 / 比例），
+/// 文案由前端六语言查表插值——不允许前端正则解析中文句子，也不允许这里放中文句子
+/// （`message` 是给 TUI / 脚本的兜底显示，不属于 `params`）。
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModeNotice {
+    pub code: &'static str,
+    pub input: &'static str,
+    pub kind: &'static str,
+    pub message: String,
+    pub params: serde_json::Value,
+}
+
+/// 别名提示（当前只有 `swarm` 一个）：返回 `None` 表示该输入没有需要告知的降级。
+pub fn alias_notice(input: &str) -> Option<ModeNotice> {
+    let norm = input.trim().to_ascii_lowercase().replace('_', "-");
+    match norm.as_str() {
+        "swarm" => Some(ModeNotice {
+            code: "alias_deprecated",
+            input: "swarm",
+            kind: ModeKind::Bloom.as_str(),
+            message: "别名 swarm 指向 bloom：Bloom 下复杂扇出任务才会走蜂群，其余走双领队。\
+                      需要保证蜂群请用 omni-transcend。"
+                .to_string(),
+            params: serde_json::json!({}),
+        }),
+        _ => None,
     }
 }
 
@@ -235,18 +305,38 @@ mod user_mode_x3_tests {
                 WorkingMode::DoIt => m.intensity(),
             };
             let back = UserMode::from_key(default_user_mode_for(kind).as_key()).unwrap();
-            assert_eq!(back.intensity(), derived_intensity, "{} 强度回环失败", m.as_key());
+            assert_eq!(
+                back.intensity(),
+                derived_intensity,
+                "{} 强度回环失败",
+                m.as_key()
+            );
             assert_eq!(back.working(), m.working(), "{} 工作态回环失败", m.as_key());
         }
     }
 
     #[test]
     fn default_user_mode_maps_doit_precisely() {
-        assert_eq!(default_user_mode_for(ModeKind::Ensemble).intensity(), ModeIntensity::Minimal);
-        assert_eq!(default_user_mode_for(ModeKind::Bloom).intensity(), ModeIntensity::Standard);
-        assert_eq!(default_user_mode_for(ModeKind::OmniTranscend).intensity(), ModeIntensity::Extreme);
-        assert_eq!(default_user_mode_for(ModeKind::Plan).working(), WorkingMode::Ask);
-        assert_eq!(default_user_mode_for(ModeKind::Agent).working(), WorkingMode::Plan);
+        assert_eq!(
+            default_user_mode_for(ModeKind::Ensemble).intensity(),
+            ModeIntensity::Minimal
+        );
+        assert_eq!(
+            default_user_mode_for(ModeKind::Bloom).intensity(),
+            ModeIntensity::Standard
+        );
+        assert_eq!(
+            default_user_mode_for(ModeKind::OmniTranscend).intensity(),
+            ModeIntensity::Extreme
+        );
+        assert_eq!(
+            default_user_mode_for(ModeKind::Plan).working(),
+            WorkingMode::Ask
+        );
+        assert_eq!(
+            default_user_mode_for(ModeKind::Agent).working(),
+            WorkingMode::Plan
+        );
     }
 }
 
@@ -277,10 +367,16 @@ fn plan_denied_tools() -> &'static std::collections::HashSet<String> {
 
 /// 工具是否为写类（含写命令执行 / 桌面控制），与门控矩阵 Plan 分支一致。
 fn is_write_class(tool: &str) -> bool {
-    matches!(
-        classify_tool(tool),
-        ToolClass::Write | ToolClass::ExecWrite | ToolClass::Desktop
-    )
+    // `computer_use` 是**动作级混合工具**：`screenshot`/`perceive`/`locate`/`window_list`
+    // 只读，其余动作改界面。整体按 Desktop 写类拦在 Plan 会把只读截图一起拒；
+    // 因此这里豁免它，改由动作级裁决兜底：
+    // - `permission_matrix::decide_tool` 按 action 判（Plan 下改界面动作仍 Deny）；
+    // - `approval_policy` 对改界面动作恒 Ask（任何写类动作不得自动放行）。
+    tool != "computer_use"
+        && matches!(
+            classify_tool(tool),
+            ToolClass::Write | ToolClass::ExecWrite | ToolClass::Desktop
+        )
 }
 
 /// 工具是否属**桌面控制**类（鼠标 / 键盘 / 窗口 / 应用驱动）。
@@ -673,6 +769,25 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Instant;
 
+    /// `/mode swarm` 不允许静默降级：别名仍映射到 Bloom（不破老配置），但必须带可见提示。
+    #[test]
+    fn swarm_alias_is_not_silent() {
+        assert_eq!(ModeKind::from_name("swarm"), Some(ModeKind::Bloom));
+        let n = alias_notice("  SWARM ").expect("别名必须带提示");
+        assert_eq!(n.code, "alias_deprecated");
+        assert_eq!(n.kind, "bloom");
+        assert!(
+            n.message.contains("蜂群"),
+            "提示必须说清蜂群的可达条件：{}",
+            n.message
+        );
+        // 规范名不得被误加提示（否则每次切换都弹一句无关的话）
+        for canonical in ModeKind::all_names() {
+            assert!(alias_notice(canonical).is_none(), "{canonical} 不是别名");
+        }
+        assert!(alias_notice("").is_none());
+    }
+
     #[test]
     fn test_m1_plan_blocks_write() {
         let mut mgr = ModeManager::new();
@@ -935,7 +1050,11 @@ mod tests {
         assert_eq!(runtime_mode(), ModeKind::Plan, "设置本身要生效");
         // 复原走同一句：拿返回值再设回去。
         let restored = set_runtime_mode(prev);
-        assert_eq!(restored, ModeKind::Plan, "第二次调用返回的应是它替换掉的 Plan");
+        assert_eq!(
+            restored,
+            ModeKind::Plan,
+            "第二次调用返回的应是它替换掉的 Plan"
+        );
         assert_eq!(runtime_mode(), original, "复原必须真的回到原模式");
     }
 
@@ -966,6 +1085,22 @@ mod tests {
     }
 
     #[test]
+    fn plan_allows_action_graded_computer_use_but_still_blocks_desktop() {
+        let _g = test_runtime_mode_guard();
+        let prev = runtime_mode();
+        set_runtime_mode(ModeKind::Plan);
+        // `computer_use` 不再整工具拒绝：只读动作要能走到工具本体，
+        // 改界面动作交给 permission_matrix（Plan 下 HighAutonomy → Deny）与
+        // approval_policy（改界面恒 Ask）逐动作裁决。
+        assert!(!runtime_denies_tool("computer_use"));
+        // 其余桌面/写类仍按 Plan 只读纪律硬拒。
+        assert!(runtime_denies_tool("control_desktop"));
+        assert!(runtime_denies_tool("window_manage"));
+        assert!(runtime_denies_tool("edit_file"));
+        set_runtime_mode(prev);
+    }
+
+    #[test]
     fn test_mode_switch_error_display() {
         let mut mgr = ModeManager::new();
         // 从目录加载不存在 → 内置；切换无效模式不适用，直接验证 SpecNotFound 路径
@@ -992,8 +1127,9 @@ mod tests {
         );
     }
 
-    /// D-04 护栏（配置终点）：agent.yaml 必须携带「先问再做」规则段，
-    /// 且覆盖三项高影响歧义触发词 + ≤3 问 + 可跳过默认值 + 提问工具名。
+    /// D-04 护栏（配置终点）：agent.yaml 必须携带「先说明假设再继续」规则段，
+    /// 且覆盖三项高影响歧义触发词 + ≤3 项 + 可跳过默认值；
+    /// 且**不得**引用不存在的提问工具（`ask_user_question` 全仓未注册）。
     #[test]
     fn agent_mode_spec_carries_ask_first_section() {
         let mgr = ModeManager::new();
@@ -1009,11 +1145,18 @@ mod tests {
                 "规则段须覆盖高影响歧义触发词 {key}: {section}"
             );
         }
-        assert!(section.contains("ask_user_question"), "须指明提问工具名");
-        assert!(section.contains("3 问"), "须含「最多 3 问」约束");
+        assert!(
+            !section.contains("ask_user_question"),
+            "不得引用不存在的工具 ask_user_question（提示词要求不存在的能力＝假能力）"
+        );
+        assert!(
+            section.contains("假设"),
+            "须写明「想问就先说明假设再继续」"
+        );
+        assert!(section.contains("3 项"), "须含「最多 3 项」约束");
         assert!(
             section.contains("跳过") && section.contains("默认值"),
-            "每问须带可跳过的默认值"
+            "每项须带可跳过的默认值"
         );
         assert!(
             section.contains("不触发提问") || section.contains("不追问"),
@@ -1026,6 +1169,9 @@ mod tests {
     /// 必须解析出非空的「先问再做」段（否则规则形同虚设）。
     #[test]
     fn runtime_agent_mode_resolves_injected_ask_first_section() {
+        // 本用例改写进程级 runtime_mode；不取串行闸就会与同样改写它的用例
+        // （如 gateway::mode 的联动切换用例）交错，读到别人临时设的模式而误红。
+        let _g = test_runtime_mode_guard();
         let prev = crate::mode::runtime_mode();
         set_runtime_mode(ModeKind::Agent);
         let resolved = ModeManager::new()

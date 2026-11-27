@@ -249,7 +249,7 @@ impl UsageQueryService {
                     ..Default::default()
                 }),
             }
-            cur += Duration::days(1);
+            cur += Duration::days(ONE_DAY);
         }
         Ok(out)
     }
@@ -265,12 +265,10 @@ impl UsageQueryService {
             month,
             ..Default::default()
         };
-        let mut session_all: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
 
         for d in &days {
             // 为了 sessions 去重，by_day 返回的 DayStat 里 sessions 是"当日 DISTINCT"，
             // 整月需要跨日去重，所以再跑一次月级 COUNT(DISTINCT session)。
-            // 因此此处 sessions 先占位，稍后重写。
             agg.tokens_in = agg.tokens_in.saturating_add(d.tokens_in);
             agg.tokens_out = agg.tokens_out.saturating_add(d.tokens_out);
             agg.turns = agg.turns.saturating_add(d.turns);
@@ -283,7 +281,6 @@ impl UsageQueryService {
                     .saturating_add(*t);
             }
             agg.days.insert(d.date.clone(), d.clone());
-            let _ = &mut session_all;
         }
 
         // 整月 DISTINCT session
@@ -408,9 +405,9 @@ fn month_range(year: i32, month: u32) -> Option<(NaiveDate, NaiveDate)> {
     }
     let first = NaiveDate::from_ymd_opt(year, month, 1)?;
     let last = if month == 12 {
-        NaiveDate::from_ymd_opt(year + 1, 1, 1)? - Duration::days(1)
+        NaiveDate::from_ymd_opt(year + ONE_YEAR, FIRST_DAY_OF_YEAR, FIRST_DAY_OF_YEAR)? - Duration::days(ONE_DAY)
     } else {
-        NaiveDate::from_ymd_opt(year, month + 1, 1)? - Duration::days(1)
+        NaiveDate::from_ymd_opt(year, month + ONE_MONTH, FIRST_DAY_OF_MONTH)? - Duration::days(ONE_DAY)
     };
     Some((first, last))
 }
@@ -704,3 +701,14 @@ mod tests {
         assert!(rows.iter().any(|r| r.turns > 0));
     }
 }
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 按日/按月遍历的步长：1 天、1 年、1 月。
+const ONE_DAY: i64 = 1;
+const ONE_YEAR: i32 = 1;
+const ONE_MONTH: u32 = 1;
+
+/// 每月 1 号：区间起点与「下月 1 号减 1 天」的取整口径。
+const FIRST_DAY_OF_MONTH: u32 = 1;
+/// 每年 1 月 1 日：年度区间的起点。
+const FIRST_DAY_OF_YEAR: u32 = 1;

@@ -49,15 +49,18 @@ pub fn wants_vision_grounding(params: &Value) -> bool {
 
 /// 按配置构造计算机使用的视觉能力（`computer_use.action` 的 grounding 闭环）。
 ///
-/// 复用仓库既有的 [`crate::vision::LlmVisionTransport`]（OpenAI 兼容多模态接口）：
-/// - 模型名命中视觉关键词 **且** 配置了 API Key → 返回可用的 [`VisionCapability`]；
-/// - 否则返回 `None`（调用方应诚实软失败：`code: "VISION_UNAVAILABLE"`，**不得**静默降级为普通截图）。
+/// 复用仓库既有的 [`crate::vision::LlmVisionTransport`]（OpenAI 兼容多模态接口）。
+///
+/// 判据与 [`crate::orchestration::vision_from_config`] **必须一致**（2026-11-25 收口）：
+/// 有凭证就注入，让上游回答「支不支持图片」；调用失败由 `describe_image` 转成明确的
+/// 降级文本。此前这里复制了一份「模型名必须命中关键词」的门禁，与编排层各判一次，
+/// 于是同一个模型可能「编排层有视觉、桌面操控层没视觉」——两套判据必然漂移。
 pub fn computer_use_vision(
     config: &crate::persistence::config::Config,
 ) -> Option<std::sync::Arc<crate::vision::VisionCapability>> {
     use crate::model::llm::{LLMConfig, LLMProvider};
     let m = &config.model;
-    if m.api_key.trim().is_empty() || !crate::orchestration::is_vision_model(&m.model_name) {
+    if m.api_key.trim().is_empty() {
         return None;
     }
     let cap = std::sync::Arc::new(crate::vision::VisionCapability::offline_default());
@@ -70,7 +73,7 @@ pub fn computer_use_vision(
         base_url: m.base_url.clone(),
         max_tokens: 2048,
         temperature: 0.2,
-        timeout_secs: 30,
+        timeout_secs: VISION_TIMEOUT_SECS,
         thinking: crate::model::thinking::ThinkingEffort::Off,
         context_window: crate::model::thinking::CONTEXT_WINDOW_DEFAULT,
         wire_api: m.wire_api,
@@ -90,6 +93,11 @@ impl crate::vision::VisionProviderResolver for VisionNameResolver {
         Some(self.0.clone())
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 视觉通道的默认超时（秒）。
+use crate::timeouts::VISION_TIMEOUT_SECS;
 
 #[cfg(test)]
 mod tests {
@@ -113,11 +121,22 @@ mod tests {
     }
 
     #[test]
-    fn computer_use_vision_none_without_key_or_non_vision_model() {
+    fn computer_use_vision_requires_a_key_and_does_not_gate_on_model_name() {
         // 无 key → None（调用方据此软失败 VISION_UNAVAILABLE）
         assert!(computer_use_vision(&cfg("gpt-4o", "")).is_none());
-        // 有 key 但模型不具视觉 → None
-        assert!(computer_use_vision(&cfg("deepseek-chat", "sk-x")).is_none());
+
+        // 2026-11-25 判据变更：有 key 就注入，模型名不再做门禁。
+        // 旧断言 `cfg("deepseek-chat","sk-x") → None` 把「词表外」当成「无视觉」，
+        // 正是 `deepseek-v4.1-flash` 有视觉却被判无视觉、被迫走 OCR 的同一根因。
+        // 上游若不支持图片，`describe` 会返回 Err → 明确降级文本，不会假装成功。
+        assert!(
+            computer_use_vision(&cfg("deepseek-chat", "sk-x")).is_some(),
+            "有凭证时必须先试：模型名只影响日志提示，不决定是否注入视觉通道"
+        );
+        assert!(
+            computer_use_vision(&cfg("totally-unknown-vendor-model", "sk-x")).is_some(),
+            "未知模型同样先试再降级"
+        );
     }
 
     #[tokio::test]

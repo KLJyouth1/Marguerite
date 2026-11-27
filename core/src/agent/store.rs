@@ -1,7 +1,7 @@
 //! 智能体（Agent）台账：真实 CRUD + 持久化 `data_dir/agents.json`
 //!
-//! 解决「自定义性格与技能组合智能体是假的」问题：此前 `agents.list` 硬编码空数组，
-//! 且 create/update/delete 无 Rust 实现。本模块提供进程单例台账，内置预置智能体
+//! 保证「自定义性格与技能组合智能体」真实可用：`agents.list` 不得硬编码空数组，
+//! create/update/delete 都必须有 Rust 实现。本模块提供进程单例台账，内置预置智能体
 //! （builtin）与用户自定义智能体（custom）统一落盘，供 `agents.list/create/update/delete`
 //! 网关方法与对话人设注入（`personality_hint`）消费。
 
@@ -103,7 +103,7 @@ impl AgentStore {
 
     /// 落盘（原子写，走 `persistence::write_json_atomic`）。
     ///
-    /// R13（2026-10-18）：此前用 `std::fs::write` 直写目标文件——该 API **先截断
+    /// R13（2026-10-18）：不能用 `std::fs::write` 直写目标文件——该 API **先截断
     /// 再写**，进程在写入中途被杀/断电就留下半截 JSON；`load()` 解析失败走
     /// `unwrap_or_default()`，于是**用户自建智能体被静默清空**（内置会被 seed
     /// 补回，表面看不出丢过东西，丢的是用户数据）。
@@ -202,13 +202,14 @@ fn store() -> &'static Mutex<AgentStore> {
 /// 末尾追加本机工程化操作守则）。
 ///
 /// 人设是**内容资产**而非代码：正文放在 `agent/personas/senior-dev-engineer.md`，
-/// 编译期 `include_str!` 内联。此前它以 `r#"…"#` 内联在本文件里（160+ 行），
+/// 编译期 `include_str!` 内联。若以 `r#"…"#` 内联在本文件里（160+ 行），会
 /// 导致台账逻辑与提示词互相淹没、diff 不可读、改文案要改 Rust。
 ///
 /// ⚠️ 两处硬约束（改前必读）：
 /// 1. **不得包含** `<!--persona-complete-->` 独立行——那会让 `strip_complete_marker`
 ///    置 complete=true，从而阻断 skills/工具段的追加（`personality_for` 的段顺序）。
-/// 2. 避免 `{{` / `}}`——`resolve_template` 会把未知变量替换为空串。
+/// 2. 不得含 `{{` / `}}`——内置人设是编译期资产，若写了占位符会原样进入提示词
+///    （渲染层已改为"未知变量原样保留"，不会再静默删除）。
 const MAIN_AGENT_SYSTEM_PROMPT: &str = include_str!("personas/senior-dev-engineer.md");
 
 /// 主智能体人设正文（编译期内联）。
@@ -241,6 +242,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
         "office_automation",
         "read_file",
         "write_file",
+        "append_file",
         "edit_file",
         "apply_patch",
         "make_dir",
@@ -456,7 +458,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
             ..Default::default()
         },
     ];
-    // P0-5：内置智能体此前全用 `..Default::default()`，而 `AgentRecord` 的 `Default`
+    // P0-5：内置智能体不能全用 `..Default::default()`——`AgentRecord` 的 `Default`
     // 让 `enabled` 落为 `false` → `personality_for()` 对 `!enabled` 直接返回 `None`，
     // 12 个内置专家的人格永不注入。这里按 id **显式**启用 main + 4 个常用角色 +
     // UI 设计专家，其余保持禁用（用户可在界面按需打开）。不依赖 `Default`（其语义会被误读）。
@@ -474,6 +476,20 @@ fn builtin_agents() -> Vec<AgentRecord> {
         a.enabled = DEFAULT_ENABLED_BUILTINS.contains(&a.id.as_str());
     }
     agents
+}
+
+/// 人设写入校验：拼错的模板变量直接拒绝。
+///
+/// 渲染层对未知变量已改为"原样保留"，若不在写入时拦下，错误会一路带进提示词
+/// 且只在模型行为异常时才被发现。这里在写入口给明确错误。
+fn validate_persona_params(params: &Value) -> Result<(), String> {
+    for key in ["system_prompt", "systemPrompt"] {
+        if let Some(text) = params.get(key).and_then(Value::as_str) {
+            crate::persona::validate_template_vars(text, crate::persona::PERSONA_TEMPLATE_VARS)
+                .map_err(|e| format!("agent.template_unknown_variable: {e}"))?;
+        }
+    }
+    Ok(())
 }
 
 fn apply_patch(record: &mut AgentRecord, params: &Value) {
@@ -571,7 +587,7 @@ pub fn personality_for(id: &str) -> Option<String> {
     }
     // 工具段只声明「偏好」，不声明「可用」：本轮真实工具面由运行时动态裁剪
     // （`agent::runtime::tool_guide_text` 的 discover 规则），台账里的 tools 只是
-    // 声明式清单。此前文案写「可用工具：…」，会让 36 个工具名与「当前只暴露了常用
+    // 声明式清单。文案若写「可用工具：…」，会让 36 个工具名与「当前只暴露了常用
     // 工具」的基础指引互相矛盾，诱导模型调用本轮并不存在的工具。
     if !record.tools.is_empty() {
         sections.push(crate::persona::PersonaSection::new(
@@ -613,6 +629,8 @@ pub fn create(params: &Value) -> Result<Value, String> {
     if guard.find(id).is_some() {
         return Err("agent.exists".to_string());
     }
+    // 拼错的模板变量在这里失败，而不是渲染成一段缺失的人设。
+    validate_persona_params(params)?;
     let mut record = AgentRecord {
         id: id.to_string(),
         enabled: true,
@@ -659,6 +677,8 @@ pub fn update(params: &Value) -> Result<Value, String> {
     if guard.agents[idx].is_builtin {
         return Err("agent.builtin_immutable".to_string());
     }
+    // 与 create 同一道闸：更新时写入的人设也不能带未知模板变量。
+    validate_persona_params(params)?;
     let cloned = guard.commit(&AgentStore::path(), |s| {
         let record = &mut s.agents[idx];
         apply_patch(record, params);
@@ -767,7 +787,7 @@ mod tests {
             !main.system_prompt.contains("<!--persona-complete-->"),
             "人设不得含 complete 标记"
         );
-        // 硬约束 2：不得含模板花括号（resolve_template 会把未知变量替换为空串）
+        // 硬约束 2：不得含模板花括号（内置人设无变量表，占位符会原样进入提示词）
         assert!(
             !main.system_prompt.contains("{{") && !main.system_prompt.contains("}}"),
             "人设不得含 {{{{ }}}} 模板占位符"
@@ -923,6 +943,26 @@ mod tests {
             intake_pos < first_capability,
             "读题条款必须排在「核心能力」之前，否则模型会先动手后读题"
         );
+    }
+
+    #[test]
+    fn main_persona_keeps_failure_retry_and_plain_language_rules() {
+        // 两个真实缺陷的钉子：
+        // 1) 失败后原样重试同一动作，把一次失败变成一串失败；
+        // 2) 面向用户输出字段名/错误码/内部记账，用户读不懂。
+        for needle in [
+            "失败后的自检与重试纪律",
+            "连续失败 2 次",
+            "重试前先自检",
+            "面向用户的表达",
+            "说人话",
+            "不复述内部记账",
+        ] {
+            assert!(
+                MAIN_AGENT_SYSTEM_PROMPT.contains(needle),
+                "生效人设必须保留失败重试/人话条款：缺「{needle}」"
+            );
+        }
     }
 
     #[test]

@@ -116,6 +116,7 @@ pub mod skills;
 pub mod tactics;
 pub mod team;
 pub mod terminal;
+pub mod timeouts;
 pub mod tools;
 pub mod tui;
 pub mod types;

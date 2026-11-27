@@ -95,7 +95,7 @@ pub struct ModelRouter {
     ///
     /// 真机根因（用户「本地模型已就绪，但模型路由保存后仍连不上」）：工具回路
     /// 经团队/集群执行后，`synthesize` 调 `lead.process_input` → `chat_for` →
-    /// `select_model` 命中静态路由表（如 Code+Medium → deepseek-v4-flash、
+    /// `select_model` 命中静态路由表（如 Code+Medium → deepseek-flash、
     /// catch-all → deepseek-v4-pro），这些云端模型在本机 base_url 上 404，
     /// active 的本地模型被忽略。云端部署（非回环 base_url）此位恒 false，
     /// 路由表行为完全不变（零回归）。
@@ -564,8 +564,52 @@ impl ModelRouter {
                 best = Some(rule);
             }
         }
-        best.map(|rule| rule.model.clone())
-            .unwrap_or_else(|| self.default_client.config.model.clone())
+        let fallback = self.default_client.config.model.clone();
+        let target = best
+            .map(|rule| rule.model.clone())
+            .unwrap_or_else(|| fallback.clone());
+        self.guard_model_rewrite(&fallback, target)
+    }
+
+    /// 改写闸门：只有目标模型出现在**该上游**的真实模型清单里才允许改写。
+    ///
+    /// 清单由 preflight 的 `GET /models` 探测写入 [`crate::model::model_id_guard`]；
+    /// 未探测/探测失败时不改写。拒绝也要留一条 `model.rewrite.rejected` 记录，
+    /// 否则线上只能看到上游 400，无法归因到本地路由。
+    fn guard_model_rewrite(&self, original: &str, target: String) -> String {
+        if target == original {
+            return target;
+        }
+        let endpoint = &self.template_config.base_url;
+        let catalog = crate::model::model_id_guard::global();
+        let lookup = catalog.lookup(endpoint, &target);
+        let source = catalog
+            .source_of(endpoint)
+            .unwrap_or_else(|| "未获取到上游模型清单".to_string());
+        let decision = crate::model::model_id_guard::decide(original, &target, lookup, &source);
+        match &decision {
+            crate::model::model_id_guard::RewriteDecision::Rewrite { .. } => {
+                tracing::info!(
+                    event = "model.rewrite.applied",
+                    original = %original,
+                    rewritten = %target,
+                    evidence = %source,
+                    "路由改写：目标模型在目标上游清单中"
+                );
+                target
+            }
+            crate::model::model_id_guard::RewriteDecision::Keep { reason, .. } => {
+                tracing::warn!(
+                    event = "model.rewrite.rejected",
+                    original = %original,
+                    attempted = %target,
+                    reason = %reason,
+                    evidence = %source,
+                    "路由改写被拒绝：保持原模型（避免把不存在的 id 发给上游）"
+                );
+                original.to_string()
+            }
+        }
     }
 
     /// 获取指定模型名的客户端（懒创建并缓存）
@@ -681,7 +725,8 @@ impl ModelRouter {
             .default_client
             .as_ref()
             .clone()
-            .with_adaptive_profile(kind);
+            .with_adaptive_profile(kind)
+            .with_timeout_secs(turn_plan(messages).timeout_secs);
         // 用户显式档位优先于自适应：UI 选 deep/max 时不能被任务分类改回 off。
         let client = match crate::model::thinking::current_turn_effort() {
             Some(effort) => client.with_thinking(effort),
@@ -706,7 +751,8 @@ impl ModelRouter {
             .default_client
             .as_ref()
             .clone()
-            .with_adaptive_profile(kind);
+            .with_adaptive_profile(kind)
+            .with_timeout_secs(turn_plan(messages).timeout_secs);
         // 与非 capped 工具路径一致：显式档位先于输出上限覆盖，不能被自适应档吞掉。
         let base = match crate::model::thinking::current_turn_effort() {
             Some(effort) => base.with_thinking(effort),
@@ -726,16 +772,35 @@ impl ModelRouter {
     /// 历史缺陷：`chat_stream` 直接用装配时的 `default_client`，其 `max_tokens`
     /// 来自配置默认 4096；`with_adaptive_profile` 只在工具路径生效。结果主回复
     /// 被 `finish_reason=length` 截断——1M 上下文读得进、吐不出。
+    ///
+    /// 本轮还按 [`TurnPlan`] **只上调**读超时：长上下文/长任务不再被 Standard 档的
+    /// 240s 砍掉；判据（档位/字符数/原因）随 `model.routing.plan` 日志一并输出。
     fn primary_for_turn(&self, messages: &[Message]) -> Arc<LLMClient> {
-        let client = self
+        let plan = turn_plan(messages);
+        let mut client = self
             .default_client
             .as_ref()
             .clone()
-            .with_adaptive_profile(classify_task(messages));
+            .with_adaptive_profile(classify_task(messages))
+            .with_timeout_secs(plan.timeout_secs);
+        if plan.scale == crate::agent::budget_policy::TaskScale::Deep {
+            // 仅在模型声明了扩张窗口时生效（未声明时内部 no-op，不会伪造能力）。
+            client = client.with_context_expansion(true);
+        }
         let client = match crate::model::thinking::current_turn_effort() {
             Some(effort) => client.with_thinking(effort),
             None => client,
         };
+        tracing::info!(
+            event = "model.routing.plan",
+            scale = plan.scale.as_str(),
+            reason = plan.reason,
+            context_chars = plan.chars,
+            timeout_secs = plan.timeout_secs,
+            model = %client.config.model,
+            effort = ?client.config.thinking,
+            "本轮模型路由判据"
+        );
         Arc::new(client)
     }
 
@@ -851,6 +916,71 @@ impl std::fmt::Debug for ModelRouter {
     }
 }
 
+/// 本回合的路由判据（纯数据，可日志读出）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct TurnPlan {
+    /// 任务体量档位（决定读超时与上下文扩张）。
+    pub scale: crate::agent::budget_policy::TaskScale,
+    /// provider 读超时（秒）——只作为**下限**上抬配置值。
+    pub timeout_secs: u64,
+    /// 本轮上下文总字符数（含历史与工具输出）。
+    pub chars: usize,
+    /// 判据来源：`declared` / `task_signals` / `large_context` / `long_context`。
+    pub reason: &'static str,
+}
+
+/// 上下文达到默认窗口的 1/4 → 至少 Complex（长文阅读/多轮工具输出）。
+const LARGE_CONTEXT_CHARS: usize =
+    crate::model::thinking::CONTEXT_WINDOW_DEFAULT as usize / 4;
+/// 上下文达到默认窗口 → Deep（长程任务，读超时放到该档上限）。
+const LONG_CONTEXT_CHARS: usize = crate::model::thinking::CONTEXT_WINDOW_DEFAULT as usize;
+
+/// 由消息体量 + 任务信号推导本回合计划。
+///
+/// 判据优先级：模型显式声明 `[[budget:...]]` > 上下文规模 > 任务关键词。
+/// 上下文规模放在关键词之前，是因为「历史已经 20 万字」比任何措辞都更确定地
+/// 说明这轮不可能是一次短问答。
+pub(crate) fn turn_plan(messages: &[Message]) -> TurnPlan {
+    use crate::agent::budget_policy::{declared_scale, for_scale, resolve, TaskScale};
+
+    let mut chars = 0usize;
+    let mut last_user = String::new();
+    for message in messages {
+        match message {
+            Message::User { content, .. } => {
+                chars += content.chars().count();
+                last_user = content.clone();
+            }
+            Message::System { content, .. } | Message::Assistant { content, .. } => {
+                chars += content.chars().count();
+            }
+            Message::Tool { output, .. } => chars += output.chars().count(),
+        }
+    }
+
+    let policy = resolve(&last_user, 0, 0);
+    let mut scale = policy.scale;
+    let mut reason = if declared_scale(&last_user).is_some() {
+        "declared"
+    } else {
+        "task_signals"
+    };
+    if chars >= LONG_CONTEXT_CHARS {
+        scale = TaskScale::Deep;
+        reason = "long_context";
+    } else if chars >= LARGE_CONTEXT_CHARS && scale != TaskScale::Deep {
+        scale = TaskScale::Complex;
+        reason = "large_context";
+    }
+
+    TurnPlan {
+        scale,
+        timeout_secs: for_scale(scale).llm_read_timeout_secs,
+        chars,
+        reason,
+    }
+}
+
 /// 从消息序列中取最后一条 User 消息文本，并分类任务类型（供 thinking 自适应）。
 fn classify_task(messages: &[Message]) -> crate::model::thinking::TaskKind {
     let text = messages
@@ -894,9 +1024,67 @@ pub(crate) async fn try_failover_chain<'cand, T>(
     // provider_code/request_id/occurred_at 原样带到最终错误里，而不是只剩一个 class。
     let mut classified: Vec<Option<crate::model::error_taxonomy::ProviderError>> =
         Vec::with_capacity(candidates.len());
+    // 「换几次」由失败归类推导（见 `failover::attempt_cap`），不是固定跑完整条链。
+    let mut attempt_limit = usize::MAX;
     for c in candidates {
+        if attempts.len() >= attempt_limit {
+            tracing::warn!(
+                event = "model.failover.stop",
+                reason = "attempt_cap",
+                attempts = attempts.len(),
+                limit = attempt_limit,
+                candidates = candidates.len(),
+                "候选尝试次数已到该错误类别的上限，停止继续换模型"
+            );
+            break;
+        }
         match runner(c).await {
-            Ok(response) => return Ok(response),
+            Ok(response) => {
+                // 成功路径此前是裸 `return`：主模型挂了、备用模型接住时，
+                // 日志与 `router_decision` 都只会显示「一切正常」。
+                // 这里把「谁降的、为什么、降到谁」固化成结构化记录，
+                // 由回合级接收器带到事件里（没有接收器时 no-op）。
+                if !attempts.is_empty() {
+                    let (_, last_reason, last_class) = attempts
+                        .last()
+                        .cloned()
+                        .unwrap_or_default();
+                    let record = crate::model::failover::FailoverRecord {
+                        from: attempts
+                            .first()
+                            .map(|(model, _, _)| model.clone())
+                            .unwrap_or_default(),
+                        to: c.config.model.clone(),
+                        provider: format!("{:?}", c.config.provider),
+                        reason_class: last_class
+                            .map(|class| class.semantic_class().to_string()),
+                        reason: last_reason,
+                        attempts: attempts
+                            .iter()
+                            .map(|(model, reason, class)| {
+                                crate::model::failover::FailoverAttempt {
+                                    model: model.clone(),
+                                    reason: reason.clone(),
+                                    reason_class: class
+                                        .map(|class| class.semantic_class().to_string()),
+                                }
+                            })
+                            .collect(),
+                    };
+                    tracing::warn!(
+                        event = "model.failover",
+                        from = %record.from,
+                        to = %record.to,
+                        provider = %record.provider,
+                        reason_class = record.reason_class.as_deref().unwrap_or("-"),
+                        attempts = record.attempts.len(),
+                        summary = %record.summary(),
+                        "主模型失败，由备用模型接管本回合请求"
+                    );
+                    crate::model::failover::record(record);
+                }
+                return Ok(response);
+            }
             Err(e) => {
                 let provider = crate::model::error_taxonomy::provider_error_of(&e).cloned();
                 let class = provider.as_ref().map(|p| p.class());
@@ -908,6 +1096,24 @@ pub(crate) async fn try_failover_chain<'cand, T>(
                     None => e.to_string(),
                 };
                 attempt_errors_capture(&mut attempts, c.config.model.clone(), err_text, class);
+                // 某些错误换模型也没用：内容政策拒绝 / 请求体本身非法。
+                // 继续烧候选只会多等几个超时，最后仍是同一个判定。
+                if let Some(veto) = crate::model::failover::veto(
+                    class,
+                    provider.as_ref().and_then(|p| p.http_status()),
+                ) {
+                    tracing::warn!(
+                        event = "model.failover.stop",
+                        reason = veto.as_str(),
+                        failed_model = %c.config.model,
+                        attempts = attempts.len(),
+                        remaining = candidates.len().saturating_sub(attempts.len()),
+                        "该错误与模型选择无关，停止故障转移"
+                    );
+                    classified.push(provider);
+                    break;
+                }
+                attempt_limit = attempt_limit.min(crate::model::failover::attempt_cap(class));
                 classified.push(provider);
             }
         }
@@ -1160,7 +1366,7 @@ pub(crate) fn is_local_model_endpoint(provider: &str, base_url: &str) -> bool {
 /// - **强档**（priority 100）：代码 / 推理 / 长上下文 / 视觉 / 复杂问答的中高复杂度
 ///   → 强推理模型 `deepseek-v4-pro`；
 /// - **中轻档**（priority 80）：各意图的简单任务、以及代码 / 对话 / 检索的中等复杂度
-///   → 轻量模型 `deepseek-v4-flash`（「简单任务 flash 档」）；
+///   → 轻量模型 `deepseek-flash`（「简单任务 flash 档」）；
 /// - **恒定轻档**（priority 70）：翻译 / 总结无论复杂度都用轻量模型；
 /// - **兜底**（priority 50）：通用 / 未知意图 → 默认强模型 `deepseek-v4-pro`。
 fn default_routing_rules() -> Vec<ModelRoutingRule> {
@@ -1180,12 +1386,26 @@ fn default_routing_rules() -> Vec<ModelRoutingRule> {
 mod tests {
     use super::*;
     use crate::model::llm::TokenUsage;
+    use crate::model::model_id_guard::test_support::seed_catalog_for;
     use crate::model::thinking::{TaskKind, ThinkingEffort};
     use anyhow::anyhow;
     // Message is imported via super::* from the module
 
+    /// 测试用：把路由表里的全部目标档位预置进改写闸门的目录。
+    ///
+    /// 为什么必须预置：`guard_model_rewrite` 是 fail-closed 设计 —— 上游模型清单
+    /// 未探测到时**拒绝改写**（见 `model_id_guard` 的硬规则 3，它防的是真实事故：
+    /// `glm-5.3-flash` 被改写成 `deepseek/deepseek-v4-flash` 后上游直接 400）。
+    /// 生产上该清单由 `marguerite model check` 的 `GET /models` 写入；**单测不联网**，
+    /// 所以任何「期望改写生效」的断言，若不先模拟「清单已探测」就必然因
+    /// `catalog_unavailable` 失败 —— 那是测试缺前置，不是产品错。
+    fn seed_catalog_for_rewrite_tests() {
+        seed_catalog_for(&Config::default().model.base_url, &[]);
+    }
+
     #[test]
     fn test_router_select_model() {
+        seed_catalog_for_rewrite_tests();
         let config = Config::default();
         let router = ModelRouter::new(&config);
 
@@ -1197,13 +1417,13 @@ mod tests {
         let client = router.select_model(&IntentType::Code, Complexity::Complex);
         assert_eq!(client.config.model, "deepseek-v4-pro");
 
-        // 中等代码任务 → 命中 priority 80 规则（deepseek-v4-flash）
+        // 中等代码任务 → 命中 priority 80 规则（deepseek-flash）
         let client = router.select_model(&IntentType::Code, Complexity::Medium);
-        assert_eq!(client.config.model, "deepseek-v4-flash");
+        assert_eq!(client.config.model, "deepseek-flash");
 
         // 翻译任务 → 命中 priority 70 规则
         let client = router.select_model(&IntentType::Translation, Complexity::Simple);
-        assert_eq!(client.config.model, "deepseek-v4-flash");
+        assert_eq!(client.config.model, "deepseek-flash");
     }
 
     #[test]
@@ -1278,6 +1498,8 @@ mod tests {
         config.model.provider = "deepseek".into();
         config.model.model_name = "deepseek-chat".into();
         config.model.base_url = "https://api.deepseek.com".into();
+        // 云端端点：清单已探测到，路由表才可能生效（fail-closed 的前置条件）。
+        seed_catalog_for("https://api.deepseek.com", &[]);
         let router = ModelRouter::new(&config);
         // 非回环：路由表照旧生效（零回归）
         assert_eq!(
@@ -1286,7 +1508,7 @@ mod tests {
         );
         assert_eq!(
             router.select_model(&IntentType::Code, Complexity::Medium).config.model,
-            "deepseek-v4-flash"
+            "deepseek-flash"
         );
     }
 
@@ -1307,9 +1529,13 @@ mod tests {
         // 与 joint_call 同款 config：路由表照常
         let mut config = Config::default();
         config.model.provider = "custom".into();
-        config.model.model_name = "deepseek-v4-flash".into();
+        config.model.model_name = "deepseek-flash".into();
         config.model.base_url = "http://127.0.0.1:1".into();
         config.model.api_key = "offline-test".into();
+        // 该用例钉的是「回环地址不被钉成本地模型、静态路由表照常解析」，
+        // 因此同样要先声明清单已探测——否则测到的是「清单缺失→不改写」，
+        // 与用例意图无关。
+        seed_catalog_for("http://127.0.0.1:1", &[]);
         let router = ModelRouter::new(&config);
         assert_eq!(
             router.select_model(&IntentType::Code, Complexity::Complex).config.model,
@@ -1420,6 +1646,8 @@ mod tests {
 
     #[test]
     fn test_add_rule() {
+        // 自造模型名也要先声明存在：守卫问的是「上游有没有这个 id」。
+        seed_catalog_for(&Config::default().model.base_url, &["fast-model"]);
         let config = Config::default();
         let mut router = ModelRouter::new(&config);
 
@@ -1451,7 +1679,7 @@ mod tests {
     // ---- 路由规则审计与补全：全矩阵 + 平局确定性 + 边界回退 ----
 
     const PRO: &str = "deepseek-v4-pro";
-    const FLASH: &str = "deepseek-v4-flash";
+    const FLASH: &str = "deepseek-flash";
 
     fn all_intents() -> Vec<IntentType> {
         vec![
@@ -1517,6 +1745,10 @@ mod tests {
     fn test_resolve_model_tie_breaks_to_first_rule() {
         // 同 priority 多条规则命中同一请求时，选择必须确定：取规则表最前者（先追加者）。
         // 用最高优先级压过所有内建规则，验证平局语义与具体意图/复杂度无关。
+        seed_catalog_for(
+            &Config::default().model.base_url,
+            &["first-added", "second-added"],
+        );
         let config = Config::default();
         let mut router = ModelRouter::new(&config);
         router.add_rule(ModelRoutingRule {
@@ -1566,6 +1798,65 @@ mod tests {
 
     // ---- 联合调用就绪性：with_thinking / with_max_tokens 叠加语义 ----
 
+    // ---- 本轮路由判据：体量 → 超时/档位，且判据可读 ----
+
+    fn user_message(content: &str) -> Message {
+        Message::User {
+            content: content.to_string(),
+            timestamp: chrono::Utc::now(),
+        }
+    }
+
+    #[test]
+    fn turn_plan_short_question_stays_simple() {
+        let plan = turn_plan(&[user_message("你好")]);
+        assert_eq!(plan.scale, crate::agent::budget_policy::TaskScale::Simple);
+        assert_eq!(plan.reason, "task_signals");
+        assert!(plan.timeout_secs >= 120, "{}", plan.timeout_secs);
+    }
+
+    #[test]
+    fn turn_plan_long_context_raises_scale_and_timeout() {
+        let big = "x".repeat(LONG_CONTEXT_CHARS + 10);
+        let plan = turn_plan(&[user_message(&big)]);
+        assert_eq!(plan.scale, crate::agent::budget_policy::TaskScale::Deep);
+        assert_eq!(plan.reason, "long_context");
+        assert_eq!(plan.chars, LONG_CONTEXT_CHARS + 10);
+        // Deep 档读超时（480s）必须显著高于 Standard 档（240s）。
+        assert!(
+            plan.timeout_secs
+                > crate::agent::budget_policy::for_scale(
+                    crate::agent::budget_policy::TaskScale::Standard
+                )
+                .llm_read_timeout_secs,
+            "长任务不得沿用短任务的读超时"
+        );
+    }
+
+    #[test]
+    fn turn_plan_declared_scale_wins() {
+        let plan = turn_plan(&[user_message("[[budget:deep]] 随便聊聊")]);
+        assert_eq!(plan.scale, crate::agent::budget_policy::TaskScale::Deep);
+        assert_eq!(plan.reason, "declared");
+    }
+
+    #[test]
+    fn with_timeout_secs_only_raises_never_lowers() {
+        let lowered = LLMClient::new(LLMConfig {
+            timeout_secs: 300,
+            ..Default::default()
+        })
+        .with_timeout_secs(120);
+        assert_eq!(lowered.config.timeout_secs, 300);
+
+        let raised = LLMClient::new(LLMConfig {
+            timeout_secs: 60,
+            ..Default::default()
+        })
+        .with_timeout_secs(480);
+        assert_eq!(raised.config.timeout_secs, 480);
+    }
+
     #[test]
     fn test_primary_with_thinking_preserves_max_tokens() {
         let config = Config::default();
@@ -1583,6 +1874,7 @@ mod tests {
 
     #[test]
     fn test_primary_with_cap_overrides_max_tokens_only() {
+        seed_catalog_for_rewrite_tests();
         let config = Config::default();
         let router = ModelRouter::new(&config);
         let client = router.primary_with_cap(&IntentType::Code, Complexity::Medium, Some(1024));
@@ -1757,7 +2049,7 @@ mod tests {
         }));
         let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
         let calls2 = calls.clone();
-        let out = try_failover_chain(&[a, b], move |c| {
+        let out = try_failover_chain(&[a, b], |c| {
             let calls = calls2.clone();
             Box::pin(async move {
                 calls.lock().unwrap().push(c.config.model.clone());
@@ -1782,6 +2074,81 @@ mod tests {
             *calls.lock().unwrap(),
             vec!["a".to_string(), "b".to_string()]
         );
+    }
+
+    /// 反向验证锚点：成功转移必须留下 `from → to` 记录（含失败原因）。
+    /// 把 `try_failover_chain` 里的 `record(record)` 删掉，本用例必红。
+    #[tokio::test]
+    async fn fallback_success_is_recorded_with_reason() {
+        let a = Arc::new(LLMClient::new(LLMConfig {
+            model: "a".to_string(),
+            ..Default::default()
+        }));
+        let b = Arc::new(LLMClient::new(LLMConfig {
+            model: "b".to_string(),
+            ..Default::default()
+        }));
+        let sink = Arc::new(crate::model::failover::FailoverSink::default());
+        let sink_inner = Arc::clone(&sink);
+        crate::model::failover::scope(sink, async move {
+            let out = try_failover_chain(&[a, b], |c| {
+                let model = c.config.model.clone();
+                Box::pin(async move {
+                    if model == "a" {
+                        Err(anyhow!("HTTP 429 rate limited"))
+                    } else {
+                        Ok(LLMResponse {
+                            content: "ok".to_string(),
+                            thinking: None,
+                            model: model.clone(),
+                            usage: TokenUsage::default(),
+                            tool_calls: vec![],
+                        })
+                    }
+                })
+            })
+            .await;
+            assert!(out.is_ok());
+            let records = sink_inner.drain();
+            assert_eq!(records.len(), 1, "成功转移必须留下一条记录");
+            assert_eq!(records[0].from, "a");
+            assert_eq!(records[0].to, "b");
+            assert!(
+                records[0].reason.contains("429"),
+                "原因必须可读: {}",
+                records[0].reason
+            );
+        })
+        .await;
+    }
+
+    /// 首个候选成功时不得记录（否则 UI 会把正常请求误报成降级）。
+    #[tokio::test]
+    async fn no_record_when_primary_succeeds() {
+        let a = Arc::new(LLMClient::new(LLMConfig {
+            model: "a".to_string(),
+            ..Default::default()
+        }));
+        let sink = Arc::new(crate::model::failover::FailoverSink::default());
+        let sink_inner = Arc::clone(&sink);
+        crate::model::failover::scope(sink, async move {
+            let out = try_failover_chain(&[a], |c| {
+                let model = c.config.model.clone();
+                Box::pin(async move {
+                    Ok(LLMResponse {
+                        content: "ok".to_string(),
+                        thinking: None,
+                        model,
+                        usage: TokenUsage::default(),
+                        tool_calls: vec![],
+                    })
+                })
+            })
+            .await;
+            assert!(out.is_ok());
+            assert!(sink_inner.drain().is_empty());
+        })
+        .await;
     }
 
     #[tokio::test]
@@ -1871,11 +2238,89 @@ mod tests {
         );
     }
 
+    // ---- 故障转移策略：哪些错不该换模型 / 最多换几次 ----
+
+    fn client_named(name: &str) -> Arc<LLMClient> {
+        Arc::new(LLMClient::new(LLMConfig {
+            model: name.to_string(),
+            ..Default::default()
+        }))
+    }
+
+    /// 内容政策拒绝与模型选择无关：第二个候选**不得**被调用。
+    #[tokio::test]
+    async fn policy_refusal_stops_failover_before_next_candidate() {
+        let a = client_named("a");
+        let b = client_named("b");
+        let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let calls2 = calls.clone();
+        let out: Result<LLMResponse> = try_failover_chain(&[a, b], |c| {
+            let calls = calls2.clone();
+            Box::pin(async move {
+                calls.lock().unwrap().push(c.config.model.clone());
+                Err(anyhow::Error::new(
+                    crate::model::error_taxonomy::ProviderError::new(
+                        ProviderErrorClass::RefusedByPolicy,
+                        "content policy",
+                    ),
+                ))
+            })
+        })
+        .await;
+        assert_eq!(*calls.lock().unwrap(), vec!["a".to_string()]);
+        let err = out.unwrap_err();
+        assert_eq!(
+            crate::model::error_taxonomy::code_of(&err),
+            Some("REFUSED_BY_POLICY")
+        );
+    }
+
+    /// 请求体非法（400）换模型同样没用：立即停止，保留 400 的可操作方向。
+    #[tokio::test]
+    async fn invalid_request_stops_failover_immediately() {
+        let a = client_named("a");
+        let b = client_named("b");
+        let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let calls2 = calls.clone();
+        let out: Result<LLMResponse> = try_failover_chain(&[a, b], |c| {
+            let calls = calls2.clone();
+            Box::pin(async move {
+                calls.lock().unwrap().push(c.config.model.clone());
+                Err(anyhow::Error::new(
+                    crate::model::error_taxonomy::ProviderError::from_status(400, "bad request"),
+                ))
+            })
+        })
+        .await;
+        assert_eq!(*calls.lock().unwrap(), vec!["a".to_string()]);
+        assert!(out.is_err());
+    }
+
+    /// 传输类失败有尝试上限（1 + failure_policy.max_retries = 4），不跑完整条长链。
+    #[tokio::test]
+    async fn transient_failures_are_capped_not_run_through_whole_chain() {
+        let chain: Vec<_> = (0..7).map(|i| client_named(&format!("m{i}"))).collect();
+        let calls = Arc::new(std::sync::Mutex::new(0usize));
+        let calls2 = calls.clone();
+        let out: Result<LLMResponse> = try_failover_chain(&chain, |_c| {
+            let calls = calls2.clone();
+            Box::pin(async move {
+                *calls.lock().unwrap() += 1;
+                Err(anyhow::Error::new(
+                    crate::model::error_taxonomy::ProviderError::from_status(503, "down"),
+                ))
+            })
+        })
+        .await;
+        assert!(out.is_err());
+        assert_eq!(*calls.lock().unwrap(), 4, "传输类最多 4 次尝试");
+    }
+
     // ---- W-4 生产接线：ModelRouter::new 默认构造故障转移链 ----
 
     #[test]
     fn test_router_new_builds_default_failover_chain() {
-        // 默认配置（deepseek-v4-pro）应派生出同提供商备用模型（deepseek-v4-flash）
+        // 默认配置（deepseek-v4-pro）应派生出同提供商备用模型（deepseek-flash）
         // 作为默认故障转移候选，使 provider 故障转移在默认构造下即激活。
         let config = Config::default();
         let router = ModelRouter::new(&config);
@@ -1884,8 +2329,8 @@ mod tests {
             !chain.is_empty(),
             "默认构造应已激活故障转移链（派生同提供商备用模型）"
         );
-        // 主模型 deepseek-v4-pro 的已知 sibling 是 deepseek-v4-flash（同 base_url/key，仅 model 不同）
-        assert_eq!(chain[0].model, "deepseek-v4-flash");
+        // 主模型 deepseek-v4-pro 的已知 sibling 是 deepseek-flash（同 base_url/key，仅 model 不同）
+        assert_eq!(chain[0].model, "deepseek-flash");
         assert_eq!(chain[0].base_url, config.model.base_url);
     }
 
@@ -1900,7 +2345,7 @@ mod tests {
         let models: Vec<&str> = chain.iter().map(|c| c.config.model.as_str()).collect();
         assert_eq!(
             models,
-            vec!["deepseek-v4-pro", "deepseek-v4-flash"],
+            vec!["deepseek-v4-pro", "deepseek-flash"],
             "默认 candidate_chain 应含主模型与其派生备用模型"
         );
     }
@@ -1923,7 +2368,7 @@ mod tests {
             "链应含 pro 档（跨档回退），得 {models:?}"
         );
         assert!(
-            models.contains(&"deepseek-v4-flash"),
+            models.contains(&"deepseek-flash"),
             "链应含 flash 档（首选 sibling），得 {models:?}"
         );
     }
@@ -1938,7 +2383,7 @@ mod tests {
         let chain = router.candidate_chain(primary);
         let models: Vec<&str> = chain.iter().map(|c| c.config.model.as_str()).collect();
         assert!(
-            models.contains(&"deepseek-v4-flash"),
+            models.contains(&"deepseek-flash"),
             "pro 主模型须有 flash 跨档回退，得 {models:?}"
         );
     }
@@ -1997,7 +2442,7 @@ mod tests {
         // 故障转移拓扑（sibling/档位）已数据驱动；须与 routing_rules.json 的 failover 一致。
         assert_eq!(
             provider_sibling_model("deepseek-v4-pro").as_deref(),
-            Some("deepseek-v4-flash")
+            Some("deepseek-flash")
         );
         assert_eq!(
             provider_sibling_model("gpt-4o-mini").as_deref(),
@@ -2005,7 +2450,7 @@ mod tests {
         );
         let tiers = provider_tiers("deepseek-v4-pro");
         assert!(tiers.contains(&"deepseek-v4-pro".to_string()));
-        assert!(tiers.contains(&"deepseek-v4-flash".to_string()));
+        assert!(tiers.contains(&"deepseek-flash".to_string()));
         // 未知模型无档位映射（不伪造备用后端）
         assert!(provider_tiers("some-unknown-model").is_empty());
         assert_eq!(provider_sibling_model("some-unknown-model"), None);

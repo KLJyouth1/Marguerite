@@ -3,7 +3,7 @@ mod chat_turn_recovery;
 
 // 通过 `#[path]` 复用生产源文件时，模块内的 `crate::...` 指向本测试 crate；
 // 重导出与生产 crate 相同的命名空间，避免为维护一份测试专用实现。
-use marguerite_core::{agent, events, persistence};
+use marguerite_core::{agent, events, persistence, timeouts};
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

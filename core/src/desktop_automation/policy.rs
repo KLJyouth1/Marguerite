@@ -3,10 +3,10 @@
 //! 完全开放模式下仍保留 kill-switch 与二次确认；前端在 `desktop.action` 调用前
 //! 弹确认，后端也保留拒绝逻辑（未带 approved=true 则拒绝敏感动作）。
 //!
-//! 2026-10-26（W3.5）语义化：旧实现对 `action.params.to_string()` 全文匹配
-//! `; | cmd powershell ..\`，于是「比较 cmd 与 powershell 的区别」这种普通文本被拦、
+//! 2026-10-26（W3.5）语义化：对 `action.params.to_string()` 全文匹配
+//! `; | cmd powershell ..\` 会拦下「比较 cmd 与 powershell 的区别」这种普通文本，
 //! JSON 转义也会误判，而「点击名为『删除』的按钮」反而完全不拦（动作 kind 是 click，
-//! 词表里只有 delete/send/...）。现在：
+//! 词表里只有 delete/send/...）。因此：
 //! - 注入特征**只**扫会进入终端/地址栏/命令行的字段（见 [`Policy::scan_command_text`]）；
 //! - 危险目标（删除/支付/发送…）按**控件名称**判定后要求二次确认（见 [`Policy::sensitive_target`]）。
 
@@ -155,7 +155,7 @@ impl Policy {
 
     /// 需要确认的**理由**（不需要确认则为 `None`）。
     ///
-    /// 2026-10-31 修：旧实现只按 `kind` 与目标名称判定，于是「点击坐标 (x, y)」
+    /// 只按 `kind` 与目标名称判定，会让「点击坐标 (x, y)」
     /// 这一整类动作**永远**命中不了敏感词 —— 模型只要不写控件名、改给坐标，
     /// 删除/支付/发送这类高危控件就静默免确认地被执行。裸坐标无法在纯策略层
     /// 解析成控件语义，所以按「未知目标按不可信处理」要求确认。
@@ -229,7 +229,7 @@ impl Policy {
     /// 注入扫描：**只**检查会进入命令/终端的字段。
     ///
     /// 普通文本输入（搜索框里写 `a|b`、把「比较 cmd 与 powershell」写进笔记）不扫描 ——
-    /// 旧实现把整个 params 序列化后匹配，把这些正当文本一律拦下。命中则返回告警理由。
+    /// 把整个 params 序列化后匹配会把这些正当文本一律拦下。命中则返回告警理由。
     pub fn scan_command_text(action: &UiAction) -> Option<String> {
         let kind = action.kind.as_str();
         let enters_command_surface = if COMMAND_KINDS.contains(&kind) {

@@ -5,6 +5,10 @@
 
 use serde_json::{json, Value};
 
+/// 网关出站 HTTP 的统一默认超时（秒）：模型接入探针与自定义服务商共用同一默认，
+/// 需要更短或更长超时的调用方显式覆盖，不在各方法族里重复声明同一数值。
+pub const DEFAULT_HTTP_TIMEOUT_SECS: u64 = 15;
+
 /// 统一把 `Result<T, String>` 映射为 RPC 返回值：成功 `to_value`，失败 `{ok:false,error}`。
 pub fn ok_or_err<T: serde::Serialize>(res: Result<T, String>) -> Value {
     match res {
@@ -50,13 +54,14 @@ pub fn param_i64(params: &Value, camel: &str, snake: &str, default: i64) -> i64 
 // ───────────────────────────────────────────────────────────────────────────
 
 /// 成功信封（code=0）。
+/// 自带 `ok` 字段：`ok_frame` 只提升 `payload.ok==false`，信封若缺 ok 会被当成功（fail-open）。
 pub(crate) fn rpc_ok(data: Value) -> Value {
-    json!({ "code": 0, "message": "", "data": data })
+    json!({ "ok": true, "code": 0, "message": "", "data": data })
 }
 
 /// 失败信封（携带业务错误码）。
 pub(crate) fn rpc_err(code: u32, message: &str) -> Value {
-    json!({ "code": code, "message": message, "data": Value::Null })
+    json!({ "ok": false, "code": code, "message": message, "data": Value::Null })
 }
 
 // 「用系统默认程序打开文件」已迁到 `gateway::open_path`（W3.2）：

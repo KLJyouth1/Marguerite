@@ -7,15 +7,17 @@ use serde_json::{json, Value};
 
 use crate::automation::long_running::{self, Stage};
 
-/// `long_running.list`：列出全部长时任务（含检查点与心跳状态）
+/// `long_running.list`：列出全部长时任务（含检查点、静默档位与心跳状态）
 pub fn long_running_list() -> Value {
     let g = long_running::global()
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    // 同一列表用同一时刻口径，避免逐条取 now 时同批任务的静默秒数互相错位。
+    let now = chrono::Utc::now().timestamp_millis();
     let tasks: Vec<Value> = g
         .list()
         .iter()
-        .map(|t| long_running::task_view(t))
+        .map(|t| long_running::task_view_at(t, now))
         .collect();
     json!({ "ok": true, "tasks": tasks })
 }
@@ -24,7 +26,7 @@ fn saved_task(g: &long_running::LongRunningScheduler, task_id: &str) -> Value {
     let Some(task) = g.get(task_id) else {
         return json!({ "ok": false, "code": "LONG_RUNNING_NOT_FOUND", "error": "任务不存在" });
     };
-    let view = long_running::task_view(task);
+    let view = long_running::task_view_at(task, chrono::Utc::now().timestamp_millis());
     if let Err(error) = g.persist() {
         return json!({
             "ok": false,

@@ -77,6 +77,9 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     // `review.applyFix` 按 applied/skipped/failed 三分回传逐条结果。
     "review.diff",
     "review.applyFix",
+    // base-branch 审查：数据源是 git 本身（merge-base 之后的实际改动集），
+    // 侧车没有第二份实现；与 `review.diff` 共用同一套确定性规则。
+    "review.baseBranch",
     // ── 线 B · 小程序工程生成器（`core/src/miniapp/**`）────────────────────
     // 三平台模板 `include_str!` 编译期内嵌，scaffold 重跑同 root 恒不覆盖
     // （overwritten 恒空）；diagnose/fix 为确定性规则集，fix 之后 issues
@@ -141,6 +144,8 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     // 运行时模式（mode.get 只读 / mode.switch 异步切换）
     "mode.get",
     "mode.switch",
+    // 模式能力画像（只读投影：每个模式的工具组 / 默认技能 / 需确认组 / 差异说明）
+    "mode.capabilities",
     // Bloom 会话（异步）
     // v3.3 运行中插话（对齐 WebUI steer 状态机；无活动轮时 fallback_safe 降级）
     // v3.4 PSI 意识引擎（Aris Brain）
@@ -214,6 +219,11 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     // harness 运行面快照：钩子注册情况 / 能力成熟度 / 路由策略 / 子代理预算 /
     // 工作区与数据目录可用性 / 台账健康 + problems[]（只读，不触发任何模型调用）
     "harness.status",
+    // 工作账本（认知控制面 P1）：当前会话最近一个回合的已核验状态快照
+    // （目标 / 约束 / 已核验 / 未解 / 下一步；只读，不触发任何模型调用）
+    "harness.working_ledger",
+    // 机制档位解析（认知控制面 P0）：fast/full/loop 与该档实际开启的机制（只读）
+    "harness.profile",
     // 战术推演：协作战术的确定性蒙特卡洛 / 裁决 / 台账反事实回放（Rust 原生）
     "tactics.catalog",
     "tactics.simulate",
@@ -317,6 +327,10 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "artifacts.register",
     "artifacts.open_in_system",
     "artifacts.edit_inline",
+    // 产物验收与回炉：可执行检查（HTML/PPTX/Markdown）+ 台账读取
+    "artifact.acceptance.check",
+    "artifact.acceptance.latest",
+    "artifact.acceptance.list",
     // 对话式剪辑：聊天内项目状态 / 版本回退（数据源是工作区 project.json + 真实产物）
     "media.edit.state",
     "media.edit.rollback",
@@ -360,11 +374,14 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "kb.list",
     "kb.delete",
     "kb.ingest_file",
+    // Repo Wiki（Qoder 对标）：codeintel 索引 → 确定性 wiki 页 → 知识页存储
+    "kb.wiki.generate",
     // 代码智能（CodeIntel：项目索引 + 符号/文本混合检索）
     "codeintel.status",
     "codeintel.index",
     "codeintel.search",
     "codeintel.symbols",
+    "codeintel.repo_map",
     // 复用清单（生成前「先查已有组件」）：重建 / 检索（检索即审计）/ 统计 / 裁决记录
     "code.reuse.rebuild",
     "code.reuse.search",
@@ -391,10 +408,13 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "fleet.route",
     // Rust 模型档案（models.json / ModelSelector）：WebUI 直接可视可切换
     "models.config_path",
+    "models.config_drift",
+    "models.config_drift.resolve",
     "models.profiles.list",
     "models.profiles.set_active",
     "models.profiles.set_copilot",
     "models.profiles.add",
+    "models.profiles.probe",
     "models.profiles.remove",
     "models.profiles.set_capabilities",
     "models.access.validate",
@@ -407,6 +427,9 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     // 上一次请求实际发出的思考参数（只读进程级快照）。前端 `supportsMethod` 门控它，
     // 不登记就等于该提示永不显示 —— check-rpc-contract 会拦下这种"写了 UI 没接线"。
     "model.effort.last",
+    // 多指针轨迹（只读帧，网关永不注入硬件指针）；覆盖层 `agent-layer` 订阅
+    // 总线事件 `agent.cluster_frame` 回放。
+    "mouse.cluster",
     // 本地模型中心（聚合下载源 + 智能推荐 + 一键部署/启停 + 本地/云路由标记）
     "models.local.catalog",
     "models.local.recommend",
@@ -426,6 +449,10 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "models.gate.check",
     // MCP 服务器管理（Rust 配置持久化 + URL 探测；stdio 桥为下一阶段）
     "mcp.servers.list",
+    // 与 list 互补的**宿主运行态**（HostManager 真状态：running/ready/pid/tools），
+    // 只读、不拉起进程。dispatch 臂早在 `methods.rs` 就接了实现，这里补登记；
+    // 不登记时前端会把入口判成「不支持」而隐藏。
+    "mcp.servers.status",
     "mcp.servers.add",
     "mcp.servers.update",
     "mcp.servers.remove",
@@ -468,6 +495,7 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "queue.resume",
     "queue.cancel",
     "queue.move",
+    "queue.reorder",
     // ── P2-11 长任务 checkpoint（Rust 侧本地实现，侧车离线也可用）──
     "tasks.checkpoint.list",
     "tasks.checkpoint.abandon",
@@ -488,8 +516,10 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     // 滑块会静默退回「只在本地记一个值」——功能看似有、实际不落盘。
     "session.thinking.get",
     "session.thinking.set",
+    "session.thinking.clear",
     // 人工「接受（未验证）」：不声明则前端 supportsMethod 判不支持，动作按钮会静默消失。
-    "session.acceptance.get",
+    // `session.acceptance.get` 不在此列：读路径由 `task.receipt` 内嵌的 acceptance 字段提供，
+    // 独立读方法已于 2026-11-10 摘除（见 docs/plans/2026-11-02-wiring-debt-ledger.md 第 8 条）。
     "session.acceptance.set",
     "session.acceptance.clear",
     "session.acceptance.stats",
@@ -589,6 +619,8 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "team.compositions.save",
     "team.compositions.list",
     "team.compositions.remove",
+    // 交付团队契约（机器可读定义；与 team.run 的名册解析同源）
+    "teams.contracts.list",
     "team.run",
     "team.run.background",
     // 编队：确定性编译（同步）与真实 execute_team 执行（异步）。
@@ -607,8 +639,10 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "cron.remove",
     "cron.run",
     "cron.runs",
-    "cron.subscribe",
-    "cron.unsubscribe",
+    // cron.subscribe / cron.unsubscribe：2026-11-10 随 handler 一起删除（墓碑）。
+    // 两个名字只有「返回 subscribed 布尔」的空壳语义、0 前端调用方、0 事件消费者；
+    // 声明留在协议里只会让 supportsMethod() 报 true 而 dispatch 落到 NOT_IMPLEMENTED，
+    // 正是接线债务要清的那类假入口。pyengine 侧的同类 RPC 同步删除。
     // sessions 扩展（abort/patch/preview/reset/search/subscribe/unsubscribe）
     "sessions.abort",
     "sessions.patch",
@@ -716,6 +750,16 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "assistant.prefs.unpin",
     // R-02：写回事实的删除入口（硬删除，仅限本引擎事实库）
     "assistant.facts.delete",
+    // 本地主动关注（Linger 借鉴）：收件箱 / 判断 / 送达记账 / 回复学习 / 复盘 / 策略。
+    // 默认关闭；决策与送达分离；不新增页面。
+    "assistant.proactive.status",
+    "assistant.proactive.inbox",
+    "assistant.proactive.enqueue",
+    "assistant.proactive.decide",
+    "assistant.proactive.settle",
+    "assistant.proactive.reply",
+    "assistant.proactive.review",
+    "assistant.proactive.policy.set",
     // 会话分支 / 恢复 / 回放（只读写 `sessions.db` 与本地上下文台账）
     "sessions.fork",
     "sessions.forkThroughTurn",
@@ -781,8 +825,19 @@ impl RpcError {
         )
     }
 
+    /// 本地网关 token 校验失败。
+    ///
+    /// 显式声明 `retryable=false` 与 30s 的建议间隔：这条拒绝**不会自己变好** ——
+    /// token 没带或带错，重试一百万次还是同一个结果。实测前端曾以 0ms 间隔无退避
+    /// 重连（2026-11-02 单日 23.9 万次未授权握手），把审计库写到 96MB 且页面事件
+    /// 一直在重置。把「别立刻重试」写进错误体，是服务端能做的最小正确动作。
     pub fn unauthorized() -> Self {
-        Self::new("UNAUTHORIZED", "本地网关 token 校验失败")
+        Self::new(
+            "UNAUTHORIZED",
+            "本地网关 token 校验失败：当前页面/客户端的网关 token 缺失或已过期，\
+             刷新页面（会用新 token 重新注入）后重试；该错误不会因重试而消失",
+        )
+        .with_retryable(false, Some(30_000))
     }
 
     /// 附加结构化 details（webui `currentPolicyFromConflict` 等消费）
@@ -929,14 +984,26 @@ pub fn hello_frame(id: &str, methods: &[&str], events: &[&str]) -> Value {
 /// 不能把「字段缺失」当成 false —— 那样会把旧方法全部打成失败。
 pub fn ok_frame(id: &str, payload: Value) -> Value {
     if payload.get("ok").and_then(Value::as_bool) == Some(false) {
+        // Epic A 信封的 code 是数字（1404/2401…）、message 在 "message" 而非 "error"；
+        // 只读字符串 code / error 会把具体业务码丢成 INTERNAL + 通用文案。
         let code = payload
             .get("code")
-            .and_then(Value::as_str)
-            .unwrap_or("INTERNAL");
+            .and_then(|c| {
+                c.as_str()
+                    .map(str::to_owned)
+                    .or_else(|| c.as_u64().map(|n| n.to_string()))
+            })
+            .unwrap_or_else(|| "INTERNAL".to_string());
         let message = payload
             .get("error")
             .and_then(Value::as_str)
             .filter(|m| !m.is_empty())
+            .or_else(|| {
+                payload
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .filter(|m| !m.is_empty())
+            })
             .unwrap_or("业务操作失败");
         return json!({
             "type": "res",
@@ -1061,7 +1128,16 @@ mod tests {
         let f = err_frame("9", &e);
         assert_eq!(f["ok"], false);
         assert_eq!(f["error"]["code"], "UNAUTHORIZED");
-        assert_eq!(f["error"]["message"], "本地网关 token 校验失败");
+        // 文案变更（2026-11-13）：旧文案只有「本地网关 token 校验失败」一句，
+        // 调用方无法区分「该刷新页面」还是「该等一会儿重试」。新文案点明原因
+        // （token 缺失/过期）、动作（刷新页面会注入新 token）与结论（重试无用），
+        // 与 `RpcError::unauthorized().with_retryable(false)` 的语义一致。
+        // 断言跟着新文案走，**不**为了迁就测试把文案改回旧的。
+        assert_eq!(
+            f["error"]["message"],
+            "本地网关 token 校验失败：当前页面/客户端的网关 token 缺失或已过期，\
+             刷新页面（会用新 token 重新注入）后重试；该错误不会因重试而消失"
+        );
     }
 
     #[test]
@@ -1102,6 +1178,25 @@ mod tests {
         assert_eq!(f["ok"], false);
         assert_eq!(f["error"]["code"], "INTERNAL");
         assert_eq!(f["error"]["message"], "业务操作失败");
+    }
+
+    #[test]
+    fn ok_frame_promotes_epic_a_error_envelope() {
+        // 回归：rpc_err 信封曾缺 ok 字段被 ok_frame 当成功（desktop.*/artifacts.* fail-open）。
+        let f = ok_frame("1", crate::gateway::_helpers::rpc_err(1404, "产物不存在"));
+        assert_eq!(f["ok"], false);
+        assert_eq!(f["error"]["code"], "1404");
+        assert_eq!(f["error"]["message"], "产物不存在");
+        assert_eq!(f["payload"]["code"], 1404);
+    }
+
+    #[test]
+    fn ok_frame_keeps_epic_a_success_envelope_success() {
+        let f = ok_frame("1", crate::gateway::_helpers::rpc_ok(json!({ "id": "a1" })));
+        assert_eq!(f["ok"], true);
+        assert_eq!(f["payload"]["code"], 0);
+        assert_eq!(f["payload"]["data"]["id"], "a1");
+        assert!(f.get("error").is_none());
     }
 
     #[test]

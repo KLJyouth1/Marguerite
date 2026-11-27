@@ -24,6 +24,162 @@ fn token_path(data_dir: &std::path::Path) -> PathBuf {
     data_dir.join(TOKEN_FILE)
 }
 
+/// 实例指针目录：跟随**数据目录**解析，与 token、经验台账等走同一套规则。
+///
+/// 照片文件曾固定落在 `%LOCALAPPDATA%\Marguerite\instances`：隔离运行（五个环境变量
+/// 全指向临时目录）时，它仍会写真实用户目录，等于隔离漏了一个口子——实测在
+/// `D:\tmp` 隔离启动后，真实 profile 里多出 `instances/18790.json`。
+/// 现在改为 `<data_dir>/instances`：`MARGUERITE_DATA_DIR` 一动，它跟着动。
+pub fn instance_pointer_dir_for(data_dir: &std::path::Path) -> PathBuf {
+    data_dir.join("instances")
+}
+
+/// 旧版固定位置（`%LOCALAPPDATA%\Marguerite\instances`），只用于清理残片。
+pub fn legacy_instance_pointer_dir() -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .or_else(dirs::data_local_dir)
+        .map(|base| base.join("Marguerite").join("instances"))
+}
+
+pub fn instance_pointer_dir() -> PathBuf {
+    instance_pointer_dir_for(&crate::persistence::config::Config::data_dir())
+}
+
+/// 实例指针路径：`<instance_pointer_dir>/<port>.json`。
+pub fn instance_pointer_path(port: u16) -> PathBuf {
+    instance_pointer_dir().join(format!("{port}.json"))
+}
+
+/// 指针内容：**只有定位信息，绝不含 token 本身**。
+///
+/// `pid` / `startedAtMs` 用于识别「强制结束留下的残片」：进程已不在即视为陈旧。
+fn instance_pointer_body(port: u16, data_dir: &std::path::Path) -> serde_json::Value {
+    serde_json::json!({
+        "port": port,
+        "dataDir": data_dir.to_string_lossy(),
+        "tokenPath": token_path(data_dir).to_string_lossy(),
+        "pid": std::process::id(),
+        "startedAtMs": chrono::Utc::now().timestamp_millis(),
+    })
+}
+
+/// 进程是否还活着（Windows: OpenProcess；Unix: kill(pid, 0)）。
+pub fn process_alive(pid: u32) -> bool {
+    if pid == 0 {
+        return false;
+    }
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::CloseHandle;
+        use windows::Win32::System::Threading::{
+            OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+        };
+        // SAFETY: 只查询存活，不读进程内存；句柄立即关闭。
+        unsafe {
+            match OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
+                Ok(handle) => {
+                    let _ = CloseHandle(handle);
+                    true
+                }
+                Err(_) => false,
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        // SAFETY: signal 0 只做存在性检查，不投递信号。
+        unsafe { libc::kill(pid as i32, 0) == 0 }
+    }
+}
+
+/// 陈旧判定：解析失败、pid 缺失/为 0/进程已不在、或 dataDir 已不存在。
+///
+/// `alive` 由调用方注入，单测不需要真进程。
+pub fn pointer_is_stale(raw: &str, alive: impl Fn(u32) -> bool) -> bool {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return true;
+    };
+    let pid = value
+        .get("pid")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0)
+        .try_into()
+        .unwrap_or(0u32);
+    if pid == 0 || !alive(pid) {
+        return true;
+    }
+    // pid 还活着但数据目录已被删掉（换目录/清临时目录后的残片）同样视为陈旧。
+    match value.get("dataDir").and_then(|v| v.as_str()) {
+        Some(dir) if !dir.is_empty() => !std::path::Path::new(dir).exists(),
+        _ => true,
+    }
+}
+
+/// 清掉指定目录里指向已死进程的指针；返回被删除的文件。
+pub fn sweep_stale_pointers_in(dir: &std::path::Path) -> Vec<PathBuf> {
+    let mut removed = Vec::new();
+    let Ok(entries) = fs::read_dir(dir) else {
+        return removed;
+    };
+    let own = std::process::id();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        let Ok(raw) = fs::read_to_string(&path) else {
+            continue;
+        };
+        // 自己刚写的那一份不能扫掉。
+        if raw.contains(&format!("\"pid\":{own}")) {
+            continue;
+        }
+        if pointer_is_stale(&raw, process_alive) && fs::remove_file(&path).is_ok() {
+            removed.push(path);
+        }
+    }
+    removed
+}
+
+/// 启动时扫一遍：当前数据目录 + 旧版固定目录。
+pub fn sweep_stale_instance_pointers() -> Vec<PathBuf> {
+    let mut removed = sweep_stale_pointers_in(&instance_pointer_dir());
+    if let Some(legacy) = legacy_instance_pointer_dir() {
+        if legacy != instance_pointer_dir() {
+            removed.extend(sweep_stale_pointers_in(&legacy));
+        }
+    }
+    removed
+}
+
+/// 正常退出时删除自己的指针。
+pub fn remove_instance_pointer(port: u16) {
+    let _ = fs::remove_file(instance_pointer_path(port));
+}
+
+/// 把实例指针写入指定目录（单测用；生产走 [`write_instance_pointer`]）。
+pub fn write_instance_pointer_at(
+    dir: &std::path::Path,
+    port: u16,
+    data_dir: &std::path::Path,
+) -> Result<PathBuf> {
+    fs::create_dir_all(dir)?;
+    let path = dir.join(format!("{port}.json"));
+    let body = instance_pointer_body(port, data_dir);
+    crate::persistence::write_json_atomic(&path, &body.to_string())?;
+    Ok(path)
+}
+
+/// 网关启动时写入本实例指针（失败只告警：脚本会回落到旧路径）。
+pub fn write_instance_pointer(port: u16) -> Result<PathBuf> {
+    write_instance_pointer_at(
+        &instance_pointer_dir(),
+        port,
+        &crate::persistence::config::Config::data_dir(),
+    )
+}
+
 /// 加载或创建 token（数据目录不存在则先创建）
 pub fn load_or_create_token(data_dir: &std::path::Path) -> Result<String> {
     fs::create_dir_all(data_dir)?;
@@ -190,6 +346,110 @@ mod tests {
         assert_eq!(t1, t2, "二次加载应复用已落盘 token");
         assert!(verify(&t1, &t2));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// 实例指针只含定位信息：脚本可按它找到**本实例**的 token，且文件里不得出现
+    /// token 明文（token 是 bearer 凭据，落到第二个文件就是把攻击面翻倍）。
+    #[test]
+    fn instance_pointer_carries_location_but_never_the_token() {
+        let root = std::env::temp_dir().join(format!("marguerite-gw-ptr-{}", uuid::Uuid::new_v4()));
+        let data = root.join("data");
+        fs::create_dir_all(&data).unwrap();
+        let secret = "S3CRET-TOKEN-MUST-NOT-LEAK";
+        fs::write(data.join(TOKEN_FILE), secret).unwrap();
+
+        let path = write_instance_pointer_at(&root.join("instances"), 18790, &data)
+            .expect("写实例指针");
+        let raw = fs::read_to_string(&path).unwrap();
+        assert!(!raw.contains(secret), "指针文件绝不能写入 token：{raw}");
+
+        let value: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(value["port"], 18790);
+        assert_eq!(
+            value["dataDir"].as_str().unwrap(),
+            data.to_string_lossy().as_ref()
+        );
+        assert_eq!(
+            value["tokenPath"].as_str().unwrap(),
+            data.join(TOKEN_FILE).to_string_lossy().as_ref()
+        );
+        assert_eq!(
+            value.as_object().unwrap().len(),
+            5,
+            "只允许 port/dataDir/tokenPath/pid/startedAtMs 五个定位键：{raw}"
+        );
+        assert_eq!(value["pid"], std::process::id());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 隔离运行必须把指针写进隔离数据目录，而不是真实 profile。
+    #[test]
+    fn instance_pointer_follows_the_data_dir_so_isolation_never_writes_the_real_profile() {
+        let root = std::env::temp_dir().join(format!("marguerite-gw-iso-{}", uuid::Uuid::new_v4()));
+        let data = root.join("data");
+        fs::create_dir_all(&data).unwrap();
+        let dir = instance_pointer_dir_for(&data);
+        assert_eq!(dir, data.join("instances"));
+        // 隔离目录与真实 profile 目录必须不同源：前者跟着 data_dir 走。
+        assert!(dir.starts_with(&data));
+        let path = write_instance_pointer_at(&dir, 18790, &data).unwrap();
+        assert_eq!(path, data.join("instances").join("18790.json"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 强制结束留下的残片：pid 已死 / 缺 pid / 数据目录已消失 → 识别为陈旧并清掉；
+    /// 活着的实例指针必须保留。
+    #[test]
+    fn stale_instance_pointers_are_detected_and_swept_but_live_ones_survive() {
+        let root = std::env::temp_dir().join(format!("marguerite-gw-sweep-{}", uuid::Uuid::new_v4()));
+        let dir = root.join("instances");
+        fs::create_dir_all(&dir).unwrap();
+        let live_dir = root.join("live-data");
+        let dead_dir = root.join("dead-data");
+        fs::create_dir_all(&live_dir).unwrap();
+        fs::create_dir_all(&dead_dir).unwrap();
+        let own = std::process::id();
+
+        // 活着的另一个实例（用当前进程 pid 模拟存活）
+        let live = serde_json::json!({
+            "port": 18790, "dataDir": live_dir.to_string_lossy(),
+            "tokenPath": live_dir.join("gateway-token").to_string_lossy(),
+            "pid": own, "startedAtMs": 0
+        })
+        .to_string();
+        fs::write(dir.join("18790.json"), &live).unwrap();
+
+        // 被强制结束的实例：pid 已不在
+        let dead = serde_json::json!({
+            "port": 18801, "dataDir": dead_dir.to_string_lossy(),
+            "tokenPath": dead_dir.join("gateway-token").to_string_lossy(),
+            "pid": 999999, "startedAtMs": 0
+        })
+        .to_string();
+        fs::write(dir.join("18801.json"), &dead).unwrap();
+
+        // 缺 pid 的旧格式
+        fs::write(
+            dir.join("18802.json"),
+            r#"{"port":18802,"dataDir":"x","tokenPath":"y"}"#,
+        )
+        .unwrap();
+
+        // 纯函数判定：不依赖真进程
+        assert!(pointer_is_stale(&dead, |_| false));
+        assert!(!pointer_is_stale(&live, |_| true));
+        assert!(pointer_is_stale(
+            r#"{"port":18802,"dataDir":"x","tokenPath":"y"}"#,
+            |_| true
+        ));
+        assert!(pointer_is_stale("not-json", |_| true));
+
+        let removed = sweep_stale_pointers_in(&dir);
+        assert_eq!(removed.len(), 2, "只清陈旧的两份：{removed:?}");
+        assert!(dir.join("18790.json").exists(), "活实例指针不得被删");
+        assert!(!dir.join("18801.json").exists());
+        assert!(!dir.join("18802.json").exists());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

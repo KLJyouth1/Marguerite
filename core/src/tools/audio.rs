@@ -69,7 +69,7 @@ fn mime_of(path: &Path) -> &'static str {
 
 /// 手工拼 multipart/form-data（文本字段 + 一个文件字段）。
 fn multipart_body(boundary: &str, fields: &[(&str, &str)], file: &Path, bytes: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(bytes.len() + 512);
+    let mut out = Vec::with_capacity(bytes.len() + AUDIO_BUFFER_HEADROOM);
     for (k, v) in fields {
         out.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
         out.extend_from_slice(
@@ -118,7 +118,7 @@ impl AudioCloud for HttpAudioCloud {
         }
         let body = multipart_body(&boundary, &fields, file, &bytes);
         let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(300))
+            .timeout(std::time::Duration::from_secs(AUDIO_TIMEOUT_SECS))
             .build()
             .map_err(|e| format!("构造 HTTP 客户端失败: {e}"))?;
         let mut req = client
@@ -143,7 +143,7 @@ impl AudioCloud for HttpAudioCloud {
 
     async fn speak(&self, ep: &MediaEndpoint, body: &Value) -> Result<Vec<u8>, String> {
         let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(180))
+            .timeout(std::time::Duration::from_secs(AUDIO_SHORT_TIMEOUT_SECS))
             .build()
             .map_err(|e| format!("构造 HTTP 客户端失败: {e}"))?;
         let mut req = client.post(&ep.url).json(body);
@@ -753,6 +753,13 @@ impl AudioSpeakTool {
     }
 }
 
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 音频转码：输出缓冲预留 512 字节，上游超时 300s / 180s。
+const AUDIO_BUFFER_HEADROOM: usize = 512;
+const AUDIO_TIMEOUT_SECS: u64 = 300;
+const AUDIO_SHORT_TIMEOUT_SECS: u64 = 180;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -788,6 +795,8 @@ mod tests {
             url: "u".into(),
             api_key: "k".into(),
             params: Some(json!({"voice":"nova","input":"IGNORED"})),
+            supports_end_frame: false,
+            supports_reference_subject: false,
         };
         let mut args = HashMap::new();
         args.insert("speed".to_string(), "1.5".to_string());

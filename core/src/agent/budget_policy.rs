@@ -74,49 +74,62 @@ pub struct BudgetPolicy {
     pub max_retries: u32,
 }
 
-/// 硬护栏：任何「智能判断」都不能越过这些值。
 pub const MAX_TOOL_ROUNDS: usize = 64;
+
+/// 「无上限」哨兵：工具回路一直跑到模型自己不再发起工具调用为止。
+///
+/// 用 `usize::MAX` 而不是 `0`：`0` 在 `for _ in 0..rounds` 里是「一次都不跑」，
+/// 与「没配置」难以区分；哨兵值在日志里也一眼可辨。
+///
+/// 无上限**不等于**没有护栏：单步超时（[`MAX_STEP_SECS`]）、整轮超时
+/// （[`MAX_RUN_SECS`] / [`MAX_TEAM_RUN_SECS`]）、病态循环判定、单批工具调用上限
+/// 都照旧生效。
+pub const UNLIMITED_TOOL_ROUNDS: usize = usize::MAX;
+
+/// 显式数值轮数的**防手滑**护栏（不是「建议上限」）。
+///
+/// 只用来挡明显写错的量级（例如误写 `1e18` 让日志/前端渲染离谱），
+/// 真要「无上限」请写 `unlimited`（见 [`parse_tool_rounds`]）。
+pub const MAX_TOOL_ROUNDS_CEILING: usize = 1_000_000;
 pub const MAX_STEP_SECS: u64 = 30 * 60;
 pub const MAX_RUN_SECS: u64 = 2 * 60 * 60;
 pub const MAX_RETRIES: u32 = 5;
 
-/// 子代理并发闸门的默认值（同时运行的成员数）。
+/// 子代理并发闸门的**默认**值（同时运行的成员数）。
 ///
 /// 这是**并发控制**，不是成员数量上限：更多成员会排队而不是被丢弃。
-/// 取 5 的依据：provider 侧限流（主流 API 的并发配额多在个位数）+ 单机 CPU/网络
-/// 同时承担 N 路流式响应；`MARGUERITE_SUBAGENT_MAX_CONCURRENT` 可覆盖。
-pub const DEFAULT_SUBAGENT_MAX_CONCURRENT: usize = 5;
+/// 取 8 的依据：主流 provider 的并发配额虽多是个位数，但团队/蜂群最常见的规模正是
+/// 8 路；默认给 8 让「8 路团队」一波跑完（并发低于 8 时 8 路会被拆成 5+3 两波，
+/// 整轮超时按波数放大，长任务容易误判超时）。`MARGUERITE_SUBAGENT_MAX_CONCURRENT`
+/// 可覆盖；若调用方显式指定并发，仍按 `min(requested, DEFAULT_MAX_CONCURRENCY)` 的旧语义
+/// 收敛（见 `SubAgentManager::ensure_concurrency`）。硬上限仍是 [`MAX_SUBAGENT_MAX_CONCURRENT`]。
+pub const DEFAULT_MAX_CONCURRENCY: usize = 8;
 /// 并发闸门的硬护栏（防一次开出上百路流式连接把 provider 打挂）。
 pub const MAX_SUBAGENT_MAX_CONCURRENT: usize = 64;
 
 /// 团队整轮的硬护栏：比单 agent 的 [`MAX_RUN_SECS`] 宽，因为成员是**分波**跑的。
 ///
-/// 推导：单成员最长 30 分钟 × 64 成员 / 5 并发 ≈ 6.4h，取 4h 作为「绝大多数真实
+/// 推导：单成员最长 30 分钟 × 64 成员 / 8 并发 ≈ 4h，取 4h 作为「绝大多数真实
 /// 团队任务不会超过」的边界；它仍是**有界**的（不会挂死），并且
 /// `MARGUERITE_TEAM_RUN_TIMEOUT_SECS` 可在区间内覆盖。
 pub const MAX_TEAM_RUN_SECS: u64 = 4 * 60 * 60;
 
-/// 当前生效的子代理并发闸门（env 可覆盖，默认 [`DEFAULT_SUBAGENT_MAX_CONCURRENT`]）。
+/// 当前生效的子代理并发闸门（env 可覆盖，默认 [`DEFAULT_MAX_CONCURRENCY`]）。
 pub fn subagent_max_concurrent() -> usize {
     env_u64("MARGUERITE_SUBAGENT_MAX_CONCURRENT")
         .map(|value| value as usize)
-        .unwrap_or(DEFAULT_SUBAGENT_MAX_CONCURRENT)
+        .unwrap_or(DEFAULT_MAX_CONCURRENCY)
         .clamp(1, MAX_SUBAGENT_MAX_CONCURRENT)
 }
 
-/// 团队 / 蜂群整轮超时：按「成员数 ÷ 并发闸门」的分波数放大单轮预算。
-///
-/// 为什么必须按成员数放大：成员是分波 spawn 的，成员越多波数越多；
-/// 旧实现用固定 1 小时，24 名成员的蜂群在最后几波里必然被外层看门狗误判超时。
-/// 优先级：`MARGUERITE_TEAM_RUN_TIMEOUT_SECS` > 按规模放大 > 单轮基准；
-/// 最终仍钳制在 `[30s, MAX_TEAM_RUN_SECS]`（有界，不会无界挂死）。
+/// 成员分波执行，因此整轮超时按波数扩展，并受 [`MAX_TEAM_RUN_SECS`] 约束。
 pub fn team_run_timeout(task: &str, members: usize) -> Duration {
-    let base = resolve(task, members, 0).run_timeout;
+    let base = resolve(task, members, NO_MEMBERS).run_timeout;
     let concurrency = subagent_max_concurrent().max(1);
     let waves = members.max(1).div_ceil(concurrency);
     let scaled = base.as_secs().saturating_mul(waves as u64);
     let secs = env_u64("MARGUERITE_TEAM_RUN_TIMEOUT_SECS").unwrap_or(scaled);
-    Duration::from_secs(secs.clamp(30, MAX_TEAM_RUN_SECS))
+    Duration::from_secs(secs.clamp(MIN_TEAM_RUN_SECS, MAX_TEAM_RUN_SECS))
 }
 
 /// 解析任务文本里模型显式写下的预算声明：`[[budget:deep]]` / `[budget=complex]`。
@@ -192,21 +205,43 @@ fn scale_from_score(score: u32) -> TaskScale {
     }
 }
 
+/// E1 动态超时的环境因子：按本机可用并行度缩放超时（用户要求：超时由智能体按
+/// 「任务和终端、系统配置、环境实际情况」动态判断，而不是全员一刀切的静态表）。
+/// 8 并行 = 基准 1.0；4 并行 = 2.0；≥8 并行一律 1.0 —— 放大只为「不误杀慢环境上的
+/// 正常长尾」，不因机器更快而收紧。结果进程内缓存（并行度在进程生命周期内不变）。
+/// 历史耗时因子（同类任务近 N 次 P50）留作 v2：需要持久化落点，避免无据缩放。
+const BASELINE_PARALLELISM: f64 = 8.0;
+
+fn environment_timeout_factor() -> f64 {
+    static FACTOR: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    *FACTOR.get_or_init(|| {
+        let cores = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(BASELINE_PARALLELISM as usize);
+        (BASELINE_PARALLELISM / cores.max(1) as f64).clamp(1.0, 2.0)
+    })
+}
+
 fn base_policy(scale: TaskScale) -> BudgetPolicy {
     // (轮数, 单步秒, 整轮秒, provider 读超时秒, 请求尝试次数)
     // 尝试次数随任务体量递增：一句话问答不值得为瞬态错误反复等退避，
     // 长程任务则宁可多试几次也不要让整轮工作白费（历史值 3 保留在 Standard）。
     let (rounds, step, run, read, retries) = match scale {
-        TaskScale::Simple => (12usize, 120u64, 900u64, 120u64, 2u32),
-        TaskScale::Standard => (24, 300, 1_800, 240, 3),
-        TaskScale::Complex => (40, 600, 3_600, 360, 4),
-        TaskScale::Deep => (64, 900, 7_200, 480, 5),
+        // Simple 档单步 300s（旧值 120s）：一次成员模型调用 + 一轮工具循环（读→改→跑→验）
+        // 常超过 120s，过紧会把正常的长尾步骤误判成 timeout 而整轮失败；仍受
+        // MAX_STEP_SECS(30min) 硬护栏约束，不会无界。
+        TaskScale::Simple => (UNLIMITED_TOOL_ROUNDS, 300u64, 900u64, 120u64, 2u32),
+        TaskScale::Standard => (STANDARD_ROUNDS, STANDARD_STEP_SECS, 1_800, STANDARD_READ_SECS, STANDARD_RETRIES),
+        TaskScale::Complex => (COMPLEX_ROUNDS, COMPLEX_STEP_SECS, 3_600, COMPLEX_READ_SECS, COMPLEX_RETRIES),
+        TaskScale::Deep => (DEEP_ROUNDS, DEEP_STEP_SECS, 7_200, DEEP_READ_SECS, DEEP_RETRIES),
     };
+    // 环境因子只放大 step/run（本地执行类）；llm_read 是网络读超时，与机器速度无关，不放大。
+    let factor = environment_timeout_factor();
     BudgetPolicy {
         scale,
         tool_rounds: rounds,
-        step_timeout: Duration::from_secs(step),
-        run_timeout: Duration::from_secs(run),
+        step_timeout: Duration::from_secs((step as f64 * factor) as u64),
+        run_timeout: Duration::from_secs((run as f64 * factor) as u64),
         llm_read_timeout_secs: read,
         max_retries: retries,
     }
@@ -218,24 +253,65 @@ fn env_u64(key: &str) -> Option<u64> {
         .and_then(|value| value.trim().parse::<u64>().ok())
 }
 
+/// 解析「轮数」配置项：数值原样生效（受 [`MAX_TOOL_ROUNDS_CEILING`] 防手滑），
+/// `unlimited` / `inf` / `none` / `0` / `-1` 表示 [`UNLIMITED_TOOL_ROUNDS`]。
+///
+/// 抽成纯函数是为了可测：进程 env 在测试间共享，直接 `set_var` 会互相污染。
+fn parse_tool_rounds(raw: &str) -> Option<usize> {
+    let value = raw.trim().to_ascii_lowercase();
+    match value.as_str() {
+        "unlimited" | "inf" | "infinite" | "nolimit" | "no-limit" | "none" | "0" | "-1" => {
+            Some(UNLIMITED_TOOL_ROUNDS)
+        }
+        // try_from 而不是 `as usize`：32 位目标上 u64 → usize 会静默截断。
+        _ => value
+            .parse::<u64>()
+            .ok()
+            .map(|rounds| usize::try_from(rounds).unwrap_or(MAX_TOOL_ROUNDS_CEILING))
+            .map(|rounds| rounds.min(MAX_TOOL_ROUNDS_CEILING)),
+    }
+}
+
+fn env_tool_rounds(key: &str) -> Option<usize> {
+    std::env::var(key)
+        .ok()
+        .and_then(|raw| parse_tool_rounds(&raw))
+}
+
 fn clamp_policy(mut policy: BudgetPolicy) -> BudgetPolicy {
-    policy.tool_rounds = policy.tool_rounds.clamp(1, MAX_TOOL_ROUNDS);
-    let step = policy.step_timeout.as_secs().clamp(30, MAX_STEP_SECS);
+    // 哨兵必须原样穿过钳制，否则「无上限」又被悄悄打回 64；
+    // 其它值只受防手滑护栏约束（不再有 64 这个有效上界）。
+    policy.tool_rounds = if policy.tool_rounds == UNLIMITED_TOOL_ROUNDS {
+        UNLIMITED_TOOL_ROUNDS
+    } else {
+        policy.tool_rounds.clamp(1, MAX_TOOL_ROUNDS_CEILING)
+    };
+    let step = policy.step_timeout.as_secs().clamp(MIN_TEAM_RUN_SECS, MAX_STEP_SECS);
     let run = policy.run_timeout.as_secs().clamp(step, MAX_RUN_SECS);
     policy.step_timeout = Duration::from_secs(step);
     policy.run_timeout = Duration::from_secs(run);
     policy.llm_read_timeout_secs = policy
         .llm_read_timeout_secs
-        .clamp(30, MAX_STEP_SECS);
+        .clamp(MIN_TEAM_RUN_SECS, MAX_STEP_SECS);
     policy.max_retries = policy.max_retries.min(MAX_RETRIES);
     policy
+}
+
+/// 指定档位的预算（已钳制）。
+///
+/// 供**已经知道档位**的调用方使用（如按上下文体量判定出的长任务），
+/// 避免为了取超时又拼一个假的 `[[budget:...]]` 文本走 [`resolve`]。
+pub fn for_scale(scale: TaskScale) -> BudgetPolicy {
+    clamp_policy(base_policy(scale))
 }
 
 /// 解析一次任务的预算。
 ///
 /// 优先级：env 强制档位 → 模型声明 `[[budget:...]]` → 任务信号推导。
 /// 调用方仍可用单项 env（`MARGUERITE_SUBAGENT_TOOL_ROUNDS` /
-/// `MARGUERITE_SUBAGENT_TIMEOUT_SECS` / `MARGUERITE_ORCH_RUN_TIMEOUT_SECS`）覆盖。
+/// `MARGUERITE_SUBAGENT_TIMEOUT_SECS` / `MARGUERITE_ORCH_RUN_TIMEOUT_SECS`）覆盖；
+/// 其中 `MARGUERITE_SUBAGENT_TOOL_ROUNDS` 支持 `unlimited` / `0` / `-1` 表示
+/// **无上限**，数值也不再被 64 封顶。
 pub fn resolve(task: &str, planned_members: usize, tool_count: usize) -> BudgetPolicy {
     let forced = std::env::var("MARGUERITE_BUDGET_SCALE")
         .ok()
@@ -248,13 +324,12 @@ pub fn resolve(task: &str, planned_members: usize, tool_count: usize) -> BudgetP
         scale = scale.upgraded();
     }
     let mut policy = base_policy(scale);
-    // 工具面越大，发现-调用回路越长，轮数适度上浮。
-    if tool_count >= 40 {
-        policy.tool_rounds += 8;
-    }
-    // 单项 env 覆盖（历史变量保持兼容）。
-    if let Some(rounds) = env_u64("MARGUERITE_SUBAGENT_TOOL_ROUNDS") {
-        policy.tool_rounds = rounds as usize;
+    // 注：原先这里按「工具面 ≥ 40」把轮数上浮 +8。轮数已统一为无上限（哨兵），
+    // 该上浮不再有意义；真正的扩容/收窄入口是 `MARGUERITE_SUBAGENT_TOOL_ROUNDS`。
+    // 单项 env 覆盖（历史变量保持兼容）：支持 `unlimited` / `0` / `-1` 表示无上限，
+    // 显式数值也不再被 64 钳住（只受 [`MAX_TOOL_ROUNDS_CEILING`] 防手滑）。
+    if let Some(rounds) = env_tool_rounds("MARGUERITE_SUBAGENT_TOOL_ROUNDS") {
+        policy.tool_rounds = rounds;
     }
     if let Some(secs) = env_u64("MARGUERITE_SUBAGENT_TIMEOUT_SECS") {
         policy.run_timeout = Duration::from_secs(secs);
@@ -277,9 +352,43 @@ pub fn subagent_rounds(task: &str, tool_count: usize) -> usize {
 pub fn default_max_retries() -> u32 {
     env_u64("MARGUERITE_LLM_MAX_RETRIES")
         .map(|value| value as u32)
-        .unwrap_or_else(|| resolve("[[budget:standard]]", 1, 0).max_retries)
-        .clamp(1, MAX_RETRIES)
+        .unwrap_or_else(|| resolve("[[budget:standard]]", ONE_MEMBER, NO_MEMBERS).max_retries)
+        .clamp(MIN_RETRIES, MAX_RETRIES)
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 团队/蜂群整轮超时的下界（秒）：保证看门狗不会把正常轮次判死。
+const MIN_TEAM_RUN_SECS: u64 = 30;
+/// 请求尝试次数的下界。
+const MIN_RETRIES: u32 = 1;
+/// 单人任务 / 无成员任务：`resolve` 的成员数入参。
+const ONE_MEMBER: usize = 1;
+const NO_MEMBERS: usize = 0;
+/// 档位预算表（轮数, 单步秒, 整轮秒, 读超时秒, 尝试次数）。
+///
+/// **三档轮数统一为「无上限」**，档位差异只体现在时间与重试预算上。
+///
+/// 为什么不留轮数帽子：轮数上限从来不是安全边界——真正防挂死的是单步/整轮超时
+/// 与病态循环判定；而人为的轮数上限会稳定腰斩取证型任务（历史故障：子代理在
+/// Complex 档 40+8=48 轮用尽后，只交回一份「阶段性结论」）。要收窄就显式设置
+/// `MARGUERITE_SUBAGENT_TOOL_ROUNDS`（数值或 `unlimited`）。
+const STANDARD_ROUNDS: usize = UNLIMITED_TOOL_ROUNDS;
+const STANDARD_STEP_SECS: u64 = 300;
+const STANDARD_READ_SECS: u64 = 240;
+const STANDARD_RETRIES: u32 = 3;
+
+// Complex / Deep 档位预算表（同上元组顺序）。
+const COMPLEX_ROUNDS: usize = UNLIMITED_TOOL_ROUNDS;
+const COMPLEX_STEP_SECS: u64 = 600;
+const COMPLEX_READ_SECS: u64 = 360;
+const COMPLEX_RETRIES: u32 = 4;
+// Deep 档同为「无上限」（理由见 `STANDARD_ROUNDS` 上方注释）：
+// 它只把时间/重试预算抬到最高，不再额外加一个轮数帽子。
+const DEEP_ROUNDS: usize = UNLIMITED_TOOL_ROUNDS;
+const DEEP_STEP_SECS: u64 = 900;
+const DEEP_READ_SECS: u64 = 480;
+const DEEP_RETRIES: u32 = 5;
 
 #[cfg(test)]
 mod tests {
@@ -289,8 +398,44 @@ mod tests {
     fn short_question_gets_simple_budget() {
         let policy = resolve("你好", 0, 5);
         assert_eq!(policy.scale, TaskScale::Simple);
-        assert_eq!(policy.tool_rounds, 12);
-        assert!(policy.run_timeout.as_secs() >= 600);
+        // 轮数已无上限；「一句话问答」的差异落在时间预算上。
+        assert_eq!(policy.tool_rounds, UNLIMITED_TOOL_ROUNDS);
+        // Simple 单步 300s（× 环境因子）：容纳「成员单次模型调用 + 工具循环」。
+        assert_eq!(
+            policy.step_timeout,
+            Duration::from_secs((300.0 * environment_timeout_factor()) as u64),
+        );
+        assert!(policy.run_timeout.as_secs() >= (600.0 * environment_timeout_factor()) as u64);
+    }
+
+    #[test]
+    fn simple_scale_step_timeout_is_300s() {
+        // 回归守卫：Simple 档单步超时=300s×环境因子（基础表仍是 300，因子只随环境放大）。
+        let policy = for_scale(TaskScale::Simple);
+        assert_eq!(
+            policy.step_timeout,
+            Duration::from_secs((300.0 * environment_timeout_factor()) as u64),
+        );
+        // 整轮仍严格大于单步，不会被钳成「单步==整轮」。
+        assert!(policy.run_timeout > policy.step_timeout);
+    }
+
+    #[test]
+    fn environment_timeout_factor_is_bounded_and_never_tightens() {
+        // E1：因子只放大不收紧（≥1.0），上界 2.0；慢环境误杀长尾，快环境不抢跑。
+        let f = environment_timeout_factor();
+        assert!((1.0..=2.0).contains(&f), "factor out of range: {f}");
+    }
+
+
+    #[test]
+    fn default_max_concurrency_is_8_capped_at_64() {
+        // 回归守卫：并发默认 8（旧值 5 → 8 路团队拆成 5+3 两波），硬上限仍 64。
+        assert_eq!(DEFAULT_MAX_CONCURRENCY, 8);
+        assert_eq!(MAX_SUBAGENT_MAX_CONCURRENT, 64);
+        // 运行期实际值受 env 影响，只断言落在 [1, 64]；默认路径由上面的常量断言守住。
+        let runtime = subagent_max_concurrent();
+        assert!((1..=MAX_SUBAGENT_MAX_CONCURRENT).contains(&runtime), "{runtime}");
     }
 
     #[test]
@@ -309,7 +454,10 @@ mod tests {
             3,
             50,
         );
-        assert!(complex.tool_rounds > simple.tool_rounds, "{complex:?}");
+        // 轮数三档已统一「无上限」（哨兵相等），差异只落在时间/重试预算上，
+        // 所以这里不再比较轮数，只断言「体量越大 → 时间预算越大」。
+        assert_eq!(complex.tool_rounds, simple.tool_rounds);
+        assert_eq!(complex.tool_rounds, UNLIMITED_TOOL_ROUNDS);
         assert!(complex.run_timeout > simple.run_timeout, "{complex:?}");
         assert!(complex.max_retries >= simple.max_retries);
     }
@@ -318,7 +466,8 @@ mod tests {
     fn model_declared_scale_wins_over_text_signals() {
         let policy = resolve("[[budget:deep]] 做一个登录页", 0, 5);
         assert_eq!(policy.scale, TaskScale::Deep);
-        assert_eq!(policy.tool_rounds, 64);
+        // Deep 档现在是「无上限」：轮数不再被钉在 64。
+        assert_eq!(policy.tool_rounds, UNLIMITED_TOOL_ROUNDS);
     }
 
     #[test]
@@ -332,7 +481,8 @@ mod tests {
             llm_read_timeout_secs: 999_999,
             max_retries: 99,
         });
-        assert!(clamped.tool_rounds <= MAX_TOOL_ROUNDS);
+        // 64 不再是有效上界，防手滑护栏才是。
+        assert!(clamped.tool_rounds <= MAX_TOOL_ROUNDS_CEILING);
         assert!(clamped.step_timeout.as_secs() <= MAX_STEP_SECS);
         assert!(clamped.run_timeout.as_secs() <= MAX_RUN_SECS);
         assert!(clamped.max_retries <= MAX_RETRIES);
@@ -343,6 +493,45 @@ mod tests {
         let policy = resolve("做一个页面", 6, 5);
         assert_ne!(policy.scale, TaskScale::Simple);
         assert!(policy.tool_rounds >= 16);
+    }
+
+    #[test]
+    fn rounds_config_accepts_unlimited_and_beyond_legacy_cap() {
+        assert_eq!(parse_tool_rounds("unlimited"), Some(UNLIMITED_TOOL_ROUNDS));
+        assert_eq!(parse_tool_rounds(" UNLIMITED "), Some(UNLIMITED_TOOL_ROUNDS));
+        assert_eq!(parse_tool_rounds("0"), Some(UNLIMITED_TOOL_ROUNDS));
+        assert_eq!(parse_tool_rounds("-1"), Some(UNLIMITED_TOOL_ROUNDS));
+        // 历史坑：128 曾被 clamp 回 64（env 是无效旋钮）。现在必须真的生效。
+        assert_eq!(parse_tool_rounds("128"), Some(128));
+        assert_eq!(
+            parse_tool_rounds("999999999999"),
+            Some(MAX_TOOL_ROUNDS_CEILING)
+        );
+        assert_eq!(parse_tool_rounds("abc"), None);
+        assert_eq!(parse_tool_rounds(""), None);
+    }
+
+    #[test]
+    fn deep_scale_is_unlimited_but_still_time_bounded() {
+        let policy = resolve("[[budget:deep]] 把整个仓库的失败路径读一遍", 0, 5);
+        assert_eq!(policy.tool_rounds, UNLIMITED_TOOL_ROUNDS);
+        // 无上限轮数 ≠ 无护栏：时间上限与重试上限仍在。
+        assert!(policy.run_timeout.as_secs() <= MAX_RUN_SECS);
+        assert!(policy.step_timeout.as_secs() <= MAX_STEP_SECS);
+        assert!(policy.max_retries <= MAX_RETRIES);
+    }
+
+    #[test]
+    fn clamp_never_turns_unlimited_back_into_a_number() {
+        let clamped = clamp_policy(BudgetPolicy {
+            scale: TaskScale::Deep,
+            tool_rounds: UNLIMITED_TOOL_ROUNDS,
+            step_timeout: Duration::from_secs(999_999),
+            run_timeout: Duration::from_secs(999_999),
+            llm_read_timeout_secs: 999_999,
+            max_retries: 99,
+        });
+        assert_eq!(clamped.tool_rounds, UNLIMITED_TOOL_ROUNDS);
     }
 
     #[test]

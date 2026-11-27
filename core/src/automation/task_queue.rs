@@ -17,6 +17,7 @@
 //! - `cancel`：Queued / Paused / Running → Cancelled（不可逆）
 //! - `fail`：Running / Queued → Failed（记录错误）
 
+use std::collections::HashSet;
 use std::sync::Mutex;
 use std::sync::OnceLock;
 
@@ -285,8 +286,11 @@ impl TaskQueue {
             .filter(|i| i.status == QueueStatus::Queued)
             .map(|i| (i.id.clone(), i.priority, i.created_at_ms))
             .collect();
-        // 调度序 =（优先级, 入队时间），与 next_pending 排序口径一致
-        order.sort_by_key(|(_, p, c)| (*p, *c));
+        // 调度序 =（优先级, 入队时间, id），与 next_pending / list 三者口径完全一致。
+        // 少了 id 这一级时，同优先级且同毫秒入队的两条任务会按「插入顺序」参与
+        // 相邻判定，而列表与 next_pending 按 id 排序 —— 用户点「上移」换到的
+        // 可能不是界面上它上面那条。
+        order.sort_by_key(|(id, p, c)| (*p, *c, id.clone()));
         if order.is_empty() {
             return false;
         }
@@ -319,6 +323,25 @@ impl TaskQueue {
                 return false;
             }
         }
+
+        // 同优先级时互换 priority 不会改变调度序（排序键 (priority, created_at, id)
+        // 完全相等），若只互换就返回 true，前端「上移/下移」在默认入队参数
+        // （queue.enqueue 的 priority 默认 5，全部任务同档）下点了没反应。
+        // 这里按「目标调度序」对全部 Queued 重编号：只改排序值，不改任何任务
+        // 的相对先后，也不改非 Queued 任务。
+        if cur.1 == other.1 {
+            let mut ids: Vec<String> = order.iter().map(|(id, _, _)| id.clone()).collect();
+            ids.swap(pos, target);
+            let now = now_ms();
+            for (rank, id) in ids.iter().enumerate() {
+                if let Some(item) = self.items.iter_mut().find(|i| &i.id == id) {
+                    item.priority = rank as i32;
+                    item.updated_at_ms = now;
+                }
+            }
+            return true;
+        }
+
         let i1 = self.items.iter_mut().find(|i| i.id == cur.0).unwrap();
         i1.priority = other.1;
         i1.updated_at_ms = now_ms();
@@ -328,10 +351,43 @@ impl TaskQueue {
         true
     }
 
-    /// 全部任务（创建顺序）
+    /// 批量重排：一次提交整个目标调度序（拖拽落定的终局顺序）。
+    ///
+    /// `ordered_ids` 必须恰好覆盖当前全部 Queued 任务（不重复、不遗漏、无未知 id），
+    /// 否则整体拒绝（返回 false，不写任何任务），避免出现「半个新顺序」的中间态。
+    /// 通过校验后按传入下标把 Queued 任务的 priority 重编为 0..n-1 并刷新 updated_at_ms，
+    /// 使 [`Self::list`] / [`Self::next_pending`] 的渲染序与调度序精确等于传入顺序；
+    /// 非 Queued 任务一律不动。priority 字段即由此承担「持久化顺序列」的角色，
+    /// 经 [`Self::persist`] 落盘、[`Self::restore`] 回读后顺序不变。
+    pub fn reorder(&mut self, ordered_ids: &[String]) -> bool {
+        let current: HashSet<&str> = self
+            .items
+            .iter()
+            .filter(|i| i.status == QueueStatus::Queued)
+            .map(|i| i.id.as_str())
+            .collect();
+        let incoming: HashSet<&str> = ordered_ids.iter().map(String::as_str).collect();
+        if incoming.len() != ordered_ids.len() || incoming != current {
+            return false;
+        }
+        let now = now_ms();
+        for (rank, id) in ordered_ids.iter().enumerate() {
+            if let Some(item) = self.items.iter_mut().find(|i| &i.id == id) {
+                item.priority = rank as i32;
+                item.updated_at_ms = now;
+            }
+        }
+        true
+    }
+
+    /// 全部任务（调度顺序：优先级 → 入队时间 → id）
+    ///
+    /// 与 [`Self::next_pending`] 使用同一排序键。前端队列表格按此顺序渲染，
+    /// 「下一个执行」标识（渲染序第一个 Queued）才等于真实调度决策，而非仅仅
+    /// 是渲染顺序的假象；「上移/下移」也因此在界面上真实可见。
     pub fn list(&self) -> Vec<&QueueItem> {
         let mut v: Vec<&QueueItem> = self.items.iter().collect();
-        v.sort_by_key(|i| i.created_at_ms);
+        v.sort_by_key(|i| (i.priority, i.created_at_ms, i.id.clone()));
         v
     }
 
@@ -471,7 +527,8 @@ pub fn global() -> &'static Mutex<TaskQueue> {
     QUEUE.get_or_init(|| Mutex::new(TaskQueue::new()))
 }
 
-/// 启动时恢复跨会话 Backlog（best-effort；失败留下可观测日志）。
+/// 启动时恢复跨会话 Backlog（由 `main::run_main` 在进入 CLI/TUI/网关前调用一次；
+/// 幂等，失败留下可观测日志）。
 pub fn restore_global() -> usize {
     let mut g = global().lock().unwrap_or_else(|e| e.into_inner());
     match g.restore() {
@@ -622,6 +679,127 @@ mod tests {
         assert!(!q.move_step(&done, true));
     }
 
+    /// 回归：默认入队参数（priority 全为 5）下「上移/下移」必须真实生效。
+    ///
+    /// 只互换 priority 的话：同档任务互换后排序键完全不变，函数却返回 true，
+    /// 前端点击后队列纹丝不动，也没有任何错误提示。
+    #[test]
+    fn move_step_works_when_all_queued_share_priority() {
+        let _g = lock_tests();
+        let mut q = TaskQueue::new();
+        let a = q.enqueue("a", "g", "agent", "s", 5);
+        let _b = q.enqueue("b", "g", "agent", "s", 5);
+        let c = q.enqueue("c", "g", "agent", "s", 5);
+        assert_eq!(q.next_pending().unwrap().id, a, "同档按入队顺序 FIFO");
+
+        // c 上移一步 → 排到 b 之前，仍在 a 之后
+        assert!(q.move_step(&c, true));
+        assert_eq!(q.next_pending().unwrap().id, a);
+        // 再上移一步 → c 成为最优先
+        assert!(q.move_step(&c, true));
+        assert_eq!(q.next_pending().unwrap().id, c, "同档上移必须真实改变调度序");
+        // 列表顺序（前端队列表格的渲染序）必须跟着变，否则用户看到「点了没用」
+        assert_eq!(q.list()[0].id, c, "队列表格的首行必须是新的最优先任务");
+        // 已最优先，不能再上移
+        assert!(!q.move_step(&c, true));
+        // 下移一步 → 让位于 a
+        assert!(q.move_step(&c, false));
+        assert_eq!(q.next_pending().unwrap().id, a);
+    }
+
+    /// 回归：同优先级且同毫秒入队时，「上移」必须按界面显示的相邻关系移动。
+    ///
+    /// 旧实现的内部排序键少了 id 一级，于是按插入顺序判定相邻；而列表与
+    /// next_pending 按 id 排序。两条任务同毫秒入队时会换错对象，甚至
+    /// 在最上面那条上返回「不可移动」。
+    #[test]
+    fn move_step_uses_same_order_as_list_when_timestamps_tie() {
+        let _g = lock_tests();
+        let mut q = TaskQueue::new();
+        // 插入顺序 q_2 → q_10，但字典序 q_10 < q_2，两者 created_at 完全相同
+        for id in ["q_2", "q_10"] {
+            q.items.push(QueueItem {
+                id: id.to_string(),
+                title: id.to_string(),
+                goal: String::new(),
+                mode: "agent".to_string(),
+                session: "s".to_string(),
+                status: QueueStatus::Queued,
+                priority: 5,
+                created_at_ms: 1_000,
+                updated_at_ms: 1_000,
+                error: None,
+                metadata: "{}".to_string(),
+            });
+        }
+        assert_eq!(q.list()[0].id, "q_10", "列表口径按 id 破同毫秒");
+        assert!(
+            q.move_step("q_2", true),
+            "q_2 在列表里排第二，上移必须可执行"
+        );
+        assert_eq!(q.list()[0].id, "q_2", "上移后必须成为列表首行");
+    }
+
+    /// 批量重排：恰好覆盖全部 Queued 时按传入顺序重编，持久化后回读顺序不变。
+    #[test]
+    fn reorder_rewrites_order_and_survives_restore() {
+        let _g = lock_tests();
+        let (path, _db_env) = with_temp_db("queue-reorder-persist");
+        {
+            let mut q = TaskQueue::new();
+            let a = q.enqueue("a", "g", "agent", "s", 5);
+            let b = q.enqueue("b", "g", "agent", "s", 5);
+            let c = q.enqueue("c", "g", "agent", "s", 5);
+            // 非 Queued 任务不参与重排、不被改动
+            let running = q.enqueue("run", "g", "agent", "s", 9);
+            assert!(q.start(&running));
+            // 拖拽终局：c 提到最前，b 次之，a 垫底
+            assert!(q.reorder(&[c.clone(), b.clone(), a.clone()]));
+            assert_eq!(q.next_pending().unwrap().id, c);
+            let listed: Vec<&str> = q
+                .list()
+                .iter()
+                .filter(|i| i.status == QueueStatus::Queued)
+                .map(|i| i.id.as_str())
+                .collect();
+            assert_eq!(listed, vec![c.as_str(), b.as_str(), a.as_str()]);
+            assert_eq!(q.get(&running).unwrap().priority, 9, "非 Queued 任务不动");
+            q.persist().unwrap();
+        }
+        // 重启回读：调度序必须与重排后完全一致（刷新不丢、重启不丢）
+        let mut restored = TaskQueue::new();
+        restored.restore().unwrap();
+        let ids: Vec<&str> = restored
+            .list()
+            .iter()
+            .filter(|i| i.status == QueueStatus::Queued)
+            .map(|i| i.id.as_str())
+            .collect();
+        assert_eq!(ids, vec!["q_3", "q_2", "q_1"]);
+        assert_eq!(restored.next_pending().unwrap().id, "q_3");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// 拒绝不完整/越界的重排请求：重复、遗漏、未知 id 一律整体不动。
+    #[test]
+    fn reorder_rejects_incomplete_or_unknown_sets() {
+        let _g = lock_tests();
+        let mut q = TaskQueue::new();
+        let a = q.enqueue("a", "g", "agent", "s", 5);
+        let b = q.enqueue("b", "g", "agent", "s", 5);
+        let original: Vec<String> = q.list().iter().map(|i| i.id.clone()).collect();
+        // 遗漏 b
+        assert!(!q.reorder(std::slice::from_ref(&a)));
+        // 重复 a
+        assert!(!q.reorder(&[a.clone(), a.clone()]));
+        // 未知 id
+        assert!(!q.reorder(&[a.clone(), b.clone(), "q_zzz".into()]));
+        // 空请求（当前有 Queued，不允许清空）
+        assert!(!q.reorder(&[]));
+        let after: Vec<String> = q.list().iter().map(|i| i.id.clone()).collect();
+        assert_eq!(after, original, "非法重排必须整体不动");
+    }
+
     #[test]
     fn persists_and_restores_across_sessions() {
         let _g = QUEUE_TESTS_LOCK.lock().unwrap();
@@ -643,6 +821,7 @@ mod tests {
         assert_eq!(q2.get("q_1").unwrap().status, QueueStatus::Queued);
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
+
 
     #[test]
     fn restore_rejects_unknown_status_instead_of_requeueing_it() {

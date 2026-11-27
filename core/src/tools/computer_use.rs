@@ -27,6 +27,7 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::process::Stdio;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Result};
 use serde_json::json;
@@ -38,6 +39,7 @@ use crate::desktop_automation::registry::AppRegistry;
 use crate::mcp::registry::ToolRegistry;
 use crate::security::{sandboxed_exec, CommandGuard, DEFAULT_TIMEOUT};
 use crate::tools::builtin::make_local_tool;
+use crate::tools::frame_diff;
 use crate::vision::image_metadata;
 use crate::vision::{CoordSpace, VisionCapability};
 
@@ -761,6 +763,229 @@ fn last_frame_hash() -> &'static std::sync::Mutex<Option<String>> {
     LAST.get_or_init(|| std::sync::Mutex::new(None))
 }
 
+/// 上一帧缩略图（进程级）：字节哈希之外的**像素级**「界面真的变了吗」。
+///
+/// 只存缩略图（长边 ≤ 320）而不是整帧 RGBA：4K 一帧解码后是 33 MB，
+/// 留在进程里既没必要也不安全；缩略图足以判断可感知变化。
+fn last_frame_thumb() -> &'static std::sync::Mutex<Option<frame_diff::Thumb>> {
+    static LAST: std::sync::OnceLock<std::sync::Mutex<Option<frame_diff::Thumb>>> =
+        std::sync::OnceLock::new();
+    LAST.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+/// 观测有效期：像素坐标动作前必须有一次「足够新」的屏幕观测。
+///
+/// 逆向 ChatGPT 桌面端时记下的纪律（`round3/00-computer-use-route.md` §4）：
+/// `cua_repl` 首次调用只许读状态，把「先读再动」从提示词要求变成**运行时约束**。
+/// 这里取 120s 作为「同一回合上下文」的近似：超过它，画面很可能已经变了。
+pub const OBSERVE_FRESH: Duration = Duration::from_secs(120);
+
+fn last_observation_at() -> &'static std::sync::Mutex<Option<Instant>> {
+    static LAST: std::sync::OnceLock<std::sync::Mutex<Option<Instant>>> = std::sync::OnceLock::new();
+    LAST.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+fn record_observation() {
+    if let Ok(mut guard) = last_observation_at().lock() {
+        *guard = Some(Instant::now());
+    }
+}
+
+fn last_observation() -> Option<Instant> {
+    last_observation_at().lock().ok().and_then(|guard| *guard)
+}
+
+/// 只读观察类动作（不改变界面）——审批分级的唯一事实源。
+///
+/// `guard::approval_policy` 与 `guard::permission_matrix` 都读这里，避免各写一份
+/// 「读类动作」清单后再次把 `screenshot` 与 `click` 归成同一档。
+///
+/// 只列**确实只读**的动作；`clipboard_get` / `cursor_pos` / `key_state` / `idle_time`
+/// 虽不写界面，但未列入本白名单，按改界面类处理（fail-closed）。
+///
+/// `app_cli_list` 是 CLI-Anything 的纯发现入口：只扫描 vendored harness，不执行子命令、
+/// 不写项目文件。它与可写的 `app_cli` 拆成两个 action，避免「列应用」也要人工批准。
+pub const OBSERVE_ACTIONS: &[&str] = &[
+    "screenshot",
+    "perceive",
+    "locate",
+    "window_list",
+    "app_cli_list",
+];
+
+/// 改界面类动作：必须人工批准，任何档位都不得自动放行。
+///
+/// 前 12 条是用户点名的「改界面」集合；其余是 schema 里剩余的动作（含少量只读查询），
+/// 未进入 [`OBSERVE_ACTIONS`] 的一律归此档，保证「未知/新增动作默认需要批准」。
+pub const MUTATE_ACTIONS: &[&str] = &[
+    "click",
+    "double_click",
+    "right_click",
+    "middle_click",
+    "drag",
+    "scroll",
+    "move",
+    "type",
+    "key",
+    "key_combo",
+    "window_move",
+    "window_resize",
+    "sequence",
+    // CLI-Anything：有状态应用 CLI，可能写项目/导出文件；与改界面同档。
+    "app_cli",
+    // 其余已注册动作（未列入只读白名单 → 必须批准）
+    "clipboard_set",
+    "clipboard_get",
+    "window_focus",
+    "app_launch",
+    "cursor_pos",
+    "key_state",
+    "idle_time",
+];
+
+/// `computer_use.action` 的完整枚举（与注册 schema 的 enum 一致）。
+///
+/// 守卫测试用它断言 `OBSERVE_ACTIONS ∪ MUTATE_ACTIONS` 恰好覆盖全部动作且互不重叠；
+/// 新增 action 时若忘了分档，该测试会红。
+pub const ALL_ACTIONS: &[&str] = &[
+    "screenshot",
+    "click",
+    "double_click",
+    "right_click",
+    "middle_click",
+    "type",
+    "key",
+    "key_combo",
+    "scroll",
+    "drag",
+    "move",
+    "clipboard_set",
+    "clipboard_get",
+    "window_focus",
+    "window_list",
+    "window_move",
+    "window_resize",
+    "app_launch",
+    "sequence",
+    "app_cli",
+    "app_cli_list",
+    "cursor_pos",
+    "key_state",
+    "idle_time",
+    "perceive",
+    "locate",
+];
+
+/// 动作是否属只读观察类（大小写与首尾空白不敏感）。
+pub fn action_is_observe(action: &str) -> bool {
+    let action = action.trim();
+    OBSERVE_ACTIONS
+        .iter()
+        .any(|candidate| candidate.eq_ignore_ascii_case(action))
+}
+
+/// 动作是否属改界面类（只读白名单之外的一切动作）。
+pub fn action_is_mutate(action: &str) -> bool {
+    let action = action.trim();
+    MUTATE_ACTIONS
+        .iter()
+        .any(|candidate| candidate.eq_ignore_ascii_case(action))
+}
+
+/// 需要「先看屏幕」的动作：它们都按坐标/焦点作用于**当前画面**。
+fn action_requires_observation(action: &str) -> bool {
+    matches!(
+        action,
+        "click"
+            | "double_click"
+            | "right_click"
+            | "middle_click"
+            | "drag"
+            | "scroll"
+            | "move"
+            | "type"
+            | "key"
+            | "key_combo"
+            | "window_focus"
+            | "window_move"
+            | "window_resize"
+            | "sequence"
+    )
+}
+
+/// 算作「观测」的动作：只读地看当前状态，不改桌面。
+fn action_is_observation(action: &str) -> bool {
+    action_is_observe(action)
+}
+
+#[cfg(test)]
+mod approval_action_tests {
+    use super::*;
+
+    /// 防漂移：两档必须恰好覆盖 schema 的 action enum，且互不重叠。
+    #[test]
+    fn action_tables_cover_schema_enum() {
+        for action in OBSERVE_ACTIONS {
+            assert!(
+                !MUTATE_ACTIONS.contains(action),
+                "{action} 同时出现在只读与改界面两档"
+            );
+        }
+        let mut union: Vec<&str> = OBSERVE_ACTIONS
+            .iter()
+            .chain(MUTATE_ACTIONS.iter())
+            .copied()
+            .collect();
+        union.sort_unstable();
+        let mut all = ALL_ACTIONS.to_vec();
+        all.sort_unstable();
+        assert_eq!(
+            union, all,
+            "动作分档必须覆盖全部 action（新增动作时同步 OBSERVE_ACTIONS/MUTATE_ACTIONS）"
+        );
+        assert_eq!(OBSERVE_ACTIONS.len(), 5);
+        assert!(action_is_mutate("app_cli"));
+        assert!(action_is_observe("app_cli_list"));
+        assert!(
+            check_observe_first("app_cli", false, None, Instant::now()).is_ok(),
+            "app_cli 是结构化 CLI，不按坐标动作，不应要求先截图",
+        );
+        assert!(action_is_observe("Screenshot "));
+        assert!(action_is_observe("window_list"));
+        for action in ["click", "sequence", "window_focus", "clipboard_get"] {
+            assert!(action_is_mutate(action), "{action} 必须按改界面处理");
+        }
+        assert!(
+            !action_is_mutate("__unknown__") && !action_is_observe("__unknown__"),
+            "未知动作不属任何显式档，审批必须走 fail-closed 默认 ask"
+        );
+    }
+}
+
+fn observation_fresh(last: Option<Instant>, now: Instant, window: Duration) -> bool {
+    last.map(|t| now.saturating_duration_since(t) <= window)
+        .unwrap_or(false)
+}
+
+/// 「先读再动」闸门（纯函数，便于正反两侧单测）。
+fn check_observe_first(
+    action: &str,
+    dry_run: bool,
+    last: Option<Instant>,
+    now: Instant,
+) -> Result<(), &'static str> {
+    if !action_requires_observation(action) || (action == "sequence" && dry_run) {
+        return Ok(());
+    }
+    if observation_fresh(last, now, OBSERVE_FRESH) {
+        return Ok(());
+    }
+    Err(
+        "像素坐标动作前必须先看屏幕：请先调用 computer_use(action=\"screenshot\") 或 \
+         perceive，观测有效期 120s；结构化操控请改用 desktop_action（UIA 的 snapshot/find/invoke）。",
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1202,7 +1427,7 @@ fn crop_png(bytes: &[u8], patch: &Patch) -> Option<Vec<u8>> {
     let mut decoder = png::Decoder::new_with_limits(
         std::io::Cursor::new(bytes.to_vec()),
         png::Limits {
-            bytes: 256 * 1024 * 1024,
+            bytes: SCREENSHOT_CACHE_BYTES,
         },
     );
     decoder.set_transformations(png::Transformations::normalize_to_color8());
@@ -1330,7 +1555,6 @@ pub struct PatchGrounding {
     pub patches_total: usize,
     pub patches_used: usize,
 }
-
 
 #[cfg(test)]
 mod patch_grounding_tests {
@@ -1732,6 +1956,81 @@ mod patch_grounding_tests {
         assert_eq!(used[1].y0, used[0].y0, "第二个块必须与第一个同行（行主序）");
         assert!(used[1].x0 < used[0].x1, "相邻块必须仍带重叠");
     }
+
+}
+
+/// 「先读再动」闸门（`round3/00-computer-use-route.md` §4）的纯逻辑单测。
+#[cfg(test)]
+mod observe_first_tests {
+    use super::*;
+
+    /// 正控：刚看过屏幕 → 允许像素动作；负控：没看过 / 观测过期 → 拒绝。
+    #[test]
+    fn pixel_actions_require_a_fresh_observation() {
+        let now = Instant::now();
+        assert!(
+            check_observe_first("click", false, None, now).is_err(),
+            "没有观测就必须拒绝点击"
+        );
+        assert!(
+            check_observe_first("click", false, Some(now - Duration::from_secs(5)), now).is_ok(),
+            "5 秒前的观测应放行"
+        );
+        assert!(
+            check_observe_first(
+                "type",
+                false,
+                Some(now - OBSERVE_FRESH - Duration::from_secs(1)),
+                now
+            )
+            .is_err(),
+            "过期观测必须重新截图"
+        );
+    }
+
+    /// 只读动作永不被闸门拦住；`sequence` 的 dry_run 只出计划，也不要求先看屏幕。
+    #[test]
+    fn observation_and_dry_run_actions_are_not_gated() {
+        let now = Instant::now();
+        for action in ["screenshot", "perceive", "locate", "window_list", "cursor_pos"] {
+            assert!(
+                check_observe_first(action, false, None, now).is_ok(),
+                "{action} 不应要求先观测"
+            );
+        }
+        assert!(check_observe_first("sequence", true, None, now).is_ok());
+        assert!(
+            check_observe_first("sequence", false, None, now).is_err(),
+            "真执行批次必须已有观测"
+        );
+        // 错误码是稳定契约：模型按码决定先截图
+        let err = check_observe_first("click", false, None, now).unwrap_err();
+        assert!(err.contains("screenshot"), "提示必须给出可执行动作: {err}");
+    }
+}
+
+/// 截取主屏并返回 `(PNG 路径, 屏幕原点 x, 屏幕原点 y)`。
+///
+/// 供 `ocr_screen` 复用本模块既有的截图链路（DPI 感知 + `.dim` sidecar 里的多屏原点）：
+/// 不复制第二套截图脚本，否则两处的坐标口径迟早分叉。
+///
+/// `max_edge = 0`：OCR 需要原始像素坐标；缩放会让识别框与屏幕坐标对不上。
+pub async fn capture_screen_png(workspace: &Path) -> Result<(PathBuf, i64, i64)> {
+    let cu = OsComputerUse::new(workspace.to_path_buf());
+    let path = cu.screenshot_path();
+    let rendered = path.to_string_lossy().to_string();
+    let cmd = cu.build_capture_cmd(&rendered, CaptureMode::Primary, 0, false)?;
+    match cu.run_cmd(cmd).await? {
+        ToolResult::Success { .. } => {
+            let (_, _, ox, oy) =
+                read_dim_sidecar_full(&format!("{rendered}.dim")).unwrap_or((0, 0, 0, 0));
+            Ok((path, ox, oy))
+        }
+        ToolResult::Error { message, code } => {
+            Err(anyhow!("截图失败（{code}）：{message}"))
+        }
+        ToolResult::Timeout { .. } => Err(anyhow!("截图超时：系统未在时限内返回画面")),
+    }
 }
 
 /// 工具入口：根据 `action` 分派三层能力；`locate` 在注入视觉能力时完成
@@ -1744,11 +2043,24 @@ pub async fn dispatch(
         .get("workspace")
         .map(PathBuf::from)
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-    let cu = OsComputerUse::new(workspace);
+    let cu = OsComputerUse::new(workspace.clone());
     let action = args
         .get("action")
         .map(String::as_str)
         .unwrap_or("screenshot");
+    let dry_run = args
+        .get("dry_run")
+        .map(|v| v == "true" || v == "1")
+        .unwrap_or(false);
+
+    // 「先读再动」：像素坐标动作前必须有一次新鲜观测（运行时约束，不靠提示词）。
+    // `sequence` 的 dry_run 只返回计划、不碰桌面，因此不要求先看屏幕。
+    if let Err(reason) = check_observe_first(action, dry_run, last_observation(), Instant::now()) {
+        return Ok(ToolResult::Error {
+            message: reason.to_string(),
+            code: "OBSERVE_FIRST".to_string(),
+        });
+    }
 
     // 通用参数解析
     let parse_i = |k: &str| -> i64 { args.get(k).and_then(|v| v.parse().ok()).unwrap_or(0) };
@@ -1784,7 +2096,7 @@ pub async fn dispatch(
         .map(|v| v == "true" || v == "1")
         .unwrap_or(false);
 
-    match action {
+    let result = match action {
         "screenshot" => {
             let path = cu.screenshot_path();
             let p = path.to_string_lossy().to_string();
@@ -1830,6 +2142,42 @@ pub async fn dispatch(
                     if unchanged {
                         contract.push_str("；与上一帧逐字节相同（unchanged=true），坐标继续有效，无需重复推理");
                     }
+                    // 像素级比对（pixelmatch 式）：字节相同只是强条件；画面是否真的变了
+                    // 要按通道阈值判。这样模型能区分「编码变了」与「界面变了」。
+                    if let Ok(thumb) = frame_diff::thumb_from_png(&bytes, 320) {
+                        let previous = last_frame_thumb()
+                            .lock()
+                            .ok()
+                            .and_then(|guard| guard.clone());
+                        if let Some(previous) = previous {
+                            let delta = frame_diff::diff(
+                                &previous,
+                                &thumb,
+                                frame_diff::DEFAULT_CHANNEL_THRESHOLD,
+                            );
+                            metadata.insert(
+                                "screenshot.pixel_changed".to_string(),
+                                delta.visibly_changed().to_string(),
+                            );
+                            metadata.insert(
+                                "screenshot.pixel_changed_ratio".to_string(),
+                                format!("{:.4}", delta.ratio),
+                            );
+                            if let Some(bb) = delta.bbox {
+                                metadata.insert(
+                                    "screenshot.pixel_bbox".to_string(),
+                                    format!("{},{},{},{}", bb.x0, bb.y0, bb.x1, bb.y1),
+                                );
+                            }
+                            if !contract.is_empty() {
+                                contract.push('；');
+                            }
+                            contract.push_str(&frame_diff::summary(&delta));
+                        }
+                        if let Ok(mut guard) = last_frame_thumb().lock() {
+                            *guard = Some(thumb);
+                        }
+                    }
                     let mut out = format!("截图已保存: {p}");
                     if !contract.is_empty() {
                         out.push('\n');
@@ -1847,6 +2195,10 @@ pub async fn dispatch(
                 other => Ok(other),
             }
         }
+        // 结构化优先：支持 CLI-Anything 的应用先走有状态 CLI，CLI 不覆盖再退回键鼠。
+        "app_cli" => Ok(crate::tools::cli_anything::execute(&workspace, &args).await?),
+        // 纯发现：只读 harness 目录，不执行任何子命令；与 app_cli 分开以便走只读审批档。
+        "app_cli_list" => Ok(crate::tools::cli_anything::list(&workspace)?),
         "click" => cu.run_cmd(cu.click_cmd(x, y)?).await,
         "double_click" => cu.run_cmd(cu.double_click_cmd(x, y)?).await,
         "right_click" => cu.run_cmd(cu.right_click_cmd(x, y)?).await,
@@ -2160,11 +2512,18 @@ pub async fn dispatch(
         }
         other => Ok(ToolResult::Error {
             message: format!(
-                "未知 action: {other}（支持 screenshot/click/double_click/right_click/middle_click/type/key/key_combo/scroll/drag/move/clipboard_set/clipboard_get/window_focus/cursor_pos/key_state/idle_time/perceive/locate）"
+                "未知 action: {other}（支持 screenshot/click/double_click/right_click/middle_click/type/key/key_combo/scroll/drag/move/clipboard_set/clipboard_get/window_focus/cursor_pos/key_state/idle_time/perceive/locate/app_cli/app_cli_list）"
             ),
             code: "unknown_action".to_string(),
         }),
+    };
+
+    // 只有成功的观测才刷新「看过屏幕」的时间戳：失败/超时不能被当成观测，
+    // 否则一次失败的截图就能为后续盲点操作放行。
+    if action_is_observation(action) && matches!(&result, Ok(ToolResult::Success { .. })) {
+        record_observation();
     }
+    result
 }
 
 /// 桌面动作错误 → 工具错误码（模型可按码决定重试/换窗口/报错）。
@@ -2436,19 +2795,21 @@ pub fn register_computer_use_tools(
     registry.register_local(make_local_tool(
         "computer_use",
         "计算机操控：三层架构（屏幕感知 screenshot / 键鼠控制 click·double_click·right_click·middle_click·type·key·key_combo·scroll·drag·move / 剪贴板 clipboard_set·clipboard_get / 窗口聚焦 window_focus / GUI 定位 locate / 辅助感知 perceive）。\
-         **结构化优先：能读到控件的场景请先用 desktop_action（UIA 的 ref_id/name/invoke/set_value），只有画布类应用或 UIA 不可用时才退回本工具的像素坐标与键鼠。**\
+         **结构化优先（从强到弱）：① `app_cli` 走 CLI-Anything 的有状态应用 CLI（Blender/GIMP/LibreOffice/Inkscape/OBS/Krita/Kdenlive/Shotcut/Audacity/FreeCAD 等，JSON 输出、可查会话、可验证产物）；② `desktop_action` 走 UIA 控件（ref_id/name/invoke/set_value）；③ 只有前两者都不覆盖时，才退回本工具的像素坐标与键鼠。**\
          另含桌面直控增强：\
+         app_cli（app+argv 执行一条子命令，自动补 --json，可带 project；禁止 repl）；app_cli_list（只读列出已发现的 harness，不需要审批）；\
          sequence（一次调用跑完整串动作，steps 为动作数组；风险批次需 confirm=true，可先 dry_run=true 看计划）；\
          window_list（列出可见窗口 hwnd/pid/是否前台/矩形/标题）；\
          window_move / window_resize（按标题移动/缩放，配合 title 与 x/y/width/height）；\
          app_launch（按可执行文件路径或开始菜单显示名启动应用）。\
          坐标系：截图与点击同为**物理屏幕像素**（每显示器 DPI 感知）；坐标契约见截图结果里的 capture/delivered/scale。\
          融合自 OpenCUA、ScreenSpot-Pro-GUI-Grounding、robotgo、computer_use_ootb、Guided-Attention-Inference-Network 等仓库，\
-         并对齐 dsh-pilot 的「批量动作 + 刻度尺」与 Windows-MCP 的「窗口/应用操控 + VK 快捷键」。",
+         并对齐 dsh-pilot 的「批量动作 + 刻度尺」与 Windows-MCP 的「窗口/应用操控 + VK 快捷键」。\
+         CLI-Anything 上游：HKUDS/CLI-Anything（Apache-2.0），vendored 于 third_party/external/CLI-Anything。",
         json!({
             "type": "object",
             "properties": {
-                "action": { "type": "string", "enum": ["screenshot","click","double_click","right_click","middle_click","type","key","key_combo","scroll","drag","move","clipboard_set","clipboard_get","window_focus","window_list","window_move","window_resize","app_launch","sequence","cursor_pos","key_state","idle_time","perceive","locate"], "description": "操作类型" },
+                "action": { "type": "string", "enum": ["screenshot","click","double_click","right_click","middle_click","type","key","key_combo","scroll","drag","move","clipboard_set","clipboard_get","window_focus","window_list","window_move","window_resize","app_launch","sequence","app_cli","app_cli_list","cursor_pos","key_state","idle_time","perceive","locate"], "description": "操作类型" },
                 "x": { "type": "integer", "description": "click/double_click/move/scroll 的屏幕 X 坐标（locate 时由视觉模型产出，无需手填）" },
                 "y": { "type": "integer", "description": "屏幕 Y 坐标" },
                 "x2": { "type": "integer", "description": "drag 的终点 X 坐标" },
@@ -2473,9 +2834,12 @@ pub fn register_computer_use_tools(
                 "title": { "type": "string", "description": "window_move/window_resize 的目标窗口（标题或进程名子串，大小写不敏感）" },
                 "width": { "type": "integer", "description": "window_resize 的目标宽度（物理像素）" },
                 "height": { "type": "integer", "description": "window_resize 的目标高度（物理像素）" },
-                "app": { "type": "string", "description": "app_launch 的应用：可执行文件路径，或开始菜单里的显示名（如「记事本」）" },
-                "argv": { "type": "string", "description": "app_launch 的参数数组（JSON 字符串，如 [\"--new-window\"]）" },
-                "cwd": { "type": "string", "description": "app_launch 的工作目录（可选）" }
+                "app": { "type": "string", "description": "app_launch：可执行文件路径或开始菜单显示名；app_cli：CLI-Anything 应用 id（如 libreoffice/gimp/blender/obs-studio），省略或 list 时列出可用应用" },
+                "argv": { "type": "string", "description": "JSON 字符串数组。app_launch 如 [\"--new-window\"]；app_cli 如 [\"writer\",\"add-heading\",\"-t\",\"标题\",\"-l\",\"1\"]；app_cli 省略时执行 --help" },
+                "cwd": { "type": "string", "description": "app_launch 的工作目录（可选）" },
+                "project": { "type": "string", "description": "app_cli 的既有项目 JSON 路径（自动作为 --project；必须位于工作区内；新建项目请在 argv 里用 -o，不要传 project）" },
+                "timeout_ms": { "type": "integer", "description": "app_cli 的内部超时毫秒（默认 120000，范围 1000..300000）" },
+                "timeout_sec": { "type": "integer", "description": "本次工具调用的外层超时秒数；app_cli 长任务可显式给 300" }
             },
             "required": ["action"]
         }),
@@ -2535,3 +2899,7 @@ mod desktop_target_tests {
         assert_eq!(window_hint("", &none), "");
     }
 }
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 截图缓存的单帧上限：256 MiB。
+const SCREENSHOT_CACHE_BYTES: usize = 256 * 1024 * 1024;

@@ -491,7 +491,7 @@ fn check_http_allowed(url: &str, allow_local: bool) -> Result<(), InstallError> 
 
 fn http_client(allow_local: bool, bypass_proxy: bool) -> Result<reqwest::Client, InstallError> {
     let policy = reqwest::redirect::Policy::custom(move |attempt| {
-        if attempt.previous().len() >= 5 {
+        if attempt.previous().len() >= MAX_BACKTRACK_DEPTH {
             return attempt.stop();
         }
         if check_http_allowed(attempt.url().as_str(), allow_local).is_ok() {
@@ -1749,3 +1749,7 @@ pub(crate) async fn install_batch(params: &Value, target: &InstallTarget) -> Val
 
 #[cfg(test)]
 mod tests;
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 依赖解析的最大回溯层数。
+const MAX_BACKTRACK_DEPTH: usize = 5;

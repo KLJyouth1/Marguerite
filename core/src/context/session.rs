@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::context::cache::SummaryCache;
+use crate::context::compaction::{self, Occupancy, OfflineBackend, SectionKind};
 use crate::context::compaction_policy::{CompactionPolicy, ResolvedCompaction, RetainBudget};
 use crate::context::prefix_guard::PrefixPin;
 use crate::events::{Envelope, EventBus, EventType};
@@ -26,8 +27,25 @@ use crate::model::llm::{LLMClient, LLMConfig, LLMProvider};
 use crate::persistence::config::{CompactionConfig, Config, HandoffConfig};
 use crate::types::Message;
 
-/// 压缩预算默认值（token）：128K 窗口、80% 告警、85% 触发压缩
-pub const DEFAULT_BUDGET: u64 = 128_000;
+/// 引擎默认上下文窗口（token）。
+///
+/// **单一真源**：`agent::turn_budget::context_window_tokens` 的兜底与
+/// [`UNKNOWN_WINDOW_BUDGET`] 都从这里推导，避免同一个「窗口未知」在压缩层与
+/// 回合层给出两个不同答案（历史缺陷：128K vs 64K，压缩永远赶不上回合掐断）。
+pub const ENGINE_DEFAULT_WINDOW: u64 = crate::model::thinking::CONTEXT_WINDOW_DEFAULT as u64;
+
+/// 回合 token 上限相对窗口的默认比例（与 `agent::turn_budget` 共用）。
+pub const TURN_TOKEN_RATIO: f64 = 0.60;
+
+/// 窗口未知时的压缩预算（token）。
+///
+/// **不变量**：`触发点(UNKNOWN_WINDOW_BUDGET) < 回合 token 上限`
+/// 即 `预算 × COMPACT_RATIO(0.85) < ENGINE_DEFAULT_WINDOW × TURN_TOKEN_RATIO(0.60)`。
+/// 若按常规 [`budget_for_window`] 的 3/4 推导（64K × 3/4 = 48K），触发点
+/// 48K × 0.85 = 40.8K **大于** 回合上限 64K × 0.60 = 39.3K —— 这种口径分裂
+/// 会让压缩还没到阈值，回合 token 预算先把本轮掐断。
+/// 因此未知窗口取窗口的 2/3（43.7K）：触发 37.1K < 上限 39.3K，留出余量。
+pub const UNKNOWN_WINDOW_BUDGET: u64 = ENGINE_DEFAULT_WINDOW * 2 / 3;
 /// 压缩触发阈值（相对预算的比例）
 pub const COMPACT_RATIO: f64 = 0.85;
 /// 告警阈值
@@ -36,9 +54,9 @@ pub const WARN_RATIO: f64 = 0.80;
 pub const KEEP_RECENT_TURNS: usize = 8;
 /// 压缩跳过低水位：仅当条目数不多**且**用量占比低于此值时，才判定「无多少可回收」并跳过。
 ///
-/// 旧实现只看条目数（`entries.len() <= KEEP_RECENT_TURNS * 2`）→ 少数几条巨大工具输出
-/// （单条几十万 token）也永远不压缩，直到撞上 provider 上下文窗口。改为结合**真实 token
-/// 压力**判断：低占比才是真正的「短/轻」；高占比即使条目很少也必须压缩。
+/// 只看条目数（`entries.len() <= KEEP_RECENT_TURNS * 2`）会漏判少数几条巨大工具输出
+/// （单条几十万 token）——它们会一直不压缩，直到撞上 provider 上下文窗口。因此结合
+/// **真实 token 压力**判断：低占比才是真正的「短/轻」；高占比即使条目很少也必须压缩。
 pub const COMPACT_SKIP_RATIO: f64 = 0.5;
 /// 硬压缩上界：已有有效交接包、但用户继续在**同一会话**硬撑时，到这个窗口比例
 /// 必须压缩（交接包不能替当前会话挡住 provider 窗口）。
@@ -87,7 +105,7 @@ pub struct SessionContext {
     pub partial_text: Option<String>,
     /// 非对话文本的 token 开销：**工具调用参数 + 工具输出**。
     ///
-    /// 此前 `used_tokens()` 只统计 user/assistant 聊天文本，工具密集的长任务会被
+    /// `used_tokens()` 若只统计 user/assistant 聊天文本，工具密集的长任务会被
     /// 严重低估 → `ratio()` 偏低 → 压缩触发过晚 → 撞上 provider 上下文窗口（HTTP 400）。
     /// 这里**只累计 token 数、不保存原文**，保证落盘有界；`#[serde(default)]` 兼容
     /// 既有磁盘 JSON（缺该字段时反序列化为 0）。
@@ -145,7 +163,7 @@ impl SessionContext {
         Self {
             session: session.to_string(),
             entries: Vec::new(),
-            budget: DEFAULT_BUDGET,
+            budget: UNKNOWN_WINDOW_BUDGET,
             compaction_count: 0,
             last_compact_ms: None,
             summary: None,
@@ -192,12 +210,32 @@ impl SessionContext {
         self.entries.iter().map(|e| e.tokens).sum::<u64>() + self.overhead_tokens
     }
 
-    /// 用量占比（0-1）
+    /// 上下文压力 token 数：本地估算与 provider 真实用量的**较大者**。
+    ///
+    /// **单一真源**：`ratio()`、[`effective_compaction_with`] 的触发判断、以及
+    /// `context::pressure` 的展示都必须用它。历史缺陷：芯片口径用
+    /// `max(used, provider)`，而 `ratio()` 只算 `used_tokens` —— 同一会话在界面上
+    /// 显示 100%，自动压缩却认为用量很低，于是一路撑到 provider 400。
+    pub fn pressure_tokens(&self) -> u64 {
+        self.used_tokens().max(self.provider_tokens)
+    }
+
+    /// 当前预算是否来自**估算兜底**（模型档案没给出可信窗口）。
+    ///
+    /// 判据就是 `context_window == 0`：0 在本台账里始终表示「窗口未知」
+    /// （见 [`Self::context_window`] 的不可逆说明），此时 `budget` 是
+    /// [`budget_for_window`] 按 [`UNKNOWN_WINDOW_BUDGET`] 推出的估算值。
+    /// 之所以不另设 bool 字段：磁盘上已有这个唯一判据，多存一份就可能与它不一致。
+    pub fn window_estimated(&self) -> bool {
+        self.context_window == 0
+    }
+
+    /// 用量占比（0-1，预算口径；分子与触发判断同源，见 [`Self::pressure_tokens`]）。
     pub fn ratio(&self) -> f64 {
         if self.budget == 0 {
             return 0.0;
         }
-        self.used_tokens() as f64 / self.budget as f64
+        self.pressure_tokens() as f64 / self.budget as f64
     }
 }
 
@@ -294,9 +332,9 @@ impl RecentToolKeys {
 
 /// 会话键 → 台账文件名（**单射**编码）。
 ///
-/// 旧实现把每个非 `[A-Za-z0-9._-]` 字符一律替换为 `_`，于是 `web:1` 与 `web_1`
+/// 把每个非 `[A-Za-z0-9._-]` 字符一律替换为 `_` 会让 `web:1` 与 `web_1`
 /// 落到同一份文件 —— 后写者覆盖前者的上下文、项目归属与压缩快照，读回时还可能
-/// 拿到**另一个会话**的历史（静默串会话）。现在把非法字符按 UTF-8 字节转义成
+/// 拿到**另一个会话**的历史（静默串会话）。因此把非法字符按 UTF-8 字节转义成
 /// `%XX`（`%` 自身也转义），不同键绝不共用一个文件。
 fn safe_session_file_name(session: &str) -> String {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
@@ -335,7 +373,7 @@ impl ContextLedger {
         let dir = data_dir.join("context");
         let _ = std::fs::create_dir_all(&dir);
         // W4（2026-10-30）：目录级字节预算。
-        // 此前只有「每份 8192 条」的**条数**封顶，于是总量 = 会话数 × 每份大小，
+        // 仅有「每份 8192 条」的**条数**封顶时，总量 = 会话数 × 每份大小，
         // 完全没有上界 —— 几百个不活跃会话就能把 `~/.marguerite/context/` 堆到 GB 级，
         // 而用户看不到任何信号。回收口径复用 `observability::rotation`（别再写第三份）：
         // 按 mtime 从旧到新删到预算内，最新一份永不删（它极可能就是当前会话），
@@ -411,8 +449,8 @@ impl ContextLedger {
         let raw = match std::fs::read_to_string(path) {
             Ok(raw) => raw,
             Err(err) => {
-                // NotFound 是「新会话」的正常路径；其余（权限/IO）此前与它同样
-                // 静默回落为空上下文 —— 用户看到的是「历史凭空消失」，日志全无。
+                // NotFound 是「新会话」的正常路径；其余（权限/IO）若同样
+                // 静默回落为空上下文 —— 用户看到的是「历史凭空消失」，日志全无，故必须留痕。
                 if err.kind() != std::io::ErrorKind::NotFound {
                     tracing::warn!(
                         path = %path.display(),
@@ -535,13 +573,13 @@ impl ContextLedger {
 
     /// 落盘（原子写，走 `persistence::write_json_atomic`）。
     ///
-    /// R13（2026-10-18）：此前 `std::fs::write` 直写——该 API 先截断再写。
+    /// R13（2026-10-18）：`std::fs::write` 直写会先截断再写，故不可用。
     /// 这是**全仓最高频**的台账写入（每轮对话写两次：用户消息 + 助手回复），
     /// 一旦在写入途中被杀/断电，文件留半截 JSON，而 `load()` 的兜底是
     /// `SessionContext::new(session)`（**整份归零**）。用户可见后果是：
     /// 聊了几十轮后某次崩溃重开 → 上下文全丢，`memory_search` / 压缩 / 令牌
     /// 计量同时失去依据，且界面看不出「曾经有过历史」。
-    /// 改原子写后，读者要么看到旧完整内容、要么看到新完整内容。
+    /// 原子写下，读者要么看到旧完整内容、要么看到新完整内容。
     ///
     /// W2（2026-10-30）：不再 `to_string_pretty`。缩进和换行对一份**只有程序读**的
     /// 台账没有任何价值，却让每次重写多吐约 1/4 的字节（本机活跃台账 7–32 KB、
@@ -649,6 +687,24 @@ impl ContextLedger {
         ratio
     }
 
+    /// 把最后一条用户消息的**模型输入文本**替换为展开版（附件块等）。
+    ///
+    /// 只改台账，不动 DB 用户正文——UI 历史仍显示用户原话；下一轮
+    /// `session_history_messages` 用台账喂模型，因此附件内容跨轮、跨重启仍在。
+    /// 失败（还没有用户消息）返回 false，不制造空条目。
+    fn replace_last_user_text(&mut self, session: &str, text: &str) -> bool {
+        let mut ctx = self.load(session);
+        if let Some(entry) = ctx.entries.iter_mut().rev().find(|e| e.role == "user") {
+            entry.text = text.to_string();
+            entry.tokens = estimate_tokens(text);
+        } else {
+            return false;
+        }
+        self.persist(&ctx);
+        self.sessions.insert(session.to_string(), ctx);
+        true
+    }
+
     /// 累计非对话文本的 token 开销（工具输出 / schema / 系统提示），返回更新后的用量占比。
     ///
     /// 只保存 token 数（不保存原文），因此落盘与内存都有界；饱和加法防止溢出。
@@ -734,6 +790,29 @@ impl ContextLedger {
     /// 读取会话状态
     fn status(&mut self, session: &str) -> SessionContext {
         self.load(session)
+    }
+
+    /// 按窗口重算本会话预算并落盘；**窗口未知（0）时同样必须落盘**。
+    ///
+    /// 旧 [`set_budget`] 在 `window == 0` 时提前 return，台账里既没有窗口也没有新预算：
+    /// 换到「档案未给出窗口」的模型后，`budget` 会停在上一模型的旧值，而芯片分母
+    /// （未设置窗口时退回 [`UNKNOWN_WINDOW_BUDGET`]）与它不同源 —— 表现即
+    /// 「上下文 100% 却不压缩」。现在无论窗口是否已知都写入 `budget`，
+    /// 使 `ratio()` 的分母与实际触发预算始终是同一个数；
+    /// [`SessionContext::window_estimated`] 负责说明这个预算是估算的。
+    fn apply_budget(&mut self, session: &str, context_window: u64) -> u64 {
+        let budget = budget_for_window(context_window);
+        let mut ctx = self.load(session);
+        // 「预算变了」**不足以**判定要写盘：`budget_for_window` 会 clamp，
+        // 于是 2M 与 3M 两个窗口映射出同一个 1.5M 预算 —— 只比预算的话，
+        // 换模型后台账里的窗口永远停在旧值，芯片算出来的百分比就是错的。
+        if ctx.budget != budget || ctx.context_window != context_window {
+            ctx.budget = budget;
+            ctx.context_window = context_window;
+            self.persist(&ctx);
+            self.sessions.insert(session.to_string(), ctx);
+        }
+        budget
     }
 
     /// 写入会话的全部项目目录（P2-9；原子落盘，语义同 [`Self::persist`]）。
@@ -859,6 +938,9 @@ impl ContextLedger {
             return None;
         }
         let tokens_before = ctx.used_tokens();
+        // 治理证据接线：把压缩执行层（context::compaction）抬进生产路径，用真实分区
+        // 占用 + 策略触发/保留预算产出可回放 Record（投影口径），与物理事实并存。
+        let compaction_record = compaction_evidence(&ctx);
         // 第 1 层：压缩前折叠（超长条目保留头尾，供摘要与保留窗口使用）
         let folded: Vec<ContextEntry> = ctx
             .entries
@@ -933,6 +1015,7 @@ impl ContextLedger {
             tokens_before,
             tokens_after,
             compression_ratio: 1.0 - tokens_after as f64 / tokens_before.max(1) as f64,
+            compaction_record,
         })
     }
 }
@@ -951,6 +1034,12 @@ pub struct CompactReport {
     pub tokens_before: u64,
     pub tokens_after: u64,
     pub compression_ratio: f64,
+    /// 治理证据：压缩执行层（[`crate::context::compaction`]）产出的可回放计划记录（JSON）。
+    ///
+    /// 口径诚实标注：这是**离线后端的投影**（计划压哪几级、投影省多少），与物理压缩的
+    /// 真实 `tokens_before`/`tokens_after` 并存——前者回答「计划怎么压」，后者回答「实际
+    /// 省了多少」。`None` = 压力未达策略触发点（手动压缩仍物理执行，只是没有策略计划）。
+    pub compaction_record: Option<Value>,
 }
 
 fn now_ms() -> u64 {
@@ -963,6 +1052,28 @@ fn now_ms() -> u64 {
 /// Token 估算（兼容旧调用点，转发到高精度实现）。
 pub fn estimate_tokens(text: &str) -> u64 {
     estimate_tokens_precise(text)
+}
+
+/// 压缩执行层的治理证据：真实分区占用 → 策略触发/保留预算 → 可回放 Record（JSON）。
+///
+/// 这是把 [`crate::context::compaction`] 执行层接进生产压缩路径的接缝：物理压缩
+/// （折叠→摘要→保留近 N 轮）仍由 [`ContextLedger::compact`] 执行，本函数只负责让
+/// 执行层产出「计划压哪几级、投影省多少」的可回放记录，供治理报告（AuditBundle）回答
+/// 「哪一条被丢了、为什么」。口径诚实标注：离线后端是**投影**，逐条事实由物理压缩的
+/// `tokens_before`/`tokens_after` 承载。压力未达策略触发点时返回 `None`。
+fn compaction_evidence(ctx: &SessionContext) -> Option<Value> {
+    let eff = effective_compaction_for(ctx);
+    let resolved = ResolvedCompaction {
+        trigger_tokens: eff.trigger_tokens,
+        retain_tokens: eff.retain_tokens,
+    };
+    let history_tokens: u64 = ctx.entries.iter().map(|e| e.tokens).sum();
+    // 工具文本无逐条归属，overhead_tokens 是其聚合桶——如实记为 ToolResults 区段。
+    let occ = Occupancy::new(ctx.context_window)
+        .push(SectionKind::History, history_tokens, ctx.entries.len())
+        .push(SectionKind::ToolResults, ctx.overhead_tokens, 0);
+    compaction::compress_if_needed(&occ, &resolved, &OfflineBackend, now_ms())
+        .map(|record| record.to_json())
 }
 
 /// 预算与上下文占用所用启发式估算的**可见口径文案**。
@@ -1433,6 +1544,16 @@ pub fn record_turn(session: &str, role: &str, text: &str) -> f64 {
         .record(session, role, text)
 }
 
+/// `context.replace_last_user_text`（内部：chat 链路注入附件内容后调用）。
+///
+/// 只替换台账里最后一条用户消息的模型输入文本，不改 DB 中展示给用户的原话。
+pub fn replace_last_user_text(session: &str, text: &str) -> bool {
+    ledger()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .replace_last_user_text(session, text)
+}
+
 /// 记一次 provider 返回的真实 token 总量（`usage::record` 调用；进程级台账）。
 ///
 /// 这是上下文压力表的**真实用量下界**：`used_tokens()` 只统计可见对话 + 工具文本，
@@ -1643,8 +1764,8 @@ pub fn context_entries(session: &str) -> Vec<ContextEntry> {
 
 /// `sessions.delete` 的台账侧清理：内存、落盘 JSON 与压缩快照一并删除。
 ///
-/// 返回是否删掉了任何落盘文件。此前删除只清 `sessions.db`，台账与快照留在
-/// `data_dir/context/` —— 会话从列表消失后 `sessions.list` 的台账兜底又会把它
+/// 返回是否删掉了任何落盘文件。删除不能只清 `sessions.db`：台账与快照若留在
+/// `data_dir/context/`，会话从列表消失后 `sessions.list` 的台账兜底又会把它
 /// 「复活」，压缩快照也继续占着磁盘。
 pub fn remove_session(session: &str) -> bool {
     ledger()
@@ -1657,7 +1778,7 @@ pub fn remove_session(session: &str) -> bool {
 ///
 /// **这是「清空对话」是否真的清空的唯一判据**：模型的历史是从这份台账灌进上下文
 /// 的（`gateway/chat.rs::session_history_messages`），而 `sessions.db` 只是给前端
-/// 翻看的历史记录。只清 DB 的旧实现会让用户在空对话里继续被模型「记得」全部前文。
+/// 翻看的历史记录。只清 DB 会让用户在空对话里继续被模型「记得」全部前文。
 pub fn reset_session(session: &str) -> bool {
     ledger()
         .lock()
@@ -1792,8 +1913,8 @@ pub fn context_sessions() -> Vec<ContextSessionSummary> {
         let last = ctx.entries.last();
         let updated_ms = last.map(|e| e.at_ms).unwrap_or(0);
         // 标题口径与 `sessions.db` 的 `generate_summary` 一致：**首条用户消息**
-        // 才是这个会话「在聊什么」。此前回退到 `last`（最后一条 assistant 输出），
-        // 于是只有台账、尚未整轮落库的会话在侧栏显示成一段回复正文 —— 同题重开
+        // 才是这个会话「在聊什么」。若回退到 `last`（最后一条 assistant 输出），
+        // 只有台账、尚未整轮落库的会话在侧栏会显示成一段回复正文 —— 同题重开
         // 的多个会话标题几乎一样，看起来像重复行。
         let title = ctx.summary.clone().unwrap_or_else(|| {
             ctx.entries
@@ -1896,7 +2017,7 @@ pub fn effective_compaction_with(
     compaction: &CompactionConfig,
     handoff: &HandoffConfig,
 ) -> EffectiveCompaction {
-    let pressure = ctx.used_tokens().max(ctx.provider_tokens);
+    let pressure = ctx.pressure_tokens();
     let window = ctx.context_window;
     let (mode, trigger, retain, warn, reason) = if compaction.enabled && window > 0 {
         let policy = CompactionPolicy {
@@ -2163,6 +2284,9 @@ pub fn context_status(session: &str) -> Value {
         // 原始窗口（0 = 从未设置）。`ratio` 用的是**预算**口径，芯片用的是**窗口**口径
         // —— 两者必须各自可见，否则前端只能拿不可逆的预算反推窗口（那是假的）。
         "context_window": ctx.context_window,
+        // true = 上面的窗口是未知（0）时的**估算兜底**，`budget` 才是分母。
+        // 前端据此把芯片标成「估算」，而不是假装这是模型档案声明的真窗口。
+        "window_estimated": ctx.window_estimated(),
         "budget_ledger": crate::context::budget_ledger::status(session),
         "auto_1m": crate::context::auto_expand::current_decision(session).map(|decision| {
             if ctx.provider_tokens > 0
@@ -2209,29 +2333,20 @@ pub fn context_status(session: &str) -> Value {
 /// 小窗口模型又压得太晚，直接撞 provider 400。
 pub fn budget_for_window(context_window: u64) -> u64 {
     if context_window == 0 {
-        return DEFAULT_BUDGET;
+        // 窗口未知：用与回合层同源的兜底（见 [`UNKNOWN_WINDOW_BUDGET`] 的不变量）。
+        return UNKNOWN_WINDOW_BUDGET;
     }
     (context_window.saturating_mul(3) / 4).clamp(32_000, 1_500_000)
 }
 
 /// 按当前生效模型窗口设置本会话上下文预算（写台账并持久化）。
+///
+/// 窗口未知（`context_window == 0`）时**不再跳过落盘**：预算按
+/// [`UNKNOWN_WINDOW_BUDGET`] 估算写入，`context_window` 保留 0 表示「未知」，
+/// 读取方用 [`SessionContext::window_estimated`] 区分真实窗口与估算兜底。
 pub fn set_budget(session: &str, context_window: u64) -> u64 {
-    let budget = budget_for_window(context_window);
-    if context_window == 0 {
-        return budget;
-    }
     let mut l = ledger().lock().unwrap_or_else(|e| e.into_inner());
-    let mut ctx = l.load(session);
-    // 「预算变了」**不足以**判定要写盘：`budget_for_window` 会 clamp，
-    // 于是 2M 与 3M 两个窗口映射出同一个 1.5M 预算 —— 只比预算的话，
-    // 换模型后台账里的窗口永远停在旧值，芯片算出来的百分比就是错的。
-    if ctx.budget != budget || ctx.context_window != context_window {
-        ctx.budget = budget;
-        ctx.context_window = context_window;
-        l.persist(&ctx);
-        l.sessions.insert(session.to_string(), ctx);
-    }
-    budget
+    l.apply_budget(session, context_window)
 }
 
 /// `context.compact`：确定性压缩（快速路径，chat 自动压缩使用）。
@@ -2344,6 +2459,7 @@ fn compact_and_publish(
                         "compaction_id": compaction_id,
                         "compactionId": compaction_id,
                         "summary": r.summary,
+                        "compaction_record": r.compaction_record,
                         "session_key": session,
                         "key": session,
                         "safe_to_send": true,
@@ -2364,6 +2480,7 @@ fn compact_and_publish(
                 "tokens_before": r.tokens_before,
                 "tokens_after": r.tokens_after,
                 "summary": r.summary,
+                "compaction_record": r.compaction_record,
                 "session_key": session,
             })
         }
@@ -2662,7 +2779,7 @@ mod tests {
             "台账至少要有真实量级，否则这条测量没有意义：{base_bytes} B"
         );
 
-        // 旧实现：200 帧，每帧重写「整档 + 该帧的累积文本」。
+        // 帧循环若每帧重写「整档 + 该帧的累积文本」，200 帧就是 200 次全量写，写放大按平方增长。
         let mut before = 0u64;
         let mut ghost = base.clone();
         for i in 1..=200u64 {
@@ -3100,10 +3217,102 @@ mod tests {
         assert_eq!(budget_for_window(65_536), 49_152);
         // Turbo 16K：不可压到不可用，钳到 32K 下限
         assert_eq!(budget_for_window(16_384), 32_000);
-        // 未声明窗口：保持历史默认
-        assert_eq!(budget_for_window(0), DEFAULT_BUDGET);
+        // 未声明窗口：与回合层共用 ENGINE_DEFAULT_WINDOW 推导的保守预算
+        assert_eq!(budget_for_window(0), UNKNOWN_WINDOW_BUDGET);
+        assert_eq!(UNKNOWN_WINDOW_BUDGET, ENGINE_DEFAULT_WINDOW * 2 / 3);
         // 异常超大窗口：上限防呆
         assert_eq!(budget_for_window(10_000_000), 1_500_000);
+    }
+
+    /// 口径统一回归：窗口未知时，压缩触发点必须**严格小于**回合 token 上限。
+    ///
+    /// 压缩层用 128K、回合层用 64K 时，触发点（128K×0.85）永远大于回合上限
+    /// （64K×0.60），压缩一次都触发不了，回合先被 token 预算掐断。
+    #[test]
+    fn unknown_window_compaction_triggers_before_turn_token_cap() {
+        let mut ctx = SessionContext::new("unknown-window");
+        ctx.context_window = 0;
+        assert_eq!(
+            ctx.budget, UNKNOWN_WINDOW_BUDGET,
+            "未知窗口必须用统一的兜底预算"
+        );
+        let eff = effective_compaction_with(
+            &ctx,
+            &CompactionConfig::default(),
+            &HandoffConfig::default(),
+        );
+        let turn_cap = crate::agent::turn_budget::token_cap_for_window(ENGINE_DEFAULT_WINDOW);
+        assert!(turn_cap > 0, "回合 token 上限必须可计算");
+        assert!(
+            eff.trigger_tokens < turn_cap,
+            "压缩触发点 {} 必须严格小于回合 token 上限 {turn_cap}，\
+             否则压缩永远赶不上回合掐断",
+            eff.trigger_tokens
+        );
+    }
+
+    /// 展示口径 = 触发口径：provider 真实用量远大于本地估算时，`ratio()` 必须 > 1，
+    /// 且压缩触发判断必须给出 `compact_required`。
+    ///
+    /// `ratio()` 必须按 `max(used_tokens, provider_tokens)` 计算：只算本地估算时，
+    /// 同一会话会显示 100% 却不压缩，一路撑到 provider 400。
+    #[test]
+    fn ratio_counts_provider_usage_so_display_and_trigger_agree() {
+        let (mut l, dir) = tmp_ledger("pressure-src");
+        let session = "s-pressure-src";
+        l.apply_budget(session, 10_000); // 10K 窗口 → 预算 clamp 到 32K
+        l.record(session, "user", "hi");
+        assert!(
+            l.status(session).ratio() < 0.05,
+            "本地估算本身必须很低，否则夹具不成立"
+        );
+        l.record_provider_usage(session, 48_000);
+        let ctx = l.status(session);
+        assert_eq!(ctx.pressure_tokens(), 48_000, "压力分子必须取较大观测值");
+        assert!(
+            ctx.ratio() > 1.0,
+            "provider 用量必须进 ratio（实际 {}），否则展示与触发不同源",
+            ctx.ratio()
+        );
+        let eff = effective_compaction_with(
+            &ctx,
+            &CompactionConfig::default(),
+            &HandoffConfig::default(),
+        );
+        assert_eq!(
+            eff.alert(),
+            "compact_required",
+            "ratio > 1 的同一读数必须直接要求压缩"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// 窗口未知（0）时预算必须落盘，且 `window_estimated()` 为 true。
+    ///
+    /// 旧 [`set_budget`] 在 `window == 0` 时提前 return：换到「档案没给窗口」的模型后，
+    /// 台账 `budget` 停在旧模型值，芯片分母与触发预算不同源（表现即
+    /// 「上下文 100% 却不压缩」）。
+    #[test]
+    fn unknown_window_budget_is_persisted_and_marked_estimated() {
+        let (mut l, dir) = tmp_ledger("budget-unknown");
+        let session = "s-budget-unknown";
+        l.apply_budget(session, 200_000); // 先按 200K 窗口：预算 150K，非估算
+        assert_eq!(l.status(session).budget, 150_000);
+        assert!(!l.status(session).window_estimated());
+
+        let budget = l.apply_budget(session, 0); // 换到窗口未知的模型
+        assert_eq!(budget, UNKNOWN_WINDOW_BUDGET);
+        let ctx = l.status(session);
+        assert_eq!(ctx.budget, UNKNOWN_WINDOW_BUDGET, "估算预算必须落盘");
+        assert_eq!(ctx.context_window, 0, "窗口保留「未知」语义，不反推假窗口");
+        assert!(ctx.window_estimated(), "必须有估算兜底标记");
+        // 不只是内存：磁盘上也是这份预算（ratio 的分母与触发预算同源）
+        let raw = std::fs::read_to_string(l.path(session)).expect("台账必须落盘");
+        assert!(
+            raw.contains(&format!("\"budget\":{}", UNKNOWN_WINDOW_BUDGET)),
+            "磁盘台账必须带估算预算，实际片段缺失"
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
@@ -3118,7 +3327,7 @@ mod tests {
 
     /// 缺陷回归（HIGH）：条目数少但 token 压力极高（几条巨大工具输出）**必须**压缩。
     ///
-    /// 旧实现只看 `entries.len() <= KEEP_RECENT_TURNS * 2`，少数巨型条目被永久跳过，
+    /// 判定若只看 `entries.len() <= KEEP_RECENT_TURNS * 2`，少数巨型条目会被永久跳过，
     /// 直到撞上 provider 上下文窗口。此处把「按真实 token 压力判定」钉死。
     #[test]
     fn test_compact_few_entries_high_ratio_compacts() {
@@ -3151,7 +3360,7 @@ mod tests {
     fn test_compact_many_tiny_entries_low_ratio_skips() {
         let (mut l, _d) = tmp_ledger("manytiny");
         let mut ctx = l.status("mt1");
-        ctx.budget = DEFAULT_BUDGET; // 128k，条目虽多但 token 极小
+        ctx.budget = UNKNOWN_WINDOW_BUDGET; // 未知窗口的保守预算，条目虽多但 token 极小
         ctx.entries = (0..KEEP_RECENT_TURNS * 2)
             .map(|i| ContextEntry {
                 role: "user".into(),
@@ -3321,7 +3530,7 @@ mod tests {
                     at_ms: 1_700_000_000_500,
                 },
             ],
-            budget: DEFAULT_BUDGET,
+            budget: UNKNOWN_WINDOW_BUDGET,
             compaction_count: 0,
             last_compact_ms: None,
             summary: None,
@@ -3346,7 +3555,7 @@ mod tests {
         assert_eq!(hit.message_count, 2);
         assert_eq!(hit.updated_ms, 1_700_000_000_500);
         // 标题口径 = 首条用户消息（与 sessions.db 的 generate_summary 一致）；
-        // 旧实现取最后一条 assistant 输出，导致侧栏出现「回复正文当标题」的重复行。
+        // 取最后一条 assistant 输出会让侧栏出现「回复正文当标题」的重复行。
         assert!(
             hit.title.contains("fps"),
             "标题应取首条用户消息，而不是最后一条回复：{}",
@@ -3762,6 +3971,27 @@ mod tests {
             context_window: window,
             compact_state: None,
         }
+    }
+
+    #[test]
+    fn compaction_evidence_wires_execution_layer_into_production_path() {
+        // 大窗口 + 高压力：策略触发点 1M×0.80=800K，用量 850K 越限 → 执行层必须给出
+        // 可回放计划记录。这是「休眠执行层接进生产路径」的回归守卫。
+        let ctx = ctx_with(1_000_000, 750_000, 850_000);
+        let rec = compaction_evidence(&ctx).expect("压力越限应产出治理记录");
+        assert_eq!(rec["backend"].as_str(), Some("offline"));
+        assert_eq!(rec["before"].as_u64(), Some(850_000));
+        assert!(rec["after"].as_u64().unwrap() < 850_000, "投影必须真的收缩");
+        assert!(rec["pressure_permille"].is_u64());
+        let stages = rec["stages"].as_array().expect("stages 必须是数组");
+        assert!(!stages.is_empty(), "越限计划至少含一级");
+        for s in stages {
+            assert!(s["before"].is_u64(), "整数口径：浮点会破坏重放字节相等");
+            assert!(s["after"].is_u64());
+        }
+        // 未越限 → 无策略计划（手动压缩仍物理执行，只是没有治理证据）。
+        let calm = ctx_with(1_000_000, 750_000, 100_000);
+        assert!(compaction_evidence(&calm).is_none());
     }
 
     #[test]

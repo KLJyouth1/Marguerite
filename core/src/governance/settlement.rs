@@ -22,6 +22,7 @@ use serde_json::{json, Value};
 use crate::events::EventBus;
 use crate::governance::quality_metrics::{CostMetrics, QualityMetrics};
 use crate::governance::task_contract::{
+
     CompletionAssessment, CompletionInput, EvidenceKind, EvidenceRecord, TaskContract, TaskStatus,
 };
 
@@ -220,7 +221,7 @@ pub fn record(session: &str, payload: Value) {
 ///
 /// `kinds` 为空表示不过滤。返回 `{ session, count, events: [{session, kind, at, payload}] }`。
 pub fn query(session: Option<&str>, kinds: &[String], limit: usize) -> Value {
-    let limit = limit.clamp(1, 200);
+    let limit = limit.clamp(MIN_SETTLEMENT_LIMIT, MAX_SETTLEMENT_LIMIT);
     let events = log().lock().unwrap_or_else(|e| e.into_inner());
     let mut matched: Vec<Value> = events
         .iter()
@@ -258,6 +259,12 @@ pub fn query(session: Option<&str>, kinds: &[String], limit: usize) -> Value {
 pub fn clear_log() {
     log().lock().unwrap_or_else(|e| e.into_inner()).clear();
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 结算列表条数上下界。
+const MIN_SETTLEMENT_LIMIT: usize = 1;
+const MAX_SETTLEMENT_LIMIT: usize = 200;
 
 #[cfg(test)]
 mod tests {

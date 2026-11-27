@@ -312,8 +312,8 @@ impl TurnCheckpointStore {
         }
 
         let messages_json: String = row.get(6)?;
-        let batch_json: Option<String> = row.get(7)?;
-        let effects_json: String = row.get(8)?;
+        let batch_json: Option<String> = row.get(COL_BATCH_JSON)?;
+        let effects_json: String = row.get(COL_EFFECTS_JSON)?;
         Ok(TurnCheckpoint {
             session: row.get(0)?,
             turn: row.get(1)?,
@@ -324,9 +324,9 @@ impl TurnCheckpointStore {
             messages: parse_json(&messages_json, 6)?,
             batch: batch_json
                 .as_deref()
-                .map(|raw| parse_json(raw, 7))
+                .map(|raw| parse_json(raw, COL_BATCH_JSON))
                 .transpose()?,
-            effects: parse_json(&effects_json, 8)?,
+            effects: parse_json(&effects_json, COL_EFFECTS_JSON)?,
             updated_at_ms: row.get(9)?,
         })
     }
@@ -503,8 +503,8 @@ impl TurnCheckpointStore {
             "turn": cp.turn,
             "fence": cp.fence,
             "round": cp.round,
-            "pending": cp.batch.as_ref().map(|b| b.calls.len().saturating_sub(b.next_index)).unwrap_or(0),
-            "done_in_batch": cp.batch.as_ref().map(|b| b.done.len()).unwrap_or(0),
+            "pending": cp.batch.as_ref().map(|b| b.calls.len().saturating_sub(b.next_index)).unwrap_or(NO_CALLS),
+            "done_in_batch": cp.batch.as_ref().map(|b| b.done.len()).unwrap_or(NO_CALLS),
             "effects": cp.effects.len(),
             "status": cp.status,
         }))
@@ -536,6 +536,14 @@ pub fn default_context() -> Option<SharedTurnCheckpoint> {
     })
     .clone()
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 检查点表的列下标（与 SELECT 顺序绑定）。
+const COL_BATCH_JSON: usize = 7;
+const COL_EFFECTS_JSON: usize = 8;
+/// 缺失批次时的计数缺省：没有未完成/已完成调用。
+const NO_CALLS: usize = 0;
 
 #[cfg(test)]
 mod tests {

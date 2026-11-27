@@ -5,7 +5,7 @@
 //! `WorkbenchApp::apply_effects` 执行）。`WorkbenchState` 是不可变快照，渲染只读它。
 
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crossterm::event::{KeyEvent, MouseEvent};
 use ratatui::text::Line;
@@ -138,12 +138,21 @@ impl TierLedger {
         }
         let lock = if self.locked.is_empty() { "自" } else { "锁" };
         if self.tokens_cap == 0 {
-            format!("{}({}) 预算{}%·仅记量", self.effective, lock,
-                    (self.remaining_ratio * 100.0).round() as i32)
+            format!(
+                "{}({}) 预算{}%·仅记量",
+                self.effective,
+                lock,
+                (self.remaining_ratio * 100.0).round() as i32
+            )
         } else {
-            format!("{}({}) {}/{} tok·剩{}%", self.effective, lock,
-                    self.tokens_used, self.tokens_cap,
-                    (self.remaining_ratio * 100.0).round() as i32)
+            format!(
+                "{}({}) {}/{} tok·剩{}%",
+                self.effective,
+                lock,
+                self.tokens_used,
+                self.tokens_cap,
+                (self.remaining_ratio * 100.0).round() as i32
+            )
         }
     }
 }
@@ -405,6 +414,10 @@ pub struct WorkbenchState {
     pub active_sidebar: SlotId,
     /// 侧边栏待聚焦/展开的路径（`/open <path>` 设置，文件树消费）
     pub sidebar_open_path: Option<PathBuf>,
+    pub file_entries: Vec<String>,
+    pub file_error: Option<String>,
+    pub session_entries: Vec<String>,
+    pub session_error: Option<String>,
     /// 主区 Tab
     pub main_tab: MainTab,
     /// 右栏 Tab
@@ -481,6 +494,10 @@ impl WorkbenchState {
             active_activity: ActivityKind::Files,
             active_sidebar: SlotId::LeftSidebarFileTree,
             sidebar_open_path: None,
+            file_entries: Vec::new(),
+            file_error: None,
+            session_entries: Vec::new(),
+            session_error: None,
             main_tab: MainTab::Chat,
             rail_tab: RailTab::Agent,
             model_panel: ModelPanelView::default(),
@@ -514,6 +531,67 @@ impl WorkbenchState {
             // 桌宠 PetV2 默认初始化：idle、affinity=0、energy=80（与 Slot 原 fallback 一致）。
             // 后续若接入 /pet save/load 持久化，则在 state reduce 里替换为磁盘加载值。
             pet_v2: Some(crate::workbench::pet_v2::PetV2::default()),
+        }
+    }
+
+    pub fn refresh_file_panel(&mut self, workspace: &Path) {
+        let read_dir = match std::fs::read_dir(workspace) {
+            Ok(entries) => entries,
+            Err(error) => {
+                self.file_entries.clear();
+                self.file_error = Some(error.to_string());
+                return;
+            }
+        };
+        let mut directories = Vec::new();
+        let mut files = Vec::new();
+        for entry in read_dir.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                directories.push(format!("{name}/"));
+            } else {
+                files.push(name);
+            }
+        }
+        directories.sort();
+        files.sort();
+        directories.extend(files);
+        directories.truncate(100);
+        self.file_entries = directories;
+        self.file_error = None;
+    }
+
+    pub fn refresh_session_panel(&mut self, db_path: &Path) {
+        if !db_path.exists() {
+            self.session_entries.clear();
+            self.session_error = None;
+            return;
+        }
+        let mut manager = crate::persistence::session::SessionManager::new(db_path);
+        if let Err(error) = manager.init() {
+            self.session_entries.clear();
+            self.session_error = Some(error.to_string());
+            return;
+        }
+        match manager.list_sessions(50) {
+            Ok(sessions) => {
+                self.session_entries = sessions
+                    .into_iter()
+                    .map(|session| {
+                        let title = if session.summary.trim().is_empty() {
+                            session.session_id
+                        } else {
+                            session.summary
+                        };
+                        format!("{title} ({} 条消息)", session.message_count)
+                    })
+                    .collect();
+                self.session_error = None;
+            }
+            Err(error) => {
+                self.session_entries.clear();
+                self.session_error = Some(error.to_string());
+            }
         }
     }
 
@@ -600,7 +678,10 @@ impl WorkbenchState {
         };
         self.tier_ledger = TierLedger {
             effective: s.effective_tier().as_str().to_string(),
-            locked: s.locked_tier.map(|t| t.as_str().to_string()).unwrap_or_default(),
+            locked: s
+                .locked_tier
+                .map(|t| t.as_str().to_string())
+                .unwrap_or_default(),
             budget_state: budget.state().as_str().to_string(),
             remaining_ratio: budget.remaining_ratio() as f32,
             tokens_used: budget.tokens_used,
@@ -821,6 +902,10 @@ impl WorkbenchState {
             }
         }
 
+        if k.code == KeyCode::Tab {
+            return vec![UiEffect::OpenCommandPalette];
+        }
+
         // 上/下召回历史（非搜索态）
         match k.code {
             KeyCode::Up => {
@@ -918,7 +1003,11 @@ impl WorkbenchState {
                 // 否则超时/拒绝之后 TUI 会重新弹出同一张过期的确认卡。
                 if env.payload.get("resolution").is_some() {
                     let id = str_of(&env.payload, "id");
-                    if self.approval.as_ref().is_some_and(|pending| pending.id == id) {
+                    if self
+                        .approval
+                        .as_ref()
+                        .is_some_and(|pending| pending.id == id)
+                    {
                         self.approval = None;
                     }
                     if self.interaction == InteractionState::AwaitingApproval {
@@ -939,6 +1028,29 @@ impl WorkbenchState {
                 }
             }
             EventType::Progress => {
+                // 派发决策提示（成本闸拦截 / 全谱档成本披露）挂在 `run_started`
+                // 首帧的 `notice` 上：进对话流，保证用户关掉 thinking 也能看见。
+                if str_of(&env.payload, "phase") == "run_started" {
+                    if let Some(msg) = env
+                        .payload
+                        .get("notice")
+                        .and_then(|n| n.get("message"))
+                        .and_then(|m| m.as_str())
+                    {
+                        let duplicated = self
+                            .chat
+                            .messages
+                            .last()
+                            .map(|m| m.content == msg)
+                            .unwrap_or(false);
+                        if !duplicated {
+                            self.chat.messages.push(ChatMessage {
+                                role: ChatRole::System,
+                                content: msg.to_string(),
+                            });
+                        }
+                    }
+                }
                 let p = env
                     .payload
                     .get("percent")
@@ -999,6 +1111,28 @@ impl WorkbenchState {
                     if let Some(to) = env.payload.get("to").and_then(|v| v.as_str()) {
                         if let Some(mk) = ModeKind::from_name(to) {
                             self.mode = mk;
+                        }
+                    }
+                    // 提示（别名降级 / 成本闸拦截 / 显式档成本披露）不能只走 thinking：
+                    // 用户关掉思考流后必须仍能在对话流里看见。
+                    if let Some(msg) = env
+                        .payload
+                        .get("notice")
+                        .and_then(|n| n.get("message"))
+                        .and_then(|m| m.as_str())
+                    {
+                        // 切换命令本身已推过同一句（`/mode swarm`）时不再重复。
+                        let duplicated = self
+                            .chat
+                            .messages
+                            .last()
+                            .map(|m| m.content == msg)
+                            .unwrap_or(false);
+                        if !duplicated {
+                            self.chat.messages.push(ChatMessage {
+                                role: ChatRole::System,
+                                content: msg.to_string(),
+                            });
                         }
                     }
                 } else if let Some(conn) = env.payload.get("connection").and_then(|v| v.as_str()) {
@@ -1080,6 +1214,13 @@ impl WorkbenchState {
                 });
                 self.interaction = InteractionState::AwaitingApproval;
             }
+            // 编排生命周期（R1b）：`agent.started` / `agent.stopped` 由网关编排入口发布，
+            // TUI 不经网关总线，无对应视图状态，忽略。
+            // 与上面各臂同理：必须显式列出而非靠 `_` 通配 —— 通配会让「新增事件忘了处理」
+            // 在编译期静默通过。
+            EventType::AgentStarted | EventType::AgentStopped => {}
+            // 鼠标集群轨迹帧由网关 RPC 发布，TUI 无对应视图状态，忽略。
+            EventType::MouseCluster => {}
         }
     }
 }
@@ -1247,12 +1388,25 @@ mod tests {
         };
         assert_eq!(auto.label(), "balanced(自) 44000/200000 tok·剩78%");
 
-        let locked = TierLedger { locked: "flagship".into(), ..auto };
+        let locked = TierLedger {
+            locked: "flagship".into(),
+            ..auto
+        };
         assert_eq!(locked.label(), "balanced(锁) 44000/200000 tok·剩78%");
 
-        let meter_only = TierLedger { tokens_cap: 0, ..locked };
+        let meter_only = TierLedger {
+            tokens_cap: 0,
+            ..locked
+        };
         assert_eq!(meter_only.label(), "balanced(锁) 预算78%·仅记量");
         assert_eq!(TierLedger::default().label(), "");
+    }
+
+    #[test]
+    fn test_tab_emits_open_command_palette() {
+        let mut state = WorkbenchState::new("s1".into(), "m".into());
+        let effects = state.reduce(UiEvent::Key(key(KeyCode::Tab, KeyModifiers::NONE)));
+        assert!(matches!(effects.as_slice(), [UiEffect::OpenCommandPalette]));
     }
 
     #[test]
@@ -1368,7 +1522,11 @@ mod tests {
         );
         assert!(s.chat.thinking.is_some());
 
-        s.ingest(Envelope::new(EventType::TextDelta, json!({"text":"答复"}), "s1"));
+        s.ingest(Envelope::new(
+            EventType::TextDelta,
+            json!({"text":"答复"}),
+            "s1",
+        ));
         s.ingest(Envelope::new(EventType::Done, json!({}), "s1"));
         assert!(s.chat.thinking.is_none(), "回合结束必须丢弃思考过程");
         assert_eq!(s.chat.messages.len(), 1);
@@ -1380,7 +1538,11 @@ mod tests {
     fn test_done_without_any_text_pushes_nothing() {
         let mut s = WorkbenchState::new("s1".into(), "m".into());
         s.ingest(Envelope::new(EventType::Done, json!({}), "s1"));
-        s.ingest(Envelope::new(EventType::Done, json!({"summary":"   "}), "s1"));
+        s.ingest(Envelope::new(
+            EventType::Done,
+            json!({"summary":"   "}),
+            "s1",
+        ));
         assert!(s.chat.messages.is_empty(), "无正文时不得塞空消息");
     }
 
@@ -1458,5 +1620,41 @@ mod tests {
             s.ingest(Envelope::new(EventType::Status, json!({"n":i}), "s1"));
         }
         assert_eq!(s.events.len(), 500);
+    }
+
+    #[test]
+    fn file_panel_loads_real_workspace_entries() {
+        let root = std::env::temp_dir().join(format!("mgt-tui-files-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(root.join("README.md"), "real").unwrap();
+        let mut state = WorkbenchState::new("s1".into(), "m".into());
+        state.refresh_file_panel(&root);
+        assert!(state.file_error.is_none());
+        assert_eq!(state.file_entries, vec!["src/", "README.md"]);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn session_panel_loads_real_session_manager_rows() {
+        let root = std::env::temp_dir().join(format!("mgt-tui-sessions-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let db = root.join("sessions.db");
+        let mut manager = crate::persistence::session::SessionManager::new(&db);
+        manager.init().unwrap();
+        manager
+            .append_message(
+                "session-real",
+                "user",
+                "真实历史",
+                &chrono::Utc::now().to_rfc3339(),
+                Some("真实历史"),
+            )
+            .unwrap();
+        let mut state = WorkbenchState::new("s1".into(), "m".into());
+        state.refresh_session_panel(&db);
+        assert!(state.session_error.is_none());
+        assert_eq!(state.session_entries.len(), 1);
+        assert!(state.session_entries[0].contains("真实历史"));
+        let _ = std::fs::remove_dir_all(root);
     }
 }

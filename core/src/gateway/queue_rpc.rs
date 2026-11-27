@@ -97,8 +97,28 @@ where
 }
 
 /// `queue.start`：开始执行
+///
+/// 本进程没有队列执行器：`TaskQueue::next_pending()` 除自身测试外全仓零消费者，
+/// 把任务状态改成 `running` 只是记账，不会有任何东西真的开始跑。此处若沿用
+/// `run_op` 返回 `ok:true`，调用方（WebUI「开始」按钮）会提示「已开始」，属于
+/// 操作型 RPC 假成功。所以在没有执行器的前提下明确失败，并且不改任何状态。
 pub fn queue_start(params: &Value) -> Value {
-    run_op(params, task_queue::TaskQueue::start)
+    let id = match task_id_of(params) {
+        Ok(id) => id,
+        Err(e) => return json!({ "ok": false, "code": "INVALID_REQUEST", "error": e }),
+    };
+    let q = task_queue::global()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let Some(item) = q.get(&id) else {
+        return json!({ "ok": false, "code": "QUEUE_NOT_FOUND", "error": "任务不存在" });
+    };
+    json!({
+        "ok": false,
+        "code": "QUEUE_NO_EXECUTOR",
+        "error": "队列没有执行器：本进程不会执行排队任务，标记 running 只是记账、任务不会真的开始。请在会话中直接发起该目标。",
+        "item": item_view(item),
+    })
 }
 
 /// `queue.pause`：暂停
@@ -158,4 +178,80 @@ pub fn queue_move(params: &Value) -> Value {
         });
     }
     json!({ "ok": true, "item": item, "persisted": true })
+}
+
+/// `queue.reorder`：批量重排调度顺序（拖拽落定的终局顺序，一次提交整个有序 id 列表）。
+/// params: { ordered_ids: string[] } —— 必须恰好覆盖当前全部 Queued 任务。
+pub fn queue_reorder(params: &Value) -> Value {
+    let ordered_ids: Vec<String> = match params.get("ordered_ids").and_then(Value::as_array) {
+        Some(arr) => arr
+            .iter()
+            .filter_map(Value::as_str)
+            .map(ToString::to_string)
+            .collect(),
+        None => {
+            return json!({ "ok": false, "code": "INVALID_REQUEST", "error": "ordered_ids 须为字符串数组" });
+        }
+    };
+    let mut q = task_queue::global()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if !q.reorder(&ordered_ids) {
+        return json!({
+            "ok": false,
+            "code": "QUEUE_INVALID_REORDER",
+            "error": "重排失败：ordered_ids 必须恰好覆盖当前全部排队中任务（不重复、不遗漏、无未知 id）",
+        });
+    }
+    let items: Vec<Value> = q.list().iter().map(|i| item_view(i)).collect();
+    if let Err(error) = q.persist() {
+        return json!({
+            "ok": false,
+            "code": "QUEUE_PERSIST_FAILED",
+            "error": format!("调度顺序已写入内存，但持久化失败：{error}"),
+            "items": items,
+            "memoryChanged": true,
+            "persisted": false,
+        });
+    }
+    json!({ "ok": true, "items": items, "persisted": true })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::test_serialization::{lock_blocking, unique_temp_path, EnvVarGuard};
+
+    /// 回归（操作型 RPC 假成功）：本进程没有队列执行器，`queue.start` 不得
+    /// 把状态改成 running 后返回 `ok:true` —— 那会让前端弹「已开始」，而任务
+    /// 永远不会被执行（`TaskQueue::next_pending()` 全仓只有测试引用）。
+    #[test]
+    fn start_refuses_instead_of_marking_running_without_executor() {
+        let _g = lock_blocking();
+        let dir = unique_temp_path("queue_rpc_start_no_executor");
+        std::fs::create_dir_all(&dir).unwrap();
+        let _env = EnvVarGuard::set("MARGUERITE_QUEUE_DB", dir.join("queue.db").as_os_str());
+
+        let enqueued = queue_enqueue(&json!({ "title": "不该假装跑起来", "goal": "g" }));
+        assert_eq!(enqueued["ok"], true, "入队应成功: {enqueued}");
+        let id = enqueued["id"].as_str().expect("任务 id").to_string();
+
+        let started = queue_start(&json!({ "id": id }));
+        assert_eq!(
+            started["ok"], false,
+            "没有执行器时返回 ok 就是假成功，调用方会据此提示「已开始」: {started}"
+        );
+        assert_eq!(started["code"], "QUEUE_NO_EXECUTOR", "{started}");
+
+        // 状态不得被伪装成 running：失败的操作不能留下「已开始」的痕迹。
+        let listed = queue_list();
+        let item = listed["items"]
+            .as_array()
+            .expect("items")
+            .iter()
+            .find(|i| i["id"] == json!(id))
+            .cloned()
+            .expect("任务仍在队列里");
+        assert_eq!(item["status"], "queued", "拒绝启动后状态必须保持排队: {item}");
+    }
 }

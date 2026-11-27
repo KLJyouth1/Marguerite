@@ -101,7 +101,10 @@ pub(crate) fn merged_skills(
     };
     let mut seen: HashSet<String> = base.iter().map(|s| s.name.clone()).collect();
     let manifests = crate::gateway::market::plugin_manifest_dir();
-    let (bridged, report) = plugin_bridge::collect(manifests.as_deref());
+    // 把「应用真正加载技能的根」作为额外锚点：安装版 `skills/` 与清单不在同一棵树。
+    let root = skills_dir(ctx);
+    let extra: Vec<PathBuf> = root.parent().map(|p| p.to_path_buf()).into_iter().collect();
+    let (bridged, report) = plugin_bridge::collect_with_roots(manifests.as_deref(), &extra);
     let mut plugins: HashMap<String, String> = HashMap::new();
     let mut out = base;
     for entry in bridged {

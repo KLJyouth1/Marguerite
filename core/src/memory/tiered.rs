@@ -257,7 +257,7 @@ impl TieredMemory {
                 cluster_id: old.cluster_id,
                 superseded: None,
                 evicted: Vec::new(),
-                busy_retries: 0,
+                busy_retries: NO_BUSY_RETRIES,
                 reason: format!("完全重复：保留 id={}", old.id),
             };
         }
@@ -313,7 +313,7 @@ impl TieredMemory {
                 cluster_id,
                 superseded: Some(old_id),
                 evicted,
-                busy_retries: 0,
+                busy_retries: NO_BUSY_RETRIES,
                 reason,
             };
         }
@@ -326,7 +326,7 @@ impl TieredMemory {
                 cluster_id,
                 superseded: None,
                 evicted: Vec::new(),
-                busy_retries: 0,
+                busy_retries: NO_BUSY_RETRIES,
                 reason: format!(
                     "近似重复：保留 id={old_id}（FlyHash={fly:.3}，词面 Jaccard={lexical:.3}）"
                 ),
@@ -349,8 +349,20 @@ impl TieredMemory {
             cluster_id,
             superseded: None,
             evicted,
-            busy_retries: 0,
+            busy_retries: NO_BUSY_RETRIES,
             reason: format!("新条目 id={id}，归入簇 {cluster_id}"),
+        }
+    }
+
+    /// 供治理层使用：把已被取代的条目移出活跃池与稀疏索引。
+    ///
+    /// 磁盘行**不动**（审计要能读回旧值与取代原因），这里只保证默认召回看不到它们。
+    pub(crate) fn drop_ids(&mut self, ids: &[u64]) {
+        for id in ids {
+            if let Some(position) = self.long.iter().position(|e| e.id == *id) {
+                self.long.remove(position);
+                self.fly.remove(&id.to_string());
+            }
         }
     }
 
@@ -516,7 +528,9 @@ impl TieredMemory {
 /// 后一级 tie-break 不是为了美观，而是为了**确定性**：命中集合会进 System 前缀，
 /// 顺序不稳定 = 前缀不稳定 = 前缀缓存失效 + 排查时无法复现（旧实现把 `access_count`
 /// 放进分数，正是这个毛病的来源）。
-fn sort_hits(hits: &mut [TieredHit]) {
+///
+/// `pub(crate)` 以便治理层复用同一条次序口径：命中集会进 System 前缀，排序规则只能有一份。
+pub(crate) fn sort_hits(hits: &mut [TieredHit]) {
     hits.sort_by(|a, b| {
         scoring::lexical_first(a.keyword_overlap, a.rank, b.keyword_overlap, b.rank)
             .then(b.cosine.total_cmp(&a.cosine))
@@ -579,6 +593,11 @@ fn trim_pool(pool: &mut Vec<TieredEntry>, max_per_tier: usize, fly: &mut FlyHash
         pool.remove(0);
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 分层记忆首次打开库时不重试。
+const NO_BUSY_RETRIES: usize = 0;
 
 #[cfg(test)]
 mod tests {

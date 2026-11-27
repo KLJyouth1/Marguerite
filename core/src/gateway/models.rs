@@ -89,6 +89,165 @@ pub fn models_config_path() -> Value {
     })
 }
 
+/// `models.config_drift`：逐字段对账 `models.json` 的 active 档案与 `config.yaml`。
+///
+/// 运行时**只认 `models.json` 的 active 档案**（见 `model::selector::apply_effective_model`），
+/// 它会静默覆盖 `config.yaml` 的 model 段。两者不一致时用户改了 `config.yaml` 却看不到任何
+/// 反应 —— 本 RPC 把差异显式化，供模型切换面板的对账条展示，而不是继续静默覆盖。
+///
+/// 只比较激活路径会镜像的四个字段（provider / model / base_url / wire_api）：
+/// - `temperature` / `max_tokens` 不被激活镜像覆盖，不参与比较；
+/// - `api_key` 不落这两份文件（`skip_serializing`），只走 BYOK 解析，绝不回传。
+pub fn models_config_drift() -> Value {
+    let no_drift = |active: Value| {
+        json!({
+            "ok": true,
+            "hasDrift": false,
+            "authority": "models.json",
+            "active": active,
+            "fields": [],
+        })
+    };
+    let models_file = crate::model::selector::models_path();
+    if !models_file.is_file() {
+        return no_drift(json!({ "id": "", "label": "" }));
+    }
+    let registry = match crate::model::registry::ModelRegistry::load(&models_file) {
+        Ok(registry) => registry,
+        Err(error) => {
+            return json!({ "ok": false, "code": 1500, "error": format!("models.json 读取失败: {error}") })
+        }
+    };
+    let Some(profile) = registry.active_profile() else {
+        return no_drift(json!({ "id": "", "label": "" }));
+    };
+    let yaml = match load_config_yaml_for_drift() {
+        Ok(yaml) => yaml,
+        Err(error) => return json!({ "ok": false, "code": 1500, "error": error }),
+    };
+    // 与 `apply_effective_model` 的覆盖判据一致：provider 两侧都 trim 后比较，其余逐字比较。
+    let candidates = [
+        (
+            "provider",
+            profile.provider.trim().to_string(),
+            yaml.model.provider.trim().to_string(),
+        ),
+        ("model", profile.model.clone(), yaml.model.model_name.clone()),
+        ("baseUrl", profile.base_url.clone(), yaml.model.base_url.clone()),
+        ("wireApi", profile.wire_api.as_key().to_string(), yaml.model.wire_api.as_key().to_string()),
+    ];
+    let fields: Vec<Value> = candidates
+        .into_iter()
+        .filter(|(_, models_value, yaml_value)| models_value != yaml_value)
+        .map(|(field, models_value, yaml_value)| {
+            json!({
+                "field": field,
+                "modelsJson": models_value,
+                "configYaml": yaml_value,
+                "effective": models_value,
+                "effectiveSource": "models.json",
+            })
+        })
+        .collect();
+    json!({
+        "ok": true,
+        "hasDrift": !fields.is_empty(),
+        "authority": "models.json",
+        "active": { "id": profile.id, "label": profile.label },
+        "fields": fields,
+    })
+}
+
+/// `models.config_drift.resolve`：按用户**显式选择**的方向覆盖四个镜像字段。
+///
+/// 不做任何自动合并：调用方必须先展示 `models.config_drift` 的字段级差异，再由用户点选方向。
+/// - `models_to_config`：以 models.json 为准，改写 `config.yaml` 的 model 段；
+/// - `config_to_models`：以 `config.yaml` 为准，改写 models.json 当前 active 档案。
+pub fn models_config_drift_resolve(params: &Value) -> Value {
+    let direction = params.get("direction").and_then(Value::as_str).unwrap_or("");
+    if direction != "models_to_config" && direction != "config_to_models" {
+        return json!({
+            "ok": false,
+            "code": "models.invalid_drift_direction",
+            "error": "direction 必须是 models_to_config 或 config_to_models",
+        });
+    }
+    let mut selector = match crate::model::selector::ModelSelector::load() {
+        Ok(selector) => selector,
+        Err(error) => {
+            return json!({ "ok": false, "code": 1500, "error": format!("models.json 读取失败: {error}") })
+        }
+    };
+    let Some(existing) = selector.registry().active_profile().cloned() else {
+        return json!({ "ok": false, "code": 1500, "error": "models.json 没有 active 档案，无法对齐" });
+    };
+    let mut yaml = match load_config_yaml_for_drift() {
+        Ok(yaml) => yaml,
+        Err(error) => return json!({ "ok": false, "code": 1500, "error": error }),
+    };
+    let profile = if direction == "models_to_config" {
+        yaml.model.provider = existing.provider.clone();
+        yaml.model.model_name = existing.model.clone();
+        yaml.model.base_url = existing.base_url.clone();
+        yaml.model.wire_api = existing.wire_api;
+        if let Err(error) = yaml.save() {
+            return json!({ "ok": false, "code": 1500, "error": format!("config.yaml 保存失败: {error}") });
+        }
+        existing
+    } else {
+        let mut updated = existing;
+        updated.provider = yaml.model.provider.clone();
+        updated.model = yaml.model.model_name.clone();
+        updated.base_url = yaml.model.base_url.clone();
+        updated.wire_api = yaml.model.wire_api;
+        selector.registry_mut().upsert(updated.clone());
+        if let Err(error) = selector.save() {
+            return json!({ "ok": false, "code": 1500, "error": format!("models.json 保存失败: {error}") });
+        }
+        updated
+    };
+    // 发布真实运行时快照：密钥继续只走 BYOK 解析，绝不写进响应或模型文件。
+    yaml.model.api_key = crate::model::byok::resolve_api_key(
+        &profile.id,
+        &profile.provider,
+        &profile.base_url,
+        &profile.api_key,
+        &profile.api_key_env,
+        None,
+    );
+    crate::gateway::chat::publish_effective_config(
+        crate::model::selector::apply_effective_model(&yaml),
+    );
+    crate::events::product::emit(
+        "models.changed",
+        "",
+        json!({ "reason": "config_drift_resolved", "profile_id": profile.id, "direction": direction }),
+    );
+    json!({
+        "ok": true,
+        "resolved": true,
+        "direction": direction,
+        "drift": models_config_drift(),
+    })
+}
+
+/// 读取 `config.yaml` 的**磁盘原值**，供漂移对账使用。
+///
+/// 为什么不复用 `Config::load()`：它会叠加环境变量。对账条要区分「文件里写了什么」与
+/// 「运行时生效什么」，若把 env 覆盖算进来，会把环境变量造成的差异误报成两份文件的漂移。
+fn load_config_yaml_for_drift() -> Result<crate::persistence::config::Config, String> {
+    let path = crate::persistence::config::Config::config_path();
+    let raw = match std::fs::read_to_string(&path) {
+        Ok(raw) => raw,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(crate::persistence::config::Config::default()),
+        Err(error) => return Err(format!("config.yaml 读取失败: {error}")),
+    };
+    if raw.trim().is_empty() {
+        return Ok(crate::persistence::config::Config::default());
+    }
+    serde_yaml::from_str(&raw).map_err(|error| format!("config.yaml 解析失败: {error}"))
+}
+
 /// `models.profiles.list`：列出 Rust 模型档案（ModelSelector/models.json），WebUI 可视。
 ///
 /// 每条档案回传两组能力：
@@ -276,12 +435,33 @@ pub fn models_profiles_set_active(params: &Value) -> Value {
     }
     let mut selector = match crate::model::selector::ModelSelector::load() {
         Ok(selector) => selector,
-        Err(error) => return json!({ "ok": false, "error": error.to_string() }),
+        Err(error) => {
+            let msg = error.to_string();
+            return json!({
+                "ok": false,
+                "error": if msg.contains("missing field") {
+                    format!("models.json 存在字段残缺的档案（{msg}），拒绝激活；请修复或删除该档案")
+                } else {
+                    msg
+                },
+            });
+        }
     };
     let previous_active = selector.registry().active.clone();
     let Some(profile) = selector.registry().get(id).cloned() else {
         return json!({ "ok": false, "error": format!("档案不存在: {id}") });
     };
+    // 保存阶段拦截：残缺档案（id/label/model 缺失，如手改 models.json）不得激活，
+    // 否则镜像会把空 model 写进 config.yaml，之后每次加载都失败（nous-free 实测）。
+    if profile.id.trim().is_empty()
+        || profile.label.trim().is_empty()
+        || profile.model.trim().is_empty()
+    {
+        return json!({
+            "ok": false,
+            "error": format!("档案 {id} 字段残缺（id/label/model 必填），拒绝激活；请修复或删除 models.json 中该档案"),
+        });
+    }
     if let Err(error) = selector.use_active(id) {
         return json!({ "ok": false, "error": error.to_string() });
     }
@@ -296,6 +476,7 @@ pub fn models_profiles_set_active(params: &Value) -> Value {
         cfg.model.api_key = crate::model::byok::resolve_api_key(
             &profile.id,
             &profile.provider,
+            &profile.base_url,
             &profile.api_key,
             &profile.api_key_env,
             None,
@@ -513,6 +694,63 @@ pub fn models_profiles_add(params: &Value) -> Value {
         }
         Err(e) => json!({ "ok": false, "error": e.to_string() }),
     }
+}
+
+/// models.profiles.probe：对指定档案做一次联网预检（与 CLI `marguerite model check` 同一套判定）。
+///
+/// 背景（2026-11-27，用户反复抱怨「接入的模型不能自动连接快速测试声明模型能力」）：
+/// preflight 只在 CLI 有调用点，webui 添加档案后没有任何探测入口 —— 档案加了、
+/// `capability` 永远是 `Default::default()`，要等真实对话撞上 402/400 才知道配置不通。
+/// 本方法把 `preflight::run` 暴露成 RPC：按 id 找档案，用档案自身的
+/// provider / model / base_url（密钥按 档案自带 → 档案声明的环境变量 → config.yaml 现值
+/// 回落，与 `apiKeyConfigured` 口径一致）发 GET /models + 一次 max_tokens=1 请求，
+/// 逐项判定并回传报告。纪律：preflight 报告绝不含密钥明文（模块自带约束）；
+/// 本方法只读，不改任何凭据、不写任何状态；能力回写由前端在探测通过后
+/// 显式调 `models.profiles.set_capabilities` 完成（不覆盖已声明能力）。
+/// 阻塞纪律：本函数秒级阻塞（联网），只能经 `dispatch_inner` 的 spawn_blocking 分支调用，
+/// 与 `packs.execute` 同一范式；不要加入 async dispatch 的直调路径。
+pub fn models_profiles_probe(params: &Value) -> Value {
+    use crate::model::selector::ModelSelector;
+
+    let id = param_str(params, "id", "id", "").trim().to_string();
+    if id.is_empty() {
+        return json!({ "ok": false, "error": "缺少 id" });
+    }
+    let selector = match ModelSelector::load() {
+        Ok(s) => s,
+        Err(e) => return json!({ "ok": false, "error": e.to_string() }),
+    };
+    let Some(profile) = selector.registry().get(&id).cloned() else {
+        return json!({ "ok": false, "error": format!("档案不存在: {id}") });
+    };
+    let mut cfg = match crate::persistence::config::Config::load() {
+        Ok(c) => c,
+        Err(e) => return json!({ "ok": false, "error": format!("读取 config 失败: {e}") }),
+    };
+    cfg.model.provider = profile.provider.clone();
+    cfg.model.model_name = profile.model.clone();
+    cfg.model.base_url = profile.base_url.clone();
+    if !profile.api_key.is_empty() {
+        cfg.model.api_key = profile.api_key.clone();
+    } else if !profile.api_key_env.is_empty() {
+        if let Ok(key) = std::env::var(&profile.api_key_env) {
+            cfg.model.api_key = key;
+        }
+    }
+
+    let report = crate::model::preflight::run(&cfg, crate::model::preflight::Options { network: true });
+    let checks = serde_json::to_value(&report.checks).unwrap_or_default();
+    json!({
+        "ok": true,
+        "id": profile.id,
+        "label": profile.label,
+        "usable": report.usable,
+        "summary": report.summary,
+        "provider": report.provider,
+        "model": report.model,
+        "baseUrl": report.base_url,
+        "checks": checks,
+    })
 }
 
 /// models.profiles.remove：删除用户档案（内置档案受 registry 最少保留保护）。
@@ -996,6 +1234,196 @@ mod tests {
         assert_eq!(published.model.provider, "custom", "失败不得发布未激活的配置");
 
         crate::gateway::chat::clear_effective_config();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn profiles_set_active_rejects_incomplete_profile_at_save_stage() {
+        let _guard = crate::gateway::chat::effective_config_test_lock();
+        crate::gateway::chat::clear_effective_config();
+        let dir = std::env::temp_dir().join(format!("mgt-models-broken-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        let mut cfg = crate::persistence::config::Config::default();
+        cfg.model.provider = "deepseek".to_string();
+        cfg.model.model_name = "deepseek-chat".to_string();
+        cfg.save().unwrap();
+        let models = json!({
+            "active": "good",
+            "profiles": {
+                "good": {
+                    "id": "good",
+                    "label": "Good",
+                    "provider": "deepseek",
+                    "base_url": "https://api.deepseek.com",
+                    "model": "deepseek-chat"
+                },
+                "nous-free": {
+                    "id": "nous-free",
+                    "label": "",
+                    "provider": "custom",
+                    "base_url": "https://x.example.test/v1",
+                    "model": ""
+                }
+            }
+        });
+        std::fs::write(dir.join("models.json"), serde_json::to_vec_pretty(&models).unwrap()).unwrap();
+        let result = models_profiles_set_active(&json!({ "id": "nous-free" }));
+        assert_eq!(result["ok"], false, "{result}");
+        assert!(
+            result["error"].as_str().unwrap_or("").contains("字段残缺"),
+            "应给出残缺档案的可读报错: {result}"
+        );
+        let raw: Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("models.json")).unwrap()).unwrap();
+        assert_eq!(raw["active"], "good", "拒绝激活不得改动 active");
+
+        // 缺字段（serde 无默认值）→ 整个 registry 加载被拒，同样不得保存/激活。
+        let broken = json!({
+            "active": "good",
+            "profiles": {
+                "good": {
+                    "id": "good",
+                    "label": "Good",
+                    "provider": "deepseek",
+                    "base_url": "https://api.deepseek.com",
+                    "model": "deepseek-chat"
+                },
+                "nous-free": { "provider": "custom", "base_url": "https://x.example.test/v1" }
+            }
+        });
+        std::fs::write(dir.join("models.json"), serde_json::to_vec_pretty(&broken).unwrap()).unwrap();
+        let missing = models_profiles_set_active(&json!({ "id": "nous-free" }));
+        assert_eq!(missing["ok"], false, "{missing}");
+        let raw: Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("models.json")).unwrap()).unwrap();
+        assert_eq!(raw["active"], "good", "加载被拒不得改动 active");
+        crate::gateway::chat::clear_effective_config();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 构造真实漂移夹具：config.yaml 留旧模型，models.json active 指向另一组字段。
+    fn write_drift_fixture(dir: &std::path::Path) {
+        let mut yaml = crate::persistence::config::Config::default();
+        yaml.model.provider = "yaml-provider".to_string();
+        yaml.model.model_name = "yaml-model".to_string();
+        yaml.model.base_url = "https://yaml.example.test/v1".to_string();
+        yaml.model.wire_api = crate::model::wire::WireApi::Chat;
+        yaml.naming.enabled = false;
+        yaml.save_to(&dir.join("config.yaml")).unwrap();
+        let models = json!({
+            "active": "json-active",
+            "profiles": {
+                "json-active": {
+                    "id": "json-active",
+                    "label": "JSON active",
+                    "provider": "custom",
+                    "base_url": "https://json.example.test/v1",
+                    "model": "json-model",
+                    "wire_api": "responses"
+                }
+            }
+        });
+        std::fs::write(dir.join("models.json"), serde_json::to_vec_pretty(&models).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn config_drift_reports_field_values_and_models_json_authority() {
+        let _guard = crate::gateway::chat::effective_config_test_lock();
+        let dir = std::env::temp_dir().join(format!("mgt-drift-read-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        write_drift_fixture(&dir);
+
+        let result = models_config_drift();
+        assert_eq!(result["ok"], true, "{result}");
+        assert_eq!(result["hasDrift"], true, "{result}");
+        assert_eq!(result["authority"], "models.json");
+        assert_eq!(result["active"]["id"], "json-active");
+        let fields = result["fields"].as_array().unwrap();
+        assert_eq!(fields.len(), 4, "只比较激活镜像维护的四个字段: {result}");
+        let model = fields.iter().find(|field| field["field"] == "model").unwrap();
+        assert_eq!(model["modelsJson"], "json-model");
+        assert_eq!(model["configYaml"], "yaml-model");
+        assert_eq!(model["effective"], "json-model");
+        assert_eq!(model["effectiveSource"], "models.json");
+        let wire = fields.iter().find(|field| field["field"] == "wireApi").unwrap();
+        assert_eq!(wire["modelsJson"], "responses");
+        assert_eq!(wire["configYaml"], "chat");
+        assert!(!result.to_string().contains("apiKey"), "响应不得暴露密钥字段: {result}");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn config_drift_resolve_models_to_config_preserves_unrelated_yaml() {
+        let _guard = crate::gateway::chat::effective_config_test_lock();
+        crate::gateway::chat::clear_effective_config();
+        let dir = std::env::temp_dir().join(format!("mgt-drift-to-yaml-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        write_drift_fixture(&dir);
+
+        let result = models_config_drift_resolve(&json!({ "direction": "models_to_config" }));
+        assert_eq!(result["ok"], true, "{result}");
+        assert_eq!(result["drift"]["hasDrift"], false, "覆盖后差异必须消失: {result}");
+        let yaml: crate::persistence::config::Config = serde_yaml::from_str(
+            &std::fs::read_to_string(dir.join("config.yaml")).unwrap(),
+        ).unwrap();
+        assert_eq!(yaml.model.provider, "custom");
+        assert_eq!(yaml.model.model_name, "json-model");
+        assert_eq!(yaml.model.base_url, "https://json.example.test/v1");
+        assert_eq!(yaml.model.wire_api, crate::model::wire::WireApi::Responses);
+        assert!(!yaml.naming.enabled, "不得顺手改动无关配置");
+        let published = crate::gateway::chat::effective_config().expect("覆盖后必须发布生效快照");
+        assert_eq!(published.model.model_name, "json-model");
+
+        crate::gateway::chat::clear_effective_config();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn config_drift_resolve_config_to_models_rewrites_active_profile() {
+        let _guard = crate::gateway::chat::effective_config_test_lock();
+        crate::gateway::chat::clear_effective_config();
+        let dir = std::env::temp_dir().join(format!("mgt-drift-to-json-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        write_drift_fixture(&dir);
+
+        let result = models_config_drift_resolve(&json!({ "direction": "config_to_models" }));
+        assert_eq!(result["ok"], true, "{result}");
+        assert_eq!(result["drift"]["hasDrift"], false, "覆盖后差异必须消失: {result}");
+        let registry = crate::model::registry::ModelRegistry::load(&dir.join("models.json")).unwrap();
+        let active = registry.active_profile().unwrap();
+        assert_eq!(active.provider, "yaml-provider");
+        assert_eq!(active.model, "yaml-model");
+        assert_eq!(active.base_url, "https://yaml.example.test/v1");
+        assert_eq!(active.wire_api, crate::model::wire::WireApi::Chat);
+        let published = crate::gateway::chat::effective_config().expect("覆盖后必须发布生效快照");
+        assert_eq!(published.model.provider, "yaml-provider");
+        assert_eq!(published.model.model_name, "yaml-model");
+
+        crate::gateway::chat::clear_effective_config();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn config_drift_resolve_rejects_unknown_direction_without_writing() {
+        let _guard = crate::gateway::chat::effective_config_test_lock();
+        let dir = std::env::temp_dir().join(format!("mgt-drift-reject-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        write_drift_fixture(&dir);
+        let before_models = std::fs::read(dir.join("models.json")).unwrap();
+        let before_yaml = std::fs::read(dir.join("config.yaml")).unwrap();
+
+        let result = models_config_drift_resolve(&json!({ "direction": "auto" }));
+        assert_eq!(result["ok"], false, "{result}");
+        assert_eq!(result["code"], "models.invalid_drift_direction");
+        assert_eq!(std::fs::read(dir.join("models.json")).unwrap(), before_models);
+        assert_eq!(std::fs::read(dir.join("config.yaml")).unwrap(), before_yaml);
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 

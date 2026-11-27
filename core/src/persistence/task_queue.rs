@@ -83,8 +83,8 @@ impl Task {
             error: None,
             result: None,
             priority,
-            retries: 0,
-            max_retries: 2,
+            retries: NO_RETRIES,
+            max_retries: DEFAULT_MAX_RETRIES,
             created_at: now.clone(),
             updated_at: now,
         }
@@ -326,6 +326,12 @@ fn task_from_row(r: &rusqlite::Row) -> rusqlite::Result<Task> {
         updated_at: r.get(10)?,
     })
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 任务队列：新任务未重试，默认最多重试 2 次。
+const NO_RETRIES: u32 = 0;
+const DEFAULT_MAX_RETRIES: u32 = 2;
 
 #[cfg(test)]
 mod tests {

@@ -12,7 +12,6 @@ use crate::model::access::{
 };
 use crate::model::registry::ModelProfile;
 
-const PROBE_HTTP_TIMEOUT: Duration = Duration::from_secs(15);
 const PROBE_VIDEO_FRAMES: u64 = 1;
 const PROBE_VIDEO_DURATION_SECS: u64 = 1;
 const PNG_SIDE: u32 = 32;
@@ -166,7 +165,10 @@ async fn execute(profile: &ModelProfile, api_key: &str, request: ProbeRequest) -
         outcome.evidence.provider_code = Some(blocked.code().into());
         return outcome;
     }
-    let client = match reqwest::Client::builder().timeout(PROBE_HTTP_TIMEOUT).build() {
+    let client = match reqwest::Client::builder()
+        .timeout(Duration::from_secs(crate::gateway::_helpers::DEFAULT_HTTP_TIMEOUT_SECS))
+        .build()
+    {
         Ok(client) => client,
         Err(error) => {
             outcome.detail = redact(api_key, &error.to_string());
@@ -734,6 +736,7 @@ pub async fn model_access_probe(params: &Value) -> Value {
         resolved = crate::model::byok::resolve_api_key(
             &profile.id,
             &profile.provider,
+            &profile.base_url,
             &profile.api_key,
             &profile.api_key_env,
             None,
@@ -886,6 +889,7 @@ mod tests {
     use crate::model::registry::{ModelCapabilities, ModelProfile, ProfileKind};
     use crate::model::tier::{ModelTier, TierCaps};
     use crate::model::wire::WireApi;
+    use std::path::PathBuf;
     use std::sync::{Arc, Mutex};
     use tokio::io::AsyncWriteExt;
 
@@ -1009,8 +1013,35 @@ mod tests {
         json!({ "profile": profile, "access": access, "apiKey": "sk-probe-secret" })
     }
 
+    /// 让 egress_guard 读本线程独占的空策略目录，避免并行用例临时把
+    /// `MARGUERITE_DATA_DIR` 指向 `blockAllNetwork=true` 的策略时，本用例
+    /// 还没发请求就被失败关闭拦下（表现为 server.hits()==0）。
+    struct EgressIsolation {
+        dir: PathBuf,
+        previous: Option<PathBuf>,
+    }
+
+    impl EgressIsolation {
+        fn new() -> Self {
+            let dir = crate::tests::test_serialization::unique_temp_path("model-access-egress");
+            std::fs::create_dir_all(&dir).expect("创建隔离策略目录");
+            let previous = crate::sandbox::policy_store::egress_guard::set_data_dir_for_test(
+                Some(dir.clone()),
+            );
+            Self { dir, previous }
+        }
+    }
+
+    impl Drop for EgressIsolation {
+        fn drop(&mut self) {
+            crate::sandbox::policy_store::egress_guard::set_data_dir_for_test(self.previous.take());
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
     #[tokio::test]
     async fn text_auth_failure_stops_all_paid_probes_and_redacts_secret() {
+        let _egress = EgressIsolation::new();
         let server = ScriptedServer::start(vec![reply(401, r#"{"error":{"code":"bad_key","message":"sk-probe-secret denied"}}"#)]).await;
         let mut p = profile();
         p.base_url = server.base.clone();
@@ -1030,6 +1061,7 @@ mod tests {
 
     #[tokio::test]
     async fn gateway_failure_is_unverified_not_unsupported() {
+        let _egress = EgressIsolation::new();
         let server = ScriptedServer::start(vec![stream_reply(), reply(502, r#"{"error":"bad gateway"}"#)]).await;
         let mut p = profile();
         p.base_url = server.base.clone();
@@ -1050,6 +1082,7 @@ mod tests {
 
     #[tokio::test]
     async fn only_declared_candidates_run_and_tool_result_is_checked() {
+        let _egress = EgressIsolation::new();
         let tool = r#"{"model":"m","choices":[{"message":{"content":null,"tool_calls":[{"id":"c1","function":{"name":"probe_noop","arguments":"{}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":3,"completion_tokens":1,"total_tokens":4}}"#;
         let server = ScriptedServer::start(vec![stream_reply(), reply(200, tool)]).await;
         let mut p = profile();
@@ -1068,6 +1101,7 @@ mod tests {
 
     #[tokio::test]
     async fn thinking_uses_declared_mapping_not_model_name() {
+        let _egress = EgressIsolation::new();
         let server = ScriptedServer::start(vec![stream_reply(), reply(200, r#"{"model":"m","choices":[{"message":{"content":"o"},"finish_reason":"stop"}]}"#)]).await;
         let mut p = profile();
         p.base_url = server.base.clone();

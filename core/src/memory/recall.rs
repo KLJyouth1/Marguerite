@@ -76,6 +76,10 @@ pub struct RecallHit {
     pub snippet: String,
     /// 相关性得分（BM25 或子串匹配得分）
     pub score: f64,
+    /// 稳定定位符（`<类别>/<键>`；供引用协议归因，不参与打分）
+    pub id: Option<String>,
+    /// 来源标识（`project_kb` / `kv` 等；供引用协议归因）
+    pub source: Option<String>,
 }
 
 /// 持久化键值存储：内存 HashMap + JSON 文件落盘（零外部依赖）。
@@ -289,11 +293,16 @@ impl MemoryBackend for KbBackedMemory {
                 .map(|kb| kb.retrieve(query, top_k))
                 .unwrap_or_default()
                 .into_iter()
-                .map(|r: RetrievalResult| RecallHit {
-                    category: MemoryCategory::Project,
-                    key: r.title,
-                    snippet: r.chunk,
-                    score: r.score,
+                .map(|r: RetrievalResult| {
+                    let id = Some(format!("project/{}", r.title));
+                    RecallHit {
+                        category: MemoryCategory::Project,
+                        key: r.title,
+                        snippet: r.chunk,
+                        score: r.score,
+                        id,
+                        source: Some("project_kb".to_string()),
+                    }
                 })
                 .collect(),
             other => {
@@ -373,11 +382,16 @@ fn recall_from_map(
     scored
         .into_iter()
         .take(top_k)
-        .map(|(key, value, score)| RecallHit {
-            category,
-            key,
-            snippet: value,
-            score,
+        .map(|(key, value, score)| {
+            let id = Some(format!("{}/{}", category.as_str(), key));
+            RecallHit {
+                category,
+                key,
+                snippet: value,
+                score,
+                id,
+                source: Some("kv".to_string()),
+            }
         })
         .collect()
 }

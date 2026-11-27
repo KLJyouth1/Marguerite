@@ -207,14 +207,9 @@ impl SubAgentNodeExecutor {
                 self.session.clone().unwrap_or_else(|| "formation".to_string()),
             ));
         }
-        let outcome = loop {
-            match gate.outcome(&pending.id) {
-                crate::guard::gateway::ApprovalOutcome::Pending => {
-                    tokio::time::sleep(std::time::Duration::from_millis(50)).await
-                }
-                other => break other,
-            }
-        };
+        // 等待裁决：订阅审批门的 record() 唤醒，不轮询（第四个入口已与
+        // agent::tool_cycle / chain::executor / plan::runner 收敛到同一实现）。
+        let outcome = gate.wait(&pending).await;
         crate::guard::approval_registry::global_registry().unregister(&pending.id);
         let status = match outcome {
             crate::guard::gateway::ApprovalOutcome::Approved => "approved",
@@ -519,5 +514,86 @@ mod tests {
         let expected = hex_sha256(b"hello");
         assert_eq!(evidence[0].observed, expected);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 团队节点审批的等待必须由裁决**唤醒**，而不是 sleep 轮询：
+    /// 在暂停时钟下，批准与拒绝都不得推进任何虚拟时间。
+    #[tokio::test(start_paused = true)]
+    async fn node_approval_wait_is_woken_by_decision_not_polled() {
+        use crate::events::EventType;
+        use crate::guard::approval_registry::{global_registry, DecisionResult};
+        use crate::team::formation::MemoryScope;
+        use crate::team::routing::{RoleKind, TaskKind};
+
+        let _guard = crate::tests::test_serialization::lock().await;
+        // 宿主在场判据是「进程级总线已注册」（gateway::agent_approval_host_present）。
+        crate::events::set_global_bus(Arc::new(crate::events::EventBus::default()));
+        // 若其它用例先注册过总线，上面的设置会被忽略：必须用实际生效的那条订阅。
+        let bus = crate::events::global_bus().expect("全局事件总线必须已就绪");
+
+        for approve in [true, false] {
+            let session = format!("team-approval-{}", uuid::Uuid::new_v4());
+            let dir = std::env::temp_dir().join(&session);
+            std::fs::create_dir_all(&dir).unwrap();
+            let executor = SubAgentNodeExecutor::new(
+                Arc::new(ToolRegistry::new()),
+                Arc::new(ModelRouter::new_with_cache(
+                    &crate::persistence::config::Config::default(),
+                    Arc::new(crate::cache::PrefixCache::new(16)),
+                )),
+                dir.clone(),
+                Some(session.clone()),
+                BTreeMap::new(),
+            )
+            .with_node_approval(true);
+            let node = DagNode::new("node-1", "worker-1", RoleKind::Worker).as_write("src");
+            let role = RolePlan {
+                id: "worker-1".to_string(),
+                kind: RoleKind::Worker,
+                task: TaskKind::CodeEdit,
+                tier: ModelTier::Cheap,
+                tool_domains: vec!["fs".to_string()],
+                territory: Some("src".to_string()),
+                read_only: false,
+                memory_scope: MemoryScope::None,
+                knowledge_scopes: Vec::new(),
+                budget_bp: 5000,
+                rationale: "审批唤醒测试".to_string(),
+            };
+
+            let mut rx = bus.subscribe(&format!("{session}.approval"));
+            let task =
+                tokio::spawn(async move { executor.request_node_approval(&node, &role).await });
+
+            // 只等 mpsc 唤醒，不 sleep：事件到达即说明挂起项已注册。
+            let envelope = rx.recv().await.expect("等待中必须收到审批事件");
+            assert_eq!(envelope.r#type, EventType::Approval);
+            let approval_id = envelope.payload["approval_id"]
+                .as_str()
+                .expect("审批事件必须携带 approval_id")
+                .to_string();
+
+            let t0 = tokio::time::Instant::now();
+            let decision = global_registry().decide(&approval_id, approve);
+            assert!(
+                matches!(decision, DecisionResult::Decided(_)),
+                "裁决必须落到本次挂起项: {decision:?}"
+            );
+
+            let (reported_id, status) = task.await.expect("审批任务不应 panic");
+            assert_eq!(reported_id.as_deref(), Some(approval_id.as_str()));
+            assert_eq!(
+                status.as_deref(),
+                Some(if approve { "approved" } else { "denied" }),
+                "批准/拒绝必须原样回传裁决结果"
+            );
+            // 若退化成 sleep 轮询，暂停时钟会被自动推进，这里就不再相等。
+            assert_eq!(
+                tokio::time::Instant::now(),
+                t0,
+                "审批等待必须由裁决唤醒；sleep 轮询会推进虚拟时间"
+            );
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 }

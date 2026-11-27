@@ -27,8 +27,8 @@ pub fn ledger_list(params: &Value) -> Value {
     let limit = params
         .get("limit")
         .and_then(Value::as_u64)
-        .unwrap_or(100)
-        .clamp(1, 500) as usize;
+        .unwrap_or(DEFAULT_LEDGER_LIMIT)
+        .clamp(MIN_LEDGER_LIMIT, MAX_LEDGER_LIMIT) as usize;
     // 参数校验先于打开 DB：非法 state 不应因本机 DB 损坏而报成 LEDGER_UNAVAILABLE。
     let invalid_state = filter
         .state
@@ -131,6 +131,15 @@ pub fn ledger_resolve(params: &Value) -> Value {
         }),
     }
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 账本默认返回条数。
+const DEFAULT_LEDGER_LIMIT: u64 = 100;
+
+/// 账本列表条数上下界。
+const MIN_LEDGER_LIMIT: u64 = 1;
+const MAX_LEDGER_LIMIT: u64 = 500;
 
 #[cfg(test)]
 mod tests {

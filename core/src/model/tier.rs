@@ -372,6 +372,21 @@ impl BudgetState {
             BudgetState::Depleted => "depleted",
         }
     }
+
+    /// 由「剩余比例」判定状态（阈值单一真源：`SessionBudget::state`、
+    /// `downgrade_for_ratio` 与编排侧的成本闸都走这里）。
+    pub fn for_ratio(remaining: f64) -> BudgetState {
+        let r = remaining.clamp(0.0, 1.0);
+        if r <= 0.0 {
+            BudgetState::Depleted
+        } else if r < 0.08 {
+            BudgetState::Emergency
+        } else if r < 0.20 {
+            BudgetState::Degraded
+        } else {
+            BudgetState::Healthy
+        }
+    }
 }
 
 /// 会话预算对象（设计稿 §6）。持久化到 session_state.json。
@@ -417,16 +432,7 @@ impl SessionBudget {
     }
 
     pub fn state(&self) -> BudgetState {
-        let r = self.remaining_ratio();
-        if r <= 0.0 {
-            BudgetState::Depleted
-        } else if r < 0.08 {
-            BudgetState::Emergency
-        } else if r < 0.20 {
-            BudgetState::Degraded
-        } else {
-            BudgetState::Healthy
-        }
+        BudgetState::for_ratio(self.remaining_ratio())
     }
 
     /// 记录一次真实用量（结算，差额滚动）。饱和累加，不允许负用量。

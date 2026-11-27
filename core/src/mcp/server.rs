@@ -1,7 +1,10 @@
-//! MCP 服务器
+//! MCP 服务器（**仅供测试**，当前无生产入口）
 //!
-//! 实现 MCP 标准协议的服务器端，通过 HTTP JSON-RPC 暴露工具给其他 MCP 客户端。
-//! 支持 tools/list、tools/call、resources/list、resources/read 等方法。
+//! 本模块实现 MCP 标准协议的服务器端（HTTP JSON-RPC：tools/list、tools/call、
+//! resources/list、resources/read），但目前 `McpServer::new` 只出现在本文件的
+//! `#[cfg(test)]` 中，生产代码不会启动它，因此**不能宣称本应用可作为 MCP 服务器
+//! 被外部客户端接入**。若将来要对外提供，需先补：绑定端口/配置项、网关生命周期
+//! 接线、以及外部客户端接入的验收。
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -28,9 +31,10 @@ pub const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 /// 修复前读写无超时，slowloris 客户端逐字节滴流即可永久占住连接处理任务。
 pub const MCP_READ_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// MCP 服务器
+/// MCP 服务器（**测试夹具**：生产路径尚未实例化/启动）
 ///
 /// 通过 HTTP JSON-RPC 暴露工具，支持标准的 MCP 协议方法。
+/// 见模块头注释：在补齐生产入口前，不要把它当作对外能力宣传。
 pub struct McpServer {
     /// 绑定主机
     host: String,
@@ -490,12 +494,12 @@ mod tests {
     fn test_tools_list_contains_only_dispatchable_local_metadata() {
         let mut registry = ToolRegistry::new();
         registry.register_local(Box::new(EchoTool));
-        let mut client = crate::mcp::client::McpClient::new("http://localhost:8080");
-        client.tools_cache = vec![McpTool {
+        let client = crate::mcp::client::McpClient::new("http://localhost:8080");
+        client.replace_cached_tools(vec![McpTool {
             name: "remote".to_string(),
             description: "not dispatchable through this server".to_string(),
             input_schema: serde_json::json!({"type":"object"}),
-        }];
+        }]);
         registry.add_mcp_client(Arc::new(client));
 
         let response = handle_tools_list(Some(serde_json::json!(1)), &registry);

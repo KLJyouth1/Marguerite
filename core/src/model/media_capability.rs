@@ -105,6 +105,10 @@ pub struct MediaEndpoint {
     pub api_key: String,
     /// 档案里用户填的自定义参数（未填为 None）
     pub params: Option<Value>,
+    /// 视频：是否支持尾帧（start + end frame）。非视频类型恒为 false。
+    pub supports_end_frame: bool,
+    /// 视频：是否支持主体参考（角色一致性）。非视频类型恒为 false。
+    pub supports_reference_subject: bool,
 }
 
 /// 拼接 base_url 与路径，避免 `/v1/v1/...`。
@@ -181,6 +185,7 @@ pub fn resolve(kind: MediaKind) -> Result<MediaEndpoint, String> {
     let api_key = crate::model::byok::resolve_api_key(
         &profile.id,
         &profile.provider,
+        &profile.base_url,
         &profile.api_key,
         &profile.api_key_env,
         None,
@@ -203,6 +208,9 @@ pub fn resolve(kind: MediaKind) -> Result<MediaEndpoint, String> {
         url,
         api_key,
         params: kind.params(&caps).cloned(),
+        supports_end_frame: matches!(kind, MediaKind::Video) && caps.video_end_frame,
+        supports_reference_subject: matches!(kind, MediaKind::Video)
+            && caps.video_reference_subject,
     })
 }
 

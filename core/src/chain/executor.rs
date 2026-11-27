@@ -590,14 +590,8 @@ impl ChainExecutor {
                         }),
                         session,
                     ));
-                    let msg = loop {
-                        match gate.outcome(&pending.id) {
-                            crate::guard::gateway::ApprovalOutcome::Pending => {
-                                tokio::time::sleep(std::time::Duration::from_millis(50)).await
-                            }
-                            other => break other,
-                        }
-                    };
+                    // 等待裁决：订阅审批门的 record() 唤醒，不轮询（三个审批入口共用同一实现）
+                    let msg = gate.wait(&pending).await;
                     // M2-C1：审批已消费（Approved/Denied/Timeout），从全局注册表移除
                     crate::guard::approval_registry::global_registry().unregister(&pending.id);
                     let msg = match msg {
@@ -929,7 +923,7 @@ async fn poll_agent(agents: &SubAgentManager, id: &str, timeout: Duration) -> Re
                     return Err(anyhow!("专家执行失败或超时"));
                 }
             }
-            tokio::time::sleep(Duration::from_millis(30)).await;
+            tokio::time::sleep(Duration::from_millis(YIELD_SLEEP_MS)).await;
         }
     })
     .await
@@ -990,6 +984,11 @@ fn has_dependency(s: &ChainStep) -> bool {
     s.params.values().any(|v| v.to_string().contains("{{s"))
         || s.fallback.as_deref().is_some_and(has_dependency)
 }
+
+
+// MAGIC-NUMBERS: 以下常量替代原先散落在调用点的裸数字。
+/// 批次之间的让出间隔，避免独占调度线程。
+const YIELD_SLEEP_MS: u64 = 30;
 
 #[cfg(test)]
 mod tests {

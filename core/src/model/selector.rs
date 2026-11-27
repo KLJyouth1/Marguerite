@@ -57,6 +57,30 @@ pub fn effective_model_fields_at(
     if !models_path.exists() {
         return fallback();
     }
+    // `ModelRegistry::load` 的旧文件迁移（`seed_revision` 落后时）会把"悬空 active"
+    // 悄悄改写成第一个种子档案（见 registry.rs 的迁移分支）。执行侧的"读侧覆盖"
+    // 必须在 load **之前**看原始档案表：active 在原始 profiles 里不存在，说明是
+    // 用户手改坏或残留的指针，此时必须回退 config.yaml，绝不能让迁移把用户
+    // 静默切到种子模型（那正是"从没选过模型却换了 provider"的缺陷）。
+    if let Ok(raw) = std::fs::read_to_string(models_path) {
+        if let Ok(value) = serde_json::from_str::<serde_json::Value>(
+            crate::persistence::config::strip_bom(&raw),
+        ) {
+            let active_dangling = value
+                .get("active")
+                .and_then(|a| a.as_str())
+                .map(|a| {
+                    value
+                        .get("profiles")
+                        .and_then(|p| p.get(a))
+                        .is_none()
+                })
+                .unwrap_or(true);
+            if active_dangling {
+                return fallback();
+            }
+        }
+    }
     let Ok(reg) = ModelRegistry::load(models_path) else {
         return fallback();
     };
@@ -78,6 +102,18 @@ pub fn effective_model_fields_at(
 /// 1. 优先返回**显式声明过思考协议**（`protocol != Disabled` 或 `efforts` 非空）的匹配档案；
 /// 2. 都没有声明时返回首个匹配档案的契约（通常是全 disabled，前端据此禁用并说明原因）；
 /// 3. 完全不匹配返回 `None`。
+///
+/// # 两级匹配（P0：思考档位透传断裂）
+///
+/// 旧实现要求 `provider && model && base_url` **逐字节**相等；用户手填端点与档案只差
+/// 一个尾部 `/`、host 大小写或省略了 `https://`，解析就整体退化成 `None`，
+/// `LLMConfig::from_model_config` 再 `unwrap_or_default()` 落成 `Disabled`，
+/// `apply_declared_thinking` 因此判 unsupported —— **请求体一个思考字段都不写**
+/// （真机表现：UI 选了档位，模型完全没收到，还提示「模型不在后端支持名单」）。
+///
+/// 现在的顺序：① `provider + model + 归一化 base_url` 全等；
+/// ② 端点失配时按 `provider + model` 兜底（能力只由「哪一家的哪个模型」决定，
+/// 与端点字符串的书写形式无关）。每一级内部仍按上面的 1/2 规则挑档案。
 pub fn resolve_declared_capability(
     provider: &str,
     model: &str,
@@ -94,11 +130,52 @@ pub fn resolve_declared_capability_in(
     model: &str,
     base_url: &str,
 ) -> Option<ModelCapabilityContract> {
+    let want = normalize_base_url(base_url);
+    let exact = prefer_declared(
+        registry
+            .list()
+            .into_iter()
+            .filter(|p| same_provider(&p.provider, provider) && same_model(&p.model, model))
+            .filter(|p| normalize_base_url(&p.base_url) == want),
+    );
+    if exact.is_some() {
+        return exact;
+    }
+    resolve_capability_by_provider_model_in(registry, provider, model)
+}
+
+/// 只按 `provider + model` 解析档案契约（忽略端点差异）。
+///
+/// 端点被用户改写（自建中转、末尾多一个 `/`、host 大小写不同）时的兜底：
+/// 宁可返回该模型档案的契约，也不要静默把能力降级成 `Disabled`。
+pub fn resolve_capability_by_provider_model(
+    provider: &str,
+    model: &str,
+) -> Option<ModelCapabilityContract> {
+    let selector = ModelSelector::load().ok()?;
+    resolve_capability_by_provider_model_in(selector.registry(), provider, model)
+}
+
+/// 注册表可注入的 [`resolve_capability_by_provider_model`]（单测用）。
+pub fn resolve_capability_by_provider_model_in(
+    registry: &ModelRegistry,
+    provider: &str,
+    model: &str,
+) -> Option<ModelCapabilityContract> {
+    prefer_declared(
+        registry
+            .list()
+            .into_iter()
+            .filter(|p| same_provider(&p.provider, provider) && same_model(&p.model, model)),
+    )
+}
+
+/// 在候选档案里挑契约：优先**显式声明过思考协议**的那份，都未声明则取首个。
+fn prefer_declared<'a>(
+    profiles: impl Iterator<Item = &'a ModelProfile>,
+) -> Option<ModelCapabilityContract> {
     let mut fallback = None;
-    for profile in registry.list() {
-        if profile.provider != provider || profile.model != model || profile.base_url != base_url {
-            continue;
-        }
+    for profile in profiles {
         if fallback.is_none() {
             fallback = Some(profile.capability.clone());
         }
@@ -108,6 +185,49 @@ pub fn resolve_declared_capability_in(
         }
     }
     fallback
+}
+
+fn same_provider(a: &str, b: &str) -> bool {
+    a.trim().eq_ignore_ascii_case(b.trim())
+}
+
+fn same_model(a: &str, b: &str) -> bool {
+    a.trim() == b.trim()
+}
+
+/// 缺 scheme 时补的默认协议（与 `://` 分开拼装：`https` 单独是协议名，不是端点）。
+const DEFAULT_SCHEME: &str = "https";
+
+/// `base_url` 归一化：只做**确定性**的等价化，不猜测 `/v1` 之类语义差异。
+///
+/// 规则：去首尾空白 → 缺 scheme 补 `https://` → scheme 与 host 小写 → 去尾部 `/`。
+/// **不做**的：不把 `/v1` 与无 `/v1` 当成同一端点（那是语义猜测，猜错会把请求打到
+/// 错误路径上）。
+fn normalize_base_url(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let with_scheme;
+    let s = if trimmed.contains("://") {
+        trimmed
+    } else {
+        with_scheme = format!("{DEFAULT_SCHEME}://{trimmed}");
+        with_scheme.as_str()
+    };
+    let Some((scheme, rest)) = s.split_once("://") else {
+        return s.to_ascii_lowercase();
+    };
+    let (authority, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, ""),
+    };
+    format!(
+        "{}://{}{}",
+        scheme.to_ascii_lowercase(),
+        authority.to_ascii_lowercase(),
+        path.trim_end_matches('/')
+    )
 }
 
 /// 供**会话入口**调用：返回把「用户选择的模型」叠加进 `model` 段之后的配置。
@@ -140,24 +260,38 @@ pub fn apply_effective_model_at(cfg: &Config, models_path: &std::path::Path) -> 
         overlaid.model.base_url = base_url;
         changed = true;
     }
-    // 密钥必须**跟随 provider**，规则分两种（这一点极易写错，改动前务必读完）：
+    // 密钥必须**跟随档案身份（id + provider + base_url）**，不是 provider 标签：
     //
-    // - **provider 变了**：必须把密钥换成新档案解析出的那把，**允许结果为空**。
-    //   沿用旧 provider 的密钥有两个后果：① 必然 401；② 更糟的是把 A 家的密钥
-    //   发给了 B 家的端点（跨域泄漏）。所以「解析不出」时宁可留空让请求以
-    //   「未配置密钥」失败，也不能留着上一家的钥匙。
-    // - **provider 没变**（仅换同家模型）：密钥不动。`resolve_api_key` 的解析顺序是
-    //   档案分槽 → 受归属标记约束的全局槽 → 档案密文/明文；同 provider 下解析结果
-    //   为空时（例如密钥只存在于被叠加前的 `cfg.model.api_key` 里）覆盖会清空可用密钥，
-    //   因此仅在解析出非空值时才替换。
-    if changed {
+    // - provider / **端点**（base_url）任一变化：必须重新解析密钥，**允许结果为空**。
+    //   沿用旧 key 有两个后果：① 必然 401；② 更糟的是把 A 家的密钥发给了 B 家的端点。
+    //   （历史缺陷：旧实现只看 provider 标签，只换 base_url 时会把旧 key 带过去。）
+    // - 三要素完全相同：若解析链为空（密钥只存在于被叠加前的 `cfg.model.api_key` 里，
+    //   例如启动期注入），保留原值；解析出非空则用解析值。
+    if changed || cfg.model.api_key.trim().is_empty() {
         if let Ok(reg) = ModelRegistry::load(models_path) {
             if let Some(p) = reg.profiles.get(&reg.active) {
-                let key =
-                    byok::resolve_api_key(&p.id, &p.provider, &p.api_key, &p.api_key_env, None);
-                if provider_changed || !key.trim().is_empty() {
-                    overlaid.model.api_key = key;
-                }
+                let resolution = byok::resolve_api_key_checked(
+                    &p.id,
+                    &p.provider,
+                    &p.base_url,
+                    &p.api_key,
+                    &p.api_key_env,
+                    None,
+                );
+                // 身份只由 provider + **端点**构成：只换模型不该丢掉同端点可用的密钥；
+                // 端点变了则必须重解析（不能把旧端点的 key 带过去）。
+                let same_identity = p
+                    .provider
+                    .trim()
+                    .eq_ignore_ascii_case(cfg.model.provider.trim())
+                    && p.base_url
+                        .trim()
+                        .eq_ignore_ascii_case(cfg.model.base_url.trim());
+                overlaid.model.api_key = if !same_identity || !resolution.key.trim().is_empty() {
+                    resolution.key
+                } else {
+                    cfg.model.api_key.clone()
+                };
             }
         }
     }
@@ -195,11 +329,24 @@ pub fn effective_copilot_at(cfg: &Config, models_path: &std::path::Path) -> Opti
     if p.model.trim().is_empty() {
         return None;
     }
-    let key = byok::resolve_api_key(&p.id, &p.provider, &p.api_key, &p.api_key_env, None);
-    let same_provider = p.provider.trim().eq_ignore_ascii_case(cfg.model.provider.trim());
-    // 跨 provider 时必须换成档案解析出的 key（允许为空）；同 provider 时仅在解析出
-    // 非空值才覆盖，否则留 None 让 `copilot_from_config` 继承主模型。
-    let api_key = if !same_provider || !key.trim().is_empty() {
+    let key = byok::resolve_api_key(
+        &p.id,
+        &p.provider,
+        &p.base_url,
+        &p.api_key,
+        &p.api_key_env,
+        None,
+    );
+    // 端点不同即视为“别家”：必须换成档案解析出的 key（允许为空）；
+    // 只有 provider 与 base_url 都相同才允许留 None，由 `copilot_from_config` 继承主模型。
+    let same_endpoint = p
+        .provider
+        .trim()
+        .eq_ignore_ascii_case(cfg.model.provider.trim())
+        && p.base_url
+            .trim()
+            .eq_ignore_ascii_case(cfg.model.base_url.trim());
+    let api_key = if !same_endpoint || !key.trim().is_empty() {
         Some(key)
     } else {
         None
@@ -355,7 +502,14 @@ impl ModelSelector {
     pub fn active_config(&self) -> Option<LLMConfig> {
         self.registry.active_profile().map(|p| {
             let mut cfg = p.to_llm_config();
-            cfg.api_key = byok::resolve_api_key(&p.id, &p.provider, &p.api_key, &p.api_key_env, None);
+            cfg.api_key = byok::resolve_api_key(
+                &p.id,
+                &p.provider,
+                &p.base_url,
+                &p.api_key,
+                &p.api_key_env,
+                None,
+            );
             cfg
         })
     }
@@ -700,8 +854,12 @@ mod tests {
             Some("main-vendor"),
             "副模型的 provider 必须取档案的，而不是 YAML 缺省继承的那家"
         );
-        // 同 provider 且档案密钥本就不落盘（`skip_serializing`）→ 继承主模型那把，不清空。
-        assert_eq!(client.api_key, "sk-main", "同 provider 下不得把可用密钥清空");
+        // 档案声明了**不同端点**（review.example ≠ main.example）：即使 provider 标签相同，
+        // 也不能把主模型的 key 借给它（那等于把 A 家密钥发到 B 家端点），宁可空密钥明确报错。
+        assert_eq!(
+            client.api_key, "",
+            "端点不同即视为别家：不得沿用主模型密钥"
+        );
     }
 
     /// 没标注副模型档案时**保持 YAML 原值**：不假装切换成功，也不清空用户手写的段。
@@ -1041,8 +1199,10 @@ mod tests {
             .supports(crate::model::thinking::ThinkingEffort::Deep));
     }
 
-    /// 都未声明时仍返回首个匹配档案的契约（前端据此禁用并解释原因），
-    /// 三要素完全不匹配则返回 `None`（不臆造能力）。
+    /// 都未声明时仍返回首个匹配档案的契约（前端据此禁用并解释原因）。
+    ///
+    /// 端点差异**不再**让解析整体失败：`provider + model` 命中时必须返回档案契约，
+    /// 否则用户端点多写一个 `/` 就让思考档位彻底失效（P0 透传断裂）。
     #[test]
     fn resolve_declared_capability_falls_back_to_disabled_and_none_when_unmatched() {
         let mut reg = ModelRegistry::default();
@@ -1065,15 +1225,111 @@ mod tests {
         assert_eq!(got.thinking.protocol, ThinkingProtocol::Disabled);
         assert!(got.thinking.efforts.is_empty());
 
+        let same_model_other_endpoint = resolve_declared_capability_in(
+            &reg,
+            "deepseek",
+            "deepseek-v4-flash",
+            "https://other.example",
+        )
+        .expect("provider+model 命中时必须返回档案契约（端点差异不丢能力）");
+        assert_eq!(same_model_other_endpoint.thinking.protocol, ThinkingProtocol::Disabled);
+
         assert!(
             resolve_declared_capability_in(
                 &reg,
-                "deepseek",
+                "openai",
                 "deepseek-v4-flash",
-                "https://other.example",
+                "https://api.deepseek.com",
             )
             .is_none(),
-            "base_url 不同不得误命中"
+            "provider 不同不得误命中"
         );
+    }
+
+    /// `base_url` 归一化：尾部 `/`、缺省 scheme、host 大小写都不得让能力解析失配。
+    #[test]
+    fn base_url_slash_scheme_and_host_case_are_equivalent() {
+        let mut reg = ModelRegistry::default();
+        let declared = declared_effort_contract();
+        reg.upsert(capability_profile("deepseek-v4-flash", declared.clone()));
+
+        for base_url in [
+            "https://api.deepseek.com",
+            "https://api.deepseek.com/",
+            "https://api.deepseek.com///",
+            "  https://api.deepseek.com  ",
+            "https://API.DeepSeek.com",
+            "api.deepseek.com",
+        ] {
+            let got = resolve_declared_capability_in(
+                &reg,
+                "deepseek",
+                "deepseek-v4-flash",
+                base_url,
+            )
+            .unwrap_or_else(|| panic!("归一化后应命中：{base_url}"));
+            assert_eq!(got, declared, "归一化后必须取到已声明契约：{base_url}");
+        }
+    }
+
+    /// 档案 `base_url` 为空（用户只填了 provider+model）时，按 `provider + model` 兜底。
+    #[test]
+    fn empty_profile_base_url_still_matches_by_provider_and_model() {
+        let mut reg = ModelRegistry::default();
+        let declared = declared_effort_contract();
+        let mut profile = capability_profile("deepseek-v4-flash", declared.clone());
+        profile.base_url = String::new();
+        reg.upsert(profile);
+
+        let got = resolve_declared_capability_in(
+            &reg,
+            "deepseek",
+            "deepseek-v4-flash",
+            "https://api.deepseek.com",
+        )
+        .expect("档案端点为空、模型唯一时必须命中");
+        assert_eq!(got, declared);
+    }
+
+    /// 端点全等的档案优先于「仅 provider+model 相同」的已声明档案。
+    #[test]
+    fn exact_endpoint_match_outranks_provider_model_only_match() {
+        let mut reg = ModelRegistry::default();
+        reg.upsert(capability_profile(
+            "a-exact-disabled",
+            ModelCapabilityContract::default(),
+        ));
+        let mut relay = capability_profile("b-relay-declared", declared_effort_contract());
+        relay.base_url = "https://relay.example.com/v1".into();
+        reg.upsert(relay);
+
+        let got = resolve_declared_capability_in(
+            &reg,
+            "deepseek",
+            "deepseek-v4-flash",
+            "https://api.deepseek.com/",
+        )
+        .expect("端点全等档案必须命中");
+        assert_eq!(
+            got.thinking.protocol,
+            ThinkingProtocol::Disabled,
+            "① 归一化端点全等优先，不得被其它端点的已声明档案抢走"
+        );
+    }
+
+    /// 仅 `provider+model` 可匹配且有多份档案时，仍优先已声明的那份。
+    #[test]
+    fn provider_model_only_fallback_prefers_declared_contract() {
+        let mut reg = ModelRegistry::default();
+        reg.upsert(capability_profile(
+            "a-disabled",
+            ModelCapabilityContract::default(),
+        ));
+        let declared = declared_effort_contract();
+        reg.upsert(capability_profile("b-declared", declared.clone()));
+
+        let got = resolve_capability_by_provider_model_in(&reg, "deepseek", "deepseek-v4-flash")
+            .expect("provider+model 命中必须返回契约");
+        assert_eq!(got, declared);
     }
 }
