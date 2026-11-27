@@ -132,6 +132,11 @@ REQUIRED_INTERPRETER = ("python", "python.exe")
 NATIVE_MANIFEST = ("pyengine", "NATIVE.json")
 PYENGINE_PKG = ("pyengine", "src", "opensquilla")
 NATIVE_SUFFIXES = (".pyd", ".so")
+# 唯一允许「明文且与源不同」的模块：打包期按 channel 改写 EDITION，故意不编译。
+# 例外范围锁死到这个路径、这条赋值和两个真实 channel 值（见 edition_marker_violations）。
+EDITION_MARKER = "_build_edition.py"
+EDITION_ASSIGN = re.compile(r'(?m)^EDITION\s*=\s*"([^"]*)"\s*$')
+EDITION_VALUES = ("public", "internal")
 # `NATIVE.json` keys both sides by the suffix-free module path — `engine/runtime`,
 # never `engine/runtime.py` or `engine/runtime.cp312-win_amd64.pyd` — so one
 # canonical spelling is comparable in both directions.
@@ -299,6 +304,27 @@ def repo_source_fingerprint() -> str | None:
     return source_fingerprint(ENGINE_SOURCE_ROOT)
 
 
+def edition_marker_violations(path: Path) -> list[str]:
+    """Validate the single plaintext module that is allowed to differ from source.
+
+    Packaging rewrites ``EDITION`` per channel, so this file can never be byte
+    equal to ``pyengine/src`` and must not be compiled. The exception is bounded:
+    exactly this path, exactly one assignment, and only the two real channel
+    values -- anything else stays a violation instead of loosening the rule.
+    """
+    label = "resources/" + "/".join(PYENGINE_PKG) + "/" + EDITION_MARKER
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        return [f"{label}: unreadable ({error})"]
+    values = EDITION_ASSIGN.findall(text)
+    if len(values) != 1:
+        return [f"{label}: expected exactly one EDITION assignment, found {len(values)}"]
+    if values[0] not in EDITION_VALUES:
+        return [f'{label}: EDITION="{values[0]}" is not one of {EDITION_VALUES}']
+    return []
+
+
 def native_violations(resources: Path) -> list[str]:
     """Cross-check `pyengine/NATIVE.json` against the files actually staged."""
     import json
@@ -381,6 +407,9 @@ def native_violations(resources: Path) -> list[str]:
         if not path.is_file():
             continue
         rel = path.relative_to(pkg).as_posix()
+        if rel == EDITION_MARKER:
+            found.extend(edition_marker_violations(path))
+            continue
         if path.suffix.lower() == ".py":
             # The manifest keys modules without a suffix (`engine/runtime`), so a
             # staged `engine/runtime.py` must be compared by the same key.
@@ -724,6 +753,48 @@ def self_test() -> int:
         checks.append(
             ("detects an in-flight native build claim", True, bool(inflight), inflight, inflight)
         )
+
+        # (j) the one plaintext module allowed to differ from source: packaging stamps
+        # the channel into `_build_edition.py`, so it can never be byte-equal to
+        # pyengine/src and must not be compiled. The exception is bounded -- only the
+        # two real channel values pass, and only with exactly one assignment -- so the
+        # rule must still fire on anything else.
+        manifest.write_text(
+            json.dumps(
+                {
+                    "compiled": ["engine/runtime"],
+                    "excluded": {"engine/__init__": "package stub"},
+                    "compileFailures": {"engine/extra": "cython: unsupported syntax at line 3"},
+                    "sourceFingerprint": current,
+                }
+            ),
+            encoding="utf-8",
+        )
+        marker = resources / "pyengine" / "src" / "opensquilla" / "_build_edition.py"
+        marker.write_text('EDITION = "internal"\n', encoding="utf-8")
+        accepted = [v for v in violations([("resources", resources)]) if "_build_edition.py" in v]
+        checks.append(
+            ("accepts the stamped build-edition marker", False, not accepted, [], accepted)
+        )
+
+        marker.write_text('EDITION = "beta"\n', encoding="utf-8")
+        bad_channel = [v for v in violations([("resources", resources)]) if "not one of" in v]
+        checks.append(
+            (
+                "detects an edition value that is not a channel",
+                True,
+                bool(bad_channel),
+                bad_channel,
+                bad_channel,
+            )
+        )
+
+        marker.write_text('EDITION = "public"\nEDITION = "internal"\n', encoding="utf-8")
+        ambiguous = [v for v in violations([("resources", resources)]) if "exactly one EDITION" in v]
+        checks.append(
+            ("detects an ambiguous edition marker", True, bool(ambiguous), ambiguous, ambiguous)
+        )
+        marker.unlink()
 
     failed = 0
     for label, should_fire, fired, hits, actual in checks:

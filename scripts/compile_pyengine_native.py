@@ -293,6 +293,12 @@ def classify(pkg: Path) -> tuple[list[Path], dict[str, str], dict[str, str]]:
         if path.name == "__init__.py":
             excluded[key] = "package stub: __path__ / importlib.resources"
             continue
+        if rel == "_build_edition.py":
+            # 打包期按 channel 改写 EDITION（scripts/stamp-build-edition.py，由
+            # package_full.cmd Step 5e 调用），编译成 .pyd 会把 EDITION 固化进字节里，
+            # 之后再改写 .py 就无效了 —— 所以这个文件必须保持明文。
+            excluded[key] = "build-channel marker: packaging rewrites EDITION per channel; must stay plaintext"
+            continue
         if rel == RUNPY_ENTRY:
             excluded[key] = "runpy -m entry point (core/src/pyengine/sidecar.rs)"
             continue

@@ -29,6 +29,11 @@ token、断点有 20 个字面值、动效有 90 个超过 400ms 的字面时长
 * 静默 catch：except 块体只有 pass / continue / ...（无日志、无返回）的块数。
 * 补丁考古注释：注释行里出现「此前/修复前/旧实现/历史遗留/临时方案/临时补丁/绕开/绕过」。
   严格 TODO/FIXME/HACK 另计，但本仓几乎为 0（多数是元文本/模板），不作为目标项。
+* 玻璃阈值对账（硬失败，不参与棘轮）：`docs/design/liquid-glass.md` 与
+  `docs/agents/03-invariants.md` 里的锚点 `text>=N meta>=N decorative>=N` 必须等于
+  `webui/src/themes/liquid-glass/tokens.css` 的实测值（文字层 82% / 元信息 92%），
+  且已删除的 `--glass-scrim` 不得被重新定义或以裸 `var()` 复活。
+  `--self-check` 附带负控：只改文档数字、不改变量 → 必须红。
 
 用法
 ----
@@ -67,8 +72,8 @@ COMMENT_PREFIXES = ("//", "/*", "*", "#", "<!--")
 CHECKS = [
     {"id": "spacing_token_coverage_pct", "direction": "higher", "cap": 70.0,
      "unit": "%", "desc": "间距声明使用 --sp-* token 的比例"},
-    {"id": "font_size_levels", "direction": "lower", "cap": 7,
-     "unit": "levels", "desc": "6 级 UI + 1 个 42px 展示例外 = 7；逐项断言实际字号集合"},
+    {"id": "font_size_levels", "direction": "lower", "cap": 8,
+     "unit": "levels", "desc": "7 级 UI(含 L0 32px KPI) + 13px 表格档 = 8；逐项断言实际字号集合（42px 启动页展示例外已随 wordmark 图像化退役，见 EXPECTED_FONT_SCALE 注释）"},
     {"id": "sub_11px_font_declarations", "direction": "lower", "cap": 0,
      "unit": "decls", "desc": "font-size < 11px 的声明数（次要文字下限）"},
     {"id": "font_unresolved_declarations", "direction": "lower", "cap": None,
@@ -99,7 +104,13 @@ CHECKS = [
      "unit": "consts", "desc": "gateway/team 内硬编码 TIMEOUT 常量数"},
 ]
 CHECK_BY_ID = {c["id"]: c for c in CHECKS}
-EXPECTED_FONT_SCALE = frozenset({11.0, 12.0, 14.0, 16.0, 19.0, 26.0, 42.0})
+# 字阶契约对齐 Nov-10 设计规范（2026-11-13 复核）：§2.2 L0=32px(仅 KPI)、§4.1 表体=13px，
+# 见 pixel-prompts/00-foundations.md §3.1 正式令牌。
+# 旧 7 值停在 Nov-3 属契约漂移；游离值 11.2/20 已另修回字阶，非放宽债务。
+# 2026-11-23 契约更新：Nov-3 的「42px 启动页 wordmark 展示例外」已随启动页重构
+# （wordmark 由 font-size:42px 文本改为 300×70 位图 <img class="splash-wordmark">）
+# 失去宿主，字阶收敛为 8 值；恢复文本展示档时需同步把 42.0 加回本契约。
+EXPECTED_FONT_SCALE = frozenset({11.0, 12.0, 13.0, 14.0, 16.0, 19.0, 26.0, 32.0})
 
 COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
 DECL_RE = re.compile(r"([A-Za-z0-9-]+)\s*:\s*([^;{}]+)")
@@ -114,6 +125,20 @@ REM_RE = re.compile(r"(-?\d*\.?\d+)rem")
 DUR_RE = re.compile(r"(\d*\.?\d+)(ms|s)\b")
 ANNOTATION_RE = re.compile(r"\bTODO\b|\bFIXME\b|\bHACK\b|\bXXX\b|临时方案|临时补丁|特判")
 ARCHAEOLOGY_RE = re.compile(r"此前|修复前|旧实现|历史遗留|临时方案|临时补丁|绕开|绕过")
+
+# ── 玻璃阈值对账（2026-11-11）────────────────────────────────────────────
+# 出现过「文档写 72%、代码是 52%、滑杆默认 58%」三处各不相同的漂移，所以把
+# 「文档里的阈值」与「tokens.css 的真实值」做成硬对账：谁单独改一边都判红。
+# 文档侧用一行机器可读锚点（勿改格式）：`text>=82 meta>=92 decorative>=52`。
+GLASS_TOKENS_CSS = Path("webui/src/themes/liquid-glass/tokens.css")
+GLASS_DOCS = ("docs/design/liquid-glass.md", "docs/agents/03-invariants.md")
+GLASS_TEXT_TOKENS = ("--glass-scrim-content", "--glass-scrim-chrome", "--glass-text-veil")
+GLASS_META_TOKENS = ("--glass-meta-veil", "--glass-scrim-surface")
+# 装饰层下限：52% 已从令牌里删除，作为「不含文字的表面」的策略下限留在文档里。
+GLASS_DECORATIVE_FLOOR = 52
+GLASS_ANCHOR_RE = re.compile(r"text>=(\d+)\s+meta>=(\d+)\s+decorative>=(\d+)")
+GLASS_PCT_TOKEN_RE = re.compile(r"(--glass-[a-z0-9-]+)\s*:\s*([\d.]+)%")
+
 
 
 def mask_comments(text: str) -> str:
@@ -134,7 +159,17 @@ def line_at(text: str, offset: int) -> int:
     return text.count("\n", 0, offset) + 1
 
 
-def iter_style_sources(root: Path):
+def iter_masked_style_sources(root: Path):
+    """产出 (路径, **掩码后**文本)。只可用于度量，**绝不可写回文件**。
+
+    掩码的代价是不可逆的，两个形态都要记住：
+    - `.css` → `mask_comments(raw)`：注释被替换成等量换行，正文保留
+    - `.vue` → `mask_comments(vue_style_only(raw))`：`<style>` 之外全部变成空格
+
+    2026-11-13 事故：有人（我）拿这个迭代器当「读原文」用来做批量替换，然后把掩码串
+    `write_text` 回去，抹掉了 32 个 `.vue` 的 template/script 与 112 个文件的注释。
+    所以函数名里显式写 `masked`：**要改文件就自己 `read_text()`，不要复用这里的结果。**
+    """
     src = root / "webui" / "src"
     for p in sorted(src.rglob("*.css")):
         raw = p.read_text(encoding="utf-8", errors="replace")
@@ -265,7 +300,7 @@ def parse_px(value: str, defs: dict[str, float], seen: set[str]) -> float | None
 
 
 def analyze_styles(root: Path) -> tuple[dict[str, float], dict[str, list]]:
-    sources = list(iter_style_sources(root))
+    sources = list(iter_masked_style_sources(root))
     details: dict[str, list] = {}
     values: dict[str, float] = {}
 
@@ -517,8 +552,110 @@ def write_baseline(values: dict[str, float], scope: dict[str, int]) -> int:
     return 0
 
 
+def read_glass_tokens(root: Path) -> dict[str, float]:
+    """tokens.css 里所有百分比形态的 --glass-* 令牌（注释先剥离）。"""
+    path = root / GLASS_TOKENS_CSS
+    if not path.exists():
+        return {}
+    text = mask_comments(path.read_text(encoding="utf-8", errors="replace"))
+    return {m.group(1): float(m.group(2)) for m in GLASS_PCT_TOKEN_RE.finditer(text)}
+
+
+def check_glass_thresholds(root: Path) -> tuple[bool, list[str]]:
+    """文档阈值必须等于 tokens.css 实测值；已下线的 --glass-scrim 不得复活。"""
+    errors: list[str] = []
+    tokens = read_glass_tokens(root)
+    if not tokens:
+        return False, [f"{GLASS_TOKENS_CSS.as_posix()}: 读不到任何 --glass-* 百分比令牌"]
+
+    def need(name: str) -> float | None:
+        if name not in tokens:
+            errors.append(f"{GLASS_TOKENS_CSS.as_posix()}: 缺少 {name}")
+            return None
+        return tokens[name]
+
+    text_values = [v for v in (need(n) for n in GLASS_TEXT_TOKENS) if v is not None]
+    meta_values = [v for v in (need(n) for n in GLASS_META_TOKENS) if v is not None]
+    text_floor = min(text_values) if len(text_values) == len(GLASS_TEXT_TOKENS) else None
+    meta_floor = min(meta_values) if len(meta_values) == len(GLASS_META_TOKENS) else None
+
+    if "--glass-scrim" in tokens:
+        errors.append(
+            f"{GLASS_TOKENS_CSS.as_posix()}: --glass-scrim 已下线（52% 档白底正文仅 3.38:1），"
+            f"不得重新定义（实测 {tokens['--glass-scrim']:g}%）"
+        )
+    for name in sorted(set(GLASS_TEXT_TOKENS) | set(GLASS_META_TOKENS)):
+        if name in tokens and tokens[name] < GLASS_DECORATIVE_FLOOR:
+            errors.append(
+                f"{name}={tokens[name]:g}% 低于装饰层下限 {GLASS_DECORATIVE_FLOOR}%"
+            )
+
+    # 零消费点守卫：已删除的令牌不得在样式/模板/脚本里以裸 var() 复活。
+    src = root / "webui" / "src"
+    for p in sorted(src.rglob("*")):
+        if not p.is_file() or p.suffix not in {".css", ".vue", ".ts"}:
+            continue
+        raw = p.read_text(encoding="utf-8", errors="replace")
+        if "var(--glass-scrim)" in raw:
+            errors.append(f"{p.relative_to(root).as_posix()}: 仍在消费已删除的 var(--glass-scrim)")
+
+    for rel in GLASS_DOCS:
+        p = root / rel
+        if not p.exists():
+            errors.append(f"{rel}: 文档不存在，阈值锚点无处对账")
+            continue
+        anchors = GLASS_ANCHOR_RE.findall(p.read_text(encoding="utf-8", errors="replace"))
+        if len(anchors) != 1:
+            errors.append(
+                f"{rel}: 阈值锚点 `text>=N meta>=N decorative>=N` 应恰好 1 处，实测 {len(anchors)}"
+            )
+            continue
+        doc_text, doc_meta, doc_decor = (int(v) for v in anchors[0])
+        if text_floor is not None and doc_text != text_floor:
+            errors.append(
+                f"{rel}: 文档 text>={doc_text} ≠ tokens.css 实测 {text_floor:g}"
+                f"（{' / '.join(GLASS_TEXT_TOKENS)} 取最小）"
+            )
+        if meta_floor is not None and doc_meta != meta_floor:
+            errors.append(f"{rel}: 文档 meta>={doc_meta} ≠ tokens.css 实测 {meta_floor:g}")
+        if doc_decor != GLASS_DECORATIVE_FLOOR:
+            errors.append(f"{rel}: 文档 decorative>={doc_decor} ≠ 策略下限 {GLASS_DECORATIVE_FLOOR}")
+    return (not errors), errors
+
+
+def glass_self_check() -> bool:
+    """负控：只改文档阈值、不改变量 → 必须红；改回即恢复绿。"""
+    with tempfile.TemporaryDirectory(prefix="marguerite-glass-threshold-") as tmp:
+        fixture = Path(tmp)
+        for rel in (GLASS_TOKENS_CSS, *GLASS_DOCS):
+            src = ROOT / rel
+            dst = fixture / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+        clean_ok, clean_errors = check_glass_thresholds(fixture)
+        doc = fixture / GLASS_DOCS[0]
+        original = doc.read_text(encoding="utf-8")
+        doc.write_text(original.replace("text>=82", "text>=72", 1), encoding="utf-8")
+        drifted_ok, drifted_errors = check_glass_thresholds(fixture)
+        doc.write_text(original, encoding="utf-8")
+        restored_ok, _ = check_glass_thresholds(fixture)
+
+    doc_only_drift_caught = any("文档 text>=72" in e for e in drifted_errors)
+    ok = clean_ok and not drifted_ok and restored_ok and doc_only_drift_caught
+    print(
+        f"[SELF-CHECK] {'PASS' if ok else 'FAIL'} glass_threshold_doc_drift: "
+        f"clean={'PASS' if clean_ok else 'FAIL'} → doc_only_text72={'PASS' if drifted_ok else 'FAIL'} "
+        f"→ restored={'PASS' if restored_ok else 'FAIL'}; "
+        f"errors={len(clean_errors)}/{len(drifted_errors)}/0"
+    )
+    if clean_errors:
+        for err in clean_errors:
+            print(f"  clean-error: {err}")
+    return ok
+
+
 def self_check() -> int:
-    """用真实扫描器跑三条反例；报告数值差，不用 simulated_exit 代替证据。"""
+    """用真实扫描器跑四条反例；报告数值差，不用 simulated_exit 代替证据。"""
     outcomes = []
 
     base_css = (
@@ -588,6 +725,8 @@ def self_check() -> int:
         f"hard_hits {hit_counts[0]} → {hit_counts[1]} → {hit_counts[2]}; level={injected_level}"
     )
 
+    outcomes.append(glass_self_check())
+
     passed = sum(outcomes)
     print(f"RESULT: {'PASS' if passed == len(outcomes) else 'FAIL'} — {passed}/{len(outcomes)} counterexamples")
     return 0 if passed == len(outcomes) else 1
@@ -617,7 +756,7 @@ def main() -> int:
         "pyengine_py_files": len(list((ROOT / "pyengine" / "src").rglob("*.py"))),
     }
 
-    scanned = sum(1 for _ in iter_style_sources(ROOT)) + sum(
+    scanned = sum(1 for _ in iter_masked_style_sources(ROOT)) + sum(
         1 for _ in iter_code_sources(ROOT)
     )
     print(f"SCANNED={scanned}")
@@ -645,10 +784,10 @@ def main() -> int:
             actual_scale = tuple(style_details.get("font_scale_values", []))
             expected_scale = tuple(sorted(EXPECTED_FONT_SCALE))
             actual_text = "/".join(fmt(v, unit) for v in actual_scale)
-            contract_note = f"contract 6 UI + 42px = 7; actual {actual_text}"
+            contract_note = f"contract 7 UI + 13 table = 8; actual {actual_text}"
             if actual_scale != expected_scale:
                 failed = True
-                contract_note = f"font scale contract failed; expected 11/12/14/16/19/26/42; actual {actual_text}"
+                contract_note = f"font scale contract failed; expected 11/12/13/14/16/19/26/32; actual {actual_text}"
         if failed:
             status = "FAIL"
             regressions += 1
@@ -692,10 +831,19 @@ def main() -> int:
             for item in items[:10]:
                 print(f"  {item}")
 
-    failed = regressions > 0 or (args.strict and target_misses > 0)
+    glass_ok, glass_errors = check_glass_thresholds(ROOT)
+    print(
+        f"[{'PASS' if glass_ok else 'FAIL'}] glass_threshold_consistency: "
+        f"docs ↔ tokens.css " + ("一致" if glass_ok else f"{len(glass_errors)} 处漂移")
+    )
+    for err in glass_errors:
+        print(f"  - {err}")
+
+    failed = regressions > 0 or (args.strict and target_misses > 0) or not glass_ok
     verb = "FAIL" if failed else "PASS"
     print(f"\nRESULT: {verb} — {len(CHECKS) - regressions - target_misses} pass, "
-          f"{regressions} regression(s), {target_misses} target(s) unmet"
+          f"{regressions} regression(s), {target_misses} target(s) unmet, "
+          f"glass-thresholds {'ok' if glass_ok else 'drift'}"
           + ("" if not args.strict else " (strict mode)"))
     if target_misses and not args.strict:
         print("NOTE: target misses are not regressions; rerun with --strict to gate them.")

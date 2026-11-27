@@ -29,7 +29,19 @@ ELSE_BLOCK_COMMAND = re.compile(r"^(\s*else\b.*?\(\s*@?)([A-Za-z_][\w.-]*)\b", r
 GROUP_COMMAND = re.compile(r"^(\s*\(\s*@?)([A-Za-z_][\w.-]*)\b", re.IGNORECASE)
 SINGLE_LINE_IF = re.compile(r"^(\s*)if\b", re.IGNORECASE)
 FOR_BLOCK = re.compile(r"^(\s*)for\b.*\bdo\s*\(\s*$", re.IGNORECASE)
-UNESCAPED_REDIRECT = re.compile(r"(?<!\^)[<>]")
+# A redirect and the `&` that can follow it must be escaped as ONE unit.
+# Measured 2026-11-13: escaping only `<`/`>` turned `chcp 65001 >nul 2>&1` into
+# `chcp 65001 ^>nul 2^>&1`, and the still-live `&` then made cmd run `1` as a
+# command -- "'1' is not recognized". That error was manufactured by this
+# validator, not present in the file, so three scripts were reported red for a
+# defect they did not have. `(?<!\^)` still keeps an already-escaped `^>^&` intact.
+UNESCAPED_REDIRECT = re.compile(r"(?<!\^)([<>])(&?)")
+# A command position can also be a variable expansion, e.g. `%BUILD_DISK_PY% "x.py"`.
+# Neuter that form too. It matters because the dry run has no way to know the value:
+# left live, an empty `%VAR%` makes cmd try to run the *next* token as a program, and
+# the resulting "'...' is not recognized" is the validator's own artifact. Measured
+# 2026-11-13 on scripts/build-target.cmd:21.
+VAR_COMMAND = re.compile(r"^(\s*@?)(%[^%\s]+%)")
 
 
 def neuter(text: str) -> str:
@@ -51,6 +63,11 @@ def neuter(text: str) -> str:
             line = FOR_BLOCK.sub(r"\1if 1==1 (", line, count=1)
         elif SINGLE_LINE_IF.match(line) and "(" not in line:
             line = SINGLE_LINE_IF.sub(r"\1echo", line, count=1)
+        elif VAR_COMMAND.match(line):
+            # `%VAR% "script.py"` is a command position too. Keep the expansion out
+            # of it so the dry run does not depend on a value it cannot know.
+            line = VAR_COMMAND.sub(r"\1echo", line, count=1)
+            line = SEPARATOR_COMMAND.sub(r"\1echo", line)
         else:
             match = LINE_COMMAND.match(line)
             command_name = match.group(2).lower() if match else ""
@@ -68,7 +85,13 @@ def neuter(text: str) -> str:
             line = SEPARATOR_COMMAND.sub(r"\1echo", line)
         # Redirection is never needed for parser validation. Escape both forms so
         # even an echo cannot create, truncate or read a file as a side effect.
-        line = UNESCAPED_REDIRECT.sub(lambda match: "^" + match.group(0), line)
+        # The whole `>file`/`2>&1` token goes at once: escaping `>` while leaving
+        # its `&` live turns the file descriptor digit after `&` into a command
+        # name, which is exactly the phantom error this check is meant to detect.
+        line = UNESCAPED_REDIRECT.sub(
+            lambda match: "^" + match.group(1) + ("^" + match.group(2) if match.group(2) else ""),
+            line,
+        )
         out.append(line)
     return "\n".join(out)
 

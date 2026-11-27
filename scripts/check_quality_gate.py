@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import sys
 from pathlib import Path
@@ -29,6 +30,90 @@ MOD = ROOT / "core/src/harness/mod.rs"
 def check(name: str, ok: bool, detail: str) -> bool:
     print(f"[{'PASS' if ok else 'FAIL'}] {name} :: {detail}")
     return ok
+
+
+# 凭证契约的 15 个必填字段名：只数个数会让「改名换位」静默通过
+# （Rust 仍按旧名发凭证，JSON Schema 却要求新名，双方各自绿）。
+REQUIRED_RECEIPT_FIELDS = {
+    "schema_version",
+    "receipt_id",
+    "tenant_id",
+    "node_id",
+    "guard_version",
+    "tool_versions_hash",
+    "model_version",
+    "actor_q_bp",
+    "reuse_q_bp",
+    "delta_q_bp",
+    "saved_tokens",
+    "verdict",
+    "quality_floor_bp",
+    "baseline_receipt_id",
+    "calibration_state",
+}
+
+
+def required_fields_ok(names: list[str] | set[str]) -> bool:
+    """必填字段必须**按名字**齐全，而不只是数量对得上。"""
+    return set(names) == REQUIRED_RECEIPT_FIELDS
+
+
+def verified_reuse_rule(schema: dict) -> dict | None:
+    """取出 `if verdict == VerifiedReuse` 那条 allOf 的 `then` 分支。"""
+    hits = [
+        rule.get("then", {})
+        for rule in schema.get("allOf", [])
+        if isinstance(rule, dict)
+        and rule.get("if", {}).get("properties", {}).get("verdict", {}).get("const")
+        == "VerifiedReuse"
+    ]
+    return hits[0] if len(hits) == 1 else None
+
+
+def verified_reuse_is_hard(then: dict | None) -> bool:
+    """`then` 分支是否把 DDL 的 VerifiedReuse 条件全部落成 Schema 约束。
+
+    DDL 的 CHECK 是 7 条件（质量不降 / 省 token / 部署执行 / 冒烟通过 /
+    非确定性裁判 / 已标定 / 绑定基线 + 质量下界）。只验 deployment_executed
+    一条时，另外六条任意一条被删仍会绿 —— 这正是本函数要挡的。
+    """
+    if not then:
+        return False
+    props = then.get("properties", {})
+    required = set(then.get("required", []))
+    return (
+        props.get("delta_q_bp", {}).get("minimum") == 0
+        and props.get("saved_tokens", {}).get("minimum") == 1
+        and props.get("deployment_executed", {}).get("const") is True
+        and props.get("deployment_smoke_passed", {}).get("const") is True
+        # 评估者分离：确定性规则不得冒充独立裁判
+        and props.get("verifier_kind", {}).get("const") == "IndependentModel"
+        and props.get("calibration_state", {}).get("const") == "Calibrated"
+        and props.get("baseline_receipt_id", {}).get("minLength") == 1
+        and "quality_floor_bp" in props
+        and {
+            "verification_budget",
+            "verifier_kind",
+            "verifier_conf_bp",
+            "deployment_executed",
+            "deployment_smoke_passed",
+            "quality_floor_bp",
+            "baseline_receipt_id",
+            "calibration_state",
+        }
+        <= required
+    )
+
+
+def _tampered_verified_reuse(schema: dict) -> dict:
+    """负控夹具：删掉 VerifiedReuse 的两个关键条件，用于证明判据会咬人。"""
+    tampered = copy.deepcopy(schema)
+    then = verified_reuse_rule(tampered)
+    if then:
+        props = then.get("properties", {})
+        props.pop("verifier_kind", None)
+        props.pop("deployment_smoke_passed", None)
+    return tampered
 
 
 def main() -> int:
@@ -111,19 +196,28 @@ def main() -> int:
     ))
 
     # 契约齐平
+    required = schema.get("required", [])
+    renamed = list(required)
+    if "baseline_receipt_id" in renamed:
+        renamed[renamed.index("baseline_receipt_id")] = "baseline_id"
     results.append(check(
         "schema requires all 15 fields",
-        len(schema.get("required", [])) == 15 and schema.get("additionalProperties") is False,
-        "required=15（含离线基线三元组）/ additionalProperties=false",
+        required_fields_ok(required)
+        and schema.get("additionalProperties") is False
+        # 负控：把任一必填字段改名后，required_fields_ok 必须返回 False
+        and not required_fields_ok(renamed),
+        "required 恰为 15 个具名字段 / additionalProperties=false / 改名负控生效",
     ))
     results.append(check(
         "schema mirrors DDL VerifiedReuse rule",
-        any(
-            rule.get("then", {}).get("properties", {}).get("deployment_executed", {}).get("const")
-            is True
-            for rule in schema.get("allOf", [])
+        verified_reuse_is_hard(verified_reuse_rule(schema))
+        # 负控：删掉 verifier_kind 与冒烟条件后，判据必须红
+        and not verified_reuse_is_hard(
+            verified_reuse_rule(
+                _tampered_verified_reuse(schema)
+            )
         ),
-        "Schema allOf 与 DDL CHECK 同条件",
+        "Schema allOf 覆盖 DDL VerifiedReuse 全部条件（含 verifier_kind / 冒烟）/ 缺项负控生效",
     ))
     results.append(check(
         "module wired into harness",

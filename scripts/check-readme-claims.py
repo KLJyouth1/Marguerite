@@ -311,6 +311,61 @@ def optional_fact_gaps(left: dict, right: dict) -> list[str]:
     ]
 
 
+# ---------------------------------------------------------------- 规则条数轴
+# 为什么单列一条：全仓「调度项数」有门禁（`dispatched_checks()` 从 verify.sh 静态重算，
+# 三份文档对着它核），「开工契约有几条」却没有 —— 于是 AGENTS.md 写「（20 条）」而本册
+# 已经 26 条，漂了很久没人发现。真值只有一个：本册 §B 的 `### R<n>` 小标题个数；
+# 其它文档的声明只被对照，不当真值。
+RULE_BOOK = REPO_ROOT / "docs" / "agents" / "08-kickoff-contract.md"
+RULE_DECL_SITES: dict[str, list[str]] = {
+    "AGENTS.md": [r"开工契约（(\d+) 条）"],
+    "docs/agents/08-kickoff-contract.md": [
+        r"只放 (\d+) 条核心规则",
+        r"开工契约（(\d+) 条可判定规则）",
+        r"只留 (\d+) 条，每条都是可判定的",
+        r"## B\. (\d+) 条规则",
+    ],
+    "docs/agents/skills/marguerite-kickoff-contract/SKILL.md": [
+        r"：(\d+) 条可判定规则",
+        r"# Marguerite 开工契约（(\d+) 条）",
+        r"## (\d+) 条（一行版）",
+    ],
+}
+
+
+def rule_count_truth(text: str) -> tuple[int, list[int]]:
+    """规则真值 = 本册 `### R<n>` 标题个数。同时返回编号序列供连续性检查。"""
+    numbers = [int(m) for m in re.findall(r"(?m)^### R(\d+)", text)]
+    return len(numbers), numbers
+
+
+def rule_count_violations(
+    actual: int, numbers: list[int], texts: dict[str, str | None]
+) -> list[str]:
+    """每个声明点必须存在、且等于真值。
+
+    声明点消失也判红：正则不再匹配时静默视为一致，正是本仓定义的「假门禁」。
+    """
+    if not numbers:
+        return ["08-kickoff-contract.md 里数不出任何 `### R<n>` 标题 —— 真值为 0 不能算通过"]
+    errors: list[str] = []
+    if sorted(numbers) != list(range(1, actual + 1)):
+        errors.append(f"规则编号不连续（数出 {actual} 条）: {numbers}")
+    for name, patterns in RULE_DECL_SITES.items():
+        text = texts.get(name)
+        if text is None:
+            errors.append(f"{name}: 读不到，无法对账")
+            continue
+        for pattern in patterns:
+            found = [int(value) for value in re.findall(pattern, text)]
+            if not found:
+                errors.append(f"{name}: 声明点消失（/{pattern}/ 不再匹配），不得静默当作一致")
+            for value in found:
+                if value != actual:
+                    errors.append(f"{name}: 声明 {value} 条，但本册实际 {actual} 条")
+    return errors
+
+
 def self_test() -> int:
     evidence = (
         "2026-11-01 verify.sh --clean --all 全绿（当时 28/28，exit 0）；"
@@ -362,6 +417,42 @@ def self_test() -> int:
         "AGENTS table cell is recognised": gate_count_claim(
             "AGENTS.md", "| `--all`（默认） | 三层 = **49 项检查**（2026-11-09 实测）"
         ) == (49, "2026-11-09", 1),
+        "rule count drift is rejected": any(
+            "声明 20 条" in item
+            for item in rule_count_violations(27, list(range(1, 28)), {
+                "AGENTS.md": "开工契约（20 条）",
+                "docs/agents/08-kickoff-contract.md": (
+                    "只放 27 条核心规则 开工契约（27 条可判定规则） "
+                    "只留 27 条，每条都是可判定的 ## B. 27 条规则"
+                ),
+                "docs/agents/skills/marguerite-kickoff-contract/SKILL.md": (
+                    "：27 条可判定规则 # Marguerite 开工契约（27 条） ## 27 条（一行版）"
+                ),
+            })
+        ),
+        "vanished rule declaration site is rejected": any(
+            "声明点消失" in item
+            for item in rule_count_violations(27, list(range(1, 28)), {
+                "AGENTS.md": "开工契约（27 条）",
+                "docs/agents/08-kickoff-contract.md": (
+                    "只放 27 条核心规则 开工契约（27 条可判定规则） 只留 27 条，每条都是可判定的"
+                ),
+                "docs/agents/skills/marguerite-kickoff-contract/SKILL.md": (
+                    "：27 条可判定规则 # Marguerite 开工契约（27 条） ## 27 条（一行版）"
+                ),
+            })
+        ),
+        "zero rule headings is rejected": rule_count_violations(
+            0, [], {"AGENTS.md": "开工契约（0 条）"}) != [],
+        "consistent rule declarations pass": rule_count_violations(1, [1], {
+            "AGENTS.md": "开工契约（1 条）",
+            "docs/agents/08-kickoff-contract.md": (
+                "只放 1 条核心规则 开工契约（1 条可判定规则） 只留 1 条，每条都是可判定的 ## B. 1 条规则"
+            ),
+            "docs/agents/skills/marguerite-kickoff-contract/SKILL.md": (
+                "：1 条可判定规则 # Marguerite 开工契约（1 条） ## 1 条（一行版）"
+            ),
+        }) == [],
     }
     failed = [name for name, ok in checks.items() if not ok]
     for name, ok in checks.items():
@@ -505,6 +596,27 @@ def main() -> int:
                 f"    fix the README, or fix the registry -- and re-run "
                 f"`python scripts/check-capability-claims.py` to prove the copy matches the chain"
             )
+
+    # 规则条数轴：真值只看本册 `### R<n>` 个数，三处声明必须存在且等于真值。
+    try:
+        book_text = RULE_BOOK.read_text(encoding="utf-8")
+    except OSError as exc:
+        print(f"[SKIP] not verified: cannot read {RULE_BOOK}: {exc}", file=sys.stderr)
+        return 2
+    rule_total, rule_numbers = rule_count_truth(book_text)
+    decl_texts: dict[str, str | None] = {"docs/agents/08-kickoff-contract.md": book_text}
+    for decl_name in RULE_DECL_SITES:
+        if decl_name == "docs/agents/08-kickoff-contract.md":
+            continue
+        decl_path = REPO_ROOT / decl_name
+        try:
+            decl_texts[decl_name] = decl_path.read_text(encoding="utf-8")
+        except OSError:
+            decl_texts[decl_name] = None
+    for violation in rule_count_violations(rule_total, rule_numbers, decl_texts):
+        bad = 1
+        print(f"  MISMATCH rule-count claim: {violation}")
+    print(f"RULE_BOOK_COUNT={rule_total}")
 
     if bad:
         print(

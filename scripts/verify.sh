@@ -22,7 +22,7 @@
 #   bash scripts/verify.sh --server        # 仅 server/（授权 + 多租户 HTTP 服务）单测，依赖见 server/requirements.txt
 #   bash scripts/verify.sh --e2e          # 仅 Web 端 Playwright e2e（自起隔离网关，跑确定性子集）
 #   bash scripts/verify.sh --fast          # 提交快闸：core 测试 + clippy + webui typecheck
-#   bash scripts/verify.sh --governance    # 仅治理层：门禁覆盖审计 + 四具名守卫（不依赖 cargo/npm，单独取证用）
+#   bash scripts/verify.sh --governance    # 仅治理层：门禁覆盖审计 + 五具名守卫（不依赖 cargo/npm，单独取证用）
 #
 # ⚠️ --governance 只覆盖治理层，不含硬编码门禁 / 编译 / 测试；拿到它的 exit 0
 #    只能说「治理层全绿」，绝不能据此声称全量门禁通过（见 AGENTS.md §8）。
@@ -111,9 +111,15 @@ run_check() {
   echo
   echo "${C_HEAD}=== [CHECK] $name ===${C_RST}"
   out="$("$@" 2>&1)"; rc=$?
+  log_check "$name" "$out"
   if [ "$name" = "webui 单测 (npm run test:unit)" ]; then
-    export MARGUERITE_WEBUI_TEST_FILES="$(printf '%s\n' "$out" | grep -E '^[[:space:]]*Test Files[[:space:]]' | tail -n 1)"
-    export MARGUERITE_WEBUI_TEST_TESTS="$(printf '%s\n' "$out" | grep -E '^[[:space:]]*Tests[[:space:]]' | tail -n 1)"
+    # vitest 即使非 TTY 也可能带 ANSI 颜色；先剥色再 grep。
+    # 不剥色时汇总行匹配不上 → MARGUERITE_WEBUI_TEST_* 为空 →
+    # 「测试基线对账」被静默跳过（skip 不算通过，等于 webui 轴永不验证）。
+    local plain
+    plain="$(printf '%s\n' "$out" | sed -E 's/\x1B\[[0-9;]*[mK]//g')"
+    export MARGUERITE_WEBUI_TEST_FILES="$(printf '%s\n' "$plain" | grep -E '^[[:space:]]*Test Files[[:space:]]' | tail -n 1)"
+    export MARGUERITE_WEBUI_TEST_TESTS="$(printf '%s\n' "$plain" | grep -E '^[[:space:]]*Tests[[:space:]]' | tail -n 1)"
   fi
   end=$(date +%s); dur=$((end - start))
   # 打印尾部证据（失败时常含关键错误行）
@@ -149,6 +155,7 @@ run_tests() {
   echo
   echo "${C_HEAD}=== [CHECK] $name ===${C_RST}"
   out="$(cargo test "$@" 2>&1)"; rc=$?
+  log_check "$name" "$out"
   end=$(date +%s); dur=$((end - start))
   printf '%s\n' "$out" | tail -n "$EVIDENCE_LINES"
   # 抽取 test result 汇总作为铁证
@@ -590,8 +597,70 @@ check_version_sync() {
 # 1446 条相对链接，其中 195 条断在 vendored 第三方技能包里
 # （skills/codebuddy/**、skills/trae/**、pyengine/.../bundled/**）——
 # 那些不是本项目的内容，不该由本仓的门禁负责。
+# 2026-11-10 起两处语义变化，都写在脚本头部：
+#   ① 目标被 `git check-ignore` 命中**且同一行写了 `<!-- gitignored-ok -->`**
+#      → SKIPPED_GITIGNORED（计数 + 样本，不算失败）。
+#      起因：另一个 worktree 报 49 条红，全是 artifacts/、assets/website/*.log 这类
+#      被 .gitignore 排除的路径 —— 与文档质量无关的红色会训练人无视这道门禁。
+#   ② 防膨胀与防洗白：忽略类链接未标注（仍判红）；仍在 `git ls-files` 索引里的
+#      目标一律判红 `tracked_but_missing`，标注也不能豁免；真不存在且未被忽略的
+#      路径语义不变，照样红。因此先跑 --self-test（6 个正反 fixture），自检不通过
+#      就不许对真实仓库下结论。
 check_doc_links() {
-  run_py_doc_check "文档相对链接 (check-doc-links.py)" scripts/check-doc-links.py
+  require_python "文档相对链接 (check-doc-links.py)" || return 0
+  if [ ! -f scripts/check-doc-links.py ]; then
+    fail_check "文档相对链接 (check-doc-links.py)" \
+      "调度表登记的门禁脚本不存在：scripts/check-doc-links.py
+  → 删/改名门禁脚本必须同步改 verify.sh，否则等于静默取消一道闸"
+    return 1
+  fi
+  if ! "$PY" scripts/check-doc-links.py --self-test; then
+    fail_check "文档相对链接 (check-doc-links.py)" \
+      "自检失败：判据已坏死（复现：python scripts/check-doc-links.py --self-test）"
+    return 1
+  fi
+  run_check "文档相对链接 (check-doc-links.py)" "$PY" scripts/check-doc-links.py
+}
+
+# 掩码残留（2026-11-13 事故后新增）：源码被「分析用的掩码文本」覆盖。
+# 事故形态：把 check-design-authority.py 的掩码投影写回 146 个文件，抹掉 32 个 .vue 的
+# template/script 与 112 个文件的注释；恢复时又用 `git show HEAD:` 覆盖，连带销毁 32 个
+# 文件原有的未提交改动。这种损坏**看起来像合法源码**（全是空格），只有字节形态能判，
+# 构建要到 `Invalid end tag` 才报，所以必须有一道离线闸。
+check_masked_artifacts() {
+  require_python "掩码残留 (check-masked-artifacts.py)" || return 0
+  if [ ! -f scripts/check-masked-artifacts.py ]; then
+    fail_check "掩码残留 (check-masked-artifacts.py)" \
+      "调度表登记的门禁脚本不存在：scripts/check-masked-artifacts.py
+  → 删/改名门禁脚本必须同步改 verify.sh，否则等于静默取消一道闸"
+    return 1
+  fi
+  if ! "$PY" scripts/check-masked-artifacts.py --self-test; then
+    fail_check "掩码残留 (check-masked-artifacts.py)" \
+      "自检失败：判据已坏死（复现：python scripts/check-masked-artifacts.py --self-test）"
+    return 1
+  fi
+  run_check "掩码残留 (check-masked-artifacts.py)" "$PY" scripts/check-masked-artifacts.py
+}
+
+# 功能回归守卫（2026-11-17 新增）：能力注册表棘轮。capabilities.rs 里曾经注册的 cap-id
+# 若被悄悄删除/注释/cfg 隐藏，等于把「已交付的能力」抹掉而无人审批 —— 注册表变短了，
+# 损失却看不见。对照冻结基线 scripts/feature-regression-baseline.json：基线 cap-id 消失
+# 即判红（除非 --update-baseline 带 reason/approved_by 显式审批）；新增允许并提示刷新基线。
+# cap-id 解析复用 check-capability-claims.py（importlib），不另写第二把尺子。先跑判据自证再取证。
+check_feature_regression() {
+  require_python "功能回归守卫 (check-feature-regression.py)" || return 0
+  if [ ! -f scripts/check-feature-regression.py ] || [ ! -f scripts/feature-regression-baseline.json ]; then
+    fail_check "功能回归守卫 (check-feature-regression.py)" \
+      "具名守卫缺失：scripts/check-feature-regression.py 或 scripts/feature-regression-baseline.json —— 缺了它，能力可以被悄悄删除而无人审批"
+    return 1
+  fi
+  if ! "$PY" scripts/check-feature-regression.py --self-test; then
+    fail_check "功能回归守卫 (check-feature-regression.py)" \
+      "自检失败：判据已坏死（复现：python scripts/check-feature-regression.py --self-test）"
+    return 1
+  fi
+  run_check "功能回归守卫 (check-feature-regression.py)" "$PY" scripts/check-feature-regression.py
 }
 
 # 两份 README 必须在硬事实上一致（基线 / ignored / skipped / files / locale 键数 /
@@ -601,12 +670,59 @@ check_readme_claims() {
     scripts/check-readme-claims.py
 }
 
+# 闸门调度项数的**单一真源**（2026-11-10 接入）。三条线曾同时报 52 / 54 / 55，
+# 三个数字各自都有「道理」：一个是旧快照、一个是重数、一个把尚未接线的守卫算了进去。
+# 数字写在散文里就不是事实，是带日期的传闻 —— 所以数字只存 scripts/gate-facts.json，
+# 每次运行从 verify.sh 的 `--all` 块重新解析并比对：
+#   · 改了 verify.sh 不改台账 → 红
+#   · 改了台账不改 verify.sh → 红
+#   · 改了文档数字不改台账 → 红
+#   · 把文档里那句断言删掉 → 也红（沉默不等于一致）
+# 先跑判据自证（6 个正反 fixture），再对真实仓库取证。
+check_gate_facts() {
+  require_python "闸门调度项数台账 (check-gate-facts.py)" || return 0
+  if [ ! -f scripts/check-gate-facts.py ] || [ ! -f scripts/gate-facts.json ]; then
+    fail_check "闸门调度项数台账 (check-gate-facts.py)" \
+      "具名守卫缺失：scripts/check-gate-facts.py 或 scripts/gate-facts.json —— 缺了它，三个版本的数字可以再次并存"
+    return 1
+  fi
+  if ! "$PY" scripts/check-gate-facts.py --self-test; then
+    fail_check "闸门调度项数台账 (check-gate-facts.py)" \
+      "自检失败：判据已坏死（复现：python scripts/check-gate-facts.py --self-test）"
+    return 1
+  fi
+  run_check "闸门调度项数台账 (check-gate-facts.py)" \
+    "$PY" scripts/check-gate-facts.py
+}
+
 # 文档中的 core/webui 测试数与当次测试汇总对账。闸门调度项数（含 AGENTS.md）
 # 已迁到 check_readme_claims：那是 verify.sh 的静态事实，不该依赖测试日志。
-# 放在 check_webui_test 之后调用，复用结果而非重复跑两个套件。
+# 2026-11-10 拆轴：旧实现要求两轴测量值同时存在，于是只能在 `--all` 末尾调度，
+# 而 `--fast`（pre-commit）/ `--core` / `--webui` 全都看不到「README 写了错数字」。
+# 现在每档只判自己产出的那条轴，缺另一轴时脚本打印「本档只判 X 轴」后照常判。
 check_test_baselines() {
-  run_py_doc_check "测试基线与文档对账 (check-test-baselines.py)" \
-    scripts/check-test-baselines.py --from-environment
+  run_py_doc_check "测试基线与文档对账 (check-test-baselines.py, core+webui 轴)" \
+    scripts/check-test-baselines.py --from-environment --axis all
+}
+
+check_test_baselines_core() {
+  if [ -z "${MARGUERITE_CORE_TEST_RESULT:-}" ]; then
+    skip_check "测试基线与文档对账 (check-test-baselines.py, core 轴)" \
+      "本轮没有 core lib 测试汇总（测试未跑或被跳过）→ core 轴未验证，不计入通过"
+    return 0
+  fi
+  run_py_doc_check "测试基线与文档对账 (check-test-baselines.py, core 轴)" \
+    scripts/check-test-baselines.py --from-environment --axis core
+}
+
+check_test_baselines_webui() {
+  if [ -z "${MARGUERITE_WEBUI_TEST_TESTS:-}" ]; then
+    skip_check "测试基线与文档对账 (check-test-baselines.py, webui 轴)" \
+      "本轮没有 webui 单测汇总（单测未跑或被跳过）→ webui 轴未验证，不计入通过"
+    return 0
+  fi
+  run_py_doc_check "测试基线与文档对账 (check-test-baselines.py, webui 轴)" \
+    scripts/check-test-baselines.py --from-environment --axis webui
 }
 
 # 能力注册表「说的」与「做的」对账（2026-11-01 接入）。两条轴，都是静态才能发现的：
@@ -651,6 +767,17 @@ check_doc_size() {
     scripts/check-doc-size.py
 }
 
+# 技能清单自检（2026-11-09 接入）：五条断言 —— frontmatter 的 name/description 非空、
+# description 命中触发词表、两份 description 不相似、目录名等于 name、文档引用的技能
+# 路径真实存在。起因是 agent-engineering-core-v3 只有 AIGC 元数据块、结构上不可注册，
+# 却让「技能数量」虚高；散文约定拦不住这种文件，改成机械断言。
+# 脚本每次运行先跑 --self-check（临时造缺 description / 空 description / 无触发词 /
+# 近重复描述 / 目录名不符 / 幽灵引用六类坏样本，断言它们都能判红），自检失败本身判红。
+check_skill_manifest() {
+  run_py_doc_check "技能清单自检 (check-skill-manifest.py)" \
+    scripts/check-skill-manifest.py
+}
+
 # cmd.exe 按**字节窗口**啃批处理文件：UTF-8 无 BOM + 中文时窗口会落在多字节字符
 # 中间，于是一行被切成两行假命令 —— 实测 package_full.cmd 因此吐出 71 行 stderr，
 # 而且被截断的那半边可能是一条真命令（不是单纯的乱码）。这类缺陷只在
@@ -685,6 +812,25 @@ check_batch_parse() {
   fi
   run_check "批处理解析健康度 (check-batch-parse.py, ${#files[@]} 个脚本)" \
     "$PY" scripts/check-batch-parse.py "${files[@]}"
+}
+
+# 批处理行尾（2026-11-11 接入）：.cmd/.bat 出现裸 LF / 裸 CR / UTF-8 BOM 即红。
+# 它判的正是「门禁自己在格式层被注释掉」——cmd.exe 按 CRLF 切分，裸 LF 不按行切分，
+# 整段 REM 被当成命令执行、紧随其后的 `exit /b 1` 也不执行。package_full.cmd 的
+# Step 5b-3（MCP 就绪诚实性门禁）就这样整段 fail-open 过一次（2026-11-10 实测，
+# 日志里出现 'red'/'list'/'stead'/'sty' is not recognized，打包照样 exit 0）。
+# 与 check_batch_parse 互补而非重复：后者 dry-run 前先把行尾重写成 CRLF
+# （scripts/check-batch-parse.py:73,90），等于抹平缺陷再看解析结果。
+# 判的是字节，与主机平台无关，所以缺 cmd.exe 也不跳过。
+check_cmd_line_endings() {
+  require_python "批处理行尾 (check-cmd-line-endings.py)" || return 0
+  if [ ! -f scripts/check-cmd-line-endings.py ]; then
+    fail_check "批处理行尾 (check-cmd-line-endings.py)" \
+      "scripts/check-cmd-line-endings.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 0
+  fi
+  run_check "批处理行尾 (check-cmd-line-endings.py)" \
+    "$PY" scripts/check-cmd-line-endings.py
 }
 
 # ---------------------------------------------------------------------------
@@ -753,6 +899,14 @@ check_website_prices() {
     scripts/check-website-prices.py
 }
 
+# 官网单源对账（2026-11-27 接入 --website）：website/ 是唯一站点源，platform/web 是
+# 它的构建产物（+ 平台专属 play/ 三游戏与运营壳）。两侧漂移即判红，防止重新长出
+# 第二个官网。同步只走 scripts/sync-website-to-platform.py，本门禁只读不写。
+check_website_platform_sync() {
+  run_py_doc_check "官网单源对账 (check-website-platform-sync.py)" \
+    scripts/check-website-platform-sync.py
+}
+
 check_pricing_config() {
   # 该脚本会用 node 跑 12 条定价解析用例；node 不在是本机缺工具（SKIP），不是通过。
   if ! command -v node >/dev/null 2>&1; then
@@ -761,6 +915,33 @@ check_pricing_config() {
   fi
   run_py_doc_check "官网定价配置与解析器 (check-pricing-config.py)" \
     scripts/check-pricing-config.py
+}
+
+# 档位一致性（2026-11-14 接线）：真值(DB/接口) / 服务端导出物 / 官网副本 三处逐档逐字段核对。
+# 真值只在迁移过的开发机或发布主机上存在；干净 clone / CI 拿不到库时记 SKIP（未验证，不算通过），
+# 绝不因为「量不到」就记绿。发布主机必须让 server/data/site.db 或 SITE_API_BASE 可用。
+check_tier_consistency() {
+  require_python "档位一致性 (check-tier-consistency.py)" || return 0
+  if [ ! -f scripts/check-tier-consistency.py ]; then
+    fail_check "档位一致性 (check-tier-consistency.py)" \
+      "scripts/check-tier-consistency.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 0
+  fi
+  local args=(--export server/data/license-tiers.json --website website/license-tiers.json)
+  if [ -f server/data/site.db ]; then
+    args+=(--db server/data/site.db)
+    if [ -n "${SITE_API_BASE:-}" ]; then args+=(--api "${SITE_API_BASE%/}/api/license-tiers"); fi
+  elif [ -n "${SITE_API_BASE:-}" ]; then
+    args+=(--api "${SITE_API_BASE%/}/api/license-tiers")
+  else
+    skip_check "档位一致性（真值/导出物/官网） (check-tier-consistency.py)" \
+      "无真值：server/data/site.db 不存在且未设 SITE_API_BASE —— 无法测量，不计通过"
+    return 0
+  fi
+  run_check "官网档位文件由真值生成 (gen-website-tiers.py --check)" \
+    "$PY" scripts/gen-website-tiers.py --check
+  run_check "档位一致性（真值/导出物/官网） (check-tier-consistency.py)" \
+    "$PY" scripts/check-tier-consistency.py "${args[@]}"
 }
 
 check_change_ownership() {
@@ -908,10 +1089,11 @@ WEBUI_E2E_GREEN=(
   e2e/preview-origin-csp.spec.ts
   e2e/settings-modal.spec.ts
   e2e/silent-failures.spec.ts
+  e2e/studio-selection.spec.ts
   e2e/theme.spec.ts
   e2e/user-message-newlines.spec.ts
 )
-# 上面的 17 个文件在隔离网关下的实测通过数（2026-09-25，--retries=0；R47 岛屿档位 2 例、
+# 上面的 18 个文件在隔离网关下的实测通过数（2026-09-25，--retries=0；R47 岛屿档位 2 例、
 # R48 桌宠悬停 1 例、R49 theme 14 例、R51 settings-modal 22 例、
 # R52 meta-ribbon 8 例 + floating-composer 3 例、R53 preview-origin-csp 1 例、
 # R55 brand-keys.guard 2 例 —— 后者是纯文件系统 lint，不需要网关/浏览器；
@@ -921,10 +1103,17 @@ WEBUI_E2E_GREEN=(
 # 「已裁决的结果行不能被晚到的空闲快照抹掉」——正是下面那句「实时快照重置 turn」的真根因）
 # 2026-11-02 增 silent-failures 2 例：用 WS 拦截模拟后端 500 与 sessions.delete 业务失败，
 # 断言用户点按钮后必有 danger toast 且文案带可读原因（静默失败回归）。
+# 2026-11-24 增 studio-selection 9 例：覆盖资产处置、Workflow 键盘导航、Skills 插入、
+# 2D blocking 参数提交，以及 Studio 资产到 Design 的认证持久化深链。
 # ⚠️ preview-origin-csp 依赖 `openssl` 在 PATH 上（自签 127.0.0.1 证书）；Git Bash 的
 # mingw64 自带，缺失时该例会在证书那步失败——是环境缺失，不是产品回归。
-WEBUI_E2E_BASELINE=98
-WEBUI_E2E_BACKLOG=18
+WEBUI_E2E_BASELINE=111
+# 「按设计跳过」的条数上限：显式 test.skip（OPENSQUILLA_E2E_LIVE 未开启、无 WebGL、
+# 网关无数据等）不再被算成 UNVERIFIED，但也永远不计入 PASS。允许多少条由这里钉死，
+# 多跳一条即判红（棘轮只许收紧）。当前 2 条：approval-card 的 LIVE 用例与
+# preview-origin-csp 的 openssl 缺失分支。
+WEBUI_E2E_MAX_SKIP="${WEBUI_E2E_MAX_SKIP:-2}"
+WEBUI_E2E_BACKLOG=17
 WEBUI_E2E_PORT="${WEBUI_E2E_PORT:-18877}"
 # 并发度：4 worker 在 12 核机上仍会偶发「菜单点击时组件重渲染 → URL 未变」。
 # 棘轮要的是确定性，不是最快；默认 2，可用 WEBUI_E2E_WORKERS 覆盖（仅在确认更高并发稳定时）。
@@ -998,6 +1187,18 @@ check_webui_e2e() {
   local home
   home="$(mktemp -d)"
   mkdir -p "$home/AppData/Local"
+  # 隔离档案必须显式播种「已配置本地推理」：全新空档案会让 onboarding.status
+  # 如实返回 needsOnboarding=true，App 级引导层（OnboardingOverlay）随即全屏
+  # 浮现并拦截所有点击 —— 那是「新装机器」的另一条 UX，不是各 spec 断言的行为。
+  # ollama 属本地运行时，llm_readiness 判定免密钥即就绪（与 onboarding.status
+  # 同一判据），因此这里只是把隔离环境声明成「已配置的机器」，不伪造密钥。
+  mkdir -p "$home/.marguerite"
+  cat > "$home/.marguerite/config.yaml" <<'E2E_SEED_YAML'
+model:
+  provider: ollama
+  model_name: "qwen2.5:3b"
+  base_url: "http://127.0.0.1:11434"
+E2E_SEED_YAML
   # 起进程用 bash 自己的 `&`：**不用** PowerShell Start-Process + $( ) 取 PID ——
   # 实测那样会把命令替换挂住（子进程继承管道句柄，$( ) 永不 EOF），网关起来了但整个
   # 检查永远不返回。PID 稍后按「监听端口 → OwningProcess」反查，比记 bash 的 $!（MSYS
@@ -1009,9 +1210,17 @@ check_webui_e2e() {
   # `MARGUERITE_DATA_DIR` 同样必须显式给：config_dir() 只覆盖 config.yaml，
   # sessions/audit/cache/gateway-token 全走 data_dir()，只依赖 LOCALAPPDATA 的隐式
   # 回退会在任何策略改动的机器上重新穿透真实用户数据（P6-2）。
+  # `OPENSQUILLA_STATE_DIR` 是第三处（2026-11-24 实测）：只给前两个属于「半隔离」，
+  # 网关启动时的升级预检（core/src/persistence/upgrade_guard.rs 的 default_paths）仍把
+  # Python 状态源定位到真实 ~/.opensquilla/state，于是每跑一次 e2e 就对它做一次冷备，
+  # 并刷新两个记忆库的 -wal / -shm；真实侧车正在写入时预检还会失败关闭，门禁结果便
+  # 取决于本机真实状态而不是被测代码。取值与侧车实际使用的 profile 主目录逐字相同
+  # （<data_dir>/pyengine-home/default，见 core/src/pyengine/sidecar.rs 的 py_home），侧车继承
+  # 该变量后解析出的路径不变。
   USERPROFILE="$home" HOME="$home" LOCALAPPDATA="$home/AppData/Local" \
     MARGUERITE_CONFIG_DIR="$home/.marguerite" \
     MARGUERITE_DATA_DIR="$home/AppData/Local/Marguerite" \
+    OPENSQUILLA_STATE_DIR="$home/AppData/Local/Marguerite/pyengine-home/default" \
     "$bin" gateway --port "$WEBUI_E2E_PORT" >"$home/gw.log" 2>&1 &
   local gw_job=$!
 
@@ -1034,7 +1243,21 @@ check_webui_e2e() {
   # 93+1/3 三种结果）。这里在起 Playwright 前等侧车真正接管：带网关 token 请求
   # /api/config，在线时由侧车回 200，离线时 Rust 回 501；不带 token 会先被鉴权层
   # 拦成 401（无法区分在线/离线）。
-  local token_file="$home/AppData/Local/Marguerite/gateway-token" token=""
+  # token 路径优先级：MARGUERITE_DATA_DIR → 实例指针（instances/<port>.json）→ 旧路径。
+  # 数据目录被改到别处时，旧路径的 gateway-token 是另一份凭据（读它必然 401，
+  # 重试也不会消失）。这里只换取 token 的路径，不改任何断言 / 阈值 / 判定逻辑。
+  local token_file="" token=""
+  if [ -n "${MARGUERITE_DATA_DIR:-}" ]; then
+    token_file="$MARGUERITE_DATA_DIR/gateway-token"
+  else
+    local pointer="$home/AppData/Local/Marguerite/instances/$WEBUI_E2E_PORT.json"
+    if [ -f "$pointer" ]; then
+      token_file="$(node -e "const j=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));process.stdout.write(j.tokenPath||'')" "$pointer" 2>/dev/null || true)"
+    fi
+    if [ -z "$token_file" ] || [ ! -f "$token_file" ]; then
+      token_file="$home/AppData/Local/Marguerite/gateway-token"
+    fi
+  fi
   [ -f "$token_file" ] && token="$(tr -d '\r\n' < "$token_file")"
   local sidecar_ready=0 status_line i
   for i in $(seq 1 120); do
@@ -1072,6 +1295,10 @@ check_webui_e2e() {
   wait "$gw_job" 2>/dev/null
   rm -rf "$home"
 
+  # 失败详情行必须无条件回显：PLAYWRIGHT 输出按 spec 顺序排列，只 tail 尾部行会
+  # 把中部的 FAILED 及其后 5 行错误原因一起截掉（2026-11-18 实例：一条 e2e 红在
+  # 27 条 PASS 之后，日志里只剩 SUMMARY，失败 spec 名与原因全部丢失，无法诊断）。
+  printf '%s\n' "$out" | grep -E '^(FAILED|UNVERIFIED) ' -A 5 || true
   printf '%s\n' "$out" | tail -n "$EVIDENCE_LINES"
   # 判定唯一来源：scripts/webui_e2e_summary.py（三态汇总 → 退出码 0/1/2）。
   # 旧实现抓 `^  N passed`，但 webui/playwright.config.ts 只注册了
@@ -1079,7 +1306,8 @@ check_webui_e2e() {
   # 管道尾段是 python，所以 $? 取到的就是判定的退出码，不是 printf 的。
   local verdict vcode
   verdict="$(printf '%s\n' "$out" | "$PY" -B scripts/webui_e2e_summary.py \
-      --min-pass "$WEBUI_E2E_BASELINE" --playwright-rc "$rc" 2>&1)"
+      --min-pass "$WEBUI_E2E_BASELINE" --max-skip "$WEBUI_E2E_MAX_SKIP" \
+      --playwright-rc "$rc" 2>&1)"
   vcode=$?
   case "$vcode" in
     0)
@@ -1282,6 +1510,17 @@ check_release_build() {
     cargo tauri build
 }
 
+# 渠道标记（public/internal）必须由“真正要发出去的字节”决定：
+# `gui/src-tauri/build.rs` 在 `cargo tauri build` 期间会重新铺 `resources/pyengine`，
+# 可能把打包时写入的 EDITION 覆盖回源码值。所以读回必须在构建之后 ——
+# `scripts/package_full.cmd` 的 Step 5e / 6b 同样是“写一次、读两次”。
+check_build_edition() {
+  require_python "构建渠道标记 (check-build-edition.py)" || return 0
+  run_check "构建渠道标记 (check-build-edition.py)" \
+    "$PY" scripts/check-build-edition.py --channel "${MARGUERITE_EDITION:-public}" \
+      --path "$SHIPPED_RESOURCES/pyengine/src/opensquilla/_build_edition.py"
+}
+
 # 安装包资源卫生：查两次，构建前一次、构建后一次。
 #
 # 为什么**构建前那一次不够**：`gui/src-tauri/build.rs` 在 `cargo tauri build` 期间会
@@ -1352,13 +1591,13 @@ check_shipped_sidecar_boot() {
 # 门禁跑过，而 workbench/ 是**会随提交发布**的（`git ls-files -co` 里 76 个文件）。
 # 与 R24 的 pyengine 同一类问题：对一部分代码库沉默的绿徽章。
 check_workbench_tests() {
-  require_python "workbench 单测 (73 例，离线，无 key)" "${WORKBENCH_PY_MODULES[@]}" || return 0
+  require_python "workbench 单测 (离线，无 key)" "${WORKBENCH_PY_MODULES[@]}" || return 0
   if [ ! -d workbench/backend/marguerite_workbench/tests ]; then
-    skip_check "workbench 单测 (71 例，离线)" "workbench/backend 未随仓库分发"
+    skip_check "workbench 单测 (离线)" "workbench/backend 未随仓库分发"
     return 0
   fi
   # `-p no:cacheprovider`：不写 .pytest_cache，否则跑一次门禁就多一份机器状态。
-  run_check "workbench 单测 (73 例，离线，无 key)" \
+  run_check "workbench 单测 (离线，无 key)" \
     bash -c "cd workbench/backend && '$PY' -m pytest marguerite_workbench/tests -q --no-header -p no:cacheprovider"
 }
 
@@ -1392,17 +1631,28 @@ check_expert_parity() {
 # 两级都不通过时按环境问题记 skip_check（[SKIP] 永不算通过），不因为「这台机器没装」
 # 就把一层测试记成绿。目录缺失则 FAIL —— server/tests 随仓库分发，缺了只可能是被删/改名。
 check_server_tests() {
-  require_python "server 单测 (授权 + 多租户，离线)" "${SERVER_PY_MODULES[@]}" || return 0
-  # 只验 import 不够：fastapi 0.115 + starlette 1.x 两个包**都能 import**，
-  # 但一构造应用就 TypeError（on_startup 已被 starlette 1.x 移除）。
-  # 这一步是环境取证，不是代码判定 —— 组合不兼容按 SKIP 记（[SKIP] 永不算通过），
-  # 并直接给出按锁文件重装的命令；绝不把「装错了版本」报成「测试失败」。
-  local pair_out pair_rc
-  pair_out="$("$PY" -c 'import fastapi, starlette; fastapi.FastAPI(); print(fastapi.__version__ + " / starlette " + starlette.__version__)' 2>&1)"; pair_rc=$?
-  if [ "$pair_rc" -ne 0 ]; then
-    skip_check "server 单测 (授权 + 多租户，离线)" \
-      "解释器 $PY 已装的 fastapi/starlette 组合不兼容（能 import，构造 FastAPI() 即失败）——按锁文件重装后再跑本层："$'\n'"  $PY -m pip install -r server/requirements.txt"$'\n'"$(printf '%s' "$pair_out" | tail -n 3)"
-    return 0
+  # 优先用仓库自带、按 server/requirements.txt 锁文件建的隔离环境 server/.venv：
+  # 全局候选解释器（如 C:/Python314 的 fastapi 0.115 + starlette 1.6）一构造 FastAPI() 就
+  # TypeError(on_startup)，会被误记 SKIP；venv 里钉的是 0.159.1 + 1.9.0 兼容对。
+  # 只在本层优先 venv，不改全局候选表，避免影响 pyengine/workbench 的解释器选择。
+  local server_venv="$ROOT/server/.venv/Scripts/python.exe"
+  [ -e "$server_venv" ] || server_venv="$ROOT/server/.venv/bin/python"
+  if [ -e "$server_venv" ] && "$server_venv" -c 'import fastapi, starlette; fastapi.FastAPI()' >/dev/null 2>&1; then
+    PY="$server_venv"
+    echo "${C_HEAD}-- 选中的 Python 解释器: $PY（server/.venv 锁文件环境）${C_RST}"
+  else
+    require_python "server 单测 (授权 + 多租户，离线)" "${SERVER_PY_MODULES[@]}" || return 0
+    # 只验 import 不够：fastapi 0.115 + starlette 1.x 两个包**都能 import**，
+    # 但一构造应用就 TypeError（on_startup 已被 starlette 1.x 移除）。
+    # 这一步是环境取证，不是代码判定 —— 组合不兼容按 SKIP 记（[SKIP] 永不算通过），
+    # 并直接给出按锁文件重装的命令；绝不把「装错了版本」报成「测试失败」。
+    local pair_out pair_rc
+    pair_out="$("$PY" -c 'import fastapi, starlette; fastapi.FastAPI(); print(fastapi.__version__ + " / starlette " + starlette.__version__)' 2>&1)"; pair_rc=$?
+    if [ "$pair_rc" -ne 0 ]; then
+      skip_check "server 单测 (授权 + 多租户，离线)" \
+        "解释器 $PY 已装的 fastapi/starlette 组合不兼容（能 import，构造 FastAPI() 即失败）——按锁文件重装后再跑本层："$'\n'"  $PY -m pip install -r server/requirements.txt"$'\n'"$(printf '%s' "$pair_out" | tail -n 3)"
+      return 0
+    fi
   fi
   if [ ! -d server/tests ]; then
     fail_check "server 单测 (授权 + 多租户，离线)" \
@@ -1499,6 +1749,66 @@ if ! mkdir "$VERIFY_LOCK" 2>/dev/null; then
 fi
 printf '%s|%s|%s\n' "$$" "$STARTED" "$MODE_LABEL" > "$VERIFY_LOCK/holder"
 trap 'rm -rf "$VERIFY_LOCK"' EXIT INT TERM
+
+# ---------------------------------------------------------------------------
+# 日志目录：每次运行一个时间戳目录，只保留最近 7 天
+# ---------------------------------------------------------------------------
+# 起因：历史上测试/门禁输出被各条工作线用 `cmd >> some.log` 散落在仓库根与
+# D:\Downloads 根（实测 D:\Downloads 根残留 11 份 Marguerite-target-*-*.log），
+# 既分不清属于哪一次运行，也没有任何轮转 —— 日积月累就是几十 MB 的无主日志。
+# 现在统一收口到 artifacts/verify-logs/<yyyyMMdd-HHmmss>-<mode>-<pid>/（artifacts/
+# 已被 .gitignore 整目录忽略，不会污染工作树），并在列尾清理超过 7 天的旧目录。
+# ⚠️ 落盘后缀用 .txt 而不是 .log：.gitignore 里有 `!/artifacts/**/*.log` 的例外，
+#    用 .log 会让这些日志重新出现在 git status 里。
+# 保留天数可用 MARGUERITE_VERIFY_LOG_KEEP_DAYS 覆盖（排查长期问题时可临时调大）。
+VERIFY_LOG_ROOT="$ROOT/artifacts/verify-logs"
+VERIFY_LOG_DIR=""
+mkdir -p "$VERIFY_LOG_ROOT" 2>/dev/null
+if [ -d "$VERIFY_LOG_ROOT" ]; then
+  mode_slug="$(printf '%s' "${MODE_LABEL:-all}" | tr -s ' +' '__' | tr -cd 'A-Za-z0-9._-' | sed 's/^_*//; s/_*$//')"
+  VERIFY_LOG_DIR="$VERIFY_LOG_ROOT/$(date '+%Y%m%d-%H%M%S')-${mode_slug:-all}-$$"
+  mkdir -p "$VERIFY_LOG_DIR" 2>/dev/null || VERIFY_LOG_DIR=""
+fi
+
+# log_check <名称> <输出> —— 把单项输出落到本次时间戳目录；写失败不影响判定。
+log_check() {
+  [ -n "${VERIFY_LOG_DIR:-}" ] || return 0
+  local name="$1" body="$2" slug
+  slug="$(printf '%s' "$name" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-80 | sed 's/^_*//; s/_*$//')"
+  printf '%s\n' "$body" > "$VERIFY_LOG_DIR/${slug:-check}.txt" 2>/dev/null || true
+}
+
+# prune_verify_logs —— 清理超过保留天数的历史「日志文件」。
+#
+# 刻意**只**删本脚本自己写下的 *.txt，且只 rmdir 空目录，**禁止** `rm -rf <目录>`：
+# 「清理逻辑自己删错东西」与 disk-hygiene 里那次永久删除（2026-11-11，111.34 GB）
+# 是同一类风险，都发生在「按目录批量删」这一步。过期目录里若出现别的东西
+# （手工放的证据、别人写的 .log），宁可留着并显式报出来，也不替它做决定。
+prune_verify_logs() {
+  local days="${MARGUERITE_VERIFY_LOG_KEEP_DAYS:-7}" files=0 dirs=0 leftover=0 d f
+  [ -d "$VERIFY_LOG_ROOT" ] || return 0
+  # 1) 只删 *.txt（log_check 写出的唯一形态），且只删比保留期更老的
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    case "$f" in
+      *.txt) rm -f -- "$f" 2>/dev/null && files=$((files + 1)) ;;
+    esac
+  done < <(find "$VERIFY_LOG_ROOT" -mindepth 2 -maxdepth 2 -type f -mtime +"$days" -print 2>/dev/null)
+  # 2) 只收掉「已经空了」的日期目录；rmdir 对非空目录必然失败，正好是我们想要的 fail-closed
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    [ "$d" = "${VERIFY_LOG_DIR:-}" ] && continue
+    if rmdir -- "$d" 2>/dev/null; then
+      dirs=$((dirs + 1))
+    else
+      leftover=$((leftover + 1))
+    fi
+  done < <(find "$VERIFY_LOG_ROOT" -mindepth 1 -maxdepth 1 -type d -mtime +"$days" -print 2>/dev/null)
+  echo "${C_HEAD}日志保留: $VERIFY_LOG_ROOT（保留 ${days} 天）本次删除过期 .txt ${files} 个、空目录 ${dirs} 个${C_RST}"
+  if [ "$leftover" -gt 0 ]; then
+    echo "${C_HEAD}日志保留: 有 ${leftover} 个过期目录非空（含 .txt 以外的文件），未删除，留待人工确认${C_RST}"
+  fi
+}
 
 # ---------------------------------------------------------------------------
 # WorkBuddy safe-delete 垫片：检测 + 响亮告知 + 中和（详见 AGENTS.md §4）
@@ -1603,6 +1913,20 @@ check_gate_coverage() {
     "$PY" scripts/check-gate-coverage.py
 }
 
+# 影视连续性预检：只跑内置正反例，证明“人物/道具/首帧链/声音/工作流”缺陷
+# 能被判红；真实项目由制片台生成前用 --project/--bible 执行。
+# 放在 core 档而不是 --all 档，避免改变 --all 的调度项台账（61 项）。
+check_film_continuity() {
+  require_python "影视连续性预检 (check-film-continuity.py --self-test)" || return 1
+  if [ ! -f scripts/check-film-continuity.py ]; then
+    fail_check "影视连续性预检 (check-film-continuity.py --self-test)" \
+      "scripts/check-film-continuity.py 不存在 —— 预检脚本被删/改名，必须同步改 verify.sh"
+    return 1
+  fi
+  run_check "影视连续性预检自检 (check-film-continuity.py --self-test)" \
+    "$PY" scripts/check-film-continuity.py --self-test
+}
+
 # 生产字面量必须是常量/配置或登记旧账；新增裸写即时失败。
 check_hardcoded_values() {
   require_python "硬编码门禁 (check-hardcoded-values.py)" || return 1
@@ -1615,6 +1939,93 @@ check_hardcoded_values() {
     "$PY" scripts/check-hardcoded-values.py --self-test
   run_check "硬编码门禁 (check-hardcoded-values.py)" \
     "$PY" scripts/check-hardcoded-values.py
+}
+
+# 墙钟断言门禁：测试用墙钟做断言（elapsed/as_millis/Instant::now/time.time）会因
+# 调度饿死而假红 —— 2026-11-09 两次并发红（心跳、终端回显）都是量具坏，不是产品缺陷。
+# 先跑 --self-test 证明识别器有效，再跑正式模式查新增（基线 scripts/wallclock-baseline.json）。
+check_wallclock_assertions() {
+  require_python "墙钟断言门禁 (check-wallclock-assertions.py)" || return 1
+  if [ ! -f scripts/check-wallclock-assertions.py ]; then
+    fail_check "墙钟断言门禁 (check-wallclock-assertions.py)" \
+      "scripts/check-wallclock-assertions.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 1
+  fi
+  run_check "墙钟断言自检 (check-wallclock-assertions.py --self-test)" \
+    "$PY" scripts/check-wallclock-assertions.py --self-test
+  run_check "墙钟断言门禁 (check-wallclock-assertions.py)" \
+    "$PY" scripts/check-wallclock-assertions.py
+}
+
+# 全称断言门禁：写「已覆盖/已受控/全部/100%」而 5 行内没有边界说明即判红 ——
+# 结论强度不得超过证据强度（2026-11-09：研究稿写「已受控」，实际 19.4% 源码没被扫到）。
+check_universal_claims() {
+  require_python "全称断言门禁 (check-universal-claims.py)" || return 1
+  if [ ! -f scripts/check-universal-claims.py ]; then
+    fail_check "全称断言门禁 (check-universal-claims.py)" \
+      "scripts/check-universal-claims.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 1
+  fi
+  run_check "全称断言自检 (check-universal-claims.py --self-test)" \
+    "$PY" scripts/check-universal-claims.py --self-test
+  run_check "全称断言门禁 (check-universal-claims.py)" \
+    "$PY" scripts/check-universal-claims.py
+}
+
+# MCP 就绪声明门禁：「配置里有、enabled=true」不等于「装好了、调得通」。
+# 2026-11-10 实测 16 台 server，ppt/sqlite/postgres 在 @latest 下装上就崩
+# （mcp SDK 2.x 删了 mcp.server.fastmcp / Server.list_resources），宿主却仍显示可用。
+# 判据：声明 verified 必须 pin 版本 + tools>0 + 真调用成功；目标不可达
+# （库连不上/软件没开/缺凭据）必须报 needs_target 而不是 failed，报错方向判红。
+# 先跑 --self-test（正例绿 + 负例红两侧读数），再跑仓库档；无证据目录时只自证并
+# 显式打出「0 servers, 0 evidence」，绝不静默变绿。
+check_mcp_honesty() {
+  require_python "MCP 就绪声明门禁 (check-mcp-honesty.py)" || return 1
+  if [ ! -f scripts/check-mcp-honesty.py ]; then
+    fail_check "MCP 就绪声明门禁 (check-mcp-honesty.py)" \
+      "scripts/check-mcp-honesty.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 1
+  fi
+  run_check "MCP 就绪声明自检 (check-mcp-honesty.py --self-test)" \
+    "$PY" scripts/check-mcp-honesty.py --self-test
+  run_check "MCP 就绪声明门禁 (check-mcp-honesty.py)" \
+    "$PY" scripts/check-mcp-honesty.py
+}
+
+# ---------------------------------------------------------------------------
+# G01 接线（2026-11-16）
+#
+# 只接**当前环境本来就绿**的孤儿守卫。其它孤儿不许假接（假接会让 --all 恒红，
+# 等于把闸门变成摆设）：
+#   check-website-claims.py     官网宣称 21 / 实测 22（内容漂移，待改站）
+#   check-effective-chain.py    缺 target/release 与安装目录产物
+#   check-pyengine-collection.py 环境缺 pymupdf
+#   check-disk-budget.py        磁盘快照 UNVERIFIED
+#   check-build-edition.py      需要 --channel 与真实打包树（且本轮不碰 edition）
+# 台账见 docs/audit/2026-11-15-usage-trace-capability-audit.md §6。
+# ---------------------------------------------------------------------------
+check_lfs_models() {
+  require_python "LFS 模型清单 (check-lfs-models.py)" || return 1
+  if [ ! -f scripts/check-lfs-models.py ]; then
+    fail_check "LFS 模型清单 (check-lfs-models.py)" \
+      "scripts/check-lfs-models.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 1
+  fi
+  run_check "LFS 模型清单 (check-lfs-models.py)" \
+    "$PY" scripts/check-lfs-models.py
+}
+
+check_doc_quality_selftest() {
+  require_python "文档质量判据自检 (check-doc-quality.py --selftest)" || return 1
+  if [ ! -f scripts/check-doc-quality.py ]; then
+    fail_check "文档质量判据自检 (check-doc-quality.py --selftest)" \
+      "scripts/check-doc-quality.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 1
+  fi
+  # 只跑 --selftest：证明判据会咬人。逐篇文档的篇幅/错链由 check_doc_size /
+  # check_doc_links 负责，这里不做「全站字数闸」。
+  run_check "文档质量判据自检 (check-doc-quality.py --selftest)" \
+    "$PY" scripts/check-doc-quality.py --selftest
 }
 
 # ---------------------------------------------------------------------------
@@ -1673,6 +2084,114 @@ check_multitenant_ddl() {
     "$PY" scripts/verify_multitenant_ddl.py
 }
 
+# E 盘构建盘弃用（2026-11-10）。E 盘硬件层读不返回（4 MB @offset 0，300 s），
+# 但 docs 里曾长期写着「Rust target 统一放 E 盘 cargo-target」——照做就挂死。
+# 此守卫扫描生效指引（AGENTS/README/CONTRIBUTING/docs/agents/docs 顶层手册/
+# scripts/installer/根级脚本），任何把 target/产物/缓存默认指回 E 的写法判红；
+# 会话记录与历史快照（docs/audit|design|research|agent|legacy、artifacts/、带
+# `> **Workspace:**` 横幅的转写）不扫，跳过清单会打印出来。
+check_drive_policy() {
+  require_python "E 盘构建盘弃用 (check-drive-policy.py)" || return 0
+  if [ ! -f scripts/check-drive-policy.py ]; then
+    fail_check "E 盘构建盘弃用 (check-drive-policy.py)" \
+      "具名守卫缺失：scripts/check-drive-policy.py —— 缺了它，E 盘错误指引可以无声回填"
+    return 1
+  fi
+  # 先让判据自证会咬人（正反 fixture），再对真实仓库取证；自检红则整项红。
+  if ! "$PY" scripts/check-drive-policy.py --self-test; then
+    fail_check "E 盘构建盘弃用 (check-drive-policy.py)" \
+      "自检失败：判据已坏死（复现：python scripts/check-drive-policy.py --self-test）"
+    return 1
+  fi
+  run_check "E 盘构建盘弃用 (check-drive-policy.py)" \
+    "$PY" scripts/check-drive-policy.py
+}
+
+# 动作类 RPC 外部副作用取证（审计报告 §8.3 第二判据的机器化，2026-11-10）。
+# 第一条判据只问「写盘之后有没有回读」；而 run/start/launch/exec/download/stop 这类
+# 以**外部副作用**为最终状态的方法，回读读得回记录不等于进程真起来、端口真在听、
+# 文件真落盘（`models.local.start` 只写 `m.started` 就回 ok 是原文）。此守卫按 §8.3
+# 的动词表 + 静态 token 表取证，先跑 --self-test 证明判据会咬人，再对真实仓库取证。
+# 解析不到 handler / 扫描面为 0 记「无法判定」（exit 2），绝不冒充通过。
+check_action_evidence() {
+  require_python "动作类 RPC 证据 (check-action-evidence.py)" || return 0
+  if [ ! -f scripts/check-action-evidence.py ]; then
+    fail_check "动作类 RPC 证据 (check-action-evidence.py)" \
+      "具名守卫缺失：scripts/check-action-evidence.py —— 缺了它，动作类「只写标记就报 ok」可以无声回填"
+    return 1
+  fi
+  if ! "$PY" scripts/check-action-evidence.py --self-test; then
+    fail_check "动作类 RPC 证据 (check-action-evidence.py)" \
+      "自检失败：判据已坏死（复现：python scripts/check-action-evidence.py --self-test）"
+    return 1
+  fi
+  run_check "动作类 RPC 证据 (check-action-evidence.py)" \
+    "$PY" scripts/check-action-evidence.py
+}
+
+# worktree 欠账棘轮（2026-11-11）。判据（三条同时成立）：HEAD 已并入 master +
+# 存在未提交改动 + 最老未提交改动 mtime > 14 天。台账 scripts/worktree-debt-ledger.json
+# 里的条目是 [PINNED] 基线：不计 PASS、不改变 exit；基线之外新增即 exit 1 并点名；
+# 欠账减少必须从台账删除该条（[FIXED] 留在台账同样 exit 1），不许只改 pinned 数字。
+#
+# 挂载范围：**只进治理档（--governance），不进 --all**。进 --all 会改变调度项数，
+# 必须同步 scripts/gate-facts.json 与六处文档断言；本轮不做该同步，因此 --all 的
+# 57 项账本保持不变。打包侧由 package_full.cmd / package_app.cmd 前置调用同一脚本，
+# 那里的判据同样是「基线之外无新增」，**不是「欠账为 0」**。
+#
+# exit 3 = 本机不适用（台账属于别的主机 / 没有 linked worktree）：走 skip_check，
+# [SKIP] 永不计入通过。
+check_worktree_debt() {
+  require_python "worktree 欠账棘轮 (check-worktree-debt.py)" || return 0
+  if [ ! -f scripts/check-worktree-debt.py ]; then
+    fail_check "worktree 欠账棘轮 (check-worktree-debt.py)" \
+      "具名守卫缺失：scripts/check-worktree-debt.py —— 缺了它，基线外新增欠账可以无声回填"
+    return 1
+  fi
+  if [ ! -f scripts/worktree-debt-ledger.json ]; then
+    fail_check "worktree 欠账棘轮 (check-worktree-debt.py)" \
+      "台账缺失：scripts/worktree-debt-ledger.json —— fail-closed，缺台账不得当作无欠账"
+    return 1
+  fi
+  if ! "$PY" scripts/check-worktree-debt.py --self-test; then
+    fail_check "worktree 欠账棘轮 (check-worktree-debt.py)" \
+      "负控未按预期变红：判据已坏死（复现：python scripts/check-worktree-debt.py --self-test）"
+    return 1
+  fi
+  local probe_rc=0
+  "$PY" scripts/check-worktree-debt.py --applicable >/dev/null 2>&1 || probe_rc=$?
+  case "$probe_rc" in
+    0)
+      run_check "worktree 欠账棘轮 (check-worktree-debt.py)" \
+        "$PY" scripts/check-worktree-debt.py
+      ;;
+    3)
+      skip_check "worktree 欠账棘轮 (check-worktree-debt.py)" \
+        "本机不适用（台账属于别的主机，或没有 linked worktree）；[SKIP] 不计入通过"
+      ;;
+    *)
+      fail_check "worktree 欠账棘轮 (check-worktree-debt.py)" \
+        "适用性探测失败 rc=$probe_rc（取证失败不得当作无欠账）"
+      ;;
+  esac
+}
+
+# 构建磁盘闸（2026-11-12 事故后）。判据：目标盘可用 < MARGUERITE_BUILD_MIN_FREE_GB
+# （默认 30 GB），或目标落在 C 盘 → `BUILD-DISK: REFUSE` + exit 1，并打印占用前 10 名。
+# 为什么有它：2026-11-12 05:10 D:\cargo-target 涨到 75.87 GB、D 盘可用归零，写入报
+# os error 112，core/src/gateway/chat.rs 被截断成 0 字节。构建产物吃满盘会写坏源码。
+# 主接线在构建入口（build-env-guard.cmd / build-target.cmd，fail-closed）；这里挂治理档
+# 是第二道必经点，保证「跑验证」时也看得见剩余空间不足，而不是等到构建中途写坏文件。
+check_build_disk() {
+  require_python "构建磁盘闸 (check-build-disk.py)" || return 0
+  if [ ! -f scripts/check-build-disk.py ]; then
+    fail_check "构建磁盘闸 (check-build-disk.py)" \
+      "具名守卫缺失：scripts/check-build-disk.py —— 缺了它，磁盘写满可以无声截断源码"
+    return 1
+  fi
+  run_check "构建磁盘闸 (check-build-disk.py)" "$PY" scripts/check-build-disk.py
+}
+
 # 治理层单档：不依赖 cargo/npm，用于快速取证「具名守卫都还在且都跑得动」。
 # 刻意不含 check_hardcoded_values / 编译 / 测试 —— 这不是全量门禁的替代品。
 if [ "$MODE_GOVERNANCE" -eq 1 ]; then
@@ -1681,6 +2200,13 @@ if [ "$MODE_GOVERNANCE" -eq 1 ]; then
   check_wiring_claims
   check_calibration_protocol
   check_multitenant_ddl
+  check_drive_policy
+  check_build_disk
+  check_gate_facts
+  check_action_evidence
+  check_worktree_debt
+  check_cmd_line_endings
+  check_masked_artifacts
 fi
 
 if [ "$MODE_FAST" -eq 1 ]; then
@@ -1692,10 +2218,18 @@ if [ "$MODE_FAST" -eq 1 ]; then
   check_wiring_claims
   check_calibration_protocol
   check_multitenant_ddl
+  check_drive_policy
+  check_gate_facts
+  check_action_evidence
   check_hardcoded_values
+  check_wallclock_assertions
+  check_universal_claims
+  check_mcp_honesty
   run_dependent "check_core_tests" check_core_tests
   run_dependent "check_clippy_ws" check_clippy_ws
   check_webui_typecheck
+  # pre-commit 档也判 core 轴：README 的测试数过期必须在这里就红，而不是等 --all
+  run_dependent "check_test_baselines_core" check_test_baselines_core
   check_secrets
   # 三份文档声称的 --all 调度项数 + 同口径测期（纯静态，不依赖测试日志）。
   check_readme_claims
@@ -1709,7 +2243,13 @@ if [ "$MODE_CORE" -eq 1 ]; then
   check_wiring_claims
   check_calibration_protocol
   check_multitenant_ddl
+  check_drive_policy
+  check_gate_facts
+  check_action_evidence
   check_hardcoded_values
+  check_wallclock_assertions
+  check_universal_claims
+  check_mcp_honesty
   run_dependent "check_core_tests" check_core_tests
   run_dependent "check_core_integration_tests" check_core_integration_tests
   run_dependent "check_core_build" check_core_build
@@ -1722,12 +2262,18 @@ if [ "$MODE_CORE" -eq 1 ]; then
   check_doc_links
   check_capability_claims
   check_setting_readpoints
+  check_skill_manifest
+  check_film_continuity
   check_readme_claims
+  # 本档自带 core lib 测试汇总 → 就地判 core 轴（不再等 --all）
+  run_dependent "check_test_baselines_core" check_test_baselines_core
 fi
 
 if [ "$MODE_WEBUI" -eq 1 ]; then
   check_webui_typecheck
   check_webui_test
+  # 本档自带 vitest 汇总 → 就地判 webui 轴（不再等 --all）
+  check_test_baselines_webui
   # 令牌同步于 2026-10-22 起承载 webui 10 个主题、57 个语义色的登记校验，
   # 因此必须进 webui 层（此前只在 --all 里跑，单跑 --webui 会漏）。
   check_tokens_sync
@@ -1739,7 +2285,9 @@ if [ "$MODE_WEBSITE" -eq 1 ]; then
   check_website_authority
   check_website_links
   check_website_prices
+  check_website_platform_sync
   check_pricing_config
+  check_tier_consistency
 fi
 
 if [ "$MODE_GUI" -eq 1 ]; then
@@ -1783,7 +2331,13 @@ if [ "$MODE_ALL" -eq 1 ]; then
   check_wiring_claims
   check_calibration_protocol
   check_multitenant_ddl
+  check_drive_policy
   check_hardcoded_values
+  check_wallclock_assertions
+  check_universal_claims
+  check_mcp_honesty
+  check_lfs_models
+  check_doc_quality_selftest
   check_doc_drift
   check_rpc_surface
   check_wiring
@@ -1791,14 +2345,19 @@ if [ "$MODE_ALL" -eq 1 ]; then
   check_secrets
   check_doc_links
   check_capability_claims
+  check_feature_regression
   check_setting_readpoints
   check_doc_claim_contracts
   check_gate_strength
   check_design_authority
   check_doc_size
+  check_skill_manifest
   check_readme_claims
+  check_gate_facts
+  check_action_evidence
   check_batch_parse
   check_assertion_strength
+  check_masked_artifacts
   check_page_budget
   check_placeholder_data
   check_license_headers
@@ -1834,6 +2393,7 @@ fi
 if [ "$MODE_RELEASE" -eq 1 ]; then
   check_shipped_resources
   check_release_build
+  check_build_edition
   check_shipped_payload
   check_shipped_sidecar_boot
 fi
@@ -1841,6 +2401,7 @@ fi
 # ---------------------------------------------------------------------------
 # 机器可读运行戳记：在汇总之前落盘，任何 exit 路径都能带着这份证据
 # ---------------------------------------------------------------------------
+prune_verify_logs
 write_stamp
 
 # ---------------------------------------------------------------------------
@@ -1856,6 +2417,7 @@ echo "STARTED=${STARTED:-unknown}"
 echo "HEAD=${HEAD_SHA:-unknown}"
 echo "WORKTREE_DIRTY=${WORKTREE_DIRTY:-unknown}"
 echo "STAMP=${STAMP_PATH:-unknown}"
+echo "LOGS=${VERIFY_LOG_DIR:-none}"
 echo "EVIDENCE: 交付与汇报只能引用上面这份戳记（含模式 / clean / HEAD / 逐项 exit code）；单看退出码分不清 --fast 与 --all。"
 if [ "${WORKTREE_DIRTY:-unknown}" != "0" ]; then
   echo "NOTE: 工作树有 ${WORKTREE_DIRTY:-unknown} 处未提交改动 —— 本次结果对应「工作树状态」，不对应任何提交（HEAD=${HEAD_SHA:-unknown} 只是基线）。"

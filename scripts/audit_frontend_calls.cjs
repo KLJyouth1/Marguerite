@@ -2,8 +2,9 @@
 const WebSocket = require('ws');
 const fs = require('fs');
 const path = require('path');
-const TOKEN_PATH = process.env.LOCALAPPDATA + '/Marguerite/gateway-token';
-let token = ''; try { token = fs.readFileSync(TOKEN_PATH, 'utf8').trim(); } catch {}
+const { resolveTokenPath, readToken } = require('./lib/gateway_token.cjs');
+const TOKEN_PATH = resolveTokenPath(18790);
+let token = readToken(18790);
 
 const ws = new WebSocket('ws://127.0.0.1:18790/ws');
 let id = 0; const pending = new Map();

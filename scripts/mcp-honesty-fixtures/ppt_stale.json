@@ -1,0 +1,21 @@
+{
+  "server": "ppt",
+  "claimedState": "verified",
+  "at": "2026-10-01T00:00:00+00:00",
+  "launch": {
+    "command": "uvx",
+    "args": ["--with", "mcp<2", "--from", "office-powerpoint-mcp-server", "ppt_mcp_server"],
+    "url": null
+  },
+  "pin": {
+    "package": "office-powerpoint-mcp-server==0.1.5",
+    "pinnedWith": ["mcp<2"],
+    "resolvedDeps": { "mcp": "1.26.0" }
+  },
+  "toolsCount": 37,
+  "schemaBytes": 38393,
+  "ok": true,
+  "error": null,
+  "probe": { "tool": "ppt_list_slides", "ok": true },
+  "needsTarget": null
+}

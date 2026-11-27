@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "fact": "verify_all_dispatch_items",
+  "value": 61,
+  "measured_at": "2026-11-17",
+  "source": "scripts/verify.sh",
+  "method": "count of check_* calls inside the `if [ \"$MODE_ALL\" -eq 1 ]` block, parsed by scripts/check-readme-claims.py:dispatched_checks()",
+  "why": "52 / 54 / 55 were all being reported for the same gate. A count that lives only in prose is a rumour with a date; this ledger is the single number every document must restate, and scripts/check-gate-facts.py recomputes it from verify.sh on every run so a change on either side alone goes red.",
+  "history": [
+    {
+      "value": 50,
+      "measured_at": "2026-11-09",
+      "note": "before check_drive_policy / expert_parity / change_ownership / server_tests were all in --all"
+    },
+    {
+      "value": 54,
+      "measured_at": "2026-11-10",
+      "note": "after check_drive_policy was wired into --all"
+    },
+    {
+      "value": 55,
+      "measured_at": "2026-11-10",
+      "note": "after check_gate_facts (this ledger's own guard) was wired into --all"
+    },
+    {
+      "value": 56,
+      "measured_at": "2026-11-10",
+      "note": "after check_action_evidence (audit report §8.3 second criterion: external-side-effect evidence for run/start/launch/exec/download/stop) was wired into --all"
+    },
+    {
+      "value": 57,
+      "measured_at": "2026-11-10",
+      "note": "after check_mcp_honesty (MCP capability plane §4.6.3: a `verified` claim needs a pinned version, non-empty tools/list and a real tools/call; @latest breakage, a fake-ready server and needs_target-misreported-as-failed all go red) was wired into --all"
+    },
+    {
+      "value": 58,
+      "measured_at": "2026-11-13",
+      "note": "after check_masked_artifacts (2026-11-13 masked-writeback incident: a measurement projection was written back over 146 files, erasing 32 .vue template/script blocks and 112 files' comments) was wired into --all and --governance"
+    },
+    {
+      "value": 60,
+      "measured_at": "2026-11-16",
+      "note": "after check_lfs_models and check_doc_quality_selftest were wired into --all (G01/G02 batch, recovered after an interrupted turn)"
+    },
+    {
+      "value": 61,
+      "measured_at": "2026-11-17",
+      "note": "after check_feature_regression (capability-registry only-shrink ratchet: a cap-id once registered and silently deleted/commented/cfg-hidden goes red against scripts/feature-regression-baseline.json; a shrink is only accepted via --update-baseline with reason/approved_by) was wired into --all"
+    }
+  ],
+  "declarations": [
+    {
+      "path": "README.md",
+      "pattern": "full gate dispatches \\*\\*(\\d+) checks\\*\\*"
+    },
+    {
+      "path": "README.zh-Hans.md",
+      "pattern": "整道闸门调度 \\*\\*(\\d+) 项\\*\\*检查"
+    },
+    {
+      "path": "AGENTS.md",
+      "pattern": "\\| `--all`（默认）.*?= \\*\\*(\\d+) 项检查\\*\\*"
+    },
+    {
+      "path": "docs/agents/02-build-and-test.md",
+      "pattern": "当前完整调度为 (\\d+) 项"
+    },
+    {
+      "path": "docs/agents/08-kickoff-contract.md",
+      "pattern": "实测 \\*\\*(\\d+) 项\\*\\*"
+    },
+    {
+      "path": "docs/agents/skills/marguerite-kickoff-contract/SKILL.md",
+      "pattern": "实测 (\\d+) 项"
+    }
+  ]
+}

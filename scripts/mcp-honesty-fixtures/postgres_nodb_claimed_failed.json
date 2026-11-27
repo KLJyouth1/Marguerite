@@ -1,0 +1,16 @@
+{
+  "server": "postgres",
+  "claimedState": "failed",
+  "at": "2026-11-10T22:09:30+08:00",
+  "launch": {
+    "command": "uvx",
+    "args": ["--with", "mcp<2", "postgres-mcp", "postgresql://127.0.0.1:5432/probe"],
+    "url": null
+  },
+  "pin": { "package": "postgres-mcp==0.3.0", "pinnedWith": ["mcp<2"] },
+  "toolsCount": 0,
+  "ok": false,
+  "error": "psycopg.OperationalError: connection failed: connection to server at \"127.0.0.1\", port 5432 failed: Connection refused",
+  "probe": null,
+  "needsTarget": "database_unreachable"
+}

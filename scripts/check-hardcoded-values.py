@@ -90,6 +90,192 @@ CONSTANT_CONTEXT = re.compile(
     r"(?i:config|settings|defaults|constants|tokens)\s*(?::[^=]+)?=",
 )
 CSS_TOKEN = re.compile(r"^\s*--[\w-]+\s*:")
+# 词法器只修一次不够：下一次改词法/后缀过滤/跳过目录同样能静默砍掉覆盖面，而命中数看起来正常。
+# 因此把「本次实测的扫描覆盖」写成基线，覆盖率跌破 floor 即红。
+COVERAGE_BASELINE = ROOT / "scripts" / "hardcoded-coverage-baseline.json"
+COVERAGE_FLOOR = 0.99
+LANGUAGE_BY_SUFFIX = {
+    ".rs": "rust", ".ts": "js", ".tsx": "js", ".js": "js", ".mjs": "js", ".cjs": "js",
+    ".css": "css", ".html": "html", ".htm": "html",
+}
+# Rust `'` is overloaded: char literal vs lifetime/label. Measured before the fix:
+# treating every `'` as a string opener swallowed 19.4% of all Rust characters
+# (2.7M chars across 274 of 665 Rust files), because `'static` runs until the next
+# `'` -- which is typically hundreds of lines away in the same file.
+RUST_CHAR_ESCAPE = re.compile(
+    r"'\\(?:[nrt0\\'\"abfv]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f_]{1,6}\})'"
+)
+# `r"..."` / `r#"..."#` / `br#"..."#` / `cr##"..."##`: Rust raw strings may contain
+# unescaped quotes and newlines. Reading the first inner `"` as the closer leaked the
+# payload (JSON bodies, prompts) into `code`, so numbers inside them were reported as
+# magic/port -- 180,696 characters of false scan surface. `(?<![A-Za-z0-9_])` keeps
+# `r#ident` raw identifiers (which have no `"`) and identifiers ending in `r` out.
+RUST_RAW_STRING_START = re.compile(r'(?<![A-Za-z0-9_])(?:b|c)?r(#{0,255})"')
+
+
+def rust_char_literal_end(text: str, index: int) -> int:
+    """Offset just past a Rust char literal starting at `index`, or -1 for a lifetime.
+
+    `'x'` / `'\\n'` / `'\\''` / `'\\u{1F600}'` are literals; `'static`, `'_`, `'a`
+    and label `'outer` are lifetime tokens that must never open a string. Decided by
+    lookahead only -- never by "ignore `'`", which would unbalance real literals.
+    """
+    match = RUST_CHAR_ESCAPE.match(text, index)
+    if match:
+        return match.end()
+    if (
+        index + 2 < len(text)
+        and text[index + 1] not in {"\\", "'", "\n"}
+        and text[index + 2] == "'"
+    ):
+        return index + 3
+    return -1
+
+
+def rust_raw_string_end(text: str, index: int) -> int:
+    """Offset just past a Rust raw string starting at `index`, or -1.
+
+    The closing delimiter is `"` plus exactly as many `#` as the opener. An
+    unterminated literal runs to EOF, mirroring compiler recovery: better to stop
+    scanning a broken file than to treat its payload as code.
+    """
+    match = RUST_RAW_STRING_START.match(text, index)
+    if not match:
+        return -1
+    closing = '"' + match.group(1)
+    end = text.find(closing, match.end())
+    if end < 0:
+        return len(text)
+    return end + len(closing)
+
+
+def rust_raw_string_spans(text: str) -> list[tuple[int, int]]:
+    """All raw-string spans in a Rust file, for scoping the dotted-identifier rule."""
+    spans: list[tuple[int, int]] = []
+    index = 0
+    while True:
+        match = RUST_RAW_STRING_START.search(text, index)
+        if not match:
+            break
+        end = rust_raw_string_end(text, match.start())
+        spans.append((match.start(), end))
+        index = max(end, match.end())
+    return spans
+
+
+def coverage_of_code(code: str) -> int:
+    """Non-whitespace characters the scan can still examine (the coverage unit).
+
+    `code` is `lex()`'s number/port view: comments and literals are blanked. A `'`
+    mis-read as a quote erases whole regions from it, so this metric drops exactly
+    when the guard goes blind -- `visible` alone would not show the loss.
+    """
+    return sum(1 for char in code if not char.isspace())
+
+
+def coverage_totals(coverage: dict[str, int]) -> dict[str, int]:
+    rust = {name: value for name, value in coverage.items() if name.endswith(".rs")}
+    return {
+        "files": len(coverage),
+        "chars": sum(coverage.values()),
+        "rust_files": len(rust),
+        "rust_chars": sum(rust.values()),
+    }
+
+
+def coverage_violations(coverage: dict[str, int], baseline: dict) -> list[str]:
+    """Red when the measured scan surface shrinks below the recorded floor."""
+    if not isinstance(baseline, dict) or "totals" not in baseline or "files" not in baseline:
+        return ["覆盖率基线缺失或格式错误：无法证明扫描面没有被静默削减"]
+    current = coverage_totals(coverage)
+    previous = baseline["totals"]
+    errors: list[str] = []
+    labels = (
+        ("字符总量", "chars"),
+        ("Rust 字符量", "rust_chars"),
+        ("文件数", "files"),
+        ("Rust 文件数", "rust_files"),
+    )
+    for label, key in labels:
+        allowed = previous[key] * COVERAGE_FLOOR
+        if current[key] < allowed:
+            errors.append(
+                f"扫描覆盖率跌破 {COVERAGE_FLOOR:.0%}：{label} {current[key]} < {allowed:.0f}（基线 {previous[key]}）"
+            )
+    if errors:
+        drops = []
+        for name, value in baseline["files"].items():
+            if name in coverage and coverage[name] < value:
+                drops.append((value - coverage[name], name, value, coverage[name]))
+        for loss, name, was, now in sorted(drops, reverse=True)[:10]:
+            errors.append(f"覆盖率下降文件: {name} {was}→{now} (-{loss / was:.1%})")
+    return errors
+
+
+def multiline_span_violations(relative: str, text: str, spans: list[tuple[int, int]]) -> list[str]:
+    """Flag string spans that crossed a newline after a mis-read quote.
+
+    Independent of source edits, so it catches a swallowed block even in one file,
+    long before the aggregate coverage floor notices. Legitimate multi-line spans are
+    Rust normal strings (which may contain literal newlines), raw strings, JS template
+    literals, and `\`-continued lines. Anything else crossing a newline is a misparse.
+    """
+    language = LANGUAGE_BY_SUFFIX.get(Path(relative).suffix.lower())
+    if language != "rust":
+        # 只在 Rust 上做逐 span 判红：这里「标记被认成引号」的形态可判定。TS 的同类误判
+        # 来自正则字面量里的 `'`，与 QString 语义纠缠，交给聚合覆盖率与独立文档治理，
+        # 不在此冒充红线。
+        return []
+    violations: list[str] = []
+    for start, end in spans:
+        body = text[start:end]
+        if "\n" not in body:
+            continue
+        if rust_raw_string_end(text, start) == end:
+            # 裸字符串（`r#"..."#`）本来就允许多行，且已由词法器整体识别。
+            continue
+        opener = text[start - 1] if start else ""
+        if opener in {'"', "`"}:
+            # Rust 普通字符串字面量可以跨行（换行原样保留）；JS 模板字符串同理。
+            continue
+        # Rust 的多行提示词还可以用行尾 `\` 续行。
+        if all(
+            position > 0 and text[position - 1] == "\\"
+            for position in (start + offset for offset, char in enumerate(body) if char == "\n")
+        ):
+            continue
+        line = text.count("\n", 0, start) + 1
+        violations.append(f"字符串区间跨行（词法器把标记误认成引号）: {relative} 第 {line} 行附近，span {start}-{end}")
+    return violations
+
+
+def load_coverage_baseline() -> dict:
+    if not COVERAGE_BASELINE.is_file():
+        return {}
+    try:
+        return json.loads(COVERAGE_BASELINE.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def write_coverage_baseline(coverage: dict[str, int]) -> None:
+    data = {
+        "_policy": (
+            "扫描覆盖基线：记录本次实测的每文件可扫描字符数。命中数正常不代表覆盖面正常，"
+            "所以覆盖率跌破 floor 判红；扩容或降低 floor 必须单独论证，不得为了变绿而重写本文件。"
+        ),
+        "generated": date.today().isoformat(),
+        "floor": COVERAGE_FLOOR,
+        "totals": coverage_totals(coverage),
+        "files": dict(sorted(coverage.items())),
+    }
+    COVERAGE_BASELINE.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    totals = data["totals"]
+    print(
+        f"COVERAGE_BASELINE_WRITTEN files={totals['files']} chars={totals['chars']} "
+        f"rust_files={totals['rust_files']} rust_chars={totals['rust_chars']}"
+    )
+
 
 
 @dataclass(frozen=True)
@@ -144,6 +330,13 @@ def clean_url(value: str) -> str:
     return value.rstrip(".,;:!?")
 
 
+def is_xml_namespace_identifier(text: str, offset: int, value: str) -> bool:
+    if value != "http://www.w3.org/2000/svg":
+        return False
+    prefix = text[max(0, offset - 256):offset]
+    return bool(re.search(r"\bxmlns(?::[A-Za-z_][\w.-]*)?\s*=\s*['\"]$", prefix))
+
+
 def scan_text(
     text: str,
     relative: str,
@@ -153,6 +346,7 @@ def scan_text(
     magic_text: str,
     magic_lines: list[str],
     magic_line_for_offset,
+    raw_spans: list[tuple[int, int]] | None = None,
 ) -> list[Hit]:
     hits: list[Hit] = []
 
@@ -160,7 +354,10 @@ def scan_text(
         source_lines = magic_lines if magic else lines
         if constant_context(source_lines, line):
             return
-        hits.append(Hit(relative, line, kind, clean_url(pattern) if kind == "url" else pattern))
+        value = clean_url(pattern) if kind == "url" else pattern
+        if kind == "url" and is_xml_namespace_identifier(text, offset, value):
+            return
+        hits.append(Hit(relative, line, kind, value))
 
     covered: list[tuple[int, int]] = []
     for match in URL_RE.finditer(text):
@@ -176,6 +373,13 @@ def scan_text(
             offset = region_start + match.start()
             if any(start <= offset < end for start, end in covered):
                 continue
+            # 裸字符串里常嵌外部语言（C#/PowerShell/i18n key）：`System.IO.File`
+            # 这类点号标识符链不是网络域名。只在裸字符串区间内、且匹配后面紧跟
+            # `.标识符` 时跳过，普通字符串里的真实域名照旧命中。
+            if raw_spans and any(start <= offset < end for start, end in raw_spans):
+                tail = text[offset + len(match.group()):offset + len(match.group()) + 2]
+                if len(tail) == 2 and tail[0] == "." and (tail[1].isalnum() or tail[1] == "_"):
+                    continue
             add("domain", match.group(), offset, line_for_offset(offset))
 
     masked_magic = list(magic_text)
@@ -283,8 +487,30 @@ def lex(text: str, language: str) -> tuple[str, str, list[tuple[int, int]]]:
                 visible[index + 1] = code[index + 1] = " "
                 index += 1
                 state = "block_comment"
+            elif language == "rust" and char in {"r", "b", "c"}:
+                # Must precede the plain `"` opener: `r#"..."#` starts with `r`.
+                end = rust_raw_string_end(text, index)
+                if end > 0:
+                    # Raw string: the whole token is a literal. Blank it from `code`
+                    # (so payload numbers are not reported), keep `visible` intact for
+                    # URL/IP matching, and record the span for domain/span checks.
+                    for pos in range(index, end):
+                        if text[pos] != "\n":
+                            code[pos] = " "
+                    strings.append((index, end))
+                    index = end - 1
+            elif language == "rust" and char == "'":
+                end = rust_char_literal_end(text, index)
+                if end > 0:
+                    # A real char literal: invisible to the number/port scan, but keep
+                    # `visible` intact (URL matching reads it) and record the span.
+                    for pos in range(index, end):
+                        code[pos] = " "
+                    strings.append((index + 1, end - 1))
+                    index = end - 1
+                # end < 0: lifetime or loop label -- leave it as ordinary code.
             elif (
-                (language == "rust" and char in {'"', "'"})
+                (language == "rust" and char == '"')
                 or (language == "js" and char in {'"', "'", "`"})
                 or (language in {"html", "css"} and char in {'"', "'"})
             ):
@@ -330,8 +556,12 @@ def rust_fixture_spans(visible: str) -> list[tuple[int, int]]:
     never inflates the product hardcoded-value count.
     """
     spans: list[tuple[int, int]] = []
-    attribute = re.compile(r"(?m)^[ \t]*#\[cfg\(test\)\]")
+    # `#[cfg(test)]` is the common form, but `#[cfg(all(test, not(windows)))]`
+    # (platform-gated unit tests) is test code too and must not count as product.
+    attribute = re.compile(r"(?m)^[ \t]*#\[cfg\(([^]]*)\)\]")
     for match in attribute.finditer(visible):
+        if not re.search(r"(?<![\w-])test(?![\w-])", match.group(1)):
+            continue
         opening = visible.find("{", match.end())
         semicolon = visible.find(";", match.end())
         if opening < 0 or 0 <= semicolon < opening:
@@ -351,8 +581,15 @@ def rust_fixture_spans(visible: str) -> list[tuple[int, int]]:
     return spans
 
 
-def scan_generic(path: Path, relative: str, text: str, language: str) -> list[Hit]:
-    visible, code, strings = lex(text, language)
+def scan_generic(
+    path: Path,
+    relative: str,
+    text: str,
+    language: str,
+    prelexed: tuple[str, str, list[tuple[int, int]]] | None = None,
+    raw_spans: list[tuple[int, int]] | None = None,
+) -> list[Hit]:
+    visible, code, strings = prelexed if prelexed is not None else lex(text, language)
     fixtures: list[tuple[int, int]] = []
     if language == "rust":
         fixtures = rust_fixture_spans(visible)
@@ -368,6 +605,7 @@ def scan_generic(path: Path, relative: str, text: str, language: str) -> list[Hi
         visible if language in {"html", "css"} else code,
         lines,
         line_for_offset,
+        raw_spans,
     )
     if fixtures:
         ranges = [(line_for_offset(start), line_for_offset(end - 1)) for start, end in fixtures]
@@ -450,7 +688,9 @@ def scan_python(path: Path, relative: str, text: str) -> list[Hit]:
             covered: list[tuple[int, int]] = []
             for match in URL_RE.finditer(value):
                 covered.append(match.span())
-                hits.append(Hit(relative, line, "url", clean_url(match.group())))
+                url = clean_url(match.group())
+                if not is_xml_namespace_identifier(value, match.start(), url):
+                    hits.append(Hit(relative, line, "url", url))
             for match in IP_RE.finditer(value):
                 if all(int(part) <= 255 for part in match.group().split(".")):
                     covered.append(match.span())
@@ -495,25 +735,32 @@ def scan_vue(path: Path, relative: str, text: str) -> list[Hit]:
     hits: list[Hit] = []
     for start, end, language in blocks:
         segment = "".join(masked[start:end]) if language == "html" else text[start:end]
-        hits.extend(scan_generic(path, relative, segment, language))
+        # scan_generic 只看到片段，行号是片段内的相对行号，必须加回片段起点所在行。
+        # 片段从 `<script>`/`<style>` 的闭合 `>` 之后开始，首个字符通常正是行尾换行，
+        # 所以片段第 1 行就是标签所在那一行 —— 用「start 之前」的换行数 +1，
+        # 不能用 bisect_right（它会把 start 位置上的那个换行算进去，整体偏一行）。
+        base_line = text.count("\n", 0, start) + 1
+        for hit in scan_generic(path, relative, segment, language):
+            hits.append(Hit(hit.file, hit.line + base_line - 1, hit.kind, hit.pattern))
     return hits
 
 
-def scan_file(path: Path) -> tuple[list[Hit], list[str]]:
+def scan_file(path: Path) -> tuple[list[Hit], list[str], int]:
     relative = path.relative_to(ROOT).as_posix()
     text = path.read_text(encoding="utf-8-sig", errors="replace")
+    suffix = path.suffix.lower()
     try:
-        if path.suffix.lower() == ".py":
-            return scan_python(path, relative, text), []
-        if path.suffix.lower() == ".vue":
-            return scan_vue(path, relative, text), []
-        language = {
-            ".rs": "rust", ".ts": "js", ".tsx": "js", ".js": "js", ".mjs": "js", ".cjs": "js",
-            ".css": "css", ".html": "html", ".htm": "html",
-        }[path.suffix.lower()]
-        return scan_generic(path, relative, text, language), []
+        if suffix == ".py":
+            return scan_python(path, relative, text), [], coverage_of_code(text)
+        if suffix == ".vue":
+            return scan_vue(path, relative, text), [], coverage_of_code(text)
+        language = LANGUAGE_BY_SUFFIX[suffix]
+        prelexed = lex(text, language)
+        problems = multiline_span_violations(relative, text, prelexed[2])
+        raw_spans = rust_raw_string_spans(text) if language == "rust" else None
+        return scan_generic(path, relative, text, language, prelexed, raw_spans), problems, coverage_of_code(prelexed[1])
     except (SyntaxError, ValueError) as exc:
-        return [], [f"无法扫描 {relative}: {exc}"]
+        return [], [f"无法扫描 {relative}: {exc}"], coverage_of_code(text)
 
 
 def load_baseline(path: Path) -> tuple[dict[tuple[str, str], dict[str, str]], dict, list[str]]:
@@ -730,12 +977,172 @@ def self_test() -> int:
             '        let endpoint = "https://example.com/api";\n    }\n}\n',
             ["test-fixture:https://example.com/api"],
         ),
+        # The scanner must not blind itself. Before the lexer fix, `'static` opened a
+        # string that ran to the next `'`; with an odd number of lifetime tokens the
+        # rest of the file was skipped silently. A green result from an empty net is
+        # worse than a few missing hits, so this case exists to fail when that returns.
+        "lifetime_does_not_swallow_the_rest": (
+            "fn f<'a>(xs: &'a [u8]) -> &'static str {\n"
+            "    let timeout = 15;\n"
+            "    \"ok\"\n"
+            "}\n",
+            ["magic:15"],
+        ),
+        "lifetime_in_signature_then_body_is_scanned": (
+            "impl<'a> Parser<'a> {\n"
+            "    fn parse(mut self) -> Result<&'static str, Error> {\n"
+            "        let max_retries = 9;\n"
+            "        Ok(\"x\")\n"
+            "    }\n"
+            "}\n",
+            ["magic:9"],
+        ),
+        # The same lookahead must not blank real literals either: a char literal is
+        # still a literal (its digit is not a magic number), and `'\''` / `'\n'` must
+        # not leave the lexer in a half-open string. `ttl` is deliberately a strong
+        # magic context: "just stop treating `'` as a quote" would report magic:5 here.
+        "char_literal_digit_is_not_magic": ("let ttl = '5';", []),
+        "escaped_quote_literal_closes_cleanly": (
+            "let quote = '\\'';\nlet timeout = 15;\n",
+            ["magic:15"],
+        ),
+        "string_after_lifetime_is_still_string": (
+            'fn f<\'a>(x: &\'a str) -> &\'static str { let s = "port 8080"; s }',
+            [],
+        ),
+        # A loop label is a lifetime-shaped token too: `break 'outer` must not eat the
+        # block, and the literal that follows must still be found.
+        "loop_label_does_not_swallow": (
+            "'outer: loop { if true { break 'outer; } }\nlet retries = 7;\n",
+            ["magic:7"],
+        ),
+        # Raw strings: the payload is a literal, not code. Numbers inside must not be
+        # reported, and the code after the closing delimiter must still be scanned --
+        # that second half is what catches a lexer that swallows the rest of the file.
+        "raw_string_payload_is_not_code": (
+            'let body = r#"{"quota": 18790, "ttl": 3600}"#;\nlet retries = 7;\n',
+            ["magic:7"],
+        ),
+        "raw_string_hash_count_is_respected": (
+            'let body = r##"a "# b"##;\nlet limit = 42;\n',
+            ["magic:42"],
+        ),
+        "byte_raw_string_is_recognised": (
+            'let body = br#"{"quota": 9999}"#;\nlet limit = 42;\n',
+            ["magic:42"],
+        ),
+        # Dotted identifiers in embedded payloads (C# `System.IO.File`) are not network
+        # domains; a genuine domain inside a raw string is still reported.
+        "raw_string_namespace_is_not_domain": (
+            'let cs = r#"System.IO.File.WriteAllText(p, s);"#;\n',
+            [],
+        ),
+        "raw_string_real_domain_is_kept": (
+            'let url = r#"https://api.example.com/v1"#;\n',
+            ["url:https://api.example.com/v1"],
+        ),
+        "svg_namespace_identifier_is_not_network_url": (
+            '<svg xmlns="http://www.w3.org/2000/svg"><path/></svg>',
+            [],
+        ),
+        "namespace_shaped_image_source_remains_red": (
+            '<img src="http://www.w3.org/2000/svg">',
+            ["url:http://www.w3.org/2000/svg"],
+        ),
+        "nonstandard_namespace_remains_red": (
+            '<svg xmlns="https://example.com/svg">',
+            ["url:https://example.com/svg"],
+        ),
     }
     for name, (source, expected) in generic_cases.items():
-        hits = scan_generic(Path("sample.rs"), "core/src/sample.rs", source, "rust")
+        hits = scan_generic(
+            Path("sample.rs"),
+            "core/src/sample.rs",
+            source,
+            "rust",
+            None,
+            rust_raw_string_spans(source),
+        )
         observed = sorted(f"{hit.kind}:{hit.pattern}" for hit in hits)
         print(f"SELFTEST {name} observed={observed} expected={expected}")
         if observed != expected:
+            failed.append(name)
+
+    # 覆盖率护栏自己不能是空网：同一个 `'static` 样例，旧规则（每个 `'` 都开字符串）
+    # 必须同时触发「跨行 span」与「覆盖量下降」两条告警，新词法必须一路安静。
+    lifetime_sample = (
+        "fn f<'a>(xs: &'a [u8]) -> &'static str {\n"
+        "    let timeout = 15;\n"
+        "    \"ok\"\n"
+        "}\n"
+    )
+
+    def legacy_lifetime_spans(text: str) -> list[tuple[int, int]]:
+        spans: list[tuple[int, int]] = []
+        start = -1
+        for index, char in enumerate(text):
+            if char != "'":
+                continue
+            if start < 0:
+                start = index + 1
+            else:
+                spans.append((start, index))
+                start = -1
+        if start >= 0:
+            # 奇数次引号：旧规则会一路吞到文件尾，这正是「之后的大段代码被静默跳过」。
+            spans.append((start, len(text)))
+        return spans
+
+    legacy_spans = legacy_lifetime_spans(lifetime_sample)
+    legacy_code = list(lifetime_sample)
+    for start, end in legacy_spans:
+        for position in range(start, end):
+            legacy_code[position] = " "
+    multiline_raw = 'let body = r#"line one\nline two 8080\n"#;\nlet retries = 7;\n'
+    misread_quote = "let r = 'abc\ndef';"
+    coverage_checks = {
+        "lifetime_span_stays_on_one_line": multiline_span_violations(
+            "core/src/sample.rs", lifetime_sample, lex(lifetime_sample, "rust")[2]
+        ) == [],
+        # A multi-line raw string is legal and must stay quiet; a span opened by a
+        # mis-read `'` that crosses a line is the lifetime bug and must stay red.
+        "multiline_raw_string_is_not_flagged": multiline_span_violations(
+            "core/src/sample.rs", multiline_raw, lex(multiline_raw, "rust")[2]
+        ) == [],
+        "lifetime_opened_span_crossing_lines_is_red": any(
+            "sample.rs" in item
+            for item in multiline_span_violations("core/src/sample.rs", misread_quote, [(9, 16)])
+        ),
+        "buggy_lifetime_lexer_trips_span_guard": any(
+            "sample.rs" in item for item in multiline_span_violations(
+                "core/src/sample.rs", lifetime_sample, legacy_spans
+            )
+        ),
+        "buggy_lifetime_lexer_loses_measured_coverage": coverage_of_code(
+            "".join(legacy_code)
+        ) < coverage_of_code(lex(lifetime_sample, "rust")[1]),
+        "coverage_drop_is_red": any(
+            "core/src/a.rs" in item
+            for item in coverage_violations(
+                {"core/src/a.rs": 400, "webui/src/b.ts": 400},
+                {
+                    "totals": {"files": 2, "chars": 1000, "rust_files": 1, "rust_chars": 600},
+                    "files": {"core/src/a.rs": 600, "webui/src/b.ts": 400},
+                },
+            )
+        ),
+        "coverage_within_floor_is_ok": coverage_violations(
+            {"core/src/a.rs": 597, "webui/src/b.ts": 400},
+            {
+                "totals": {"files": 2, "chars": 1000, "rust_files": 1, "rust_chars": 600},
+                "files": {"core/src/a.rs": 600, "webui/src/b.ts": 400},
+            },
+        ) == [],
+        "coverage_missing_baseline_is_red": bool(coverage_violations({"core/src/a.rs": 600}, {})),
+    }
+    for name, ok in coverage_checks.items():
+        print(f"SELFTEST {name}={'PASS' if ok else 'FAIL'}")
+        if not ok:
             failed.append(name)
 
     added = {("a.py", "15"): {"value": 1}}
@@ -770,6 +1177,11 @@ def main() -> int:
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--bootstrap-baseline", action="store_true", help="only when the baseline is absent")
     parser.add_argument("--prune-stale", action="store_true", help="only remove entries no longer matching real hits")
+    parser.add_argument(
+        "--write-coverage-baseline",
+        action="store_true",
+        help="记录本次实测的扫描覆盖面；只在覆盖面刻意变化并单独论证后使用",
+    )
     args = parser.parse_args()
     if args.self_test:
         return self_test()
@@ -786,11 +1198,18 @@ def main() -> int:
         return 1
     hits: list[Hit] = []
     errors: list[str] = []
+    coverage: dict[str, int] = {}
     for path in files:
-        found, scan_errors = scan_file(path)
+        found, scan_errors, characters = scan_file(path)
         hits.extend(found)
         errors.extend(scan_errors)
+        coverage[path.relative_to(ROOT).as_posix()] = characters
     hits = sorted(set(hits), key=lambda hit: (hit.file, hit.line, hit.kind, hit.pattern))
+
+    if args.write_coverage_baseline:
+        write_coverage_baseline(coverage)
+    else:
+        errors.extend(coverage_violations(coverage, load_coverage_baseline()))
 
     if args.bootstrap_baseline:
         bootstrap(hits)
@@ -861,6 +1280,12 @@ def main() -> int:
     kind_counts = Counter(hit.kind for hit in product)
     directory_counts = Counter(hit.file.split("/", 1)[0] for hit in product)
     print(f"BASELINE_CAP entries={len(baseline)} cap={cap}")
+    totals = coverage_totals(coverage)
+    print(
+        f"COVERAGE files={totals['files']} chars={totals['chars']} "
+        f"rust_files={totals['rust_files']} rust_chars={totals['rust_chars']} "
+        f"floor={COVERAGE_FLOOR:.0%}"
+    )
     print("KIND " + " ".join(f"{kind}={kind_counts[kind]}" for kind in ("url", "domain", "ip", "port", "magic")))
     print("DIRECTORY " + " ".join(f"{name}={directory_counts[name]}" for name in sorted(directory_counts)))
     print(f"SUMMARY hits={len(product)} baseline={baseline_count} new={new_count} fixture={fixture_count}")
@@ -874,4 +1299,8 @@ def main() -> int:
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
+        # stderr 也要配：失败原因走 stderr，只配 stdout 时 Windows 按 cp936 落盘，
+        # 父进程用 utf-8 读回来是乱码，靠消息子串断言的自测会永久失配（判据坏死）。
+        if hasattr(sys.stderr, "reconfigure"):
+            sys.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

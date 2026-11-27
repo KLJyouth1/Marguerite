@@ -20,8 +20,24 @@
 //   · skip 新增
 //   · 已有测试文件里的弱断言新增
 //
+// 归因模式（谁算「本次改动」）：
+//   · 严格模式：base 是 HEAD 的祖先（正常分支 / CI PR）时，`git diff <base>` 里的
+//     改动全部可归因于本分支，因此 base → 工作树全量比较，全部阻断。
+//   · 分叉归因模式：base 与 HEAD 已分叉（互相不包含）时，`git diff <base>` 会同时
+//     混入「我们没碰过的历史提交」和「工作树里真正的未提交改动」，旧实现把前者也
+//     当成本次违规 → 闸在分叉期间常红、抓不到任何真问题（等于失效）。此模式拆成两桶：
+//       blocking = 工作树 vs HEAD  → 本次未提交改动，必须阻断；
+//       stock    = 共同祖先 vs HEAD → 已提交的历史存量，逐条 [STOCK] 列出但**不阻断**，
+//                  且不得写进 assertion-weakening-baseline.json 洗白。
+//     分叉期间的「新增」定义就是「工作树里尚未提交的改动」：一旦提交，归属无法与
+//     上游独有提交区分，只能落到 stock 桶（这是诚实边界，不是放行口子——stock 桶
+//     每条都打印文件与断言原文，合并/变基后会自动转为可阻断的严格模式比较）。
+//
 // 已知边界（诚实声明，不假装能判断）：
 //   · 只比较「相对 base 变更过的测试文件」；未变更文件不可能下降，故不逐字节重算。
+//   · 跨文件搬迁（测试从 A 移到 B）按「A 减少 + B 新增」计；新增文件不追溯，
+//     所以表现为 A 的存量下降，需人工确认不是真删除。
+//   · stock 桶只做归属隔离，不做豁免：它不读 allowlist 之外的任何放行机制。
 //   · Rust 测试与生产代码常在同一文件，生产代码里的 assert! 也会被计入；
 //     文件级计数下降仍会被抓，但无法区分「删了生产断言」与「删了测试断言」。
 //   · it.each / test.each 的数据驱动用例不展开，按 1 个模板调用计。
@@ -130,30 +146,267 @@ function countWeak(text) {
   return out
 }
 
+// 统计前剥掉注释与字符串字面量：注释里写一个 `#[ignore]` 不是真实 ignore，
+// 字符串里写 skip / expect.anything 也不算。剥除只影响计数，不改变文件内容。
+// 换行数原样保留，避免 Python 的行首锚点（^\s*assert）因拼接而失效。
+function newlinesIn(src, start, end) {
+  let n = 0
+  for (let i = start; i < end; i++) if (src[i] === '\n') n++
+  return n ? '\n'.repeat(n) : ''
+}
+
+function rustStringEnd(src, i) {
+  let j = i + 1
+  while (j < src.length) {
+    if (src[j] === '\\') { j += 2; continue }
+    if (src[j] === '"') return j + 1
+    j++
+  }
+  return src.length
+}
+
+// Rust 原始字符串：r"…" / r#"…"# / r##"…"##，允许 b/c 前缀。
+function rustRawStringEnd(src, i) {
+  let j = i
+  if (src[j] === 'b' || src[j] === 'c') j++
+  if (src[j] !== 'r') return -1
+  j++
+  let hashes = 0
+  while (src[j] === '#') { hashes++; j++ }
+  if (src[j] !== '"') return -1
+  j++
+  const closer = `"${'#'.repeat(hashes)}`
+  const end = src.indexOf(closer, j)
+  return end < 0 ? src.length : end + closer.length
+}
+
+// 只吃严格闭合的单字符字面量；`'a` 这类生命周期没有闭合引号，返回 -1 当代码保留。
+function rustCharEnd(src, i) {
+  let j = i + 1
+  if (j >= src.length) return -1
+  if (src[j] === '\\') {
+    j++
+    if (src[j] === 'x') {
+      j++
+      let k = 0
+      while (k < 2 && /[0-9a-fA-F]/.test(src[j] || '')) { j++; k++ }
+    } else if (src[j] === 'u') {
+      j++
+      if (src[j] === '{') {
+        while (j < src.length && src[j] !== '}') j++
+        if (j < src.length) j++
+      }
+    } else {
+      j++
+    }
+  } else {
+    const cp = src.codePointAt(j)
+    if (cp === undefined) return -1
+    j += cp > 0xffff ? 2 : 1
+  }
+  return src[j] === "'" ? j + 1 : -1
+}
+
+function stripRust(src) {
+  let out = ''
+  let i = 0
+  while (i < src.length) {
+    const c = src[i]
+    if (c === '/' && src[i + 1] === '/') {
+      let j = src.indexOf('\n', i)
+      if (j < 0) j = src.length
+      out += newlinesIn(src, i, j)
+      i = j
+      continue
+    }
+    if (c === '/' && src[i + 1] === '*') {
+      let depth = 1
+      let j = i + 2
+      while (j < src.length && depth > 0) {
+        if (src[j] === '/' && src[j + 1] === '*') { depth++; j += 2; continue }
+        if (src[j] === '*' && src[j + 1] === '/') { depth--; j += 2; continue }
+        j++
+      }
+      out += ` ${newlinesIn(src, i, j)}`
+      i = j
+      continue
+    }
+    const rawEnd = rustRawStringEnd(src, i)
+    if (rawEnd > 0) {
+      out += `""${newlinesIn(src, i, rawEnd)}`
+      i = rawEnd
+      continue
+    }
+    if (c === '"') {
+      const end = rustStringEnd(src, i)
+      out += `""${newlinesIn(src, i, end)}`
+      i = end
+      continue
+    }
+    if ((c === 'b' || c === 'c') && src[i + 1] === '"') {
+      const end = rustStringEnd(src, i + 1)
+      out += `""${newlinesIn(src, i, end)}`
+      i = end
+      continue
+    }
+    if (c === "'") {
+      const end = rustCharEnd(src, i)
+      if (end > 0) {
+        out += `''${newlinesIn(src, i, end)}`
+        i = end
+        continue
+      }
+    }
+    out += c
+    i++
+  }
+  return out
+}
+
+function stripJsString(src, i) {
+  const quote = src[i]
+  let j = i + 1
+  while (j < src.length) {
+    if (src[j] === '\\') { j += 2; continue }
+    if (src[j] === quote) return j + 1
+    j++
+  }
+  return src.length
+}
+
+// 模板串的普通文本剥掉，但 `${...}` 里是真实代码，递归保留（否则可能漏数）。
+function stripJsTemplate(src, i) {
+  let code = ''
+  let j = i + 1
+  while (j < src.length) {
+    const c = src[j]
+    if (c === '\\') { j += 2; continue }
+    if (c === '`') return { end: j + 1, code }
+    if (c === '$' && src[j + 1] === '{') {
+      let depth = 1
+      let k = j + 2
+      while (k < src.length && depth > 0) {
+        if (src[k] === '{') depth++
+        else if (src[k] === '}') depth--
+        k++
+      }
+      code += ` ${stripJs(src.slice(j + 2, k - 1))} `
+      j = k
+      continue
+    }
+    j++
+  }
+  return { end: src.length, code }
+}
+
+function stripJs(src) {
+  let out = ''
+  let i = 0
+  while (i < src.length) {
+    const c = src[i]
+    if (c === '/' && src[i + 1] === '/') {
+      let j = src.indexOf('\n', i)
+      if (j < 0) j = src.length
+      out += newlinesIn(src, i, j)
+      i = j
+      continue
+    }
+    if (c === '/' && src[i + 1] === '*') {
+      let j = src.indexOf('*/', i + 2)
+      j = j < 0 ? src.length : j + 2
+      out += ` ${newlinesIn(src, i, j)}`
+      i = j
+      continue
+    }
+    if (c === '"' || c === "'") {
+      const end = stripJsString(src, i)
+      out += `""${newlinesIn(src, i, end)}`
+      i = end
+      continue
+    }
+    if (c === '`') {
+      const t = stripJsTemplate(src, i)
+      out += `""${t.code}${newlinesIn(src, i, t.end)}`
+      i = t.end
+      continue
+    }
+    out += c
+    i++
+  }
+  return out
+}
+
+const PY_STRING_START_RE = /^([rRbBuUfF]{0,2})("""|'''|"|')/
+
+function stripPy(src) {
+  let out = ''
+  let i = 0
+  while (i < src.length) {
+    const c = src[i]
+    if (c === '#') {
+      let j = src.indexOf('\n', i)
+      if (j < 0) j = src.length
+      out += newlinesIn(src, i, j)
+      i = j
+      continue
+    }
+    const m = PY_STRING_START_RE.exec(src.slice(i, i + 5))
+    const prev = i > 0 ? src[i - 1] : ''
+    if (m && !/[A-Za-z0-9_]/.test(prev)) {
+      const delim = m[2]
+      let j = i + m[0].length
+      if (delim.length === 3) {
+        const end = src.indexOf(delim, j)
+        j = end < 0 ? src.length : end + delim.length
+      } else {
+        while (j < src.length) {
+          if (src[j] === '\\') { j += 2; continue }
+          if (src[j] === delim) { j++; break }
+          j++
+        }
+      }
+      out += `""${newlinesIn(src, i, j)}`
+      i = j
+      continue
+    }
+    out += c
+    i++
+  }
+  return out
+}
+
+function stripNonCode(lang, text) {
+  if (lang === 'rust') return stripRust(text)
+  if (lang === 'ts') return stripJs(text)
+  if (lang === 'py') return stripPy(text)
+  return text
+}
+
 function analyzeText(lang, text) {
+  const code = stripNonCode(lang, text)
   if (lang === 'ts') {
     return {
-      assertions: countMatches(text, /\bexpect\s*\(/g),
-      cases: countMatches(text, /\b(?:it|test)(?:\.(?:only|skip|todo|concurrent))?\s*\(/g),
+      assertions: countMatches(code, /\bexpect\s*\(/g),
+      cases: countMatches(code, /\b(?:it|test)(?:\.(?:only|skip|todo|concurrent))?\s*\(/g),
       ignored: 0,
-      skipped: countMatches(text, /\b(?:it|test|describe)\.skip\s*\(|\bxit\s*\(|\bxtest\s*\(/g),
-      weak: countWeak(text),
+      skipped: countMatches(code, /\b(?:it|test|describe)\.skip\s*\(|\bxit\s*\(|\bxtest\s*\(/g),
+      weak: countWeak(code),
     }
   }
   if (lang === 'py') {
     return {
-      assertions: countMatches(text, /^\s*assert\b/gm),
-      cases: countMatches(text, /^\s*(?:async\s+)?def\s+test_\w+\s*\(/gm),
+      assertions: countMatches(code, /^\s*assert\b/gm),
+      cases: countMatches(code, /^\s*(?:async\s+)?def\s+test_\w+\s*\(/gm),
       ignored: 0,
-      skipped: countMatches(text, /^\s*@pytest\.mark\.skip(?:if|else)?\b/gm) + countMatches(text, /\bpytest\.skip\s*\(/g),
+      skipped: countMatches(code, /^\s*@pytest\.mark\.skip(?:if|else)?\b/gm) + countMatches(code, /\bpytest\.skip\s*\(/g),
       weak: {},
     }
   }
   if (lang === 'rust') {
     return {
-      assertions: countMatches(text, /\b(?:assert|assert_eq|assert_ne|debug_assert|debug_assert_eq|debug_assert_ne)!\s*\(/g),
-      cases: countMatches(text, /#\[(?:(?:tokio|async_std)::)?test\]/g),
-      ignored: countMatches(text, /#\[ignore(?:\s*=\s*"[^"]*"|\s*\])/g),
+      assertions: countMatches(code, /\b(?:assert|assert_eq|assert_ne|debug_assert|debug_assert_eq|debug_assert_ne)!\s*\(/g),
+      cases: countMatches(code, /#\[(?:(?:tokio|async_std)::)?test\]/g),
+      ignored: countMatches(code, /#\[ignore(?:\s*=\s*"[^"]*"|\s*\])/g),
       skipped: 0,
       weak: {},
     }
@@ -217,17 +470,18 @@ function isAllowed(allow, pathRel, metric) {
   })
 }
 
-function compareCounts({ rel, lang, baseText, workText, isNewFile, allow }) {
-  const before = analyzeText(lang, baseText)
-  const after = analyzeText(lang, workText)
+// 纯函数：给定一对「前后指标」，产出弱化违规列表。自检与两条比较路径共用，
+// 保证「工作树比较」与「提交对比较」用的是同一套判据，不会各算一套。
+function diffViolations({ rel, before, after, isNewFile, allow, deleted = false }) {
   const violations = []
+  const suffix = deleted ? ' (文件被删除)' : ''
 
   for (const metric of ['assertions', 'cases']) {
     const delta = after[metric] - before[metric]
     if (delta < 0 && !isAllowed(allow, rel, metric)) {
       violations.push({
         path: rel, metric, before: before[metric], after: after[metric], amount: -delta,
-        detail: `${metric} ${before[metric]} → ${after[metric]} (${delta})`,
+        detail: `${metric} ${before[metric]} → ${after[metric]} (${delta})${suffix}`,
       })
     }
   }
@@ -242,7 +496,7 @@ function compareCounts({ rel, lang, baseText, workText, isNewFile, allow }) {
   }
   // 新增文件里的弱断言不追溯（新建测试常先写存在性断言）；
   // 已有文件里弱断言变多才是「把强断言改弱」的证据。
-  if (!isNewFile) {
+  if (!isNewFile && !deleted) {
     for (const rule of WEAK_RULES) {
       const delta = (after.weak[rule.id] || 0) - (before.weak[rule.id] || 0)
       if (delta > 0 && !isAllowed(allow, rel, 'weak_assertion')) {
@@ -254,7 +508,13 @@ function compareCounts({ rel, lang, baseText, workText, isNewFile, allow }) {
       }
     }
   }
-  return { before, after, violations }
+  return violations
+}
+
+function compareCounts({ rel, lang, baseText, workText, isNewFile, allow }) {
+  const before = analyzeText(lang, baseText)
+  const after = analyzeText(lang, workText)
+  return { before, after, violations: diffViolations({ rel, before, after, isNewFile, allow }) }
 }
 
 function loadDebt(file) {
@@ -367,16 +627,13 @@ function runCheck(opts) {
     return 2
   }
   if (base !== opts.base) console.warn(`[WARN] base ${opts.base} 不可用，回退到 ${base}`)
-  console.log(`[base] ${base} vs 当前工作树`)
 
-  let diffOut = ''
-  try {
-    diffOut = git(root, ['-c', 'core.quotepath=false', 'diff', '--name-status', '-M', '--no-ext-diff', base, '--', ...SCAN_ROOTS])
-  } catch (e) {
-    console.error(`[FAIL] git diff 失败: ${e.message}`)
+  const scopes = planScopes(root, base)
+  if (!scopes) {
+    console.error(`[FAIL] base ${base} 与 HEAD 既非祖先关系、也找不到共同祖先：无法归因，拒绝比较`)
     return 2
   }
-  const rows = parseNameStatus(diffOut)
+  const splitMode = scopes.length > 1
 
   let untracked = []
   try {
@@ -384,59 +641,12 @@ function runCheck(opts) {
       .split('\n').filter(Boolean)
   } catch { /* 未跟踪清单拿不到不影响 tracked 比较 */ }
 
-  const violations = []
-  const newFileNotes = []
-  let compared = 0
-  let newFiles = 0
-  let removed = 0
-
-  // 批量读取 base 内容：Windows 上每个 `git show` 都是一次进程启动（~1s），
-  // 几十个变更文件串行会把门禁拖到 50s。改用 ls-tree + cat-file --batch 两次进程。
-  const basePaths = rows.filter((r) => r.status !== 'A').map((r) => r.oldPath || r.path)
-  const baseContents = loadBaseContents(root, base, basePaths)
-
-  for (const row of rows) {
-    if (row.status === 'A') continue
-    if (row.status === 'D') {
-      const rel = row.path
-      const baseText = baseContents.get(rel) || ''
-      const lang = isTestFile(rel, baseText)
-      if (!lang) continue
-      const before = analyzeText(lang, baseText)
-      const after = analyzeText(lang, '')
-      removed++
-      compared++
-      for (const metric of ['assertions', 'cases']) {
-        if (after[metric] - before[metric] < 0 && !isAllowed(allow, rel, metric)) {
-          violations.push({
-            path: rel, metric, before: before[metric], after: after[metric],
-            amount: before[metric] - after[metric],
-            detail: `${metric} ${before[metric]} → 0 (文件被删除)`,
-          })
-        }
-      }
-      for (const metric of ['ignored', 'skipped']) {
-        if (after[metric] - before[metric] > 0 && !isAllowed(allow, rel, metric)) {
-          violations.push({ path: rel, metric, before: before[metric], after: after[metric], detail: `${metric} 新增` })
-        }
-      }
-      continue
-    }
-    const rel = row.path
-    if (!langs.has(rel)) continue // 非测试文件或不在扫描根
-    const { lang } = langs.get(rel)
-    const oldRel = row.oldPath || rel
-    const baseText = baseContents.get(oldRel) || ''
-    const workText = readText(path.join(root, rel))
-    compared++
-    const { violations: v } = compareCounts({ rel, lang, baseText, workText, isNewFile: false, allow })
-    violations.push(...v)
-  }
-
   // 未跟踪的新测试文件：没有 base 可对比，因此断言数「下降」不成立，
   // #[ignore]/skip 只作 [INFO] 报告（新文件的忽略不算「把测试改弱」）。
   // 依据：把新文件里的 ignore 判成 FAIL 会误伤全新子系统，且它相比「不存在」
   // 并不构成弱化；真正的弱化发生在一个已有文件里（走上面对比路径）。
+  const newFileNotes = []
+  let newFiles = 0
   for (const rel of untracked) {
     if (!langs.has(rel)) continue
     const { lang, text } = langs.get(rel)
@@ -449,43 +659,181 @@ function runCheck(opts) {
     }
   }
 
-  console.log(`[change] 变更测试文件 ${compared} 个（删除 ${removed}），未跟踪新测试文件 ${newFiles} 个`)
-  for (const n of newFileNotes) console.log(`[INFO] ${n.path}: ${n.detail}（新文件无基线，仅报告）`)
+  const debt = loadDebt(DEBT_BASELINE)
+  const results = []
+  for (const scope of scopes) {
+    const r = compareScope({ root, fromRef: scope.fromRef, toRef: scope.toRef, allow })
+    if (r.error) return 2
+    results.push({ ...scope, ...r })
+  }
 
-  const violationGroups = splitDebt(violations, loadDebt(DEBT_BASELINE))
+  console.log(`[change] 未跟踪新测试文件 ${newFiles} 个`)
+  for (const n of newFileNotes) console.log(`[INFO] ${n.path}: ${n.detail}（新文件无基线，仅报告）`)
+  for (const res of results) {
+    console.log(`[${res.blocking ? 'blocking' : 'stock'}] ${res.fromRef} → ${res.toRef || '工作树'}：比较 ${res.compared} 个测试文件（删除 ${res.removed}）`)
+  }
+
+  // 谁能用存量债务基线抵消：
+  //   · 严格模式：沿用旧语义，base→工作树 域与基线同域，可用债务抵消；
+  //   · 分叉归因模式：blocking 桶是「工作树 vs HEAD」这个新域，基线是
+  //     base→工作树 域的快照，套过来会静默吃掉本次真实新增（等于放宽阈值），
+  //     所以 blocking 桶喂空基线 → 一律阻断；债务基线只作用于 stock 桶做标注。
+  const grouped = results.map((res) => ({
+    ...res,
+    groups: splitDebt(res.violations, res.blocking && splitMode ? new Map() : debt),
+  }))
+
   if (opts.printBaseline) {
+    const source = grouped.find((g) => !g.blocking) || grouped[0]
     const entries = []
-    for (const g of [...violationGroups.existing, ...violationGroups.fresh]) {
+    for (const g of [...source.groups.existing, ...source.groups.fresh]) {
       entries.push({ path: g.path, metric: g.metric, count: g.amount })
     }
     console.log(JSON.stringify({
       _note: '存量弱化债务基线（不是批准豁免）。只许减少：修好一条后同步收紧 count。新增违规走 assertion-weakening-allowlist.json。',
-      base_ref: base,
+      base_ref: source.fromRef,
+      domain: source.blocking ? `${source.fromRef}→工作树` : `${source.fromRef}→HEAD（分叉归因的 stock 域）`,
       captured_at: new Date().toISOString().slice(0, 10),
       entries,
     }, null, 2))
     return 0
   }
 
-  for (const g of violationGroups.existing) {
-    console.log(`[DEBT] ${g.path} [${g.metric}] 当前 ${g.amount} <= 基线 ${g.allowed}（存量债务，只许减少）`)
-    for (const d of g.details) console.log(`[DEBT]     ${d.detail}`)
-  }
-  for (const g of violationGroups.fresh) {
-    console.error(`[FAIL] ${g.path} [${g.metric}] 当前 ${g.amount}${g.allowed !== undefined ? ` > 基线 ${g.allowed}` : '（基线无此条目）'}`)
-    for (const d of g.details) console.error(`[FAIL]     ${d.detail}`)
-  }
-  for (const r of violationGroups.reduced) {
-    const [p, m] = r.key.split('\u0000')
-    console.log(`[INFO] 债务已减少/消失: ${p} [${m}]（基线 ${r.allowed}，可收紧 assertion-weakening-baseline.json）`)
+  let blockingGroups = 0
+  let stockGroups = 0
+  let blockingCompared = 0
+
+  for (const res of grouped) {
+    if (res.blocking) {
+      blockingCompared += res.compared
+      for (const g of res.groups.existing) {
+        console.log(`[DEBT] ${g.path} [${g.metric}] 当前 ${g.amount} <= 基线 ${g.allowed}（存量债务，只许减少）`)
+        for (const d of g.details) console.log(`[DEBT]     ${d.detail}`)
+      }
+      for (const g of res.groups.fresh) {
+        blockingGroups++
+        console.error(`[FAIL] ${g.path} [${g.metric}] 当前 ${g.amount}${g.allowed !== undefined ? ` > 基线 ${g.allowed}` : '（本次未提交改动引入，基线无此条目）'}`)
+        for (const d of g.details) console.error(`[FAIL]     ${d.detail}`)
+      }
+      continue
+    }
+    for (const g of [...res.groups.existing, ...res.groups.fresh]) {
+      stockGroups++
+      const relation = g.allowed === undefined
+        ? '（基线无此条目）'
+        : (g.amount > g.allowed ? ` > 基线 ${g.allowed}` : ` <= 基线 ${g.allowed}`)
+      console.log(`[STOCK] ${g.path} [${g.metric}] 当前 ${g.amount}${relation}（已提交历史，只列不阻断）`)
+      for (const d of g.details) console.log(`[STOCK]     ${d.detail}`)
+    }
   }
 
-  if (violationGroups.fresh.length > 0) {
-    console.error(`[FAIL] 断言强度守卫发现 ${violationGroups.fresh.length} 组新增弱化（放行需在 scripts/assertion-weakening-allowlist.json 写 path + metric + reason + approved_by）`)
+  if (!splitMode) {
+    for (const r of grouped[0].groups.reduced) {
+      const [p, m] = r.key.split('\u0000')
+      console.log(`[INFO] 债务已减少/消失: ${p} [${m}]（基线 ${r.allowed}，可收紧 assertion-weakening-baseline.json）`)
+    }
+  }
+
+  if (blockingGroups > 0) {
+    console.error(`[FAIL] 断言强度守卫：本次改动引入 ${blockingGroups} 组弱化（放行需在 scripts/assertion-weakening-allowlist.json 写 path + metric + reason + approved_by）`)
     return 1
   }
-  console.log(`[PASS] 无新增断言/用例减少、无新增 #[ignore]/skip/弱断言（比较 ${compared} 个变更测试文件；存量债务 ${violationGroups.existing.length} 组，只许减少）`)
+  const stockNote = stockGroups > 0
+    ? `；已提交历史存量 ${stockGroups} 组（[STOCK] 逐条列出、只列不阻断，也不得写进基线洗白）`
+    : ''
+  console.log(`[PASS] 本次改动无断言/用例减少、无新增 #[ignore]/skip/弱断言（比较 ${blockingCompared} 个本次变更测试文件${stockNote}）`)
   return 0
+}
+
+// 归因计划：决定「本次改动」用什么口径衡量。
+//   · base 是 HEAD 的祖先 → 严格模式，一条 scope：base→工作树，全部阻断；
+//   · 分叉 → 两条 scope：工作树 vs HEAD（阻断）+ 共同祖先 vs HEAD（stock，只列）。
+function planScopes(root, base) {
+  if (isAncestor(root, base, 'HEAD')) {
+    console.log(`[mode] 严格模式：${base} 是 HEAD 的祖先，${base} → 工作树全量比较（全部阻断）`)
+    return [{ blocking: true, fromRef: base, toRef: null }]
+  }
+  const mb = mergeBaseOf(root, base, 'HEAD')
+  if (!mb) return null
+  let ahead = 0
+  let behind = 0
+  try {
+    const [left, right] = git(root, ['rev-list', '--left-right', '--count', `${base}...HEAD`]).trim().split(/\s+/)
+    behind = Number(left)
+    ahead = Number(right)
+  } catch { /* 计数失败不影响归因结论 */ }
+  console.log(`[mode] 分叉归因模式：${base} 与 HEAD 已分叉，共同祖先 ${mb.slice(0, 7)}（HEAD 领先 ${ahead} / 落后 ${behind}）`)
+  console.log('[mode]   blocking = 工作树 vs HEAD（本次未提交改动，必须阻断）')
+  console.log('[mode]   stock    = 共同祖先 vs HEAD（已提交历史，逐条列出、不阻断、不入基线）')
+  return [
+    { blocking: true, fromRef: 'HEAD', toRef: null },
+    { blocking: false, fromRef: mb, toRef: 'HEAD' },
+  ]
+}
+
+function isAncestor(root, maybeAncestor, descendant) {
+  try {
+    git(root, ['merge-base', '--is-ancestor', maybeAncestor, descendant])
+    return true
+  } catch {
+    return false
+  }
+}
+
+function mergeBaseOf(root, a, b) {
+  try {
+    const out = git(root, ['merge-base', a, b]).trim()
+    return out || null
+  } catch {
+    return null
+  }
+}
+
+// 对一对比较对象（fromRef → toRef，toRef 为 null 表示工作树）统计测试文件指标变化。
+// 两条路径共用 diffViolations，判据完全一致，不会出现「工作树一套、提交对另一套」。
+function compareScope({ root, fromRef, toRef, allow }) {
+  let rows
+  try {
+    const args = ['-c', 'core.quotepath=false', 'diff', '--name-status', '-M', '--no-ext-diff', fromRef]
+    if (toRef) args.push(toRef)
+    args.push('--', ...SCAN_ROOTS)
+    rows = parseNameStatus(git(root, args))
+  } catch (e) {
+    console.error(`[FAIL] git diff 失败（${fromRef} → ${toRef || '工作树'}）: ${e.message}`)
+    return { error: true }
+  }
+
+  // 批量读取 from 侧内容：Windows 上每个 `git show` 都是一次进程启动（~1s），
+  // 几十个变更文件串行会把门禁拖到 50s。改用 ls-tree + cat-file --batch 两次进程。
+  const fromPaths = rows.filter((r) => r.status !== 'A').map((r) => r.oldPath || r.path)
+  const fromContents = loadBaseContents(root, fromRef, fromPaths)
+  const toContents = toRef
+    ? loadBaseContents(root, toRef, rows.filter((r) => r.status !== 'D').map((r) => r.path))
+    : null
+
+  const violations = []
+  let compared = 0
+  let removed = 0
+
+  for (const row of rows) {
+    if (row.status === 'A') continue // 新增文件无基线可退，不追溯
+    const rel = row.path
+    const oldRel = row.oldPath || rel
+    const fromText = fromContents.get(oldRel) || ''
+    const toText = row.status === 'D'
+      ? ''
+      : (toContents ? (toContents.get(rel) || '') : readText(path.join(root, rel)))
+    // 语言判定同时看前后两侧：整块测试被删掉的文件也要能识别成「测试文件」，
+    // 否则删光测试模块反而逃出比较（旧实现只看工作树侧，是盲区）。
+    const lang = isTestFile(rel, toText) || isTestFile(rel, fromText)
+    if (!lang) continue
+    compared++
+    if (row.status === 'D') removed++
+    const before = analyzeText(lang, fromText)
+    const after = analyzeText(lang, toText)
+    violations.push(...diffViolations({ rel, before, after, isNewFile: false, allow, deleted: row.status === 'D' }))
+  }
+  return { violations, compared, removed, error: false }
 }
 
 function loadBaseContents(root, base, relPaths) {

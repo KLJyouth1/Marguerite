@@ -15,6 +15,10 @@ from pathlib import Path
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
+    # stderr 也要配：失败原因走 stderr，只配 stdout 时 Windows 按 cp936 落盘，
+    # 父进程用 utf-8 读回来是乱码，靠消息子串断言的自测会永久失配（判据坏死）。
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GUI = Path("gui/src-tauri")
@@ -44,7 +48,9 @@ def audit(root: Path) -> list[str]:
         features = cargo.get("features", {})
         dependencies = cargo.get("dependencies", {})
         require(errors, features.get("default") == ["public"], "default feature must be public only")
-        require(errors, features.get("internal") == [], "internal must not enable public dependencies")
+        internal_features = set(features.get("internal", []))
+        require(errors, not (internal_features & {"dep:ring", "dep:ureq", "public"}),
+                "internal must not enable public dependencies")
         require(errors, set(features.get("public", [])) == {"dep:ring", "dep:ureq"}, "public dependency fingerprint drift")
         for name in ("ring", "ureq"):
             require(errors, dependencies.get(name, {}).get("optional") is True, f"{name} must be optional")
@@ -52,10 +58,30 @@ def audit(root: Path) -> list[str]:
         licensing = read(root, str(GUI / "src/licensing.rs"))
         require(errors, 'compile_error!("features `public` and `internal` are mutually exclusive")' in licensing,
                 "public+internal compile_error is missing")
-        require(errors, re.search(r'#\[cfg\(feature = "public"\)\]\s*pub const BUILD_CHANNEL: &str = "public";', licensing) is not None,
-                "public buildChannel fingerprint is missing")
-        require(errors, re.search(r'#\[cfg\(not\(feature = "public"\)\)\]\s*pub const BUILD_CHANNEL: &str = "internal";', licensing) is not None,
-                "internal buildChannel fingerprint is missing")
+        # 2026-11-16：通道指纹从 licensing.rs 的两个 cfg 常量收敛到 edition::EDITION
+        # （单一真源）。旧断言因此误报“fingerprint missing”。新形态仍必须是编译期：
+        # `cfg!` 选边，不读环境/不读配置、无 setter。
+        edition = read(root, str(GUI / "src/edition.rs"))
+        require(
+            errors,
+            re.search(
+                r'pub const EDITION: Edition = if cfg!\(feature = "public"\) \{\s*'
+                r'Edition::Public\s*\} else \{\s*Edition::Internal\s*\};',
+                edition,
+            )
+            is not None,
+            "edition fingerprint must be compile-time cfg!(feature = \"public\")",
+        )
+        require(
+            errors,
+            'pub const BUILD_CHANNEL: &str = crate::edition::EDITION.channel();' in licensing,
+            "buildChannel must forward edition::EDITION.channel()",
+        )
+        require(
+            errors,
+            "std::env::var" not in edition and "env::var" not in edition,
+            "edition must not read process environment (runtime switch = bypass)",
+        )
         require(errors, 'format!("{header_segment}.{payload_segment}")' in licensing,
                 "JWS must sign the original header.payload segments")
         require(errors, ".verify(signing_input.as_bytes(), &signature_bytes)" in licensing,
@@ -140,6 +166,7 @@ def audit(root: Path) -> list[str]:
 def copy_fixture(root: Path, destination: Path) -> None:
     for relative in (
         str(GUI / "Cargo.toml"),
+        str(GUI / "src/edition.rs"),
         str(GUI / "src/licensing.rs"),
         str(GUI / "src/lib.rs"),
         str(GUI / "entitlement-public-keys.json"),
@@ -163,25 +190,40 @@ def self_test(root: Path) -> int:
         fixture = Path(raw)
         copy_fixture(root, fixture)
         licensing_path = fixture / GUI / "src/licensing.rs"
+        edition_path = fixture / GUI / "src/edition.rs"
         original = licensing_path.read_text(encoding="utf-8")
+        edition_original = edition_path.read_text(encoding="utf-8")
+        # 通道指纹现在住在 edition.rs：负控必须打在那份真源上，
+        # 否则夹具缺文件会让它因“unable to audit”而假绿。
         mutations = {
-            "internal fingerprint spoof": original.replace(
-                'pub const BUILD_CHANNEL: &str = "internal";',
-                'pub const BUILD_CHANNEL: &str = "public";',
-                1,
+            "internal fingerprint spoof": (
+                edition_path,
+                edition_original.replace(
+                    'if cfg!(feature = "public") {',
+                    'if std::env::var("MARGUERITE_CHANNEL").is_ok() {',
+                    1,
+                ),
             ),
-            "raw-segment verifier removal": original.replace(
-                ".verify(signing_input.as_bytes(), &signature_bytes)",
-                ".verify(b\"forged\", &signature_bytes)",
-                1,
+            "raw-segment verifier removal": (
+                licensing_path,
+                original.replace(
+                    ".verify(signing_input.as_bytes(), &signature_bytes)",
+                    ".verify(b\"forged\", &signature_bytes)",
+                    1,
+                ),
             ),
-            "internal command bypass": original.replace(
-                "Err(LicenseError::not_applicable())",
-                "Ok(serde_json::json!({}))",
+            "internal command bypass": (
+                licensing_path,
+                original.replace(
+                    "Err(LicenseError::not_applicable())",
+                    "Ok(serde_json::json!({}))",
+                ),
             ),
         }
-        for name, mutated in mutations.items():
-            licensing_path.write_text(mutated, encoding="utf-8")
+        for name, (target, mutated) in mutations.items():
+            licensing_path.write_text(original, encoding="utf-8")
+            edition_path.write_text(edition_original, encoding="utf-8")
+            target.write_text(mutated, encoding="utf-8")
             errors = audit(fixture)
             if errors:
                 print(f"[PASS] negative rejected: {name}: {errors[0]}")

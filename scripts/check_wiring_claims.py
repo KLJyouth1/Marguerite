@@ -28,10 +28,12 @@
 判定范围 —— 例如 `prompt_contract` 有真实读取点，但 `gateway/chat.rs` 的
 `prompt_contract_enabled()` 默认 `unwrap_or(false)`。相关欠账见台账 G8。
 
-**强制力边界（独立评审回修）**：本脚本**尚未接入 `scripts/verify.sh` 的任何模式**，
-当前靠一次性人工执行；在接入共享门禁前，「硬闸」只在本轮验证中成立，不具备
-持续强制力。接入需主控裁决（改动 `audit-wiring.py` 棘轮基线属共享门禁变更），
-已登记为待办，见 `docs/audit/2026-11-06-measurement-gap-register.md` G9。
+**强制力边界（独立评审回修，2026-11-13 校正）**：本脚本**已接入 `scripts/verify.sh`**
+的 `--fast` / `--core` / `--governance` / `--all` 四档（见各档 `check_wiring_claims`
+调度行），并由 `scripts/gate-guard-manifest.json` 纳入门禁覆盖审计；不再是
+"只在单轮人工执行"的守卫。此前本节误写"尚未接入任何模式"，与 verify.sh 的实际
+调度矛盾（`docs/audit/2026-11-06-measurement-gap-register.md` G9 已记录 2026-11-07
+完成接入），现按代码事实更正。
 
 退出码：0 = 对账通过；1 = 漂移或锚点丢失；2 = 契约表/文件不可读。
 """
@@ -66,6 +68,23 @@ CLAIMS: list[dict] = [
         "expect": "wired",
         "consumers": ["core/src/gateway/chat.rs"],
         "note": "宿主模块（独立评审回修后纳入硬闸）：FEATURE_ENV 灰度开关由 gateway/chat.rs::prompt_contract_enabled() 真实读取但默认关；其头注释此前自称『尚未接线』，是第二处声明漂移，已一并更正",
+    },
+    {
+        "path": "core/src/harness/working_ledger.rs",
+        "module": "working_ledger",
+        "expect": "wired",
+        "consumers": [
+            "core/src/orchestration/mod.rs",
+            "core/src/gateway/harness_rpc.rs",
+        ],
+        "note": "认知控制面 P1/P0：Orchestrator 在回合收口时投影账本、loop 档在回合内建账本并按工具批次重锚；harness_rpc 经 harness.working_ledger / harness.profile 只读暴露。账本进模型上下文由 MARGUERITE_HARNESS_LEDGER_CONTEXT 控制且默认关闭（理由见工作账本模块文档）",
+    },
+    {
+        "path": "core/src/harness/mod.rs",
+        "module": "Harness",
+        "expect": "unwired",
+        "consumers": [],
+        "note": "门面 Harness 除自身单测外没有生产构造点（2026-11-25 核对）：网关子代理/团队路径各自持有带会话、进度、取消与领地策略的 SubAgentManager，替换会丢语义，故本轮不做。状态同时钉成编译期常量 FACADE_WIRING 并由单测断言；一旦生产代码出现 Harness::new，本项判红，提醒同步改 WIRING_STATE 与本表",
     },
 ]
 

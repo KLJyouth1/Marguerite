@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """文档类任务的最小质量清单（PPT 大纲 / 说明书 / 计划书）。
 
+**适用范围：交付物类文档**（要交给用户的 pptx / docx / md）。
+它不是仓库文档 linter：不要拿它对 `docs/audit`、`docs/agents` 这类工作文档跑 `--kind auto`
+（`--kind auto` 只按文件名 + 首个标题判类型，判不出就是 generic，正文用词不参与）。
+
 只做四件可机械核验的事，不评价文风、不替模型写内容：
   1. 结构完整：按文档类型要求的章节组必须出现（同义词表见 REQUIRED_SECTIONS）；
   2. 无空节：每个标题在其层级范围内必须有正文，不能只有标题；
@@ -25,10 +29,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 for stream in (sys.stdout, sys.stderr):
-    try:
-        stream.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
+    if hasattr(stream, "reconfigure"):
+        stream.reconfigure(encoding="utf-8", errors="replace")
 
 SUPPORTED_EXT = {".md", ".markdown", ".txt", ".docx", ".pptx", ".html", ".htm", ".pdf"}
 
@@ -103,9 +105,23 @@ class DocReport:
 
 
 def normalize_kind(kind: str, path: Path, text: str) -> str:
+    """按 `--kind` 显式指定，否则只看**文件名 + 首个标题**猜类型。
+
+    早先的实现在 `text[:2000]` 里找关键词，于是同一份文件改几百字，类型就会从
+    「计划书」跳到「PPT 大纲」——读数不可预期，也就没法当门禁用。正文不参与分类：
+    交付物的类型应当由它的名字和标题声明，不该由它恰好用了哪个词决定。
+    """
     if kind in ("ppt", "manual", "plan", "generic"):
         return kind
-    blob = f"{path.stem}\n{text[:2000]}".lower()
+    title = ""
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("#"):
+            title = stripped.lstrip("#").strip()
+        break
+    blob = f"{path.stem}\n{title}".lower()
     if any(word in blob for word in ("ppt", "slide", "幻灯片", "演示", "大纲", "提纲")):
         return "ppt"
     if any(word in blob for word in ("说明书", "手册", "manual", "handbook", "guide")):
@@ -439,6 +455,20 @@ def run_selftest() -> int:
         failures += 0 if rejected else 1
         print(f"[{'PASS' if rejected else 'FAIL'}] selftest:{kind}_empty_section "
               f"{'rejected' if rejected else 'not-detected'}")
+
+    # 分类器只认文件名 + 首个标题：正文里出现「计划书/大纲」不得改变类型。
+    # 回归的是真实事故：同一份审计册改几百字，类型从「计划书」跳到「PPT 大纲」。
+    cases = [
+        ("2026-11-10-lessons-two-days.md", "# 两天经验蒸馏\n\n这份计划书里提到了里程碑与大纲。", "generic"),
+        ("quarterly-plan.md", "# 季度计划\n", "plan"),
+        ("slides-outline.md", "# 提纲\n", "ppt"),
+    ]
+    for name, text, expected in cases:
+        actual = normalize_kind("auto", Path(name), text)
+        ok = actual == expected
+        failures += 0 if ok else 1
+        print(f"[{'PASS' if ok else 'FAIL'}] selftest:auto_kind:{name} "
+              f"expected={expected} actual={actual}")
 
     print(f"\nSELFTEST {'PASS' if failures == 0 else 'FAIL'} — {failures} failure(s)")
     return 0 if failures == 0 else 1

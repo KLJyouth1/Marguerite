@@ -1,0 +1,102 @@
+{
+  "_policy": "墙钟断言基线（棘轮）：files 按文件记录已登记的违规条数，只许减不许增——新增命中即判红（只对本次改动新增判红）。silent-stock 不得静默：stock 数组逐条登记尚未处置的真墙钟断言，脚本每次运行都必须打印 [STOCK] 行。修复方向是改断言形式/外部基准测量，不许调低阈值。逐条判定见 docs/audit/2026-11-10-wallclock-stock.md。",
+  "generated": "2026-11-10",
+  "changedAt": "2026-11-10",
+  "reason": "判据由「单行正则（assert 与 elapsed 必须同行）」改为「整个 assert*! 调用体按括号配平跨行」，并排除 as_secs() 配置值、序列化字符串里的 duration、作为入参的 Instant::now()；基线按主树（含本次 3 个代码修复）重算：files 42→42、合计 132→126。⚠️ 132→126 不是「修好了 6 处」，是三笔账相抵：−13 旧判据假阳（budget_policy.rs 3、media.rs 3、video_gen.rs 3、turn_budget.rs 2、subagent.rs 1、macros.rs 1）、−1 同调用体重复计数（tool_cycle.rs 4→3）、+12 折行真命中（audit.rs 1、pipe_input.rs 1、uia_driver.rs +1、chat.rs 2、dsh_plugin_host.rs 1、plan/runner.rs 2、guard/escalation.rs 1、pyengine/sidecar.rs 1、client.rs 1、sandbox/provider.rs 1），再 −4 随本次代码修复消失（escalation.rs 1、runner.rs 2、sidecar.rs 1）。判据变精确了，不是代码变干净了。这不是放宽；任何 files 增长都必须同时改本字段与 changedAt。",
+  "files": {
+    "core/src/agent/network_recovery.rs": 2,
+    "core/src/agent/tool_cycle.rs": 3,
+    "core/src/automation/audit.rs": 1,
+    "core/src/cli/pipe_input.rs": 1,
+    "core/src/desktop_automation/uia_driver.rs": 3,
+    "core/src/gateway/chat.rs": 2,
+    "core/src/harness/dsh_plugin_host.rs": 1,
+    "core/src/memory/synapse.rs": 4,
+    "core/src/pyengine/client.rs": 1,
+    "core/src/sandbox/provider.rs": 1,
+    "pyengine/tests/test_ci/test_windows_duration_governance.py": 1,
+    "pyengine/tests/test_cli/test_clarify_form_helpers.py": 1,
+    "pyengine/tests/test_cli/test_cron_cmd.py": 11,
+    "pyengine/tests/test_engine/test_agent_llm_budget.py": 1,
+    "pyengine/tests/test_engine/test_agent_provider_call_observer.py": 2,
+    "pyengine/tests/test_engine/test_router_decision_record.py": 2,
+    "pyengine/tests/test_engine/test_runtime_router_fallback.py": 1,
+    "pyengine/tests/test_engine/test_tool_concurrency.py": 7,
+    "pyengine/tests/test_engine/turn_runner/test_stream_consumer_stage_unit.py": 1,
+    "pyengine/tests/test_gateway/test_capability_runtime.py": 1,
+    "pyengine/tests/test_gateway/test_rpc_sessions.py": 5,
+    "pyengine/tests/test_gateway/test_uploads_endpoint.py": 1,
+    "pyengine/tests/test_gateway/test_ws_writer_queue.py": 2,
+    "pyengine/tests/test_memory_flush.py": 3,
+    "pyengine/tests/test_migration/test_source_snapshot_windows.py": 2,
+    "pyengine/tests/test_persistence/test_meta_run_writer.py": 1,
+    "pyengine/tests/test_provider_audio_media.py": 2,
+    "pyengine/tests/test_provider_ensemble.py": 9,
+    "pyengine/tests/test_session/test_tokenizer.py": 2,
+    "pyengine/tests/test_skills/test_high_value_meta_skill_contracts.py": 17,
+    "pyengine/tests/test_skills/test_meta_short_drama_delivery_audit.py": 8,
+    "pyengine/tests/test_skills/test_multi_search_engine_concurrency.py": 1,
+    "pyengine/tests/test_skills/test_openrouter_skill_key_resolution.py": 13,
+    "pyengine/tests/test_skills/test_subtitle_burner.py": 1,
+    "pyengine/tests/test_tools/test_shell_process_isolation.py": 5,
+    "pyengine/tests/unit/cli/tui/test_opentui_host_layout.py": 1,
+    "pyengine/tests/unit/cli/tui/test_opentui_renderer.py": 1,
+    "pyengine/tests/unit/gateway/test_loop_heartbeat.py": 1,
+    "workbench/backend/marguerite_workbench/tests/test_api.py": 1,
+    "workbench/backend/marguerite_workbench/tests/test_cli.py": 1,
+    "workbench/dist/package_stage/marguerite-workbench-1.1.0/marguerite_workbench/tests/test_api.py": 1,
+    "workbench/dist/package_stage/marguerite-workbench-1.1.0/marguerite_workbench/tests/test_cli.py": 1
+  },
+  "stock": [
+    {
+      "path": "core/src/automation/audit.rs",
+      "line": 1007,
+      "text": "started.elapsed() < Duration::from_secs(10),"
+    },
+    {
+      "path": "core/src/cli/pipe_input.rs",
+      "line": 237,
+      "text": "sw.elapsed() < Duration::from_secs(2),"
+    },
+    {
+      "path": "core/src/desktop_automation/uia_driver.rs",
+      "line": 1446,
+      "text": "start.elapsed() >= Duration::from_millis(120),"
+    },
+    {
+      "path": "core/src/desktop_automation/uia_driver.rs",
+      "line": 1450,
+      "text": "assert!(start.elapsed() < Duration::from_secs(3));"
+    },
+    {
+      "path": "core/src/desktop_automation/uia_driver.rs",
+      "line": 1475,
+      "text": "assert!(start.elapsed() < Duration::from_secs(3), \"必须在预算附近返回\");"
+    },
+    {
+      "path": "core/src/gateway/chat.rs",
+      "line": 6484,
+      "text": "tokio::time::Instant::now() < deadline,"
+    },
+    {
+      "path": "core/src/gateway/chat.rs",
+      "line": 6748,
+      "text": "std::time::Instant::now() < deadline,"
+    },
+    {
+      "path": "core/src/harness/dsh_plugin_host.rs",
+      "line": 442,
+      "text": "started.elapsed() < Duration::from_secs(5),"
+    },
+    {
+      "path": "core/src/pyengine/client.rs",
+      "line": 739,
+      "text": "started.elapsed() < Duration::from_millis(500),"
+    },
+    {
+      "path": "core/src/sandbox/provider.rs",
+      "line": 495,
+      "text": "started.elapsed() < Duration::from_secs(30),"
+    }
+  ]
+}

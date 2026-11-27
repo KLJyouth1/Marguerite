@@ -21,30 +21,17 @@
   "rail.Tasks",
   "rail.Tools"
  ],
- "F2_tui_sidebar_rendered_unreachable": [
-  "sidebar.LeftSidebarCommands",
-  "sidebar.LeftSidebarSearch",
-  "sidebar.LeftSidebarSkills"
- ],
+ "F2_tui_sidebar_rendered_unreachable": [],
  "F3_cli_subcommand_without_help_arm": [
   "cli.browser"
  ],
- "F4_tui_slash_stub_advertised": [
-  "slash.automation",
-  "slash.compact",
-  "slash.doctor",
-  "slash.export",
-  "slash.mcp",
-  "slash.skills",
-  "slash.status"
- ],
- "F5_tui_overlay_never_opened": [
-  "overlay.palette_open"
- ],
+ "F4_tui_slash_stub_advertised": [],
+ "F5_tui_overlay_never_opened": [],
  "G1_event_never_published": [],
  "G2_event_published_unconsumed": [],
  "_comment": "接线债务棘轮基线。只准减不准增；减少后用 --update-baseline 重生成。",
  "module_allowlist": {
-  "node": "N1 局域网节点闸门：先落凭据/配对，监听器待不变量 #1 局域网例外拍板（见 docs/plans/2026-11-02-remote-assistant-node.md §N2）"
+  "node": "N1 局域网节点闸门：先落凭据/配对，监听器待不变量 #1 局域网例外拍板（见 docs/plans/2026-11-02-remote-assistant-node.md §N2）",
+  "harness_evo": "智能体自进化模块（2026-11-03 落地）：mod.rs 38KB 已声明编译，消费者接线待后续批次"
  }
 }

@@ -1,0 +1,81 @@
+{
+  "schema": "marguerite.mcp-honesty.fixtures/1",
+  "_note": "每条夹具的 expect.gate 是「门禁最终结论」：FAIL 表示必须判红，PASS 表示必须判绿。负例靠真实判据产出 finding 才叫红，靠空集合假红会被 ok_shape 拦住。",
+  "cases": [
+    {
+      "name": "ppt_latest_unpinned",
+      "evidence": "ppt_latest.json",
+      "expect": {
+        "gate": "FAIL",
+        "verdict": "failed",
+        "codes_all": ["DECLARED_READY_BUT_PROBE_FAILED"]
+      },
+      "_provenance": {
+        "measured": "2026-11-10 本机 `uvx --from office-powerpoint-mcp-server ppt_mcp_server`，initialize 直接崩：ModuleNotFoundError: No module named 'mcp.server.fastmcp'（mcp 2.x 已删该模块）",
+        "why": "@latest 装出来的东西今天能跑不代表下个月能跑；这里是今天的实测崩法"
+      }
+    },
+    {
+      "name": "ppt_pinned_verified",
+      "evidence": "ppt_pinned.json",
+      "expect": {
+        "gate": "PASS",
+        "verdict": "verified"
+      },
+      "_provenance": {
+        "measured": "同机 `uvx --with \"mcp<2\" --from office-powerpoint-mcp-server ppt_mcp_server` → tools/list 返回 37 个工具 / 38,393 B",
+        "illustrative": "pin.package 里的精确版本号当时未落盘（uvx 解析结果没记），这里只表达「带版本约束」这一形状；真正的版本由宿主证据的 resolvedDeps 记"
+      }
+    },
+    {
+      "name": "ppt_stale_evidence",
+      "evidence": "ppt_stale.json",
+      "preserve_at": true,
+      "expect": {
+        "gate": "FAIL",
+        "verdict": "verified",
+        "codes_all": ["STALE_EVIDENCE"]
+      },
+      "_provenance": {
+        "why": "证据事实成立但 at 超过 7 天 TTL 时必须落 STALE_EVIDENCE 判红；preserve_at 保留夹具的旧时间戳，不参与 run_cases 的相对化（此前没有任何用例覆盖 TTL 分支，且正例因固定时间戳过期自己变红）"
+      }
+    },
+    {
+      "name": "postgres_nodb_needs_target",
+      "evidence": "postgres_nodb.json",
+      "expect": {
+        "gate": "PASS",
+        "verdict": "needs_target"
+      },
+      "_provenance": {
+        "measured": "本机 5432 无服务：psycopg 报 Connection refused，server 在 initialize 阶段就退出",
+        "why": "缺库不是坏了。标成 failed 会让用户去重装，永远修不好"
+      }
+    },
+    {
+      "name": "postgres_nodb_claimed_failed",
+      "evidence": "postgres_nodb_claimed_failed.json",
+      "expect": {
+        "gate": "FAIL",
+        "verdict": "needs_target",
+        "codes_all": ["MISCLASSIFIED_NEEDS_TARGET_AS_FAILED"]
+      },
+      "_provenance": {
+        "why": "同一个错因，宿主写成 failed 就必须红 —— 这是「不许落 failed」的反向断言"
+      }
+    },
+    {
+      "name": "fake_ready_declared_verified",
+      "evidence": "fake_ready.json",
+      "live": { "kind": "fake_ready" },
+      "expect": {
+        "gate": "FAIL",
+        "verdict": "failed",
+        "codes_all": ["DECLARED_READY_BUT_CALL_FAILED"]
+      },
+      "_provenance": {
+        "why": "真 Popen fake_ready_server.py：initialize 通、tools/list 返回 3 个工具、tools/call 一律 isError。宿主把 probe.ok 自报成 true 也洗不白，因为 live 结果优先"
+      }
+    }
+  ]
+}

@@ -17,7 +17,7 @@ WEBSITE = ROOT / "website"
 DOCS = ROOT / "docs" / "deploy"
 EXCLUDED_PARTS = {"__pycache__", ".pytest_cache"}
 REQUIRED = [
-    "app/main.py", "app/admin_static/index.html", "db/schema.sql", "db/seed.sql",
+    "app/main.py", "app/admin_static/index.html", "app/account_static/index.html", "db/schema.sql", "db/seed.sql",
     "config/pages.json", "scripts/migrate.py", "scripts/bootstrap_auth.py", "requirements.txt",
     ".env.example", "install.sh", "start.sh", "stop.sh", "backup.sh", "smoke.sh",
     "nginx-site.conf.example", "DEPLOY.md", "VERSION", "static/index.html",

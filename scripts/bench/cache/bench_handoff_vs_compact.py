@@ -170,6 +170,10 @@ def spawn_gateway(port: int) -> tuple[subprocess.Popen, Path]:
     env = dict(os.environ)
     env["MARGUERITE_CONFIG_DIR"] = str(config_dir)
     env["MARGUERITE_DATA_DIR"] = str(data_dir)
+    # 只给前两个是「半隔离」：网关启动时的升级预检仍会冷备真实 ~/.opensquilla/state
+    # （docs/agents/gotchas/02）。取值与侧车实际使用的 profile 主目录相同，侧车继承后
+    # 解析出的路径不变；与 scripts/verify.sh 的 e2e 启动行保持一致。
+    env["OPENSQUILLA_STATE_DIR"] = str(data_dir / "pyengine-home" / "default")
     env["LOCALAPPDATA"] = str(home / "AppData" / "Local")
     # cwd 用隔离临时目录，不用仓库根：否则模型可能读到仓库里上一轮实验留下的
     # progress.md / docs 之类文件，把「压缩丢了 E42」误判成「还记得」。

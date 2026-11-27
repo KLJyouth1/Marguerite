@@ -22,10 +22,11 @@ TIERS = SITE / "license-tiers.json"
 LOADER = SITE / "site-config.js"
 SERVER_CONFIG = ROOT / "server" / "app" / "config.py"
 NODE_TESTS = ROOT / "scripts" / "pricing-test.cjs"
-NOTE = "示例值，待所有者确认"
+NOTE = "档位、价格与权益来自后台配置；以账户中心实际开通状态为准"
+CAMPAIGN_NOTE = "示例值，待所有者确认"
 BOUNDARY_NOTE = "成员数按自然人成员数计：≤20 人（含 20）归小型组织；>20 人归企业；不按账号数/席位浮动，也不按并发数。"
 TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?\+08:00$")
-TIER_IDS = {"individual-noncommercial", "individual-commercial", "small-org", "enterprise"}
+TIER_IDS = {"personal_noncommercial", "personal_commercial", "professional", "small_organization", "enterprise"}
 LOADER_PREFIX = "// GENERATED from campaigns.json + license-tiers.json by scripts/check-pricing-config.py --write-loader; do not edit.\n(function (root) {\n  'use strict';\n  var config = {\n  \"siteBaseUrl\": "
 LOADER_SUFFIX = "\n};\n  if (typeof module === 'object' && module.exports) module.exports = config;\n  else root.MARGUERITE_SITE_CONFIG = config;\n}(typeof globalThis !== 'undefined' ? globalThis : this));\n"
 
@@ -75,7 +76,7 @@ def validate(campaigns, tiers):
         if not isinstance(c.get("countdown"), bool): fail("FIELD_TYPE", f"{p}.countdown", "必须是 boolean")
         if not isinstance(c.get("stackable"), bool): fail("STACKABLE_REQUIRED", f"{p}.stackable", "必须显式填写 boolean")
         if "priority" in c and not number(c["priority"]): fail("PRIORITY_TYPE", f"{p}.priority", "必须是有限数字")
-        if c.get("note") != NOTE: fail("EXAMPLE_NOTE_REQUIRED", f"{p}.note", f"必须标注 {NOTE}")
+        if c.get("note") != CAMPAIGN_NOTE: fail("EXAMPLE_NOTE_REQUIRED", f"{p}.note", f"必须标注 {CAMPAIGN_NOTE}")
         parsed = {}
         for key in ("start", "end"):
             value = c.get(key)
@@ -124,14 +125,19 @@ def validate(campaigns, tiers):
         for key in ("name", "summary", "mit_disclaimer"):
             if not isinstance(tier.get(key), str) or not tier.get(key): fail("FIELD_TYPE", f"{p}.{key}", "必须是非空字符串")
         price = tier.get("price")
-        if not number(price): fail("PRICE_TYPE", f"{p}.price", "必须是有限数字")
+        if price is None:
+            # 后台 /api/license-tiers 对「企业（>20 人）」返回 price=null（价格待定）。
+            # 只允许企业档为 null，其余档缺失价格仍按错误处理，避免用 null 掩盖漏填。
+            if tid != "enterprise":
+                fail("PRICE_PENDING_INVALID", f"{p}.price", "只有企业档允许 null（价格待定），其余档必须写明确数字")
+        elif not number(price): fail("PRICE_TYPE", f"{p}.price", "必须是有限数字或 null（价格待定）")
         elif price < 0: fail("PRICE_NEGATIVE", f"{p}.price", "金额必须 >= 0")
         if tier.get("note") != NOTE: fail("EXAMPLE_NOTE_REQUIRED", f"{p}.note", f"必须标注 {NOTE}")
         for key in ("included", "paid_addons", "limits"):
             if not isinstance(tier.get(key), list) or any(not isinstance(v, str) for v in tier.get(key, [])): fail("FIELD_TYPE", f"{p}.{key}", "必须是字符串数组")
         disclaimer = tier.get("mit_disclaimer", "")
-        if "MIT" not in disclaimer or "不是软件本体" not in disclaimer: fail("MIT_DISCLAIMER_REQUIRED", f"{p}.mit_disclaimer", "必须保留 MIT 与付费边界")
-        if tid in {"small-org", "enterprise"}:
+        if "MIT" not in disclaimer or "不是软件本体" not in disclaimer: fail("MIT_DISCLAIMER_REQUIRED", f"{p}.mit_disclaimer", "必须保留 MIT 与“付费不是软件本体”的边界")
+        if tid in {"small_organization", "enterprise"}:
             if tier.get("member_boundary_note") != BOUNDARY_NOTE:
                 fail("MEMBER_BOUNDARY_NOTE", f"{p}.member_boundary_note", "必须使用自然人成员数及 ≤20/>20 的统一口径")
             boundary = tier.get("member_boundary")
@@ -156,10 +162,11 @@ def validate(campaigns, tiers):
                 if valid and boundary["max"] is not None and boundary["max"] < boundary["min"]:
                     fail("MEMBER_BOUNDARY_INVALID", f"{p}.member_boundary", "max 不得小于 min"); valid = False
                 if valid: member_boundaries[tid] = boundary
-    if set(member_boundaries) == {"small-org", "enterprise"}:
-        small, enterprise = member_boundaries["small-org"], member_boundaries["enterprise"]
-        if small["min"] != 0 or not small["min_inclusive"] or small["max"] is None or enterprise["max"] is not None:
-            fail("MEMBER_BOUNDARY_GAP", "license-tiers.member_boundary", "必须从 0 连续覆盖到正无穷")
+    if set(member_boundaries) == {"small_organization", "enterprise"}:
+        small, enterprise = member_boundaries["small_organization"], member_boundaries["enterprise"]
+        # 后台按自然人成员数计：小型组织 min_members=1（不存在 0 人组织），企业 min_members=21。
+        if small["min"] != 1 or not small["min_inclusive"] or small["max"] is None or enterprise["max"] is not None:
+            fail("MEMBER_BOUNDARY_GAP", "license-tiers.member_boundary", "必须从 1 连续覆盖到正无穷")
         else:
             small_upper = small["max"] - (0 if small["max_inclusive"] else 1)
             enterprise_lower = enterprise["min"] + (0 if enterprise["min_inclusive"] else 1)
@@ -167,7 +174,7 @@ def validate(campaigns, tiers):
                 fail("MEMBER_BOUNDARY_OVERLAP", "license-tiers.member_boundary", "小型组织与企业区间重叠")
             elif enterprise_lower > small_upper + 1:
                 fail("MEMBER_BOUNDARY_GAP", "license-tiers.member_boundary", "小型组织与企业区间存在漏档")
-    if tier_seen != TIER_IDS: fail("TIER_SET_INVALID", "license-tiers", "必须且只能覆盖四个指定档位")
+    if tier_seen != TIER_IDS: fail("TIER_SET_INVALID", "license-tiers", "必须且只能覆盖五个指定档位")
     return errors
 
 
@@ -236,13 +243,15 @@ def self_test():
     bad = []
     c = copy.deepcopy(campaigns); c[0]["start"], c[0]["end"] = c[0]["end"], c[0]["start"]; bad.append(("date-reversed", "WINDOW_REVERSED", "campaigns", c))
     t = copy.deepcopy(tiers); t[1]["price"] = -1; bad.append(("negative-price", "PRICE_NEGATIVE", "tiers", t))
+    t = copy.deepcopy(tiers); t[0]["price"] = None; bad.append(("null-price-free-tier", "PRICE_PENDING_INVALID", "tiers", t))
     c = copy.deepcopy(campaigns); c[0]["scope"] = ["team"]; bad.append(("unknown-scope", "SCOPE_UNKNOWN", "campaigns", c))
     c = copy.deepcopy(campaigns); c[0]["visible_pages"] = ["/does-not-exist.html"]; bad.append(("missing-visible-page", "VISIBLE_PAGE_MISSING", "campaigns", c))
     c = copy.deepcopy(campaigns); c.append(copy.deepcopy(c[0])); bad.append(("duplicate-id", "ID_DUPLICATE", "campaigns", c))
     c = copy.deepcopy(campaigns); c[0]["start"] = "2026-11-03T00:00:00Z"; bad.append(("wrong-timezone", "TIMEZONE_INVALID", "campaigns", c))
     c = copy.deepcopy(campaigns); second = copy.deepcopy(c[0]); second["id"] = "stack-conflict"; c[0]["stackable"] = second["stackable"] = True; c.append(second); bad.append(("stackable-conflict", "STACKABLE_WINDOW_OVERLAP", "campaigns", c))
     c = copy.deepcopy(campaigns); second = copy.deepcopy(c[0]); second["id"] = "override-no-priority"; second["discount"] = {"type": "override", "value": 1}; c[0].pop("priority", None); second.pop("priority", None); c.append(second); bad.append(("missing-priority", "PRIORITY_RULE_MISSING", "campaigns", c))
-    t = copy.deepcopy(tiers); del t[2]["member_boundary"]["max"]; bad.append(("boundary-gap", "MEMBER_BOUNDARY_GAP", "tiers", t))
+    small_index = next(i for i, item in enumerate(tiers) if item.get("id") == "small_organization")
+    t = copy.deepcopy(tiers); del t[small_index]["member_boundary"]["max"]; bad.append(("boundary-gap", "MEMBER_BOUNDARY_GAP", "tiers", t))
     before, before_out = run_process([]); show("INJECTION_BEFORE", before, before_out)
     failures = 1 if before else 0; passed = 0
     with tempfile.TemporaryDirectory(prefix="website-config-bad-") as directory:

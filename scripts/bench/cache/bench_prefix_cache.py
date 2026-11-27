@@ -303,6 +303,9 @@ def spawn_gateway(port: int, keep_dir: bool = False) -> tuple[subprocess.Popen, 
     # Windows 上 dirs::home_dir() 不认 USERPROFILE/HOME（AGENTS §4）—— 必须用显式覆盖 + LOCALAPPDATA。
     env["MARGUERITE_CONFIG_DIR"] = str(home / "marguerite-config")
     env["MARGUERITE_DATA_DIR"] = str(home / "data")
+    # 第三个目录也必须显式给：只设前两个时，网关启动时的升级预检仍会冷备真实
+    # ~/.opensquilla/state（docs/agents/gotchas/02）。取值是侧车实际使用的 profile 主目录。
+    env["OPENSQUILLA_STATE_DIR"] = str(home / "data" / "pyengine-home" / "default")
     env["LOCALAPPDATA"] = str(local)
     proc = subprocess.Popen([str(exe), "gateway", "--port", str(port)], env=env, cwd=str(root))
     ready = False

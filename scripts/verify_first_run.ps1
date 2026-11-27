@@ -96,8 +96,25 @@ try {
 # ---------- 5. 首任务：WebSocket connect + chat.send ----------
 if (-not $SkipFirstTask) {
     Log "STEP" "首任务: WS 握手 + chat.send"
+    # token 路径优先级：MARGUERITE_DATA_DIR → 实例指针（instances/<port>.json）→ 旧路径。
+    # 数据目录被改到别处时旧路径是另一份 token（读它必然 401）；只换取路径，不改判定。
     $token = $null
-    $tokenFile = Join-Path $env:LOCALAPPDATA "Marguerite\gateway-token"
+    $tokenFile = $null
+    if ($env:MARGUERITE_DATA_DIR) {
+        $tokenFile = Join-Path $env:MARGUERITE_DATA_DIR "gateway-token"
+    } else {
+        $pointer = Join-Path $env:LOCALAPPDATA "Marguerite\instances\$Port.json"
+        if (Test-Path $pointer) {
+            try {
+                $p = Get-Content $pointer -Raw | ConvertFrom-Json
+                if ($p.tokenPath -and (Test-Path $p.tokenPath)) { $tokenFile = $p.tokenPath }
+                elseif ($p.dataDir) { $tokenFile = Join-Path $p.dataDir "gateway-token" }
+            } catch { }
+        }
+        if (-not $tokenFile -or -not (Test-Path $tokenFile)) {
+            $tokenFile = Join-Path $env:LOCALAPPDATA "Marguerite\gateway-token"
+        }
+    }
     if (Test-Path $tokenFile) { $token = (Get-Content $tokenFile | Select-Object -First 1).Trim() }
     if (-not $token) { Adv "gateway-token 未生成（应用数据目录为空？）" }
 

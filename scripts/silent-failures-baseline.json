@@ -1,7 +1,7 @@
 {
   "version": 1,
   "note": "Baseline of pre-existing silent catches. Only shrinks: fixed hits are tightened away; new occurrences fail the guard.",
-  "generatedAt": "2026-11-09T05:52:40.494Z",
+  "generatedAt": "2026-11-26T15:02:17.135Z",
   "entries": [
     {
       "file": "webui/src/App.vue",
@@ -14,12 +14,6 @@
       "rule": "silent-catch",
       "snippet": "return false",
       "count": 1
-    },
-    {
-      "file": "webui/src/App.vue",
-      "rule": "silent-promise-catch",
-      "snippet": ".catch(() => undefined)",
-      "count": 2
     },
     {
       "file": "webui/src/app/useInternalLinkGuard.ts",
@@ -67,12 +61,6 @@
       "file": "webui/src/components/boot/bootSequence.ts",
       "rule": "silent-catch",
       "snippet": "return false",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/channels/FeishuSetupAids.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
       "count": 1
     },
     {
@@ -167,12 +155,6 @@
     },
     {
       "file": "webui/src/components/chat/OrchestrationRunCard.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/chat/parts/ReasoningPart.vue",
       "rule": "empty-catch",
       "snippet": "(empty)",
       "count": 1
@@ -538,18 +520,6 @@
       "count": 1
     },
     {
-      "file": "webui/src/components/workbench/BrowserCdpPanel.vue",
-      "rule": "silent-promise-catch",
-      "snippet": ".catch(() => {}",
-      "count": 2
-    },
-    {
-      "file": "webui/src/components/workbench/BrowserPreviewPanel.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 1
-    },
-    {
       "file": "webui/src/components/workbench/browserWorkbenchProvider.ts",
       "rule": "empty-catch",
       "snippet": "(empty)",
@@ -643,12 +613,6 @@
       "file": "webui/src/composables/channels/useChannelEditor.ts",
       "rule": "empty-catch",
       "snippet": "(empty)",
-      "count": 1
-    },
-    {
-      "file": "webui/src/composables/channels/useChannelEditor.ts",
-      "rule": "silent-catch",
-      "snippet": "return { status: 'error', message: errorMessage(err) }",
       "count": 1
     },
     {
@@ -901,12 +865,6 @@
       "file": "webui/src/composables/chat/useChatSend.ts",
       "rule": "silent-catch",
       "snippet": "return false",
-      "count": 1
-    },
-    {
-      "file": "webui/src/composables/chat/useChatSend.ts",
-      "rule": "silent-catch",
-      "snippet": "return true",
       "count": 1
     },
     {
@@ -2038,12 +1996,6 @@
       "count": 2
     },
     {
-      "file": "webui/src/utils/tauriBridge.ts",
-      "rule": "silent-catch",
-      "snippet": "return undefined",
-      "count": 1
-    },
-    {
       "file": "webui/src/utils/teamBoardKanban.ts",
       "rule": "empty-catch",
       "snippet": "(empty)",
@@ -2128,12 +2080,6 @@
       "count": 1
     },
     {
-      "file": "webui/src/utils/workbench/previewPreferences.ts",
-      "rule": "silent-catch",
-      "snippet": "return { mode: 'full', noticeShown: false }",
-      "count": 1
-    },
-    {
       "file": "webui/src/views/BrainView.vue",
       "rule": "silent-catch",
       "snippet": "failed += 1",
@@ -2179,12 +2125,6 @@
       "file": "webui/src/views/ChatView.vue",
       "rule": "empty-catch",
       "snippet": "(empty)",
-      "count": 5
-    },
-    {
-      "file": "webui/src/views/ChatView.vue",
-      "rule": "silent-promise-catch",
-      "snippet": ".catch(() => { // 服务端不可用不阻断 UI：本地已存，下一轮 chat.send 仍会带上 effort。 }",
       "count": 1
     },
     {
@@ -2225,20 +2165,8 @@
     },
     {
       "file": "webui/src/views/LocalModelsView.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 2
-    },
-    {
-      "file": "webui/src/views/LocalModelsView.vue",
       "rule": "silent-catch",
       "snippet": "gateReports.value[id] = { model: id, passed: false, blocking: ['RPC'], findings: [ { element: 'RPC', verdict: 'fail', de",
-      "count": 1
-    },
-    {
-      "file": "webui/src/views/LogsView.vue",
-      "rule": "silent-catch",
-      "snippet": "if (!isActive) return if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 300))",
       "count": 1
     },
     {

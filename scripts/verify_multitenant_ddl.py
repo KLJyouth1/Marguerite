@@ -125,6 +125,10 @@ def baseline_with(**changes) -> tuple:
 
 
 def main() -> int:
+    # Windows 控制台默认 cp936：不重配就按 GBK 落盘，中文失败原因会变乱码
+    # （AGENTS.md §8 已把这条列成门禁脚本硬要求）。
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     if not MIGRATIONS.is_dir():
         print("SCANNED=0")
         print(f"[FAIL] 真实迁移目录不存在: {MIGRATIONS}")
@@ -186,8 +190,14 @@ def main() -> int:
 
     con.execute("INSERT INTO mt_orgs VALUES(?,?,?,?,?)",
                 ("o1", "星野工作室", "active", 1, 1))
-    con.execute("INSERT INTO mt_users VALUES(?,?,?,?,?,?,?)",
-                ("u1", "demo@example.invalid", "x", 1, "active", 1, 1))
+    # 2026-11-16：004_user_profile 给 mt_users 加了 display_name/avatar（均有默认值），
+    # 裸 VALUES 插入因列数不符而崩。改成显式列名，后续再加列不会再误伤本校验。
+    con.execute(
+        "INSERT INTO mt_users"
+        "(id, email, password_hash, email_verified_at_ms, status, created_at_ms, updated_at_ms)"
+        " VALUES(?,?,?,?,?,?,?)",
+        ("u1", "demo@example.invalid", "x", 1, "active", 1, 1),
+    )
     con.execute(BASELINE_SQL, legal_baseline())
     ok("种子数据写入", True, "org / user / calibration_baseline")
 

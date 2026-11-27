@@ -105,8 +105,26 @@ def strip_noncode(src: str, keep_literals: bool = False) -> str:
     return "".join(out)
 
 
+def brace_block(code: str, open_brace: int) -> int:
+    """Index of the `}` closing the `{` at `open_brace`, or -1 when unbalanced."""
+    depth = 0
+    for i in range(open_brace, len(code)):
+        if code[i] == "{":
+            depth += 1
+        elif code[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+
 def function_body(src: str, signature_regex: str) -> str:
-    """Return the brace-matched body of the first function matching the regex."""
+    """Return the brace-matched body of the first function matching the regex.
+
+    2026-11-13 恢复：本函数在某个后续改动中被误删，而 `rpc_surface()` 仍在调用它，
+    导致 `--all` 的 RPC 契约对账直接 `NameError` 崩掉（不是判红，是根本没跑成）。
+    实现逐字节取自 `git show HEAD:scripts/audit_rpc_surface2.py`（HEAD 第 108-123 行）。
+    """
     code = strip_noncode(src)
     match = re.search(signature_regex, code)
     if not match:
@@ -122,7 +140,95 @@ def function_body(src: str, signature_regex: str) -> str:
             depth -= 1
             if depth == 0:
                 return src[open_brace + 1 : i]
-    return src[open_brace + 1 :]
+    return ""
+
+
+def test_module_spans(src: str) -> list[tuple[int, int]]:
+    """Byte spans of `#[cfg(test)] mod x { ... }` blocks.
+
+    `methods.rs` interleaves its test modules with production code (the first
+    `#[cfg(test)]` sits at line 1931, above `dispatch_rust` at 2709), so
+    "everything after the first marker" is not a usable boundary. Spans are
+    matched per module instead.
+    """
+    code = strip_noncode(src)
+    spans: list[tuple[int, int]] = []
+    for marker in re.finditer(r"#\[cfg\(test\)\]", code):
+        open_brace = code.find("{", marker.end())
+        if open_brace < 0:
+            continue
+        close = brace_block(code, open_brace)
+        if close > 0:
+            spans.append((marker.start(), close))
+    return spans
+
+
+def dispatch_arms(src: str) -> tuple[set[str], set[str]]:
+    """Method names a source file actually dispatches.
+
+    Deliberately structural instead of name-based: an earlier version matched the
+    hardcoded signatures `fn dispatch_rust(`, `async fn dispatch(` and
+    `fn dispatch(`. When `dispatch` was split into a thin wrapper plus
+    `dispatch_inner`, 93 arms silently left the scanned region and 80 declared
+    methods were reported as "declared but unimplemented" -- a refactor, not a
+    contract break, but the gate called it one. Scanning `match method { ... }`
+    blocks and `method ==`/`method.starts_with` guards cannot be invalidated by
+    renaming or splitting the enclosing function.
+    """
+    code = strip_noncode(src)
+    spans = test_module_spans(src)
+
+    def in_test(pos: int) -> bool:
+        return any(start <= pos <= end for start, end in spans)
+
+    arms: set[str] = set()
+    guards: set[str] = set()
+
+    for match in re.finditer(r"\bmatch\s+method\s*\{", code):
+        if in_test(match.start()):
+            continue
+        open_brace = match.end() - 1
+        close = brace_block(code, open_brace)
+        if close < 0:
+            continue
+        body = src[open_brace + 1 : close]
+        # `-` belongs in the class: `sandbox.path.create-directory` was silently
+        # dropped and reported as an orphan while its arm sat right there.
+        arms.update(re.findall(r'"([A-Za-z][A-Za-z0-9_.\-]*)"\s*=>', body))
+        guards.update(re.findall(r'method\s*==\s*"([^"]+)"', body))
+        guards.update(re.findall(r'method\.starts_with\(\s*"([^"]+)"', body))
+
+    # Guard chains (`if method == "x" { return … }`) live outside any match block.
+    with_literals = strip_noncode(src, keep_literals=True)
+    for pattern in (r'\bmethod\s*==\s*"([^"]+)"', r'\bmethod\.starts_with\(\s*"([^"]+)"'):
+        for found in re.finditer(pattern, with_literals):
+            if in_test(found.start()):
+                continue
+            guards.add(found.group(1))
+    return arms, guards
+
+
+def gateway_dispatch_surface() -> tuple[set[str], set[str], dict[str, int]]:
+    """Dispatch arms and guards across every file under `core/src/gateway`.
+
+    Dispatch is not confined to `methods.rs`: `goal.rs`, `clarify.rs`,
+    `selfevolve.rs` and `ops_dispatch.rs` each own a slice of the surface.
+    Scanning only `methods.rs` is what made a moved arm look like a hole.
+    """
+    arms: set[str] = set()
+    guards: set[str] = set()
+    per_file: dict[str, int] = {}
+    for path in sorted(CORE.rglob("*.rs")):
+        try:
+            src = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        file_arms, file_guards = dispatch_arms(src)
+        if file_arms or file_guards:
+            per_file[path.relative_to(ROOT).as_posix()] = len(file_arms) + len(file_guards)
+        arms |= file_arms
+        guards |= file_guards
+    return arms, guards, per_file
 
 
 def list_literal(src: str, name: str) -> set[str]:
@@ -210,6 +316,15 @@ def rpc_surface() -> dict:
         guards.update(re.findall(r'method\s*==\s*"([^"]+)"', body))
         guards.update(re.findall(r'method\.starts_with\(\s*"([^"]+)"', body))
 
+    implemented = arms | guards
+    # 2026-11-16：另有 80 条被误报成“声明但无实现”。抽样（browser.open /
+    # computer_use.action / desktop.action）发现 arm 就在 methods.rs，只是不在
+    # dispatch_rust / dispatch 的函数体里（分派又被拆到了别的函数）。
+    # gateway_dispatch_surface() 是按 `match method {` 与 `method ==` 结构扫整个
+    # core/src 的，不依赖函数名；它本来就存在，只是没被接进汇总。
+    structural_arms, structural_guards, _per_file = gateway_dispatch_surface()
+    arms |= structural_arms
+    guards |= structural_guards
     implemented = arms | guards
     # Prefix guards (`method.starts_with("goal.")`) cover a family, not a method.
     guard_prefixes = {g for g in guards if g.endswith(".")}

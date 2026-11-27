@@ -9,24 +9,31 @@
           "x": 0,
           "y": 0,
           "width": 1440,
-          "height": 43.65625
+          "height": 43.96875
         },
         "video": {
           "x": 0,
-          "y": 110.046875,
+          "y": 110.359375,
           "width": 1440,
           "height": 929.8125
         },
         "tiers": 0,
         "badges": 0,
         "marketCards": 0,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
         "summary": true,
         "overflowX": false,
         "intersectionArea": 0
       },
       "external": [],
       "errors": [],
-      "requestCount": 12
+      "requestCount": 11
     },
     {
       "name": "index.en.html",
@@ -38,6 +45,13 @@
         "tiers": 0,
         "badges": 0,
         "marketCards": 0,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
         "summary": false,
         "overflowX": false
       },
@@ -60,6 +74,13 @@
         "tiers": 0,
         "badges": 0,
         "marketCards": 0,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
         "summary": false,
         "overflowX": false
       },
@@ -82,6 +103,13 @@
         "tiers": 0,
         "badges": 0,
         "marketCards": 0,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
         "summary": false,
         "overflowX": false
       },
@@ -104,6 +132,13 @@
         "tiers": 0,
         "badges": 0,
         "marketCards": 0,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
         "summary": false,
         "overflowX": false
       },
@@ -126,6 +161,13 @@
         "tiers": 0,
         "badges": 0,
         "marketCards": 0,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
         "summary": false,
         "overflowX": false
       },
@@ -148,6 +190,13 @@
         "tiers": 0,
         "badges": 0,
         "marketCards": 0,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
         "summary": false,
         "overflowX": false
       },
@@ -164,12 +213,19 @@
           "x": 0,
           "y": 0,
           "width": 1440,
-          "height": 43.65625
+          "height": 43.96875
         },
         "video": null,
-        "tiers": 4,
+        "tiers": 5,
         "badges": 3,
         "marketCards": 0,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
         "summary": false,
         "overflowX": false
       },
@@ -186,12 +242,72 @@
           "x": 0,
           "y": 0,
           "width": 1440,
-          "height": 43.65625
+          "height": 43.96875
+        },
+        "video": null,
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 0,
+        "stateCards": 3,
+        "purchasedPlaceholder": "购买态未接入",
+        "revokedPlaceholder": "退款 / 吊销态未接入",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 6
+    },
+    {
+      "name": "product.html",
+      "label": "desktop-1440",
+      "metrics": {
+        "campaignDom": 0,
+        "banner": null,
+        "video": null,
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 0,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": true,
+        "errorText": "当前以 file:// 直接打开，浏览器不允许请求市场接口；请通过本地静态服务或后台域名访问。",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 4
+    },
+    {
+      "name": "assets.html",
+      "label": "desktop-1440",
+      "metrics": {
+        "campaignDom": 1,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 43.96875
         },
         "video": null,
         "tiers": 0,
         "badges": 0,
         "marketCards": 5,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
         "summary": false,
         "overflowX": false
       },
@@ -208,24 +324,31 @@
           "x": 0,
           "y": 0,
           "width": 390,
-          "height": 79.03125
+          "height": 80
         },
         "video": {
           "x": 0,
-          "y": 144.40625,
+          "y": 145.375,
           "width": 390,
           "height": 845.734375
         },
         "tiers": 0,
         "badges": 0,
         "marketCards": 0,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
         "summary": true,
         "overflowX": false,
         "intersectionArea": 0
       },
       "external": [],
       "errors": [],
-      "requestCount": 12
+      "requestCount": 11
     },
     {
       "name": "docs.html",
@@ -236,12 +359,19 @@
           "x": 0,
           "y": 0,
           "width": 390,
-          "height": 57.8125
+          "height": 80
         },
         "video": null,
         "tiers": 0,
         "badges": 0,
         "marketCards": 0,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
         "summary": false,
         "overflowX": false
       },
@@ -258,12 +388,19 @@
           "x": 0,
           "y": 0,
           "width": 390,
-          "height": 79.03125
+          "height": 80
         },
         "video": null,
-        "tiers": 4,
+        "tiers": 5,
         "badges": 3,
         "marketCards": 0,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
         "summary": false,
         "overflowX": false
       },
@@ -280,12 +417,72 @@
           "x": 0,
           "y": 0,
           "width": 390,
-          "height": 79.03125
+          "height": 80
+        },
+        "video": null,
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 0,
+        "stateCards": 3,
+        "purchasedPlaceholder": "购买态未接入",
+        "revokedPlaceholder": "退款 / 吊销态未接入",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 6
+    },
+    {
+      "name": "product.html",
+      "label": "mobile-390",
+      "metrics": {
+        "campaignDom": 0,
+        "banner": null,
+        "video": null,
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 0,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": true,
+        "errorText": "当前以 file:// 直接打开，浏览器不允许请求市场接口；请通过本地静态服务或后台域名访问。",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 4
+    },
+    {
+      "name": "assets.html",
+      "label": "mobile-390",
+      "metrics": {
+        "campaignDom": 1,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 80
         },
         "video": null,
         "tiers": 0,
         "badges": 0,
         "marketCards": 5,
+        "stateCards": 0,
+        "purchasedPlaceholder": "",
+        "revokedPlaceholder": "",
+        "errorVisible": false,
+        "errorText": "",
+        "detailVisible": false,
+        "catalogDetailLinks": 0,
         "summary": false,
         "overflowX": false
       },
@@ -317,7 +514,6 @@
       "file:///D:/Downloads/Marguerite/website/main.js",
       "file:///D:/Downloads/Marguerite/website/assets/video/splash.mp4",
       "file:///D:/Downloads/Marguerite/website/assets/video/clip-promo-bg.mp4",
-      "file:///D:/Downloads/Marguerite/website/assets/music/focus-pulse.mp3",
       "file:///D:/Downloads/Marguerite/website/index.html?splash=0",
       "file:///D:/Downloads/Marguerite/website/styles.css",
       "file:///D:/Downloads/Marguerite/website/assets/video/splash-poster.jpg",
@@ -328,8 +524,7 @@
       "file:///D:/Downloads/Marguerite/website/motion.js",
       "file:///D:/Downloads/Marguerite/website/main.js",
       "file:///D:/Downloads/Marguerite/website/assets/video/splash.mp4",
-      "file:///D:/Downloads/Marguerite/website/assets/video/clip-promo-bg.mp4",
-      "file:///D:/Downloads/Marguerite/website/assets/music/focus-pulse.mp3"
+      "file:///D:/Downloads/Marguerite/website/assets/video/clip-promo-bg.mp4"
     ],
     "index.en.html@desktop-1440": [
       "file:///D:/Downloads/Marguerite/website/index.en.html",
@@ -404,6 +599,20 @@
       "file:///D:/Downloads/Marguerite/website/styles.css",
       "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
       "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js",
+      "file:///D:/Downloads/Marguerite/website/market.js"
+    ],
+    "product.html@desktop-1440": [
+      "file:///D:/Downloads/Marguerite/website/product.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js"
+    ],
+    "assets.html@desktop-1440": [
+      "file:///D:/Downloads/Marguerite/website/assets.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
       "file:///D:/Downloads/Marguerite/website/pricing.js"
     ],
     "index.html@mobile-390": [
@@ -417,8 +626,7 @@
       "file:///D:/Downloads/Marguerite/website/motion.js",
       "file:///D:/Downloads/Marguerite/website/main.js",
       "file:///D:/Downloads/Marguerite/website/assets/video/splash.mp4",
-      "file:///D:/Downloads/Marguerite/website/assets/video/clip-promo-bg.mp4",
-      "file:///D:/Downloads/Marguerite/website/assets/music/focus-pulse.mp3"
+      "file:///D:/Downloads/Marguerite/website/assets/video/clip-promo-bg.mp4"
     ],
     "docs.html@mobile-390": [
       "file:///D:/Downloads/Marguerite/website/docs.html",
@@ -445,6 +653,20 @@
     ],
     "market.html@mobile-390": [
       "file:///D:/Downloads/Marguerite/website/market.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js",
+      "file:///D:/Downloads/Marguerite/website/market.js"
+    ],
+    "product.html@mobile-390": [
+      "file:///D:/Downloads/Marguerite/website/product.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js"
+    ],
+    "assets.html@mobile-390": [
+      "file:///D:/Downloads/Marguerite/website/assets.html",
       "file:///D:/Downloads/Marguerite/website/styles.css",
       "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
       "file:///D:/Downloads/Marguerite/website/site-config.js",

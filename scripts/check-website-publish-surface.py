@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """对外官网「发布面」审计（纯标准库）。
 
-`website/` 是 GitHub Pages 的发布根（`.github/workflows/pages.yml` 里 `path: website`）。
-Pages job 检出 master 后把 `website/` 原样当产物发布 —— 于是 `website/` 里的每一个
-文件都会变成公开页面，而发布前没有任何门禁会看它们一眼。
+`website/` 是唯一一份官网源码，由 FastAPI/nginx 同源托管（单官网，2026-11-14）。
+部署包原样携带 `website/`，不再有 GitHub Pages 或第二份 `static/` 副本 ——
+于是 `website/` 里的每一个文件都会随包公开，而发布前没有任何门禁会看它们一眼。
 
 本门禁审计**发布面本身**，不审计首页长相（那是 `check-website-authority.py` 的职责）：
 
@@ -99,7 +99,7 @@ def rule_publish_root_untracked(untracked: list[str]) -> list[Finding]:
                 "publish_root_untracked",
                 path,
                 0,
-                "既未跟踪也未忽略：下一次 `git add -A` 就会把它带进 Pages 发布面，"
+                "既未跟踪也未忽略：下一次 `git add -A` 就会把它带进发布面，"
                 "而它没经过任何官网门禁 —— 要么纳入版本管理并接受门禁，要么移出 website/",
             )
         )
@@ -113,7 +113,7 @@ def rule_prototype_published(tracked: list[str]) -> list[Finding]:
             "prototype_published",
             path,
             0,
-            "原型/草稿文件被跟踪了：Pages 会把它当公开页面发布 —— "
+            "原型/草稿文件被跟踪了：部署包会把它当公开页面发布 —— "
             "请改名成正式页面并补门禁，或把它移出 website/（留在 docs/design/ 下）",
         )
         for path in tracked
@@ -308,6 +308,9 @@ def main() -> int:
     args = parser.parse_args()
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        if hasattr(sys.stderr, "reconfigure"):
+            # 失败原因走 stderr；只配 stdout 时 Windows 按 cp936 落盘，读回来是乱码。
+            sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     except (OSError, ValueError) as exc:
         # 不静默吞：stdout 重配置失败只影响输出编码，审计仍继续，但必须留痕。
         # F3（门禁强度自审）禁止 `except ...: pass`，这里改为显式降级 + stderr 告警。

@@ -1,0 +1,190 @@
+{
+  "series": "雾港来信",
+  "logline": "1937 年上海，一名在电台与舞厅之间传递情报的女性，在 30 个雨夜镜头里走向自己的选择。",
+  "format": "30 集概念镜头，每集 2 秒；不是 30 集正片",
+  "engine": "AnimateDiff-Lightning / epiCRealism / 4 steps / 640x360 / 16 frames / 8 fps",
+  "character": "Shen Yan, 24-year-old Chinese woman, low bun, dark green qipao",
+  "style": "1937 Shanghai film noir, rain, neon reflections, volumetric fog, amber practicals, 35mm grain, slow cinematic camera",
+  "shots": [
+    {
+      "id": "EP01",
+      "title": "无署名电报",
+      "prompt": "1937 Shanghai film noir, wide shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, pushes open the glass door of a telegraph office and pauses. Rain-soaked night street, neon reflections, volumetric fog, amber practicals, 35mm grain, slow cinematic camera.",
+      "seed": 20261201
+    },
+    {
+      "id": "EP02",
+      "title": "霓虹黄包车",
+      "prompt": "1937 Shanghai film noir, tracking shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, sits under a black umbrella in a moving rickshaw and looks back. Neon avenue, rain, reflections, volumetric fog, amber practicals, 35mm grain, slow cinematic camera.",
+      "seed": 20261202
+    },
+    {
+      "id": "EP03",
+      "title": "百乐门",
+      "prompt": "1937 Shanghai film noir, medium shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, sings into a vintage microphone on a smoky cabaret stage. Bai Le Men ballroom, warm spotlights, haze, 35mm grain, slow cinematic camera, highly detailed.",
+      "seed": 20261203
+    },
+    {
+      "id": "EP04",
+      "title": "镜中来信",
+      "prompt": "1937 Shanghai film noir, close shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, stares into a backstage mirror as a letter trembles in her hand. Cramped dressing room, bare bulbs, rain on window, 35mm grain, slow cinematic camera.",
+      "seed": 20261204
+    },
+    {
+      "id": "EP05",
+      "title": "码头雾",
+      "prompt": "1937 Shanghai film noir, wide shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, walks along a fogbound pier toward a moored steamship. Whangpoo docks, cranes, rain, volumetric fog, amber lamps, 35mm grain, slow cinematic camera.",
+      "seed": 20261205
+    },
+    {
+      "id": "EP06",
+      "title": "军官",
+      "prompt": "1937 Shanghai film noir, tense medium shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, stands rigid as a Japanese officer circles behind her. Marble hotel lobby, chandeliers, deep shadows, 35mm grain, slow cinematic camera.",
+      "seed": 20261206
+    },
+    {
+      "id": "EP07",
+      "title": "唱片暗号",
+      "prompt": "1937 Shanghai film noir, medium shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, exchanges a vinyl record with an old shopkeeper. Cramped record shop, dusty shelves, warm lamp, rain outside, 35mm grain, slow cinematic camera.",
+      "seed": 20261207
+    },
+    {
+      "id": "EP08",
+      "title": "阁楼发报",
+      "prompt": "1937 Shanghai film noir, medium shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, operates a hidden radio transmitter under a bare bulb. Wooden attic, cables, maps, rain on roof, volumetric haze, 35mm grain, slow cinematic camera.",
+      "seed": 20261208
+    },
+    {
+      "id": "EP09",
+      "title": "审讯室",
+      "prompt": "1937 Shanghai film noir, wide shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, sits under a single lamp in an interrogation room. Police station, cracked plaster, cigarette smoke, hard shadows, 35mm grain, slow cinematic camera.",
+      "seed": 20261209
+    },
+    {
+      "id": "EP10",
+      "title": "雨伞追逐",
+      "prompt": "1937 Shanghai film noir, tracking shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, runs through rain holding a broken umbrella and glances back. Narrow alley, neon signs, splashing puddles, 35mm grain, slow cinematic camera.",
+      "seed": 20261210
+    },
+    {
+      "id": "EP11",
+      "title": "灯塔",
+      "prompt": "1937 Shanghai film noir, wide shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, climbs the spiral stairs of a lighthouse, coat soaked. Lighthouse interior, beam of light, iron steps, fog, 35mm grain, slow cinematic camera.",
+      "seed": 20261211
+    },
+    {
+      "id": "EP12",
+      "title": "铜钥匙",
+      "prompt": "1937 Shanghai film noir, close shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, turns a small brass key in a locked drawer. Dark study, green banker lamp, dust motes, rain outside, 35mm grain, slow cinematic camera.",
+      "seed": 20261212
+    },
+    {
+      "id": "EP13",
+      "title": "电梯",
+      "prompt": "1937 Shanghai film noir, medium shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, stands in a brass elevator as the gate closes. Art deco hotel, mirrored walls, warm sconces, 35mm grain, slow cinematic camera.",
+      "seed": 20261213
+    },
+    {
+      "id": "EP14",
+      "title": "仓库火",
+      "prompt": "1937 Shanghai film noir, wide shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, covers her mouth as fire climbs stacked crates. Warehouse, sparks, smoke, orange light on wet floor, 35mm grain, slow cinematic camera.",
+      "seed": 20261214
+    },
+    {
+      "id": "EP15",
+      "title": "火中回头",
+      "prompt": "1937 Shanghai film noir, close shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, turns back toward camera, face lit by flames. Burning warehouse, embers, smoke, dramatic contrast, 35mm grain, slow cinematic camera.",
+      "seed": 20261215
+    },
+    {
+      "id": "EP16",
+      "title": "医院走廊",
+      "prompt": "1937 Shanghai film noir, tracking shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, walks down a pale hospital corridor holding flowers. Hospital, green tiles, morning light, long shadows, 35mm grain, slow cinematic camera.",
+      "seed": 20261216
+    },
+    {
+      "id": "EP17",
+      "title": "报纸头条",
+      "prompt": "1937 Shanghai film noir, medium shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, reads a newspaper headline by a rain-streaked window. Cafe, coffee cup, neon outside, reflections, 35mm grain, slow cinematic camera.",
+      "seed": 20261217
+    },
+    {
+      "id": "EP18",
+      "title": "月台",
+      "prompt": "1937 Shanghai film noir, wide shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, stands on a crowded station platform as a steam train arrives. Shanghai station, steam, clock, warm lamps, 35mm grain, slow cinematic camera.",
+      "seed": 20261218
+    },
+    {
+      "id": "EP19",
+      "title": "车窗字迹",
+      "prompt": "1937 Shanghai film noir, close shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, writes a single word on a fogged train window. Train compartment, rain streaks, passing lights, reflection, 35mm grain, slow cinematic camera.",
+      "seed": 20261219
+    },
+    {
+      "id": "EP20",
+      "title": "防空洞",
+      "prompt": "1937 Shanghai film noir, wide shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, sits among refugees in a candlelit air-raid shelter. Bomb shelter, concrete arches, candles, huddled figures, 35mm grain, slow cinematic camera.",
+      "seed": 20261220
+    },
+    {
+      "id": "EP21",
+      "title": "桥上告别",
+      "prompt": "1937 Shanghai film noir, wide shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, stands on a bridge with a man's silhouette behind her. Suzhou Creek bridge, fog, lamps, rain, 35mm grain, slow cinematic camera.",
+      "seed": 20261221
+    },
+    {
+      "id": "EP22",
+      "title": "唱片针",
+      "prompt": "1937 Shanghai film noir, close shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, lowers a phonograph needle onto a spinning record. Living room, warm lamp, dust, shadows, 35mm grain, slow cinematic camera.",
+      "seed": 20261222
+    },
+    {
+      "id": "EP23",
+      "title": "暗巷枪声",
+      "prompt": "1937 Shanghai film noir, wide shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, freezes as a gunshot flashes in the alley behind her. Dark alley, wet bricks, neon, smoke, 35mm grain, slow cinematic camera.",
+      "seed": 20261223
+    },
+    {
+      "id": "EP24",
+      "title": "读信落泪",
+      "prompt": "1937 Shanghai film noir, close shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, reads a letter by lamplight, tears on her cheek. Small bedroom, rain on window, warm lamp, 35mm grain, slow cinematic camera.",
+      "seed": 20261224
+    },
+    {
+      "id": "EP25",
+      "title": "起重机",
+      "prompt": "1937 Shanghai film noir, wide shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, watches a massive crane lift cargo through fog. Docks at dawn, steel cables, mist, cold blue light, 35mm grain, slow cinematic camera.",
+      "seed": 20261225
+    },
+    {
+      "id": "EP26",
+      "title": "船票",
+      "prompt": "1937 Shanghai film noir, close shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, holds a steamship ticket and passport over a suitcase. Ship cabin, porthole, grey sea light, 35mm grain, slow cinematic camera.",
+      "seed": 20261226
+    },
+    {
+      "id": "EP27",
+      "title": "外滩黎明",
+      "prompt": "1937 Shanghai film noir, wide shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, walks along the Bund as dawn breaks over the river. Empty promenade, mist, pale gold sky, 35mm grain, slow cinematic camera.",
+      "seed": 20261227
+    },
+    {
+      "id": "EP28",
+      "title": "空舞台",
+      "prompt": "1937 Shanghai film noir, wide shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, stands alone on an empty stage, microphone unplugged. Ballroom after hours, chairs stacked, single work light, 35mm grain, slow cinematic camera.",
+      "seed": 20261228
+    },
+    {
+      "id": "EP29",
+      "title": "灯塔信使",
+      "prompt": "1937 Shanghai film noir, medium shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, hands a sealed letter to a lighthouse keeper. Lighthouse door, sea fog, lantern glow, 35mm grain, slow cinematic camera.",
+      "seed": 20261229
+    },
+    {
+      "id": "EP30",
+      "title": "雾散",
+      "prompt": "1937 Shanghai film noir, wide shot: Shen Yan, a 24-year-old Chinese woman with a low bun in a dark green qipao, walks out of the fog toward camera, eyes fixed on us. Empty street at dawn, wet cobblestones, pale light, 35mm grain, slow cinematic camera.",
+      "seed": 20261230
+    }
+  ]
+}

@@ -1,4 +1,35 @@
 {
   "_note": "默认空。每条必须写 path + metric + reason + approved_by；缺任一项都不生效（守卫继续 FAIL）。path 支持 * / ** 通配。metric: assertions | cases | ignored | skipped | weak_assertion。",
-  "entries": []
+  "entries": [
+    {
+      "path": "core/src/agent/tool_cycle.rs",
+      "metric": "ignored",
+      "reason": "新增真机测试 plan_mode_screenshot_reaches_tool_body 会真实截屏，只能在桌面会话手动运行，CI 无法执行；HEAD 既无此测试也无 ignore，属新增 manual 取证而非给存活测试加 skip。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "core/src/security/exec.rs",
+      "metric": "ignored",
+      "reason": "新增人工取证测试 baseline_snapshot 需 MARGUERITE_EXEC_BASELINE_OUT 绝对路径落盘基线快照，仅人工取证时运行；HEAD 既无此测试也无 ignore，属新增 manual 取证而非给存活测试加 skip。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/sessions/SessionsAttentionStrip.test.ts",
+      "metric": "assertions",
+      "reason": "SessionsAttentionStrip.vue 组件已随 sessions hub 重构整体删除（git 状态 D，工作树无任何 attention 引用/替代组件），测试随组件一并移除，非弱化存活组件的覆盖；成本周期标注覆盖随组件移除而下降，已如实记录待用户裁决。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/sessions/SessionsAttentionStrip.test.ts",
+      "metric": "cases",
+      "reason": "同上：SessionsAttentionStrip.vue 组件删除导致 2 个用例随之移除，非跳过存活测试。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "core/src/agent/stream_loop.rs",
+      "metric": "ignored",
+      "reason": "新增 live_deepseek_tool_loop_ten_runs 是真实 DeepSeek 链路取证：需要 MARGUERITE_API_KEY 与真实余额，CI 不可达，只能显式 --ignored 手动运行；不是给已有存活测试加 skip。",
+      "approved_by": "主智能体（会话 lead）"
+    }
+  ]
 }

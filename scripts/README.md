@@ -27,6 +27,7 @@ bash scripts/verify.sh --webui            # front-end stack only
 | [`check-website-links.py`](check-website-links.py) | Every internal `href`/`#anchor` in `website/` resolves. Wired into `--website` on 2026-11-09; it complements `check-website-publish-surface.py` (which only checks file existence and strips fragments). |
 | [`check-website-prices.py`](check-website-prices.py) | No hard-coded price strings left in `website/` HTML — prices must come from the pricing config. Wired into `--website` on 2026-11-09. |
 | [`check-pricing-config.py`](check-pricing-config.py) | The pricing JSON, its generator and `website/site-config.js` agree (12 parser cases included). Compare-only by default; `--write-loader` rewrites. Wired into `--website` on 2026-11-09. |
+| [`check-tier-consistency.py`](check-tier-consistency.py) | 逐档逐字段比对档位三处来源：真值（`server/data/site.db` 或 `/api/license-tiers`）、服务端导出物 `server/data/license-tiers.json`、官网副本 `website/license-tiers.json`。比档位集合/顺序、价格（`null`≠0、float 类型算红）、成员边界、币种/适用对象/`features`/`feature_keys` 与 7 项权益字段的存在性和取值；每条差异单独一行，无容差。Wired into `--website` on 2026-11-14（无真值时记 SKIP，不算通过）。 |
 
 ## Packaging and release
 
@@ -48,15 +49,20 @@ the rows below are the ones this file names directly.
 | Script | What it proves |
 |---|---|
 | [`assert-deliverables.sh`](assert-deliverables.sh) | Named deliverable files exist and are non-empty (AGENTS.md §8 step 2). |
+| [`gen-website-tiers.py`](gen-website-tiers.py) | 从真值生成官网只读档位文件 `website/license-tiers.json`：数据字段原样取后台，`summary`←后台 note、`included`←`features`、`limits`/`paid_addons`←`feature_keys` 差集。`--check` 校验输出与源一致（不一致 exit 1），`--write` 重写；禁止手改。 |
 | [`check_package_redlines.py`](check_package_redlines.py) | Packaging red lines — no secrets or local paths baked into a bundle. |
 | [`check_visual_redlines.py`](check_visual_redlines.py) | Visual/design red lines. |
 | [`check-pyengine-collection.py`](check-pyengine-collection.py) | A bare `pytest` over `pyengine/` collects cleanly (**0 collection errors**), and the un-migrated-scaffolding skip list has not quietly become a place where broken tests hide. Exits `2` — never `0` — when it cannot verify. Deliberately **not** in `verify.sh`: a full `--collect-only` imports *every* test module, whereas the gate confines itself to `pyengine/tests/unit`. It runs as its own step in `.github/workflows/ci.yml`, and the local gate does not repeat it. See AGENTS.md §2. |
 | [`check-disk-budget.py`](check-disk-budget.py) | C: free space ≥ 30 GiB and daily growth ≤ 2 GiB, read from consecutive snapshots. **Manual daily disk-hygiene tool**, not a `verify.sh` check: a clean clone and CI have no snapshot history, so wiring it in would be permanently "unverified" there. |
 | [`check-doc-quality.py`](check-doc-quality.py) | Structural quality of explicitly named documents (`--docs` + type). Manual tool: it has no repo-wide default scope. |
-| [`check-effective-chain.py`](check-effective-chain.py) | The installed build, its artifacts and the running process line up. Manual tool: needs this machine's install directory, so CI can only report `UNVERIFIED`. |
+| [`check-effective-chain.py`](check-effective-chain.py) | The installed build, its artifacts and the running process line up. Manual tool: needs this machine's install directory, so CI can only report `UNVERIFIED`. **Release hosts must run it before packaging** (`python scripts/check-effective-chain.py --strict-installer`); it is deliberately not wired into `verify.sh` because it is a registered orphan in `gate-coverage-baseline.json` (that file only allows removals, and a clean clone/CI can never produce a verdict). |
 | [`check-installed-build.py`](check-installed-build.py) | The version this machine has installed matches the repository. Manual tool: reads the local registry/install state. |
 | [`check-simple-task-latency.mjs`](check-simple-task-latency.mjs) | First-token latency of a simple task. Manual runtime probe: needs a live gateway on `ws://127.0.0.1:18790/ws` and a real model. |
 
+
+## Website evidence capture
+
+`node scripts/capture-website-evidence.cjs` — 复跑官网证据，覆盖写入 `docs/design/assets/website/`。它起一个同源 HTTP 静态服务（不是 `file://`），用 Playwright Chromium 真渲染 390/768/1024x550/1440/1920 五个视口，并做 390 触摸滚动、断网、键盘与 reduced-motion 探针。设 `EVIDENCE_API_BASE=http://127.0.0.1:18899` 时 `/api/*` 同源反代到真后台；不设则诚实返回 404 并记入证据。`check-website-authority.py --require-evidence` 只认文件新于被测量页面，所以改过 `website/` 页面后必须重跑本脚本。
 
 ## Subdirectories
 

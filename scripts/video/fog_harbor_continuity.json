@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "projectId": "st_d71ec45419",
+  "title": "雾港来信 · Letters from the Fog Harbor",
+  "asOf": "2026-11-22",
+  "scope": "7×10s Muse 概念长镜头，不是 30 集正片；bible 记录的是当前成片的可判定事实，不是事后美化。",
+  "characters": [
+    {
+      "id": "shen_yan",
+      "name": "Shen Yan / 沈砚",
+      "identityAnchors": [
+        "26-year-old Chinese woman",
+        "shoulder-length black bob",
+        "small mole under her left eye",
+        "charcoal wool trench coat",
+        "deep burgundy qipao",
+        "thin silver wristwatch"
+      ],
+      "referenceAssetIds": [],
+      "note": "No locked character plate exists. Every shot relies on the same prose block plus the previous shot's last frame; this is exactly why the face drifts."
+    }
+  ],
+  "props": [
+    {
+      "id": "letter",
+      "name": "cream envelope with red wax anchor seal / letter",
+      "promptNames": ["envelope", "letter"],
+      "referenceAssetIds": [],
+      "states": {
+        "sh_mh01": "sealed",
+        "sh_mh02": "sealed",
+        "sh_mh03": "handed_off",
+        "sh_mh04": "absent",
+        "sh_mh05": "torn",
+        "sh_mh06": "torn_pieces_in_water",
+        "sh_mh07": "torn_pieces_in_water"
+      },
+      "custody": {
+        "sh_mh01": "shen_yan",
+        "sh_mh02": "shen_yan",
+        "sh_mh03": "contact_in_white_dinner_jacket",
+        "sh_mh04": "none",
+        "sh_mh05": "shen_yan",
+        "sh_mh06": "water",
+        "sh_mh07": "water"
+      },
+      "note": "Shot 3 hands the letter to a contact. Shot 5 has it back in Shen Yan's hands and tears it, with no return/retrieval shot. Shot 7 then asks for an unsealed, empty envelope after shot 5 turned it into pieces."
+    }
+  ],
+  "shots": {
+    "sh_mh01": {
+      "location": "radio station control room",
+      "characters": ["shen_yan"],
+      "props": {"letter": "sealed"},
+      "transitionIn": {"type": "cut", "reason": "hard cut from the title card into the first shot"},
+      "firstFrame": {"mode": "none"},
+      "audio": {
+        "ambience": "rain on the control-room glass, ribbon microphone hum",
+        "dialogue": "none",
+        "music": "none",
+        "sfx": ["rain", "microphone hum", "paper sliding from a sleeve"]
+      }
+    },
+    "sh_mh02": {
+      "location": "narrow lane outside the station",
+      "characters": ["shen_yan"],
+      "props": {"letter": "sealed"},
+      "transitionIn": {"type": "cut", "reason": "assembled hard cut; no transition was designed"},
+      "firstFrame": {"mode": "previous_last"},
+      "audio": {
+        "ambience": "rain in a narrow lane, wet brick, distant traffic",
+        "dialogue": "none",
+        "music": "none",
+        "sfx": ["rain", "umbrella opening", "footsteps in water"]
+      }
+    },
+    "sh_mh03": {
+      "location": "smoke-filled dance hall",
+      "characters": ["shen_yan"],
+      "props": {"letter": "handed_off"},
+      "transitionIn": {"type": "cut", "reason": "assembled hard cut; no transition was designed"},
+      "firstFrame": {"mode": "previous_last"},
+      "audio": {
+        "ambience": "dance-hall murmur, gramophone, moving crowd",
+        "dialogue": "none",
+        "music": "diegetic gramophone (not a separate stem)",
+        "sfx": ["footsteps", "cloth brush", "paper handoff"]
+      }
+    },
+    "sh_mh04": {
+      "location": "rain-beaded phone booth",
+      "characters": ["shen_yan"],
+      "props": {"letter": "absent"},
+      "transitionIn": {"type": "cut", "reason": "assembled hard cut; no transition was designed"},
+      "firstFrame": {"mode": "previous_last"},
+      "audio": {
+        "ambience": "rain drumming on booth glass, flickering bulb buzz",
+        "dialogue": "none",
+        "music": "none",
+        "sfx": ["rain", "receiver click", "bulb buzz"]
+      }
+    },
+    "sh_mh05": {
+      "location": "fog-bound ferry deck",
+      "characters": ["shen_yan"],
+      "props": {"letter": "torn"},
+      "transitionIn": {"type": "cut", "reason": "assembled hard cut; no transition was designed"},
+      "firstFrame": {"mode": "previous_last"},
+      "audio": {
+        "ambience": "wind, rain, ferry engine, water lapping",
+        "dialogue": "none",
+        "music": "none",
+        "sfx": ["one long ferry horn", "paper tearing", "pieces hitting water"]
+      }
+    },
+    "sh_mh06": {
+      "location": "fog-bound ferry deck",
+      "characters": ["shen_yan"],
+      "props": {"letter": "torn_pieces_in_water"},
+      "transitionIn": {"type": "cut", "reason": "assembled hard cut from wide to close-up; no match cut was designed"},
+      "firstFrame": {"mode": "previous_last"},
+      "audio": {
+        "ambience": "rain on the ferry deck, engine below",
+        "dialogue": "none",
+        "music": "none",
+        "sfx": ["rain", "breath", "distant harbor horn"]
+      }
+    },
+    "sh_mh07": {
+      "location": "empty dawn ferry deck",
+      "characters": ["shen_yan"],
+      "props": {"letter": "torn_pieces_in_water"},
+      "transitionIn": {"type": "cut", "reason": "assembled hard cut; no transition was designed"},
+      "firstFrame": {"mode": "previous_last"},
+      "audio": {
+        "ambience": "dawn water, fog, distant foghorn",
+        "dialogue": "none",
+        "music": "none",
+        "sfx": ["water rings", "foghorn", "paper on water"]
+      }
+    }
+  },
+  "notes": [
+    "All shots share sceneId sc_mh01 in the current Studio project, so sceneId is not a location guard. Locations above come from each shot's action/prompt.",
+    "No character, prop, location, wardrobe or audio assets exist in the project; the only assets are seven selected video clips and their extracted first frames.",
+    "The workflow has script → shot → prompt → generate → asset → canvas, but no continuity, sound or review gate.",
+    "This bible is deliberately allowed to fail the checker. A green result would require new assets and a new project graph, not a rewritten bible."
+  ]
+}

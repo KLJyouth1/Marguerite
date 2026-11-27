@@ -52,6 +52,9 @@ def _configure_stdout() -> None:
     # Windows 控制台代码页是 cp936：不重配置时重定向到文件的中文会按 GBK 落盘。
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        if hasattr(sys.stderr, "reconfigure"):
+            # 失败原因走 stderr；只配 stdout 时 Windows 按 cp936 落盘，读回来是乱码。
+            sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     except Exception as exc:  # 不让编码重配置失败变成静默的「已处理」
         print(f"[WARN] stdout UTF-8 重配置失败：{exc}", file=sys.stderr)
 

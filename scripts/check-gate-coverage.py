@@ -13,6 +13,10 @@ Two complementary mechanisms:
      is their only reachability constraint. Widening CHECKER_NAME instead would
      turn 8+ historical underscore scripts into brand-new orphans at once, which
      is a baseline edit the audit is explicitly forbidden to make.
+  3. Tracking check: every manifest guard must also be tracked by git. A file
+     that exists only in the author's worktree passes mechanism 2 locally and
+     vanishes on a fresh clone; mechanism 3 makes that state visible before the
+     commit, not after.
 
 Run with --self-test to prove the audit itself cannot go blind.
 """
@@ -53,6 +57,10 @@ CANDIDATE_NAME = re.compile(
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
+    # stderr 也要配：失败原因走 stderr，只配 stdout 时 Windows 按 cp936 落盘，
+    # 父进程用 utf-8 读回来是乱码，靠消息子串断言的自测会永久失配（判据坏死）。
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")
 
 
 def active_shell_lines(text: str) -> list[tuple[int, str]]:
@@ -188,6 +196,50 @@ def load_guard_manifest(
         if not (scripts_dir / entry["name"]).is_file():
             errors.append(f"具名守卫文件不存在: {entry['name']}")
     return entries, errors
+
+
+def guard_files_tracked(entries: list[dict[str, str]]) -> list[str]:
+    """每个具名守卫必须**已被 git 跟踪**，而不只是存在于本机工作区。
+
+    为什么单列一条：``load_guard_manifest`` 只看 ``scripts/<name>`` 是否落在硬盘上。
+    文件在作者机器上存在、却从未 ``git add`` 时，本机这行永远不报；克隆后文件不存在，
+    才会在别人机器上炸。同一类错误已发生过一次（``check-gate-facts.py`` /
+    ``check-drive-policy.py`` / ``gate-facts.json``）。非 git 环境（tarball 解包）退化为
+    WARN 并打印原因，绝不静默跳过。
+    """
+    if not (ROOT / ".git").exists():
+        print(
+            "[WARN] 具名守卫入库校验未执行：当前目录不是 git 工作树（如 tarball 解包），"
+            "「工作区存在但未跟踪」这一状态无法判定",
+            file=sys.stderr,
+        )
+        return []
+    try:
+        probe = subprocess.run(
+            ["git", "-C", str(ROOT), "rev-parse", "--is-inside-work-tree"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+    except OSError as exc:
+        print(f"[WARN] 具名守卫入库校验未执行：无法执行 git（{exc}）", file=sys.stderr)
+        return []
+    if probe.returncode != 0:
+        print(
+            f"[WARN] 具名守卫入库校验未执行：git 不可用（{probe.stderr.strip()}）",
+            file=sys.stderr,
+        )
+        return []
+    errors: list[str] = []
+    for entry in entries:
+        rel = f"scripts/{entry['name']}"
+        proc = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files", "--error-unmatch", "--", rel],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        if proc.returncode != 0:
+            errors.append(
+                f"具名守卫未入库: {rel}（工作区存在但未被 git 跟踪，克隆上会退化为「文件不存在」）"
+            )
+    return errors
 
 
 def executable_lines(name: str, active: list[tuple[int, str]]) -> list[int]:
@@ -503,6 +555,7 @@ def main() -> int:
         )
 
     guard_entries, guard_errors = load_guard_manifest(GUARD_MANIFEST)
+    tracked_errors = guard_files_tracked(guard_entries)
     shrink_errors: list[str] = []
     index_names = index_guard_names()
     if index_names is not None:
@@ -540,7 +593,7 @@ def main() -> int:
 
     for name in new_orphans:
         print(f"[FAIL] 未登记在基线里的孤儿: {name}")
-    for error in errors + guard_errors + reach_errors + shrink_errors:
+    for error in errors + guard_errors + reach_errors + shrink_errors + tracked_errors:
         print(f"[FAIL] {error}")
     referenced = sum(bool(lines) for lines in references.values())
     print(f"SUMMARY SCANNED={len(checkers)} checkers={len(checkers)} referenced={referenced} unreferenced={len(checkers) - referenced}")
@@ -550,7 +603,7 @@ def main() -> int:
     )
     if new_orphans or reach_errors or shrink_errors:
         return 1
-    if errors or guard_errors:
+    if errors or guard_errors or tracked_errors:
         return 2
     return 0
 

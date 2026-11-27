@@ -132,8 +132,15 @@ def run(cmd: list[str]) -> str:
 # --------------------------------------------------------------------------- #
 # 四层定位
 # --------------------------------------------------------------------------- #
-def install_root() -> Path | None:
-    """安装目录：NSIS/MSI 都把 exe 落在 %LOCALAPPDATA%\\Marguerite。"""
+def build_exe_path() -> Path:
+    target = os.environ.get("CARGO_TARGET_DIR")
+    root = Path(target).resolve() if target else ROOT / "target"
+    return root / "release" / "marguerite-gui.exe"
+
+
+def install_root(explicit: Path | None = None) -> Path | None:
+    if explicit is not None:
+        return explicit.resolve() if (explicit / "marguerite-gui.exe").is_file() else None
     cands: list[Path] = []
     local = os.environ.get("LOCALAPPDATA")
     if local:
@@ -193,7 +200,24 @@ def self_test() -> int:
     if path != expected or error is not None:
         print("[SELFTEST FAIL] a real process path was not preserved")
         return 1
-    print("[SELFTEST OK] process path failure is unknown; a real path is preserved")
+    with mock.patch.dict(os.environ, {"CARGO_TARGET_DIR": ""}):
+        if build_exe_path() != ROOT / "target" / "release" / "marguerite-gui.exe":
+            print("[SELFTEST FAIL] the default build path changed")
+            return 1
+    with mock.patch.dict(os.environ, {"CARGO_TARGET_DIR": "custom-target"}):
+        if build_exe_path() != Path("custom-target").resolve() / "release" / "marguerite-gui.exe":
+            print("[SELFTEST FAIL] CARGO_TARGET_DIR was ignored")
+            return 1
+    custom_install = Path("custom-install")
+    with mock.patch.object(Path, "is_file", return_value=True):
+        if install_root(custom_install) != custom_install.resolve():
+            print("[SELFTEST FAIL] the explicit installation was ignored")
+            return 1
+    with mock.patch.object(Path, "is_file", return_value=False) as is_file:
+        if install_root(custom_install) is not None or is_file.call_count != 1:
+            print("[SELFTEST FAIL] an invalid explicit installation fell back to another copy")
+            return 1
+    print("[SELFTEST OK] process identity, build target, and explicit installation paths")
     return 0
 
 
@@ -224,6 +248,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(add_help=True)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--install-root", type=Path, help="显式指定安装目录，不回退到其他安装副本")
     ap.add_argument(
         "--strict-installer",
         action="store_true",
@@ -249,9 +274,9 @@ def main() -> int:
     if not repo_asset:
         unknown.append("仓库 webui/dist 缺失或 index.html 无资源引用（先 npm run build）")
 
-    build_exe = ROOT / "target" / "release" / "marguerite-gui.exe"
+    build_exe = build_exe_path()
     if not build_exe.is_file():
-        unknown.append("target/release/marguerite-gui.exe 缺失，无法对账构建产物层")
+        unknown.append(f"{build_exe} 缺失，无法对账构建产物层")
     facts["build_exe"] = {
         "path": str(build_exe),
         "exists": build_exe.is_file(),
@@ -261,10 +286,13 @@ def main() -> int:
     }
 
     # ---- 层 3：部署副本 ----
-    root = install_root()
+    root = install_root(args.install_root)
     facts["install_root"] = str(root) if root else None
     if root is None:
-        unknown.append("未找到安装目录（%LOCALAPPDATA%\\Marguerite 无 marguerite-gui.exe）")
+        if args.install_root is not None:
+            unknown.append(f"指定安装目录缺少 marguerite-gui.exe：{args.install_root}")
+        else:
+            unknown.append("默认安装目录未找到 marguerite-gui.exe；自定义安装请传 --install-root")
     else:
         inst_exe = root / "marguerite-gui.exe"
         inst_dist = root / "webui" / "dist"
@@ -329,7 +357,7 @@ def main() -> int:
                 # 构建产物 vs 运行二进制
                 if build_exe.is_file() and facts["build_exe"]["sha256"] != run_sha:
                     drift.append(
-                        "target/release 的二进制与运行中的不是同一份："
+                        f"构建二进制 {build_exe} 与运行中的不是同一份："
                         f"build={facts['build_exe']['sha256'][:12]} run={run_sha[:12]}"
                     )
 
@@ -384,10 +412,11 @@ def _print_human(facts: dict, drift: list[str], unknown: list[str]) -> None:
     print(f"  webui/dist      : {sd.get('files')} 文件 · {sd.get('index_asset')}")
     print(f"  index.html sha  : {str(sd.get('index_sha256'))[:16]}")
     be = facts.get("build_exe") or {}
+    print(f"  build path     : {be.get('path')}")
     if be.get("exists"):
-        print(f"  target/release  : {be['bytes']:,} B · {_fmt(be['mtime'])} · sha {str(be['sha256'])[:16]}")
+        print(f"  build exe      : {be['bytes']:,} B · {_fmt(be['mtime'])} · sha {str(be['sha256'])[:16]}")
     else:
-        print("  target/release  : 缺失")
+        print("  build exe      : 缺失")
 
     inst = facts.get("installed")
     print("\n[层3] 部署副本")

@@ -40,10 +40,15 @@ from pathlib import Path
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
+    # stderr 也要配：失败原因走 stderr，只配 stdout 时 Windows 按 cp936 落盘，
+    # 父进程用 utf-8 读回来是乱码，靠消息子串断言的自测会永久失配（判据坏死）。
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_RS = REPO_ROOT / "core" / "src" / "gateway" / "config.rs"
 PERSIST_RS = REPO_ROOT / "core" / "src" / "persistence" / "config.rs"
+PY_CONFIG_RPC = REPO_ROOT / "pyengine" / "src" / "opensquilla" / "gateway" / "rpc_config.py"
 REGISTRY = REPO_ROOT / "scripts" / "setting-readpoints.json"
 
 UI_ROOTS = [
@@ -83,6 +88,38 @@ NOT_A_SETTING = {
 CALL_RE = re.compile(
     r'apply_bool\s*\(\s*(?:&patches\s*,\s*|[a-z_][a-z0-9_]*\s*,\s*)"([^"]+)"\s*,\s*&mut\s+cfg\.([a-z_][a-z0-9_.]*)'
 )
+# 所有 apply_* 接收分支（不只布尔）：用来核对 RECOGNIZED_PATCHES 类型表。
+APPLY_CALL_RE = re.compile(
+    r'apply_(?:bool|str|usize|u64|i64|f64)\s*\(\s*(?:&patches\s*,\s*|[a-z_][a-z0-9_]*\s*,\s*)"([^"]+)"\s*,\s*&mut\s+cfg\.([a-z_][a-z0-9_.]*)'
+)
+PATCH_KIND_ENTRY_RE = re.compile(
+    r'\(\s*"([a-z][a-z0-9_.]*)"\s*,\s*PatchKind::[A-Za-z]+\s*,?\s*\)'
+)
+# Rust 类型表带类型名，用于与 Python `_PATCH_KINDS` 逐键比对。
+RUST_PATCH_KIND_RE = re.compile(
+    r'\(\s*"([a-z][a-z0-9_.]*)"\s*,\s*PatchKind::([A-Za-z]+)\s*,?\s*\)'
+)
+PY_PATCH_KIND_ENTRY_RE = re.compile(
+    r'"([a-zA-Z][a-zA-Z0-9_.]*)"\s*:\s*"(bool|str|str_or_null|uint|int|float|array|duration)"\s*,'
+)
+PY_KIND_TO_RUST = {
+    "bool": "Bool",
+    "str": "Str",
+    "str_or_null": "StrOrNull",
+    "uint": "UInt",
+    "int": "Int",
+    "float": "Float",
+    "array": "Array",
+    "duration": "Duration",
+}
+# 手工分支处理的键（不走 apply_* 闭包），类型表里有、apply 清单里没有是正常的。
+MANUAL_HANDLED = {
+    "memory.embedding.model",
+    "model.api_key",
+    "model.timeout_secs",
+    "llm_request_timeout_seconds",
+    "model_routing.candidate_models",
+}
 UI_LITERAL_RE = re.compile(r"""['"]([a-z][a-z0-9_]*(?:\.[A-Za-z0-9_]+)+)['"]""")
 SECTION_RE = re.compile(r"pub\s+([a-z_][a-z0-9_]*)\s*:\s*[A-Za-z_:<> ,]+,")
 
@@ -115,9 +152,119 @@ def slot_key(path: str) -> str:
     """
     if path.startswith("dream."):
         return "memory." + path
+    if path.startswith("embeddings."):
+        # `memory.embedding.*` 是前端契约名，槽位是 `cfg.embeddings.*`。
+        return "memory.embedding." + path.split(".", 1)[1]
     if path == "squilla_router.enabled":
         return "squilla_router.self_learning.enabled"
     return path
+
+
+def type_slot_key(path: str) -> str:
+    """槽位路径 -> 补丁键（类型表口径，不做 self_learning 重映射）。"""
+    if path.startswith("dream."):
+        return "memory." + path
+    if path.startswith("embeddings."):
+        return "memory.embedding." + path.split(".", 1)[1]
+    return path
+
+
+def accepted_patch_keys(text: str) -> set[str]:
+    """`apply_*` 真正接收的键（归一化大小写别名后）。"""
+    return {
+        snake_key(type_slot_key(m.group(2)))
+        for m in APPLY_CALL_RE.finditer(text)
+    }
+
+
+def recognized_patch_keys(text: str) -> set[str]:
+    """`RECOGNIZED_PATCHES` 类型表声明的键。"""
+    return {snake_key(m.group(1)) for m in PATCH_KIND_ENTRY_RE.finditer(text)}
+
+
+def patch_type_table_drift(text: str) -> list[str]:
+    """类型表与真实接收分支必须一一对应，任何一侧漂移都会让回报撒谎。
+
+    - 分支有、表里无：键会被误报为 `unrecognized_key`（用户看到「被忽略」，
+      实际已生效）；
+    - 表里有、分支无：键会被当正常键，但值仍被静默丢弃（本轮要根除的形状）。
+    """
+    accepted = accepted_patch_keys(text)
+    table = recognized_patch_keys(text)
+    issues = [
+        f"PATCH_TABLE_MISSING: {key}（apply_* 接收但 RECOGNIZED_PATCHES 未登记，会被误报为 unrecognized）"
+        for key in sorted(accepted - table)
+    ]
+    issues += [
+        f"PATCH_TABLE_STALE: {key}（RECOGNIZED_PATCHES 声明但无 apply_* 分支，仍会被静默丢弃）"
+        for key in sorted(table - accepted - MANUAL_HANDLED)
+    ]
+    return issues
+
+
+def _python_patch_kind_block(text: str) -> str:
+    """只取 `_PATCH_KINDS = { ... }` 字面块，避免误扫同文件其它字典。"""
+    start = text.find("_PATCH_KINDS")
+    if start < 0:
+        return ""
+    brace = text.find("{", start)
+    if brace < 0:
+        return ""
+    end = text.find("\n}", brace)
+    return text[brace : end if end >= 0 else len(text)]
+
+
+def _python_safe_path_block(text: str) -> str:
+    start = text.find("_SAFE_WRITE_PATCH_PATHS")
+    if start < 0:
+        return ""
+    brace = text.find("{", start)
+    if brace < 0:
+        return ""
+    end = text.find("\n)", brace)
+    return text[brace : end if end >= 0 else len(text)]
+
+
+def rust_patch_kinds(text: str) -> dict[str, str]:
+    return {m.group(1): m.group(2) for m in RUST_PATCH_KIND_RE.finditer(text)}
+
+
+def python_patch_kinds(text: str) -> dict[str, str]:
+    return {
+        m.group(1): PY_KIND_TO_RUST[m.group(2)]
+        for m in PY_PATCH_KIND_ENTRY_RE.finditer(_python_patch_kind_block(text))
+    }
+
+
+def python_safe_patch_paths(text: str) -> set[str]:
+    return {
+        m.group(1)
+        for m in re.finditer(
+            r'"([a-z][a-z0-9_.]*)"\s*,', _python_safe_path_block(text)
+        )
+    }
+
+
+def patch_kind_parity_failures(rust_text: str, py_text: str) -> list[str]:
+    """Rust 与 Python 对同一键的类型判定必须一致，否则两条写路径回包会分叉。
+
+    - 交集键类型不同：同一份输入在一条路上被点名、另一条路静默接受；
+    - Python safe 白名单里的键在 Python 类型表缺失：该键的类型错误不会被点名。
+    """
+    rust = rust_patch_kinds(rust_text)
+    py = python_patch_kinds(py_text)
+    if not py:
+        return ["PATCH_KIND_TABLE_MISSING: 无法解析 rpc_config.py 的 _PATCH_KINDS"]
+    failures = [
+        f"PATCH_KIND_DRIFT: {key}（Rust {rust[key]} ↔ Python {py[key]}，同一输入会得到不同判定）"
+        for key in sorted(set(rust) & set(py))
+        if rust[key] != py[key]
+    ]
+    failures += [
+        f"PATCH_KIND_MISSING: {key}（safe 白名单接收但 Python 类型表未登记，类型错误不会点名）"
+        for key in sorted(python_safe_patch_paths(py_text) - set(py))
+    ]
+    return failures
 
 
 def switch_keys() -> dict[str, str]:
@@ -338,6 +485,9 @@ def main(argv: list[str]) -> int:
     failures: list[str] = []
     rows: list[dict[str, object]] = []
 
+    failures.extend(patch_type_table_drift(read(CONFIG_RS)))
+    failures.extend(patch_kind_parity_failures(read(CONFIG_RS), read(PY_CONFIG_RPC)))
+
     for key in unregistered_switch_keys(keys, registry):
         failures.append(f"UNREGISTERED_SWITCH: {key}（config.rs 接受该布尔键但未登记读取点）")
 
@@ -412,6 +562,51 @@ def main(argv: list[str]) -> int:
         print(f"DELETED_SYMBOL_SELFTEST= {'PASS' if deleted_ok else 'FAIL'} ({detail})")
         if not deleted_ok:
             failures.append("DELETED_SYMBOL_SELFTEST_FAILED")
+        fake = (
+            'apply_bool(guard, "missing", &mut cfg.guard.missing);\n'
+            'const RECOGNIZED_PATCHES: &[(&str, PatchKind)] = &[\n'
+            '    ("guard.syntax", PatchKind::Bool),\n'
+            '    ("memory.embedding.model", PatchKind::StrOrNull),\n'
+            '];\n'
+        )
+        drift = patch_type_table_drift(fake)
+        drift_ok = any("PATCH_TABLE_MISSING: guard.missing" in item for item in drift)
+        print(
+            f"PATCH_TABLE_SELFTEST= {'PASS' if drift_ok else 'FAIL'} "
+            f"(apply 有、类型表无的键会被点名)"
+        )
+        if not drift_ok:
+            failures.append("PATCH_TABLE_SELFTEST_FAILED")
+        fake_kinds_rust = (
+            'const RECOGNIZED_PATCHES: &[(&str, PatchKind)] = &[\n'
+            '    ("naming.enabled", PatchKind::Bool),\n'
+            '    ("privacy.disable_network_observability", PatchKind::Bool),\n'
+            "];\n"
+        )
+        fake_kinds_py = (
+            "_PATCH_KINDS: dict[str, str] = {\n"
+            '    "naming.enabled": "str",\n'
+            '    "privacy.disable_network_observability": "bool",\n'
+            "}\n"
+            "_SAFE_WRITE_PATCH_PATHS = frozenset(\n"
+            "    {\n"
+            '        "naming.enabled",\n'
+            '        "skills.coding_mode",\n'
+            "    }\n"
+            ")\n"
+        )
+        kind_failures = patch_kind_parity_failures(fake_kinds_rust, fake_kinds_py)
+        drift_named = any("PATCH_KIND_DRIFT: naming.enabled" in item for item in kind_failures)
+        missing_named = any(
+            "PATCH_KIND_MISSING: skills.coding_mode" in item for item in kind_failures
+        )
+        kind_ok = drift_named and missing_named
+        print(
+            f"PATCH_KIND_SELFTEST= {'PASS' if kind_ok else 'FAIL'} "
+            f"(Rust/Python 类型不一致与 safe 键漏登记都会被点名)"
+        )
+        if not kind_ok:
+            failures.append("PATCH_KIND_SELFTEST_FAILED")
 
     if as_json:
         print(f"SCANNED={len(keys)}", file=sys.stderr)

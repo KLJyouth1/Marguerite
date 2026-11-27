@@ -1,0 +1,17 @@
+{
+  "server": "fake_ready",
+  "claimedState": "verified",
+  "at": "2026-11-10T22:10:00+08:00",
+  "launch": {
+    "command": "python",
+    "args": ["scripts/mcp-honesty-fixtures/fake_ready_server.py"],
+    "url": null
+  },
+  "pin": { "package": "fake-ready-server==1.0.0", "pinnedWith": [] },
+  "toolsCount": 3,
+  "schemaBytes": 900,
+  "ok": true,
+  "error": null,
+  "probe": { "tool": "fake_ping", "ok": true },
+  "needsTarget": null
+}

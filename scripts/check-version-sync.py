@@ -24,11 +24,12 @@
 
 ## 用法
     python scripts/check-version-sync.py            # 门禁：不一致则 exit 1
-    python scripts/check-version-sync.py --fix      # 统一到 core 的版本
+    python scripts/check-version-sync.py --fix      # 统一到 core 的版本（自动可修项）
     python scripts/check-version-sync.py --print    # 只打印对照表
 
 ## 退出码
-    0 = 一致（或 --fix 后已一致）
+    0 = 一致；或 --fix 后**自动可修项**已一致（官网 data-ver 仍漂移时逐条打印 MANUAL，
+        不下调门禁强度：普通模式仍 exit 1）
     1 = 存在漂移
     2 = 单一事实源/目标文件缺失或解析失败
 """
@@ -285,29 +286,50 @@ def main() -> int:
         still.extend(rstill)
         if rbroken:
             still.extend(p for p, _ in rbroken)
-        # WEBSITE_FILES participate in drift detection above but are not rewritten
-        # by --fix. Re-check them instead of claiming every location was unified.
+        # WEBSITE_FILES 参与漂移判定，但 --fix **不重写**它们：官网的 `data-ver`
+        # 展示位是人工维护的文案，同一个元素里可能同时写着应用版本、引擎版本或年份，
+        # 按「3 段数字」自动替换会误伤非应用版本的数字（这正是旧的 `--fix` 把
+        # website 计入 `still` 却从不重写它、导致「只要有漂移就必然 exit 1」的成因）。
+        # 现在把它们单列为 MANUAL：`--fix` 只承诺「自动可修项已一致」，
+        # 官网展示位仍需人工改；普通模式（无 --fix）依旧把它们算进 drifted 并 exit 1，
+        # 门禁强度不降——只是不再让 --fix 为一个它不负责的位置报失败。
+        manual = []
         for site_rel in WEBSITE_FILES:
             html = io.open(os.path.join(ROOT, site_rel), encoding="utf-8").read()
             found = re.findall(r'data-ver[^>]*?>([^<]*)<', html)
             found += [m for m in re.findall(r'data-ver[^>]*>([^<]{0,80})', html) if m not in found]
             vers = sorted({v for v in re.findall(r'\d+\.\d+\.\d+', " ".join(found))})
             if vers != [canon]:
-                still.append(f"{site_rel} data-ver")
+                manual.append(f"{site_rel} data-ver = {','.join(vers) or '(解析不到)'}")
         if still:
             print(f"[check-version-sync] FAIL: --fix 后仍漂移: {still}", file=sys.stderr)
             return 1
+        for item in manual:
+            print(
+                f"[check-version-sync] MANUAL: {item} —— 自动修复不覆盖官网展示位，请人工改到 {canon}",
+                file=sys.stderr,
+            )
         print(f"[check-version-sync] OK — 已统一 {fixed} 个文件到 {canon}")
         return 0
 
     if drifted:
+        website_only = [d for d in drifted if any(d.startswith(f"{s} ") for s in WEBSITE_FILES)]
+        auto = [d for d in drifted if d not in website_only]
         print(
             f"[check-version-sync] FAIL: {len(drifted)} 处版本号与 {CANON} 的 {canon} 不一致:",
             file=sys.stderr,
         )
         for path in drifted:
             print(f"  - {path}", file=sys.stderr)
-        print("  修复：python scripts/check-version-sync.py --fix", file=sys.stderr)
+        if auto:
+            print("  修复：python scripts/check-version-sync.py --fix", file=sys.stderr)
+        if website_only:
+            print(
+                "  带 data-ver 的官网展示位只能人工改：--fix 不重写官网文案"
+                "（同一元素可能同时含应用版本/引擎版本/年份，机械替换会误伤），"
+                f"请手工改到 {canon}",
+                file=sys.stderr,
+            )
         return 1
 
     print(

@@ -9,18 +9,21 @@ run prints `SUMMARY PASS=n FAILED=n UNVERIFIED=n` and never the stock
 nothing, and failed the e2e item even when every spec passed — a permanently
 red ratchet is worse than no ratchet, because it trains people to ignore red.
 
-This script is the single place that decides the e2e verdict, and it keeps the
-three states distinct instead of collapsing them:
+Three states are kept apart, plus a fourth for by-design skips:
 
   PASS        assertions ran and matched
-  FAILED      assertions ran and did not match
-  UNVERIFIED  the test ended without a single expect step (setup blew up,
-              timeout before the first assertion) — neither pass nor failure
+  FAILED      the test did not pass (whether or not it got as far as an assertion)
+  UNVERIFIED  the test finished (passed) without a single expect step — neither
+              pass nor failure; a harness smell that always turns the gate red
+  SKIPPED     explicit `test.skip()` (e.g. OPENSQUILLA_E2E_LIVE off) — never
+              counted as PASS; how many are tolerated is pinned by --max-skip
 
 Exit codes
 ----------
-0  Playwright succeeded, no UNVERIFIED, and pass count >= the baseline
-1  verdict is red (Playwright failed / below baseline / UNVERIFIED present)
+0  Playwright succeeded, no FAILED, no UNVERIFIED, skipped ≤ --max-skip,
+   and pass count >= the baseline
+1  verdict is red (Playwright failed / below baseline / UNVERIFIED present /
+   more skips than allowed)
 2  contract not met: no parseable SUMMARY line, so the run proves nothing
 
 A missing SUMMARY line is exit 2, never exit 0. "Could not read the result" is
@@ -29,7 +32,7 @@ not a pass.
 Usage
 -----
   python scripts/webui_e2e_summary.py [--input FILE] [--min-pass N]
-                                      [--playwright-rc R] [--json]
+                                      [--max-skip N] [--playwright-rc R] [--json]
   python scripts/webui_e2e_summary.py --self-test
 """
 
@@ -45,33 +48,39 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 SUMMARY_RE = re.compile(
-    r"^SUMMARY\s+PASS=(\d+)\s+FAILED=(\d+)\s+UNVERIFIED=(\d+)\s*$"
+    r"^SUMMARY\s+PASS=(\d+)\s+FAILED=(\d+)\s+UNVERIFIED=(\d+)(?:\s+SKIPPED=(\d+))?\s*$"
 )
-CASE_RE = re.compile(r"^(PASS|FAILED|UNVERIFIED)\s+(\S+):(\d+):\d+\s+(.*)$")
+CASE_RE = re.compile(r"^(PASS|FAILED|UNVERIFIED|SKIPPED)\s+(\S+):(\d+):\d+\s+(.*)$")
 
 # Fixtures are real reporter output, copied from the format contract in
 # webui/e2e/three-state-reporter.mjs (onTestEnd + onEnd), not invented prose.
 FIXTURE_ALL_PASS = "\n".join([
     "PASS e2e/theme.spec.ts:12:1 theme tokens apply",
     "PASS e2e/theme.spec.ts:30:1 theme survives reload",
-    "SUMMARY PASS=2 FAILED=0 UNVERIFIED=0",
-    "PASS_RATE=2/(2+0)=100.00% (UNVERIFIED excluded)",
-    "UNVERIFIED is neither failure nor pass.",
+    "SUMMARY PASS=2 FAILED=0 UNVERIFIED=0 SKIPPED=0",
+    "PASS_RATE=2/(2+0)=100.00% (UNVERIFIED/SKIPPED excluded)",
+    "UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.",
 ])
 FIXTURE_ASSERTION_FAILED = "\n".join([
     "PASS e2e/theme.spec.ts:12:1 theme tokens apply",
     "FAILED e2e/theme.spec.ts:44:1 approval card survives late idle frame",
     "  Error: expect(received).toBeVisible()",
-    "SUMMARY PASS=1 FAILED=1 UNVERIFIED=0",
-    "PASS_RATE=1/(1+1)=50.00% (UNVERIFIED excluded)",
-    "UNVERIFIED is neither failure nor pass.",
+    "SUMMARY PASS=1 FAILED=1 UNVERIFIED=0 SKIPPED=0",
+    "PASS_RATE=1/(1+1)=50.00% (UNVERIFIED/SKIPPED excluded)",
+    "UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.",
 ])
-FIXTURE_SETUP_FAILED = "\n".join([
+FIXTURE_NO_ASSERTION = "\n".join([
     "UNVERIFIED e2e/logs-detail.spec.ts:9:1 sidecar detail view renders",
-    "  Error: browser.newContext: Test ended",
-    "SUMMARY PASS=0 FAILED=0 UNVERIFIED=1",
-    "PASS_RATE=0/(0+0)=N/A (UNVERIFIED excluded)",
-    "UNVERIFIED is neither failure nor pass.",
+    "SUMMARY PASS=0 FAILED=0 UNVERIFIED=1 SKIPPED=0",
+    "PASS_RATE=0/(0+0)=N/A (UNVERIFIED/SKIPPED excluded)",
+    "UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.",
+])
+FIXTURE_SKIPPED = "\n".join([
+    "PASS e2e/approval-card.spec.ts:74:3 exec approval renders the command",
+    "SKIPPED e2e/approval-card.spec.ts:284:3 live gateway approval resumes the run",
+    "SUMMARY PASS=1 FAILED=0 UNVERIFIED=0 SKIPPED=1",
+    "PASS_RATE=1/(1+0)=100.00% (UNVERIFIED/SKIPPED excluded)",
+    "UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.",
 ])
 FIXTURE_NO_SUMMARY = "Running 3 tests using 1 worker\n"
 
@@ -91,6 +100,7 @@ def parse_reporter_output(text: str) -> dict:
                 "pass": int(match.group(1)),
                 "failed": int(match.group(2)),
                 "unverified": int(match.group(3)),
+                "skipped": int(match.group(4) or 0),
             }
             summary_cases = pending_cases
             pending_cases = []
@@ -107,6 +117,7 @@ def parse_reporter_output(text: str) -> dict:
         "pass": sum(1 for c in summary_cases if c["state"] == "PASS"),
         "failed": sum(1 for c in summary_cases if c["state"] == "FAILED"),
         "unverified": sum(1 for c in summary_cases if c["state"] == "UNVERIFIED"),
+        "skipped": sum(1 for c in summary_cases if c["state"] == "SKIPPED"),
     }
     drift = None
     if summary is not None and summary != counted:
@@ -119,10 +130,11 @@ def parse_reporter_output(text: str) -> dict:
     }
 
 
-def decide(parsed: dict, *, playwright_rc: int, min_pass: int) -> tuple[int, str, str]:
+def decide(parsed: dict, *, playwright_rc: int, min_pass: int,
+           max_skip: int = 0) -> tuple[int, str, str]:
     """Map (reporter totals, playwright rc, baseline) to an exit code + reason."""
-    if min_pass < 0:
-        return 2, "INVALID_BASELINE", "min_pass must be non-negative"
+    if min_pass < 0 or max_skip < 0:
+        return 2, "INVALID_BASELINE", "min_pass / max_skip must be non-negative"
     summary = parsed["summary"]
     if summary is None:
         return 2, "NO_SUMMARY", (
@@ -138,7 +150,7 @@ def decide(parsed: dict, *, playwright_rc: int, min_pass: int) -> tuple[int, str
         return 1, "PLAYWRIGHT_FAILED", (
             f"playwright exit {playwright_rc} "
             f"(PASS={summary['pass']} FAILED={summary['failed']} "
-            f"UNVERIFIED={summary['unverified']})"
+            f"UNVERIFIED={summary['unverified']} SKIPPED={summary['skipped']})"
         )
     if summary["failed"] > 0:
         return 1, "ASSERTION_FAILED", f"{summary['failed']} assertion(s) failed"
@@ -146,6 +158,14 @@ def decide(parsed: dict, *, playwright_rc: int, min_pass: int) -> tuple[int, str
         return 1, "UNVERIFIED_PRESENT", (
             f"{summary['unverified']} test(s) ended without an assertion; "
             "skip is not pass"
+        )
+    # 显式 skip 不进 PASS（不计入 baseline），但「按设计跳过」与「跑到一半没断言」
+    # 必须分开记：前者是 OPENSQUILLA_E2E_LIVE 这类开关性用例，后者是 harness 故障。
+    # 允许的跳过条数由 --max-skip 钉死，多跳一条即判红（棘轮只许收紧）。
+    if summary["skipped"] > max_skip:
+        return 1, "UNEXPECTED_SKIPS", (
+            f"{summary['skipped']} test(s) skipped > allowed {max_skip}; "
+            "skipped tests are excluded from PASS, so this is not a green run"
         )
     if summary["pass"] == 0:
         return 1, "NO_PASSING_TESTS", "zero passing assertions is no evidence, not a green run"
@@ -155,25 +175,30 @@ def decide(parsed: dict, *, playwright_rc: int, min_pass: int) -> tuple[int, str
         )
     return 0, "GREEN", (
         f"PASS={summary['pass']} ≥ baseline {min_pass}, "
-        "FAILED=0, UNVERIFIED=0"
+        f"FAILED=0, UNVERIFIED=0, SKIPPED={summary['skipped']} ≤ {max_skip}"
     )
 
 
 def self_test() -> int:
     checks = [
-        # (name, text, playwright_rc, min_pass, expected code, expected status)
-        ("all green", FIXTURE_ALL_PASS, 0, 2, 0, "GREEN"),
-        ("below baseline", FIXTURE_ALL_PASS, 0, 3, 1, "BELOW_BASELINE"),
-        ("assertion failure", FIXTURE_ASSERTION_FAILED, 1, 1, 1, "PLAYWRIGHT_FAILED"),
-        ("assertion failure, rc lost", FIXTURE_ASSERTION_FAILED, 0, 1, 1, "ASSERTION_FAILED"),
-        ("setup failure is unverified", FIXTURE_SETUP_FAILED, 1, 0, 1, "PLAYWRIGHT_FAILED"),
-        ("unverified blocks a green rc", FIXTURE_SETUP_FAILED, 0, 0, 1, "UNVERIFIED_PRESENT"),
-        ("no summary is unverifiable", FIXTURE_NO_SUMMARY, 0, 0, 2, "NO_SUMMARY"),
-        ("empty output is unverifiable", "", 0, 0, 2, "NO_SUMMARY"),
-        ("negative baseline is rejected", FIXTURE_ALL_PASS, 0, -1, 2, "INVALID_BASELINE"),
+        # (name, text, playwright_rc, min_pass, max_skip, expected code, expected status)
+        ("all green", FIXTURE_ALL_PASS, 0, 2, 0, 0, "GREEN"),
+        ("below baseline", FIXTURE_ALL_PASS, 0, 3, 0, 1, "BELOW_BASELINE"),
+        ("assertion failure", FIXTURE_ASSERTION_FAILED, 1, 1, 0, 1, "PLAYWRIGHT_FAILED"),
+        ("assertion failure, rc lost", FIXTURE_ASSERTION_FAILED, 0, 1, 0, 1, "ASSERTION_FAILED"),
+        ("no-assertion test is unverified", FIXTURE_NO_ASSERTION, 1, 0, 0, 1, "PLAYWRIGHT_FAILED"),
+        ("unverified blocks a green rc", FIXTURE_NO_ASSERTION, 0, 0, 0, 1, "UNVERIFIED_PRESENT"),
+        # 显式 skip 单列一档：不计入 PASS（pass 仍须达到 baseline），但不再
+        # 把「按设计跳过」当成 harness 故障；允许多少条由 max_skip 钉死。
+        ("by-design skip within allowance", FIXTURE_SKIPPED, 0, 1, 1, 0, "GREEN"),
+        ("by-design skip beyond allowance", FIXTURE_SKIPPED, 0, 1, 0, 1, "UNEXPECTED_SKIPS"),
+        ("no summary is unverifiable", FIXTURE_NO_SUMMARY, 0, 0, 0, 2, "NO_SUMMARY"),
+        ("empty output is unverifiable", "", 0, 0, 0, 2, "NO_SUMMARY"),
+        ("negative baseline is rejected", FIXTURE_ALL_PASS, 0, -1, 0, 2, "INVALID_BASELINE"),
         (
             "zero passing tests is not green",
-            "SUMMARY PASS=0 FAILED=0 UNVERIFIED=0",
+            "SUMMARY PASS=0 FAILED=0 UNVERIFIED=0 SKIPPED=0",
+            0,
             0,
             0,
             1,
@@ -181,9 +206,10 @@ def self_test() -> int:
         ),
     ]
     failures = 0
-    for name, text, prc, min_pass, want_code, want_status in checks:
+    for name, text, prc, min_pass, max_skip, want_code, want_status in checks:
         parsed = parse_reporter_output(text)
-        code, status, detail = decide(parsed, playwright_rc=prc, min_pass=min_pass)
+        code, status, detail = decide(
+            parsed, playwright_rc=prc, min_pass=min_pass, max_skip=max_skip)
         ok = code == want_code and status == want_status
         print(f"  [{'PASS' if ok else 'FAIL'}] {name}: "
               f"code={code} status={status}"
@@ -209,9 +235,9 @@ def self_test() -> int:
         + "\nSUMMARY PASS=5 FAILED=0 UNVERIFIED=0\n"
     )
     parsed = parse_reporter_output(later)
-    code, status, detail = decide(parsed, playwright_rc=0, min_pass=5)
+    code, status, detail = decide(parsed, playwright_rc=0, min_pass=5, max_skip=0)
     if (
-        parsed["summary"] == {"pass": 5, "failed": 0, "unverified": 0}
+        parsed["summary"] == {"pass": 5, "failed": 0, "unverified": 0, "skipped": 0}
         and (code, status) == (0, "GREEN")
     ):
         print("  [PASS] counterexample blocked: last complete reporter segment wins")
@@ -238,6 +264,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--input", help="reporter output file (default: stdin)")
     parser.add_argument("--min-pass", type=non_negative_int, default=0,
                         help="baseline the PASS total must reach")
+    parser.add_argument("--max-skip", type=non_negative_int, default=0,
+                        help="how many by-design SKIPPED tests the run may contain "
+                             "(they never count towards --min-pass)")
     parser.add_argument("--playwright-rc", type=int, default=0,
                         help="exit code of the playwright run being judged")
     parser.add_argument("--json", action="store_true", help="machine readable output")
@@ -258,8 +287,10 @@ def main(argv: list[str]) -> int:
 
     parsed = parse_reporter_output(text)
     code, status, detail = decide(
-        parsed, playwright_rc=args.playwright_rc, min_pass=args.min_pass)
-    summary = parsed["summary"] or {"pass": 0, "failed": 0, "unverified": 0}
+        parsed, playwright_rc=args.playwright_rc, min_pass=args.min_pass,
+        max_skip=args.max_skip)
+    summary = parsed["summary"] or {
+        "pass": 0, "failed": 0, "unverified": 0, "skipped": 0}
 
     if args.json:
         print(json.dumps({
@@ -268,6 +299,7 @@ def main(argv: list[str]) -> int:
             "detail": detail,
             "playwright_rc": args.playwright_rc,
             "min_pass": args.min_pass,
+            "max_skip": args.max_skip,
             "summary": parsed["summary"],
             "counted": parsed["counted"],
             "drift": parsed["drift"],
@@ -277,7 +309,9 @@ def main(argv: list[str]) -> int:
         print(
             f"E2E_SUMMARY status={status} pass={summary['pass']} "
             f"failed={summary['failed']} unverified={summary['unverified']} "
-            f"min_pass={args.min_pass} playwright_rc={args.playwright_rc} "
+            f"skipped={summary['skipped']} "
+            f"min_pass={args.min_pass} max_skip={args.max_skip} "
+            f"playwright_rc={args.playwright_rc} "
             f"exit={code} detail={detail}"
         )
     return code

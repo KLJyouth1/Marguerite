@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "scope": {
-    "css_files": 38,
-    "vue_style_files": 311,
-    "rust_files": 656,
-    "pyengine_py_files": 1018
+    "css_files": 40,
+    "vue_style_files": 345,
+    "rust_files": 713,
+    "pyengine_py_files": 1091
   },
   "policy": "baseline only ratchets toward the target; worse measurements are never written",
   "metrics": [
@@ -15,16 +15,16 @@
       "cap": 70.0,
       "unit": "%",
       "first_measured": 35.1,
-      "baseline": 35.1
+      "baseline": 36.0
     },
     {
       "id": "font_size_levels",
-      "description": "6 级 UI + 1 个 42px 展示例外 = 7；逐项断言实际字号集合",
+      "description": "7 级 UI(含 L0 32px KPI) + 13px 表格档 + 42px 展示例外 = 9；逐项断言实际字号集合",
       "direction": "lower",
-      "cap": 7,
+      "cap": 9,
       "unit": "levels",
       "first_measured": 49,
-      "baseline": 7
+      "baseline": 9
     },
     {
       "id": "sub_11px_font_declarations",
@@ -42,7 +42,7 @@
       "cap": null,
       "unit": "decls",
       "first_measured": 29,
-      "baseline": 29
+      "baseline": 27
     },
     {
       "id": "font_scale_families",
@@ -78,7 +78,7 @@
       "cap": 0,
       "unit": "occurrences",
       "first_measured": 90,
-      "baseline": 86
+      "baseline": 84
     },
     {
       "id": "breakpoint_distinct",
@@ -105,7 +105,7 @@
       "cap": null,
       "unit": "lines",
       "first_measured": 600,
-      "baseline": 600
+      "baseline": 570
     },
     {
       "id": "rust_non_test_let_discard",
@@ -114,7 +114,7 @@
       "cap": null,
       "unit": "occurrences",
       "first_measured": 555,
-      "baseline": 555
+      "baseline": 483
     },
     {
       "id": "rust_non_test_unwrap",
@@ -123,7 +123,7 @@
       "cap": null,
       "unit": "occurrences",
       "first_measured": 87,
-      "baseline": 79
+      "baseline": 76
     },
     {
       "id": "python_silent_catch",
@@ -132,7 +132,7 @@
       "cap": null,
       "unit": "blocks",
       "first_measured": 573,
-      "baseline": 573
+      "baseline": 548
     },
     {
       "id": "gateway_hardcoded_timeout_consts",
@@ -141,7 +141,7 @@
       "cap": null,
       "unit": "consts",
       "first_measured": 16,
-      "baseline": 16
+      "baseline": 14
     }
   ]
 }

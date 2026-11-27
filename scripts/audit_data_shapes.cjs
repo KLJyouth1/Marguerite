@@ -1,8 +1,9 @@
 // 审计四：数据结构对账——webui 读取的字段 vs 网关返回的真实结构
 const WebSocket = require('ws');
 const fs = require('fs');
-const TOKEN_PATH = process.env.LOCALAPPDATA + '/Marguerite/gateway-token';
-let token = ''; try { token = fs.readFileSync(TOKEN_PATH, 'utf8').trim(); } catch {}
+const { resolveTokenPath, readToken } = require('./lib/gateway_token.cjs');
+const TOKEN_PATH = resolveTokenPath(18790);
+let token = readToken(18790);
 const ws = new WebSocket('ws://127.0.0.1:18790/ws');
 let id = 0; const pending = new Map();
 function rpc(method, params = {}) {

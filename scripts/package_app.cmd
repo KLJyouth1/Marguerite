@@ -24,10 +24,11 @@ setlocal
 
 if not defined MARGUERITE_CHANNEL set "MARGUERITE_CHANNEL=%~1"
 if not defined MARGUERITE_CHANNEL set "MARGUERITE_CHANNEL=public"
-if /I not "%MARGUERITE_CHANNEL%"=="public" if /I not "%MARGUERITE_CHANNEL%"=="internal" (
-    echo [pkg][ERROR] MARGUERITE_CHANNEL must be public or internal
+if /I not "%MARGUERITE_CHANNEL%"=="public" (
+    echo [pkg][ERROR] unified official package only: MARGUERITE_CHANNEL must be public
     exit /b 1
 )
+if not defined MARGUERITE_SITE_BASE_URL set "MARGUERITE_SITE_BASE_URL=http://127.0.0.1:8790"
 
 REM ---- 0. ----
 set "REPO_ROOT=%~dp0.."
@@ -40,6 +41,28 @@ call "%~dp0build-target.cmd" "marguerite-package-%MARGUERITE_CHANNEL%"
 if errorlevel 1 exit /b 1
 if not defined CARGO_TARGET_DIR exit /b 1
 set "TARGET_DIR=%CARGO_TARGET_DIR%"
+
+REM --------- Step 0d. worktree debt ratchet (fail-closed, added 2026-11-11) ----------
+REM Gate is "no NEW debt beyond baseline", NOT "zero debt": known debt is
+REM pinned in the ledger. Demanding 0 would make the package unbuildable today.
+REM RED happens only in two cases: new hits outside baseline, or entries that
+REM are already fixed but left in the ledger (when debt shrinks you MUST delete
+REM the entries, never just edit the pinned number).
+REM exit 3 = not applicable on this host (ledger belongs to another machine /
+REM no linked worktree) -> explicit SKIP, not a pass.
+REM This block MUST stay at top level. Inside an if (...) block, goto breaks.
+echo [0d] worktree debt ratchet (scripts\check-worktree-debt.py)...
+python "%REPO_ROOT%\scripts\check-worktree-debt.py"
+set "WTDEBT_RC=%ERRORLEVEL%"
+if "%WTDEBT_RC%"=="0" goto :wtdebt_ok
+if "%WTDEBT_RC%"=="3" goto :wtdebt_skip
+echo [ERROR] worktree debt ratchet failed (rc=%WTDEBT_RC%) - packaging aborted.
+echo [ERROR] new debt: fix it, or pin it in scripts\worktree-debt-ledger.json
+echo [ERROR] with a reason + changedAt; a fixed item must be deleted from the ledger.
+exit /b 1
+:wtdebt_skip
+echo [0d][SKIP] not applicable on this machine (skip is not a pass).
+:wtdebt_ok
 
 REM ---- 1. ----
 REM 2026-10-22 `rmdir /s /q "%TARGET_DIR%" 2>nul` ** **
@@ -151,6 +174,30 @@ if errorlevel 1 (
     exit /b 1
 )
 
+REM ---- 3b. wallclock assertion gate (fail-closed, added 2026-11-10) ----
+REM Why: verify.sh dispatches check-wallclock-assertions.py, but the packaging
+REM path did not reference it, so a red gate could still be packaged.
+REM Blocks: tests asserting on wall-clock elapsed time (flaky by construction).
+echo [pkg] wallclock assertion gate ...
+python "%REPO_ROOT%\scripts\check-wallclock-assertions.py"
+if errorlevel 1 (
+    echo [pkg][ERROR] wallclock assertion gate failed - packaging aborted
+    echo [pkg][ERROR] re-run: python scripts\check-wallclock-assertions.py
+    exit /b 1
+)
+
+REM ---- 3c. MCP readiness honesty gate (fail-closed, added 2026-11-10) ----
+REM Why: verify.sh dispatches check-mcp-honesty.py, but the packaging path did not
+REM reference it, so a red gate could still be packaged.
+REM Blocks: "verified" MCP servers without a pinned version / real tools/call
+REM evidence, and needs_target failures misreported as failed.
+echo [pkg] MCP readiness honesty gate ...
+python "%REPO_ROOT%\scripts\check-mcp-honesty.py"
+if errorlevel 1 (
+    echo [pkg][ERROR] MCP readiness honesty gate failed - packaging aborted
+    echo [pkg][ERROR] re-run: python scripts\check-mcp-honesty.py --self-test
+    exit /b 1
+)
 where cargo >nul 2>nul
 if errorlevel 1 (
  echo [pkg][ ] cargo Rust PATH https://rustup.rs
@@ -159,6 +206,31 @@ if errorlevel 1 (
 
 REM ---- 4. cargo --offline ----
 set "OFFLINE="
+
+REM ---- 4b. native pyengine freshness (fail-closed, 2026-11-12) ----
+REM build.rs only re-copies plaintext when NATIVE.json is absent. If the native
+REM tree was built from older sources, packaging would silently ship the old
+REM router (no model_rewrite_gate). Fail here instead - never ship silently.
+echo [4b] native pyengine freshness (scripts\check-shipped-resources.py)...
+python "%REPO_ROOT%\scripts\check-shipped-resources.py"
+if errorlevel 1 (
+    echo [pkg][ERROR] staged pyengine is stale ^(sourceFingerprint mismatch^) or carries shipped source
+    echo [pkg][ERROR] re-run: python scripts\compile_pyengine_native.py, then package again
+    exit /b 1
+)
+
+REM ---- 4c. router artifact guard (fail-closed, added 2026-11-26) ----
+REM Why: scripts/check-lfs-models.py existed since the 2026-10-12 LFS incident,
+REM but the packaging path never invoked it, so a pointer bundle (133 B vs the
+REM 23 MB manifest entry) could still ship. Verify the staged artifacts against
+REM artifact_manifest.json BEFORE cargo tauri build consumes them.
+echo [4c] router artifact guard (scripts\check-lfs-models.py)...
+python "%REPO_ROOT%\scripts\check-lfs-models.py" "%TAURI_DIR%\resources\pyengine\src\opensquilla\squilla_router\models\v4.2_phase3_inference"
+if errorlevel 1 (
+ echo [pkg][ERROR] router artifact guard failed (missing / LFS pointer / sha256 mismatch)
+ echo [pkg][ERROR] re-run: git lfs pull, then python scripts\check-lfs-models.py
+ exit /b 1
+)
 
 REM ---- 5. MSI + NSIS WebView2 offlineInstaller ----
 REM tauri bundling

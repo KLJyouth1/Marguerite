@@ -15,7 +15,7 @@
 这个事实在仓库里没有任何自动化守卫，只靠 AGENTS.md 的一段注释提醒。
 注释会被忽略，守卫不会。
 
-# 本脚本断言的八条不变量
+# 本脚本断言的九条不变量
 
 1. 主窗口 `url` 指向网关 `/control/`，或指向 `splash.html` 且 `lib.rs` 具备
    「就绪后 navigate 到 /control/」的完整链路（2026-10-23 起的真实启动流程）；
@@ -25,7 +25,13 @@
 5. `gui/src` 目录不存在（前端已归档，见 docs/prd/2026-10-21-gui-react-retire.md）；
 6. splash 页的「跳过」入口必须首帧可见（不得延迟到 N 秒才显示）；
 7. splash 的品牌额外停留上限不超过 1.2s，且禁止恢复 2026-10-29 的 6–30s 随机纯等待；
-8. `script-src` 不得含 `unsafe-inline`，splash/index 不得含内联脚本或内联事件属性。
+8. `script-src` 不得含 `unsafe-inline`，splash/index 不得含内联脚本或内联事件属性；
+9. splash.js 的「进入控制台」不得写死回环端口，必须经 `app_control_url` 由壳下发。
+
+> 第 9 条补的是 2026-11-14 修复的漏网：此前 `splash.js` 写死
+> `http://localhost:18790/control/`，而本脚本只读 `splash.html`、
+> `check-hardcoded-values.py` 的扫描范围又只有 `webui/src`（不含 `webui/public`），
+> 于是「改端口忘改 splash」没有任何门禁能看见。
 
 退出码：0 = 全部成立；1 = 有不变量被破坏（逐条打印原因）。
 `--self-check`：用合成夹具验证判定函数本身（不依赖当前工作区），0 = 自检通过。
@@ -42,6 +48,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CONF = ROOT / "gui" / "src-tauri" / "tauri.conf.json"
 LIB_RS = ROOT / "gui" / "src-tauri" / "src" / "lib.rs"
 SPLASH_PAGE = ROOT / "webui" / "public" / "splash.html"
+SPLASH_SCRIPT = ROOT / "webui" / "public" / "splash.js"
 INDEX_PAGE = ROOT / "webui" / "index.html"
 
 # 网关托管前端的位置。桌面端是"壳 + 网关托管"架构，不是"壳 + 本地 dist"。
@@ -163,6 +170,25 @@ def check_splash_page(html: str) -> list[str]:
     return failures
 
 
+def check_splash_script(script: str) -> list[str]:
+    """splash.js 的控制台地址必须由壳下发，不得写死回环端口。
+
+    纯函数，便于用合成夹具自检。为什么查 `localhost:<port>` 而不是只查 `/control/`：
+    地址形态可以变，端口写死才是「单一事实源」被破坏的判据。
+    """
+    failures: list[str] = []
+    if re.search(r"localhost:\d{1,5}", script) or re.search(r"127\.0\.0\.1:\d{1,5}", script):
+        failures.append(
+            "splash.js 写死了回环地址端口 —— 端口单一事实源是 core 的 DEFAULT_PORT，"
+            "\n     → 必须经 invoke('app_control_url') 由壳下发；非桌面壳用 location.origin 兜底"
+        )
+    if "app_control_url" not in script:
+        failures.append(
+            "splash.js 未调用 app_control_url —— 「进入控制台」不再由壳下发地址"
+        )
+    return failures
+
+
 def main() -> int:
     failures: list[str] = []
 
@@ -236,6 +262,12 @@ def main() -> int:
     else:
         failures.extend(check_splash_page(SPLASH_PAGE.read_text(encoding="utf-8")))
 
+    # 9. splash.js：控制台地址必须由壳下发（端口单一事实源）
+    if not SPLASH_SCRIPT.exists():
+        failures.append(f"找不到 {SPLASH_SCRIPT.relative_to(ROOT)}（splash 进入控制台地址无法校验）")
+    else:
+        failures.extend(check_splash_script(SPLASH_SCRIPT.read_text(encoding="utf-8")))
+
     print("=== gui 壳架构不变量 ===")
     print(f"  主窗口 url      : {windows[0].get('url') if windows else '(缺失)'}")
     print(f"  frontendDist    : {build.get('frontendDist')}")
@@ -252,6 +284,7 @@ def main() -> int:
 
     print("[PASS] 主窗口经网关加载 webui，frontendDist = webui/dist，gui/src 不存在。")
     print("[PASS] splash 跳过入口首帧可见；品牌额外停留上限 <= 1200ms，无 6–30s 随机等待。")
+    print("[PASS] splash.js 控制台地址经 app_control_url 由壳下发，未写死回环端口。")
     print("闸门通过：单一前端架构成立。")
     return 0
 
@@ -311,6 +344,13 @@ fn branch(last: ControlProbe, handle: Handle) {
         ("splash 外置脚本允许", good_page + "<script src=\"/splash.js\"></script>", 0),
     ]
 
+    script_cases: list[tuple[str, str, int]] = [
+        ("splash 脚本经壳取地址", "invoke('app_control_url').then(go)", 0),
+        ("splash 脚本写死回环端口", "location.assign('http://localhost:18790/control/')", 1),
+        ("splash 脚本写死 127.0.0.1 端口", "location.assign('http://127.0.0.1:18790/control/')", 1),
+        ("splash 脚本缺少壳命令", "location.assign(location.origin + '/control/')", 1),
+    ]
+
     csp_cases: list[tuple[str, str, int]] = [
         ("CSP 同源脚本允许", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'", 0),
         ("CSP 内联脚本拒绝", "default-src 'self'; script-src 'self' 'unsafe-inline'", 1),
@@ -329,6 +369,12 @@ fn branch(last: ControlProbe, handle: Handle) {
         print(f"[{'PASS' if ok else 'FAIL'}] self-check: {name}（预期{'通过' if expected == 0 else '拒绝'}，实际失败项 {got}）")
         if not ok:
             failed += 1
+    for name, script, expected in script_cases:
+        got = len(check_splash_script(script))
+        ok = (got == 0) if expected == 0 else (got > 0)
+        print(f"[{'PASS' if ok else 'FAIL'}] self-check: {name}（预期{'通过' if expected == 0 else '拒绝'}，实际失败项 {got}）")
+        if not ok:
+            failed += 1
 
     for name, csp, expected in csp_cases:
         got = len(check_script_csp(csp))
@@ -337,7 +383,7 @@ fn branch(last: ControlProbe, handle: Handle) {
         if not ok:
             failed += 1
 
-    total = len(cases) + len(page_cases) + len(csp_cases)
+    total = len(cases) + len(page_cases) + len(script_cases) + len(csp_cases)
     if failed:
         print(f"\n自检失败：{failed}/{total} 条夹具不符合预期。")
         return 1

@@ -63,6 +63,69 @@
       "reason": "gui 壳架构不变量（下划线命名，机制 1 的 ^check- 不匹配），此前仅在 --all dispatch 里跑、无人约束。",
       "owner": "harness-gui-shell",
       "since": "2026-11-09"
+    },
+    {
+      "name": "check-wallclock-assertions.py",
+      "dispatch": "check_wallclock_assertions",
+      "reason": "墙钟断言门禁：测试用 elapsed/as_millis/Instant::now/time.time 做断言会因调度饿死而假红（2026-11-09 两次并发红都是量具坏）。登记后强制真实执行行 + --all dispatch 双条件，摘掉调用即判红。",
+      "owner": "harness-flake",
+      "since": "2026-11-09"
+    },
+    {
+      "name": "check-universal-claims.py",
+      "dispatch": "check_universal_claims",
+      "reason": "全称断言门禁：写『已覆盖/已受控/全部/100%』而 5 行内没有边界说明即判红，防止结论强度超过证据强度（2026-11-09：研究稿称『已受控』，实际 19.4% 源码没被扫到）。",
+      "owner": "harness-docs",
+      "since": "2026-11-09"
+    },
+    {
+      "name": "check-drive-policy.py",
+      "dispatch": "check_drive_policy",
+      "reason": "E 盘构建盘弃用：E 盘硬件层读不返回（4 MB @offset 0 / 300 s 无响应），而 docs 曾长期写『统一 CARGO_TARGET_DIR=E:\\cargo-target』。该守卫扫描生效指引，任何把 target/产物/缓存默认指回 E 的写法、或 disk-hygiene 的 -Drives 默认集合含 E，即判红；带 --self-test 正反 fixture 自证判据会咬人。",
+      "owner": "harness-env",
+      "since": "2026-11-10"
+    },
+    {
+      "name": "check-gate-facts.py",
+      "dispatch": "check_gate_facts",
+      "reason": "闸门调度项数台账：同一道 --all 曾同时被报成 52 / 54 / 55。数字只存 scripts/gate-facts.json，每次运行由 check-readme-claims.py 的解析器从 verify.sh 重算并比对六处文档断言；改脚本不改台账、改台账不改脚本、改文档数字、或把那句断言删掉，四种漂移都判红。带 --self-test 六个正反 fixture。",
+      "owner": "harness-docs",
+      "since": "2026-11-10"
+    },
+    {
+      "name": "check-action-evidence.py",
+      "dispatch": "check_action_evidence",
+      "reason": "动作类 RPC 外部副作用取证（审计报告 §8.3 第二判据的机器化）：写盘后的回读证明不了进程真起来、端口真在听、文件真落盘（models.local.start 只写 m.started 就回 ok 是原文）。按动词表 + 静态 token 表取证，进程类动作只认进程侧证据；解析不到 handler / 扫描面为 0 一律记『无法判定』(exit 2)，与 [SKIP] 同义，绝不冒充通过。带 --self-test 正反 fixture：原始实现必须判红、真进程启停取证必须判绿、摘掉 token 必须由绿翻红。",
+      "owner": "rpc-write-path",
+      "since": "2026-11-10"
+    },
+    {
+      "name": "check-mcp-honesty.py",
+      "dispatch": "check_mcp_honesty",
+      "reason": "MCP 就绪声明门禁（MCP 能力面 §4.6.3）：『配置里有 / enabled=true / 列得出工具』都不等于装好了、调得通（2026-11-10 实测 ppt/sqlite/postgres 在 @latest 下装上就崩，宿主仍显示可用）。声明 verified 必须有钉版本 + tools>0 + 真 tools/call 证据；目标不可达必须落 needs_target 而不是 failed，两个方向都判红。带 --self-test 四条负控（@latest 落 failed 不落 verified / pin 版本落 verified / 无库 postgres 落 needs_target 不落 failed / 伪造就绪 server 被抓成不一致）+ 正例读数 2 绿 3 红。",
+      "owner": "mcp-capability",
+      "since": "2026-11-10"
+    },
+    {
+      "name": "check-lfs-models.py",
+      "dispatch": "check_lfs_models",
+      "reason": "G01 接线（2026-11-16）：LFS 模型清单守卫此前是孤儿（无人调度），实测此刻为绿；接进 --all 后模型清单的完整性不再依赖人工记得跑。当前环境为红的孤儿不许假接，台账见 docs/audit/2026-11-15-usage-trace-capability-audit.md §6。",
+      "owner": "harness-env",
+      "since": "2026-11-16"
+    },
+    {
+      "name": "check-doc-quality.py",
+      "dispatch": "check_doc_quality_selftest",
+      "reason": "G01 接线（2026-11-16）：文档质量判据此前是孤儿。这里只跑 --selftest（证明判据会咬人），逐篇文档的篇幅/错链分别由 check_doc_size / check_doc_links 负责，避免同一件事两把尺子。",
+      "owner": "harness-docs",
+      "since": "2026-11-16"
+    },
+    {
+      "name": "check-feature-regression.py",
+      "dispatch": "check_feature_regression",
+      "reason": "功能回归守卫（2026-11-17）：能力注册表棘轮。capabilities.rs 里曾注册的 cap-id 被悄悄删除/注释/cfg 隐藏即判红（注册表变短、损失看不见），对照冻结基线 scripts/feature-regression-baseline.json；只有 --update-baseline 带 reason/approved_by 才接受缩减，新增允许并提示刷新。cap-id 解析复用 check-capability-claims.py（importlib），不另写第二把尺子。带 --self-test 正反夹具（无删除→PASS / 删一个→FAIL / 新增→PASS / 解析坏→exit2 不冒充通过 / 审批后缩减→PASS）。",
+      "owner": "trae-main",
+      "since": "2026-11-17"
     }
   ]
 }

@@ -12,6 +12,10 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "website"
+# 同源服务端页面不是静态文件：官网在 FastAPI 上运行时由 /account/、/admin/ 提供。
+# 链接门禁只校验 website/ 内的文件，因此显式放行这些服务端路由；其余绝对路径仍必须是文件。
+# /admin/login 与 /admin/key 是统一管理员两因子入口，未登录时 /admin/ 按设计返回 404。
+SERVER_ROUTES = {"/account/", "/admin/", "/admin/login", "/admin/login/", "/admin/key", "/admin/key/"}
 
 class Page(HTMLParser):
     def __init__(self):
@@ -40,6 +44,7 @@ def check(site):
                 errors.append((path, line, href, "不允许的内部协议")); continue
             parts = urlsplit(href)
             if parts.scheme or parts.netloc: continue
+            if parts.path in SERVER_ROUTES and not parts.fragment: continue
             count += 1
             if parts.path.startswith("/"):
                 relative = parts.path.lstrip("/") or "index.html"

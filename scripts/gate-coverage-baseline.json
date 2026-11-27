@@ -8,12 +8,6 @@
       "since": "2026-11-04"
     },
     {
-      "name": "check-doc-quality.py",
-      "reason": "需要显式指定受检文档与类型，不是无参数的仓库级检查。",
-      "owner": "docs",
-      "since": "2026-11-04"
-    },
-    {
       "name": "check-effective-chain.py",
       "reason": "依赖本机安装目录、构建产物与运行进程，干净 clone 或 CI 无法取证。",
       "owner": "release",
@@ -23,12 +17,6 @@
       "name": "check-installed-build.py",
       "reason": "依赖用户机器已安装版本与注册表状态，不适合作为统一构建前置。",
       "owner": "release",
-      "since": "2026-11-04"
-    },
-    {
-      "name": "check-lfs-models.py",
-      "reason": "检查特定模型制品包与 LFS 内容，归打包资源卫生流程而非通用闸门。",
-      "owner": "packaging",
       "since": "2026-11-04"
     },
     {

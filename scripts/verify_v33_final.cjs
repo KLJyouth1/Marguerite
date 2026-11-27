@@ -1,7 +1,8 @@
 // v3.3 最终验证：插话 + 审批事件 + 步骤进度 三链路
 const WebSocket = require('ws');
 const fs = require('fs');
-const token = fs.readFileSync(process.env.LOCALAPPDATA + '/Marguerite/gateway-token', 'utf8').trim();
+const { readToken } = require('./lib/gateway_token.cjs');
+const token = readToken(18790);
 const ws = new WebSocket('ws://127.0.0.1:18790/ws');
 ws.on('open', () => ws.send(JSON.stringify({ type: 'req', id: 'c', method: 'connect', params: { auth: { token }, protocol: { min: 3, max: 3 } } })));
 let taskId = ''; let t0 = 0;

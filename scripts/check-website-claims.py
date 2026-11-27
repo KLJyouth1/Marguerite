@@ -37,6 +37,18 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# 官网硬事实的 schema：site_claims() 必须覆盖这里的全部键。
+# 文案结构变化导致某条抽不到时，main() 的逐项检查会报「找不到」；但若有人顺手把
+# 对应 pattern 从 site_claims() 删掉，那一项就会永久静默消失。所以清单单独钉住，
+# 确需退役必须登记到 RETIRED_CLAIMS 并写明理由。
+SITE_CLAIM_KEYS = frozenset({
+    "rust_lines", "rust_files", "fe_lines", "fe_files", "py_lines", "py_files",
+    "skills_md", "tool_modules", "views", "core_dirs", "rpc_methods", "cjk_lines",
+    "cli_routes", "guards", "locales", "version_sync", "gate_checks", "core_tests",
+    "webui_tests", "bpm", "film_seconds", "gateway_port", "phase_ms",
+})
+RETIRED_CLAIMS: dict[str, str] = {}
+
 
 def rel(*parts: str) -> str:
     return os.path.join(ROOT, *parts)
@@ -167,21 +179,24 @@ def measure(files: list[str]) -> dict[str, int]:
     m["gate_checks"] = gate_checks()
 
     # 测试基线以 README 的质量闸门表为单一事实源（官网不得各自漂移）
+    # 同时读出「测量时刻」：只对数字不对日期，会出现一边更新、另一边的旧日期照样报绿。
     readme = read(rel("README.md"))
-    mm = re.search(r"`cargo test -p marguerite-core --lib` \| ([\d,]+) passed / ([\d,]+) failed", readme)
+    mm = re.search(r"`cargo test -p marguerite-core --lib` \| ([\d,]+) passed / ([\d,]+) failed[^\n]*?(\d{4}-\d{2}-\d{2})", readme)
     if not mm:
-        raise RuntimeError("README.md 的质量闸门表里找不到核心测试基线")
+        raise RuntimeError("README.md 的质量闸门表里找不到核心测试基线（或缺少测量日期）")
     m["core_tests"] = int(mm.group(1).replace(",", ""))
     m["core_failed"] = int(mm.group(2).replace(",", ""))
+    m["core_tests_at"] = mm.group(3)
     # 旧正则写死了 `passed / 0 failed`：README 一旦如实报出失败数（2026-11-03 起就是
     # `5505 passed / 55 failed`），这里就抛异常、整条检查退成 2 —— 于是「官网印着
     # 5142 passed / 0 failed」这种真漂移永远报不出来，因为它前面先崩了。
     # 如实读两个数，漂移才会以 exit 1 的形式露出来（不是放宽基线，是读得懂基线）。
-    mm = re.search(r"`webui` unit tests \(Vitest\) \| ([\d,]+) passed / ([\d,]+) failed", readme)
+    mm = re.search(r"`webui` unit tests \(Vitest\) \| ([\d,]+) passed / ([\d,]+) failed[^\n]*?(\d{4}-\d{2}-\d{2})", readme)
     if not mm:
-        raise RuntimeError("README.md 的质量闸门表里找不到控制台测试基线")
+        raise RuntimeError("README.md 的质量闸门表里找不到控制台测试基线（或缺少测量日期）")
     m["webui_tests"] = int(mm.group(1).replace(",", ""))
     m["webui_failed"] = int(mm.group(2).replace(",", ""))
+    m["webui_tests_at"] = mm.group(3)
 
     # 配乐拍点：beat-map.json 是唯一事实源
     beats = json.loads(read(rel("website", "beat-map.json")))
@@ -254,7 +269,7 @@ def site_claims(site: str) -> dict[str, int | None]:
     out["core_tests"] = num(r"(\d+) 核心测试通过")
     out["webui_tests"] = num(r"(\d+) 控制台单测通过")
     out["bpm"] = num(r"(\d+) BPM")
-    out["film_seconds"] = num(r"(\d+) 秒影片")
+    out["film_seconds"] = num(r"(\d+)\s*秒(?:影片|卡点)")
     out["gateway_port"] = num(r"127\.0\.0\.1:(\d+)")
     # 相位是秒小数（0.778s），单独放大成毫秒再比，避免 num() 的 int() 直接吃掉小数
     mm = re.search(r"相位 ([\d.]+)s", plain)
@@ -273,7 +288,6 @@ def main() -> int:
         site = read(rel("website", "index.html"))
         field_notes = read(rel("website", "field-notes.html"))
         docs = read(rel("website", "docs.html"))
-        english = read(rel("website", "index.en.html"))
     except (RuntimeError, OSError, KeyError, ValueError, json.JSONDecodeError) as exc:
         print("[FAIL] 无法验证（按未通过处理）：%s" % exc)
         return 2
@@ -308,6 +322,17 @@ def main() -> int:
             bad.append(f"{key}: {source} 里找不到这条数字（结构变了，检查器需要跟着改）")
         elif want != have:
             bad.append(f"{key}: {source} 宣称 {want:,} · 实测 {have:,}")
+
+    # 自检：抽数 schema 不得静默缩水（见 SITE_CLAIM_KEYS 的说明）。
+    dropped = SITE_CLAIM_KEYS - set(claims) - set(RETIRED_CLAIMS)
+    if dropped:
+        bad.append(
+            "site_claims() 少了已登记项：%s（不要静默删 pattern；确需退役请登记 RETIRED_CLAIMS 并写明理由）"
+            % ", ".join(sorted(dropped))
+        )
+    stale = set(RETIRED_CLAIMS) - SITE_CLAIM_KEYS
+    if stale:
+        bad.append("RETIRED_CLAIMS 登记了 schema 里没有的项：%s" % ", ".join(sorted(stale)))
 
     # docs.html 的每张 data-proof 数字卡都与同一实测值对账；测试卡连失败数也核对。
     for proof, key, label in (
@@ -356,31 +381,23 @@ def main() -> int:
             f"{measured['webui_tests']:,} passed / {measured['webui_failed']:,} failed"
         )
 
-    # 英文落地页也有独立的硬数字，不能只核对中文首页。
-    english_plain = re.sub(r"<[^>]+>", " ", english)
-    english_plain = re.sub(r"\s+", " ", english_plain)
-    for key, pattern in (
-        ("gate_checks", r"([\d,]+) release gates"),
-        ("rpc_methods", r"([\d,]+) RPC methods"),
-        ("rpc_ghosts", r"([\d,]+) phantom"),
+    # 英文落地页已并入单一首页：原先在 index.en.html 核对的 4 组数字改按真实落点核对。
+    # 首页承担 RPC 方法声明数与 CLI 路由数；发版门禁数与幽灵声明数只在 docs.html，
+    # 由上面 docs_keys / `幽灵声明` 两处断言覆盖，不在首页重复要求（首页本来就不写）。
+    index_plain = re.sub(r"<[^>]+>", " ", site)
+    index_plain = re.sub(r"\s+", " ", index_plain)
+    for key, pattern, label in (
+        ("rpc_methods", r"([\d,]+) 条 RPC 方法声明", "RPC 方法声明数"),
+        ("cli_routes", r"CLI 路由 ([\d,]+) 条", "CLI 路由数"),
     ):
-        mm = re.search(pattern, english_plain)
+        mm = re.search(pattern, index_plain)
         if mm is None:
-            bad.append(f"website/index.en.html: 找不到 {key}（页面结构变了，检查器要跟着改）")
+            bad.append(f"website/index.html: 找不到 {label}（结构变了，检查器要跟着改）")
         elif int(mm.group(1).replace(",", "")) != measured[key]:
             bad.append(
-                f"website/index.en.html {key}: 宣称 {int(mm.group(1).replace(',', '')):,} · "
+                f"website/index.html {key}: 宣称 {int(mm.group(1).replace(',', '')):,} · "
                 f"实测 {measured[key]:,}"
             )
-    mm = re.search(r"\b([A-Za-z-]+) routes behind one command surface", english_plain)
-    words = {"Twenty": 20, "Twenty-one": 21, "Twenty-two": 22}
-    if mm is None or mm.group(1) not in words:
-        bad.append("website/index.en.html: 找不到英文 CLI 路由数（结构变了，检查器要跟着改）")
-    elif words[mm.group(1)] != measured["cli_routes"]:
-        bad.append(
-            f"website/index.en.html cli_routes: 宣称 {words[mm.group(1)]:,} · "
-            f"实测 {measured['cli_routes']:,}"
-        )
     mm = re.search(r"幽灵声明\s*([\d,]+)\s*条", docs)
     if mm is None:
         bad.append("website/docs.html: 找不到 RPC 幽灵声明数")
@@ -458,18 +475,35 @@ def main() -> int:
         if v != canon:
             bad.append(f"version: 官网宣称 {v} · core/Cargo.toml 是 {canon}")
 
-    # 两份 README 的「架构守卫道数」也一起对账：它不在 check-readme-claims.py 的
-    # 事实清单里（那条只比对中英两份互相对得上的数字），所以两份都写着 10，
-    # 而 package.json 实际串了 13 道 —— 官网写对了、README 落后。
-    for doc, pat in (
-        ("README.md", r"(\d+) architecture guards green"),
-        ("README.zh-Hans.md", r"(\d+) 项架构守卫全绿"),
+    # 测量时刻也纳入对照：数字相同但日期不同，说明一边改了、另一边还挂着旧基线。
+    for label, key, pattern in (
+        ("core", "core_tests_at", r"core tests[^\n]*?(\d{4}-\d{2}-\d{2})"),
+        ("webui", "webui_tests_at", r"webui tests[^\n]*?(\d{4}-\d{2}-\d{2})"),
     ):
-        mm = re.search(pat, read(rel(doc)))
+        mm = re.search(pattern, docs)
         if mm is None:
-            bad.append(f"{doc}: 找不到「架构守卫全绿」这一行（表格改了，检查器要跟着改）")
-        elif int(mm.group(1)) != measured["guards"]:
-            bad.append(f"{doc}: 宣称 {mm.group(1)} 项架构守卫 · 实测 {measured['guards']} 道")
+            bad.append(f"website/docs.html: 终端块里找不到 {label} 证据日期（结构变了，检查器要跟着改）")
+        elif mm.group(1) != measured[key]:
+            bad.append(
+                f"website/docs.html {label} 证据日期 {mm.group(1)} · "
+                f"README 质量闸门表 {measured[key]}（数字与日期必须同一次复测）"
+            )
+
+    # 两份 README 的「架构守卫道数」也一起对账：它不在 check-readme-claims.py 的
+    # 事实清单里（那条只比对中英两份互相对得上的数字）。
+    # 同一份文档里可能有多处落点，全部都必须等于实测道数，避免只改一处就报绿。
+    for doc, pat in (
+        ("README.md", r"(\d+) architecture guards"),
+        ("README.zh-Hans.md", r"(\d+) 项架构守卫"),
+    ):
+        found = [int(v) for v in re.findall(pat, read(rel(doc)))]
+        if not found:
+            bad.append(f"{doc}: 找不到「架构守卫」这一行（表格改了，检查器要跟着改）")
+        elif any(count != measured["guards"] for count in found):
+            bad.append(
+                f"{doc}: 宣称 {sorted(set(found))} 项架构守卫 · 实测 {measured['guards']} 道"
+                "（同一文档的所有落点都必须一致）"
+            )
 
     # 两份 README、CI 注释与官网那句「本页 23 个代码台账数字」必须等于本脚本实际核对的条数。
     # 不钉这一条，「约 20」就会在加第 24 项宣称的那天变成新的漂移源 ——

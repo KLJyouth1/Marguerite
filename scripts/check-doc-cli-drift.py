@@ -114,7 +114,7 @@ ROOT_DOC_FILES = {
 }
 
 #: Sub-trees of `docs/` that restate the CLI contract and must be scanned.
-SCANNED_SUBDIRS = {"agents"}
+SCANNED_SUBDIRS = {"agents", "teams"}
 
 #: Sub-trees of `docs/` that are historical or not contract-bearing.
 #: `legacy/` and `prd/` are in the list because AGENTS.md §1 references
@@ -176,6 +176,29 @@ EXCLUDED_SUBDIRS = {
     # in SCANNED_SUBDIRS, never here.
     "architecture",
     "knowledge",
+    # Added 2026-11-17, verified per file (not assumed): `integrations/` holds a
+    # single dated third-party evidence note (scnet-client-alignment.md,
+    # 2026-11-15) recording the SCNet desktop client's plugin/skill packaging
+    # contracts for capability alignment. Read in full: zero `marguerite <verb>`
+    # invocations and no Marguerite CLI flags; the only "cli/" mention is the
+    # SCNet client's own directory, not this repo's route surface. Third-party
+    # integration notes, not the running CLI contract's home.
+    "integrations",
+    # Added 2026-11-22, verified per file (not assumed): `agent-lessons/` holds a
+    # dated session-distillation record of user corrections and reusable working
+    # rules. Grep found zero `marguerite <verb>` invocations and no CLI flags; it
+    # restates collaboration lessons, not the running CLI contract. A point-in-time
+    # retrospective, so it belongs here rather than in SCANNED_SUBDIRS.
+    "agent-lessons",
+    # Verified 2026-11-24: dated implementation specs/plans only; they invoke
+    # repository scripts, not the Marguerite CLI contract.
+    "superpowers",
+    # Added 2026-11-26, verified per file (not assumed): `release/` holds one dated
+    # deploy-readiness audit (2026-11-25-deploy-readiness.md). Grep for
+    # `marguerite <verb>` found zero invocations -- it records `scripts/*.py`,
+    # `npm run build` and `cargo` commands, not this repo's route surface. A
+    # point-in-time audit record, so it belongs here rather than SCANNED_SUBDIRS.
+    "release",
 }
 
 #: `NAME` chars: lowercase, digits, `_`, and `-` (for `export-diagnostics`).

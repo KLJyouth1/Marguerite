@@ -57,6 +57,9 @@ import sys
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        # 失败原因走 stderr；只配 stdout 时 Windows 按 cp936 落盘，读回来是乱码。
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASELINE_REL = os.path.join("scripts", "wiring-baseline.json")

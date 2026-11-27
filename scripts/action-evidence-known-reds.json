@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "updated": "2026-11-16",
+  "note": "scripts/check-action-evidence.py 的已知红台账。逐条记「为什么这次仍然红」，脚本每次运行都会打印每一行。语义三条：① 台账里的条目仍然计入 no_evidence，不改变 exit 1；② 不在台账里的红会以 [NEW-RED] 置顶打印；③ 台账里已经修好的条目必须以 [FIXED] 报出并人工删除，不许留成永久豁免。归因四分类：true-defect（真缺陷，已定罪假成功）/ missing-readback（确认写后无回读，待修）/ static-gap（有取证但静态扫描够不着）/ pre-existing（既有问题，口径已说明）。2026-11-16 收口：台账清空（0 条），33 个动作类 RPC 全部拿到取证（evidence=33 no_evidence=0 unknown=0）。两条真机制，非抬 cap 放行：① 契约感知——诚实声明类 RPC 以「显式免责声明字面量全在 + 禁止假承诺字面量全不在」取证：models.local.start/stop（mark：managed:false + running_marked，禁 pid）、desktop.stop（state：handles_released，禁 closed_apps:true/pid）、queue.start（refusal：ok:false + QUEUE_NO_EXECUTOR，禁 ok:true），每条都配 --self-test 正/反夹具（夹带假 pid / 假 ok:true 必红）；② 真回读——desktop.launch/attach 成功路径回读 AppRegistry::handle_count()（句柄真入表）、models.local.ollama.deploy 在 sel.save 后重新 load models.json 确认 profile 在场、workspaces.open 写盘后 read_to_string 回读确认条目落盘、poker.start 开局后回读房间 players.len()、memory.import.start 入表后 get(&job_id) 确认 job 在台账。侧车独占类 skills.deps.install/meta.run 以 Rust 侧诚实降级取证（无假成功臂 + sidecar_unavailable_error/SIDECAR_UNAVAILABLE 真在），Python 执行证据超出 Rust 静态范围、如实标注。",
+  "entries": []
+}
