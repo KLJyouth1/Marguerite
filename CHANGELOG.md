@@ -11,6 +11,74 @@
 
 ## [Unreleased]
 
+### 裂隙行动内置桌面端、美术/关卡统一与 Blender 技能包升级（2026-11-25 · 未发版）
+
+- **桌面端内置**：新增 `/riftstrike` 路由（`Extras` 组、`crosshair` 图标、keepAlive），复用桌面端既有「网关静态托管 + 独立 WebView」机制，用 iframe 指向 `/control/play/riftstrike/index.html`，保留指针锁定、全屏与同源存储；不新建窗口系统。页面顶部可直接「训练场 / 联机大厅」，也可打开独立窗口或全屏。
+- **启动通道**：同源 `postMessage({type:'rift:launch', mode})` 为主，`localStorage['riftstrike_pending_launch_v1']` 为兜底；游戏侧 `GameShell` 增加 `screen=lobby`，`AuthGate` 的 `returnTo` 保留查询串。
+- **入口与 i18n**：游戏页促销卡、设置「目的地」卡、导航入口；`en / zh-Hans / ja / fr / de / es` 六语言 `riftstrike` 文案；所有颜色/圆角走设计令牌。主栏仍固定 4 个工作入口，路由记录基线 61 → 62。
+- **美术统一**：新增 `src/game/artStyle.ts` 单一尺度源——人物 1.84m / 肩宽 0.60m / 队伍色 0.22，枪械按类型统一目标长度、第一人称 `heldScale 0.78`、`envMapIntensity 0.42`，容器统一金属度 0.28 / 粗糙度 0.58；`charAssets`、`heroSkinned`、`gunAssets`、`weapons`、`world` 共同消费。合并手指与装饰件网格，降低同屏 draw call。
+- **资产与关卡**：Blender 5.2 批处理产出 `v3-opt` 与 `optimization-manifest.json`（12 个模型：8 人物 + 4 枪械）；`modelUrl()` 优先 `v3-opt`、回退 `v3`。沙漠/太空基地统一 `spawnRadius 104`、`extractRadius 174`、6.5m 巷宽、1.1m 掩体；加入 24 点接近掩体环与 6 个中环搜刮点，形成「出生 → 中环搜刮 → 中心交火 → 撤离」三段路线。
+- **Blender 技能包**：`skills/blender-skills` 升级为 `1.4.0-marguerite.1`，保留 94 个子技能 / 175 个参考文件；新增 `riftstrike_asset_pipeline.py`（审计/材质规范化/导出/渲染/清单）与 `blender_desktop_bridge.ps1`（GUI 置前）；`blender3d.yaml` 声明 `computer_use`，执行顺序为「发现 CLI-Anything → 有 Blender harness 才用 `app_cli`（JSON `argv`）→ 否则 headless `blender.exe` → GUI 截图回读」。同步到 Tauri 打包资源目录 `gui/src-tauri/skills`（含 `.claude` 94 个子技能），并随 `dist/marguerite-gui/skills` 放在 exe 旁；桌面端技能页实测可搜索到 `blender3d`。
+- **构建与部署**：Web UI `npm run build` 通过架构/颜色/动效/圆角/主题/i18n 门禁（422 files）；游戏分别产出桌面 base `/control/play/riftstrike/`、官网 base `/play/riftstrike/`、便携 base `/play/rift-strike/` 三套产物；官网 `platform/web/play/riftstrike` 与打包桌面端 `dist/marguerite-gui/webui/dist` 已同步。
+- **验证**：打包后的桌面端网关 `127.0.0.1:18790` 上，`rift-embed-check` 9/9、`rift-embed-e2e` 6/6（真实注册/登录、进入训练、双 canvas、训练 HUD）；`rift-art-check` 7/7（英雄、军械库、两张地图）；`primaryRail.test` 10/10；三套游戏构建与 Web UI 构建均 exit 0。
+- **诚实边界**：截图与 FPS 来自 SwiftShader 软件渲染，不代表真实 GPU 性能；真实 Tauri 窗口未被系统级截图捕获，验证走网关 + Playwright；`v3-opt` 清单中 6 个模型（`bow_huntwind` / `bow_skypierce` / `fist_beng` / `fist_stonecrack` / `gun_ak` / `gun_shotgun`）因优化后不更小而保留原文件。
+
+### Computer Use 接入 CLI-Anything 有状态应用 CLI（2026-11-25 · 未发版）
+
+- **不新增页面/路由/导航**：能力挂在既有 `computer_use.action` 上，新增 `app_cli`（执行，走 `MUTATE_ACTIONS` 人工批准）与 `app_cli_list`（只读发现，走 `OBSERVE_ACTIONS` 放行）两个分支，不另造权限面。
+- **上游与适配层**：取 HKUDS `CLI-Anything`（Apache-2.0，commit `34f51953`，68 个 `agent-harness/cli_anything/<pkg>/<pkg>_cli.py`）；新增 `core/src/tools/cli_anything.rs`，负责发现、别名解析（`obs`→`obs-studio`、`lo`/`office`→`libreoffice`）、argv 校验、项目路径限制与 `python -m` 直连 spawn。
+- **执行纪律**：`argv` 只接受 JSON 字符串数组，拒绝 `repl`（会等 stdin）；不经 shell；全局 `--json` 与 `--project` 放在子命令前；`argv` 为空时补 `--help`，**绝不落进 REPL**；默认 120s、封顶 300s；输出 256 KiB 截断；非零退出如实返回 `CLI_ANYTHING_EXIT` 与 stderr。项目路径必须在工作区内且拒绝 `..`；`app` 为空/`list` 时携带 `argv` 会明确报错，不静默忽略；`argv` 里的 `--project`/`--project=...` 一律拒绝，统一走 `project` 参数以免绕过边界；新建项目用 `-o`，读取既有项目才传 `project`。
+- **发现链**：`MARGUERITE_CLI_ANYTHING_ROOT` → 工作区 `third_party/external/CLI-Anything` → 编译期仓库根；Python 解释器可用 `MARGUERITE_PYTHON` 覆盖。
+- **文档与技能**：`docs/computer-use-cli-anything.md`、`skills/cli-anything-computer-use/SKILL.md`；`tool_catalog` 的决策顺序改为 `app_cli` → `desktop_action` → 像素。
+- **Web UI 手动入口**：Computer Use 页动作网格新增「应用 CLI」，提供 app 下拉 / argv / project 表单、「列出可用应用」按钮和 argv JSON 数组前端校验；「列出可用应用」按钮走只读的 `app_cli_list`，不再用可写的 `app_cli + app=list` 触发人工批准，并把返回的 `apps[]` 解析为下拉选项（`parseCliApps`）。复用同一条 `computer_use.action` RPC，不新增页面/路由/导航。`npx vitest run src/utils/computerUse.test.ts` 11/11，`npm run typecheck` exit 0，`npm run build:artifact` exit 0（338 files）；Vite dev + Playwright 1440×960 实际渲染确认动作与表单可见（未接网关，不能当作 RPC 往返验证）。
+- **验证**：`cargo check -p marguerite-core` exit 0；`cli_anything` 12/12（含 3 条 ignored 真机；默认 9/9）；`action_tables_cover_schema_enum`、`computer_use_action_grading_matrix`、`computer_use_actions_are_graded` 各 1/1；真机 `live_empty_argv_returns_help_not_repl`、`live_dispatch_app_cli_lists_harnesses`（走 `app_cli_list`）、`live_libreoffice_project_creation_is_verified` 各 1/1；`check-hardcoded-values` 实测 1287 hits / baseline 1287 / new 0；`check-doc-cli-drift`、`check-doc-links`、`check-doc-size`、`check-capability-claims`、`check-skill-manifest`、`check-doc-quality`（`docs/computer-use-cli-anything.md`）均通过。`cargo clippy -p marguerite-core --lib -- -D warnings -A dead-code` exit 0；`rustfmt --check` 仍被 `computer_use.rs` / `cli_anything.rs` 既有段落拦住（本轮新增段无差异）。未跑 `verify.sh --clean --all`，不声称全量门禁通过。
+- **诚实边界**：Blender/OBS/Inkscape 等真实渲染导出未逐个 E2E；68 个 harness 未全量 E2E；未自动安装各 harness 的 Python 依赖；vendored 上游目录被 `/third_party/` 忽略，换机需按文档重新获取。Web UI 只做了类型检查、纯函数单测与产物构建，未做真实浏览器点击 e2e；app 下拉的选项需要一次真实 `app_cli_list` RPC 才会填充，本次未接网关验证。旧写法 `app_cli + app=list` 仍兼容，但仍是可写档、会要求批准。
+
+### 重规划收敛、角色记忆去重与 KB 查询缓存（2026-11-22 · 未发版）
+
+- **不新增页面/事件类型/RPC**：三处都接在既有计划执行器、角色上下文与混合检索器上；重规划被抑制时复用 `Progress` 事件的未知 `kind`（前端忽略），不新增 UI 表面。
+- **重规划指纹闸门**：计划执行器新增 `ReplanGate`，按 `(reason_code, step_kind, step_id)` 记账。同一步骤同一原因第一次允许自动重规划，第二次不再生成新修订，改为发布 `plan_replan_stalled`（含尝试次数与修复建议：缩小步骤范围、换工具/参数、先补前置条件），然后按真实失败收口。普通 `budget_near_limit` 仍只触发一次；全局 `MAX_AUTO_REPLANS_PER_RUN=3` 保留为最后护栏。
+- **角色路径真正去重**：`agent::role_context::memory_block` 现在复用 `MemoryCandidate::merge_layers`，去重发生在字符预算之前；引用只跟随层序最靠前的代表候选，被合并项进入 `duplicates`。台账改用新增的 `record_chars_merged`，`rawHits` / `droppedDuplicate` 与 `chars` 单位如实保留。
+- **KB 查询缓存**：`HybridRetriever` 新增按 `(query, top_k)` 的 BM25 命中缓存（上限 64 条，满即清空），并把逐条 `chunks.position()` 改为一次 `text → first idx` 映射；重复查询直接跳过全量分词/打分。`add_document` 与 `kb_mut()` 都会失效缓存，避免返回旧语料命中；`RRF_K=60` 与融合口径未改。
+- **验证**：`plan::runner::tests` 46 passed；`agent::role_context::tests` 22 passed；`kb::hybrid::tests` 10 passed（含 2 条缓存失效回归与 1 条角色路径去重回归）。收尾 `verify.sh --core` 的实际结果以 `artifacts/verify-stamp.json` 为准；未跑 `verify.sh --clean --all`，不声称全量门禁通过。
+
+### 记忆候选跨层合并与安静壳层（2026-11-22 · 未发版）
+
+- **不新增页面**：本轮只改既有记忆候选/网关接线、默认主题 CSS 与输入区上下文栏，没有新增路由、页面或导航。
+- **记忆去重**：`MemoryCandidate` 新增 `sources: Vec<MemorySource>`；`merge_layers()` 只合并规范化后完全相等的内容，保留层序最靠前的代表，其余进入 `duplicates`。规范化只剥项目符号、序号、一个行首层标签、引用符、连续空白与 ASCII 大小写，不做模糊相似度——避免把“不要用 X”和“用 X”合并。
+- **归因分开**：`memory.inject.last` 与 `provenance` 新增 `rawHits` / `uniqueHits` / `droppedDuplicate` / `duplicates[]` 和每个候选的 `sources[]`；`trimmed` 仍只表示唯一候选因预算没进，不再把重复算成预算丢弃。去重发生在预算裁剪之前，保证“每层保底一条”不被重复条目破坏。
+- **桌面安静壳层**：默认主题焦点环从双层 18px 辉光收到单层 2px；标题去 text-shadow；天光/雪脊透明度降到 0.16/0.2 并去动画；卡片/设置卡改实色 + 1px 边框，去掉渐变、内高光与悬浮位移；主按钮改单色 accent，去掉扫光；侧栏/顶栏/内容区去 backdrop blur；落地页去 hero 光环与 `.chat-empty` 边框，问候语贴近输入区；激活项改 2px 竖条。
+- **移动端上下文栏**：`ChatComposerContextBar.vue` 在 ≤430px 允许换行，Cloud/Remote 不再被横向裁掉；390×844 截图复核无页面横向溢出。
+- **验证**：`cargo test --lib memory::candidate` 7/7；`memory_inject_snapshot_has_single_batch_and_candidate_outcomes` 1/1；`npm run check:architecture` 全绿；Playwright 1440×960 / 1024×768 / 390×844 截图复核。收尾 `verify.sh --core` 的实际结果以 `artifacts/verify-stamp.json` 与当日 `artifacts/verify-logs/` 为准；本轮未跑 `verify.sh --clean --all`，不声称全量门禁通过。
+- **研究记录**：`docs/research/2026-11-22-agent-ecosystem-refactor.md`。Qoder / Codex / ZCode 官方网页本轮未取得，相关描述按第三方或本机插件证据标注，不写成官方结论。
+
+### 代码上下文 repo map：Aider / Graphify 适配（2026-11-22 · 未发版）
+
+- **不新增页面**：只扩展既有 `codeintel` 的 core 模块、`code_intel` 工具和 `codeintel.repo_map` RPC；没有新增路由/页面，只在既有编辑器代码索引区补一个按钮。
+- **能力**：新增 `core/src/codeintel/repo_map.rs`。复用 tree-sitter 符号索引做文件/符号图；标识符引用边标为 `INFERRED`；固定阻尼 0.85、24 次 PageRank；`focus` 同时进入 personalization 和最终 `rank × focus_boost`；默认 1024 token、硬上限 8192，单文件最多 16 个符号，预算不足显式 `truncated`。
+- **入口**：`code_intel` 新增 `action=repo_map`；新增 `codeintel.repo_map` RPC（`focus` / `maxTokens`），已列入协议方法表；`WorkspaceEditorView` 的 `codeintel` 区块可直接用当前查询词作为 `focus` 生成并回显地图。
+- **会话自动注入**：`gateway/chat.rs` 在已绑定项目且路由为 `Coder`（或文本含显式代码词/路径）时，把 512 token 的 repo map 放进本轮动态提示；plan / Bloom / 单轮三条路径及 legacy / prompt-contract 两种组装均接入。只进动态半区，不污染 KV 稳定前缀；`spawn_blocking` 生成，失败不阻断回合；未建索引只提示先 `code_intel action=index`。开关 `MARGUERITE_CODE_MAP_HINT=0`。
+- **真实仓库实测**：`core/` 768 文件、24,657 符号；1024 token 内输出 10 个文件，第一名 `src/agent/runtime.rs`，冷构建约 4.7s、预热后约 2.68s。复跑：`cargo test -p marguerite-core --test repo_map_live -- --ignored --nocapture`。
+- **缓存**：进程内按 `workspace + focus + 预算 + 索引代数` 缓存最多 64 份地图；`refresh()` 先自增代数使旧图失效。RPC 返回 `cached`，首次 `false`、命中 `true`。
+- **验证**：`codeintel::repo_map` 单测 4/4；RPC 缓存/失效用例 1/1；`codeintel` 全族 21 passed / 1 ignored；会话代码地图用例 5/5；`gateway::chat::tests` 74 passed / 1 ignored；真实仓库用例单独跑 1/1；接线审计 17 轴全 PASS（`assistant.proactive.*` 与 `codeintel.repo_map` 均有发运前端消费者）；`cargo clippy -p marguerite-core --all-targets -- -D warnings` 通过。
+- **诚实边界**：引用是文本扫描，不是 AST 调用图；没有跨仓 resolver、向量检索或跨进程缓存；改代码后需先 `codeintel.index`。收尾 `bash scripts/verify.sh --core` 为 **30 PASS / 2 FAIL**：`check-hardcoded-values`（5 条既有基线失效 + 51 条既有新增，均不在本轮文件）与 core 单测 **6470 passed / 4 failed / 35 ignored**（3 条 WinAppContainer 环境失败 `0x800700CB` + `orchestration::tests::gate_block_notice_rides_run_started` 超时）；未跑 `verify.sh --clean --all`，不声称全绿。
+
+### 本地助理主动关注与 OpenMotion 导演适配（2026-11-21 · 未发版）
+
+- **不新增页面**：本轮把两个上游项目接到既有技能/插件、core 模块与网关 RPC 上，复用现有对话与 `assistant.brief` 表面；Web UI、路由和导航未改。
+- **OpenMotion 适配**：新增 `skills/openmotion-director/`（`compile` 把气质词编译成可观察事件与镜头/声音锚点；`audit` 用 ffmpeg 灰度帧测量运动覆盖率、死静段、镜头位移与主体运动）与 `plugins/manifests/openmotion-director.plugin.json`（只声明真实技能/子代理，不声明未实现的 `openmotion.*` 能力）。实测 24 秒先导片 `verdict=warn`、`motion_coverage=60.1%`、`local_motion_ratio=76.2%`、`mean_mad=2.24`（`low_energy`），说明不是“全是图片”，但动作幅度仍偏低；报告 `deliverables/media-1116/drama/motion-audit-openmotion.json`。
+- **Linger 主动关注**：新增 `core/src/assistant/proactive.rs`，默认关闭；含安静时段、每日上限、聊天冷却、同日去重、回复学习（只认显式措辞）与“太晚了”改写时间而非永久静音。接入 `assistant.brief.open_loops`、`role_context` 的“待关注”段与 `assistant.proactive.*` 网关 RPC；`settle` 只在真实送达后记账。落盘 `~/.marguerite/assistant_proactive.json`。现有“记忆溯源”抽屉增加默认折叠的“主动关注”区，展开后才读台账；不新增页面。
+- **验证**：`assistant::proactive` 17/17；网关主动关注往返 1/1；`plugin_manifest_gate` 11/11；`openmotion_skill_bridge` 1/1（真实解析技能正文）；OpenMotion Python 单测 10/10；此前的 `assistant::` 76/76 与 `role_context` 21/21 仍通过。
+- **诚实边界**：没有 Gmail/Outlook/Calendar/Slack 连接器，事件需由调用方 `enqueue`；没有系统托盘/弹窗推送，主动性只体现在下一次对话上下文、RPC 与手动展开的审计抽屉；`audit` 只测运动，不测文字可读性、品牌准确性与声音；没有新增视频生成通道，也没有把 24 秒先导片说成 30 集生成能力。
+
+### 0.2.25 公测打包：鼠标集群与电脑操控监管卡进入安装包（2026-11-19 · 增量）
+
+- **版本 0.2.25（补丁位）**：`core/Cargo.toml` 单一事实源 0.2.24 → 0.2.25；`check-version-sync.py --fix` 对齐 13 个文件，`website/index.html` 与 `website/index.en.html` 的 `data-ver` 手工同步，门禁复跑 15/15 一致。选补丁位而不是新主版本：本轮没有 API/契约破坏性变更，是把已修复的运行时行为与两张能力卡重新打进安装包。
+- **为什么必须重建**：`public 0.2.24` 与 `internal 0.2.24-beta.4` 两个包已确认缺鼠标集群（设置 → 扩展 → Agent Layer 的 `mouse.cluster` 入口）和电脑操控监管卡（对话内 `ComputerUseActivityCard`），属过期产物，不能改名复用。
+- **本轮修复读数**：门禁 **65/65**（PASS=65 / FAIL=0 / NOT_RUN=0，exit 0，独立 target 干净重跑）；流式工具回合上限 400，真实 30 次里 **6 次 → 26 次 0 次**；只读查询预检 **47.6s → 0.03s**；e2e 两条偶发修复后 **52/56 → 56/56**（否定断言改正向断言）；断言强度守卫把注释当代码计数的问题已修复。
+- **已知限制（不得写成已完成能力）**：鼠标集群是 dry-run / 逻辑指针；PSD 文字层是栅格；3D 只有 2D 参考稿；证据账本第 10 层仍是半程（无认证身份 / 真实成本结算 / 全链重放）；配对层是空壳（登记模型不会自动适配所有智能体）；安装包未签名。
+- **构建来源**：HEAD `2101092` + 含 1526 项未提交改动的工作树。二进制与该树状态对应，**不等同于该 commit**，不能从 tag 源码直接复现；发布说明附带工作树指纹。
+
 ### 知识库填充、设置面板国际化与 0.2.23 打包（2026-11-08 · 增量）
 
 - **知识库从 0 篇到 245 篇 / 11,000 分片 / 4.60 MB**：外部为 TRAE 官方四个页面（`/docs/rules`、`/ide/agent`、`/ide/set-up-trae`、首页）的提炼稿 `docs/knowledge/external/trae/*`；内部为仓库 `docs/` 与 `artifacts/` 的白名单语料（清单 `docs/knowledge/MANIFEST-2026-11-08.txt`，245 行可复算）。剔除对象是**导出的会话记录**（`执行稳定后任务.md` 2.5MB 级、`artifacts/session-export|trae-export`），判据为「文件名 + 前 1200 行用户/助手标记占比 > 2% + 超长行占比 > 15%」——不这么做就会重演 10 月底「1.1MB 转写吃光记忆预算」。

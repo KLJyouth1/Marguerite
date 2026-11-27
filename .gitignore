@@ -166,6 +166,9 @@ _tak*/
 # Python 侧车在本机生成的大体量数据目录（约 85k 文件 / 750MB，纯本地状态）
 /dsh-data/
 
+# 管理员 168 位二次密钥文件：只应在部署机存在，绝不入库。
+/server/data/admin-keys/
+
 # 本地归档与临时目录（核验过：0 个被跟踪文件）
 /_archive/
 /temp/
@@ -313,14 +316,23 @@ vitest-report.json
 # impact/target* 合计 0.7 GB，都远超 GitHub 100 MB 单文件上限）。
 # =============================================================================
 
-# 备用 CARGO_TARGET_DIR（`/target` 与 `**/target` 匹配不到带后缀的目录名）
+# 备用 CARGO_TARGET_DIR（`/target` 与 `**/target` 匹配不到带后缀的目录名）。
+# 2026-11-13：原先逐个列举，新建 target-verify-ocr/ 与 target-wb-1113/ 又漏了，
+# 导致 check-secrets.py 把「git add -A 会提交的文件集」扩到构建产物，
+# 把编译进二进制的 sk-fake- 脱敏夹具字面量当成 13 处疑似真密钥。
+# 通用规则一次覆盖所有带后缀的备用 target，避免每建一个就要补一行。
+/target-*/
+# 与上面的通用规则等价，保留逐项声明是为了让历史构建目录仍可被审计查到
 /target-verify/
+/target-verify-hidden-bug/
 # impact/ 是测量工作区：src/tests 是源码（保留跟踪），下面只挡它的构建与缓存产物
 /impact/target/
 /impact/target-probe/
 /impact/measure/cache.json
 # 压测/探针运行记录（每轮重生成）
 /bench/runs/
+# 生成器输出（miniapp 等，每轮重生成）
+/generated/
 # 桌面壳冒烟与宠物皮肤验证的日志/截图暂存区
 /work/
 /.screenshots/
@@ -334,3 +346,17 @@ vitest-report.json
 /.team-list.txt
 /scripts/.tmp_*
 /webui/tmp-*
+
+# 升级流程会在仓库根留下 .upgrade-backup/<timestamp>-<pid>-<n>/ 快照，
+# 里面含 data/pyengine-home/*/config.toml 与 data/kb/store.json —— 实测 49 个文件
+# 带着真实 `sk-...` 密钥，且总大小近 1 GB。2026-11-13 的 `--clean --all` 里
+# `check-secrets.py` 就是因为它而 FAIL。绝不入库：一旦被 `git add -A` 带进去，
+# 密钥就进了提交历史，清理成本远高于忽略。
+/.upgrade-backup/
+
+# 同一类快照会以 `.preview/.marguerite-upgrade-backups/` 落在预览目录里（2026-11-16 实测
+# 12 691 个未被忽略的文件，其中 24 个文件带着同一把真实 `sk-...`）。它们从未入库
+# （`git ls-files .preview` = 0），但只要不忽略，`git add -A` 仍会把它们暂存到发布面，
+# 于是 check-secrets 把同一把 key 报 24 次。磁盘上原样保留，只挡在发布面之外。
+/.preview/.marguerite-upgrade-backups/
+/.scnet-export/

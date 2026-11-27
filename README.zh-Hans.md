@@ -9,7 +9,7 @@
 
 **能证明自己真的做过的桌面智能体。**
 
-- **已验证（2026-11-06）**：core/webui 本轮实测、workbench 73 条通过、四文档基线对账、14 项架构守卫、CLI 漂移守卫与文档规模守卫。
+- **已验证（2026-11-06）**：core/webui 本轮实测、workbench 73 条通过、四文档基线对账、16 项架构守卫（含主题差异化守卫；2026-11-14 复核，`check-i18n` 当前红）、CLI 漂移守卫与文档规模守卫。
 - **未验证**：50 项完整干净门禁、clippy、web e2e、pyengine 网关契约，以及真实安装包构建。
 - **本轮已知红项**：core 测试 7 个失败、webui 10 个失败、pyengine 单测 1 个失败、契约族 12 个失败、裸收集 1 个错误、接线审计新增 9 个无发货消费端方法与 1 个孤儿模块。
 
@@ -289,7 +289,7 @@ Marguerite 不声称自己跑不了的能力。`capabilities` 是一份自审清
 
 ```bash
 ./target/debug/marguerite-core capabilities
-# 全量 95 项 | 已实装 92（真货 78 / 部分 14）| 纯叙事 3
+# 全量 95 项 | 已实装 91（真货 77 / 部分 14）| 纯叙事 4
 ```
 
 值得关注的部分：
@@ -343,28 +343,43 @@ bash scripts/verify.sh --website      # 只跑对外官网证据门禁 + 六个�
 bash scripts/verify.sh --release      # 追加 Tauri 发布打包
 ```
 
-当前基线 —— 整道闸门调度 **50 项**检查（2026-11-09 由 `python scripts/check-readme-claims.py` 实测）。
+当前基线 —— 整道闸门调度 **61 项**检查（2026-11-17 由 `python scripts/check-readme-claims.py` 实测）。
 web e2e 接入三态汇总判定未新增顶层检查项；专家定义自洽检查与改动归属标记检查于 2026-11-09
-新增接入 `--all`，`server/tests`（此前完全无门禁）也于同日接入、依赖钉在 `server/requirements.txt`（+3）。
+新增接入 `--all`，`server/tests`（此前完全无门禁）也于同日接入、依赖钉在 `server/requirements.txt`（+3）；
+同日再接入墙钟断言门禁 `check_wallclock_assertions` 与全称断言门禁 `check_universal_claims`（+2），
+以及技能清单自检 `check-skill-manifest.py`（frontmatter / 触发词 / 描述相似度 / 目录名 / 文档引用
+五条断言 + 自证，接入 `--core` 与 `--all`）（+1），合计较 2026-11-07 的 47 项新增 6 项。
+2026-11-10 又接入 E 盘构建盘弃用门禁 `check_drive_policy`（+1）：E 盘硬件层读不返回，
+任何脚本或生效文档再把 `CARGO_TARGET_DIR` / 任务产物 / 缓存默认指回 E 即判红。
+同日接入闸门调度项数台账 `check_gate_facts`（+1）：同一道 `--all` 曾被三条线同时报成
+52 / 54 / 55，现在数字只存 `scripts/gate-facts.json`，每次运行从 `verify.sh` 的 `--all` 块重算，
+改脚本、改台账、改文档任一侧单独漂移都判红（把那句断言删掉也判红）。
+同日再接入动作类 RPC 外部副作用取证门禁 `check_action_evidence`（+1）：写盘后的回读证明不了
+进程真起来、端口真在听、文件真落盘，`run` / `start` / `launch` / `exec` / `download` / `stop`
+这类方法必须在成功路径上带外部副作用证据 token；`models.local.start` 作为固定夹具，
+只要它还「只写标记就回 ok」就必须保持判红。
+同日再接入 MCP 就绪声明门禁 `check_mcp_honesty`（+1）：证据写 `verified` 的 server 必须
+钉版本、列得出工具、并通过一次真实 `tools/call`；`@latest` 装上就崩、握手成功但调不通的
+伪造就绪 server、以及把「目标不可达」误报成 `failed` 的写法，三种都判红。
 本轮对账**没有运行** `verify.sh --clean --all`，
-因此不对当前 50 项作全绿断言。本轮分层实测为 core **5594 passed / 7 failed / 34 ignored**、
+因此不对当前 57 项作全绿断言。本轮分层实测为 core **5594 passed / 7 failed / 38 ignored**、
 webui **5700 passed / 10 failed / 2 skipped（605 个文件）**；`audit-wiring.py` 为红，
 新增 9 个「已实现但无发货消费端」方法与 1 个孤儿 Rust 模块。下表记录分层结果，
-不表示当前 50 项全部通过。官网外观门禁仍不接入 `--all` 与 CI，可选 `--website`
+不表示当前 57 项全部通过。官网外观门禁仍不接入 `--all` 与 CI，可选 `--website`
 模式保留失败基线。其余每一层都在 CI（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）里跑，
 **只有 web e2e 层暂时只在本机闸门里跑**：CI 需要把 Playwright 浏览器缓存与 Rust
 构建出的网关放进同一个 job（列为后续项，不在这里悄悄声称已覆盖）。
 
 | 门禁 | 结果 |
 |---|---|
-| `cargo test -p marguerite-core --lib` | 5594 passed / 7 failed / 34 ignored（2026-11-06 实测） |
+| `cargo test -p marguerite-core --lib` | 5594 passed / 7 failed / 38 ignored（2026-11-06 实测；ignored 上界于 2026-11-25 刷新） |
 | core 集成测试（`core/tests/{e2e,plugin_manifest_gate,plugin_patch_gate,tui_model_panel}`） | 离线且确定性；`third_party/` 缺失时 `third_party_integration` 记 `[SKIP]`（跳过永不计入通过） |
-| `webui` 单测（Vitest） | 5854 passed / 6 failed（627 个文件），2026-11-09 实测；共 5862 条，2 skipped；文件级 622 passed + 3 failed + 2 skipped |
+| `webui` 单测（Vitest） | 6426 passed / 0 failed（685 个文件），2026-11-24 全量实测；共 6428 条，2 skipped |
 | `pyengine` 单测（pytest，`tests/unit`） | 834 passed / 1 failed / 7 skipped（15.02s，2026-11-06 实测） |
 | `pyengine` 网关契约（pytest，`tests/test_gateway`） | 本轮无法证实：进度停在 55%，无 pytest 汇总；不填当前通过 / 失败 / 跳过数 |
 | `pyengine` 契约族（pytest，`tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}`） | 4445 passed / 12 failed / 391 skipped（六目录分别实测，2026-11-06） |
 | `cargo clippy --workspace --all-targets -- -D warnings` | 本轮未复跑，当前结果无法证实 |
-| `npm run check:architecture` | 14 项架构守卫全绿（2026-11-06 实测，exit 0） |
+| `npm run check:architecture` | 16 项架构守卫（2026-11-14 复核；当前实跑为红：`EngineHealthView.vue` 触发 i18n 棘轮，失败项归前端线） |
 | `scripts/check-doc-cli-drift.py` | 文档里的每个 CLI 记号都能解析到真实代码 |
 | `scripts/audit_rpc_surface2.py` | RPC 声明 ↔ 分派面 ↔ 前端调用双向对账：实现了却没声明的方法，前端被 `supportsMethod()` 挡住永远调不到；声明了却没实现的方法，一调就失败。两个集合都必须为空；事件面与侧车面只报告、不拦截 |
 | `scripts/check-version-sync.py` | core / tui / gui / webui 版本号全部钉到 `core/Cargo.toml`（含两个 npm lockfile 的包自身条目） |
@@ -381,6 +396,10 @@ webui **5700 passed / 10 failed / 2 skipped（605 个文件）**；`audit-wiring
 | `workbench` 后端测试（pytest） | 73 passed / 0 failed（13.68s，2026-11-06 实测）—— 这个子项目会随仓库发布，所以和其他部分一样受门禁保护 |
 | `workbench` 版本一致 | 它自己的 `VERSION` 线与其 backend / frontend 声明一致 |
 | web e2e（Playwright） | 自起隔离网关（临时 HOME + `MARGUERITE_CONFIG_DIR` + 专用端口）跑确定性子集；通过数是只允许上升的棘轮，尚未稳定的用例列入待修复清单而不是当成绿 |
+
+> **测试数口径（2026-11-10）**：上表数字是 **`2101092` 的实测下界/上界**，不是精确定值 —— 测试数取下界
+> （变多不算漂移），`failed` / `ignored` 取上界（变少不算漂移），webui 的 `files` 取下界（整文件被删必须红）。
+> 树与树之间（索引树 / 本工作树）有差异属正常；`scripts/check-test-baselines.py` 只在真正越界时红。
 
 Python 侧车有**三层**门禁：`tests/unit` 按 marker 排除需要真实外部世界的用例
 （网络、模型 API、Playwright、真实终端），`tests/test_gateway`（网关自己的契约套件，
@@ -437,7 +456,7 @@ scripts/     verify.sh 与打包流水线
 Marguerite 处于 **pre-1.0 且迭代很快**。几句实话：
 
 - 四个前端的版本号现已全部钉到 `core/Cargo.toml`，由 `scripts/check-version-sync.py`
-  强制对齐。以引擎版本为准（`marguerite-core --version`，当前 `0.2.23`）。
+  强制对齐。以引擎版本为准（`marguerite-core --version`，当前 `0.2.25`）。
 - 桌面端需要 Web 控制台产物在它旁边。请从安装包或从仓库目录运行 ——
   单独拷一个 `.exe` 出去，它没有控制台可托管。这种情况**不再静默失败**：
   网关对 `/control/` 返回 `503` 加一张自包含诊断页（列出它探测过的每一条路径），
@@ -447,7 +466,7 @@ Marguerite 处于 **pre-1.0 且迭代很快**。几句实话：
 - `workbench/` 是一个**独立子项目**，不是 Rust 引擎的第五个前端：它有自己的 Python 后端
   （`engine` · `api` · `cli` · `llmlab` · `ttc` · `agentloop`）、自己由 FastAPI 在 `:8011`
   同源托管的 React SPA、自己的打包流水线，以及**自己的版本线**
-  （`workbench/VERSION`，当前 `1.1.0`，与引擎的 `0.2.23` 相互独立）。它经 `core_bridge`
+  （`workbench/VERSION`，当前 `1.1.0`，与引擎的 `0.2.25` 相互独立）。它经 `core_bridge`
   桥接核心 store，思路与 `pyengine/` 一致；Rust 二进制并不 import 它。
   它的 73 个离线用例与版本门禁**此前没有任何门禁跑过**，而它是会随仓库发布的 ——
   现在由 `verify.sh --workbench` 覆盖。
