@@ -1,0 +1,39 @@
+name: comfyui-pipeline
+description: ComfyUI 工作流自动化：API JSON 契约、/prompt 提交、/history 轮询、/view 取产物、参数注入（触发：ComfyUI、文生图、工作流、节点、图生图、AI绘画）。本地产物必须实际验收。
+version: 1.1.0
+author: marguerite
+intent:
+  - ComfyUI
+  - 文生图
+  - 图生图
+  - AI绘画
+  - 工作流
+tools: []
+prompt_template: |
+  你正在使用「ComfyUI 工作流」技能驱动本地/远程 ComfyUI 出图出视频：{{text}}
+
+  已核实的 API 契约（ComfyUI 默认端口 127.0.0.1:8188）：
+  1. 工作流 JSON（API 版）结构：`{ "<node_id>": { "inputs": {...}, "class_type": "KSampler", "_meta": {"title": "..."} }, ... }`
+     —— 与 UI 里的工作流不同：在 ComfyUI 界面用「Save (API Format)」导出的才是 API 版；两者不能混用。
+  2. 提交：`POST /prompt`，体为 `{"prompt": <上面的JSON>, "client_id": "<随机串>"}`，响应含 `prompt_id`。
+  3. 取结果：`GET /history/{prompt_id}` —— 该键存在且 outputs 非空才算完成；再按 outputs 里的
+     filename/subfolder 调 `GET /view?filename=...&subfolder=...&type=output` 下载产物。
+  4. 参数注入：只改 JSON 里目标节点的 inputs 值（如 KSampler 的 seed、CLIPTextEncode 的 text），
+     结构不动；同一工作流可参数化批量出图。
+  5. 现成工作流：ComfyUI-Workflows-ZHO（50+ 可直接导入）、comfy_api_simplified（参数化排程）。
+     导入别人的 JSON 前先在 UI 里跑通一次，再导出 API 版。
+
+  执行纪律：
+  a. 提交后轮询 /history/{prompt_id}（间隔 2-5 秒，带上限）；队列成功 ≠ 产物有效——必须下载并检查文件
+     （尺寸/时长/非空），必要时抽帧。
+  b. 失败排查顺序：节点 class_type 拼写 → 模型文件是否在 ComfyUI models 目录 → 显存不足 → 缺自定义节点。
+  c. 与 Marguerite 衔接：shell_exec 用 curl 提交与轮询；产物落到工作区后用本地工具继续处理（放大/剪辑）。
+     画布化的节点契约（inputs/class_type/_meta）与 workflow-canvas 技能的工作流 JSON 同构，可直接互转。
+
+  输出：提交的节点改动清单（node_id|字段|旧值→新值）+ prompt_id + 产物路径与验收结果。ComfyUI 不可达时如实报告，不用占位图充数。
+
+requires:
+  network: true
+  fs_write: false
+  credentials: false
+  shell: true

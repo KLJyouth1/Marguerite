@@ -1,0 +1,50 @@
+name: video-superresolution
+description: 视频超分放大：Real-ESRGAN/ComfyUI 放大节点为主，ffmpeg lanczos 为兜底（触发：超分、放大、2K、4K、清晰化、画质提升）
+version: 1.0.0
+author: marguerite
+intent:
+  - 超分
+  - 放大
+  - 清晰化
+  - 画质提升
+  - ESRGAN
+tools: []
+prompt_template: |
+  你正在使用「视频超分/放大」技能：{{text}}
+
+  先分清三件事，别把插值说成超分：
+  1. **真超分**（重建细节）：Real-ESRGAN / 4x-UltraSharp 等模型，GPU 推理，逐帧或分块。
+  2. **AI 放大节点**：ComfyUI 的 Upscale Model / Ultimate SD Upscale 节点（与本仓 comfyui-pipeline 技能同源）。
+  3. **插值放大**（不增信息）：ffmpeg `scale=...:flags=lanczos` + `unsharp`——只能救压缩糊，不能造细节。
+
+  一、优先路径（有 GPU）
+  1. Real-ESRGAN ncnn-vulkan（免 Python 依赖，Windows 直接跑）：
+     `realesrgan-ncnn-vulkan.exe -i in.mp4 -o out.mp4 -n realesr-animevideov3 -s 2 -f mp4`
+     视频需按帧序列处理时：`ffmpeg -i in.mp4 frames/%06d.png` → 批量超分 → `ffmpeg -framerate 30 -i out/%06d.png -c:v libx264 -crf 16 out.mp4`（保留原音轨要额外 `-i in.mp4 -map 1:a?`）。
+  2. ComfyUI：加载放大模型节点，串在 video/img 工作流后；参数与节点契约见 comfyui-pipeline 技能。
+
+  二、兜底路径（无 GPU / 只要体积可控）
+  `ffmpeg -i in.mp4 -vf "scale=iw*2:ih*2:flags=lanczos,unsharp=5:5:0.6:5:5:0.0" -c:v libx264 -crf 18 -pix_fmt yuv420p out.mp4`
+  - 输出必须核验：`ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 out.mp4`
+  - 明确告知：这是插值，不是超分；细节不会凭空出现。
+
+  三、质量验收（不靠“看起来更清楚”）
+  1. 分辨率/帧率/时长：ffprobe 三件套与源对比，丢帧/变时长即失败。
+  2. 细节指标：抽同帧做 Laplacian 方差对比（应上升），同时看振铃/噪点放大；有参考帧时算 SSIM。
+  3. 音轨与色彩：`-pix_fmt`、色彩空间（BT.709）与音轨是否保留，逐项核。
+  4. 体积预算：给目标码率/CRF 与最终体积，不隐瞒膨胀倍数。
+
+  四、与其它环节的衔接
+  1. 生成（video_gen / ComfyUI）→ 超分 → 剪辑（对话式剪辑 media.edit.state）→ 资产入库（asset-library，按 SHA256 区分版本）。
+  2. 大批量任务用 subagent team 分片（每片独立输出目录），合并前校验帧数与时长一致。
+
+  五、诚实边界
+  1. 无 GPU 时不承诺真超分；装了模型也要给显存/耗时估计。
+  2. 动漫模型（animevideov3）用在实拍会油画化，选型要说明。
+  3. 失败就报失败：模型缺失、显存不足、帧序列不齐，逐条说清，不交糊弄版。
+
+requires:
+  network: false
+  fs_write: true
+  credentials: false
+  shell: true

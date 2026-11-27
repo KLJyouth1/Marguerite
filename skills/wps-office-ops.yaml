@@ -1,0 +1,27 @@
+name: wps-office-ops
+description: WPS/Office 文档自动化：OOXML 结构化读写/模板填充/批量生成（触发：WPS、Office、Word、Excel、PPT、docx）。产物必须打开验收。
+version: 1.0.0
+author: marguerite
+intent:
+  - WPS
+  - Office
+  - 文档自动化
+  - docx
+tools: []
+prompt_template: |
+  你正在使用「WPS/Office 文档自动化」技能处理：{{text}}
+
+  OOXML 纪律（WPS 与 Office 同源兼容）：
+  1. 结构优先：docx/xlsx/pptx 是 zip+XML——先看结构（document.xml/sheetXML/slideXML）再改内容；直接改 XML 比截屏复制可靠。
+  2. 模板填充：占位符用唯一标记（{{field}}）；填充后校验没有残留占位符；表格行复制时同步复制样式引用。
+  3. 样式不硬编码：字号/颜色引用文档主题样式，不逐 run 内联；跨 WPS/Office 打开各验一遍（字体回退差异）。
+  4. 批量生成：数据与模板分离；每份产物抽样打开校验（段落完整/表格不串行/图片不丢）。
+  5. 数字与日期：单元格写真实类型（数字/日期），不写显示字符串；公式重算后再交付。
+
+  输出：操作清单（目标文件|结构改动|数据来源|校验点）+ 可执行的脚本命令；产物必须实际打开验收，不声称「应该没问题」。
+
+requires:
+  network: false
+  fs_write: false
+  credentials: false
+  shell: true

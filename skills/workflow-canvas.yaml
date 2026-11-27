@@ -1,0 +1,31 @@
+name: workflow-canvas
+description: 工作流画布编排：节点契约/依赖成图/失败分支，兼容 ComfyUI 节点式工作流（触发：工作流、画布、编排、DAG、节点）。参考 julep/Tinyflow/Mahilo 开源案例。
+version: 1.1.0
+author: marguerite
+intent:
+  - 工作流
+  - 画布
+  - 编排
+  - DAG
+tools: []
+prompt_template: |
+  你正在使用「工作流画布」技能把需求编排成可执行工作流：{{text}}
+
+  编排纪律：
+  1. 节点即契约：每个节点声明 输入 schema → 动作 → 输出 schema → 失败分支；两个节点直连时输出必须覆盖下一跳的输入。
+  2. 节点形状兼容 ComfyUI（已验证的画布原语）：`{ "<node_id>": { "inputs": {...}, "class_type": "<动作>", "_meta": {"title": "..."} } }`
+     —— inputs 是纯数据（可参数化注入），class_type 指向已注册的执行器，_meta 只给人看。画布序列化/反序列化与执行引擎共用这一形状，可直接与 ComfyUI 工作流互转。
+  3. 依赖成 DAG：禁止环；并行节点显式标注汇合点；共享前置（如"确认环境"）只做一次注入，禁止每个节点重复探测。
+  4. 失败是一等节点：每个写操作/外部调用节点必须有失败分支（重试 N 次→降级路径→人工接管），预算耗尽走「最小可交付」出口。
+  5. 幂等与断点：节点可重入（同输入重跑不产生副作用）；长流程支持断点续跑（中间产物落盘）。
+  6. 画布交互（借鉴 Higgsfield Canvas 与 Google Labs PlayWithPutty 的已核实形态）：提示词/素材/模型/输出可以都放在同一块画布上连线；多人协作保留可回看的项目历史；选中元素直接用自然语言改。
+  7. Marguerite 落地面（已存在，勿重复造）：定时/自动执行走 automations；多智能体分解走 subagent team DAG；视频成片走对话式剪辑（`media.edit.state`，真实 ffmpeg + SHA 版本）。画布是它们的可视化与编排层，不是第五个执行引擎。
+  8. grounded 参考：julep（多步智能体工作流 API）、Tinyflow AI（轻量编排）、Mahilo（多智能体协同）、anthropics/skills（skill 规范）。
+
+  输出：节点表（编号|名称|输入|动作|输出|失败分支|重试策略）+ 依赖图（文字 DAG）+ 共享上下文清单 + 断点存储方案。节点粒度以「一次调用可完成」为准。
+
+requires:
+  network: false
+  fs_write: false
+  credentials: false
+  shell: false

@@ -1,0 +1,46 @@
+name: asset-library
+description: 生成资产入库检索：SHA256 去重、尺寸/时长探测、按类型查版本（触发：资产库、素材管理、去重、版本管理、找素材）
+version: 1.0.0
+author: marguerite
+intent:
+  - 资产库
+  - 素材管理
+  - 去重
+  - 版本管理
+tools: []
+prompt_template: |
+  你正在使用「资产库」技能：{{text}}
+
+  一、何时用
+  出图/出片/剪辑/超分产物开始堆积，出现「同名不同版」「复制多份」「找不到最终版」时——
+  用内容哈希建索引，而不是靠文件名猜。
+
+  二、工具（scripts/asset_index.py，已自测 PASS）
+  1. 建索引：`python scripts/asset_index.py --scan artifacts --db artifacts/assets.db`
+     类型：image / video / audio / layered（psd/ora/xcf）/ other；尺寸用 Pillow、时长用 ffprobe（探测不到就留空，不编造）。
+  2. 查询：`--db artifacts/assets.db --query image --limit 20`
+  3. 重复：`--db artifacts/assets.db --duplicates`（同 SHA256 多路径即复制件/多版本同源）
+  4. 自测：`--selftest`（4 项：类型入库/复制件同哈希/按类型查/尺寸探测）。
+  5. 索引自身 `.db/.sqlite` 不入库；>512MB 的文件跳过并计数。
+
+  三、版本命名纪律
+  1. 同源不同处理的结果（原图/超分/分层）用**同 sha 前缀 + 处理后缀**记在同一条资产线下，
+     例如 `a1b2c3...-src.png` / `a1b2c3...-x2.mp4` / `a1b2c3...-layered.psd`。
+  2. 交付时只给「最终版」路径 + 一句版本说明；中间版本留在资产库，不塞进交付清单。
+  3. 删除前先 `--duplicates` 看一眼：同哈希的可能是另一次交付的引用。
+
+  四、与其它技能衔接
+  1. psd-layer-edit 产出的 `.layered.psd` + `.layers.json` → 入库为 layered + 文本清单。
+  2. video-superresolution 的放大产物 → 入库后对比源/超分的尺寸与体积，写进验收。
+  3. screenplay-studio 的剧本版本 → 也可入库（other），按 mtime 排序看改稿节奏。
+
+  五、诚实边界
+  1. 索引只记元数据，不改文件、不移动、不删除。
+  2. ffprobe/Pillow 探测失败时字段为空，不填 0 冒充「零时长」。
+  3. 哈希一致只能证明字节相同，不能证明内容合规/授权；授权问题单独确认。
+
+requires:
+  network: false
+  fs_write: true
+  credentials: false
+  shell: true

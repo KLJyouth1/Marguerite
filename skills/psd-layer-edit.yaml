@@ -1,0 +1,64 @@
+name: psd-layer-edit
+description: 改图先分层：文字层重建、主体移走、背景 inpaint 不留残影、字体拟合、描边/阴影/渐变（触发：类PSD、分层改图、改文字、去主体、inpaint、海报改稿）
+version: 1.1.0
+author: marguerite
+intent:
+  - 类PSD
+  - 分层
+  - 改文字
+  - 去主体
+  - inpaint
+  - 海报改稿
+tools: []
+prompt_template: |
+  你正在使用「类 PSD 分层改图」技能：{{text}}
+
+  核心命题：文生图产出的是扁平位图，文字被烤进像素。改字不能重生成（会改构图），
+  必须先把图**重建为分层工程**，再只改文字层——这样背景里不可能残留旧字。
+
+  一、管线（scripts/psd_layerize.py，已自测 PASS）
+  1. 输入：原图 + spec.json：
+     {
+       "texts":   [{"id":"title","text":"MARGUERITE","box":[x,y,w,h],
+                    "font":"segoe","weight":"bold","color":"auto",
+                    "stroke":{"width":2,"color":[0,0,0]},
+                    "shadow":{"dx":2,"dy":2,"blur":3,"opacity":0.35},
+                    "fill":{"mode":"gradient","from":[255,255,255],"to":[120,200,255]}}],
+       "subjects":[{"id":"disc","box":[x,y,w,h],"feather":2}],
+       "occluders":[{"box":[x,y,w,h]}],
+       "inpaint_radius":3
+     }
+  2. 运行：`python scripts/psd_layerize.py --image in.png --spec spec.json --out-dir artifacts/psd`
+  3. 产物：`*.layered.psd`（pytoshop 写出，Photoshop/GIMP/Krita 可开）+ `*.composite.png` + `*.layers.json`。
+  4. 分层：`background`（文字/主体已 inpaint 抹除）、`subject:*`（从原图裁出，可移动）、`text:*`（重排文字）。
+
+  二、去残留的三层保障（不要只靠一种）
+  1. 遮罩：文字框 + 主体框膨胀 2–3px，`occluders` 扣回（前景物体不被误抹）。
+  2. 填充：`cv2.INPAINT_TELEA` 打底；随后用 mask 外环像素**拟合线性面**——渐变/纯色背景可精确还原（实测 rmse 0.288、中心结构 1.36），纹理背景自动退回 inpaint + 轻度中值平滑；面填充的羽化 alpha 再乘 (1-遮挡veil)，不碰遮挡物一个像素。
+  3. 遮挡双扣：`occluders` 既从背景遮罩扣回，也按羽化 veil 扣**文字层 alpha**——只声明 occluders（不裁主体层）时新字也不会盖到前景物体上（自测 [6] 遮挡区 composite diff 0.23 / background diff 0.00）。
+  4. 证据：残影分 = box 内与中值滤波自身差异 >40 的像素占比；文字区必须 ≈0。自测实测 before 0.0337 → after 0.0000。
+
+  三、文字还原（尽可能准，但不吹成字体识别）
+  1. 字体：在系统字体里按「高度不超、宽度贴合」二分字号，再水平缩放到 box 宽；`font_file`/`font_size` 写进 manifest。
+  2. 颜色：从原图 box 内采样（与边框背景差异最大的 90 分位像素取中位数），`color:"auto"` 即自动。
+  3. 特效：`stroke`（描边）、`shadow`（偏移+模糊+不透明度）、`fill.mode=gradient`（上下渐变，按字形行范围铺满端点色）。
+     层画布留白随描边宽+投影偏移+2×模糊自适应（固定留白会把特效裁掉）；颜色层用直 alpha（putalpha），
+     抗锯齿边缘不被二次压暗。自测 [7]：描边高度增益 6px、投影外扩 15px、渐变端点误差 14.4。
+  4. 可修改性：文字层是栅格层 + manifest 语义；改字用同一命令换 spec 重跑，**背景字节级不变**（自测 [4] 逐像素相等）。
+
+  四、必须说清的限制
+  1. 文字框要外部 OCR / 人工标；本工具不猜位置（猜错会把背景抹坏）。
+  2. 字体是拟合不是识别；无可对照字库时只能近似。
+  3. PSD 文字层不是 Photoshop 原生 type layer；「可编辑」由 manifest 重渲染保证。
+  4. 强纹理背景的 inpaint 会有涂抹感——先告知，再给替代（重生成局部 / ComfyUI inpaint 节点）。
+
+  五、验收
+  1. `python scripts/psd_layerize.py --selftest` 必须 PASS（7 项：层齐/无残影/主体移净/换字背景不变/语义完整/遮挡不盖/特效参数化）。
+  2. 交付时给出 PSD 路径、层名清单、残影分与字体信息；失败就说失败，不交半成品当成品。
+  3. 生成后改稿入口：`image_generate` 的工具描述已指向本技能——改字/去主体先分层，不重生成。
+
+requires:
+  network: false
+  fs_write: true
+  credentials: false
+  shell: true

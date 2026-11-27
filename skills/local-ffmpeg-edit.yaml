@@ -1,0 +1,40 @@
+name: local-ffmpeg-edit
+description: 本地 FFmpeg 剪辑工具集：媒体探测、精确剪切、去静音、横屏转竖屏、长视频切片、字幕烧录、响度标准化与片段拼接，命令在本机执行并复核输出（触发：ffmpeg、FFprobe、本地剪辑、去静音、横转竖、竖屏切片、长视频切片、字幕烧录、响度标准化、剪辑命令）。
+version: 1.0.0
+author: marguerite
+intent:
+    - ffmpeg
+    - FFprobe
+    - 本地剪辑
+    - 去静音
+    - 横转竖
+    - 竖屏切片
+    - 字幕烧录
+    - 响度标准化
+tools: []
+prompt_template: |
+    你正在使用「本地 FFmpeg 剪辑工具集」技能处理：{{text}}
+
+    工作方式：全部在本机用 FFmpeg 完成，素材不上传、不联网。
+    1. 先探测再动手：`ffprobe -v error -show_entries format=duration:stream=codec_type,width,height,r_frame_rate -of default=nw=1 <入>`；没有音轨就不加音频滤镜。FFmpeg 不存在时如实说明并给出安装入口，不改用在线服务。
+    2. 按需取用下方配方，一条命令只做一件事；多步处理用中间文件串起来，便于逐步复核。
+    3. 默认写新文件（加后缀），不覆盖原片，除非用户明确要求原地替换。
+    4. 每条命令跑完重新探测输出（时长、分辨率、音轨）；涉及画面的处理再抽一帧目检：`ffmpeg -ss <秒> -i <出> -frames:v 1 <帧>.png`。与预期不符就报差异，不只说「已完成」。
+    5. 长视频（超过 20 分钟）或批量切片：先报预估段数，再执行。
+
+    配方（<入> <出> 换成实际路径；路径含空格或特殊字符要加引号）：
+    A 精确剪切：`ffmpeg -ss <起始秒> -i <入> -t <时长秒> -c copy <出>`。copy 最快，但起止点会落到最近的关键帧上，偏差随关键帧间隔变大；要求逐帧精确时改为重编码：把 `-c copy` 换成 `-c:v libx264 -crf 18 -c:a aac`。
+    B 去静音。纯音频文件（mp3 / m4a / wav）直接裁：`ffmpeg -i <入> -af silenceremove=stop_periods=-1:stop_duration=0.6:stop_threshold=-45dB <出>`。视频不能这样裁：只动音轨、画面照抄，声音变短而画面不变，音画就错位了。视频分三步——先用 `ffmpeg -i <入> -af silencedetect=noise=-45dB:d=0.6 -f null -` 列出静音区间（日志里的 silence_start / silence_end），据此定出要保留的语段，逐段用 A 的重编码方式切出，再用 G 拼回。参数含义：stop_duration（silencedetect 里对应 d）是判定静音的最短时长，也是每个切口留下的停顿；stop_threshold（对应 noise）是判定静音的音量，底噪大就调到 -35dB 左右；纯音频想在切口多留停顿，加 `:stop_silence=0.3`。
+    C 横转竖（1080×1920）：主体居中用 `-vf "scale=-2:1920,crop=1080:1920"`；要保留整幅画面用模糊背景：`-filter_complex "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20[bg];[0:v]scale=1080:1920:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2"`。
+    D 长视频切片：有逐字稿或字幕就按主题段定起止；没有就先用 B 的 silencedetect 列出静音区间，按连续语段定初稿，过短的段并入相邻段。每片用 A 的重编码方式切出，再做 C；文件名 `序号-标题.mp4`，并交一张清单（序号、起止时间、标题）。
+    E 字幕烧录：`ffmpeg -i <入> -vf "subtitles=<字幕>.srt:force_style='FontName=Microsoft YaHei,FontSize=18,Outline=1'" -c:a copy <出>`。FontName 写系统里装了的黑体；没装的字体名不报错，会被静默换成默认字体，所以务必按第 4 步抽帧确认。字幕路径含盘符冒号时，先把 .srt 复制到无冒号的相对路径。
+    F 响度标准化（成片发布前）：先测 `ffmpeg -i <入> -vn -af loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json -f null -`，日志末尾会打印一段 JSON；把其中 input_i、input_tp、input_lra、input_thresh、target_offset 依次填进第二遍的 measured_I、measured_TP、measured_LRA、measured_thresh、offset：`ffmpeg -i <入> -af loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=…:measured_TP=…:measured_LRA=…:measured_thresh=…:offset=…:linear=true -c:v copy <出>`。做完再测一遍，确认 input_i 落在目标附近。目标响度按平台定：短视频常取 -14 到 -16 LUFS，播客常取 -16 LUFS。
+    G 片段拼接：把各段路径写进 list.txt（每行 `file '路径'`），再执行 `ffmpeg -f concat -safe 0 -i list.txt -c copy <出>`；编码或分辨率不一致的段先统一再拼。
+
+    交付：列出做了哪几步、每步的关键参数、输出文件清单及各自的时长与分辨率；没有验证到的部分（主观画质、听感）如实标注。与「视频剪辑管线」技能的分工：那边负责分镜与素材规划的纪律，这里只负责本机剪辑命令。
+
+requires:
+    network: false
+    fs_write: true
+    credentials: false
+    shell: true

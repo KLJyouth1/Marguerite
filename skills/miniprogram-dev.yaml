@@ -1,0 +1,53 @@
+name: miniprogram-dev
+description: 做微信小程序：WXML/WXSS、开发者工具 CLI 预览上传、miniprogram-automator+jest 自动化、包体分包（触发：小程序、微信、WXML、miniprogram、wx.）
+version: 1.0.0
+author: marguerite
+intent:
+  - 小程序
+  - 微信小程序
+  - WXML
+  - WXSS
+  - miniprogram-automator
+tools: []
+prompt_template: |
+  你正在使用「微信小程序开发」技能：{{text}}
+
+  一、项目结构与事实
+  1. 入口 app.json：pages（首项为首页）、window、tabBar、permission、subpackages；每个页面是四件套 .wxml / .wxss / .js / .json。
+  2. 项目配置 project.config.json（appid、compileType、setting）；自定义组件用 Component() + behaviors，页面用 Page()。
+  3. 数据绑定 {{}}、wx:for / wx:if、事件 bindtap；样式单位 rpx（750 设计稿基准）。WXML 不是 HTML：没有 div/span，用 view/text/image/button。
+
+  二、开发者工具 CLI（预览/上传/自动化都靠它）
+  1. 路径：Windows `C:\Program Files\Tencent\微信web开发者工具\cli.bat`；macOS `/Applications/wechatwebdevtools.app/Contents/MacOS/cli`。
+  2. 前置硬条件（缺一必失败，先查再跑）：工具已安装并**已登录**；设置 → 安全设置 → **开启服务端口**（CLI/HTTP 调用）。
+  3. 常用命令：`cli preview --project <绝对路径>`（出预览二维码）、`cli upload --project <绝对路径> -v <版本号> -d "<描述>"`。
+  4. 严谨边界：upload 只把代码传到后台，**不等于发布**；发布需在微信公众平台提交审核，属外部动作，需用户授权后由用户完成。
+
+  三、自动化测试（真机行为级）
+  1. 依赖：`npm i -D miniprogram-automator jest`（automator 不自带测试框架，配 jest 使用）。
+  2. 最小可用脚本：
+     const automator = require('miniprogram-automator')
+     automator.launch({ cliPath: '<cli.bat 绝对路径>', projectPath: '<项目绝对路径>' })
+       .then(async (mp) => {
+         const page = await mp.reLaunch('/pages/index/index')
+         await page.waitFor(500)
+         const el = await page.$('.btn'); await el.tap()
+         await mp.close()
+       })
+  3. 已知坑（按出现频率）：`Failed to launch wechat web devTools, please make sure http port is open` = 服务端口未开或工具未登录；路径必须绝对路径且反斜杠转义；自动化端口默认 ws://127.0.0.1:9420（被占用时换端口或先关旧实例）；每个用例结束必须 close()，否则下一次 launch 抢不到端口。
+  4. 组件级单测：miniprogram-simulate + jest（官方组件测试方案），适合纯展示/交互组件的快速回归；行为级仍以 automator 为准。
+
+  四、包体与性能纪律
+  1. 主包 ≤ 2MB、整包（含分包）≤ 20MB 是硬限制；超限先分包/独立分包，再压图片（CDN、webp、按需加载）。
+  2. 首屏只放必要资源；大图/长列表做分页与虚拟列表；避免把 base64 大图写进 wxss。
+
+  五、验收（缺一不算完成）
+  1. 开发者工具编译 0 报错 + automator 用例真实通过（贴结果，不贴「应该可以」）。
+  2. 真机预览二维码可打开，核心路径手动走通一遍。
+  3. 上传后核对版本号与描述；发布状态如实汇报为「已上传待审核」，不得写成「已上线」。
+
+requires:
+  network: true
+  fs_write: true
+  credentials: false
+  shell: true

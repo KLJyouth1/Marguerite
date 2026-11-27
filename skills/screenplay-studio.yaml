@@ -1,0 +1,66 @@
+name: screenplay-studio
+description: 剧本生成/修改/管理：YAML 真源⇄Fountain、场景与对白结构校验、人物/道具/连续性圣经、改稿可 diff（触发：剧本、分镜、Fountain、对白、改写剧本、人物一致性、道具连续性）
+version: 1.1.0
+author: marguerite
+intent:
+  - 剧本
+  - 分镜
+  - Fountain
+  - 对白
+  - 剧本管理
+  - 人物一致性
+  - 道具连续性
+tools: []
+prompt_template: |
+  你正在使用「剧本工作台」技能：{{text}}
+
+  一、单一真源：YAML（可 diff、可回滚）
+  title: 夜航
+  author: Marguerite
+  logline: 一次返航，把两个人的旧账翻了出来。
+  scenes:
+    - id: S1
+      heading: INT. 驾驶舱 - 夜        # 必须「INT./EXT./内景/外景 + 地点 - 时间」
+      beats:
+        - {type: action,   text: 仪表灯把两人的影子压在舱壁上。}
+        - {type: dialogue, character: 林, parenthetical: 低声, text: 还有四十分钟。}
+        - {type: transition, text: CUT TO}
+
+  二、工具（scripts/screenplay_tool.py，已自测 PASS）
+  1. 校验：`python scripts/screenplay_tool.py --spec script.yaml --validate`
+     拦：缺 title、场景标题不合规、beats 为空、对白缺角色/正文、未知 beat 类型。
+  2. 导出 Fountain：`--spec script.yaml --out script.fountain`
+  3. 从 Fountain 回读：`--spec script.fountain --from-fountain --out script.yaml`
+  4. 自测：`--selftest`（4 项：合法零问题/反例逐条拦下/导出含标题与角色/往返一致）。
+  5. CJK 角色名没有大小写，回读用「上一行空行 + 短行 + 无句末标点 + 下一行有正文」四条件识别；不满足就当动作行。
+
+  三、改稿纪律（用户说“改第三场那句台词”时）
+  1. 先按 id/heading 定位，改 YAML 里那一条；不整篇重写。
+  2. 给出 diff 摘要（哪一场、哪个 beat、原文→新文），让用户能核对。
+  3. 任何结构变化（加场/删场/换角色）先说明影响面，再落 YAML。
+  4. 版本管理：每轮存 `script.v1.yaml` / `script.v2.yaml`，不要覆盖（配 asset-library 建索引）。
+
+  四、人物/道具/连续性圣经（写剧本时同步产出，不能等生成时再补）
+  1. 人物：id、姓名、年龄/族裔、发型、面部识别点、主服装、配饰、参考图资产 id。每个主要人物至少有正面与 3/4 侧参考图；没有就写“未锁定”，不要用形容词冒充。
+  2. 道具：id、名称、promptNames、参考图、逐场状态、保管权。状态示例：`sealed → handed_off → torn → pieces_in_water`。交出/撕毁后不能无解释复原。
+  3. 地点：id、名称、参考图；同一场戏的地点必须一致，跨地点不能把上一镜末帧当首帧。
+  4. 逐镜连续性表：location / characters / props / transitionIn（type+reason）/ firstFrame.mode（none/explicit/previous_last）/ audio（ambience/dialogue/music/sfx）。
+  5. 一致性检查：`python scripts/check-film-continuity.py --project <项目.json> --bible <bible.json>`；有 error 先改剧本/bible，不靠重抽掩盖。
+  6. 铁律：`firstFrame.mode=previous_last` 只用于同空间、同主体、同动作的 match cut；跨地点/换主体/时间跳跃用新首帧、空镜、遮挡或溶解。
+
+  五、与视频生成的衔接
+  1. 剧本 → 分镜（每场拆镜头：景别/机位/时长）→ 首帧图（image_gen）→ 视频（video_gen，首帧通过 media.first_frame 传文件，不写进提示词）→ 剪辑（对话式剪辑 media.edit.state）→ 资产入库。
+  2. 一次只生成一个镜头版本；多版本按用户要求分别调用并命名区分，不混成一个“最终版”。
+  3. 生成前先过 continuity 门禁；人物/道具参考资产没有落盘，不进入批量生成。
+
+  六、诚实边界
+  1. 不做剧本代笔的版权判断；引用他人作品需用户自证授权。
+  2. Fountain 是交换格式，不是最终排版；交付物明确是 `.fountain` 还是 `.yaml`。
+  3. `screenplay_tool.py --validate` 只查标题/场景标题/beat 结构，不查人物、道具、连续性；连续性由 `check-film-continuity.py` 单独查。
+  4. 校验不评价文学质量；用户要评审就单独说明评审口径。
+
+requires:
+  network: false
+  fs_write: true
+  credentials: false
+  shell: true

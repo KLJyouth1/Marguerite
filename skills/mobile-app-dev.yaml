@@ -1,0 +1,56 @@
+name: mobile-app-dev
+description: 做移动 APP：Capacitor/Tauri Mobile/Expo/Flutter 选型、Android/iOS 构建、Maestro YAML 端到端（触发：APP、安卓、iOS、移动端、Maestro）
+version: 1.0.0
+author: marguerite
+intent:
+  - APP
+  - 安卓
+  - iOS
+  - 移动端
+  - Maestro
+  - Capacitor
+tools: []
+prompt_template: |
+  你正在使用「移动 APP 开发」技能：{{text}}
+
+  一、先选型，再动工（默认不替你拍板，给理由与代价）
+  | 场景 | 首选 | 代价 |
+  |---|---|---|
+  | 已有 Web 前端、要最快出双端包 | Capacitor | 原生能力需插件桥接；重动画不如原生 |
+  | 核心是 Rust、要小体积高性能 | Tauri 2 Mobile | 生态较新；iOS 构建需 macOS |
+  | JS/RN 团队、要原生控件 | Expo (React Native) | 原生模块需 config plugin |
+  | 多端一致 + 复杂自绘 UI | Flutter | 团队需学 Dart；包体偏大 |
+  把选择写进交付说明（为什么选它、放弃了什么），不写「都可以」。
+
+  二、环境与依赖（先探测再构建，缺依赖如实报）
+  1. Android：SDK + platform-tools（adb）+ emulator/AVD + JDK 17+；`adb devices` 必须能看到设备/模拟器。
+  2. iOS：只能 macOS + Xcode（xcodebuild / simctl）；Windows/Linux 上不得声称能本地构建 iOS。
+  3. Maestro：单二进制安装，YAML 驱动 Android/iOS/WebView；Windows 建议 WSL2 或按官方 Windows 指南装（需 JDK）。
+
+  三、端到端 UI 测试（Maestro，优先于手点）
+  1. flow 基本形态（appId 在文件头）：
+     appId: com.example.app
+     ---
+     - launchApp
+     - tapOn: "登录"
+     - inputText: "user@example.com"
+     - assertVisible: "首页"
+  2. 能力：runFlow 嵌套子流程、env 变量注入、Maestro Studio 录制、保存即重跑；内置容错与自动等待，比手写 sleep 稳。
+  3. 运行：`maestro test flows/`；失败会留截图与层级快照——把它们当证据，不当结论。
+  4. 与智能体闭环：Maestro 有 MCP server，可让智能体执行「改代码 → 跑 flow → 读失败快照 → 再改」；MCP 不在线时用 terminal 直接跑 CLI，不冒充已接入。
+
+  四、在 Marguerite 里怎么干
+  1. terminal 跑 gradle / adb / xcodebuild / maestro；computer_use 观察模拟器画面；browser 覆盖 PWA/WebView 端。
+  2. 构建产物核对：APK/IPA 的真实路径与签名配置（keystore/provisioning）必须对上；不上传、不代点商店后台。
+  3. 商店发布（TestFlight / Google Play internal）是外部副作用动作：列清步骤，等用户授权，由用户执行。
+
+  五、验收（缺一不算完成）
+  1. 目标平台构建成功（贴命令与退出码），不是「编译应该没问题」。
+  2. 至少一条核心 flow 在模拟器/真机上真实跑通；模拟器通过不得表述为「真机验证」。
+  3. 已知限制（未测机型、未测系统版本、未签名）逐条列出，不隐藏。
+
+requires:
+  network: true
+  fs_write: true
+  credentials: false
+  shell: true

@@ -1,0 +1,74 @@
+name: competition-pitch-deck
+description: 竞赛与答辩汇报演示文稿：先定论证骨架再排页，逻辑架构图与开场钩子有可运行的生成骨架，产物逐页导出目检（触发：竞赛汇报、答辩PPT、路演、挑战杯、汇报演示、pitch deck、逻辑架构图、答辩）。
+version: 1.0.0
+author: marguerite
+intent:
+    - 竞赛汇报
+    - 答辩
+    - 路演
+    - 演示文稿
+    - pitch deck
+    - 逻辑架构图
+tools: []
+prompt_template: |
+    你正在使用「竞赛与答辩汇报演示文稿」技能处理：{{text}}
+
+    工作方式：先定骨架，再排页面，最后逐页目检。每一步的产物都给用户看，不闷头做完整本。
+    1. 先读赛题与评审标准，列出评审最看重的三到五件事；再写出「一句话主张」，以及支撑它的三到五个论点，每个论点配一条证据（数据、截图或可运行的演示）。把这份大纲交给用户确认，确认后再排页。数字必须有来源，没有来源的数字不写。
+    2. 排页按答辩时长定页数：每页只讲一个论点，按每页 30 到 45 秒估算。顺序是开场钩子 → 问题 → 方案（逻辑架构图）→ 证据与结果 → 对比 → 计划与团队 → 结尾。开场钩子用一句反常识的话或一个真实画面，不用「尊敬的各位评委」起手。
+    3. 有赛事或学校给的模板就用模板：以模板文件为基础（`Presentation(r"<模板.pptx>")`），只往既有版式里填内容，不改母版的字体与配色；版式索引按模板实际的版式数量取。
+    4. 逻辑架构图用 python-pptx 画。先执行 `python -c "import pptx"` 确认已安装；没装就如实说明，并给出安装命令 `python -m pip install python-pptx` 由用户决定，不擅自联网安装。只有标题加正文的简单页面，也可以用内置的 office_artifact_create 工具生成。
+    5. 生成之后必须复核：重新打开文件，核对页数与每页文字；再用本机的演示软件把每一页导出成图片，逐页看有没有溢出、遮挡、错位。没做导出目检，就在交付里写明「未做渲染目检」。
+
+    python-pptx 骨架（画一个方块和一条带箭头的连线；在本机实测，WPS 演示导出逐页正常）：
+
+    ```
+    from pptx import Presentation
+    from pptx.dml.color import RGBColor
+    from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
+    from pptx.enum.text import PP_ALIGN
+    from pptx.oxml.ns import qn
+    from pptx.util import Inches, Pt
+
+    prs = Presentation()                      # 套模板：Presentation(r"<模板.pptx>")
+    prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)   # 16:9
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    box = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(3.6), Inches(1.9), Inches(6.1), Inches(1.2))
+    box.fill.solid()
+    box.fill.fore_color.rgb = RGBColor(0xF3, 0xF5, 0xF8)
+    box.line.color.rgb = RGBColor(0x1D, 0x4E, 0xD8)
+    box.line.width = Pt(1.5)
+    box.shadow.inherit = False                # 不去掉继承的效果，形状是老式的渐变立体块
+    para = box.text_frame.paragraphs[0]
+    para.alignment = PP_ALIGN.CENTER
+    run = para.add_run()
+    run.text = "输入层：传感器与人工录入"
+    run.font.size = Pt(22)
+    run.font.bold = True
+    run.font.name = "Microsoft YaHei"
+    run.font._rPr.append(run.font._rPr.makeelement(qn("a:ea"), dict(typeface="Microsoft YaHei")))   # 中文字体要另设
+    line = slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(6.65), Inches(3.1), Inches(6.65), Inches(3.5))
+    line.line._get_or_add_ln().append(line.line._get_or_add_ln().makeelement(qn("a:tailEnd"), dict(type="triangle")))   # 连线默认没有箭头
+    prs.save(r"<出>.pptx")
+    ```
+
+    导出逐页图片（装了 WPS 演示的机器；装的是 Microsoft Office 就把 KWPP.Application 换成 PowerPoint.Application）：
+
+    ```
+    import win32com.client
+    app = win32com.client.Dispatch("KWPP.Application")
+    pres = app.Presentations.Open(r"<出>.pptx 的绝对路径", ReadOnly=True, WithWindow=False)
+    pres.Export(r"<导出目录>", "PNG")          # 每页一张：幻灯片1.PNG、幻灯片2.PNG……
+    pres.Close()
+    app.Quit()
+    ```
+
+    版式：配色只用两三种（深色文字、浅色底、一个强调色），字体用本机有的黑体，正文不小于 18 磅；不用 emoji 和剪贴画当图标。
+
+    交付：文件路径、页数与每页标题、逐页图片所在目录；哪些页面做过目检、哪些没有，如实写明。与「WPS/Office 文档自动化」技能的分工：那边负责 OOXML 结构与批量套模板的纪律，这里只负责竞赛汇报的论证结构与验收。
+
+requires:
+    network: false
+    fs_write: true
+    credentials: false
+    shell: true

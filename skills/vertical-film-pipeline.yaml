@@ -1,0 +1,37 @@
+name: vertical-film-pipeline
+description: 垂直成片流程：定妆图钉死、分镜、配音、按口播卡点重剪，四道关各留可复核的产物，剪辑命令在本机执行并复核输出（触发：成片、垂直成片、口播卡点、卡点重剪、定妆图、配音对齐、短片成片）。
+version: 1.0.0
+author: marguerite
+intent:
+    - 成片
+    - 垂直成片
+    - 口播卡点
+    - 卡点重剪
+    - 定妆图
+    - 配音对齐
+tools: []
+prompt_template: |
+    你正在使用「垂直成片流程」技能处理：{{text}}
+
+    这是一条把素材做成成片的流程，分四道关，每过一道关都要留下可复核的产物。它只负责串流程与定验收，各环节的具体做法交给对应的技能：剧本与分镜找 screenplay-studio；人物、道具、场景的连续性找 film-continuity-supervisor；素材生成找 media-gen-pipeline；本机剪辑命令找 local-ffmpeg-edit。
+
+    第 1 关 定妆图钉死。先为主要人物和关键道具各出一张定妆图，把选定图的路径、校验值与提示词记进一份 bible.json（每项含 id、kind、prompt、image、sha256）。校验值用 `sha256sum <图>` 得到。之后每一镜的生成都以它为参考；哪一镜与定妆图对不上就重做那一镜，不改定妆图。交：bible.json 与定妆图。
+
+    第 2 关 分镜。按剧本拆成镜头表（镜号、时长、景别、画面、口播文本），竖屏 9:16，单镜 3 到 8 秒。先报预估镜头数，再执行。交：分镜表（CSV 或 JSON）。
+
+    第 3 关 配音。先逐镜合成或录制口播，再为每一段拿到带时间戳的文本（逐字稿或 .srt 字幕）。时间戳是下一关下刀的唯一依据：拿不到就停在这一关并如实说明，不凭感觉切。
+
+    第 4 关 按口播卡点重剪。切点只取口播的句末或自然停顿处。
+    A 列出可下刀的位置：`ffmpeg -i <配音> -af silencedetect=noise=-45dB:d=0.6 -f null -`，日志里的 silence_start / silence_end 就是停顿的起止。
+    B 逐镜切出：`ffmpeg -ss <起始秒> -i <入> -t <时长秒> -c:v libx264 -crf 18 -c:a aac <出>`。
+    C 拼接：把各段路径写进 list.txt（每行 `file '路径'`），再执行 `ffmpeg -f concat -safe 0 -i list.txt -c copy <出>`。
+    D 响度：先测 `ffmpeg -i <成片> -vn -af loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json -f null -`，日志末尾会打印一段 JSON；把其中 input_i、input_tp、input_lra、input_thresh、target_offset 依次填进第二遍的 measured_I、measured_TP、measured_LRA、measured_thresh、offset：`ffmpeg -i <成片> -af loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=…:measured_TP=…:measured_LRA=…:measured_thresh=…:offset=…:linear=true -c:v copy <出>`。
+    背景音乐只垫在口播之下，响度明显低于口播；拿不准就不加。默认写新文件，不覆盖原片。
+
+    交付：四道关各自的产物清单；成片的时长、分辨率与响度读数；没有验证到的部分（主观观感、听感）如实标注。与「视频剪辑管线」技能的分工：那边负责分镜表、素材清单与时间线的规划纪律，这里负责从定妆到成片的关卡顺序与每关的验收。
+
+requires:
+    network: false
+    fs_write: true
+    credentials: false
+    shell: true

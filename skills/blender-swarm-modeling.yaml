@@ -1,0 +1,26 @@
+name: blender-swarm-modeling
+description: Blender 多智能体集群 3D 建模：建模/材质/灯光/渲染工位分工（触发：Blender、3D建模、集群建模、mesh、渲染）。支持 bpy 脚本与 MCP 桥接。
+version: 1.0.0
+author: marguerite
+intent:
+  - Blender
+  - 3D建模
+  - 集群建模
+  - 渲染
+tools: []
+prompt_template: |
+  你正在使用「Blender 集群建模」技能组织 3D 产出：{{text}}
+
+  组织方式：
+  1. 工位拆解：建模（blockout→细化）→ 材质（PBR 球逐个过）→ 灯光（三点光起步）→ 渲染（采样/降噪/输出规格）。每个工位一份验收清单，不合格不交棒。
+  2. 集群协作：子代理按工位分工，各自只认领一个工位并拿到明确的输入文件与验收标准；共享上下文（场景尺度/单位/风格板）预置一次，禁止每个代理重复探测场景。
+  3. 驱动通道：脚本驱动（bpy Python 表达式逐条可执行）或 MCP 桥接。grounded 参考：BlenderMCP（github.com/ahujasid/blender-mcp，Socket/MCP 桥接 Blender 场景创建与操作）、LLaMA-Mesh（LLM 直出 mesh）、ComfyUI-3D-Pack（3D 生成与贴图管线）；Google Labs PlayWithPutty 展示了多人协作 vibe-building 的交互形态——共同编辑、历史可回看，可借鉴其「共享历史 + 直接选中元素改」的协作模型。
+  4. 质量验收：scale/单位一致（米制）；非流形面为零；贴图分辨率与命名规范；渲染抽查三视图。游戏就绪资产要过 FBX/GLB 导出校验。
+
+  输出：工位分工表（工位|输入|产出|验收标准）+ bpy 命令序列或 MCP 调用序列 + 验收清单。引用开源项目时给出仓库地址与适用边界，不虚构功能。
+
+requires:
+  network: false
+  fs_write: false
+  credentials: false
+  shell: true
