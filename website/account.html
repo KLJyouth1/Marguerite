@@ -57,7 +57,14 @@
         <p class="sec-take">三块数据分别来自 <code>/api/v1/account/orders</code>、<code>/api/v1/account/licenses</code> 与 <code>/api/v1/account/devices</code>。金额按接口返回的 <code>amount_minor</code> / <code>payable_minor</code> 与 <code>currency</code> 现场格式化，页面不写价格。</p>
       </header>
 
-      <p class="account-note">未登录时接口返回 401，本页显示登录引导而不是错误堆栈；<a href="/account/?mode=login&amp;next=%2Faccount.html&amp;return=%2Faccount.html">先去登录</a>。接口未部署时如实显示状态码，不补示例数据。</p>
+      <p class="account-note">未登录时接口返回 401，本页显示登录引导而不是错误堆栈；<a href="login.html">先去登录</a>。接口未部署时如实显示状态码，不补示例数据。</p>
+
+
+      <div class="overview" aria-label="概览">
+        <div class="ov"><b data-ov="orders">—</b><span>订单</span><em data-ov-note="orders">正在读取…</em></div>
+        <div class="ov"><b data-ov="licenses">—</b><span>已购许可</span><em data-ov-note="licenses">正在读取…</em></div>
+        <div class="ov"><b data-ov="devices">—</b><span>授权设备</span><em data-ov-note="devices">正在读取…</em></div>
+      </div>
 
       <section class="account-section" id="orders" aria-labelledby="ordersTitle">
         <h2 id="ordersTitle">我的订单</h2>
@@ -77,6 +84,12 @@
         <div class="account-table" data-account-table="devices"></div>
       </section>
 
+
+      <div class="admin-link">
+        <p>需要管理生态上架、订单处理或 API 配置？运营后台与账户中心是同一套登录。</p>
+        <a class="btn" href="/admin/login">进入管理员登录</a>
+      </div>
+
       <noscript><p class="account-note">订单、许可与设备由同源接口渲染，这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因。</p></noscript>
     </div>
   </section>
@@ -86,5 +99,30 @@
 <script src="site-auth.js" defer></script>
 <script src="assets/brand-bloom.js" defer></script>
 <script src="assets/nav/nav.js" defer></script>
+
+<script>
+/* 2026-11-29 官网改版：概览数字只填计数。表格与状态文案仍由 account.js 负责；
+   本脚本只读同源账户接口（GET），401 → 未登录，失败 → 显示状态码，空 → 暂无数据，不补示例数据。 */
+(function () {
+  'use strict';
+  var URLS = { orders: '/api/v1/account/orders', licenses: '/api/v1/account/licenses', devices: '/api/v1/account/devices' };
+  Object.keys(URLS).forEach(function (key) {
+    var num = document.querySelector('[data-ov="' + key + '"]');
+    var note = document.querySelector('[data-ov-note="' + key + '"]');
+    if (!num || !note) return;
+    fetch(URLS[key], { credentials: 'same-origin' }).then(function (r) {
+      if (r.status === 401) { num.textContent = '—'; note.textContent = '未登录'; return null; }
+      if (!r.ok) { num.textContent = '—'; note.textContent = '接口返回 ' + r.status; return null; }
+      return r.json();
+    }).then(function (data) {
+      if (data == null) return;
+      var items = Array.isArray(data) ? data : (data.items || data.orders || data.licenses || data.devices || []);
+      num.textContent = String(items.length);
+      note.textContent = items.length ? '共 ' + items.length + ' 条' : '暂无数据';
+    }).catch(function () { num.textContent = '—'; note.textContent = '接口不可达'; });
+  });
+})();
+</script>
+
 </body>
 </html>

@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 / 注册 — Marguerite</title>
+<meta name="description" content="登录或注册 Marguerite 账户。登录态由同源会话接口判定；本页只负责把你送到现有入口。">
+<!--
+  Marguerite 官网登录 / 注册页（新增，2026-11-29 官网改版）。
+  官网此前没有独立登录页：登录/注册是页头挂件，由 website/site-auth.js 渲染，
+  入口是 /account/?mode=login 与 /account/?mode=register；登录态只由
+  GET /api/v1/auth/session 判定。本页是“视觉稿 + 真实入口”：表单
+  action="/account/" method="get"，带 mode=login / register 隐藏字段，
+  与 site-auth.js 的链接一致。没有新造登录接口、没有假登录、没有写死账号。
+  页脚雏菊：assets/brand-bloom.js 全文原样内嵌；黑色小屋未在 website/ 代码里
+  定位到，本页没有凭空造一个（见 WEBSITE-AUDIT.md §2.5 / CABIN-FINDING.md）。
+-->
+<style>
+:root{
+  --bg:#0B0E14; --bg-2:#0E1420; --surface:#151B26; --surface-2:#1B2230;
+  --text:#F2F5FB; --text-2:#A6B2C4; --text-3:#7F8CA1;
+  --accent:#60A5FA; --accent-2:#3B82F6; --accent-soft:rgba(96,165,250,.12);
+  --accent-glow:rgba(96,165,250,.34); --on-accent:#061326;
+  --border:rgba(255,255,255,.08); --border-2:rgba(255,255,255,.14);
+  --danger:#F87171;
+  --font-sans:ui-sans-serif,system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --r:14px; --r-lg:20px; --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-sans);line-height:1.7;-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.top{max-width:1120px;width:100%;margin:0 auto;padding:1rem clamp(1rem,4vw,2rem);display:flex;align-items:center;gap:1rem}
+.brand{font-weight:800;letter-spacing:.06em;font-size:1.1rem;color:var(--text);display:inline-flex;align-items:center;gap:.55rem}
+.brand i{width:11px;height:11px;border-radius:50%;background:rgba(245,102,0,.72);box-shadow:0 0 0 4px rgba(245,102,0,.18)}
+.top a.back{margin-left:auto;color:var(--text-2);font-size:.92rem}
+.auth{flex:1;display:grid;grid-template-columns:1.05fr .95fr;max-width:1020px;width:100%;margin:0 auto;padding:clamp(1rem,4vw,2.5rem) clamp(1rem,4vw,2rem) 3rem;gap:clamp(1.5rem,4vw,3.5rem);align-items:center}
+.intro h1{font-size:clamp(1.9rem,4.4vw,2.7rem);line-height:1.2;letter-spacing:-.01em;margin:.6rem 0 1rem}
+.intro p{color:var(--text-2);margin:0 0 1.4rem;max-width:30rem}
+.intro ul{list-style:none;margin:0;padding:0;display:grid;gap:.7rem;color:var(--text-2)}
+.intro li{display:flex;gap:.6rem;align-items:flex-start}
+.intro li b{color:var(--text)}
+.intro li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-top:.6em}
+.kicker{font-family:var(--font-mono);font-size:.78rem;letter-spacing:.2em;color:var(--accent);text-transform:uppercase;margin:0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:clamp(1.4rem,3vw,2rem);box-shadow:0 24px 60px -30px rgba(0,0,0,.7)}
+.tabs{display:flex;gap:.5rem;margin:0 0 1.4rem;padding:.3rem;background:var(--bg-2);border:1px solid var(--border);border-radius:999px}
+.tabs button{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--text-2);font:inherit;font-weight:600;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.field{margin:0 0 1rem}
+.field label{display:block;font-size:.92rem;font-weight:600;margin-bottom:.4rem}
+.field input{width:100%;min-height:48px;padding:.65rem .9rem;border-radius:12px;border:1px solid var(--border-2);background:var(--bg-2);color:var(--text);font:inherit}
+.field input:focus{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
+.field .hint{color:var(--text-3);font-size:.85rem;margin:.35rem 0 0}
+.field .err{color:var(--danger);font-size:.88rem;margin:.35rem 0 0}
+.field input[aria-invalid="true"]{border-color:var(--danger)}
+.pw{position:relative}
+.pw button{position:absolute;right:.5rem;top:50%;transform:translateY(-50%);min-height:36px;padding:.2rem .7rem;border-radius:999px;border:1px solid var(--border-2);background:transparent;color:var(--text-2);font:inherit;font-size:.85rem;cursor:pointer}
+.btn{width:100%;min-height:52px;border-radius:999px;border:1px solid transparent;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:700;cursor:pointer;transition:transform .2s var(--ease),background .2s}
+.btn:hover{background:var(--accent-2);transform:translateY(-1px)}
+.btn:disabled{opacity:.55;cursor:default;transform:none}
+.meta{display:flex;justify-content:space-between;gap:1rem;margin:.9rem 0 0;font-size:.88rem;color:var(--text-2)}
+.form-note{color:var(--text-3);font-size:.85rem;margin:1.1rem 0 0}
+.form-note code{font-family:var(--font-mono);background:var(--accent-soft);color:var(--accent);padding:.1em .4em;border-radius:6px}
+.status{margin:0 0 1rem;padding:.7rem .9rem;border-radius:12px;border:1px solid var(--border-2);color:var(--text-2);font-size:.9rem}
+.status[data-state="error"]{border-color:rgba(248,113,113,.5);color:#FCA5A5}
+.foot{position:relative;overflow:hidden;border-top:1px solid var(--border);padding:2rem 0}
+.foot p{max-width:1120px;margin:0 auto;padding:0 clamp(1rem,4vw,2rem);color:var(--text-3);font-size:.88rem}
+/* 页脚品牌雏菊：原样引自 website/styles.css:2071-2101 */
+.foot__daisy{position:absolute;right:-46px;bottom:-88px;width:310px;height:310px;opacity:.45;pointer-events:none;z-index:0}
+.foot .wrap{position:relative;z-index:1}
+.brand-bloom__svg{display:block;width:100%;height:100%;overflow:visible}
+.brand-bloom__petal{transform-origin:0 0;transform:rotate(calc(var(--a) * 1deg)) scale(.12);opacity:0}
+.brand-bloom__petal.is-outer{fill:rgba(233,240,255,.13);stroke:rgba(233,240,255,.42);stroke-width:1.1}
+.brand-bloom__petal.is-mid{fill:rgba(233,240,255,.12);stroke:rgba(233,240,255,.36);stroke-width:1}
+.brand-bloom__petal.is-inner{fill:rgba(233,240,255,.2);stroke:rgba(233,240,255,.5);stroke-width:1}
+.brand-bloom__core{fill:rgba(245,102,0,.72)}
+.brand-bloom__core--inner{fill:rgba(245,102,0,.85)}
+.foot__daisy.is-bloom .brand-bloom__petal{animation:footDaisyBloom 1.15s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 55ms)}
+@keyframes footDaisyBloom{0%{opacity:0;transform:rotate(calc(var(--a) * 1deg)) scale(.12)}60%{opacity:1}100%{opacity:1;transform:rotate(calc(var(--a) * 1deg)) scale(1)}}
+@media (max-width:640px){.foot__daisy{width:220px;height:220px;right:-60px;bottom:-58px;opacity:.38}}
+@media (prefers-reduced-motion:reduce){.foot__daisy.is-bloom .brand-bloom__petal{animation:none;opacity:1;transform:rotate(calc(var(--a) * 1deg)) scale(1)}}
+@media (max-width:820px){.auth{grid-template-columns:1fr}.intro{order:2}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><i aria-hidden="true"></i>Marguerite</a>
+  <a class="back" href="index.html">← 返回首页</a>
+</header>
+
+<main class="auth">
+  <section class="intro" aria-labelledby="authIntro">
+    <p class="kicker">Account · 账户</p>
+    <h1 id="authIntro">回到你的工作台，<br>一切都在原地。</h1>
+    <p>登录后查看订单、已购许可与授权设备。你的会话、记忆与任务都存在本机，官网只负责把你送到账户中心。</p>
+    <ul>
+      <li><span><b>订单与许可</b> —— 买过什么、能用到哪台设备，一目了然。</span></li>
+      <li><span><b>本机优先</b> —— 桌面端数据不经过官网中转，登录只是认领你的权益。</span></li>
+      <li><span><b>随时退出</b> —— 退出后本页不再显示你的账户信息。</span></li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="authTitle">
+    <h2 id="authTitle" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">登录或注册</h2>
+    <div class="tabs" role="tablist" aria-label="登录或注册">
+      <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="panel-login" data-tab="login">登录</button>
+      <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="panel-register" data-tab="register" tabindex="-1">注册</button>
+    </div>
+
+    <p class="status" data-auth-status role="status" aria-live="polite">正在确认登录状态…（由同源会话接口判定；后端不可达时不谎报已登录。）</p>
+
+    <form id="panel-login" role="tabpanel" aria-labelledby="tab-login" action="/account/" method="get" novalidate>
+      <input type="hidden" name="mode" value="login">
+      <div class="field">
+        <label for="loginEmail">邮箱</label>
+        <input id="loginEmail" name="email" type="email" autocomplete="email" placeholder="name@example.com" required>
+        <p class="err" data-err="loginEmail" hidden></p>
+      </div>
+      <div class="field">
+        <label for="loginPassword">密码</label>
+        <div class="pw">
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="输入密码" required minlength="8">
+          <button type="button" data-toggle-pw="loginPassword" aria-label="显示或隐藏密码">显示</button>
+        </div>
+        <p class="err" data-err="loginPassword" hidden></p>
+      </div>
+      <button class="btn" type="submit">登录</button>
+      <div class="meta"><span>还没有账户？<a href="#" data-goto-tab="register">去注册</a></span><a href="/account/?mode=login">忘记密码</a></div>
+    </form>
+
+    <form id="panel-register" role="tabpanel" aria-labelledby="tab-register" action="/account/" method="get" novalidate hidden>
+      <input type="hidden" name="mode" value="register">
+      <div class="field">
+        <label for="regName">称呼</label>
+        <input id="regName" name="name" type="text" autocomplete="nickname" placeholder="别人怎么称呼你" required maxlength="40">
+        <p class="hint">只用于打招呼，不作身份凭证。</p>
+        <p class="err" data-err="regName" hidden></p>
+      </div>
+      <div class="field">
+        <label for="regEmail">邮箱</label>
+        <input id="regEmail" name="email" type="email" autocomplete="email" placeholder="name@example.com" required>
+        <p class="err" data-err="regEmail" hidden></p>
+      </div>
+      <div class="field">
+        <label for="regPassword">密码</label>
+        <div class="pw">
+          <input id="regPassword" name="password" type="password" autocomplete="new-password" placeholder="至少 8 位" required minlength="8">
+          <button type="button" data-toggle-pw="regPassword" aria-label="显示或隐藏密码">显示</button>
+        </div>
+        <p class="err" data-err="regPassword" hidden></p>
+      </div>
+      <div class="field">
+        <label for="regPassword2">确认密码</label>
+        <input id="regPassword2" type="password" autocomplete="new-password" placeholder="再输入一次密码" required minlength="8">
+        <p class="err" data-err="regPassword2" hidden></p>
+      </div>
+      <button class="btn" type="submit">注册账户</button>
+      <div class="meta"><span>已有账户？<a href="#" data-goto-tab="login">去登录</a></span><span>注册即表示同意服务条款与隐私说明</span></div>
+    </form>
+
+    <p class="form-note">提交后进入现有账户入口 <code>/account/?mode=login</code> 或 <code>/account/?mode=register</code>；登录态由 <code>GET /api/v1/auth/session</code> 判定。本页不保存密码、不做假登录。</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap"><p>Marguerite — 本地优先的桌面 AI Agent 工作台 · <a href="index.html">返回首页</a> · <a href="control.html">控制台</a></p></div>
+</footer>
+
+<script>
+/* 登录/注册页行为：仅限本页交互（切签、密码可见、表单校验）。
+   会话判定仍由 GET /api/v1/auth/session 负责，本页不伪造登录态。 */
+(function () {
+  'use strict';
+  var status = document.querySelector('[data-auth-status]');
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-tab]'));
+  var panels = { login: document.getElementById('panel-login'), register: document.getElementById('panel-register') };
+  function showTab(name) {
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('data-tab') === name;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on) t.removeAttribute('tabindex'); else t.setAttribute('tabindex', '-1');
+    });
+    Object.keys(panels).forEach(function (k) { panels[k].hidden = k !== name; });
+    var params = new URLSearchParams(location.search);
+    if (params.get('mode') !== name) history.replaceState(null, '', '?mode=' + name);
+  }
+  tabs.forEach(function (t) { t.addEventListener('click', function () { showTab(t.getAttribute('data-tab')); }); });
+  document.querySelectorAll('[data-goto-tab]').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); showTab(a.getAttribute('data-goto-tab')); });
+  });
+  document.querySelectorAll('[data-toggle-pw]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var input = document.getElementById(b.getAttribute('data-toggle-pw'));
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      b.textContent = show ? '隐藏' : '显示';
+    });
+  });
+  function setErr(id, msg) {
+    var el = document.querySelector('[data-err="' + id + '"]');
+    var input = document.getElementById(id);
+    if (!el || !input) return;
+    if (msg) { el.textContent = msg; el.hidden = false; input.setAttribute('aria-invalid', 'true'); }
+    else { el.textContent = ''; el.hidden = true; input.removeAttribute('aria-invalid'); }
+  }
+  function validate(form, mode) {
+    var ok = true;
+    var email = form.querySelector('input[type="email"]');
+    if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email.value.trim())) { setErr(email.id, '请输入有效的邮箱地址。'); ok = false; } else if (email) setErr(email.id, '');
+    var pw = form.querySelector('#loginPassword, #regPassword');
+    if (pw && pw.value.length < 8) { setErr(pw.id, '密码至少 8 位。'); ok = false; } else if (pw) setErr(pw.id, '');
+    if (mode === 'register') {
+      var name = document.getElementById('regName');
+      if (!name.value.trim()) { setErr('regName', '请填写称呼。'); ok = false; } else setErr('regName', '');
+      var pw2 = document.getElementById('regPassword2');
+      if (pw2.value !== document.getElementById('regPassword').value) { setErr('regPassword2', '两次输入的密码不一致。'); ok = false; } else setErr('regPassword2', '');
+    }
+    return ok;
+  }
+  Object.keys(panels).forEach(function (mode) {
+    panels[mode].addEventListener('submit', function (e) {
+      if (!validate(panels[mode], mode)) { e.preventDefault(); if (status) status.textContent = '请先修正表单里标红的问题。'; }
+    });
+  });
+  /* 初始签：?mode=register 打开注册；否则登录。登录态只读接口，不写结论。 */
+  var initial = new URLSearchParams(location.search).get('mode');
+  showTab(initial === 'register' ? 'register' : 'login');
+  fetch('/api/v1/auth/session', { credentials: 'same-origin' }).then(function (r) {
+    if (!r.ok) { if (status) status.textContent = '未登录。请登录或注册后查看你的订单与许可。'; return null; }
+    return r.json();
+  }).then(function (data) {
+    if (!data || !status) return;
+    var user = data.user || data.session && data.session.user;
+    if (user && (user.email || user.name)) status.textContent = '你已登录（' + (user.email || user.name) + '），可直接进入账户中心。';
+    else status.textContent = '未登录。请登录或注册后查看你的订单与许可。';
+  }).catch(function () {
+    if (status) status.textContent = '暂时无法确认登录状态（接口不可达）。表单仍可提交到现有账户入口，不谎报已登录。';
+  });
+})();
+</script>
+<script>
+/* 页脚品牌雏菊：原样引自 website/assets/brand-bloom.js（全文未改） */
+(function () {
+  'use strict';
+  var PETAL = 'M0 0C-10-28-13-64-9-94c2-12 12-18 9-30-2-9-7-14-9-22 7 4 12 1 16-7 3 8 8 11 16 7-2 8-7 13-9 22-3 12 7 18 9 30 4 30 1 66-9 94Z';
+  var OUTER = 12;
+  var MID = 8;
+  var INNER = 6;
+  function petals(count, offset, className) {
+    var out = '';
+    for (var i = 0; i < count; i += 1) {
+      out += '<path class="brand-bloom__petal ' + className + '" style="--a:' + (offset + i * (360 / count)) + ';--i:' + i + '" d="' + PETAL + '"/>';
+    }
+    return out;
+  }
+  function flower() {
+    return '<svg class="brand-bloom__svg" viewBox="0 0 240 240" aria-hidden="true" focusable="false">'
+      + '<g transform="translate(120 120)">'
+      + '<g class="brand-bloom__ring brand-bloom__ring--outer">' + petals(OUTER, 0, 'is-outer') + '</g>'
+      + '<g class="brand-bloom__ring brand-bloom__ring--mid" transform="scale(.72) rotate(15)">' + petals(MID, 0, 'is-mid') + '</g>'
+      + '<g class="brand-bloom__ring brand-bloom__ring--inner" transform="scale(.46) rotate(30)">' + petals(INNER, 0, 'is-inner') + '</g>'
+      + '<circle class="brand-bloom__core" r="13"/>'
+      + '<circle class="brand-bloom__core brand-bloom__core--inner" r="6"/>'
+      + '</g></svg>';
+  }
+  function mount() {
+    var footer = document.querySelector('.foot, .eco-foot');
+    if (!footer || footer.querySelector('[data-brand-bloom]')) return;
+    var host = document.createElement('div');
+    host.className = footer.classList.contains('eco-foot') ? 'eco-foot__daisy' : 'foot__daisy';
+    host.setAttribute('data-brand-bloom', '');
+    host.setAttribute('aria-hidden', 'true');
+    host.innerHTML = flower();
+    footer.appendChild(host);
+    function bloom() { host.classList.add('is-bloom'); }
+    if (!('IntersectionObserver' in window)) { bloom(); return; }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { bloom(); io.unobserve(entry.target); }
+      });
+    }, { threshold: 0.08 });
+    io.observe(footer);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
+  else mount();
+}());
+</script>
+</body>
+</html>

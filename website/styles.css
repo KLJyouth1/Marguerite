@@ -2156,3 +2156,31 @@ body{
   .compare{margin-top:var(--sp-6);}
   .compare__table th,.compare__table td{padding:var(--sp-3) var(--sp-4);}
 }
+
+/* ============================================================================
+   2026-11-29 官网改版（muse-bridge）：视觉升级的加法部分。
+   只新增以下三组规则；:root 令牌、开屏、轮播、雏菊动画本身一律不动。
+   1) .sec-kicker —— 首页各 band 的编号小标题（staging index.html 引入）。
+   2) .eco-foot__daisy —— 补上缺失的生态页雏菊定位规则，与 .foot__daisy 对齐
+      （此前 styles.css 只有 .foot__daisy 有定位规则，生态页雏菊没有定位样式）。
+   3) 仪表盘概览 / 状态徽标 / 管理员入口（account.html 引入的新 markup 用）。
+   ========================================================================== */
+.sec-kicker{font-family:var(--font-mono);font-size:.78rem;letter-spacing:.2em;color:var(--accent);text-transform:uppercase;margin:0 0 .7rem;}
+.cta .sec-kicker{text-align:center;}
+.eco-foot__daisy{position:absolute;right:-46px;bottom:-88px;width:310px;height:310px;opacity:.45;pointer-events:none;z-index:0;}
+.eco-foot{position:relative;overflow:hidden;}
+.eco-foot__daisy.is-bloom .brand-bloom__petal{animation:footDaisyBloom 1.15s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 55ms);}
+@media (max-width:640px){.eco-foot__daisy{width:220px;height:220px;right:-60px;bottom:-58px;opacity:.38;}}
+@media (prefers-reduced-motion:reduce){.eco-foot__daisy.is-bloom .brand-bloom__petal{animation:none;opacity:1;transform:rotate(calc(var(--a) * 1deg)) scale(1);}}
+.overview{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:0 0 2.2rem;}
+.ov{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:1.2rem 1.4rem;}
+.ov b{font-size:1.9rem;display:block;line-height:1.2;}
+.ov span{color:var(--text-2);font-size:.92rem;}
+.ov em{display:block;color:var(--text-3);font-size:.85rem;font-style:normal;margin-top:.2rem;}
+.pill{display:inline-block;padding:.1rem .6rem;border-radius:999px;font-size:.82rem;border:1px solid var(--border-2);color:var(--text-2);}
+.pill--ok{color:#34d399;border-color:rgba(52,211,153,.45);}
+.pill--warn{color:#fbbf24;border-color:rgba(251,191,36,.45);}
+.pill--bad{color:#f87171;border-color:rgba(248,113,113,.45);}
+.admin-link{display:flex;justify-content:space-between;align-items:center;gap:1rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:1.1rem 1.4rem;margin:0 0 1.6rem;}
+.admin-link p{margin:0;color:var(--text-2);font-size:.92rem;}
+@media (max-width:760px){.overview{grid-template-columns:1fr;}.admin-link{flex-direction:column;align-items:flex-start;}}
