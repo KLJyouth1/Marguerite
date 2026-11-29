@@ -9690,7 +9690,10 @@
       "callFailedReason": "调用失败：{reason}",
       "callFailedResult": "插件工具调用失败：{reason}",
       "callUnknownError": "后端未返回错误详情",
-      "retryCall": "重试调用"
+      "retryCall": "重试调用",
+      "catalogTitle": "预置服务目录",
+      "catalogHint": "浏览预置 MCP 目录（社交、效率办公、邮箱、点餐外卖、打车出行；中国与美国）。状态为 2026-11-29 的核查记录：“已核实”表示找到了官方入口；“待核实”表示没有官方入口——这些服务暂不可连接，也绝不会显示为已授权。",
+      "catalogRequestRecorded": "已记录 {id} 的授权请求。授权流程尚未接线：未向该服务发送任何请求，授权状态也没有变化。详见 docs/design/mcp-authorization-flow-2026-11-29.md。"
     }
   },
   "memory": {

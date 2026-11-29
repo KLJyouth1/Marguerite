@@ -9691,7 +9691,10 @@
       "callFailedReason": "Call failed: {reason}",
       "callFailedResult": "Plugin tool call failed: {reason}",
       "callUnknownError": "no error detail returned",
-      "retryCall": "Retry call"
+      "retryCall": "Retry call",
+      "catalogTitle": "Preconfigured service catalog",
+      "catalogHint": "Browse the preconfigured MCP directory (social, office, email, food, ride-hailing; China and the US). Statuses are the 2026-11-29 verification record: verified means an official entry was found; pending means no official entry — those services are not connectable and are never shown as authorized.",
+      "catalogRequestRecorded": "Authorization request for {id} recorded. The authorization flow is not wired yet: nothing was sent to the service and no authorization state changed. See docs/design/mcp-authorization-flow-2026-11-29.md."
     }
   },
   "memory": {

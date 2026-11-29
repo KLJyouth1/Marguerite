@@ -316,6 +316,20 @@
         <div v-else-if="probeState(s.name)?.ok" class="mcp-note">{{ t('mcp.page.toolsNone') }}</div>
       </div>
     </section>
+
+    <!-- ⑤ 预置目录：只浏览、不授权。
+         与上方的 `catalog`（mcp.servers.list.catalog，后端返回的 DSN 需求表）
+         无关；这里挂的是预置服务目录组件（docs/design/mcp-catalog-2026-11-29.md）。
+         该组件只发出 `request-authorization` 事件，不执行授权、不发起网络请求；
+         授权流程尚未接线，见下方的 onCatalogAuthorizationRequest。 -->
+    <section class="mcp-card">
+      <div class="mcp-card__head">
+        <div class="mcp-card__title">{{ t('mcp.page.catalogTitle') }}</div>
+      </div>
+      <div class="mcp-note">{{ t('mcp.page.catalogHint') }}</div>
+      <div v-if="catalogNotice" class="mcp-note" data-testid="mcp-catalog-notice">{{ catalogNotice }}</div>
+      <McpCatalog @request-authorization="onCatalogAuthorizationRequest" />
+    </section>
   </div>
 </template>
 
@@ -325,6 +339,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ControlSwitch from '@/components/ControlSwitch.vue'
+import McpCatalog from '@/components/marguerite/McpCatalog.vue'
 import { useRpcStore } from '@/stores/rpc'
 import { useConfirm } from '@/composables/useConfirm'
 
@@ -951,6 +966,16 @@ async function retryPluginCall(name: string): Promise<void> {
       reason: e instanceof Error ? e.message : String(e),
     })
   } finally { pluginBusy.value = false }
+}
+
+/* ── ⑤ 预置目录：只记录请求，不执行授权 ──────────────────────────── */
+// McpCatalog 的“请求授权”只发出事件。授权流程尚未接线
+// （见 docs/design/mcp-authorization-flow-2026-11-29.md），这里只如实记录
+// 请求：不向任何服务发送请求、不改变任何授权状态、不显示“已授权”。
+const catalogNotice = ref('')
+
+function onCatalogAuthorizationRequest(id: string): void {
+  catalogNotice.value = t('mcp.page.catalogRequestRecorded', { id })
 }
 
 async function loadAll() {
