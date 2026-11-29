@@ -1,0 +1,123 @@
+/**
+ * CodingWorkspace.test.ts — vitest + @vue/test-utils.
+ * Run from the webui: `npm run test:unit -- CodingWorkspace`
+ * Covers: atomic project switch, missing-toolchain display, run/test honesty.
+ */
+import { describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
+import { mount } from '@vue/test-utils'
+import CodingWorkspace, { type CodingProject, type TargetStatus } from './CodingWorkspace.vue'
+
+const projects: CodingProject[] = [
+  {
+    id: 'android',
+    name: 'Android App',
+    directory: '/home/noah/projects/android-app',
+    toolContext: 'android',
+    openFile: 'MainActivity.kt',
+    openFileContent: '// android entry',
+    files: [{ name: 'MainActivity.kt', path: 'MainActivity.kt', kind: 'file' }],
+    terminalSeed: ['$ cd android'],
+  },
+  {
+    id: 'wechat',
+    name: 'Mini Program',
+    directory: '/home/noah/projects/mini',
+    toolContext: 'wechat',
+    openFile: 'pages/index/index.ts',
+    openFileContent: '// mini-program entry',
+    files: [{ name: 'index.ts', path: 'pages/index/index.ts', kind: 'file' }],
+    terminalSeed: ['$ cd mini'],
+  },
+]
+
+const targets: TargetStatus[] = [
+  {
+    id: 'android', label: 'Android', subtitle: 'Gradle · AVD · APK',
+    toolchain: 'missing', toolchainDetail: 'Gradle not detected.',
+    checklist: [{ label: 'Gradle installed', done: false }],
+    lastBuild: null, lastRun: null,
+  },
+  {
+    id: 'web', label: 'Web / Desktop', subtitle: 'Tauri webui',
+    toolchain: 'detected', toolchainDetail: 'Node toolchain present.',
+    checklist: [{ label: 'Node available', done: true }],
+    lastBuild: null, lastRun: null,
+  },
+]
+
+describe('CodingWorkspace', () => {
+  it('switches directory, file tree, editor file and tool context together', async () => {
+    const wrapper = mount(CodingWorkspace, { props: { projects, targets, initialProjectId: 'android' } })
+    const vm = wrapper.vm as unknown as {
+      switchProject: (id: string) => boolean
+      currentDirectory: string
+      openFilePath: string
+      openFileContent: string
+      activeToolContext: string
+      fileTree: CodingProject['files']
+    }
+
+    // Initial state is the android project, all four parts in agreement.
+    expect(vm.currentDirectory).toBe('/home/noah/projects/android-app')
+    expect(vm.openFilePath).toBe('MainActivity.kt')
+    expect(vm.activeToolContext).toBe('android')
+
+    // One atomic switch.
+    expect(vm.switchProject('wechat')).toBe(true)
+    await nextTick()
+
+    // All four moved together — none still points at the old project.
+    expect(vm.currentDirectory).toBe('/home/noah/projects/mini')
+    expect(vm.fileTree).toEqual([{ name: 'index.ts', path: 'pages/index/index.ts', kind: 'file' }])
+    expect(vm.openFilePath).toBe('pages/index/index.ts')
+    expect(vm.openFileContent).toBe('// mini-program entry')
+    expect(vm.activeToolContext).toBe('wechat')
+
+    // The UI agrees too.
+    expect(wrapper.find('[data-testid="current-directory"]').text()).toContain('/home/noah/projects/mini')
+    expect(wrapper.find('[data-testid="tool-context"]').text()).toBe('wechat')
+    expect(wrapper.emitted('project-switch')?.[0][0]).toEqual({
+      id: 'wechat',
+      directory: '/home/noah/projects/mini',
+      openFile: 'pages/index/index.ts',
+      toolContext: 'wechat',
+    })
+  })
+
+  it('an unknown project id changes nothing', () => {
+    const wrapper = mount(CodingWorkspace, { props: { projects, targets, initialProjectId: 'android' } })
+    const vm = wrapper.vm as unknown as { switchProject: (id: string) => boolean; currentDirectory: string }
+    expect(vm.switchProject('does-not-exist')).toBe(false)
+    expect(vm.currentDirectory).toBe('/home/noah/projects/android-app')
+    expect(wrapper.emitted('project-switch')).toBeUndefined()
+  })
+
+  it('shows a missing toolchain as missing, never as ready', () => {
+    const wrapper = mount(CodingWorkspace, { props: { projects, targets } })
+    const android = wrapper.find('[data-testid="target-card-android"]')
+    expect(android.text()).toContain('Missing')
+    expect(android.text()).toContain('Gradle not detected.')
+    expect(android.text()).toContain('— never') // last build / last run
+    expect(android.text()).not.toMatch(/Ready|Detected/)
+    // The detected card is allowed to say Detected — and only that one.
+    expect(wrapper.find('[data-testid="target-status-web"]').text()).toBe('Detected')
+  })
+
+  it('run/test requests are logged, not executed or faked as success', async () => {
+    const wrapper = mount(CodingWorkspace, { props: { projects, targets } })
+    await wrapper.find('[data-testid="run-btn"]').trigger('click')
+    expect(wrapper.find('[data-testid="last-request"]').text()).toContain('not executed')
+    expect(wrapper.find('[data-testid="terminal-pane"]').text()).toContain('not executed')
+    expect(wrapper.emitted('run-requested')?.[0][0]).toEqual({ kind: 'run', projectId: 'android' })
+
+    await wrapper.find('[data-testid="test-btn"]').trigger('click')
+    expect(wrapper.emitted('run-requested')?.[1][0]).toEqual({ kind: 'test', projectId: 'android' })
+  })
+
+  it('renders the file tree and editor for the active project', () => {
+    const wrapper = mount(CodingWorkspace, { props: { projects, targets } })
+    expect(wrapper.find('[data-testid="file-tree"]').text()).toContain('MainActivity.kt')
+    expect((wrapper.find('[data-testid="editor"]').element as HTMLTextAreaElement).value).toContain('// android entry')
+  })
+})

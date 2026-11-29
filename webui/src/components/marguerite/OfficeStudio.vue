@@ -1,0 +1,663 @@
+<!-- OfficeStudio.vue — Marguerite Office mode.
+     Vue 3 <script setup>, typed TypeScript, CSS only, no external assets.
+     Three document types in one studio, each with its own layout,
+     typography and accent. Exports are honest: .md / .html download the
+     local document model in-browser (real download); .docx / .pptx are
+     labelled "via office pack — not wired in this layer" and download
+     nothing. See README.md in this directory. -->
+<template>
+  <section
+    :class="['office', `office--${docType}`]"
+    data-testid="office-studio"
+    aria-label="Office studio"
+  >
+    <!-- ── Header + type switcher ───────────────────────────────── -->
+    <header class="office__header">
+      <div>
+        <h2>Office</h2>
+        <p class="office__subtitle">Documents, decks and papers — one studio</p>
+      </div>
+      <div class="office__switcher" data-testid="doc-type-switcher" role="group" aria-label="Document type">
+        <button
+          v-for="type in docTypes"
+          :key="type.id"
+          type="button"
+          :data-testid="`doc-type-${type.id}`"
+          :class="['office__type-btn', { 'office__type-btn--active': type.id === docType }]"
+          :aria-pressed="type.id === docType"
+          @click="switchDocType(type.id)"
+        >
+          {{ type.label }}
+        </button>
+      </div>
+    </header>
+
+    <!-- ── Enterprise document ──────────────────────────────────── -->
+    <div v-if="docType === 'enterprise'" class="office__panel office__panel--enterprise" data-testid="panel-enterprise">
+      <article class="doc doc--enterprise">
+        <header class="doc__cover">
+          <p class="doc__kicker">Marguerite · Enterprise</p>
+          <input v-model="enterprise.title" data-testid="enterprise-title" class="doc__title-input" aria-label="Document title" />
+          <input v-model="enterprise.subtitle" class="doc__subtitle-input" aria-label="Document subtitle" />
+          <p class="doc__meta">{{ enterprise.author }} · {{ enterprise.date }}</p>
+        </header>
+
+        <nav class="doc__toc" aria-label="Table of contents">
+          <h3>Contents</h3>
+          <ol>
+            <li v-for="(heading, i) in enterprise.headings" :key="i">
+              {{ i + 1 }}. {{ heading }}
+            </li>
+          </ol>
+        </nav>
+
+        <section v-for="(heading, i) in enterprise.headings" :key="i" class="doc__section">
+          <h3>{{ i + 1 }}. {{ heading }}</h3>
+          <p>Draft body text for “{{ heading }}” — edit in the studio; the export below carries exactly what is on this page.</p>
+        </section>
+
+        <section class="doc__section" aria-label="Summary table">
+          <h3>Summary</h3>
+          <table class="doc__table">
+            <thead><tr><th>Item</th><th>Detail</th></tr></thead>
+            <tbody>
+              <tr v-for="(row, i) in enterprise.tableRows" :key="i">
+                <td><input v-model="row.item" :aria-label="`Summary item ${i + 1}`" /></td>
+                <td><input v-model="row.detail" :aria-label="`Summary detail ${i + 1}`" /></td>
+              </tr>
+            </tbody>
+          </table>
+          <button type="button" class="office__small-btn" @click="enterprise.tableRows.push({ item: 'New item', detail: '' })">
+            + Add row
+          </button>
+        </section>
+
+        <footer class="doc__signoff">
+          <p>Sign-off</p>
+          <input v-model="enterprise.signOffName" data-testid="enterprise-signoff-name" aria-label="Sign-off name" />
+          <input v-model="enterprise.signOffRole" aria-label="Sign-off role" />
+        </footer>
+      </article>
+    </div>
+
+    <!-- ── Competition PPT ──────────────────────────────────────── -->
+    <div v-if="docType === 'deck'" class="office__panel office__panel--deck" data-testid="panel-deck">
+      <div class="deck">
+        <div class="deck__canvas" data-testid="slide-canvas" :data-slide-kind="currentSlide.kind">
+          <p class="deck__kind">{{ slideKindLabel(currentSlide.kind) }}</p>
+          <h3 class="deck__slide-title">{{ currentSlide.title }}</h3>
+          <ul v-if="currentSlide.kind !== 'chart'" class="deck__bullets">
+            <li v-for="(bullet, i) in currentSlide.bullets" :key="i">{{ bullet }}</li>
+          </ul>
+          <div v-if="currentSlide.kind === 'chart'" class="deck__chart" aria-label="Chart">
+            <div v-for="bar in currentSlide.chart" :key="bar.label" class="deck__bar-row">
+              <span class="deck__bar-label">{{ bar.label }}</span>
+              <span class="deck__bar-track"><span class="deck__bar-fill" :style="{ width: `${bar.value}%` }" /></span>
+              <span class="deck__bar-value">{{ bar.value }}%</span>
+            </div>
+          </div>
+          <p class="deck__slide-no">Slide {{ currentSlideIndex + 1 }} / {{ deckSlides.length }}</p>
+        </div>
+
+        <div class="deck__controls">
+          <div class="deck__thumbs" role="group" aria-label="Slides">
+            <button
+              v-for="(slide, i) in deckSlides"
+              :key="slide.id"
+              type="button"
+              :data-testid="`slide-${i}`"
+              :class="['deck__thumb', { 'deck__thumb--active': i === currentSlideIndex }]"
+              @click="currentSlideIndex = i"
+            >
+              {{ i + 1 }} · {{ slideKindLabel(slide.kind) }}
+            </button>
+          </div>
+
+          <label class="deck__notes-label" for="speaker-notes">Speaker notes</label>
+          <textarea
+            id="speaker-notes"
+            v-model="currentSlide.notes"
+            data-testid="speaker-notes"
+            class="deck__notes"
+            rows="3"
+            aria-label="Speaker notes for current slide"
+          />
+
+          <div class="deck__timer" data-testid="rehearsal-timer">
+            <span>Rehearsal</span>
+            <strong>{{ formattedTime }}</strong>
+            <button v-if="!rehearsalRunning" type="button" data-testid="timer-start" class="office__small-btn" @click="startRehearsal">Start</button>
+            <button v-else type="button" data-testid="timer-stop" class="office__small-btn" @click="stopRehearsal">Stop</button>
+            <button type="button" data-testid="timer-reset" class="office__small-btn" @click="resetRehearsal">Reset</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Scientific paper ─────────────────────────────────────── -->
+    <div v-if="docType === 'paper'" class="office__panel office__panel--paper" data-testid="panel-paper">
+      <article class="doc doc--paper">
+        <header class="paper__head">
+          <input v-model="paper.title" data-testid="paper-title" class="paper__title-input" aria-label="Paper title" />
+          <p class="paper__authors">{{ paper.authors }}</p>
+        </header>
+
+        <section class="paper__abstract">
+          <h3>Abstract</h3>
+          <textarea v-model="paper.abstract" data-testid="paper-abstract" rows="3" aria-label="Abstract" />
+        </section>
+
+        <section v-for="section in paperSections" :key="section.key" class="paper__section">
+          <h3>{{ section.label }}</h3>
+          <textarea v-model="paper[section.key]" :data-testid="`paper-${section.key}`" rows="4" :aria-label="section.label" />
+        </section>
+
+        <section class="paper__figures" aria-label="Figures and tables">
+          <h3>Figures &amp; tables</h3>
+          <ul>
+            <li v-for="(figure, i) in paper.figures" :key="`fig-${i}`">
+              <strong>{{ figureLabel(i) }}</strong> — {{ figure.caption }}
+            </li>
+            <li v-for="(table, i) in paper.tables" :key="`tab-${i}`">
+              <strong>{{ tableLabel(i) }}</strong> — {{ table.caption }}
+            </li>
+          </ul>
+        </section>
+
+        <section class="paper__citations" aria-label="Citations">
+          <h3>Citations</h3>
+          <p class="paper__hint">Insert a citation slot into Results. Slots follow the [S1] style and match the reference list below.</p>
+          <div class="paper__cite-buttons">
+            <button
+              v-for="(ref, i) in paper.references"
+              :key="ref.id"
+              type="button"
+              :data-testid="`insert-citation-${i}`"
+              class="office__small-btn"
+              @click="insertCitation(i)"
+            >
+              Insert {{ citationLabel(i) }}
+            </button>
+            <button type="button" class="office__small-btn" @click="addReference">+ Add reference</button>
+          </div>
+          <ol class="paper__refs" data-testid="reference-list">
+            <li v-for="(ref, i) in paper.references" :key="ref.id">
+              <strong>{{ citationLabel(i) }}</strong>
+              <input v-model="ref.text" :aria-label="`Reference ${i + 1}`" />
+            </li>
+          </ol>
+        </section>
+      </article>
+    </div>
+
+    <!-- ── Export bar (honest) ──────────────────────────────────── -->
+    <footer class="office__export" data-testid="export-bar">
+      <div class="office__export-group">
+        <button type="button" data-testid="export-md" class="office__btn office__btn--primary" @click="exportFile('md')">
+          Export .md
+        </button>
+        <button type="button" data-testid="export-html" class="office__btn" @click="exportFile('html')">
+          Export .html
+        </button>
+        <button type="button" data-testid="export-docx" class="office__btn office__btn--pack" @click="exportOfficePack('docx')">
+          Export .docx — via office pack, not wired in this layer
+        </button>
+        <button type="button" data-testid="export-pptx" class="office__btn office__btn--pack" @click="exportOfficePack('pptx')">
+          Export .pptx — via office pack, not wired in this layer
+        </button>
+      </div>
+      <p v-if="exportNote" class="office__export-note" data-testid="export-note" role="status">{{ exportNote }}</p>
+    </footer>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, onUnmounted, ref } from 'vue'
+
+/* ── Types ─────────────────────────────────────────────────────── */
+
+export type DocType = 'enterprise' | 'deck' | 'paper'
+export type SlideKind = 'title' | 'content' | 'chart' | 'closing'
+export type ExportFormat = 'md' | 'html'
+
+export interface EnterpriseDoc {
+  title: string
+  subtitle: string
+  author: string
+  date: string
+  headings: string[]
+  tableRows: { item: string; detail: string }[]
+  signOffName: string
+  signOffRole: string
+}
+
+export interface DeckSlide {
+  id: string
+  kind: SlideKind
+  title: string
+  bullets: string[]
+  notes: string
+  chart?: { label: string; value: number }[]
+}
+
+export interface PaperReference {
+  id: string
+  text: string
+}
+
+export interface ScientificPaper {
+  title: string
+  authors: string
+  abstract: string
+  intro: string
+  methods: string
+  results: string
+  references: PaperReference[]
+  figures: { caption: string }[]
+  tables: { caption: string }[]
+}
+
+/* ── Props / emits ─────────────────────────────────────────────── */
+
+const props = withDefaults(
+  defineProps<{ initialDocType?: DocType }>(),
+  { initialDocType: 'enterprise' },
+)
+
+const emit = defineEmits<{
+  (e: 'doc-type-change', docType: DocType): void
+  (e: 'office-pack-requested', format: 'docx' | 'pptx'): void
+  (e: 'exported', payload: { format: ExportFormat; filename: string }): void
+}>()
+
+/* ── State ─────────────────────────────────────────────────────── */
+
+const docTypes: { id: DocType; label: string }[] = [
+  { id: 'enterprise', label: 'Enterprise document' },
+  { id: 'deck', label: 'Competition PPT' },
+  { id: 'paper', label: 'Scientific paper' },
+]
+
+const docType = ref<DocType>(props.initialDocType)
+
+const enterprise = ref<EnterpriseDoc>({
+  title: 'Marguerite — Quarterly Review',
+  subtitle: 'Enterprise document · prepared for leadership sign-off',
+  author: 'Prepared by the Marguerite team',
+  date: '29 November 2026',
+  headings: ['Executive summary', 'Progress this quarter', 'Risks and decisions', 'Next quarter'],
+  tableRows: [
+    { item: 'Release', detail: 'Desktop 0.2.25' },
+    { item: 'Release gate', detail: '70 / 70 checks passed (local run)' },
+  ],
+  signOffName: '—',
+  signOffRole: 'Approver',
+})
+
+const deckSlides = ref<DeckSlide[]>([
+  {
+    id: 's1', kind: 'title', title: 'Marguerite',
+    bullets: ['A gentle, work-ready desktop assistant'],
+    notes: 'Open with the doll, not the feature list — one sentence on what Marguerite is for.',
+  },
+  {
+    id: 's2', kind: 'content', title: 'Three modes, one assistant',
+    bullets: ['Video — industrial post-production canvas', 'Coding — Android, Mini Program, iOS, Web', 'Office — documents, decks, papers'],
+    notes: 'One line per mode. Do not read the bullets aloud; expand on the video canvas only.',
+  },
+  {
+    id: 's3', kind: 'chart', title: 'Release gate: 70 / 70',
+    bullets: [],
+    notes: 'The chart is the local 29 November gate run — say where it ran, not just the number.',
+    chart: [
+      { label: 'Passed', value: 100 },
+      { label: 'Failed', value: 0 },
+    ],
+  },
+  {
+    id: 's4', kind: 'closing', title: 'Thank you',
+    bullets: ['Questions welcome'],
+    notes: 'Close on the next step: what we want the judges to remember.',
+  },
+])
+
+const paper = ref<ScientificPaper>({
+  title: 'Marguerite: A Gentle Desktop Assistant for Video, Code and Office Work',
+  authors: 'Noah et al.',
+  abstract: 'We present Marguerite, a desktop assistant that keeps video post-production, software development and office work in one gentle, work-ready surface.',
+  intro: 'Desktop assistants tend to be either playful or professional. Marguerite aims to be both, with a distinct mode for each kind of work.',
+  methods: 'We built three modes on one Vue/Tauri shell and recorded where each mode helps, using the 29 November release gate as a baseline.',
+  results: 'The release gate passed 70 / 70 checks on the author machine [S1].',
+  references: [
+    { id: 'r1', text: 'Marguerite release gate, 29 November 2026 (local run, 70/70).' },
+    { id: 'r2', text: 'LibTV / OiiOii post-production pipelines — design references for the video canvas.' },
+  ],
+  figures: [{ caption: 'Mode overview: video, coding and office layouts.' }],
+  tables: [{ caption: 'Release-gate results by area.' }],
+})
+
+const currentSlideIndex = ref(0)
+const exportNote = ref('')
+
+/* ── Rehearsal timer ───────────────────────────────────────────── */
+
+const rehearsalSeconds = ref(0)
+const rehearsalRunning = ref(false)
+let rehearsalTimer: ReturnType<typeof setInterval> | null = null
+
+function tickRehearsal(): void {
+  rehearsalSeconds.value += 1
+}
+
+function startRehearsal(): void {
+  if (rehearsalRunning.value) return
+  rehearsalRunning.value = true
+  rehearsalTimer = setInterval(tickRehearsal, 1000)
+}
+
+function stopRehearsal(): void {
+  rehearsalRunning.value = false
+  if (rehearsalTimer) { clearInterval(rehearsalTimer); rehearsalTimer = null }
+}
+
+function resetRehearsal(): void {
+  stopRehearsal()
+  rehearsalSeconds.value = 0
+}
+
+onUnmounted(() => stopRehearsal())
+
+const formattedTime = computed(() => {
+  const m = Math.floor(rehearsalSeconds.value / 60)
+  const s = rehearsalSeconds.value % 60
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+})
+
+/* ── Switching / numbering ─────────────────────────────────────── */
+
+function switchDocType(type: DocType): void {
+  docType.value = type
+  emit('doc-type-change', type)
+}
+
+function slideKindLabel(kind: SlideKind): string {
+  return { title: 'Title slide', content: 'Content slide', chart: 'Chart slide', closing: 'Closing slide' }[kind]
+}
+
+/** Citation slots, [S1]-style, numbered from the reference list. */
+function citationLabel(index: number): string {
+  return `[S${index + 1}]`
+}
+
+function figureLabel(index: number): string {
+  return `Figure ${index + 1}`
+}
+
+function tableLabel(index: number): string {
+  return `Table ${index + 1}`
+}
+
+function insertCitation(index: number): void {
+  const slot = citationLabel(index)
+  paper.value.results = paper.value.results.trimEnd() + ` ${slot}`
+}
+
+function addReference(): void {
+  paper.value.references.push({
+    id: `r${paper.value.references.length + 1}`,
+    text: 'New reference — fill in author, title, year.',
+  })
+}
+
+const currentSlide = computed(() => deckSlides.value[currentSlideIndex.value])
+
+const paperSections = [
+  { key: 'intro' as const, label: 'Introduction' },
+  { key: 'methods' as const, label: 'Methods' },
+  { key: 'results' as const, label: 'Results' },
+] as const
+
+/* ── Export — real in-browser download for .md / .html only ─────── */
+
+function slug(): string {
+  return docType.value === 'enterprise' ? 'enterprise-document' : docType.value === 'deck' ? 'competition-deck' : 'scientific-paper'
+}
+
+function buildMarkdown(): string {
+  if (docType.value === 'enterprise') {
+    const e = enterprise.value
+    const lines = [
+      `# ${e.title}`, '', e.subtitle, '', `${e.author} · ${e.date}`, '',
+      '## Contents', '',
+      ...e.headings.map((h, i) => `${i + 1}. ${h}`), '',
+      ...e.headings.map((h, i) => `## ${i + 1}. ${h}\n\nDraft body text for “${h}”.`),
+      '## Summary', '',
+      '| Item | Detail |', '| --- | --- |',
+      ...e.tableRows.map((r) => `| ${r.item} | ${r.detail} |`), '',
+      '## Sign-off', '', `${e.signOffName} — ${e.signOffRole}`, '',
+    ]
+    return lines.join('\n')
+  }
+  if (docType.value === 'deck') {
+    const lines = ['# Competition deck — Marguerite', '']
+    for (const [i, slide] of deckSlides.value.entries()) {
+      lines.push(`## Slide ${i + 1}: ${slide.title} (${slideKindLabel(slide.kind)})`, '')
+      for (const bullet of slide.bullets) lines.push(`- ${bullet}`)
+      if (slide.chart) for (const bar of slide.chart) lines.push(`- ${bar.label}: ${bar.value}%`)
+      lines.push('', `Speaker notes: ${slide.notes}`, '')
+    }
+    lines.push(`Rehearsal time: ${formattedTime.value}`)
+    return lines.join('\n')
+  }
+  const p = paper.value
+  return [
+    `# ${p.title}`, '', p.authors, '', '## Abstract', '', p.abstract, '',
+    '## Introduction', '', p.intro, '',
+    '## Methods', '', p.methods, '',
+    '## Results', '', p.results, '',
+    ...p.figures.map((f, i) => `${figureLabel(i)}: ${f.caption}`),
+    ...p.tables.map((t, i) => `${tableLabel(i)}: ${t.caption}`), '',
+    '## References', '',
+    ...p.references.map((r, i) => `${citationLabel(i)} ${r.text}`), '',
+  ].join('\n')
+}
+
+function buildHtml(): string {
+  const title = docType.value === 'enterprise'
+    ? enterprise.value.title
+    : docType.value === 'deck'
+      ? 'Competition deck — Marguerite'
+      : paper.value.title
+  const body = buildMarkdown()
+    .split('\n')
+    .map((line) => (line.startsWith('# ') ? `<h1>${line.slice(2)}</h1>`
+      : line.startsWith('## ') ? `<h2>${line.slice(3)}</h2>`
+      : line.startsWith('- ') ? `<li>${line.slice(2)}</li>`
+      : line === '' ? ''
+      : `<p>${line}</p>`))
+    .join('\n')
+  return `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>${title}</title>\n</head>\n<body>\n${body}\n</body>\n</html>\n`
+}
+
+function downloadFile(filename: string, content: string, mime: string): void {
+  const blob = new Blob([content], { type: mime })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(url)
+}
+
+function exportFile(format: ExportFormat): void {
+  const filename = `${slug()}.${format}`
+  const content = format === 'md' ? buildMarkdown() : buildHtml()
+  downloadFile(filename, content, format === 'md' ? 'text/markdown' : 'text/html')
+  exportNote.value = `Exported ${filename} — downloaded in your browser.`
+  emit('exported', { format, filename })
+}
+
+/** Honest non-export: labels the pack route and downloads nothing. */
+function exportOfficePack(format: 'docx' | 'pptx'): void {
+  exportNote.value = `Export .${format} is via the office pack — not wired in this layer, so nothing was downloaded.`
+  emit('office-pack-requested', format)
+}
+
+defineExpose({
+  switchDocType,
+  citationLabel,
+  figureLabel,
+  tableLabel,
+  insertCitation,
+  addReference,
+  buildMarkdown,
+  buildHtml,
+  exportFile,
+  exportOfficePack,
+  startRehearsal,
+  stopRehearsal,
+  resetRehearsal,
+  tickRehearsal,
+  docType,
+  enterprise,
+  deckSlides,
+  currentSlideIndex,
+  paper,
+  rehearsalSeconds,
+  rehearsalRunning,
+  formattedTime,
+  exportNote,
+})
+</script>
+
+<style scoped>
+/* Office visual language: light paper, generous whitespace, serif
+   display headings. Deliberately unlike Coding (slate/mint/mono) and
+   Video (dark/amber). Per-type accent via --office-accent. */
+.office {
+  --paper: #fdfbf6;
+  --paper-2: #ffffff;
+  --ink: #26221c;
+  --ink-soft: #6b6257;
+  --line: #e8dfd0;
+  --office-accent: #b7791f;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: Georgia, 'Times New Roman', serif;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 100%;
+  box-sizing: border-box;
+}
+.office--enterprise { --office-accent: #b7791f; } /* paper-warm */
+.office--deck { --office-accent: #c0392b; }      /* bold stage-red */
+.office--paper { --office-accent: #1e4a7a; }     /* ink-blue */
+.office h2 { font-size: 28px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+.office h3 { font-size: 19px; margin: 0 0 8px; }
+.office p { margin: 0; line-height: 1.65; }
+.office input, .office textarea {
+  font-family: inherit;
+  color: var(--ink);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.office__header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 2px solid var(--office-accent); padding-bottom: 14px; }
+.office__subtitle { color: var(--ink-soft); font-style: italic; margin-top: 4px; }
+.office__switcher { display: flex; gap: 8px; flex-wrap: wrap; }
+.office__type-btn {
+  font-family: inherit;
+  font-size: 15px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 16px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.office__type-btn--active { background: var(--office-accent); border-color: var(--office-accent); color: #fff; }
+.office__panel { max-width: 860px; width: 100%; margin: 0 auto; }
+.doc { background: var(--paper-2); border: 1px solid var(--line); border-radius: 4px; padding: 40px 48px; box-shadow: 0 2px 12px rgba(38, 34, 28, 0.06); }
+.doc__cover { text-align: center; border-bottom: 1px solid var(--line); padding-bottom: 24px; margin-bottom: 24px; }
+.doc__kicker { text-transform: uppercase; letter-spacing: 0.18em; font-size: 12px; color: var(--office-accent); }
+.doc__title-input { font-size: 30px; font-weight: 600; text-align: center; border: none; margin: 12px 0 6px; }
+.doc__subtitle-input { text-align: center; border: none; color: var(--ink-soft); font-style: italic; }
+.doc__meta { color: var(--ink-soft); margin-top: 12px; }
+.doc__toc { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 16px 20px; margin-bottom: 24px; }
+.doc__toc ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.8; }
+.doc__section { margin-bottom: 24px; }
+.doc__section h3 { color: var(--office-accent); }
+.doc__table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.doc__table th, .doc__table td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+.doc__table th { background: var(--paper); }
+.doc__table input { border: none; padding: 2px; }
+.doc__signoff { border-top: 1px solid var(--line); padding-top: 20px; display: flex; flex-direction: column; gap: 8px; max-width: 320px; margin-left: auto; }
+
+/* Deck: 16:9 canvas, stage-red accent, bolder type. */
+.deck { display: flex; flex-direction: column; gap: 16px; }
+.deck__canvas {
+  aspect-ratio: 16 / 9;
+  background: #1c1a18;
+  color: #fdfbf6;
+  border-radius: 8px;
+  padding: 5% 6%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  box-sizing: border-box;
+  border-top: 6px solid var(--office-accent);
+}
+.deck__kind { text-transform: uppercase; letter-spacing: 0.2em; font-size: 12px; color: var(--office-accent); font-family: system-ui, sans-serif; }
+.deck__slide-title { font-size: clamp(22px, 4vw, 40px); margin: 0; }
+.deck__bullets { font-size: 18px; line-height: 1.7; margin: 0; padding-left: 22px; font-family: system-ui, sans-serif; }
+.deck__bar-row { display: flex; align-items: center; gap: 10px; font-family: system-ui, sans-serif; }
+.deck__bar-label { width: 70px; }
+.deck__bar-track { flex: 1; background: rgba(255, 255, 255, 0.15); border-radius: 999px; height: 14px; overflow: hidden; }
+.deck__bar-fill { display: block; height: 100%; background: var(--office-accent); }
+.deck__slide-no { color: rgba(253, 251, 246, 0.6); font-size: 13px; font-family: system-ui, sans-serif; }
+.deck__controls { display: flex; flex-direction: column; gap: 10px; }
+.deck__thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+.deck__thumb { font-family: system-ui, sans-serif; background: var(--paper-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+.deck__thumb--active { border-color: var(--office-accent); color: var(--office-accent); font-weight: 600; }
+.deck__notes-label { font-weight: 600; }
+.deck__timer { display: flex; align-items: center; gap: 10px; font-family: system-ui, sans-serif; }
+.deck__timer strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+
+/* Paper: ink-blue accent, tighter academic spacing. */
+.paper__head { text-align: center; margin-bottom: 20px; }
+.paper__title-input { font-size: 24px; font-weight: 600; text-align: center; border: none; }
+.paper__authors { color: var(--ink-soft); margin-top: 8px; }
+.paper__abstract { background: var(--paper); border-left: 3px solid var(--office-accent); padding: 12px 16px; margin-bottom: 20px; }
+.paper__section { margin-bottom: 20px; }
+.paper__section textarea, .paper__abstract textarea { min-height: 80px; }
+.paper__figures ul, .paper__refs { line-height: 1.8; }
+.paper__cite-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+.paper__hint { color: var(--ink-soft); font-style: italic; }
+.paper__refs { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.paper__refs li { display: flex; gap: 8px; align-items: center; }
+
+.office__small-btn, .office__btn {
+  font-family: system-ui, sans-serif;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 12px;
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 14px;
+}
+.office__btn--primary { background: var(--office-accent); border-color: var(--office-accent); color: #fff; }
+.office__btn--pack { color: var(--ink-soft); font-style: italic; }
+.office__export { border-top: 1px solid var(--line); padding-top: 16px; }
+.office__export-group { display: flex; gap: 10px; flex-wrap: wrap; }
+.office__export-note { margin-top: 10px; color: var(--ink-soft); font-style: italic; }
+@media (max-width: 640px) { .office { padding: 16px; } .doc { padding: 24px 20px; } }
+</style>
