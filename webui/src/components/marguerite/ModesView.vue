@@ -13,6 +13,7 @@
           type="button"
           :class="{ 'is-active': mode === m.id }"
           :aria-pressed="mode === m.id"
+          :data-testid="`mode-switch-${m.id}`"
           @click="switchMode(m.id)"
         >
           {{ m.label }}
@@ -37,8 +38,19 @@ import DollCompanion from './DollCompanion.vue'
 import VideoCanvas from './VideoCanvas.vue'
 import CodingWorkspace from './CodingWorkspace.vue'
 import OfficeStudio from './OfficeStudio.vue'
-import { modeCssVars, type ModeId } from './tokens'
+import { isModeId, modeCssVars, type ModeId } from './tokens'
 import type { DollState } from './DollCompanion.vue'
+
+/**
+ * initialMode exists so the router can deep-link straight into a mode,
+ * e.g. a `/modes/coding` route (or `?mode=coding`) rendering
+ * `<ModesView initial-mode="coding" />`. Without it, every route entry
+ * would always land on Video and the nav could not link to Coding/Office
+ * directly. Invalid values fall back to 'video' at runtime.
+ */
+const props = withDefaults(defineProps<{ initialMode?: ModeId }>(), {
+  initialMode: 'video',
+})
 
 const modes: Array<{ id: ModeId; label: string }> = [
   { id: 'home', label: '主页' },
@@ -47,7 +59,7 @@ const modes: Array<{ id: ModeId; label: string }> = [
   { id: 'office', label: '办公' },
 ]
 
-const mode = ref<ModeId>('video')
+const mode = ref<ModeId>(isModeId(props.initialMode) ? props.initialMode : 'video')
 const dollState = ref<DollState>('idle')
 
 const cssVars = computed(() => modeCssVars(mode.value))

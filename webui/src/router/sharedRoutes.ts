@@ -22,6 +22,7 @@ const ToolsView = () => import('@/views/ToolsView.vue')
 const GraphView = () => import('@/views/GraphView.vue')
 const StudioView = () => import('@/views/StudioView.vue')
 const DesignView = () => import('@/views/DesignView.vue')
+const ModesView = () => import('@/components/marguerite/ModesView.vue')
 const PetView = () => import('@/views/PetView.vue')
 const IslandView = () => import('@/views/IslandView.vue')
 const IslandGameView = () => import('@/views/IslandGameView.vue')
@@ -159,6 +160,11 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // 与 /studio 同为「画面」类 Work 目的地，navOrder 37.5 紧贴 37。
   // keepAlive：画布持有视口（pan/zoom）、选区与本地 op 队列，离开重进不该重置。
   { path: '/design', name: 'design', component: DesignView, meta: { title: 'Design', titleKey: 'design.title', group: 'Work', icon: 'image', nav: 'primary', navOrder: 37.5, navLabelKey: 'design.title', platforms: ['web', 'desktop'], keepAlive: true } },
+  // ── Marguerite 模式（视频 / 编程 / 办公，三种布局与视觉语言）──
+  // 与 /studio、/design 同为「画面/工作」类 Work 目的地，navOrder 37.6 紧贴 37.5。
+  // keepAlive：模式内各工作区持有自身状态，离开重进不该重置。
+  // :mode 可选参数直达某一模式（/modes/coding），非法值由 ModesView 回落到视频。
+  { path: '/modes/:mode?', name: 'modes', component: ModesView, props: (route) => ({ initialMode: route.params.mode }), meta: { title: 'Modes', group: 'Work', icon: 'mode', nav: 'primary', navOrder: 37.6, platforms: ['web', 'desktop'], keepAlive: true } },
   // ── 德州扑克（游戏大厅 · 赌 Token）── 娱乐功能，归 Extras 扩展组。
   { path: '/poker', name: 'poker', component: PokerView, meta: { title: 'Poker', group: 'Extras', icon: 'coins', platforms: ['web', 'desktop'] } },
   // ── 内置小游戏（games.list / games.play RPC；能力健康度横幅同源）── 归 Extras。
