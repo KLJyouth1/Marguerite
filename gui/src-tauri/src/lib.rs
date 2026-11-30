@@ -724,6 +724,12 @@ struct ApprovalDecisionView {
     resolved: bool,
 }
 
+/// 直接裁决一条挂起审批（M2-C1；与 `approval_approve` / `approval_deny` 共用同一实现）。
+///
+/// 注意：前端目前没有调用这个名字的代码——聊天审批实际走 `/api/approvals/resolve`
+///（`webui/src/composables/chat/useChatApprovals.ts`）。注册只是给了入口，
+/// 不等于“审批已接线”；找不到 ID 时仍返回 `resolved:false`（不执行、不报错）。
+#[tauri::command]
 fn approval_decide(id: String, approve: bool) -> ApprovalDecisionView {
     let resolved = match global_registry().decide(&id, approve) {
         DecisionResult::Decided(_) => true,
@@ -1166,9 +1172,12 @@ struct TaskOverlayOp {
 /// 创建任务悬浮球窗口（同步实现，供 async 命令与 core 的 `TaskBallHost` 复用）。
 ///
 /// 注意：**不要把这个函数直接暴露成同步 Tauri 命令** —— Windows 上同步命令建
-/// WebView2 会死锁（与 pet-overlay 同因）。命令层必须走 async；trait 调用方在
-/// 网关线程上，允许直接调用本函数。
-fn task_overlay_create(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
+/// WebView2 会死锁（与 pet-overlay 同因）。命令层必须走 async（见下方的 async
+/// `task_overlay_create` 包装）；trait 调用方在网关线程上，允许直接调用本函数。
+/// 本函数刻意保持内部：改名加 `_sync` 后缀就是为了让“同步实现”与“async 命令”
+/// 在名字上无法混淆；且同步版没有 `#[tauri::command]`，即使误写进
+/// `generate_handler!` 也会在编译期失败，不会静默变成同步命令。
+fn task_overlay_create_sync(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
     use tauri::Manager;
     use tauri::WebviewWindowBuilder;
 
@@ -1222,10 +1231,21 @@ fn task_overlay_create(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
     })
 }
 
+/// 创建 / 显示任务悬浮球（async 命令包装，供前端直接调用本名）。
+///
+/// **必须是 async**：同步命令建 WebView2 会在 Windows 上死锁（见
+/// `task_overlay_create_sync` 的注释与 `creation_commands_stay_async_to_avoid_windows_webview_deadlock`
+/// 回归锁）。实现复用同步 `task_overlay_create_sync`；语义与 `task_overlay_show`
+/// 完全一致（幂等：已存在则 show + 置前，`created:false`；新建则 `created:true`）。
+#[tauri::command]
+async fn task_overlay_create(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
+    task_overlay_create_sync(app)
+}
+
 /// 创建 / 显示任务悬浮球（幂等：已存在则 show + 置前）。
 #[tauri::command]
 async fn task_overlay_show(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
-    task_overlay_create(app)
+    task_overlay_create_sync(app)
 }
 
 /// 隐藏任务悬浮球（存在则 hide，不存在静默跳过，保持幂等）。
@@ -1254,7 +1274,7 @@ async fn task_overlay_toggle(app: tauri::AppHandle) -> Result<(), String> {
                 win.hide().map_err(|e| format!("任务悬浮球隐藏失败: {e}"))?;
                 Ok(())
             } else {
-                task_overlay_create(app).map(|_| ())
+                task_overlay_create_sync(app).map(|_| ())
             }
         }
         None => task_overlay_show(app).await.map(|_| ()),
@@ -1468,7 +1488,7 @@ impl marguerite_core::gateway::task_ball::TaskBallHost for TauriTaskBallHost {
         // 复用既有 task-overlay 窗口（label 不新增第二个球），created 由壳如实回答。
         // 这里在非主线程（core 网关线程）调用同步创建实现；主线程同步建 WebView2 会死锁，
         // 所以任何命令层入口一律 async。
-        task_overlay_create(self.app.clone()).map(|op| op.created)
+        task_overlay_create_sync(self.app.clone()).map(|op| op.created)
     }
 
     fn hide(&self) -> Result<bool, String> {
@@ -6643,6 +6663,7 @@ pub fn run() {
             run_turn,
             approval_approve,
             approval_deny,
+            approval_decide,
             toggle_window,
             show_window,
             hide_window,
@@ -6655,6 +6676,7 @@ pub fn run() {
             pet_overlay_reset_background,
             // P0-4：任务悬浮球（与桌宠同构的独立命令组）
             task_overlay_show,
+            task_overlay_create,
             task_overlay_hide,
             task_overlay_toggle,
             task_overlay_move,
@@ -7001,10 +7023,13 @@ mod pet_overlay_tests {
         // 2026-11-10：名单从 5 条减为 4 条 —— `conversation_float_show` 命令包装器已删除
         // （零调用方、ACL 刻意不给、`build.rs` 不生成其权限文件）；建窗实现
         // `conversation_float_create` 仍由 `TaskBallHost` 在网关线程同步调用，不受这条锁影响。
+        // 2026-11-30：新增 async `task_overlay_create` 包装，名单 4 条 → 5 条 —— 它同样建
+        // WebView2，同步化会死锁；同步实现 `task_overlay_create_sync` 刻意不在名单里。
         for name in [
             "pet_overlay_show",
             "pet_overlay_toggle",
             "task_overlay_show",
+            "task_overlay_create",
             "task_overlay_toggle",
         ] {
             let needle = format!("async fn {name}(");
