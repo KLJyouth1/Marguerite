@@ -75,9 +75,10 @@
       <a href="docs.html" title="技术规格与长文">文档</a>
       <a href="#download" title="下载桌面端">下载</a>
     </nav>
-    <!-- 首页不放账户入口（登录 / 注册 / 个人中心不进首页）。账户仍可到达：
+    <!-- 首页主导航不放账户入口（登录 / 注册 / 个人中心不进主导航）。账户仍可到达：
          导航菜单里的「账户」入口（桌面端在菜单底部，移动端在工具行）、控制台页 control.html，
-         以及定价、结算等页面的页头。本页因此不引用 site-auth.js。 -->
+         以及定价、结算等页面的页头。本页因此不引用 site-auth.js。唯一例外是页脚
+         「站内」栏的一条静态链接（login.html）：它只是一个链接，不挂账户挂件、不进主导航。 -->
     <a class="btn btn--solid nav__cta" href="#download">下载桌面端</a>
     <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -473,6 +474,7 @@
         <li><a href="works.html">作品专区</a></li>
         <li><a href="works.html#wall">作品墙</a></li>
         <li><a href="control.html">控制台 / API / 权益</a></li>
+        <li><a href="login.html">登录 / 注册</a></li>
         <li><a href="docs.html">技术文档</a></li>
         <li><a href="field-notes.html">案例与开发史</a></li>
         <li><a href="changelog.html">更新日志</a></li>

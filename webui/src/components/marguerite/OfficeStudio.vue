@@ -2,9 +2,12 @@
      Vue 3 <script setup>, typed TypeScript, CSS only, no external assets.
      Three document types in one studio, each with its own layout,
      typography and accent. Exports are honest: .md / .html download the
-     local document model in-browser (real download); .docx / .pptx are
-     labelled "via office pack — not wired in this layer" and download
-     nothing. See README.md in this directory. -->
+     local document model in-browser (real download); .docx / .pptx go
+     through the wired office-docs pack (useCapabilityPacks().run() →
+     /api/office/generate, pyengine generates real OOXML) and download
+     the real file when the gateway returns a download link — otherwise
+     the real server path is reported and nothing is faked. Failure shows
+     the pack's own error code + remedy. See README.md in this directory. -->
 <template>
   <section
     :class="['office', `office--${docType}`]"
@@ -199,11 +202,11 @@
         <button type="button" data-testid="export-html" class="office__btn" @click="exportFile('html')">
           Export .html
         </button>
-        <button type="button" data-testid="export-docx" class="office__btn office__btn--pack" @click="exportOfficePack('docx')">
-          Export .docx — via office pack, not wired in this layer
+        <button type="button" data-testid="export-docx" class="office__btn office__btn--pack" :disabled="exportBusy" @click="exportOfficePack('docx')">
+          Export .docx — via office pack
         </button>
-        <button type="button" data-testid="export-pptx" class="office__btn office__btn--pack" @click="exportOfficePack('pptx')">
-          Export .pptx — via office pack, not wired in this layer
+        <button type="button" data-testid="export-pptx" class="office__btn office__btn--pack" :disabled="exportBusy" @click="exportOfficePack('pptx')">
+          Export .pptx — via office pack
         </button>
       </div>
       <p v-if="exportNote" class="office__export-note" data-testid="export-note" role="status">{{ exportNote }}</p>
@@ -213,12 +216,14 @@
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
+import { useCapabilityPacks } from '@/capabilities/packs/store'
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
 export type DocType = 'enterprise' | 'deck' | 'paper'
 export type SlideKind = 'title' | 'content' | 'chart' | 'closing'
 export type ExportFormat = 'md' | 'html'
+export type OfficePackFormat = 'docx' | 'pptx'
 
 export interface EnterpriseDoc {
   title: string
@@ -266,8 +271,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'doc-type-change', docType: DocType): void
-  (e: 'office-pack-requested', format: 'docx' | 'pptx'): void
-  (e: 'exported', payload: { format: ExportFormat; filename: string }): void
+  (e: 'office-pack-requested', format: OfficePackFormat): void
+  (e: 'exported', payload: { format: ExportFormat | OfficePackFormat; filename: string }): void
 }>()
 
 /* ── State ─────────────────────────────────────────────────────── */
@@ -338,6 +343,14 @@ const paper = ref<ScientificPaper>({
 
 const currentSlideIndex = ref(0)
 const exportNote = ref('')
+const exportBusy = ref(false)
+
+/* The capability-packs store is a singleton (module-level state in
+   store.ts): selecting office-docs here also becomes the packs panel's
+   active pack. That is the store's design, not a side effect of this
+   component. The store's exported composable is `useCapabilityPacks`
+   (there is no `usePacksStore` export). */
+const packs = useCapabilityPacks()
 
 /* ── Rehearsal timer ───────────────────────────────────────────── */
 
@@ -417,7 +430,9 @@ const paperSections = [
   { key: 'results' as const, label: 'Results' },
 ] as const
 
-/* ── Export — real in-browser download for .md / .html only ─────── */
+/* ── Export ────────────────────────────────────────────────────────
+   .md / .html: real in-browser download of the local document model.
+   .docx / .pptx: through the wired office-docs pack (see below). */
 
 function slug(): string {
   return docType.value === 'enterprise' ? 'enterprise-document' : docType.value === 'deck' ? 'competition-deck' : 'scientific-paper'
@@ -499,10 +514,117 @@ function exportFile(format: ExportFormat): void {
   emit('exported', { format, filename })
 }
 
-/** Honest non-export: labels the pack route and downloads nothing. */
-function exportOfficePack(format: 'docx' | 'pptx'): void {
-  exportNote.value = `Export .${format} is via the office pack — not wired in this layer, so nothing was downloaded.`
+function currentTitle(): string {
+  if (docType.value === 'enterprise') return enterprise.value.title
+  if (docType.value === 'deck') return 'Competition deck — Marguerite'
+  return paper.value.title
+}
+
+function currentSubtitle(): string {
+  if (docType.value === 'enterprise') return enterprise.value.subtitle
+  if (docType.value === 'deck') return ''
+  return paper.value.authors
+}
+
+/**
+ * The document on screen, as an outline the office pack understands
+ * (`#` headings, `-` bullets, `|` table rows — see office.ts
+ * parseOutline / outlineToBlocks / outlineToSlides / outlineToSheets).
+ * Speaker notes stay in the studio: the outline format has no notes
+ * channel, so they are not carried into the generated .pptx.
+ */
+function buildOutline(): string {
+  if (docType.value === 'enterprise') {
+    const e = enterprise.value
+    const lines: string[] = []
+    for (const heading of e.headings) lines.push(`# ${heading}`)
+    lines.push('# Summary', '| Item | Detail |')
+    for (const row of e.tableRows) lines.push(`| ${row.item} | ${row.detail} |`)
+    lines.push(`Sign-off: ${e.signOffName} — ${e.signOffRole}`)
+    return lines.join('\n')
+  }
+  if (docType.value === 'deck') {
+    const lines: string[] = []
+    for (const slide of deckSlides.value) {
+      lines.push(`# ${slide.title}`)
+      for (const bullet of slide.bullets) lines.push(`- ${bullet}`)
+      for (const bar of slide.chart ?? []) lines.push(`- ${bar.label}: ${bar.value}%`)
+    }
+    return lines.join('\n')
+  }
+  const p = paper.value
+  return [
+    '# Abstract', p.abstract,
+    '# Introduction', p.intro,
+    '# Methods', p.methods,
+    '# Results', p.results,
+    '# References',
+    ...p.references.map((r, i) => `- ${citationLabel(i)} ${r.text}`),
+    ...p.figures.map((f, i) => `${figureLabel(i)}: ${f.caption}`),
+    ...p.tables.map((t, i) => `${tableLabel(i)}: ${t.caption}`),
+  ].join('\n')
+}
+
+function downloadFromUrl(url: string, filename: string): void {
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+}
+
+/**
+ * .docx / .pptx through the wired office-docs pack: select the pack +
+ * action, set title/subtitle/outline from the document on screen, then
+ * `packs.run()` → `/api/office/generate` (pyengine generates real
+ * OOXML). `run()` reads the store's active pack/action, so the params
+ * must be set after selectPack/selectAction (both reset params).
+ * Honest states only: success downloads the real file when the gateway
+ * returns a download link; without one, the real server path is
+ * reported and nothing is downloaded. Failure shows the pack's own
+ * error code + remedy. A missing/unregistered pack is reported, never
+ * treated as success.
+ */
+async function exportOfficePack(format: OfficePackFormat): Promise<void> {
+  if (exportBusy.value) return
+  exportBusy.value = true
+  exportNote.value = `Generating .${format} via the office pack…`
   emit('office-pack-requested', format)
+  try {
+    packs.selectPack('office-docs')
+    packs.selectAction(format)
+    if (packs.activePack.value.id !== 'office-docs') {
+      exportNote.value = `Export .${format} failed (PACK_NOT_WIRED): the office-docs pack is not registered, so nothing was generated or downloaded.`
+      return
+    }
+    packs.setParam('template', 'formal-report')
+    packs.setParam('title', currentTitle())
+    packs.setParam('subtitle', currentSubtitle())
+    packs.setParam('outline', buildOutline())
+    const result = await packs.run()
+    if (result.ok) {
+      const file = result.files[0]
+      const summary = result.summary ? ` — ${result.summary}` : ''
+      if (file?.downloadUrl) {
+        downloadFromUrl(file.downloadUrl, file.name)
+        exportNote.value = `Exported ${file.name}${summary} — download started.`
+      } else if (file) {
+        exportNote.value = `Generated ${file.name}${summary}. Saved at ${file.path} — no browser download (the gateway returned no download link).`
+      } else {
+        exportNote.value = `Generated .${format}${summary}, but the pack returned no file. Nothing was downloaded.`
+      }
+      emit('exported', { format, filename: file?.name ?? `${slug()}.${format}` })
+    } else {
+      const remedy = result.remedy ? ` ${result.remedy}` : ''
+      exportNote.value = `Export .${format} failed (${result.code ?? 'OFFICE_GENERATE_FAILED'}): ${result.error ?? 'unknown error'}.${remedy} Nothing was downloaded.`
+    }
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error)
+    exportNote.value = `Export .${format} failed: ${message}. Nothing was downloaded.`
+  } finally {
+    exportBusy.value = false
+  }
 }
 
 defineExpose({
@@ -514,8 +636,10 @@ defineExpose({
   addReference,
   buildMarkdown,
   buildHtml,
+  buildOutline,
   exportFile,
   exportOfficePack,
+  exportBusy,
   startRehearsal,
   stopRehearsal,
   resetRehearsal,
