@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -354,6 +355,126 @@ def main() -> int:
     check("douyin-no-video-create",
           not hasattr(douyin, "video_create")
           and "video_create" not in dir(douyin))
+
+    print("== 12. 阶段 3（P6）：发布准备包 / 递交段 / 回查 / 回收两时间点 / 周复盘 ==")
+    # 准备包：规格不合规直接拒，不进发布队列。
+    try:
+        douyin.build_prepare_package(item_id="v-9", title="x", media_type="video",
+                                     size_bytes=5 * 1024**3, duration_s=900,
+                                     fmt="mp4")
+        check("p6-prepare-rejects-oversize", False, "未抛错")
+    except ValueError:
+        check("p6-prepare-rejects-oversize", True)
+    pkg = douyin.build_prepare_package(
+        item_id="v-9", title="山顶小屋", topics=("雏菊",),
+        media_type="video", size_bytes=100 * 1024**2, duration_s=60, fmt="mp4",
+        publish_at="2999-01-01T00:00:00+00:00")
+    check("p6-prepare-package-defaults",
+          pkg.topics_on is True and pkg.poi_on is False
+          and pkg.mini_program_on is False and pkg.spec.ok)
+    try:
+        douyin.build_prepare_package(item_id="v-9", title="x", media_type="video",
+                                     size_bytes=100, duration_s=60, fmt="mp4",
+                                     publish_at="2020-01-01T00:00:00+00:00")
+        check("p6-prepare-rejects-past-schedule", False, "未抛错")
+    except ValueError:
+        check("p6-prepare-rejects-past-schedule", True)
+    # 禁止清单：注册表里不得出现 video.create / 模拟操作 / 非官方接口。
+    try:
+        douyin.assert_no_forbidden_tools(["reconcile-read", "video.create"])
+        check("p6-forbidden-video-create-blocked", False, "未抛错")
+    except ValueError:
+        check("p6-forbidden-video-create-blocked", True)
+    check("p6-forbidden-clean-list-ok",
+          douyin.assert_no_forbidden_tools(["reconcile-read"]) is None)
+    # 递交段：无审批卡片 / 非 Noah 批准 / 未授权 → 全部拒绝。
+    sm3 = douyin.DouyinPublishStateMachine()
+    sm3.create(douyin.PublishItem(id="v-3", title="递交测试"))
+    sm3.transition("v-3", douyin.PublishState.PENDING_REVIEW)
+    sm3.transition("v-3", douyin.PublishState.APPROVED)
+    oauth3 = douyin.DouyinOAuthStateMachine()
+    try:
+        douyin.request_handoff(sm3, oauth3, "v-3",
+                               channel=douyin.HandoffChannel.SHARE_SDK_H5,
+                               approval_card_id="card-1", approved_by="noah",
+                               share_id="share-9")
+        check("p6-handoff-refused-unauthorized", False, "未抛错")
+    except ValueError as exc:
+        check("p6-handoff-refused-unauthorized", "待授权" in str(exc), str(exc))
+    oauth3.authorize(scopes=("video.list",))
+    try:
+        douyin.request_handoff(sm3, oauth3, "v-3",
+                               channel=douyin.HandoffChannel.SHARE_SDK_H5,
+                               approval_card_id="", approved_by="noah",
+                               share_id="share-9")
+        check("p6-handoff-refused-no-card", False, "未抛错")
+    except ValueError:
+        check("p6-handoff-refused-no-card", True)
+    try:
+        douyin.request_handoff(sm3, oauth3, "v-3",
+                               channel=douyin.HandoffChannel.SHARE_SDK_H5,
+                               approval_card_id="card-1", approved_by="someone",
+                               share_id="share-9")
+        check("p6-handoff-refused-non-noah", False, "未抛错")
+    except ValueError:
+        check("p6-handoff-refused-non-noah", True)
+    rec = douyin.request_handoff(
+        sm3, oauth3, "v-3", channel=douyin.HandoffChannel.SHARE_SDK_H5,
+        approval_card_id="card-1", approved_by="noah", share_id="share-9")
+    check("p6-handoff-awaits-user",
+          sm3.items["v-3"].state == douyin.PublishState.AWAITING_USER_CONFIRM
+          and rec.share_id == "share-9" and rec.approval_card_id == "card-1")
+    # Webhooks 确认：share_id 对不上不认；对上才变“已发布”。
+    try:
+        douyin.confirm_published_from_webhook(sm3, item_id="v-3",
+                                              share_id="wrong-share")
+        check("p6-webhook-share-mismatch-blocked", False, "未抛错")
+    except ValueError:
+        check("p6-webhook-share-mismatch-blocked", True)
+    douyin.confirm_published_from_webhook(sm3, item_id="v-3", share_id="share-9")
+    check("p6-webhook-confirms-published",
+          sm3.items["v-3"].state == douyin.PublishState.PUBLISHED)
+    # 回查：未确认 → 告警且不显示为“已发布”；卡在审核 → 审核中 + 告警。
+    sm4 = douyin.DouyinPublishStateMachine()
+    sm4.create(douyin.PublishItem(id="v-4", title="回查测试"))
+    sm4.transition("v-4", douyin.PublishState.PENDING_REVIEW)
+    sm4.transition("v-4", douyin.PublishState.APPROVED)
+    oauth4 = douyin.DouyinOAuthStateMachine()
+    oauth4.authorize(scopes=("video.list",))
+    douyin.request_handoff(sm4, oauth4, "v-4",
+                           channel=douyin.HandoffChannel.CREATOR_CENTER_MANUAL,
+                           approval_card_id="card-2", approved_by="noah")
+    res = douyin.recheck(sm4, "v-4", confirmed_published=False)
+    check("p6-recheck-unconfirmed-alerts",
+          res["alert"] is not None
+          and sm4.items["v-4"].state == douyin.PublishState.AWAITING_USER_CONFIRM)
+    res2 = douyin.recheck(sm4, "v-4", confirmed_published=False, under_review=True)
+    check("p6-recheck-under-review",
+          res2["alert"] is not None
+          and sm4.items["v-4"].state == douyin.PublishState.UNDER_REVIEW)
+    # 回收两时间点：非法时间点拒；未接通不编数字；自身中位数比不跨账号。
+    try:
+        douyin.collect_video_data_at(item_id="v-3", timepoint="day99")
+        check("p6-collect-bad-timepoint-blocked", False, "未抛错")
+    except ValueError:
+        check("p6-collect-bad-timepoint-blocked", True)
+    data7 = douyin.collect_video_data_at(item_id="v-3", timepoint="day7")
+    check("p6-collect-day7-not-connected",
+          data7["status"] == "not_connected" and data7["metrics"] is None
+          and data7["timepoint"] == "day7")
+    cmp_res = douyin.compare_to_own_median(
+        {"plays": 200, "likes": 20, "comments": 5, "shares": 10},
+        {"plays": 100, "likes": 10, "comments": 10, "shares": 5})
+    check("p6-compare-own-median",
+          cmp_res["ratios"]["plays"] == 2.0 and cmp_res["above_median_count"] == 3)
+    wr = douyin.weekly_review(
+        [{"item_id": "v-3", "metrics": {"plays": 50, "likes": 5, "comments": 2,
+                                        "shares": 1}}],
+        own_median={"plays": 100, "likes": 10, "comments": 10, "shares": 5})
+    check("p6-weekly-review-one-variable",
+          wr["archived"] is True and "唯一改动变量" in wr["one_variable_change"])
+    check("p6-weekly-review-no-data",
+          douyin.weekly_review([], own_median={})["archived"] is False)
 
     print(f"\n通过 {len(PASSES)} 项，失败 {len(FAILURES)} 项")
     if FAILURES:
