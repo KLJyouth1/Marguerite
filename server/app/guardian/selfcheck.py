@@ -582,6 +582,24 @@ def main() -> int:
     rt.takeover("agent-daily-ops")
     check("p6-takeover", rt.state("agent-daily-ops").status == subagents.AgentStatus.TAKEOVER)
 
+    print("== 13c. 阶段 4 第 3 批（P6）：生态维护、用户管理 ==")
+    treg_b3 = tools.ToolRegistry()
+    names3 = subagents.register_batch_tools(treg_b3, 3)
+    check("p6-batch3-tools-registered",
+          set(names3) == {"l1-scan-execute", "trust-score-compute", "review-read",
+                          "remix-chain-read", "user-read", "penalty-record-read",
+                          "feedback-read", "authorization-list-read"})
+    # L1 扫描是可逆写 + in command；用户读是只读（敏感字段脱敏后读）。
+    l1 = treg_b3.get("l1-scan-execute")
+    check("p6-l1-scan-risk-posture",
+          l1 is not None and l1.risk == tools.RiskTier.REVERSIBLE_WRITE
+          and l1.posture == tools.Posture.IN_COMMAND)
+    rows3 = rt.roster()
+    eco_row = [r for r in rows3 if r["id"] == "agent-eco"][0]
+    check("p6-roster-batch3",
+          eco_row["batch"] == 3 and eco_row["cost"] == "未接通"
+          and "l1-scan-execute" in eco_row["tools"])
+
     print(f"\n通过 {len(PASSES)} 项，失败 {len(FAILURES)} 项")
     if FAILURES:
         print("失败项：" + ", ".join(FAILURES))
