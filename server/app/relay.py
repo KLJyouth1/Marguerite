@@ -434,6 +434,9 @@ class _LiveMetering:
       写法，第一组织按 org_id 排序）；用户无组织 → 计量不可用。
     - 余额：只读当期 ``mt_quota_balances`` 的 token 行，不调
       ``ensure_period``（预检是读操作，不以读触发额度授予）。
+      跨月误报修复：当期无行时只读确认有无有效 entitlement
+      （``has_active_entitlement``，与 ``ensure_period`` 同一条
+      权益判定、只读不授额），有权益的不拦截。
     - 扣费：``QuotaService.consume``，unit 恒为 ``"token"``（底层账本
       仍是 token，积分只活在兑换层）；``usage_id`` 每请求唯一。
     - 宽限标记：零金额 adjustment 行记入 ``mt_quota_ledger``
@@ -480,6 +483,32 @@ class _LiveMetering:
             "period_start_ms": int(row["period_start_ms"]),
             "period_end_ms": int(row["period_end_ms"]),
         }
+
+    def has_active_entitlement(self, org_id: str) -> bool:
+        """该组织当前是否有有效配额权益（只读，不授额）。
+
+        判定与 ``QuotaService.ensure_period`` 的第一步一字相同：
+        ``mt_entitlements``（status='active'，当前时刻落在
+        [starts_at_ms, ends_at_ms) 内）JOIN ``mt_plans``。区别是
+        本方法绝不 INSERT/UPDATE：预检是读操作，不能以读触发额度
+        授予——新周期的余额行与 grant 流水只由结算时的
+        ``consume`` → ``ensure_period`` 产生。
+
+        用途：跨月误报修复。``read_balance`` 为 None 只说明当期
+        无 token 行；新周期未 consume 前，有有效权益的组织也是
+        这个样子，必须与“真正没有任何权益”区分开。
+        """
+        at = _now_ms()
+        with self._db.connection() as connection:
+            row = connection.execute(
+                """SELECT 1 AS present FROM mt_entitlements e
+                   JOIN mt_plans p ON p.code=e.plan_code AND p.version=e.plan_version
+                   WHERE e.org_id=? AND e.status='active' AND e.starts_at_ms<=?
+                     AND (e.ends_at_ms IS NULL OR e.ends_at_ms>?)
+                   LIMIT 1""",
+                (org_id, at, at),
+            ).fetchone()
+        return row is not None
 
     def consume(self, org_id: str, amount_tokens: int, usage_id: str) -> dict:
         from app.multitenant.quota import QuotaService
@@ -1202,16 +1231,38 @@ async def relay_chat_completions(
                 balance = None
                 balance_error = True
             if balance is None and not balance_error:
-                # 决定 2：未配置配额的组织默认拦截（此前静默放行）。
-                # balance 为 None = mt_quota_balances 当期无 token 行，
-                # 即该组织没有任何有效配额权益（QuotaService.ensure_period
-                # 无 entitlement 时报 QUOTA_NOT_CONFIGURED）。读账异常
-                # （balance_error）仍走旧的放行路径，不把故障误报成未配置。
-                return _error(
-                    409,
-                    credits_module.ORG_QUOTA_NOT_CONFIGURED,
-                    credits_module.ORG_QUOTA_NOT_CONFIGURED_MESSAGE,
-                )
+                # 缺口 2（跨月误报）：balance 为 None 只说明当期无 token 行，
+                # 不等于没有有效权益——新周期未 consume 前，有有效权益的
+                # 组织（试用组织跨月时同样）也是这个样子。先用只读方式
+                # 确认有无有效 entitlement（与 QuotaService.ensure_period
+                # 同一条权益判定，只读、不授额）：有 → 不拦截，放行走正常
+                # 流程（结算时 consume 会调 ensure_period 授当期额度）；
+                # 真正无权益 → 仍按决定 2 拦截。计量器未实现该方法
+                # （旧假计量器）时保持决定 2 旧行为；权益查询本身异常时
+                # 不把故障误报成未配置，走旧放行路径。
+                _has_entitlement = False
+                _entitlement_error = False
+                _has_entitlement_fn = getattr(metering, "has_active_entitlement", None)
+                if callable(_has_entitlement_fn):
+                    try:
+                        _has_entitlement = bool(_has_entitlement_fn(org_id))
+                    except Exception:
+                        _entitlement_error = True
+                        logger.exception(
+                            "relay precheck has_active_entitlement failed org_id=%s",
+                            org_id,
+                        )
+                if not _has_entitlement and not _entitlement_error:
+                    # 决定 2：未配置配额的组织默认拦截（此前静默放行）。
+                    # balance 为 None 且无有效权益 = 该组织没有任何有效
+                    # 配额权益（QuotaService.ensure_period 无 entitlement
+                    # 时报 QUOTA_NOT_CONFIGURED）。读账异常
+                    # （balance_error）仍走旧的放行路径，不把故障误报成未配置。
+                    return _error(
+                        409,
+                        credits_module.ORG_QUOTA_NOT_CONFIGURED,
+                        credits_module.ORG_QUOTA_NOT_CONFIGURED_MESSAGE,
+                    )
             if balance is not None:
                 remaining_tokens = max(
                     0, int(balance.get("granted", 0)) - int(balance.get("consumed", 0))

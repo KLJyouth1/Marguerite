@@ -126,6 +126,12 @@ class FakeMetering:
     def org_id_for(self, user_id):  # noqa: ARG002
         return self.org_id
 
+    def has_active_entitlement(self, org_id):  # noqa: ARG002
+        # 与 _LiveMetering.has_active_entitlement 同语义的内存实现：
+        # 只读确认有无有效权益，不授额。entitlement=True + has_balance=False
+        # 就是“有权益、新周期、未 consume”的跨月情形。
+        return self.entitlement
+
     def read_balance(self, org_id):  # noqa: ARG002
         if not self.has_balance:
             return None
@@ -730,10 +736,12 @@ def test_org_quota_not_configured_constants(credits):
 
 
 def test_precheck_blocks_org_without_quota(client, monkeypatch, relay):
-    # 组织有归属、无配额行（read_balance 为 None）：预检 409 拦截，
+    # 组织有归属、无配额行且无有效权益：预检 409 拦截，
     # 上游一次也不调、一次也不扣；此前实现是静默放行。
+    # 注意：光“无配额行”（has_balance=False）不够定罪——有权益、
+    # 新周期、未 consume 的组织也是无当期行，见下一条跨月用例。
     _enable(monkeypatch)
-    metering = FakeMetering(has_balance=False)
+    metering = FakeMetering(has_balance=False, entitlement=False)
     relay.TEST_METERING = metering
     seen = _mock_upstream(relay)
     response = client.post(
@@ -760,6 +768,43 @@ def test_precheck_allows_org_with_quota(client, monkeypatch, relay):
     assert response.status_code == 200, response.text
     assert len(seen) == 1
     assert _billing(response)["billed"] is True
+
+
+def test_precheck_allows_org_with_entitlement_but_no_current_balance(
+        client, monkeypatch, relay):
+    # 缺口 2（跨月误报）：有有效权益、新周期、未 consume——当期无配额行
+    # （read_balance 为 None），预检不得报 ORG_QUOTA_NOT_CONFIGURED；
+    # 放行走正常转发 + 结算（结算时 consume 授当期额度）。
+    _enable(monkeypatch)
+    metering = FakeMetering(has_balance=False, entitlement=True)
+    relay.TEST_METERING = metering
+    seen = _mock_upstream(relay)
+    response = client.post(
+        "/api/v1/relay/chat/completions",
+        json={"model": "deepseek-flash", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert response.status_code == 200, response.text
+    assert len(seen) == 1
+    assert _billing(response)["billed"] is True
+    assert metering.consume_calls == 1
+
+
+def test_precheck_blocks_org_without_entitlement(client, monkeypatch, relay):
+    # 缺口 2 的另一支：无配额行且无有效权益——决定 2 的行为一字不改：
+    # 预检 409 + ORG_QUOTA_NOT_CONFIGURED + 原文案，上游一次也不调。
+    _enable(monkeypatch)
+    metering = FakeMetering(has_balance=False, entitlement=False)
+    relay.TEST_METERING = metering
+    seen = _mock_upstream(relay)
+    response = client.post(
+        "/api/v1/relay/chat/completions",
+        json={"model": "deepseek-flash", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert response.status_code == 409
+    assert response.json()["code"] == "ORG_QUOTA_NOT_CONFIGURED"
+    assert response.json()["error"] == "请管理员配置配额后使用"
+    assert len(seen) == 0
+    assert metering.consume_calls == 0
 
 
 # ---- 8. 决定 3：递延欠账表 mt_deferred_debts ----
@@ -938,3 +983,66 @@ def test_live_metering_deferred_debts_sqlite(relay):
     assert plan["settled_credits"] == 300
     assert plan["remaining_credits"] == 200
     assert metering.open_deferred_total("user-1") == 0
+
+
+# ---- 10. 缺口 2：_LiveMetering.has_active_entitlement 真实 SQLite ----
+
+def test_live_metering_has_active_entitlement_sqlite(relay):
+    # 只读权益判定与 QuotaService.ensure_period 同一条 SQL（JOIN + WHERE），
+    # 但绝不授额：查完 mt_quota_balances 仍是空的，不产生余额行与 grant 流水。
+    init_sql = (SERVER_DIR / "app" / "multitenant" / "migrations"
+                / "001_init.sql").read_text(encoding="utf-8")
+    db = _MemoryDb()
+    with db.connection() as connection:
+        connection.executescript(init_sql)
+        connection.execute(
+            """INSERT INTO mt_plans
+               (code,version,name,price_minor,currency,token_quota,edg_quota,
+                quota_period,token_soft_limit,token_hard_limit,
+                edg_soft_limit,edg_hard_limit,
+                token_overage_policy,edg_overage_policy,active,updated_at_ms)
+               VALUES('personal_commercial',1,'入门',3900,'CNY',3000000,0,
+                'month',3000000,3000000,0,0,'reject','reject',1,0)"""
+        )
+    now_ms = int(time.time() * 1000)
+    metering = relay._LiveMetering(db, "org-1", "user-1")
+    # 无任何权益行 → False。
+    assert metering.has_active_entitlement("org-1") is False
+    with db.connection() as connection:
+        # 有效权益（已生效、未到期）→ True；试用组织跨月就是这一支。
+        connection.execute(
+            """INSERT INTO mt_entitlements
+               (id,org_id,plan_code,plan_version,source_order_id,status,
+                starts_at_ms,ends_at_ms,revoked_at_ms,created_at_ms)
+               VALUES('ent-1','org-1','personal_commercial',1,'order-1','active',
+                ?,NULL,NULL,?)""",
+            (now_ms - 24 * 3600 * 1000, now_ms - 24 * 3600 * 1000),
+        )
+    assert metering.has_active_entitlement("org-1") is True
+    with db.connection() as connection:
+        # 已过期（ends_at 已过）→ False。
+        connection.execute(
+            "UPDATE mt_entitlements SET ends_at_ms=? WHERE id='ent-1'",
+            (now_ms - 1000,),
+        )
+    assert metering.has_active_entitlement("org-1") is False
+    with db.connection() as connection:
+        # 未到期但已撤销 → False。
+        connection.execute(
+            "UPDATE mt_entitlements SET ends_at_ms=NULL,status='revoked' WHERE id='ent-1'",
+        )
+    assert metering.has_active_entitlement("org-1") is False
+    with db.connection() as connection:
+        # 尚未生效（starts_at 在未来）→ False。
+        connection.execute(
+            """UPDATE mt_entitlements SET status='active',starts_at_ms=?
+               WHERE id='ent-1'""",
+            (now_ms + 3600 * 1000,),
+        )
+    assert metering.has_active_entitlement("org-1") is False
+    # 全程只读：没有余额行、没有 grant 流水。
+    with db.connection() as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM mt_quota_balances").fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM mt_quota_ledger").fetchone()[0] == 0
