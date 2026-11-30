@@ -358,7 +358,8 @@
 - **幂等键 + 状态机防重入**：充值下单、积分入账、支付回调、退款申请四处入口一律要求调用方传 `idempotency_key`，数据库层 `UNIQUE` 约束是最后一道防线——撞键时返回已存在的那笔记录，不新建、不重复扣费、不报 500；所有状态变更写成“按当前状态断言更新”（如 `UPDATE ... WHERE status='pending'`），`rowcount = 0` 说明已被别人处理过，直接返回当前状态，不重复执行副作用（不重复发积分、不重复打款）。
 
 ### 3.4 负余额保护：数据库层 + 应用层双重
-- 数据库层：`balance ≥ -500`、`frozen ≥ 0`、`amount_minor ≥ 0` 等 CHECK 约束（SQLite 与 MySQL 均支持 CHECK，迁移时按迁移设计稿 §4 的做法处理旧 CHECK 的命名差异）；`CHECK (paid_minor <= payable_minor)`、`CHECK (net_minor = amount_minor - fee_minor)` 等跨列约束同理。
+- 数据库层：`balance ≥ 0`、`frozen ≥ 0`、`amount_minor ≥ 0` 等 CHECK 约束（SQLite 与 MySQL 均支持 CHECK，迁移时按迁移设计稿 §4 的做法处理旧 CHECK 的命名差异）；`CHECK (paid_minor <= payable_minor)`、`CHECK (net_minor = amount_minor - fee_minor)` 等跨列约束同理。
+- 口径（2026-11-30 纠正，以代码为准）：宽限 −50 是**预检放行额度**——预检时余额不足 50 以内仍放行本次任务，不是余额下限；结算时余额扣到 0 为止，缺口记入 `mt_deferred_debts`（递延欠账），余额永不为负（代码 `server/app/relay.py` `_settle_overdraft`：`deferred_credits = max(0, credits - charged_credits)`）；欠账上限 500 只在 `mt_deferred_debts` 表里 enforcement（未结总额 ≤ 500，见 §2.1.3 与校验 C11），不以余额下限表达；与 §2.1.3 第 111 行“欠账不以负余额出现”一致。§2.1 的 `CHECK ≥ 0` 是对的，011 迁移已上桥，不需要新迁移。
 - 应用层：扣费前读余额校验（可用余额 = `balance`，冻结额不动）；积分消耗、提现申请、退款三处入口各做一次“余额足够”判断；数据库层 CHECK 是兜底——应用层漏了，数据库层也必须拦住，且拦住时返回业务错误码（不是 500）。例外：本稿不碰 `mt_quota_balances`（不改其语义）；积分余额与 token 额度是两套账，各自的负值保护各自负责。
 
 ## 4. API 草图（最小集合）
