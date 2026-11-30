@@ -3096,7 +3096,7 @@
       "verdictModels": "{count} 个模型 · 例如 {samples}",
       "verdictSampleJoiner": "、",
       "failureAuth": "服务商拒绝了这个 API 密钥。",
-      "failureCredits": "该账户已没有余额。",
+      "failureUpstreamCredits": "该账户已没有余额。",
       "failureRateLimited": "服务商正在限流 — 请稍后重试。",
       "failureOverloaded": "服务商当前过载 — 请稍后重试。",
       "failureModelNotFound": "服务商不认识这个模型 ID。",
@@ -11754,5 +11754,21 @@
     "noLog": "该项目还没有日志条目。",
     "loadErrorNoArk": "选中的文件里没有可识别的方舟文件（需要 01-direction.md / 03-tasks.md / worklog.md 其中之一，且放在项目文件夹下）。",
     "loadErrorRead": "读取文件失败：{error}"
+  },
+  "credits": {
+    "title": "积分",
+    "balance": "积分余额",
+    "used": "已用",
+    "limit": "额度",
+    "remaining": "剩余",
+    "unit": "积分",
+    "modelName": "Marguerite 专属模型 · 极速版",
+    "lowBalance": "积分余额不足：还剩 {count} 积分，请及时充值以继续使用中转。",
+    "exhausted": "积分已用完。本次任务已完成，下次请求前请先充值。",
+    "deferred": "有 {count} 积分待下次充值后补扣。",
+    "byokFallback": "中转暂不可用，请使用你自己的 API 密钥（BYOK）完成本次请求。",
+    "repricingNotice": "调价公告：换算率将于 {date} 起调整，已购积分的换算率不变。",
+    "throttled": "用量受限，请 {ms} 毫秒后重试。",
+    "quotaExceeded": "额度已超。本次任务已完成，下次请求前请先充值。"
   }
 }

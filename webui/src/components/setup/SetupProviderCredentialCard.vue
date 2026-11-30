@@ -157,7 +157,7 @@ const probeHintId = computed(() => (
 
 const FAILURE_SENTENCE_KEYS: Record<string, string> = {
   auth_invalid: 'setup.provider.failureAuth',
-  insufficient_credits: 'setup.provider.failureCredits',
+  insufficient_credits: 'setup.provider.failureUpstreamCredits',
   rate_limited: 'setup.provider.failureRateLimited',
   provider_overloaded: 'setup.provider.failureOverloaded',
   model_not_found: 'setup.provider.failureModelNotFound',

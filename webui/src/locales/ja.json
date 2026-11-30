@@ -3096,7 +3096,7 @@
       "verdictModels": "{count} 件のモデル · 例: {samples}",
       "verdictSampleJoiner": "、",
       "failureAuth": "プロバイダーがこの API キーを拒否しました。",
-      "failureCredits": "このアカウントにはクレジットが残っていません。",
+      "failureUpstreamCredits": "このアカウントにはクレジットが残っていません。",
       "failureRateLimited": "プロバイダーがリクエストを制限しています — 少し待って再試行してください。",
       "failureOverloaded": "プロバイダーが過負荷状態です — 少し待って再試行してください。",
       "failureModelNotFound": "プロバイダーがこのモデル ID を認識できません。",

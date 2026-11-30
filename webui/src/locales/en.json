@@ -3096,7 +3096,7 @@
       "verdictModels": "{count} models · e.g. {samples}",
       "verdictSampleJoiner": ", ",
       "failureAuth": "The provider rejected this API key.",
-      "failureCredits": "This account has no credits left.",
+      "failureUpstreamCredits": "This account has no credits left.",
       "failureRateLimited": "The provider is rate-limiting requests — try again in a moment.",
       "failureOverloaded": "The provider is overloaded — try again in a moment.",
       "failureModelNotFound": "The provider doesn't recognize this model id.",
@@ -11754,5 +11754,21 @@
     "noLog": "This project has no log entries yet.",
     "loadErrorNoArk": "No recognizable Ark file among the picked files (need one of 01-direction.md / 03-tasks.md / worklog.md inside a project folder).",
     "loadErrorRead": "Failed to read files: {error}"
+  },
+  "credits": {
+    "title": "Credits",
+    "balance": "Credit balance",
+    "used": "Used",
+    "limit": "Limit",
+    "remaining": "Remaining",
+    "unit": "credits",
+    "modelName": "Marguerite Dedicated Model · Express",
+    "lowBalance": "Low balance: {count} credits left. Top up to keep using relay.",
+    "exhausted": "Out of credits. The current task was completed; top up before the next request.",
+    "deferred": "{count} credits will be deducted after your next top-up.",
+    "byokFallback": "Relay is unavailable — please use your own API key (BYOK) for this request.",
+    "repricingNotice": "Pricing update: conversion rates change on {date}. Rates for credits you already own stay unchanged.",
+    "throttled": "Quota throttled. Retry after {ms} ms.",
+    "quotaExceeded": "Quota exceeded. The current task was completed; top up before the next request."
   }
 }

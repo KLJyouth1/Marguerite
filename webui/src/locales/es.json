@@ -3096,7 +3096,7 @@
       "verdictModels": "{count} modelos · p. ej. {samples}",
       "verdictSampleJoiner": ", ",
       "failureAuth": "El proveedor rechazó esta clave de API.",
-      "failureCredits": "Esta cuenta no tiene créditos.",
+      "failureUpstreamCredits": "Esta cuenta no tiene créditos.",
       "failureRateLimited": "El proveedor está limitando las solicitudes — inténtalo de nuevo en un momento.",
       "failureOverloaded": "El proveedor está sobrecargado — inténtalo de nuevo en un momento.",
       "failureModelNotFound": "El proveedor no reconoce este id de modelo.",
