@@ -1,8 +1,11 @@
 <!-- CodingWorkspace.vue — Marguerite Coding mode.
      Vue 3 <script setup>, typed TypeScript, CSS only, no external assets.
-     No real builds, no backend calls. Toolchain / build / run status is
-     passed in via props; missing toolchains are shown as missing, never
-     faked as ready. See README.md in this directory. -->
+     No real builds, no backend calls, and no toolchain probe is wired in
+     this layer: the default target cards all read "Not checked" (see
+     docs/design/toolchain-detection-2026-11-30.md). Toolchain status is
+     passed in via props; a host that supplies real probe results can
+     still show detected / partial / missing — this layer never invents
+     a result of its own. See README.md in this directory. -->
 <template>
   <section class="coding" data-testid="coding-workspace" aria-label="Coding workspace">
     <!-- ── Header: project switcher ─────────────────────────────── -->
@@ -75,15 +78,18 @@
             :class="['target__badge', `target__badge--${target.toolchain}`]"
             :data-testid="`target-status-${target.id}`"
           >
-            {{ target.toolchain === 'detected' ? 'Detected' : target.toolchain === 'partial' ? 'Partial' : 'Missing' }}
+            {{ toolchainBadgeLabel(target.toolchain) }}
           </span>
         </header>
         <p class="target__subtitle">{{ target.subtitle }}</p>
         <p class="target__detail">{{ target.toolchainDetail }}</p>
         <ul class="target__checklist">
           <li v-for="item in target.checklist" :key="item.label">
-            <span :class="['target__check', { 'target__check--done': item.done }]" aria-hidden="true">
-              {{ item.done ? '✓' : '○' }}
+            <span
+              :class="['target__check', { 'target__check--done': item.done && target.toolchain !== 'unchecked', 'target__check--unknown': target.toolchain === 'unchecked' }]"
+              aria-hidden="true"
+            >
+              {{ target.toolchain === 'unchecked' ? '?' : item.done ? '✓' : '○' }}
             </span>
             {{ item.label }}
           </li>
@@ -99,6 +105,12 @@
           </div>
         </dl>
       </article>
+      <p class="coding__targets-note" data-testid="target-detection-note">
+        Toolchain detection is not wired in this layer — every target shows
+        “Not checked” until a host supplies real probe results. “Not checked”
+        means unknown, not missing; “Missing” is only shown when a probe ran
+        and the toolchain was not found.
+      </p>
     </div>
 
     <!-- ── Workbench: tree / editor / run-test ──────────────────── -->
@@ -242,7 +254,22 @@ import { computed, ref } from 'vue'
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
-export type ToolchainState = 'detected' | 'missing' | 'partial'
+/**
+ * Toolchain probe outcome. 'unchecked' is the default: no probe ran in
+ * this layer, so the state is unknown — never render it as 'missing'
+ * (probe ran, not found) or 'detected' (probe ran, found). Hosts pass
+ * real results via the `targets` prop; see
+ * docs/design/toolchain-detection-2026-11-30.md.
+ */
+export type ToolchainState = 'detected' | 'missing' | 'partial' | 'unchecked'
+
+/** Badge copy for a toolchain state. */
+function toolchainBadgeLabel(state: ToolchainState): string {
+  if (state === 'detected') return 'Detected'
+  if (state === 'partial') return 'Partial'
+  if (state === 'unchecked') return 'Not checked'
+  return 'Missing'
+}
 
 export interface FileNode {
   name: string
@@ -282,7 +309,7 @@ export interface TargetStatus {
   lastRun: string | null
 }
 
-/* ── Sensible defaults (honest: only Web/Desktop is detected) ──── */
+/* ── Defaults: nothing is probed in this layer (all 'unchecked') ─── */
 
 function defaultProjects(): CodingProject[] {
   return [
@@ -311,7 +338,7 @@ function defaultProjects(): CodingProject[] {
         'app/build.gradle.kts': '// app/build.gradle.kts\nplugins { id("com.android.application") }\n',
         'settings.gradle.kts': '// settings.gradle.kts\ninclude(":app")\n',
       },
-      terminalSeed: ['$ gradle --version', 'Gradle not detected in this environment — see the Android target card.'],
+      terminalSeed: ['$ gradle --version', 'Toolchain status not checked in this layer — see the Android target card.'],
     },
     {
       id: 'wechat',
@@ -334,7 +361,7 @@ function defaultProjects(): CodingProject[] {
         'app.json': '{\n  "pages": ["pages/index/index"],\n  "window": { "navigationBarTitleText": "Marguerite" }\n}\n',
         'project.config.json': '{\n  "appid": "— set in WeChat DevTools —",\n  "projectname": "marguerite-mini"\n}\n',
       },
-      terminalSeed: ['$ ls project.config.json', 'project.config.json present — WeChat DevTools not detected.'],
+      terminalSeed: ['$ ls project.config.json', 'project.config.json is sample content — WeChat DevTools status not checked.'],
     },
     {
       id: 'web',
@@ -357,7 +384,7 @@ function defaultProjects(): CodingProject[] {
         'package.json': '{\n  "name": "marguerite-webui",\n  "scripts": { "typecheck": "vue-tsc --noEmit" }\n}\n',
         'src/main.ts': '// src/main.ts\nimport { createApp } from "vue"\nimport App from "./App.vue"\ncreateApp(App).mount("#app")\n',
       },
-      terminalSeed: ['$ npm run typecheck', 'Web/Desktop toolchain detected in this workspace.'],
+      terminalSeed: ['$ npm run typecheck', 'Toolchain status not checked in this layer — see the Web / Desktop target card.'],
     },
   ]
 }
@@ -368,8 +395,8 @@ function defaultTargets(): TargetStatus[] {
       id: 'android',
       label: 'Android',
       subtitle: 'Gradle · emulator AVD · APK build',
-      toolchain: 'missing',
-      toolchainDetail: 'Gradle not detected in this environment.',
+      toolchain: 'unchecked',
+      toolchainDetail: 'Not checked — no toolchain probe is wired in this layer. Gradle / emulator status is unknown, not missing.',
       checklist: [
         { label: 'Gradle installed', done: false },
         { label: 'Emulator AVD configured', done: false },
@@ -382,10 +409,10 @@ function defaultTargets(): TargetStatus[] {
       id: 'wechat',
       label: 'WeChat Mini Program',
       subtitle: 'Project config · preview QR · DevTools',
-      toolchain: 'missing',
-      toolchainDetail: 'WeChat DevTools not detected in this environment.',
+      toolchain: 'unchecked',
+      toolchainDetail: 'Not checked — no toolchain probe is wired in this layer. DevTools status is unknown, not missing.',
       checklist: [
-        { label: 'project.config.json present', done: true },
+        { label: 'project.config.json present', done: false },
         { label: 'WeChat DevTools installed', done: false },
         { label: 'Preview QR flow', done: false },
       ],
@@ -396,8 +423,8 @@ function defaultTargets(): TargetStatus[] {
       id: 'ios',
       label: 'iOS Simulator',
       subtitle: 'Simulator list · build / run',
-      toolchain: 'missing',
-      toolchainDetail: 'iOS Simulator is not available on Linux.',
+      toolchain: 'unchecked',
+      toolchainDetail: 'Not checked — no toolchain probe is wired in this layer. iOS Simulator needs macOS + Xcode; on other platforms it is unsupported, not missing.',
       checklist: [
         { label: 'Simulator runtime available', done: false },
         { label: 'Xcode build', done: false },
@@ -410,12 +437,12 @@ function defaultTargets(): TargetStatus[] {
       id: 'web',
       label: 'Web / Desktop',
       subtitle: 'Tauri webui · existing desktop shell',
-      toolchain: 'detected',
-      toolchainDetail: 'Node + webui toolchain present in this workspace.',
+      toolchain: 'unchecked',
+      toolchainDetail: 'Not checked — no toolchain probe is wired in this layer. Node / npm / webui presence is unknown, not missing.',
       checklist: [
-        { label: 'Node / npm available', done: true },
-        { label: 'WebUI source present', done: true },
-        { label: 'Tauri desktop shell', done: true },
+        { label: 'Node / npm available', done: false },
+        { label: 'WebUI source present', done: false },
+        { label: 'Tauri desktop shell', done: false },
       ],
       lastBuild: null,
       lastRun: null,
@@ -787,6 +814,7 @@ defineExpose({
 .target--detected { border-left-color: var(--mint); }
 .target--partial { border-left-color: var(--amber-warn); }
 .target--missing { border-left-color: var(--red-missing); }
+.target--unchecked { border-left-color: var(--slate-400); }
 .target__header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .target__badge {
   font-size: 10px;
@@ -800,11 +828,14 @@ defineExpose({
 .target__badge--detected { color: var(--mint); }
 .target__badge--partial { color: var(--amber-warn); }
 .target__badge--missing { color: var(--red-missing); }
+.target__badge--unchecked { color: var(--slate-400); }
 .target__subtitle { color: var(--slate-400); font-size: 11px; }
 .target__detail { color: var(--slate-200); }
 .target__checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .target__check { color: var(--slate-400); display: inline-block; width: 16px; }
 .target__check--done { color: var(--mint); }
+.target__check--unknown { color: var(--slate-400); }
+.coding__targets-note { color: var(--slate-400); font-size: 11px; margin: 8px 0 0; }
 .target__meta { margin: 0; display: flex; gap: 16px; color: var(--slate-400); font-size: 11px; }
 .target__meta dt { display: inline; }
 .target__meta dd { display: inline; margin: 0 0 0 4px; color: var(--slate-200); }
