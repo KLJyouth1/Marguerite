@@ -280,6 +280,12 @@
         />
       </div>
     </div>
+    <!-- ── 协作方舟面板 ───────────────────────────────────────────────
+         方向 → 需求 → 开发 → 测试 → 验收；读本地 ark/ Markdown（用户自选
+         文件，FileReader 本机解析），不调后端接口。写回日志与状态流转未接线，
+         面板是只读视图。见 docs/design/ark-skills/README.md。 -->
+    <ArkPanel data-testid="ark-panel-section" />
+
   </section>
 </template>
 
@@ -288,6 +294,7 @@ import { computed, onMounted, ref } from 'vue'
 import { applyProbeToTargets, probeToolchains } from '../../composables/useToolchainProbe'
 import { useToolchainDisplayPrefs } from '../../composables/useToolchainDisplayPrefs'
 import { useFullAuthorization } from '../../composables/useFullAuthorization'
+import ArkPanel from './ArkPanel.vue'
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
