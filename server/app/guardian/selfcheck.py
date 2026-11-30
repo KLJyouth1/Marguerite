@@ -548,6 +548,40 @@ def main() -> int:
           rt.state("agent-daily-ops").status == subagents.AgentStatus.RUNNING
           and rt.state("agent-daily-ops").kill_switch_verified)
 
+    print("== 13b. 阶段 4 第 2 批（P6）：舆情监督、风险控制 ==")
+    # 按批上线：只做到影子跑；失败隔离：失败的不拖垮全局。
+    rt2 = subagents.SubagentRuntime()
+    treg_b2 = tools.ToolRegistry()
+    names2 = subagents.register_batch_tools(treg_b2, 2)
+    check("p6-batch2-tools-registered",
+          set(names2) == {"keyword-search-read", "google-alerts-read",
+                          "onsite-sentiment-read", "sentiment-triage",
+                          "signal-read", "report-classify-dedupe",
+                          "rate-limit-execute-g2-below"})
+    with tempfile.TemporaryDirectory() as tmp:
+        log2 = audit.AuditLog(os.path.join(tmp, "audit.db"))
+        rep = subagents.activate_batch(2, runtime=rt2, registry=treg_b2,
+                                       run_id="run-b2", audit_log=log2)
+        check("p6-activate-batch2-shadow",
+              rep["reports"]["agent-opinion"]["status"] == "shadow"
+              and rep["reports"]["agent-risk"]["status"] == "shadow")
+        iso = rt2.record_failure("agent-opinion", task_sheet_id="ts-op-1",
+                                 reason="舆情源不可用", run_id="run-b2",
+                                 audit_log=log2)
+        check("p6-failure-isolation",
+              rt2.state("agent-opinion").status == subagents.AgentStatus.FAILED
+              and iso["missing_flagged"] == ["ts-op-1"]
+              and iso["unaffected_agents"] == ["agent-risk"]
+              and iso["escalate_to"] == "noah")
+        ok2, _ = log2.verify()
+        check("p6-failure-audited", ok2)
+        log2.close()
+    # 叫停与接管是两个按钮，不是同一个。
+    rt.pause("agent-daily-ops")
+    check("p6-pause", rt.state("agent-daily-ops").status == subagents.AgentStatus.PAUSED)
+    rt.takeover("agent-daily-ops")
+    check("p6-takeover", rt.state("agent-daily-ops").status == subagents.AgentStatus.TAKEOVER)
+
     print(f"\n通过 {len(PASSES)} 项，失败 {len(FAILURES)} 项")
     if FAILURES:
         print("失败项：" + ", ".join(FAILURES))
