@@ -492,10 +492,6 @@
       <AgentDock v-if="showAgentDock" :main-session-key="currentSessionKey" />
       <ArtifactImageLightbox />
       <PaperGrain v-if="appStore.theme === 'ink'" />
-      <!-- 鲸鱼娘桌面桌宠（可拖拽；设置 → 宠物 开关）。
-           悬浮窗路由自身不挂页内桌宠：那里已有独立的 3D 舞台，
-           再挂一个（被 CSS 藏成 0×0）会白开第二个 WebGL 上下文与动画循环。 -->
-      <DesktopPet v-if="!isShelllessRoute" />
     </div>
     <AppStatusBar
       v-if="!isShelllessRoute"
@@ -592,7 +588,8 @@ import GlassBackdrop from '@/components/GlassBackdrop.vue'
 import { ambience } from '@/composables/useAmbience'
 import { initGlassScene } from '@/composables/useGlassScene'
 import { initGlassParams } from '@/composables/useGlassLab'
-import { restorePetOverlayPreference } from '@/composables/usePetOverlay'
+import { getTauriInvoke } from '@/utils/tauriBridge'
+import { loadMallowPetPreferences } from '@/composables/useMallowPet'
 import { provideGatewayReadiness } from './composables/useGatewayReadiness'
 import { useWorkspaceStatus } from './composables/sessions/useWorkspaceStatus'
 import { provideHostExitEvidence } from './composables/useHostExitEvidence'
@@ -652,7 +649,6 @@ import { useSessionTaskAttention } from './composables/useSessionTaskAttention'
 import { useToasts } from './composables/useToasts'
 import { readStoredSessionKeys } from './utils/sidebarStorage'
 import PaperGrain from '@/components/ink/PaperGrain.vue'
-import DesktopPet from '@/components/pet/DesktopPet.vue'
 import { useConfirm } from './composables/useConfirm'
 import { useProjectWorkspaces } from './composables/useProjectWorkspaces'
 import { useFreshTaskDraft } from './composables/useFreshTaskDraft'
@@ -785,15 +781,15 @@ watch(
   { immediate: true },
 )
 
-// 桌宠悬浮窗（Tauri 独立窗口，360×420 透明）：只渲染宠物本身，不带任何外壳。
-// 真机缺陷（2026-10-23）：该窗口宽度落入移动断点，顶栏与底部 tabbar 会盖在宠物上。
-// 用 `<html data-surface="pet-overlay">` 作为单一开关，样式集中在 base.css，
+// Mallow 桌宠悬浮窗（Tauri 独立窗口，168×208 透明）：只渲染娃娃本身，不带任何外壳。
+// 真机缺陷（2026-10-23）：该窗口宽度落入移动断点，顶栏与底部 tabbar 会盖在娃娃上。
+// 用 `<html data-surface="mallow-pet">` 作为单一开关，样式集中在 base.css，
 // 避免在 App.vue 十几处外壳节点上逐个加 v-if（漏一个就是一块残影）。
 // P0-4 / WP-C：任务悬浮球与居中对话浮窗是同一类无壳窗口，复用同一 data-surface
 // 开关隐藏外壳（样式集中在 base.css 的 `html:is([data-surface=…])` 规则）。
 // 名单是**封闭集合**：新增无壳窗口必须同时改这里与 base.css，漏一处就是一块残影。
 const SHELLLESS_SURFACES = new Set<unknown>([
-  'pet-overlay',
+  'mallow-pet',
   'task-overlay',
   'conversation-float',
 ])
@@ -2537,10 +2533,21 @@ onMounted(() => {
   // 壁纸冷启动恢复：只在 `/wallpaper` 视图恢复会让「重启后落在 /chat」的会话
   // 看不到已选壁纸（真机）。这里在应用挂载时统一还原一次。
   restoreStoredWallpaper()
-  // 桌面桌宠悬浮窗：上次开过就在启动后恢复（幂等）。
-  // 必须排除**所有无壳浮窗**自身（pet-overlay / task-overlay / conversation-float）
+  // Mallow 桌宠默认开启：偏好 visible 缺省 true；启动后若偏好为开且在桌面壳里，
+  // 调 mallow_pet_show 建窗 / 置前（幂等）。用户在桌宠菜单里隐藏后，偏好记为关，
+  // 下次启动不再自动出现（托盘可手动恢复）。
+  // 必须排除**所有无壳浮窗**自身（mallow-pet / task-overlay / conversation-float）
   // —— 它们加载的也是本应用，否则每个浮窗启动时都会各自再唤醒一个桌宠窗口，越开越多。
-  if (!isShelllessRoute.value) void restorePetOverlayPreference()
+  if (!isShelllessRoute.value) {
+    try {
+      if (loadMallowPetPreferences().visible) {
+        const invoke = getTauriInvoke()
+        if (invoke) void invoke('mallow_pet_show').catch(() => undefined)
+      }
+    } catch {
+      /* 启动期失败不打扰用户：桌宠窗口不出现，托盘可手动恢复 */
+    }
+  }
   window.visualViewport?.addEventListener('resize', syncMobileKeyboard)
   window.addEventListener(LOCAL_SESSIONS_DELETED_EVENT, handleLocalSessionsDeleted)
   window.addEventListener(LOCAL_SESSION_RESET_EVENT, handleLocalSessionReset)

@@ -86,10 +86,6 @@
         "name": "Web UI plugins",
         "desc": "Browser cockpit / editor / Games / EngineHealth"
       },
-      "pet": {
-        "name": "Pet",
-        "desc": "PetView: Marguerite fairy particle art"
-      },
       "communityPlugins": {
         "name": "Community plugins",
         "desc": "Plugin market catalog (manifest/catalog)"
@@ -293,16 +289,6 @@
     "saved": "Saved",
     "saveFailed": "Save failed",
     "callFailed": "Call failed (the gateway must support pages.*)"
-  },
-  "petOverlay": {
-    "handleTitle": "Drag to move the pet · double-click to pet · right-click for the menu",
-    "stageAria": "Marguerite Desktop Pet Window",
-    "menuTitle": "Pet menu",
-    "pet": "Stroke",
-    "feed": "Give a treat",
-    "openSettings": "Open settings",
-    "switchSkin": "Switch skin",
-    "hide": "Hide Desktop Pet Window"
   },
   "taskBall": {
     "title": "Task ball",
@@ -1177,7 +1163,6 @@
     "market": "Market",
     "graph": "Graph",
     "poker": "Poker",
-    "pet": "Pet",
     "engine": "Engine Health",
     "ops": "Ops",
     "terminal": "Terminal",
@@ -1189,7 +1174,6 @@
     "app-control": "App Control",
     "sandbox": "Sandbox",
     "device-twin": "Device Twin",
-    "pet-overlay": "Desktop Pet Window",
     "groupCountHint": "{count} destinations in {group}",
     "groupWork": "Work",
     "groupOperate": "Operate",
@@ -2374,7 +2358,6 @@
       "pluginMarket": "Plugin Market",
       "webUiPlugins": "Web UI Plugins",
       "skinCenter": "Skin Center",
-      "pet": "Pet",
       "communityPlugins": "Community Plugins",
       "graph": "Graph",
       "collabSsh": "Collab & SSH",
@@ -2415,19 +2398,6 @@
         "desc": "Ink-wash and semantic token skins; wallpaper asset pack.",
         "hint": "Skins apply instantly through the appearance system.",
         "openAppearance": "Open Appearance"
-      },
-      "pet": {
-        "title": "Pet",
-        "desc": "Whale pet: an in-page pet plus a Desktop Pet Window toggle.",
-        "hint": "The in-page pet floats over the interface and can be dragged anywhere; its position is remembered.",
-        "toggleLabel": "Show in-page pet",
-        "overlayLabel": "Desktop Pet Window (always on top)",
-        "overlayHint": "Opens a separate always-on-top Desktop Pet Window at the bottom-right of your desktop. Draggable; double-click to pet.",
-        "overlayPurpose": "Purpose: puts the pet on top of your desktop without occupying the main window. It is a separate switch from the in-page pet.",
-        "overlayUnavailable": "Desktop Pet Window requires the desktop app.",
-        "overlayFailed": "Failed to open: {error}",
-        "openPreview": "Open pet page",
-        "skinTitle": "Choose a skin"
       },
       "agentLayer": {
         "label": "Multi-agent desktop layer (always on top)",
@@ -9358,25 +9328,6 @@
       "hint": "Only runs with reproducible evidence (command output / artifact re-check) are marked passed; finished-but-unverified runs stay unverified."
     }
   },
-  "pet": {
-    "menu": {
-      "title": "Pet menu",
-      "interact": "Interact",
-      "hide": "Hide pet",
-      "settings": "Pet settings",
-      "dragHint": "Hold and drag to move anywhere on screen"
-    },
-    "sidebar": {
-      "title": "Whale Pet",
-      "mood": "Mood",
-      "affinity": "Affinity",
-      "interact": "Interact",
-      "showOverlay": "Show desktop pet",
-      "hideOverlay": "Hide desktop pet",
-      "openFull": "Open full page",
-      "unavailable": "Unavailable"
-    }
-  },
   "layout": {
     "panel": {
       "resizeHint": "Drag to adjust panel width",
@@ -10680,118 +10631,6 @@
     "rerunGoalPrefix": "Team composition: {roster}. Goal: ",
     "rerunGoalOnly": "Goal: ",
     "reason": "Reason: {reason}."
-  },
-  "petView": {
-    "subtitle": "(mood-driven animation)",
-    "overlay": {
-      "unsupportedTitle": "Desktop pet window is unavailable here (desktop edition required)",
-      "hide": "Hide pet window",
-      "show": "Show pet window",
-      "note": "Desktop pet window is a separate always-on-top window (outside the taskbar, draggable, double-click to pet); the in-page pet has its own switch under Settings → Pet.",
-      "lastError": " Last action failed: {error}",
-      "unknownError": "unknown error"
-    },
-    "refresh": "Refresh",
-    "render": {
-      "aria": "Render mode and view",
-      "modeAria": "Render mode",
-      "svg": "2.5D vector",
-      "3d": "3D",
-      "3dTitleOk": "True 3D: switch front / 45° / side / back",
-      "3dTitleUnsupported": "WebGL is unavailable in this environment",
-      "viewsAria": "View",
-      "autoRotate": "Auto-rotate",
-      "webglHint": "WebGL is unavailable here, so rendering fell back to 2.5D vector (the character stays complete, only the 3D views are missing)."
-    },
-    "view": {
-      "front": "Front",
-      "threeQuarter": "45° side",
-      "side": "Side",
-      "back": "Back"
-    },
-    "stats": {
-      "energyAffection": "Energy {energy}/100 · Affection {affection}",
-      "tasks": "✅ Tasks {count}",
-      "tools": "🔧 Tools {count}",
-      "observed": "📖 Observed {tokens} tok"
-    },
-    "mind": {
-      "hint": "It watches every streamed output and tool call: completed tasks earn experience with a celebration, and long idle periods curl it up for a nap."
-    },
-    "psi": {
-      "title": "🧠 Viky · PSI consciousness engine",
-      "meta": "Phase rhythm: {circadian} · Dominant mood: {dominant}",
-      "loading": "Reading engine state…",
-      "dim": {
-        "valence": "Valence",
-        "arousal": "Arousal",
-        "curiosity": "Curiosity",
-        "confidence": "Confidence",
-        "connection": "Connection",
-        "growth": "Growth",
-        "certainty": "Certainty",
-        "existence": "Existence"
-      },
-      "hint": "The pet is Viky's embodied layer: eight emotion dimensions drive its expressions in real time, reading only real engine state.",
-      "off": "PSI consciousness engine (brain.status) is not connected; the pet falls back to local moods."
-    },
-    "actions": {
-      "pet": "Stroke",
-      "feed": "Give a treat"
-    },
-    "hint": "Energy decays by 1 every 10 seconds; below 20 it becomes groggy. Interacting restores energy and raises affection.",
-    "skins": {
-      "title": "Choose a skin"
-    },
-    "skin": {
-      "cat": {
-        "name": "Orange Tabby Apprentice",
-        "desc": "Calico cat · classic cute"
-      },
-      "blue": {
-        "name": "Daisy Sprite",
-        "desc": "Daisy sprite · bride maiden"
-      },
-      "pink": {
-        "name": "Sakura Sprite",
-        "desc": "Sakura sprite · petal princess"
-      },
-      "purple": {
-        "name": "Lavender Sprite",
-        "desc": "Lavender sprite · purple-mist maiden"
-      },
-      "green": {
-        "name": "Clover Sprite",
-        "desc": "Clover sprite · lucky maiden"
-      },
-      "generic": "{kind} skin",
-      "princess": {
-        "name": "Princess Marguerite · Starry Night",
-        "desc": "Silver-lilac hair · daisy crown · aquamarine · starry shimmer"
-      }
-    },
-    "mood": {
-      "normal": "Sunning",
-      "happy": "Wagging happily",
-      "sleepy": "Curled up",
-      "working": "On patrol",
-      "excited": "Bouncing around",
-      "sad": "Head down",
-      "celebrate": "Celebrating!",
-      "thinking": "Thinking",
-      "laughing": "Amused",
-      "attentive": "Watching closely",
-      "curious": "Looking around",
-      "alert": "Ears perked"
-    },
-    "error": {
-      "contractGuard": "[contract guard] pet.list returned {actual} skins ≠ expected {expected}; showing the catalog anyway and recording the drift.",
-      "skinLoad": "Failed to load the skin catalog (offline fallback active): {error}",
-      "setSkin": "Failed to switch skin",
-      "action": "Action {action} failed",
-      "renderFallback": "3D canvas error; fell back to 2.5D vector: {reason}",
-      "renderInit": "3D render initialization failed; fell back to 2.5D vector: {error}"
-    }
   },
   "events": {
     "desktopActionDone": "Desktop action completed: {action}",

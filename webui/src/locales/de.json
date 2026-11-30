@@ -86,10 +86,6 @@
         "name": "Web-UI-Plugins",
         "desc": "Browser-Cockpit / Editor / Games / EngineHealth"
       },
-      "pet": {
-        "name": "Haustier",
-        "desc": "PetView: Partikelkunst der Marguerite-Fee"
-      },
       "communityPlugins": {
         "name": "Community-Plugins",
         "desc": "Plugin-Marktplatz-Katalog (manifest/catalog)"
@@ -293,16 +289,6 @@
     "saved": "Gespeichert",
     "saveFailed": "Speichern fehlgeschlagen",
     "callFailed": "Aufruf fehlgeschlagen (das Gateway muss pages.* unterstützen)"
-  },
-  "petOverlay": {
-    "handleTitle": "Ziehen zum Verschieben · Doppelklick zum Streicheln · Rechtsklick für das Menü",
-    "stageAria": "Marguerite Desktop-Pet-Fenster",
-    "menuTitle": "Haustier-Menü",
-    "pet": "Streicheln",
-    "feed": "Leckerli geben",
-    "openSettings": "Einstellungen öffnen",
-    "switchSkin": "Skin wechseln",
-    "hide": "Desktop-Pet-Fenster ausblenden"
   },
   "taskBall": {
     "title": "Aufgaben-Kugel",
@@ -1177,7 +1163,6 @@
     "market": "Market",
     "graph": "Graph",
     "poker": "Poker",
-    "pet": "Haustier",
     "engine": "Engine-Status",
     "ops": "Betrieb",
     "terminal": "Terminal",
@@ -1189,7 +1174,6 @@
     "app-control": "App-Steuerung",
     "sandbox": "Sandbox",
     "device-twin": "Gerätezwilling",
-    "pet-overlay": "Desktop-Pet-Fenster",
     "groupCountHint": "{count} Ziele in {group}",
     "groupWork": "Arbeit",
     "groupOperate": "Betreiben",
@@ -2374,7 +2358,6 @@
       "pluginMarket": "Plugin Market",
       "webUiPlugins": "Web UI Plugins",
       "skinCenter": "Skin Center",
-      "pet": "Pet",
       "communityPlugins": "Community Plugins",
       "graph": "Graph",
       "collabSsh": "Collab & SSH",
@@ -2415,19 +2398,6 @@
         "desc": "Ink-wash and semantic token skins; wallpaper asset pack.",
         "hint": "Skins apply instantly through the appearance system.",
         "openAppearance": "Open Appearance"
-      },
-      "pet": {
-        "title": "Pet",
-        "desc": "Walfisch-Pet: Pet in der Seite + Schalter für „Desktop-Pet-Fenster“.",
-        "hint": "Das Pet in der Seite schwebt über der Oberfläche und lässt sich überallhin ziehen; die Position wird gemerkt.",
-        "toggleLabel": "Pet in der Seite anzeigen",
-        "overlayLabel": "Desktop-Pet-Fenster (immer im Vordergrund)",
-        "overlayHint": "Öffnet ein eigenes, immer sichtbares „Desktop-Pet-Fenster“ unten rechts auf dem Desktop. Verschiebbar; Doppelklick zum Streicheln.",
-        "overlayPurpose": "Zweck: legt das Pet über den Desktop, ohne das Hauptfenster zu belegen. Es ist ein eigener Schalter getrennt vom Pet in der Seite.",
-        "overlayUnavailable": "„Desktop-Pet-Fenster“ erfordert die Desktop-App.",
-        "overlayFailed": "Öffnen fehlgeschlagen: {error}",
-        "openPreview": "Pet-Seite öffnen",
-        "skinTitle": "Skin auswählen"
       },
       "agentLayer": {
         "label": "Multi-Agent-Desktop-Ebene (immer im Vordergrund)",
@@ -9358,25 +9328,6 @@
       "hint": "Nur Läufe mit reproduzierbaren Belegen (Konsolenausgabe / erneute Artefaktprüfung) werden als „Bestanden“ markiert; abgeschlossen ohne Beleg bleibt „Ungeprüft“."
     }
   },
-  "pet": {
-    "menu": {
-      "title": "Haustier-Menü",
-      "interact": "Interagieren",
-      "hide": "Haustier verstecken",
-      "settings": "Haustier-Einstellungen",
-      "dragHint": "Gedrückt halten und beliebig verschieben"
-    },
-    "sidebar": {
-      "title": "Walmaskottchen",
-      "mood": "Stimmung",
-      "affinity": "Zuneigung",
-      "interact": "Interagieren",
-      "showOverlay": "Desktop-Maskottchen anzeigen",
-      "hideOverlay": "Desktop-Maskottchen ausblenden",
-      "openFull": "Vollständige Seite öffnen",
-      "unavailable": "Nicht verfügbar"
-    }
-  },
   "layout": {
     "panel": {
       "resizeHint": "Ziehen, um die Breite anzupassen",
@@ -10680,118 +10631,6 @@
     "rerunGoalPrefix": "Teamzusammensetzung: {roster}. Ziel: ",
     "rerunGoalOnly": "Ziel: ",
     "reason": "Grund: {reason}."
-  },
-  "petView": {
-    "subtitle": "(stimmungsgesteuerte Animation)",
-    "overlay": {
-      "unsupportedTitle": "Desktop-Pet-Fenster hier nicht verfügbar (Desktop-Edition erforderlich)",
-      "hide": "Pet-Fenster ausblenden",
-      "show": "Pet-Fenster anzeigen",
-      "note": "Das Desktop-Pet-Fenster ist ein separates, immer sichtbares Fenster (außerhalb der Taskleiste, verschiebbar, Doppelklick zum Streicheln); das Pet auf der Seite hat einen eigenen Schalter unter Einstellungen → Pet.",
-      "lastError": " Letzte Aktion fehlgeschlagen: {error}",
-      "unknownError": "unbekannter Fehler"
-    },
-    "refresh": "Aktualisieren",
-    "render": {
-      "aria": "Render-Modus und Ansicht",
-      "modeAria": "Render-Modus",
-      "svg": "2.5D-Vektor",
-      "3d": "3D",
-      "3dTitleOk": "Echtes 3D: Vorne / 45° / Seite / Hinten umschalten",
-      "3dTitleUnsupported": "WebGL ist in dieser Umgebung nicht verfügbar",
-      "viewsAria": "Ansicht",
-      "autoRotate": "Auto-Rotation",
-      "webglHint": "WebGL ist hier nicht verfügbar; das Rendering fällt auf 2.5D-Vektor zurück (die Figur bleibt vollständig, nur die 3D-Ansichten fehlen)."
-    },
-    "view": {
-      "front": "Vorne",
-      "threeQuarter": "45° Seite",
-      "side": "Seite",
-      "back": "Hinten"
-    },
-    "stats": {
-      "energyAffection": "Energie {energy}/100 · Zuneigung {affection}",
-      "tasks": "✅ Aufgaben {count}",
-      "tools": "🔧 Tools {count}",
-      "observed": "📖 Beobachtet {tokens} tok"
-    },
-    "mind": {
-      "hint": "Es beobachtet jede gestreamte Ausgabe und jeden Tool-Aufruf: abgeschlossene Aufgaben werden gefeiert und bringen Erfahrung; nach langer Inaktivität rollt es sich zum Schlafen zusammen."
-    },
-    "psi": {
-      "title": "🧠 Viky · PSI-Bewusstseinsmotor",
-      "meta": "Phasenrhythmus: {circadian} · Dominante Stimmung: {dominant}",
-      "loading": "Engine-Status wird gelesen…",
-      "dim": {
-        "valence": "Valenz",
-        "arousal": "Erregung",
-        "curiosity": "Neugier",
-        "confidence": "Selbstvertrauen",
-        "connection": "Verbindung",
-        "growth": "Wachstum",
-        "certainty": "Gewissheit",
-        "existence": "Existenz"
-      },
-      "hint": "Das Pet ist Vikys verkörperte Ebene: Acht Emotionsdimensionen steuern seinen Ausdruck in Echtzeit und lesen nur den echten Engine-Status.",
-      "off": "Die PSI-Bewusstseinsengine (brain.status) ist nicht verbunden; das Pet fällt auf lokale Stimmungen zurück."
-    },
-    "actions": {
-      "pet": "Streicheln",
-      "feed": "Leckerli geben"
-    },
-    "hint": "Energie sinkt alle 10 Sekunden um 1; unter 20 wird es benommen. Interaktion stellt Energie wieder her und erhöht die Zuneigung.",
-    "skins": {
-      "title": "Skin wählen"
-    },
-    "skin": {
-      "cat": {
-        "name": "Orangefarbener Kater-Lehrling",
-        "desc": "Kalikokatze · klassisch niedlich"
-      },
-      "blue": {
-        "name": "Gänseblümchen-Geist",
-        "desc": "Gänseblümchen-Geist · Brautjungfer"
-      },
-      "pink": {
-        "name": "Sakura-Geist",
-        "desc": "Sakura-Geist · Blütenprinzessin"
-      },
-      "purple": {
-        "name": "Lavendel-Geist",
-        "desc": "Lavendel-Geist · Veilchennebel-Mädchen"
-      },
-      "green": {
-        "name": "Klee-Geist",
-        "desc": "Klee-Geist · Glücksmädchen"
-      },
-      "generic": "{kind}-Skin",
-      "princess": {
-        "name": "Prinzessin Marguerite · Sternennacht",
-        "desc": "Silberlilafarbenes Haar · Gänseblümchenkrone · Aquamarin · Sternenglanz"
-      }
-    },
-    "mood": {
-      "normal": "Sonnenbad",
-      "happy": "Wedelt glücklich",
-      "sleepy": "Zusammengerollt",
-      "working": "Auf Patrouille",
-      "excited": "Hüpft herum",
-      "sad": "Kopf gesenkt",
-      "celebrate": "Feiern!",
-      "thinking": "Nachdenklich",
-      "laughing": "Amüsiert",
-      "attentive": "Schaut genau zu",
-      "curious": "Schaut neugierig umher",
-      "alert": "Ohren gespitzt"
-    },
-    "error": {
-      "contractGuard": "[Vertragswache] pet.list lieferte {actual} Skins ≠ erwartet {expected}; der Katalog wird trotzdem angezeigt und die Abweichung protokolliert.",
-      "skinLoad": "Skin-Katalog konnte nicht geladen werden (Offline-Fallback aktiv): {error}",
-      "setSkin": "Skin-Wechsel fehlgeschlagen",
-      "action": "Aktion {action} fehlgeschlagen",
-      "renderFallback": "3D-Canvas-Fehler; Rückfall auf 2.5D-Vektor: {reason}",
-      "renderInit": "3D-Rendering-Initialisierung fehlgeschlagen; Rückfall auf 2.5D-Vektor: {error}"
-    }
   },
   "events": {
     "desktopActionDone": "Desktop-Aktion abgeschlossen: {action}",

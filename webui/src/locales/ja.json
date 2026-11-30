@@ -86,10 +86,6 @@
         "name": "Web UI プラグイン",
         "desc": "ブラウザコックピット / エディタ / Games / EngineHealth"
       },
-      "pet": {
-        "name": "ペット",
-        "desc": "PetView：マルグリット妖精のパーティクルアート"
-      },
       "communityPlugins": {
         "name": "コミュニティプラグイン",
         "desc": "プラグインマーケットのカタログ（manifest/catalog）"
@@ -293,16 +289,6 @@
     "saved": "保存しました",
     "saveFailed": "保存に失敗しました",
     "callFailed": "呼び出しに失敗しました（ゲートウェイが pages.* に対応している必要があります）"
-  },
-  "petOverlay": {
-    "handleTitle": "ドラッグでペットを移動・ダブルクリックでなでる・右クリックでメニュー",
-    "stageAria": "Marguerite デスクトップペットウィンドウ",
-    "menuTitle": "ペットメニュー",
-    "pet": "なでる",
-    "feed": "おやつをあげる",
-    "openSettings": "設定パネルを開く",
-    "switchSkin": "スキンを切り替え",
-    "hide": "デスクトップペットウィンドウを隠す"
   },
   "taskBall": {
     "title": "タスクボール",
@@ -1177,7 +1163,6 @@
     "market": "Market",
     "graph": "グラフ",
     "poker": "ポーカー",
-    "pet": "ペット",
     "engine": "エンジン健全性",
     "ops": "運用",
     "terminal": "ターミナル",
@@ -1189,7 +1174,6 @@
     "app-control": "アプリ制御",
     "sandbox": "サンドボックス",
     "device-twin": "デバイスツイン",
-    "pet-overlay": "デスクトップペットウィンドウ",
     "groupCountHint": "{group} の項目は {count} 件",
     "groupWork": "ワーク",
     "groupOperate": "運用",
@@ -2374,7 +2358,6 @@
       "pluginMarket": "Plugin Market",
       "webUiPlugins": "Web UI Plugins",
       "skinCenter": "Skin Center",
-      "pet": "Pet",
       "communityPlugins": "Community Plugins",
       "graph": "Graph",
       "collabSsh": "Collab & SSH",
@@ -2415,19 +2398,6 @@
         "desc": "Ink-wash and semantic token skins; wallpaper asset pack.",
         "hint": "Skins apply instantly through the appearance system.",
         "openAppearance": "Open Appearance"
-      },
-      "pet": {
-        "title": "ペット",
-        "desc": "クジラのペット：ページ内ペット +「デスクトップペットウィンドウ」スイッチ。",
-        "hint": "ページ内ペットは画面上に浮き、どこへでもドラッグできます。位置は記憶されます。",
-        "toggleLabel": "ページ内ペットを表示",
-        "overlayLabel": "デスクトップペットウィンドウ（常に最前面）",
-        "overlayHint": "デスクトップ右下に独立した最前面の「デスクトップペットウィンドウ」を開きます。ドラッグ可、ダブルクリックでなでる。",
-        "overlayPurpose": "用途：メインウィットウを占有せず、ペットをデスクトップ最前面に置きます。ページ内ペットとは別のスイッチです。",
-        "overlayUnavailable": "「デスクトップペットウィンドウ」はデスクトップ版が必要です。",
-        "overlayFailed": "開けませんでした：{error}",
-        "openPreview": "ペットページを開く",
-        "skinTitle": "スキンを選択"
       },
       "agentLayer": {
         "label": "マルチエージェント・デスクトップレイヤー（最前面）",
@@ -9358,25 +9328,6 @@
       "hint": "再現可能な証拠（コマンド出力／成果物の再確認）がある場合のみ「合格」と表示します。実行完了だけでは合格にしません。"
     }
   },
-  "pet": {
-    "menu": {
-      "title": "ペットメニュー",
-      "interact": "ふれあう",
-      "hide": "ペットを隠す",
-      "settings": "ペット設定",
-      "dragHint": "長押しで画面のどこへでも移動できます"
-    },
-    "sidebar": {
-      "title": "クジラっ娘",
-      "mood": "気分",
-      "affinity": "好感度",
-      "interact": "ふれあう",
-      "showOverlay": "デスクトップペットを表示",
-      "hideOverlay": "デスクトップペットを隠す",
-      "openFull": "フルページを開く",
-      "unavailable": "利用できません"
-    }
-  },
   "layout": {
     "panel": {
       "resizeHint": "ドラッグでパネル幅を調整",
@@ -10680,118 +10631,6 @@
     "rerunGoalPrefix": "チーム構成：{roster}。目標：",
     "rerunGoalOnly": "目標：",
     "reason": "理由：{reason}。"
-  },
-  "petView": {
-    "subtitle": "（mood 駆動アニメーション）",
-    "overlay": {
-      "unsupportedTitle": "この環境では「デスクトップペットウィンドウ」は利用できません（デスクトップ版が必要）",
-      "hide": "ペットウィンドウを隠す",
-      "show": "ペットウィンドウを表示",
-      "note": "「デスクトップペットウィンドウ」は独立した常時最前面ウィンドウです（タスクバー外、ドラッグ可能、ダブルクリックで撫でる）。ページ内ペットは「設定 → ペット」で個別に切り替えます。",
-      "lastError": " 前回の操作に失敗：{error}",
-      "unknownError": "不明なエラー"
-    },
-    "refresh": "更新",
-    "render": {
-      "aria": "レンダーモードと視点",
-      "modeAria": "レンダーモード",
-      "svg": "2.5D ベクター",
-      "3d": "3D 立体",
-      "3dTitleOk": "真の 3D：正面 / 45° / 真横 / 背面を切り替え可能",
-      "3dTitleUnsupported": "この環境では WebGL を利用できません",
-      "viewsAria": "視点",
-      "autoRotate": "自動回転",
-      "webglHint": "この環境では WebGL を利用できないため、2.5D ベクター描画にフォールバックしました（キャラクターは完全で、3D 視点のみありません）。"
-    },
-    "view": {
-      "front": "正面",
-      "threeQuarter": "側面 45°",
-      "side": "真横",
-      "back": "背面"
-    },
-    "stats": {
-      "energyAffection": "エネルギー {energy}/100 · 好感度 {affection}",
-      "tasks": "✅ タスク {count}",
-      "tools": "🔧 ツール {count}",
-      "observed": "📖 観測 {tokens} tok"
-    },
-    "mind": {
-      "hint": "あなたのストリーミング出力とツール呼び出しをすべて見ています。タスク完了時はお祝いして経験値を獲得し、長く交流がないと丸くなって昼寝します。"
-    },
-    "psi": {
-      "title": "🧠 Viky · PSI 意識エンジン",
-      "meta": "位相リズム：{circadian} · 主導感情：{dominant}",
-      "loading": "エンジン状態を読み込み中…",
-      "dim": {
-        "valence": "快適度",
-        "arousal": "覚醒",
-        "curiosity": "好奇心",
-        "confidence": "自信",
-        "connection": "つながり",
-        "growth": "成長",
-        "certainty": "確信",
-        "existence": "存在感"
-      },
-      "hint": "ペットは Viky の具現化レイヤーです。8 次元の感情がリアルタイムで表情を駆動し、実際のエンジン状態のみを読み取ります。",
-      "off": "PSI 意識エンジン（brain.status）が未接続のため、ペットはローカル感情にフォールバックします。"
-    },
-    "actions": {
-      "pet": "なでる",
-      "feed": "おやつをあげる"
-    },
-    "hint": "エネルギーは 10 秒ごとに 1 自然減少し、20 未満でぼんやり状態になります。交流でエネルギーが回復し、好感度が上がります。",
-    "skins": {
-      "title": "スキンを選択"
-    },
-    "skin": {
-      "cat": {
-        "name": "茶トラの見習い",
-        "desc": "三毛猫 · 定番のかわいいモデル"
-      },
-      "blue": {
-        "name": "デイジーの精霊",
-        "desc": "デイジーの精霊 · 花嫁の少女"
-      },
-      "pink": {
-        "name": "桜の精霊",
-        "desc": "桜の精霊 · 花びらの姫"
-      },
-      "purple": {
-        "name": "ラベンダーの精霊",
-        "desc": "ラベンダーの精霊 · 紫霧の少女"
-      },
-      "green": {
-        "name": "四つ葉の精霊",
-        "desc": "四つ葉の精霊 · 幸運の少女"
-      },
-      "generic": "{kind} スキン",
-      "princess": {
-        "name": "マルグリット姫 · 星夜",
-        "desc": "銀紫の長髪 · デイジーの花冠 · アクアマリン · 星夜のきらめき"
-      }
-    },
-    "mood": {
-      "normal": "目を細めて日向ぼっこ",
-      "happy": "嬉しそうに尾を振る",
-      "sleepy": "丸くなって寝る",
-      "working": "集中パトロール",
-      "excited": "ぴょんぴょん跳ねる",
-      "sad": "しょんぼり",
-      "celebrate": "お祝い！",
-      "thinking": "頬杖をついて考える",
-      "laughing": "笑っている",
-      "attentive": "じっと見ている",
-      "curious": "好奇心いっぱいに見回す",
-      "alert": "耳を立てる"
-    },
-    "error": {
-      "contractGuard": "[契約ガード] pet.list のスキン数 {actual} ≠ 期待値 {expected}。カタログは表示し、ドリフトを記録しました。",
-      "skinLoad": "スキンカタログの読み込みに失敗（オフライン代替を使用中）：{error}",
-      "setSkin": "スキンの切り替えに失敗",
-      "action": "アクション {action} に失敗",
-      "renderFallback": "3D canvas の異常により 2.5D ベクターに戻しました：{reason}",
-      "renderInit": "3D レンダリングの初期化に失敗し、2.5D ベクターに戻しました：{error}"
-    }
   },
   "events": {
     "desktopActionDone": "デスクトップ操作が完了しました：{action}",

@@ -23,7 +23,6 @@ const GraphView = () => import('@/views/GraphView.vue')
 const StudioView = () => import('@/views/StudioView.vue')
 const DesignView = () => import('@/views/DesignView.vue')
 const ModesView = () => import('@/components/marguerite/ModesView.vue')
-const PetView = () => import('@/views/PetView.vue')
 const IslandView = () => import('@/views/IslandView.vue')
 const IslandGameView = () => import('@/views/IslandGameView.vue')
 const PokerView = () => import('@/views/PokerView.vue')
@@ -252,8 +251,6 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // ── 岛屿开放世界 MVP（空间兼游戏：WASD 漫游 3D 岛 + 真实引擎 RPC 绑定 + 委托/编队/称号/天气）──
   // 娱乐/实验性质，归 Extras 扩展组；与既有 /island（运行事件→建筑可视化）互不干扰。
   { path: '/island-game', name: 'island-game', component: IslandGameView, meta: { title: 'Island Game', titleKey: 'islandGame.title', group: 'Extras', icon: 'play', navLabelKey: 'islandGame.navLabel', platforms: ['web', 'desktop'] } },
-  // ── 鲸鱼娘桌宠 ── 娱乐功能，归 Extras 扩展组。
-  { path: '/pet', name: 'pet', component: PetView, meta: { title: 'Pet', group: 'Extras', icon: 'pet', platforms: ['web', 'desktop'] } },
   // ── 皮肤中心 · 壁纸（Web UI 插件：本地壁纸库 + 动态/静态壁纸 + 沉浸式主题）── 归 Extras。
   { path: '/wallpaper', name: 'wallpaper', component: WallpaperView, meta: { title: 'Wallpaper', group: 'Extras', icon: 'image', platforms: ['web', 'desktop'] } },
   // ── 设备 3D 数字孪生（冰箱参考实现；教学模拟，未连真实设备）──

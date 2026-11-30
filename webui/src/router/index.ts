@@ -26,11 +26,11 @@ const NotFoundView = () => import('@/views/NotFoundView.vue')
 export const routes: RouteRecordRaw[] = [
   ...sharedRoutes,
   ...(platform.capabilities.hasWebConfig ? webRoutes : []),
-  // 桌面专属路由（目前只有 /pet-overlay 悬浮窗）按 **isDesktop** 注册，而不是
-  // `hasDesktopOnboarding`：后者是「桥是否实现了 onboarding 三个命令」的能力位，
-  // 与悬浮窗毫无关系。真机缺陷（2026-10-23）：桥是部分实现时 hasDesktopOnboarding
-  // 为 false ⇒ 悬浮窗窗口加载 /control/pet-overlay 落到 NotFound，
-  // 360×420 的透明窗口里显示「未找到」+ 整条侧栏。
+  // 桌面专属路由（Mallow 桌宠 /mallow-pet、任务悬浮球、居中对话浮窗）按
+  // **isDesktop** 注册，而不是 `hasDesktopOnboarding`：后者是「桥是否实现了
+  // onboarding 三个命令」的能力位，与悬浮窗毫无关系。真机缺陷（2026-10-23）：
+  // 桥是部分实现时该能力位为 false ⇒ 悬浮窗窗口加载 /mallow-pet 就落到
+  // NotFound（168×208 的透明窗口里显示「未找到」+ 整条侧栏）。
   ...(platform.capabilities.isDesktop ? desktopRoutes : []),
   // 直觉 URL 的 redirect（真机实测三个都 404：04/05/06 截图）。
   // 用户对「模型 / 能力 / 缓存」的第一直觉路径不是产品命名，缺了这层等于告诉

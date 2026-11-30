@@ -132,7 +132,6 @@ export const DESTINATION_SECTIONS: DestinationSection[] = [
         id: 'lab',
         titleKey: 'settings.hub.groups.lab',
         items: [
-          { path: '/pet', icon: 'pet' },
           { path: '/wallpaper', icon: 'image' },
           { path: '/poker', icon: 'coins' },
           { path: '/games', icon: 'play' },

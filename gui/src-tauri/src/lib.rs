@@ -13,6 +13,8 @@ pub mod recovery;
 /// 托盘菜单的可测模型（规格 + id→动作分发）；外观点击不可自动化，靠这里的单测钉住。
 pub mod tray_menu;
 pub mod tray_probe;
+/// Mallow 桌宠窗口命令（gui/src-tauri/src/mallow_pet.rs）：168×208 独立小窗。
+mod mallow_pet;
 
 use marguerite_core::domain::capabilities::{
     self, Capability, CapabilityGroup, CapabilityMaturity,
@@ -829,7 +831,7 @@ fn show_window(app: tauri::AppHandle) {
 
 /// 关窗时**是否收进托盘**而不是退出。
 ///
-/// 只拦主窗口：`pet-overlay` / `task-overlay` 是独立 webview，用户点它们的关闭
+/// 只拦主窗口：`task-overlay` / `mallow-pet` 是独立 webview，用户点它们的关闭
 /// 就是想关掉那个浮窗；拦下来会变成"关不掉的浮窗"，比退出更让人恼火。
 fn should_hide_instead_of_close(label: &str) -> bool {
     label == "main"
@@ -847,294 +849,10 @@ fn hide_window(app: tauri::AppHandle) {
     }
 }
 
-// ───────────── V2.1-P2：桌面桌宠悬浮窗（pet-overlay）─────────────
-//
-// 设计约束（R1/R3 诚实透明 + 回环红线）：
-//   · 悬浮窗 label=pet-overlay，decorations=false transparent=true always_on_top=true，
-//     尺寸 360×420，缺省位置屏幕右下；
-//   · URL 指向 /control/pet-overlay（由统一网关托管的 Vue3 页面，见 WebUI PetOverlayView），
-//     复用 pet.* RPC 全套契约，不新增 Tauri→Core 通道；
-//   · 桌面交互（拖拽/双击抚摸/右键菜单）全部由 Tauri Window 级 API 完成，
-//     不要求 webview 捕获系统事件（WebGL 画布透明时 click-through 会失效，走菜单兜底）。
-
-const PET_OVERLAY_LABEL: &str = "pet-overlay";
-
-/// 桌宠悬浮窗 URL。**端口取自单一事实源** `marguerite_core::gateway::DEFAULT_PORT`
-/// （`core/src/gateway/mod.rs`），不硬编码 —— 避免「改端口要改 N 处」的静默漂移。
-fn pet_overlay_url() -> String {
-    format!("http://localhost:{DEFAULT_PORT}/control/pet-overlay")
-}
-const PET_OVERLAY_W: f64 = 360.0;
-const PET_OVERLAY_H: f64 = 420.0;
-
-/// 计算桌宠悬浮窗缺省位置：屏幕右下角（有工作区则避开任务栏 + 24px 边距）。
-/// 纯函数（可单测）：`workarea = (x, y, width, height)`；无显示器信息时回退 (640, 480)。
-fn pet_overlay_default_position(
-    workarea: Option<(f64, f64, f64, f64)>,
-    w: f64,
-    h: f64,
-) -> (f64, f64) {
-    match workarea {
-        Some((x, y, ww, wh)) => (x + ww - w - 24.0, y + wh - h - 24.0),
-        None => (640.0, 480.0),
-    }
-}
-
-/// 创建 / 显示桌宠悬浮窗（幂等：已存在则 show + 置前）。
-///
-/// 返回窗口句柄信息（是否新建），供前端托盘按钮判断是否需要刷新皮肤。
-#[derive(serde::Serialize)]
-struct PetOverlayOp {
-    created: bool,
-    /// 命令完成后的真实可见状态；`created` 只表示是否新建窗口。
-    visible: bool,
-    label: String,
-}
-
-/// QA 故障注入（仅在显式设置环境变量时启用，正常启动不注入任何脚本）：
-/// - `MARGUERITE_PET_OVERLAY_QA=no-webgl`：禁用 canvas 的 WebGL 上下文，验证 2.5D 矢量回退；
-/// - `MARGUERITE_PET_OVERLAY_QA=lose-context`：2.5s 后调用 `WEBGL_lose_context`，验证上下文丢失回退；
-/// - `MARGUERITE_PET_OVERLAY_QA=preempt-context`：高负载抢占回归——屏蔽 canvas 的
-///   `webglcontextlost` 事件送达，再用 20 个额外 WebGL 上下文触发浏览器丢弃最早上下文，
-///   验证「事件没送达时」看门狗仍能立即隐藏 canvas 并回退 2.5D。
-///
-/// 这是为了在真实 Tauri 悬浮窗里做可复现的降级验证——普通浏览器实验证明不了
-/// 壳内 WebView2 的渲染路径。环境变量未设置时返回 None，生产行为不受影响。
-fn pet_overlay_qa_script() -> Option<String> {
-    match std::env::var("MARGUERITE_PET_OVERLAY_QA").ok().as_deref() {
-        Some("no-webgl") => Some(
-            r#"
-            (() => {
-              const orig = HTMLCanvasElement.prototype.getContext;
-              HTMLCanvasElement.prototype.getContext = function(type, ...args) {
-                if (String(type).toLowerCase().includes('webgl')) return null;
-                return orig.call(this, type, ...args);
-              };
-              console.warn('[pet-overlay][qa] WebGL disabled by shell init script');
-            })();
-            "#
-            .to_string(),
-        ),
-        Some("lose-context") => Some(
-            r#"
-            (() => {
-              window.addEventListener('load', () => {
-                setTimeout(() => {
-                  const canvas = document.querySelector('canvas');
-                  const gl = canvas && (canvas.getContext('webgl2') || canvas.getContext('webgl'));
-                  const ext = gl && gl.getExtension('WEBGL_lose_context');
-                  if (ext) {
-                    ext.loseContext();
-                    console.warn('[pet-overlay][qa] WEBGL_lose_context.loseContext() called');
-                  } else {
-                    console.warn('[pet-overlay][qa] no live WebGL context to lose');
-                  }
-                }, 2500);
-              });
-            })();
-            "#
-            .to_string(),
-        ),
-        Some("preempt-context") => Some(
-            r#"
-            (() => {
-              // 现场色块出现时没有 webglcontextlost：先把事件送达掐掉，再制造上下文抢占。
-              const origAdd = EventTarget.prototype.addEventListener;
-              EventTarget.prototype.addEventListener = function(type, listener, options) {
-                if (String(type).toLowerCase() === 'webglcontextlost' && this instanceof HTMLCanvasElement) {
-                  console.warn('[pet-overlay][qa] webglcontextlost listener suppressed for canvas');
-                  return;
-                }
-                return origAdd.call(this, type, listener, options);
-              };
-              window.addEventListener('load', () => {
-                setTimeout(() => {
-                  for (let i = 0; i < 20; i += 1) {
-                    const c = document.createElement('canvas');
-                    c.width = 512;
-                    c.height = 512;
-                    c.style.cssText = 'position:fixed;left:-10000px;top:0;width:512px;height:512px';
-                    document.body.appendChild(c);
-                    const gl = c.getContext('webgl');
-                    if (gl) {
-                      gl.clearColor(0.1, 0.02, 0.05, 1);
-                      gl.clear(gl.COLOR_BUFFER_BIT);
-                    }
-                  }
-                  console.warn('[pet-overlay][qa] context pressure applied: 20 extra WebGL contexts');
-                }, 3000);
-              });
-            })();
-            "#
-            .to_string(),
-        ),
-        _ => None,
-    }
-}
-
-/// 桌宠悬浮窗创建 / 显示。
-///
-/// **必须是 async 命令**：Tauri 在 Windows 上用同步命令/事件处理器创建 webview 会
-/// 死锁（tauri::WebviewWindowBuilder 的 Known issues）。实机现象正是「窗口出现了、
-/// 但 WebView2 没挂上，整窗纯白」：`on_navigation` 不触发，`build()` 后的日志也不
-/// 打印。改成 async 命令后，建窗在异步运行时线程上执行，事件循环不被阻塞。
-#[tauri::command]
-async fn pet_overlay_show(app: tauri::AppHandle) -> Result<PetOverlayOp, String> {
-    use tauri::Manager;
-    use tauri::WebviewWindowBuilder;
-
-    if let Some(win) = app.get_webview_window(PET_OVERLAY_LABEL) {
-        win.show().map_err(|e| format!("桌宠悬浮窗显示失败: {e}"))?;
-        win.set_always_on_top(true)
-            .map_err(|e| format!("桌宠悬浮窗置顶失败: {e}"))?;
-        return Ok(PetOverlayOp {
-            created: false,
-            visible: true,
-            label: PET_OVERLAY_LABEL.into(),
-        });
-    }
-
-    // 计算默认位置：屏幕右下角（有工作区则避开任务栏）。
-    let work = match app.primary_monitor() {
-        Ok(Some(monitor)) => {
-            let a = monitor.work_area();
-            Some((
-                a.position.x as f64,
-                a.position.y as f64,
-                a.size.width as f64,
-                a.size.height as f64,
-            ))
-        }
-        _ => None,
-    };
-    let (x, y) = pet_overlay_default_position(work, PET_OVERLAY_W, PET_OVERLAY_H);
-
-    // 窗口创建后由 Tauri 按 label 管理生命周期，无需本地持有句柄（前缀 _ 避免 unused 告警）
-    let target = pet_overlay_url();
-    eprintln!("[pet-overlay] build external webview label={PET_OVERLAY_LABEL} url={target}");
-    let mut builder = WebviewWindowBuilder::new(
-        &app,
-        PET_OVERLAY_LABEL,
-        tauri::WebviewUrl::External(target.parse().map_err(|e| format!("非法桌宠 URL: {e}"))?),
-    );
-    if let Some(script) = pet_overlay_qa_script() {
-        eprintln!("[pet-overlay] QA fault injection script enabled");
-        builder = builder.initialization_script(script);
-    }
-    let _win = builder
-        // 诊断「纯白」：分别记录导航请求与页面加载 Started/Finished。
-        // 若 on_navigation 不出现，说明 external URL 根本没发起导航；若出现但
-        // 没有 Finished，说明导航被 WebView2/CSP 拦截或渲染进程崩溃。
-        .on_navigation(|url| {
-            eprintln!("[pet-overlay] on_navigation -> {url}");
-            true
-        })
-        .on_page_load(|_win, payload| {
-            eprintln!(
-                "[pet-overlay] on_page_load {:?} url={}",
-                payload.event(),
-                payload.url()
-            );
-        })
-        .title("Marguerite Pet")
-        .inner_size(PET_OVERLAY_W, PET_OVERLAY_H)
-        .position(x, y)
-        .decorations(false)
-        .transparent(true)
-        .always_on_top(true)
-        .visible(true)
-        .skip_taskbar(true)
-        .build()
-        .map_err(|e| format!("桌宠悬浮窗创建失败: {e}"))?;
-
-    eprintln!(
-        "[pet-overlay] build ok label={} visible={:?}",
-        _win.label(),
-        _win.is_visible()
-    );
-
-    // Win11 需要再显式 set_ignore_cursor_events(false) 才能穿透透明区域，此处保持默认
-    // （让用户能右键菜单、拖拽标题区）。
-
-    Ok(PetOverlayOp {
-        created: true,
-        visible: true,
-        label: PET_OVERLAY_LABEL.into(),
-    })
-}
-
-/// 桌宠悬浮窗：WebGL 上下文丢失并回退到 2.5D 后，重新把 WebView2 控制器背景色设为全透明。
-///
-/// 为什么需要它：`webglcontextlost` 之后 WebView2 的合成面会退化成不透明黑底，
-/// 页面 CSS 的 `background: transparent` 管不到原生控制器 —— 只有壳能重设
-/// `DefaultBackgroundColor`。前端在 `fallbackToVector` 完成后调用本命令。
-#[tauri::command]
-fn pet_overlay_reset_background(app: tauri::AppHandle) -> Result<(), String> {
-    use tauri::Manager;
-    eprintln!("[pet-overlay] reset background requested");
-    let win = app
-        .get_webview_window(PET_OVERLAY_LABEL)
-        .ok_or_else(|| "桌宠悬浮窗不存在，无法恢复透明底".to_string())?;
-    win.set_background_color(Some(tauri::webview::Color(0, 0, 0, 0)))
-        .map_err(|e| {
-            eprintln!("[pet-overlay] background reset failed: {e}");
-            format!("桌宠悬浮窗恢复透明底失败: {e}")
-        })?;
-    eprintln!("[pet-overlay] background reset to transparent (0,0,0,0)");
-    Ok(())
-}
-
-/// 隐藏桌宠悬浮窗（存在则 hide，不存在静默跳过，保持幂等）。
-#[tauri::command]
-fn pet_overlay_hide(app: tauri::AppHandle) -> Result<(), String> {
-    use tauri::Manager;
-    if let Some(win) = app.get_webview_window(PET_OVERLAY_LABEL) {
-        win.hide().map_err(|e| format!("桌宠悬浮窗隐藏失败: {e}"))?;
-    }
-    Ok(())
-}
-
-/// 切换显示/隐藏（托盘右键菜单快捷入口）。
-#[tauri::command]
-async fn pet_overlay_toggle(app: tauri::AppHandle) -> Result<PetOverlayOp, String> {
-    use tauri::Manager;
-    match app.get_webview_window(PET_OVERLAY_LABEL) {
-        Some(win) => {
-            let was_visible = win
-                .is_visible()
-                .map_err(|e| format!("读取桌宠悬浮窗可见性失败: {e}"))?;
-            if was_visible {
-                win.hide().map_err(|e| format!("桌宠悬浮窗隐藏失败: {e}"))?;
-            } else {
-                win.show().map_err(|e| format!("桌宠悬浮窗显示失败: {e}"))?;
-                win.set_always_on_top(true)
-                    .map_err(|e| format!("桌宠悬浮窗置顶失败: {e}"))?;
-            }
-            Ok(PetOverlayOp {
-                created: false,
-                visible: !was_visible,
-                label: PET_OVERLAY_LABEL.into(),
-            })
-        }
-        None => pet_overlay_show(app).await,
-    }
-}
-
-/// 桌宠悬浮窗：拖拽到新屏幕坐标（x,y 为窗口左上角，由前端 `dragend` 上报）。
-#[tauri::command]
-fn pet_overlay_move(app: tauri::AppHandle, x: f64, y: f64) -> Result<(), String> {
-    use tauri::Manager;
-    let win = app
-        .get_webview_window(PET_OVERLAY_LABEL)
-        .ok_or_else(|| "桌宠悬浮窗不存在，无法移动".to_string())?;
-    win.set_position(tauri::LogicalPosition { x, y })
-        .map_err(|e| format!("桌宠悬浮窗移动失败: {e}"))
-}
-
 // ───────────── P0-4：任务悬浮球（task-overlay）─────────────
 //
-// 与 pet-overlay 同源同风格：同样由网关托管的 Vue 页面渲染（/control/task-overlay），
-// 窗口配置、生命周期与拖拽命令完全复用 pet-overlay 的写法，不新增窗口管理层。
+// 由网关托管的 Vue 页面渲染（/control/task-overlay），窗口配置、
+// 生命周期与拖拽命令自成一组，不新增窗口管理层。
 
 const TASK_OVERLAY_LABEL: &str = "task-overlay";
 const TASK_OVERLAY_W: f64 = 120.0;
@@ -1145,15 +863,14 @@ fn task_overlay_url() -> String {
     format!("http://localhost:{DEFAULT_PORT}/control/task-overlay")
 }
 
-/// 任务悬浮球缺省位置：屏幕右下角，但落在桌宠悬浮窗顶部之上（12px 间距），
-/// 避免两者在缺省位置重叠。纯函数（可单测）。
+/// 任务悬浮球缺省位置：屏幕右下角（24px 边距）。纯函数（可单测）。
 fn task_overlay_default_position(
     workarea: Option<(f64, f64, f64, f64)>,
     w: f64,
     h: f64,
 ) -> (f64, f64) {
     match workarea {
-        Some((x, y, ww, wh)) => (x + ww - w - 24.0, y + wh - PET_OVERLAY_H - 24.0 - h - 12.0),
+        Some((x, y, ww, wh)) => (x + ww - w - 24.0, y + wh - h - 24.0),
         None => (640.0, 120.0),
     }
 }
@@ -1172,7 +889,7 @@ struct TaskOverlayOp {
 /// 创建任务悬浮球窗口（同步实现，供 async 命令与 core 的 `TaskBallHost` 复用）。
 ///
 /// 注意：**不要把这个函数直接暴露成同步 Tauri 命令** —— Windows 上同步命令建
-/// WebView2 会死锁（与 pet-overlay 同因）。命令层必须走 async（见下方的 async
+/// WebView2 会死锁（与浮窗建窗同因）。命令层必须走 async（见下方的 async
 /// `task_overlay_create` 包装）；trait 调用方在网关线程上，允许直接调用本函数。
 /// 本函数刻意保持内部：改名加 `_sync` 后缀就是为了让“同步实现”与“async 命令”
 /// 在名字上无法混淆；且同步版没有 `#[tauri::command]`，即使误写进
@@ -3233,123 +2950,6 @@ fn model_tier_set(tier: String) -> Result<serde_json::Value, String> {
         "locked_tier": s.locked_tier.map(|t| t.as_str()),
         "effective_tier": s.effective_tier().as_str(),
     }))
-}
-
-// ───────────── 鲸鱼娘桌宠（原生状态机，好感度持久化）─────────────
-
-#[derive(serde::Serialize)]
-struct PetStatusView {
-    mood: String,
-    energy: u8,
-    affection: u32,
-}
-
-#[derive(serde::Serialize, serde::Deserialize)]
-struct PetStore {
-    mood: String,
-    energy: u8,
-    affection: u32,
-    last_ms: u64,
-}
-
-fn pet_store_path() -> std::path::PathBuf {
-    Config::data_dir().join("pet_state.json")
-}
-
-fn pet_now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
-}
-
-fn load_pet_store() -> Result<PetStore, String> {
-    let path = pet_store_path();
-    match std::fs::read_to_string(&path) {
-        Ok(raw) => serde_json::from_str(&raw)
-            .map_err(|error| format!("桌宠状态解析失败（{}）: {error}", path.display())),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(PetStore {
-            mood: "idle".into(),
-            energy: 100,
-            affection: 0,
-            last_ms: pet_now_ms(),
-        }),
-        Err(error) => Err(format!("桌宠状态读取失败（{}）: {error}", path.display())),
-    }
-}
-
-fn save_pet_store(p: &PetStore) -> Result<(), String> {
-    let path = pet_store_path();
-    let json = serde_json::to_string(p).map_err(|error| error.to_string())?;
-    marguerite_core::persistence::write_json_atomic(&path, &json)
-        .map_err(|error| format!("桌宠状态保存失败（{}）: {error}", path.display()))
-}
-
-fn pet_mood_from_str(s: &str) -> marguerite_core::workbench::pet::PetMood {
-    match s {
-        "happy" => marguerite_core::workbench::pet::PetMood::Happy,
-        "sleepy" => marguerite_core::workbench::pet::PetMood::Sleepy,
-        "working" => marguerite_core::workbench::pet::PetMood::Working,
-        _ => marguerite_core::workbench::pet::PetMood::Idle,
-    }
-}
-
-fn pet_mood_str(m: marguerite_core::workbench::pet::PetMood) -> &'static str {
-    match m {
-        marguerite_core::workbench::pet::PetMood::Idle => "idle",
-        marguerite_core::workbench::pet::PetMood::Happy => "happy",
-        marguerite_core::workbench::pet::PetMood::Sleepy => "sleepy",
-        marguerite_core::workbench::pet::PetMood::Working => "working",
-    }
-}
-
-/// 桌宠状态（读取时按流逝时间做能量衰减 tick）
-#[tauri::command]
-fn pet_status() -> Result<PetStatusView, String> {
-    use marguerite_core::workbench::pet::{tick, PetState};
-    let mut store = load_pet_store()?;
-    let now = pet_now_ms();
-    let dt_secs = now.saturating_sub(store.last_ms) / 1000;
-    let cur = PetState {
-        mood: pet_mood_from_str(&store.mood),
-        energy: store.energy,
-    };
-    let next = tick(&cur, dt_secs);
-    store.energy = next.energy;
-    store.mood = pet_mood_str(next.mood).to_string();
-    store.last_ms = now;
-    save_pet_store(&store)?;
-    Ok(PetStatusView {
-        mood: store.mood.clone(),
-        energy: store.energy,
-        affection: store.affection,
-    })
-}
-
-/// 桌宠互动：pet（摸头）/ feed（投喂小鱼干），回能升 Happy 且好感度 +1
-#[tauri::command]
-fn pet_action(action: String) -> Result<PetStatusView, String> {
-    use marguerite_core::workbench::pet::{feed, pet, PetState};
-    let mut store = load_pet_store()?;
-    let cur = PetState {
-        mood: pet_mood_from_str(&store.mood),
-        energy: store.energy,
-    };
-    let next = match action.as_str() {
-        "pet" => pet(&cur),
-        "feed" => feed(&cur),
-        other => return Err(format!("未知互动: {other}")),
-    };
-    store.energy = next.energy;
-    store.mood = pet_mood_str(next.mood).to_string();
-    store.affection = store.affection.saturating_add(1);
-    store.last_ms = pet_now_ms();
-    save_pet_store(&store)?;
-    Ok(PetStatusView {
-        mood: store.mood.clone(),
-        energy: store.energy,
-        affection: store.affection,
-    })
 }
 
 // ───────────── Better Sidebar：文件树 / 编辑器 / 浏览器 ─────────────
@@ -5641,15 +5241,15 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
             |app, event| match tray_menu::action_for(event.id().as_ref()) {
                 tray_menu::TrayAction::Show => show_window(app.clone()),
                 tray_menu::TrayAction::Hide => hide_window(app.clone()),
-                tray_menu::TrayAction::PetToggle => {
-                    // 托盘事件在同步上下文里；建 webview 必须离开事件循环（见 pet_overlay_show 的 async 注释）。
+                tray_menu::TrayAction::MallowToggle => {
+                    // 托盘事件在同步上下文里；建 webview 必须离开事件循环（见 mallow_pet_show 的 async 注释）。
                     let handle = app.clone();
                     tauri::async_runtime::spawn(async move {
-                        let _ = pet_overlay_toggle(handle).await;
+                        let _ = mallow_pet::mallow_pet_toggle(handle).await;
                     });
                 }
-                tray_menu::TrayAction::PetHide => {
-                    let _ = pet_overlay_hide(app.clone());
+                tray_menu::TrayAction::MallowHide => {
+                    let _ = mallow_pet::mallow_pet_hide(app.clone());
                 }
                 tray_menu::TrayAction::TaskToggle => {
                     // 任务悬浮球同样由 async 命令建 WebView；托盘同步上下文必须 spawn。
@@ -6382,35 +5982,6 @@ fn diagnose_control_failure(
     (summary, hint)
 }
 
-// ───────────── 桌宠悬浮窗的运行时 ACL 能力（2026-10-25）─────────────
-//
-// 真机缺陷：「桌宠拖不动、拖不出窗体」。
-//
-// 根因不在前端坐标换算，而在**窗口级权限**：`capabilities/default.json` 的
-// `windows` 只有 `["main"]`，而 pet-overlay 是另建的独立 webview（加载
-// `http://localhost:PORT/control/pet-overlay`，属于 remote origin）。Tauri 2 的
-// `RuntimeAuthority::resolve_access` 要求「命令在白名单内 **且** 窗口标签匹配」，
-// 于是该窗口内的所有 IPC —— 原生拖拽 `plugin:window|start_dragging`、
-// 以及自定义的 `pet_overlay_move` / `pet_overlay_hide` —— 在安装版（release）
-// 全部被拒；`debug` 构建不落拒绝分支，所以本地开发看不出来，只有装包后复现。
-//
-// 这里在 setup 阶段为该窗口补一份最小能力集（不放松 main 窗口的权限，也不改
-// capabilities/default.json 的既有范围）。
-fn grant_pet_overlay_capability(app: &tauri::AppHandle) -> tauri::Result<()> {
-    use tauri::ipc::CapabilityBuilder;
-    use tauri::Manager;
-
-    app.add_capability(
-        CapabilityBuilder::new("pet-overlay-runtime")
-            .window(PET_OVERLAY_LABEL)
-            // 悬浮窗由内嵌网关托管（remote origin），与 default.json 的 remote 段同源
-            .remote(format!("http://localhost:{DEFAULT_PORT}/*"))
-            .permission("core:window:allow-start-dragging")
-            .permission("allow-pet-overlay-move")
-            .permission("allow-pet-overlay-hide"),
-    )
-}
-
 /// 并发占用时的自动重试预算：15 次 × 2s ≈ 30s。
 ///
 /// 只对 `GuardError::is_contended()` 生效；损坏类失败仍然立即进恢复页。
@@ -6572,12 +6143,6 @@ fn spawn_upgrade_preflight(app: tauri::AppHandle) {
 fn start_normal_backend(app: &tauri::AppHandle) {
     eprintln!("[upgrade-guard] GUI_GATEWAY_SETUP");
     let handle = app.clone();
-
-    // 桌宠悬浮窗是独立 webview，不在 capabilities/default.json 的 windows 名单里；
-    // 不补这份运行时能力，安装版的拖拽 / 隐藏会被 ACL 静默拒绝。
-    if let Err(e) = grant_pet_overlay_capability(&handle) {
-        eprintln!("[pet-overlay] 运行时 ACL 能力注册失败（拖拽/隐藏可能不可用）: {e}");
-    }
 
     // ── 单实例 / 端口占用守卫（127.0.0.1:DEFAULT_PORT）──
     //
@@ -7128,12 +6693,11 @@ pub fn run() {
             show_window,
             hide_window,
             open_devtools,
-            // V2.1-P2：桌宠悬浮窗（独立命令组，契约与托盘菜单同步）
-            pet_overlay_show,
-            pet_overlay_hide,
-            pet_overlay_toggle,
-            pet_overlay_move,
-            pet_overlay_reset_background,
+            // Mallow 桌宠（168×208 独立小窗，独立命令组，契约与托盘菜单同步）
+            mallow_pet::mallow_pet_show,
+            mallow_pet::mallow_pet_hide,
+            mallow_pet::mallow_pet_toggle,
+            mallow_pet::mallow_pet_open_chat,
             // P0-4：任务悬浮球（与桌宠同构的独立命令组）
             task_overlay_show,
             task_overlay_create,
@@ -7193,8 +6757,6 @@ pub fn run() {
             notify_blocked,
             model_tier_get,
             model_tier_set,
-            pet_status,
-            pet_action,
             fs_list_dir,
             fs_read_file,
             fs_write_file,
@@ -7395,10 +6957,10 @@ mod startup_preflight_tests {
     }
 }
 
-// ───────────── V2.2-Tauri 联调：桌宠悬浮窗纯逻辑单测 ─────────────
+// ───────────── V2.2-Tauri 联调：关窗拦截决策纯逻辑单测 ─────────────
 //
 // 真实 `cargo tauri dev` 需要桌面会话 + WebView2，无法在无头 CI 自动断言。
-// 此处把窗口决策的纯逻辑抽成可测函数（缺省位置 / 幂等标签），在 lib 层单测覆盖；
+// 此处把「关窗是否收进托盘」的决策抽成可测函数，在 lib 层单测覆盖；
 // 命令本体（WebviewWindowBuilder 配置）由 `cargo check -p marguerite-gui` 编译门禁
 // + 人工 `cargo tauri dev` 冒烟清单（见 docs/development.md）保证。
 #[cfg(test)]
@@ -7415,7 +6977,7 @@ mod close_to_tray_tests {
     fn overlay_windows_still_close_for_real() {
         // 浮窗必须能真关掉：拦下来会变成"关不掉的浮窗"，比多一个退出入口更恼人
         for label in [
-            "pet-overlay",
+            "mallow-pet",
             "task-overlay",
             "conversation-float",
             "",
@@ -7427,42 +6989,8 @@ mod close_to_tray_tests {
 }
 
 #[cfg(test)]
-mod pet_overlay_tests {
+mod shell_window_tests {
     use super::*;
-
-    #[test]
-    fn default_position_uses_workarea_bottom_right() {
-        let (x, y) = pet_overlay_default_position(Some((0.0, 0.0, 1920.0, 1040.0)), 360.0, 420.0);
-        assert_eq!(x, 1920.0 - 360.0 - 24.0);
-        assert_eq!(y, 1040.0 - 420.0 - 24.0);
-    }
-
-    #[test]
-    fn default_position_offsets_from_non_zero_workarea_origin() {
-        let (x, y) = pet_overlay_default_position(Some((80.0, 40.0, 1000.0, 800.0)), 360.0, 420.0);
-        assert_eq!(x, 80.0 + 1000.0 - 360.0 - 24.0);
-        assert_eq!(y, 40.0 + 800.0 - 420.0 - 24.0);
-    }
-
-    #[test]
-    fn default_position_falls_back_without_monitor() {
-        let (x, y) = pet_overlay_default_position(None, 360.0, 420.0);
-        assert_eq!((x, y), (640.0, 480.0));
-    }
-
-    #[test]
-    fn overlay_window_constants_are_consistent() {
-        // 契约卫生：URL 指向回环 DEFAULT_PORT 的 /control/pet-overlay（WebUI PetOverlayView 路由）
-        let url = pet_overlay_url();
-        assert!(
-            url.starts_with(&format!(
-                "http://localhost:{DEFAULT_PORT}/control/pet-overlay"
-            )),
-            "got: {url}"
-        );
-        assert_eq!(PET_OVERLAY_LABEL, "pet-overlay");
-        const { assert!(PET_OVERLAY_W > 0.0 && PET_OVERLAY_H > 0.0) };
-    }
 
     #[test]
     fn splash_console_entry_uses_single_port_source() {
@@ -7486,9 +7014,11 @@ mod pet_overlay_tests {
         // `conversation_float_create` 仍由 `TaskBallHost` 在网关线程同步调用，不受这条锁影响。
         // 2026-11-30：新增 async `task_overlay_create` 包装，名单 4 条 → 5 条 —— 它同样建
         // WebView2，同步化会死锁；同步实现 `task_overlay_create_sync` 刻意不在名单里。
+        // 2026-11-30：桌宠悬浮窗命令组移除，名单 5 条 → 3 条。Mallow 桌宠的
+        // `mallow_pet_show` / `mallow_pet_toggle` 同样建 WebView2 且必须 async，但它们定义
+        // 在单独的 `mallow_pet.rs` 里，本测试只读 `lib.rs` 本身，盖不到它们；
+        // 建议在 Windows 上以 `cargo test mallow_pet` + 代码审查拿住这两条。
         for name in [
-            "pet_overlay_show",
-            "pet_overlay_toggle",
             "task_overlay_show",
             "task_overlay_create",
             "task_overlay_toggle",
@@ -7563,42 +7093,22 @@ mod pet_overlay_tests {
             ToolchainTargetState::Missing
         );
     }
-
-    #[test]
-    fn qa_preempt_context_mode_is_wired() {
-        // 回归用例：高负载抢占上下文，并掐掉 webglcontextlost 事件送达。
-        // 文字拆开拼，避免测试自身的字面量把断言“自证”成通过。
-        let source = include_str!("lib.rs");
-        let mode = format!("{}{}", "preempt", "-context");
-        assert!(source.contains(&mode), "QA 注入缺少 {mode} 模式");
-        let suppressed = format!(
-            "{}{}",
-            "webglcontextlost listener ", "suppressed for canvas"
-        );
-        assert!(
-            source.contains(&suppressed),
-            "preempt-context 必须屏蔽事件送达，验证看门狗路径"
-        );
-    }
 }
 
-/// P0-4：任务悬浮球纯逻辑单测（与 pet_overlay_tests 同构）。
+/// P0-4：任务悬浮球纯逻辑单测。
 #[cfg(test)]
 mod task_overlay_tests {
     use super::*;
 
     #[test]
-    fn default_position_sits_above_pet_overlay() {
+    fn default_position_sits_at_bottom_right() {
         let (x, y) = task_overlay_default_position(
             Some((0.0, 0.0, 1920.0, 1040.0)),
             TASK_OVERLAY_W,
             TASK_OVERLAY_H,
         );
         assert_eq!(x, 1920.0 - TASK_OVERLAY_W - 24.0);
-        let pet_top = 1040.0 - PET_OVERLAY_H - 24.0;
-        assert_eq!(y, pet_top - TASK_OVERLAY_H - 12.0);
-        // 与桌宠缺省矩形不重叠
-        assert!(y + TASK_OVERLAY_H <= pet_top);
+        assert_eq!(y, 1040.0 - TASK_OVERLAY_H - 24.0);
     }
 
     #[test]
@@ -7625,7 +7135,7 @@ mod task_overlay_tests {
 ///
 /// 窗口本体（WebviewWindowBuilder）无法在无头 CI 里断言，因此把**决策**抽成纯函数：
 /// 居中几何、URL 拼装。命令本体由 `cargo check` 编译门禁 + `cargo tauri dev` 冒烟
-/// 清单保证（与 `pet_overlay_tests` / `task_overlay_tests` 的分工一致）。
+/// 清单保证（与 `shell_window_tests` / `task_overlay_tests` 的分工一致）。
 #[cfg(test)]
 mod conversation_float_tests {
     use super::*;

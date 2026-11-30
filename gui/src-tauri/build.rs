@@ -388,11 +388,11 @@ fn main() {
     // 前端真实 invoke 的命令**逐条对齐**，否则该功能在安装版里静默不可用：
     //   · sidecar_*        —— utils/desktopSidecar.ts、platform/desktopBridge.ts
     //   · notify_turn_ended —— composables/useTurnNotification.ts
-    //   · pet_overlay_*    —— views/PetOverlayView.vue
+    //   · mallow_pet_*      —— views/MallowPetView.vue + components/marguerite/MallowPetWindow.vue
     //   · task_overlay_*   —— core taskBall RPC → TauriTaskBallHost（webview 不直接 invoke）
     //   · autostart_*      —— components/settings/SettingsAdvancedPanel.vue
     // 新增前端 invoke 时必须同步这里 + 对应 capability（main 走 capabilities/default.json，
-    // 浮窗走 pet-overlay.json / task-overlay.json），两处缺一即失败。
+    // 浮窗走 task-overlay.json；Mallow 桌宠走 capabilities/default.json（mallow-pet 窗口），两处缺一即失败。
     // 干净检出（CI / 新克隆）里 `gui/src-tauri/resources/**` 不存在 —— `.gitignore` 把整个
     // 暂存区排除了，而 `bundle.resources` 又声明了它，tauri-build 会**校验路径必须存在**，
     // 于是 `cargo test --workspace` 在干净检出上直接 panic（实测 ubuntu 作业
@@ -423,11 +423,10 @@ fn main() {
             "sidecar_stop",
             "notify_turn_ended",
             "notify_blocked",
-            "pet_overlay_move",
-            "pet_overlay_hide",
-            "pet_overlay_show",
-            "pet_overlay_toggle",
-            "pet_overlay_reset_background",
+            "mallow_pet_show",
+            "mallow_pet_hide",
+            "mallow_pet_toggle",
+            "mallow_pet_open_chat",
             "task_overlay_move",
             "task_overlay_hide",
             "autostart_status",

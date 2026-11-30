@@ -86,10 +86,6 @@
         "name": "Plugins Web UI",
         "desc": "Cockpit navigateur / éditeur / Games / EngineHealth"
       },
-      "pet": {
-        "name": "Compagnon",
-        "desc": "PetView : art particulaire de la fée Marguerite"
-      },
       "communityPlugins": {
         "name": "Plugins communautaires",
         "desc": "Catalogue du marché des plugins (manifest/catalog)"
@@ -293,16 +289,6 @@
     "saved": "Enregistré",
     "saveFailed": "Échec de l'enregistrement",
     "callFailed": "Échec de l'appel (la passerelle doit prendre en charge pages.*)"
-  },
-  "petOverlay": {
-    "handleTitle": "Glisser pour déplacer · double-clic pour caresser · clic droit pour le menu",
-    "stageAria": "Fenêtre de compagnon de bureau Marguerite",
-    "menuTitle": "Menu de la mascotte",
-    "pet": "Caresser",
-    "feed": "Donner une friandise",
-    "openSettings": "Ouvrir les paramètres",
-    "switchSkin": "Changer de peau",
-    "hide": "Masquer la fenêtre de compagnon de bureau"
   },
   "taskBall": {
     "title": "Boule de tâches",
@@ -1177,7 +1163,6 @@
     "market": "Market",
     "graph": "Graphe",
     "poker": "Poker",
-    "pet": "Mascotte",
     "engine": "État du moteur",
     "ops": "Ops",
     "terminal": "Terminal",
@@ -1189,7 +1174,6 @@
     "app-control": "Contrôle de l'app",
     "sandbox": "Bac à sable",
     "device-twin": "Jumeau d'appareil",
-    "pet-overlay": "Fenêtre de compagnon de bureau",
     "groupCountHint": "{count} destinations dans {group}",
     "groupWork": "Travail",
     "groupOperate": "Exploitation",
@@ -2374,7 +2358,6 @@
       "pluginMarket": "Plugin Market",
       "webUiPlugins": "Web UI Plugins",
       "skinCenter": "Skin Center",
-      "pet": "Pet",
       "communityPlugins": "Community Plugins",
       "graph": "Graph",
       "collabSsh": "Collab & SSH",
@@ -2415,19 +2398,6 @@
         "desc": "Ink-wash and semantic token skins; wallpaper asset pack.",
         "hint": "Skins apply instantly through the appearance system.",
         "openAppearance": "Open Appearance"
-      },
-      "pet": {
-        "title": "Compagnon",
-        "desc": "Compagnon baleine : compagnon dans la page + interrupteur « Fenêtre de compagnon de bureau ».",
-        "hint": "Le compagnon dans la page flotte au-dessus de l’interface et se déplace partout ; sa position est mémorisée.",
-        "toggleLabel": "Afficher le compagnon dans la page",
-        "overlayLabel": "Fenêtre de compagnon de bureau (toujours au premier plan)",
-        "overlayHint": "Ouvre une « Fenêtre de compagnon de bureau » indépendante, toujours au premier plan, en bas à droite du bureau. Déplaçable ; double-clic pour caresser.",
-        "overlayPurpose": "Usage : place le compagnon au-dessus du bureau sans occuper la fenêtre principale. C’est un interrupteur distinct du compagnon dans la page.",
-        "overlayUnavailable": "« Fenêtre de compagnon de bureau » nécessite l’application de bureau.",
-        "overlayFailed": "Échec de l’ouverture : {error}",
-        "openPreview": "Ouvrir la page du compagnon",
-        "skinTitle": "Choisir un thème"
       },
       "agentLayer": {
         "label": "Couche de bureau multi-agents (toujours au premier plan)",
@@ -9358,25 +9328,6 @@
       "hint": "Seules les exécutions avec des preuves reproductibles (sortie de commande / revérification des artefacts) sont marquées « Validé » ; une exécution terminée sans preuve reste « Non vérifié »."
     }
   },
-  "pet": {
-    "menu": {
-      "title": "Menu du compagnon",
-      "interact": "Interagir",
-      "hide": "Masquer le compagnon",
-      "settings": "Réglages du compagnon",
-      "dragHint": "Maintenez pour déplacer anywhere sur l'écran"
-    },
-    "sidebar": {
-      "title": "Mascotte baleine",
-      "mood": "Humeur",
-      "affinity": "Affinité",
-      "interact": "Interagir",
-      "showOverlay": "Afficher la mascotte de bureau",
-      "hideOverlay": "Masquer la mascotte de bureau",
-      "openFull": "Ouvrir la page complète",
-      "unavailable": "Indisponible"
-    }
-  },
   "layout": {
     "panel": {
       "resizeHint": "Glissez pour ajuster la largeur",
@@ -10680,118 +10631,6 @@
     "rerunGoalPrefix": "Composition d'équipe : {roster}. Objectif : ",
     "rerunGoalOnly": "Objectif : ",
     "reason": "Raison : {reason}."
-  },
-  "petView": {
-    "subtitle": "(animation pilotée par l'humeur)",
-    "overlay": {
-      "unsupportedTitle": "Fenêtre de compagnon de bureau indisponible ici (édition bureau requise)",
-      "hide": "Masquer la fenêtre du compagnon",
-      "show": "Afficher la fenêtre du compagnon",
-      "note": "La fenêtre de compagnon de bureau est une fenêtre indépendante toujours au-dessus (hors barre des tâches, déplaçable, double-clic pour caresser) ; le compagnon dans la page a son propre interrupteur dans Paramètres → Compagnon.",
-      "lastError": " Dernière action échouée : {error}",
-      "unknownError": "erreur inconnue"
-    },
-    "refresh": "Actualiser",
-    "render": {
-      "aria": "Mode de rendu et vue",
-      "modeAria": "Mode de rendu",
-      "svg": "Vecteur 2.5D",
-      "3d": "3D",
-      "3dTitleOk": "Vraie 3D : basculer face / 45° / profil / dos",
-      "3dTitleUnsupported": "WebGL indisponible dans cet environnement",
-      "viewsAria": "Vue",
-      "autoRotate": "Rotation auto",
-      "webglHint": "WebGL est indisponible ici ; le rendu revient au vecteur 2.5D (le personnage reste complet, seules les vues 3D manquent)."
-    },
-    "view": {
-      "front": "Face",
-      "threeQuarter": "Profil 45°",
-      "side": "Profil",
-      "back": "Dos"
-    },
-    "stats": {
-      "energyAffection": "Énergie {energy}/100 · Affection {affection}",
-      "tasks": "✅ Tâches {count}",
-      "tools": "🔧 Outils {count}",
-      "observed": "📖 Observé {tokens} tok"
-    },
-    "mind": {
-      "hint": "Il observe chaque sortie en streaming et chaque appel d'outil : une tâche terminée est célébrée et rapporte de l'expérience ; après une longue inactivité, il se pelotonne pour dormir."
-    },
-    "psi": {
-      "title": "🧠 Viky · Moteur de conscience PSI",
-      "meta": "Rythme de phase : {circadian} · Humeur dominante : {dominant}",
-      "loading": "Lecture de l'état du moteur…",
-      "dim": {
-        "valence": "Valence",
-        "arousal": "Éveil",
-        "curiosity": "Curiosité",
-        "confidence": "Confiance",
-        "connection": "Connexion",
-        "growth": "Croissance",
-        "certainty": "Certitude",
-        "existence": "Existence"
-      },
-      "hint": "Le compagnon est la couche incarnée de Viky : huit dimensions émotionnelles pilotent ses expressions en temps réel, en lecture seule de l'état réel du moteur.",
-      "off": "Le moteur de conscience PSI (brain.status) n'est pas connecté ; le compagnon revient aux humeurs locales."
-    },
-    "actions": {
-      "pet": "Caresser",
-      "feed": "Donner une friandise"
-    },
-    "hint": "L'énergie diminue de 1 toutes les 10 secondes ; en dessous de 20, il devient groggy. Interagir restaure l'énergie et augmente l'affection.",
-    "skins": {
-      "title": "Choisir un skin"
-    },
-    "skin": {
-      "cat": {
-        "name": "Apprenti chat roux",
-        "desc": "Chat calico · version classique mignonne"
-      },
-      "blue": {
-        "name": "Esprit marguerite",
-        "desc": "Esprit marguerite · demoiselle en mariée"
-      },
-      "pink": {
-        "name": "Esprit sakura",
-        "desc": "Esprit sakura · princesse des pétales"
-      },
-      "purple": {
-        "name": "Esprit lavande",
-        "desc": "Esprit lavande · demoiselle de brume violette"
-      },
-      "green": {
-        "name": "Esprit trèfle",
-        "desc": "Esprit trèfle · demoiselle porte-bonheur"
-      },
-      "generic": "skin {kind}",
-      "princess": {
-        "name": "Princesse Marguerite · Nuit étoilée",
-        "desc": "Cheveux lilas argentés · couronne de marguerites · aigue-marine · scintillement étoilé"
-      }
-    },
-    "mood": {
-      "normal": "Se prélasse au soleil",
-      "happy": "Remue queue de joie",
-      "sleepy": "Pelotonné",
-      "working": "En patrouille",
-      "excited": "Saute partout",
-      "sad": "Tête basse",
-      "celebrate": "Célébration !",
-      "thinking": "Pensif",
-      "laughing": "Amusé",
-      "attentive": "Regarde attentivement",
-      "curious": "Regarde autour",
-      "alert": "Oreilles dressées"
-    },
-    "error": {
-      "contractGuard": "[garde de contrat] pet.list a renvoyé {actual} skins ≠ {expected} attendus ; le catalogue reste affiché et la dérive est enregistrée.",
-      "skinLoad": "Échec du chargement du catalogue de skins (repli hors ligne actif) : {error}",
-      "setSkin": "Échec du changement de skin",
-      "action": "Échec de l'action {action}",
-      "renderFallback": "Erreur de canvas 3D ; repli sur le vecteur 2.5D : {reason}",
-      "renderInit": "Échec de l'initialisation du rendu 3D ; repli sur le vecteur 2.5D : {error}"
-    }
   },
   "events": {
     "desktopActionDone": "Action de bureau terminée : {action}",

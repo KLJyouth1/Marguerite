@@ -2127,27 +2127,27 @@ html[data-wallpaper='1'] .content--chat {
   background: color-mix(in srgb, var(--sidebar-bg) var(--wp-chat-alpha, 70%), transparent);
 }
 
-/* 无壳窗口（Tauri 独立 webview：桌宠 360×420 / 任务球 120×120 / 对话浮窗）不挂任何外壳。
-   该窗口宽度必然落在移动断点：顶栏、底部 tabbar、侧栏与 toast 会全部盖在宠物上
-   （真机截图：宠物身上压着「标准·方案 / 就绪」和四个 tab）。
+/* 无壳窗口（Tauri 独立 webview：Mallow 桌宠 168×208 / 任务球 120×120 / 对话浮窗）不挂任何外壳。
+   该窗口宽度必然落在移动断点：顶栏、底部 tabbar、侧栏与 toast 会全部盖在娃娃上
+   （真机截图：娃娃身上压着「标准·方案 / 就绪」和四个 tab）。
    `data-surface` 由 App.vue 按路由 meta.viewKey 单一开关写入，避免在十几处外壳
    节点逐个加 v-if。 */
-html:is([data-surface='pet-overlay'], [data-surface='task-overlay'], [data-surface='conversation-float']) .sidebar,
-html:is([data-surface='pet-overlay'], [data-surface='task-overlay'], [data-surface='conversation-float']) .topbar,
-html:is([data-surface='pet-overlay'], [data-surface='task-overlay'], [data-surface='conversation-float']) .mobile-tabbar,
-html:is([data-surface='pet-overlay'], [data-surface='task-overlay'], [data-surface='conversation-float']) .desktop-pet,
-html:is([data-surface='pet-overlay'], [data-surface='task-overlay'], [data-surface='conversation-float']) .app-host-exit,
-html:is([data-surface='pet-overlay'], [data-surface='task-overlay'], [data-surface='conversation-float']) .app-status-bar,
-html:is([data-surface='pet-overlay'], [data-surface='task-overlay'], [data-surface='conversation-float']) .toast-host,
-html:is([data-surface='pet-overlay'], [data-surface='task-overlay'], [data-surface='conversation-float']) .command-palette {
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .sidebar,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .topbar,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .mobile-tabbar,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .desktop-pet,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .app-host-exit,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .app-status-bar,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .toast-host,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay'], [data-surface='conversation-float']) .command-palette {
   display: none !important;
 }
 
 /* 透明浮窗（桌宠 / 任务球）：整页透明 + 去内边距。 */
-html:is([data-surface='pet-overlay'], [data-surface='task-overlay']) body,
-html:is([data-surface='pet-overlay'], [data-surface='task-overlay']) #app,
-html:is([data-surface='pet-overlay'], [data-surface='task-overlay']) .main,
-html:is([data-surface='pet-overlay'], [data-surface='task-overlay']) .content {
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay']) body,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay']) #app,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay']) .main,
+html:is([data-surface='mallow-pet'], [data-surface='task-overlay']) .content {
   padding: 0 !important;
   margin: 0 !important;
   background: transparent !important;

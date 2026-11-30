@@ -2,7 +2,8 @@
   "identifier": "com.marguerite.workbench",
   "description": "Marguerite CLI Workbench GUI 壳默认能力",
   "windows": [
-    "main"
+    "main",
+    "mallow-pet"
   ],
   "permissions": [
     "core:default",
@@ -17,6 +18,8 @@
     "core:window:allow-set-position",
     "core:window:allow-set-size",
     "core:window:allow-set-ignore-cursor-events",
+    "core:window:allow-set-focus",
+    "core:window:allow-set-always-on-top",
     "core:window:allow-outer-position",
     "core:window:allow-outer-size",
     "core:window:allow-current-monitor",
@@ -26,9 +29,6 @@
     "allow-sidecar-stop",
     "allow-notify-turn-ended",
     "allow-notify-blocked",
-    "allow-pet-overlay-hide",
-    "allow-pet-overlay-show",
-    "allow-pet-overlay-toggle",
     "allow-autostart-status",
     "allow-autostart-set",
     "allow-check-for-updates",
@@ -59,7 +59,11 @@
     "allow-license-purchases",
     "allow-license-assets-list",
     "allow-license-asset-download",
-    "allow-toolchain-probe"
+    "allow-toolchain-probe",
+    "allow-mallow-pet-show",
+    "allow-mallow-pet-hide",
+    "allow-mallow-pet-toggle",
+    "allow-mallow-pet-open-chat"
   ],
   "remote": {
     "urls": [

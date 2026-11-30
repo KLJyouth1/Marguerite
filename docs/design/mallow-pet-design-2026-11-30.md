@@ -1,11 +1,14 @@
 # Mallow 桌宠化设计稿（2026-11-30）
 
-> 状态：staged，未推送，未在真实桌面跑过；Rust 未编译。
-> 基准：`muse-bridge` 头 `e6b8157d`；娃娃本体 `DollCompanion.vue`
+> 状态：已合入 `muse-bridge`（2026-11-30）：鲸鱼娘桌宠已移除，Mallow 独占；
+> 默认开启已接线（启动即显示 168×208，见 §6.2/§6.3）。未在真实桌面跑过；Rust 未编译。
+> 基准：`muse-bridge` 头 `cca0734`；娃娃本体 `DollCompanion.vue`
 > （已在桥上）与复盘 `REVIEW.md`。
 > 决策变更记录：REVIEW.md 决定 9 原写“桌宠化不做”；2026-11-29 21:08
 > Noah 下达 2 小时期限时明确决定“Mallow 桌宠化”，本次设计以 Noah
-> 的最新决定为准，决定 9 的“不做”就此作废。
+> 的最新决定为准，决定 9 的“不做”就此作废。2026-11-29 22:48 Noah
+> 再拍板：鲸鱼娘桌宠不留、Mallow 桌宠默认开、168×208 尺寸合适；
+> 本批按此执行，§1.3 与 §10 已同步。
 
 ## 0. 一句话
 
@@ -33,31 +36,25 @@ Mallow 从 ModesView / 聊天页里的一枚常驻娃娃，变成一扇独立的
 - 不复制任何竞品的桌宠形象、文案与代码：Mallow 是 Marguerite 自己的
   原创圆形奶油色娃娃，纯 SVG/CSS；菜单文案全部现写，不搬别家措辞。
 
-### 1.3 与既有 `pet-overlay`（鲸鱼娘）的关系——必读
+### 1.3 与既有桌宠悬浮窗的关系——已移除（2026-11-30）
 
-桥上 batch-9 的 `lib.rs` 已有一套桌宠悬浮窗，必须先分清，再动手：
+桥上 batch-9 的 `lib.rs` 曾有一套桌宠悬浮窗（360×420，WebGL 2.5D，
+pet.* RPC 全套契约），与本批的 Mallow（168×208，纯 SVG/CSS，
+4 个只管窗口本身的 Tauri 命令）并存过一段时间。
 
-|  | pet-overlay（既有） | mallow-pet（本批新增） |
-|---|---|---|
-| 形象 | 另一套“鲸鱼娘” | Mallow（原创奶油色娃娃） |
-| label | `pet-overlay` | `mallow-pet` |
-| 尺寸 | 360×420 | 168×208 |
-| URL | `/control/pet-overlay` | `/mallow-pet`（待 webui 新增路由） |
-| 后端 | pet.* RPC 全套契约 | 4 个新 Tauri 命令（只管窗口本身） |
-| 渲染 | WebGL 2.5D（有上下文丢失回退） | 纯 SVG/CSS，无 WebGL |
-
-决定：**两扇窗共存，互不碰**。本批不改 `pet-overlay` 的 label、命令、
-URL 与权限；Mallow 的命令、权限、存储键全部另起前缀（`mallow_pet_*` /
-`allow-mallow-pet-*` / `marguerite.mallow-pet.*`）。“鲸鱼娘去留”
-（只留一个、两个并存、还是鲸鱼娘退役）是产品级选择，**待 Noah 定夺**；
-在此之前默认共存，用户可各自隐藏。长期看两套形象并存会让用户困惑
-（REVIEW.md 决定 9 的原判断），但“先并存、等 Noah 一句话”是比
-“擅自删掉鲸鱼娘”更安全的顺序。
+决定（2026-11-29 22:48，Noah 拍板）：**鲸鱼娘桌宠不留，Mallow 独占**。
+本批已干净移除既有桌宠悬浮窗：`lib.rs` 里的窗口命令与状态机、托盘入口、
+capability 权限条目、前端视图 / 组件 / 路由 / i18n 键全部删除；
+Mallow 的命令、权限、存储键自始另起前缀（`mallow_pet_*` /
+`allow-mallow-pet-*` / `marguerite.mallow-pet.*`），与已移除的
+既有实现无任何共用。唯一留下的后端是 core 里的 pet.* RPC 状态机——
+前端调用方已全部删除，它是无调用方的死后端，待 Windows 本机
+`cargo check` 通过后再删（见 §9）。
 
 ### 1.4 备选方案（为什么选独立窗口）
 
 - (a) 独立小窗口（选）：系统级常驻、置顶、贴边、托盘恢复都是窗口
-  能力，主窗口最小化也不消失；与既有 pet-overlay 同一模式，合入
+  能力，主窗口最小化也不消失；与任务悬浮球同一模式，合入
   成本最低。
 - (b) 主窗口内嵌一个可拖浮层：实现最快，但主窗口一关就没了，
   “常驻”不成立。
@@ -72,20 +69,20 @@ URL 与权限；Mallow 的命令、权限、存储键全部另起前缀（`mallo
 
 | 属性 | 值 | 说明 |
 |---|---|---|
-| label | `mallow-pet` | 与 `pet-overlay` 区分 |
+| label | `mallow-pet` | 唯一桌宠窗口 label |
 | 尺寸 | 168×208 | 娃娃 120px + 状态文字 + 边距；不可缩放（`resizable: false`） |
 | 标题 | `Mallow` | |
 | 无框 | `decorations: false` | 没有标题栏，拖拽区就是娃娃本身 |
 | 透明 | `transparent: true` | 窗口底透明，只有娃娃与状态胶囊可见 |
-| 置顶 | `always_on_top: true` | 常驻的意义；`show` 后重申一次置顶（pet-overlay 同款写法） |
+| 置顶 | `always_on_top: true` | 常驻的意义；`show` 后重申一次置顶 |
 | 任务栏 | `skip_taskbar: true` | 不在任务栏占位 |
 | 初始可见 | `visible: false`（静态声明时）/ 建窗即显（运行时建窗） | 二选一，见 §5.3 |
 | 首次点击 | `acceptFirstMouse: true` | 点一下就能拖 / 开聊天，不用先激活窗口 |
 
 ### 2.2 位置
 
-- 缺省：主显示器工作区右下角，留 24px 边距（避开任务栏），与
-  pet-overlay 同款纯函数 `mallow_pet_default_position`（Rust 侧可单测）。
+- 缺省：主显示器工作区右下角，留 24px 边距（避开任务栏），纯函数
+  `mallow_pet_default_position`（Rust 侧可单测）。
 - 用户拖过的位置持久化（见 §4），下次启动回到上次的位置。
 - 贴边：拖拽松手时离某条边 ≤16px 就吸过去（`snapPetPosition`，
   前端纯函数，可单测）；位置始终夹在视口内（`clampPetPosition`），
@@ -238,8 +235,8 @@ ChatView / useAgentControl）还没有喂给 `mallow-pet` 窗口的通道。
   本批命令只建窗、不做同步阻塞操作）。
 - 失败返回 `Err(String)`，不谎报成功；`created` 只表示是否新建，
   `visible` 才是命令完成后的真实可见状态。
-- Mallow 是纯 SVG/CSS，无 WebGL：不需要 pet-overlay 的
-  `reset_background` 与 QA 故障注入命令。
+- Mallow 是纯 SVG/CSS，无 WebGL：不需要 `reset_background`
+  与 QA 故障注入命令。
 
 ### 5.2 窗口配置（`tauri.conf.json` 片段）
 
@@ -250,7 +247,7 @@ label `mallow-pet`，168×208，无框、透明、置顶、不进任务栏、
 ### 5.3 二选一（不可两处都建窗）
 
 - 首选运行时建窗（`mallow_pet_show` 里的 `WebviewWindowBuilder`），
-  与既有 pet-overlay 同一模式；此时 `tauri.conf.json` 里**不要**
+  与任务悬浮球同一模式；此时 `tauri.conf.json` 里**不要**
   再声明 `mallow-pet` 窗口。
 - 备选静态声明（§5.2 的片段）；选这条路时删掉 Builder 分支，只留
   “已存在则 show”。
@@ -281,18 +278,26 @@ label `mallow-pet`，168×208，无框、透明、置顶、不进任务栏、
   写定时器假装 thinking / working（那是 REVIEW.md §8 点名的
   “娃娃闪 done”式说谎）。
 
-### 6.2 路由
+### 6.2 路由（已接线，2026-11-30）
 
-- webui 路由新增 `/mallow-pet`：全屏只挂 `MallowPetWindow.vue`
-  （无导航、无主窗口外壳），供 `mallow_pet_show` 的 URL 加载。
-  在此之前建窗后页面 404——这是待接线项，不是静默成功。
+- webui 路由 `/mallow-pet`：宿主壳 `MallowPetView.vue` 全屏只挂
+  `MallowPetWindow.vue`（无导航、无主窗口外壳），供 `mallow_pet_show`
+  的 URL 加载；`App.vue` 的无壳路由名单与 `base.css` 的无壳样式
+  已同步改成 `mallow-pet`。宿主把娃娃的 `open-chat` / `hide` 翻译成
+  `mallow_pet_open_chat` / `mallow_pet_hide`；窗口重新可见时在
+  `visibilitychange` 里调子组件的 `restorePet()`，避免托盘恢复后
+  留下一个空窗口（原生窗口显隐与 Vue 的 `visible` 是两层状态）。
 
-### 6.3 托盘与主窗口入口
+### 6.3 托盘与主窗口入口（托盘已接线，2026-11-30）
 
-- 托盘菜单加“显示 / 隐藏 Mallow”，调 `mallow_pet_toggle`；
-  主窗口（ModesView 或设置页）加一处“Mallow 桌宠”开关，
-  调 `mallow_pet_show` / `mallow_pet_hide`。
-- 桌宠 `open-chat` 事件 → 主窗口调 `mallow_pet_open_chat`。
+- 托盘菜单“显示 / 隐藏 Mallow”已接线，调 `mallow_pet_toggle` /
+  `mallow_pet_hide`（沿用原桌宠托盘项的位置与快捷键 CmdOrCtrl+Shift+P）。
+  启动默认开：主窗口挂载时读偏好（`visible` 缺省 `true`），为开且在
+  桌面壳里就调 `mallow_pet_show` 建窗 / 置前（幂等）；用户在桌宠
+  右键菜单里隐藏后，偏好记为关，下次启动不再自动出现，托盘可手动恢复。
+- 桌宠 `open-chat` 事件 → 宿主调 `mallow_pet_open_chat`（显示并聚焦主窗口）。
+- 待补：主窗口设置页的“Mallow 桌宠”开关（目前开关入口是托盘 +
+  桌宠右键菜单，设置页尚未落地）。
 
 ## 7. 性能与可达性
 
@@ -333,20 +338,29 @@ label `mallow-pet`，168×208，无框、透明、置顶、不进任务栏、
   托盘恢复）只在 jsdom harness 里验了 JS 兜底逻辑，原生路径
   须 Windows 真机验证。
 - Rust 未编译：`mallow_pet.rs` 的 3 个 `#[cfg(test)]` 单测没跑过；
-  `cargo check` / `cargo test` 须在 Windows 上跑。
+  `lib.rs` 本批改动（模块声明、命令注册、托盘、allowlist 同步）
+  也没编译过；`cargo check` / `cargo test` 须在 Windows 上跑。
 - 事件流未接线：今天桌宠只会待机；`agent-*` 事件的真实来源
   （ChatView / ModesView / useAgentControl）还没喂进来。
-- 路由未建：`/mallow-pet` 不存在，建窗后页面 404，待 webui 接线。
+- 路由与托盘已接线（2026-11-30）：`/mallow-pet` 路由、托盘恢复、
+  启动默认开都在；设置页的“Mallow 桌宠”开关待补。
+- core 的 pet.* RPC 状态机仍在仓库里，是无调用方的死后端：
+  前端调用方已全部删除，待 Windows 本机 `cargo check` 通过后再删，
+  删时须同步删 `methods.rs` 的分发、`gateway/pet.rs`、`workbench/pet.rs`
+  与相关单测（`pet_v2` 是否依赖 `pet` 的类型须先核实）。
+- `lib.rs` 的 async 死锁回归锁只覆盖 `lib.rs` 本身：Mallow 的
+  `mallow_pet_show` / `mallow_pet_toggle` 定义在单独的 `mallow_pet.rs`
+  里，须在 Windows 上以 `cargo test mallow_pet` + 代码审查拿住这两条仍是 async。
 - 仓库级门禁一次没跑过：本批数字全部是独立 harness 的
   （vitest + vue-tsc），不是仓库级 `npm run typecheck` / 全量门禁。
 
-## 10. 待 Noah 定夺
+## 10. 待 Noah 定夺（1–3 已定，2026-11-29 22:48）
 
-1. 鲸鱼娘（pet-overlay）去留：与 Mallow 共存、只留一个、还是
-   鲸鱼娘退役？默认共存。
-2. 桌宠默认开还是默认关：本批默认开（`visible: true`，首次启动即
-   在右下角出现）；若 Noah 要默认关，改 `DEFAULT_MALLOW_PET_PREFERENCES.visible`
-   与 `mallow_pet_show` 的调用点即可。
-3. 尺寸 168×208 是否合适：娃娃 120px；想要更大 / 更小只改
-   `MALLOW_PET_W/H` 与 DollCompanion 的 `size`，不用重画。
-4. 勿扰是否默认开：本批默认关。
+1. ~~鲸鱼娘桌宠去留~~ **已定：不留，Mallow 独占**。既有桌宠悬浮窗
+   已于 2026-11-30 干净移除（见 §1.3）。
+2. ~~桌宠默认开还是默认关~~ **已定：默认开**（`visible: true`，首次启动即
+   在右下角出现；`App.vue` 启动时调 `mallow_pet_show`）。若 Noah 要改默认关，
+   改 `DEFAULT_MALLOW_PET_PREFERENCES.visible` 与 `App.vue` 的调用点即可。
+3. ~~尺寸 168×208 是否合适~~ **已定：合适，不改**。娃娃 120px；想要更大 / 更小
+   只改 `MALLOW_PET_W/H` 与 DollCompanion 的 `size`，不用重画。
+4. 勿扰是否默认开：本批默认关（待 Noah 定夺）。

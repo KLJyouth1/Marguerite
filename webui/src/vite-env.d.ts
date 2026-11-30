@@ -143,15 +143,15 @@ declare global {
     onBootError: (callback: (payload: unknown) => void) => () => void
     onMigrationProgress?: (callback: (payload: unknown) => void) => () => void
     /**
-     * 桌面桌宠悬浮窗（Tauri 独立窗口 pet-overlay）。
+     * Mallow 桌宠窗口（Tauri 独立窗口 mallow-pet，168×208）。
      * 只有真壳才提供；Web 端缺席时 UI 必须如实降级（按钮 disabled + 说明），
      * 不能假装已显示。
      */
-    petOverlayShow?: () => Promise<{ created: boolean; visible?: boolean; label: string }>
-    petOverlayHide?: () => Promise<void>
-    petOverlayToggle?: () => Promise<{ created: boolean; visible?: boolean; label: string }>
-    /** 上下文丢失回退后，请求壳把 WebView2 控制器背景重设为全透明。 */
-    petOverlayResetBackground?: () => Promise<void>
+    mallowPetShow?: () => Promise<{ created: boolean; visible?: boolean; label: string }>
+    mallowPetHide?: () => Promise<void>
+    mallowPetToggle?: () => Promise<{ created: boolean; visible?: boolean; label: string }>
+    /** 点娃娃开聊天：显示并聚焦主窗口。 */
+    mallowPetOpenChat?: () => Promise<void>
     /**
      * 多智能体桌面可视化层（Tauri 两个独立窗口：agent-layer / agent-dock）。
      * 只透传 `__TAURI__.window` 的真实窗口 API；窗口未声明或壳不提供时返回

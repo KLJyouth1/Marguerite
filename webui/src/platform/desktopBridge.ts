@@ -594,30 +594,28 @@ function buildBridge() {  return {
       ensureProgressListener()
       return () => { updateListeners.delete(listener) }
     },
-    // 桌面桌宠悬浮窗：壳里真实存在 pet_overlay_show/hide/toggle（lib.rs:587/633/643）。
-    // 以前桥没暴露这三条命令，UI 也就无法打开悬浮窗 —— 用户只能从托盘菜单找，
-    // 「桌宠不显示」的根因之一。这里只做透传，不伪造成功。
-    petOverlayShow: async () => {
+    // Mallow 桌宠窗口：壳里提供 mallow_pet_show/hide/toggle/open_chat（mallow_pet.rs）。
+    // 只做透传，不伪造成功；不在桌面壳里时 getDesktopInvoke() 为空，直接抛错给调用方。
+    mallowPetShow: async () => {
       const invoke = getDesktopInvoke()
       if (!invoke) throw new Error('desktop bridge unavailable')
-      return await invoke('pet_overlay_show') as { created: boolean; visible?: boolean; label: string }
+      return await invoke('mallow_pet_show') as { created: boolean; visible?: boolean; label: string }
     },
-    petOverlayHide: async () => {
+    mallowPetHide: async () => {
       const invoke = getDesktopInvoke()
       if (!invoke) throw new Error('desktop bridge unavailable')
-      await invoke('pet_overlay_hide')
+      await invoke('mallow_pet_hide')
     },
-    petOverlayToggle: async () => {
+    mallowPetToggle: async () => {
       const invoke = getDesktopInvoke()
       if (!invoke) throw new Error('desktop bridge unavailable')
-      return await invoke('pet_overlay_toggle') as { created: boolean; visible?: boolean; label: string }
+      return await invoke('mallow_pet_toggle') as { created: boolean; visible?: boolean; label: string }
     },
-    // WebGL 上下文丢失后，WebView2 合成面会变不透明黑底；CSS 改不了原生控制器，
-    // 只能由壳重设 DefaultBackgroundColor。失败如实抛给调用方，由调用方留日志。
-    petOverlayResetBackground: async () => {
+    // 点娃娃开聊天：显示并聚焦主窗口。失败如实抛给调用方，由调用方留日志。
+    mallowPetOpenChat: async () => {
       const invoke = getDesktopInvoke()
       if (!invoke) throw new Error('desktop bridge unavailable')
-      await invoke('pet_overlay_reset_background')
+      await invoke('mallow_pet_open_chat')
     },
     // 多智能体桌面可视化层：两个窗口已在 tauri.conf.json 声明（transparent +
     // alwaysOnTop + visible:false）。这里用真实的 window API 显隐，不新增 Rust

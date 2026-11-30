@@ -86,10 +86,6 @@
         "name": "Web UI 插件",
         "desc": "浏览器驾驶舱 / 编辑器 / Games / EngineHealth"
       },
-      "pet": {
-        "name": "宠物",
-        "desc": "PetView：茉莉仙子粒子艺术"
-      },
       "communityPlugins": {
         "name": "社区插件",
         "desc": "插件市场清单（manifest/catalog）"
@@ -293,16 +289,6 @@
     "saved": "已保存",
     "saveFailed": "保存失败",
     "callFailed": "调用失败（需网关支持 pages.*）"
-  },
-  "petOverlay": {
-    "handleTitle": "拖拽移动宠物 · 双击抚摸 · 右键菜单",
-    "stageAria": "Marguerite 桌面宠物窗口",
-    "menuTitle": "宠物菜单",
-    "pet": "顺毛抚摸",
-    "feed": "投喂猫条",
-    "openSettings": "打开设置面板",
-    "switchSkin": "切换皮肤",
-    "hide": "隐藏桌面宠物窗口"
   },
   "taskBall": {
     "title": "任务悬浮球",
@@ -1177,7 +1163,6 @@
     "market": "市场",
     "graph": "关系图谱",
     "poker": "德州扑克",
-    "pet": "鲸鱼娘",
     "engine": "引擎健康",
     "ops": "运维",
     "terminal": "终端",
@@ -1189,7 +1174,6 @@
     "app-control": "应用自控",
     "sandbox": "沙箱",
     "device-twin": "设备孪生",
-    "pet-overlay": "桌面宠物窗口",
     "groupCountHint": "{group} 组共 {count} 个入口",
     "groupWork": "工作",
     "groupOperate": "运营",
@@ -2374,7 +2358,6 @@
       "pluginMarket": "插件市场",
       "webUiPlugins": "Web UI 插件",
       "skinCenter": "皮肤中心",
-      "pet": "宠物",
       "communityPlugins": "社区插件",
       "graph": "关系图谱",
       "collabSsh": "企业协同与 SSH",
@@ -2415,19 +2398,6 @@
         "desc": "水墨与语义令牌皮肤；壁纸资产包。",
         "hint": "皮肤经外观系统即时生效。",
         "openAppearance": "打开外观"
-      },
-      "pet": {
-        "title": "宠物",
-        "desc": "鲸鱼娘：页面内宠物 +「桌面宠物窗口」开关。",
-        "hint": "页面内宠物浮在界面上方，可拖到任意位置；位置会被记住。",
-        "toggleLabel": "显示页面内宠物",
-        "overlayLabel": "桌面宠物窗口（置顶）",
-        "overlayHint": "在桌面右下角打开独立的置顶「桌面宠物窗口」，可拖拽、双击抚摸；关闭后窗口隐藏。",
-        "overlayPurpose": "用途：把宠物放到桌面最上层，不占用主窗口；它和页面内宠物是两个独立开关，同一个入口不再用别的叫法。",
-        "overlayUnavailable": "当前环境不支持「桌面宠物窗口」（需要桌面版）。",
-        "overlayFailed": "打开失败：{error}",
-        "openPreview": "打开宠物页",
-        "skinTitle": "选择皮肤"
       },
       "agentLayer": {
         "label": "多智能体桌面层（置顶）",
@@ -9358,25 +9328,6 @@
       "hint": "只有具备可复现证据（命令输出 / 产物回查）才会标为已通过；跑完但没有证据一律显示未验证。"
     }
   },
-  "pet": {
-    "menu": {
-      "title": "桌宠菜单",
-      "interact": "互动",
-      "hide": "隐藏桌宠",
-      "settings": "桌宠设置",
-      "dragHint": "按住拖拽可移动到屏幕任意位置"
-    },
-    "sidebar": {
-      "title": "鲸鱼娘",
-      "mood": "心情",
-      "affinity": "好感度",
-      "interact": "互动",
-      "showOverlay": "显示桌面桌宠",
-      "hideOverlay": "隐藏桌面桌宠",
-      "openFull": "打开完整页面",
-      "unavailable": "不可用"
-    }
-  },
   "layout": {
     "panel": {
       "resizeHint": "拖拽调节面板宽度",
@@ -10680,118 +10631,6 @@
     "rerunGoalPrefix": "团队构成：{roster}。目标：",
     "rerunGoalOnly": "目标：",
     "reason": "原因：{reason}。"
-  },
-  "petView": {
-    "subtitle": "（mood 驱动动画）",
-    "overlay": {
-      "unsupportedTitle": "当前环境不支持「桌面宠物窗口」（需桌面版）",
-      "hide": "隐藏桌面宠物窗口",
-      "show": "显示桌面宠物窗口",
-      "note": "「桌面宠物窗口」是独立的置顶窗口（任务栏外、可拖拽、双击抚摸）；页面内宠物在 设置 → 宠物 中单独开关。",
-      "lastError": " 上次操作失败：{error}",
-      "unknownError": "未知错误"
-    },
-    "refresh": "刷新",
-    "render": {
-      "aria": "渲染模式与视角",
-      "modeAria": "渲染模式",
-      "svg": "2.5D 矢量",
-      "3d": "3D 立体",
-      "3dTitleOk": "真三维：可切正面 / 45° / 正侧 / 背面",
-      "3dTitleUnsupported": "当前环境不支持 WebGL",
-      "viewsAria": "视角",
-      "autoRotate": "自动旋转",
-      "webglHint": "当前环境不支持 WebGL，已回退 2.5D 矢量渲染（形象完整，仅无 3D 视角）。"
-    },
-    "view": {
-      "front": "正面",
-      "threeQuarter": "侧面 45°",
-      "side": "正侧面",
-      "back": "背面"
-    },
-    "stats": {
-      "energyAffection": "能量 {energy}/100 · 好感度 {affection}",
-      "tasks": "✅ 任务 {count}",
-      "tools": "🔧 工具 {count}",
-      "observed": "📖 观察 {tokens} tok"
-    },
-    "mind": {
-      "hint": "它注视着你的每一次流式输出与工具调用：任务完成会庆祝攒经验，久未互动就蜷起来打盹。"
-    },
-    "psi": {
-      "title": "🧠 Viky · PSI 意识引擎",
-      "meta": "相位节律：{circadian} · 主导情绪：{dominant}",
-      "loading": "正在读取引擎状态…",
-      "dim": {
-        "valence": "愉悦",
-        "arousal": "唤醒",
-        "curiosity": "好奇",
-        "confidence": "自信",
-        "connection": "连接",
-        "growth": "成长",
-        "certainty": "确定感",
-        "existence": "存在感"
-      },
-      "hint": "桌宠是 Viky 的具身表现层：八维情感实时驱动其表情，全程只读真实引擎状态。",
-      "off": "PSI 意识引擎（brain.status）未连接，桌宠回退到本地情绪。"
-    },
-    "actions": {
-      "pet": "顺毛抚摸",
-      "feed": "投喂猫条"
-    },
-    "hint": "能量每 10 秒自然衰减 1；低于 20 进入朦胧态。互动回能并提升好感度。",
-    "skins": {
-      "title": "选择皮肤"
-    },
-    "skin": {
-      "cat": {
-        "name": "橘猫小工",
-        "desc": "三花猫 · 经典可爱款"
-      },
-      "blue": {
-        "name": "雏菊精灵",
-        "desc": "雏菊精灵 · 花嫁少女"
-      },
-      "pink": {
-        "name": "樱花精灵",
-        "desc": "樱花精灵 · 花瓣公主"
-      },
-      "purple": {
-        "name": "薰衣草精灵",
-        "desc": "薰衣草精灵 · 紫雾少女"
-      },
-      "green": {
-        "name": "四叶草精灵",
-        "desc": "四叶草精灵 · 幸运少女"
-      },
-      "generic": "{kind} 皮肤",
-      "princess": {
-        "name": "玛格丽特公主 · 星夜",
-        "desc": "银紫长发 · 雏菊花冠 · 海蓝宝石 · 星夜微光"
-      }
-    },
-    "mood": {
-      "normal": "眯眼晒太阳",
-      "happy": "开心摇尾",
-      "sleepy": "蜷成一团",
-      "working": "专注巡逻",
-      "excited": "蹦蹦跳跳",
-      "sad": "垂头丧气",
-      "celebrate": "开箱庆祝！",
-      "thinking": "托腮沉思",
-      "laughing": "被逗乐了",
-      "attentive": "目不转睛",
-      "curious": "好奇张望",
-      "alert": "耳朵竖起"
-    },
-    "error": {
-      "contractGuard": "[契约守卫] pet.list 皮肤数 {actual} ≠ 期望 {expected}，仍以目录显示，已记录漂移。",
-      "skinLoad": "皮肤目录加载失败（已离线兜底）：{error}",
-      "setSkin": "切换皮肤失败",
-      "action": "动作 {action} 失败",
-      "renderFallback": "3D canvas 异常，已回退 2.5D 矢量：{reason}",
-      "renderInit": "3D 渲染初始化失败，已回退 2.5D 矢量：{error}"
-    }
   },
   "events": {
     "desktopActionDone": "桌面动作已完成：{action}",

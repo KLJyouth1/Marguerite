@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 //
-// 回归锚点（真机缺陷 2026-10-23）：桌面专属路由（/pet-overlay）曾按
+// 回归锚点（真机缺陷 2026-10-23）：桌面专属路由（/mallow-pet）曾按
 // `hasDesktopOnboarding` 注册 —— 那是「桌面桥是否实现 onboarding 三命令」的能力位。
-// 桥是部分实现时该能力位为 false，悬浮窗窗口加载 /control/pet-overlay 就落到
-// NotFound（360×420 透明窗口里显示「未找到」+ 整条侧栏）。
-// 现在改为按 `isDesktop` 注册：只要是桌面壳，悬浮窗路由就必须存在。
+// 桥是部分实现时该能力位为 false，桌宠窗口加载 /mallow-pet 就落到
+// NotFound（168×208 透明窗口里显示「未找到」+ 整条侧栏）。
+// 现在改为按 `isDesktop` 注册：只要是桌面壳，桌宠路由就必须存在。
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const OVERLAY = '/pet-overlay'
+const OVERLAY = '/mallow-pet'
 
 beforeEach(() => {
   vi.resetModules()
@@ -19,7 +19,7 @@ afterEach(() => {
 })
 
 describe('desktop routes registration', () => {
-  it('desktop shell with a PARTIAL bridge still registers /pet-overlay', async () => {
+  it('desktop shell with a PARTIAL bridge still registers /mallow-pet', async () => {
     // 部分实现：没有任何 onboarding 命令 → hasDesktopOnboarding === false
     ;(window as unknown as { MargueriteDesktop?: unknown }).MargueriteDesktop = {}
     const { routes } = await import('./index')
@@ -28,7 +28,7 @@ describe('desktop routes registration', () => {
     expect(overlay?.meta?.platforms).toContain('desktop')
   })
 
-  it('web (no desktop bridge) must NOT register /pet-overlay', async () => {
+  it('web (no desktop bridge) must NOT register /mallow-pet', async () => {
     delete (window as unknown as { MargueriteDesktop?: unknown }).MargueriteDesktop
     const { routes } = await import('./index')
     expect(routes.some((r) => r.path === OVERLAY)).toBe(false)
