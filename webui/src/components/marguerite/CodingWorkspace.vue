@@ -1,11 +1,14 @@
 <!-- CodingWorkspace.vue — Marguerite Coding mode.
      Vue 3 <script setup>, typed TypeScript, CSS only, no external assets.
-     No real builds, no backend calls, and no toolchain probe is wired in
-     this layer: the default target cards all read "Not checked" (see
-     docs/design/toolchain-detection-2026-11-30.md). Toolchain status is
-     passed in via props; a host that supplies real probe results can
-     still show detected / partial / missing — this layer never invents
-     a result of its own. See README.md in this directory. -->
+     No real builds. Toolchain probe is wired: on mount (unless a host
+     passes `targets`) the component calls the Tauri `toolchain_probe`
+     command via useToolchainProbe and maps real results into the target
+     cards (see docs/design/toolchain-probe-implementation-2026-11-30.md).
+     Until a probe runs, every card reads "Not checked" — unknown, not
+     missing — and a failed / timed-out probe keeps it that way. A host
+     that supplies real probe results via props can still show detected /
+     partial / missing / unsupported. This layer never invents a result
+     of its own. See README.md in this directory. -->
 <template>
   <section class="coding" data-testid="coding-workspace" aria-label="Coding workspace">
     <!-- ── Header: project switcher ─────────────────────────────── -->
@@ -86,10 +89,10 @@
         <ul class="target__checklist">
           <li v-for="item in target.checklist" :key="item.label">
             <span
-              :class="['target__check', { 'target__check--done': item.done && target.toolchain !== 'unchecked', 'target__check--unknown': target.toolchain === 'unchecked' }]"
+              :class="['target__check', { 'target__check--done': item.done && target.toolchain !== 'unchecked' && target.toolchain !== 'unsupported', 'target__check--unknown': target.toolchain === 'unchecked' || target.toolchain === 'unsupported' }]"
               aria-hidden="true"
             >
-              {{ target.toolchain === 'unchecked' ? '?' : item.done ? '✓' : '○' }}
+              {{ target.toolchain === 'unchecked' ? '?' : target.toolchain === 'unsupported' ? '–' : item.done ? '✓' : '○' }}
             </span>
             {{ item.label }}
           </li>
@@ -106,11 +109,25 @@
         </dl>
       </article>
       <p class="coding__targets-note" data-testid="target-detection-note">
-        Toolchain detection is not wired in this layer — every target shows
-        “Not checked” until a host supplies real probe results. “Not checked”
-        means unknown, not missing; “Missing” is only shown when a probe ran
-        and the toolchain was not found.
+        Toolchain probe runs on mount through the Tauri toolchain_probe command
+        (unless a host supplies target results). “Not checked” means the probe
+        hasn't run or couldn't run here — for example outside the desktop shell —
+        unknown, not missing; “Missing” is only shown when a probe ran and the
+        toolchain was not found.
       </p>
+      <div class="coding__targets-probe">
+        <button
+          type="button"
+          data-testid="target-reprobe"
+          class="coding__btn"
+          :disabled="probing"
+          @click="reprobeToolchain"
+        >
+          {{ probing ? 'Checking…' : 'Re-check toolchains' }}
+        </button>
+        <span v-if="probeError" data-testid="target-probe-error" class="coding__targets-probe-error">{{ probeError }}</span>
+        <span v-else-if="probedAt" data-testid="target-probed-at" class="coding__targets-probe-at">Last checked {{ probedAt }}</span>
+      </div>
     </div>
 
     <!-- ── Workbench: tree / editor / run-test ──────────────────── -->
@@ -250,7 +267,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { applyProbeToTargets, probeToolchains } from '../../composables/useToolchainProbe'
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
@@ -261,13 +279,14 @@ import { computed, ref } from 'vue'
  * real results via the `targets` prop; see
  * docs/design/toolchain-detection-2026-11-30.md.
  */
-export type ToolchainState = 'detected' | 'missing' | 'partial' | 'unchecked'
+export type ToolchainState = 'detected' | 'missing' | 'partial' | 'unchecked' | 'unsupported'
 
 /** Badge copy for a toolchain state. */
 function toolchainBadgeLabel(state: ToolchainState): string {
   if (state === 'detected') return 'Detected'
   if (state === 'partial') return 'Partial'
   if (state === 'unchecked') return 'Not checked'
+  if (state === 'unsupported') return 'Not supported'
   return 'Missing'
 }
 
@@ -461,9 +480,17 @@ const props = defineProps<{
   initialProjectId?: string
 }>()
 
+/* Probe state: real results from the Tauri toolchain_probe command.
+   `probedTargets` overrides the defaults (and, once set by a manual
+   re-check, a host-supplied `targets` prop too — the newest probe wins). */
+const probedTargets = ref<TargetStatus[] | null>(null)
+const probeError = ref<string | null>(null)
+const probing = ref(false)
+const probedAt = ref<string | null>(null)
+
 /** Resolved props: caller-supplied values, or the honest defaults. */
 const projects = computed(() => props.projects ?? defaultProjects())
-const targets = computed(() => props.targets ?? defaultTargets())
+const targets = computed(() => probedTargets.value ?? props.targets ?? defaultTargets())
 const initialProjectId = computed(() => props.initialProjectId ?? 'android')
 
 const emit = defineEmits<{
@@ -602,6 +629,40 @@ function doRequest(kind: 'run' | 'test'): void {
   emit('run-requested', { kind, projectId: currentProjectId.value })
 }
 
+/* ── Toolchain probe: real results via the Tauri toolchain_probe command ── */
+
+/**
+ * Run the probe once and map real results into the target cards.
+ * A failed / timed-out probe leaves the cards exactly as they were
+ * (still 'unchecked' on first run) and only records the reason —
+ * failure is never rendered as 'missing'.
+ */
+async function reprobeToolchain(): Promise<void> {
+  if (probing.value) return
+  probing.value = true
+  probeError.value = null
+  try {
+    const outcome = await probeToolchains()
+    if (outcome.ok) {
+      probedTargets.value = applyProbeToTargets(targets.value, outcome.result)
+      probedAt.value = outcome.result.probedAt
+    } else {
+      probeError.value = outcome.reason ?? 'Toolchain probe failed.'
+    }
+  } catch (error) {
+    probeError.value =
+      error instanceof Error ? `Toolchain probe failed: ${error.message}` : 'Toolchain probe failed.'
+  } finally {
+    probing.value = false
+  }
+}
+
+onMounted(() => {
+  // Only auto-probe when no host supplied targets: a host that passes
+  // `targets` owns the data. Manual re-check always runs the probe.
+  if (props.targets === undefined) void reprobeToolchain()
+})
+
 /* ── Derived ───────────────────────────────────────────────────── */
 
 interface FlatFile {
@@ -659,6 +720,10 @@ defineExpose({
   denyPending,
   revokeRemembered,
   dismissCapsule,
+  reprobeToolchain,
+  probing,
+  probeError,
+  probedAt,
   toggleTerminal,
   toggleBuildDetails,
   pendingAction,
@@ -815,6 +880,7 @@ defineExpose({
 .target--partial { border-left-color: var(--amber-warn); }
 .target--missing { border-left-color: var(--red-missing); }
 .target--unchecked { border-left-color: var(--slate-400); }
+.target--unsupported { border-left-color: var(--slate-400); }
 .target__header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .target__badge {
   font-size: 10px;
@@ -829,6 +895,7 @@ defineExpose({
 .target__badge--partial { color: var(--amber-warn); }
 .target__badge--missing { color: var(--red-missing); }
 .target__badge--unchecked { color: var(--slate-400); }
+.target__badge--unsupported { color: var(--slate-400); }
 .target__subtitle { color: var(--slate-400); font-size: 11px; }
 .target__detail { color: var(--slate-200); }
 .target__checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -836,6 +903,9 @@ defineExpose({
 .target__check--done { color: var(--mint); }
 .target__check--unknown { color: var(--slate-400); }
 .coding__targets-note { color: var(--slate-400); font-size: 11px; margin: 8px 0 0; }
+.coding__targets-probe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; grid-column: 1 / -1; }
+.coding__targets-probe-error { color: var(--amber-warn); font-size: 11px; }
+.coding__targets-probe-at { color: var(--slate-400); font-size: 11px; }
 .target__meta { margin: 0; display: flex; gap: 16px; color: var(--slate-400); font-size: 11px; }
 .target__meta dt { display: inline; }
 .target__meta dd { display: inline; margin: 0 0 0 4px; color: var(--slate-200); }

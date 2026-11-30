@@ -11,12 +11,32 @@
  * every default card reads "Not checked" (unknown, not missing), and
  * real results can only arrive via the `targets` prop from a host.
  *
+ * Update (2026-11-30, toolchain_probe): the probe is now wired —
+ * CodingWorkspace calls the Tauri `toolchain_probe` command on mount
+ * (unless a host passes `targets`) via useToolchainProbe. The note copy
+ * changed from "not wired in this layer" to the probe description, but
+ * every honesty assertion below still holds: defaults stay Not checked,
+ * a failed probe never becomes Missing, and host-supplied results
+ * (now including 'unsupported') still render.
+ *
  * Run from the webui: `npm run test:unit -- CodingWorkspace.toolchain`
  */
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 import CodingWorkspace from './CodingWorkspace.vue'
 import type { TargetStatus } from './CodingWorkspace.vue'
+
+const { probeToolchainsMock } = vi.hoisted(() => ({
+  probeToolchainsMock: vi.fn(),
+}))
+
+vi.mock('../../composables/useToolchainProbe', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../composables/useToolchainProbe')>()
+  return {
+    ...actual,
+    probeToolchains: (...args: unknown[]) => probeToolchainsMock(...args),
+  }
+})
 
 function mountWorkspace(props: { targets?: TargetStatus[] } = {}) {
   return mount(CodingWorkspace, { props })
@@ -25,6 +45,13 @@ function mountWorkspace(props: { targets?: TargetStatus[] } = {}) {
 const CARD_IDS = ['android', 'wechat', 'ios', 'web'] as const
 
 describe('CodingWorkspace — toolchain cards default to Not checked', () => {
+  beforeEach(() => {
+    probeToolchainsMock.mockReset()
+    // Default: the probe never settles, so the mount-time probe changes
+    // nothing in these tests — cards stay exactly as mounted.
+    probeToolchainsMock.mockImplementation(() => new Promise(() => {}))
+  })
+
   it('shows all four targets as Not checked by default', () => {
     const wrapper = mountWorkspace()
     for (const id of CARD_IDS) {
@@ -73,12 +100,13 @@ describe('CodingWorkspace — toolchain cards default to Not checked', () => {
     }
   })
 
-  it('explains that detection is not wired in this layer', () => {
+  it('explains that the probe runs on mount and Not checked means unknown', () => {
     const wrapper = mountWorkspace()
     const note = wrapper.find('[data-testid="target-detection-note"]')
     expect(note.exists()).toBe(true)
-    expect(note.text()).toContain('not wired in this layer')
+    expect(note.text()).toContain('toolchain_probe')
     expect(note.text()).toContain('unknown, not missing')
+    expect(note.text()).toContain('Missing')
   })
 
   it('terminal seeds no longer claim a probe outcome', () => {
@@ -99,6 +127,12 @@ describe('CodingWorkspace — toolchain cards default to Not checked', () => {
           lastBuild: null, lastRun: null,
         },
         {
+          id: 'ios', label: 'iOS Simulator', subtitle: 'Simulator list · build / run',
+          toolchain: 'unsupported', toolchainDetail: 'iOS Simulator is only available on macOS (unsupported on this platform, not missing).',
+          checklist: [{ label: 'Simulator runtime available', done: false }],
+          lastBuild: null, lastRun: null,
+        },
+        {
           id: 'web', label: 'Web / Desktop', subtitle: 'Tauri webui · existing desktop shell',
           toolchain: 'detected', toolchainDetail: 'Probe ran: node v22 + npm present.',
           checklist: [{ label: 'Node / npm available', done: true }],
@@ -107,8 +141,12 @@ describe('CodingWorkspace — toolchain cards default to Not checked', () => {
       ],
     })
     expect(wrapper.find('[data-testid="target-status-android"]').text()).toBe('Missing')
+    expect(wrapper.find('[data-testid="target-status-ios"]').text()).toBe('Not supported')
     expect(wrapper.find('[data-testid="target-status-web"]').text()).toBe('Detected')
     expect(wrapper.find('[data-testid="target-card-web"]').find('.target__check').text()).toBe('✓')
+    // Unsupported checklist rows render as not-applicable, never as done.
+    expect(wrapper.find('[data-testid="target-card-ios"]').find('.target__check').text()).toBe('–')
+    expect(wrapper.find('[data-testid="target-card-ios"]').find('.target__check').classes()).toContain('target__check--unknown')
   })
 
   it('project switching still works after the honesty fix', async () => {
@@ -116,5 +154,99 @@ describe('CodingWorkspace — toolchain cards default to Not checked', () => {
     expect(wrapper.find('[data-testid="current-directory"]').text()).toContain('marguerite-android')
     await wrapper.find('[data-testid="project-wechat"]').trigger('click')
     expect(wrapper.find('[data-testid="current-directory"]').text()).toContain('marguerite-mini')
+  })
+
+  it('auto-probes on mount and maps real results into the cards', async () => {
+    probeToolchainsMock.mockResolvedValue({
+      ok: true,
+      result: {
+        probedAt: '2026-11-30T00:53:20Z',
+        targets: [
+          {
+            id: 'android', state: 'detected', detail: 'Gradle 8.5 found on PATH.',
+            version: '8.5', checks: [{ label: 'Gradle installed', done: true }],
+          },
+          {
+            id: 'ios', state: 'unsupported',
+            detail: 'iOS Simulator is only available on macOS (unsupported on this platform, not missing).',
+            checks: [{ label: 'Simulator runtime available', done: false }],
+          },
+        ],
+      },
+      reason: null,
+    })
+    const wrapper = mountWorkspace()
+    await flushPromises()
+    await flushPromises()
+    expect(probeToolchainsMock).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="target-status-android"]').text()).toBe('Detected')
+    expect(wrapper.find('[data-testid="target-status-ios"]').text()).toBe('Not supported')
+    // Targets the probe did not return stay Not checked.
+    expect(wrapper.find('[data-testid="target-status-wechat"]').text()).toBe('Not checked')
+    expect(wrapper.find('[data-testid="target-probed-at"]').text()).toContain('2026-11-30T00:53:20Z')
+  })
+
+  it('a failed probe keeps cards Not checked and shows the reason', async () => {
+    probeToolchainsMock.mockResolvedValue({
+      ok: false,
+      result: { probedAt: '2026-11-30T00:53:20Z', targets: [] },
+      reason: 'Probe failed: window.__TAURI_INTERNALS__ is not defined',
+    })
+    const wrapper = mountWorkspace()
+    await flushPromises()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="target-probe-error"]').text()).toContain('__TAURI_INTERNALS__')
+    for (const id of CARD_IDS) {
+      expect(wrapper.find(`[data-testid="target-status-${id}"]`).text()).toBe('Not checked')
+    }
+  })
+
+  it('does not auto-probe when the host supplies targets', async () => {
+    const wrapper = mountWorkspace({
+      targets: [
+        {
+          id: 'web', label: 'Web / Desktop', subtitle: 'Tauri webui · existing desktop shell',
+          toolchain: 'detected', toolchainDetail: 'Probe ran: node v22 + npm present.',
+          checklist: [{ label: 'Node / npm available', done: true }],
+          lastBuild: null, lastRun: null,
+        },
+      ],
+    })
+    await flushPromises()
+    expect(probeToolchainsMock).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="target-status-web"]').text()).toBe('Detected')
+  })
+
+  it('manual re-check runs the probe on demand', async () => {
+    probeToolchainsMock.mockResolvedValue({
+      ok: true,
+      result: {
+        probedAt: '2026-11-30T00:53:20Z',
+        targets: [
+          {
+            id: 'web', state: 'detected', detail: 'Node v22.12.0 and npm 10.9.0 found on PATH.',
+            version: '22.12.0', checks: [{ label: 'Node available', done: true }],
+          },
+        ],
+      },
+      reason: null,
+    })
+    const wrapper = mountWorkspace({
+      targets: [
+        {
+          id: 'web', label: 'Web / Desktop', subtitle: 'Tauri webui · existing desktop shell',
+          toolchain: 'unchecked', toolchainDetail: 'Not checked — host supplied.',
+          checklist: [{ label: 'Node / npm available', done: false }],
+          lastBuild: null, lastRun: null,
+        },
+      ],
+    })
+    await flushPromises()
+    expect(probeToolchainsMock).not.toHaveBeenCalled()
+    await wrapper.find('[data-testid="target-reprobe"]').trigger('click')
+    await flushPromises()
+    await flushPromises()
+    expect(probeToolchainsMock).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="target-status-web"]').text()).toBe('Detected')
   })
 })

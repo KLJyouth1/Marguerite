@@ -469,6 +469,10 @@ fn main() {
             "license_purchases",
             "license_assets_list",
             "license_asset_download",
+            // 工具链探测（CodingWorkspace 目标卡片）：前端经 invoke('toolchain_probe') 调用。
+            // 只注册命令、不加 ACL 时 release 会回 `Command toolchain_probe not allowed by ACL`；
+            // 这里和 capabilities/default.json 必须同时声明。
+            "toolchain_probe",
         ])),
     )
     .expect("tauri-build 失败（含 ACL 权限生成与 capabilities 校验）")

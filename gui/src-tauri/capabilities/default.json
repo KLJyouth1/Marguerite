@@ -58,7 +58,8 @@
     "allow-license-order",
     "allow-license-purchases",
     "allow-license-assets-list",
-    "allow-license-asset-download"
+    "allow-license-asset-download",
+    "allow-toolchain-probe"
   ],
   "remote": {
     "urls": [

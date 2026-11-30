@@ -1982,6 +1982,466 @@ fn doctor_check(state: State<'_, Arc<AppState>>) -> DoctorReportView {
     }
 }
 
+// ── 工具链探测（toolchain_probe，2026-11-30，方案 A）─────────────────────
+// CodingWorkspace 四张目标卡片的真实探测源。设计见
+// docs/design/toolchain-detection-2026-11-30.md，返回形状与该稿 §3 一致，
+// 并按任务要求补了 `unchecked`（探测超时 / 失败时返回，绝不写成 missing）。
+//
+// 诚实规则（回归锁见 `toolchain_probe_*` 测试）：
+// - 只读、无副作用：不写注册表、不改文件、不启动任何常驻进程；
+// - 单个目标超时（每目标 10s）或 spawn 失败时，该目标返回 `unchecked` +
+//   原因，不写成 `missing`，更不写成 `detected`；
+// - iOS 在非 macOS 平台上直接返回 `unsupported`（平台事实，不是未安装）；
+// - 微信开发者工具只认“候选路径”（见 `WECHAT_DEVTOOLS_CANDIDATE_DIRS`），
+//   候选命中只报 `partial`，绝不报 `detected`——候选路径未经 Windows 实测确认；
+// - 命令是 async，只 spawn 子进程、不创建任何 WebView：与
+//   `task_overlay_create` 的 WebView2 死锁问题无关（该问题只发生在同步命令
+//   建 WebView2 时）；子进程走 tokio::process + 超时，超时即 kill。
+// - `probed_at` 用 std-only 的 `format_iso_utc` 生成（仓库没有 chrono/time 依赖）。
+
+/// 单条探测命令的超时（秒）。四目标并发探测，最坏总耗时约 10s。
+const TOOLCHAIN_PROBE_TIMEOUT_SECS: u64 = 10;
+
+/// 单个目标的探测状态。序列化为小写字符串，与前端 `ToolchainState` 对齐。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+enum ToolchainTargetState {
+    Detected,
+    Missing,
+    Partial,
+    Unsupported,
+    Unchecked,
+}
+
+/// 单项探测检查（label + 是否通过）。前端探测后用它替换默认清单；
+/// 某目标返回空 checks 时前端保留既有清单（见 useToolchainProbe）。
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ToolchainProbeCheck {
+    label: String,
+    done: bool,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ToolchainTargetProbe {
+    id: &'static str,
+    state: ToolchainTargetState,
+    detail: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    version: Option<String>,
+    checks: Vec<ToolchainProbeCheck>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ToolchainProbeResult {
+    probed_at: String,
+    targets: Vec<ToolchainTargetProbe>,
+}
+
+/// 单条探测命令的执行结果。
+enum ProbeRunOutcome {
+    /// 命令跑完（含非 0 退出码）。
+    Ran(std::process::Output),
+    /// spawn 失败（命令不存在等；`io::Error` 文案原样保留，便于定位）。
+    SpawnFailed(String),
+    /// 超时：子进程已被 kill（`kill_on_drop(true)`）。
+    TimedOut,
+}
+
+/// 带超时跑一条探测命令。Windows 上 `.bat` / `.cmd`（如 gradle / npm）的
+/// 解析由 std::process 按 PATHEXT 处理，无需手动包 cmd.exe。
+async fn run_probe_command(program: &str, args: &[&str]) -> ProbeRunOutcome {
+    let mut cmd = tokio::process::Command::new(program);
+    cmd.args(args);
+    cmd.stdout(std::process::Stdio::piped());
+    cmd.stderr(std::process::Stdio::piped());
+    cmd.kill_on_drop(true);
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(TOOLCHAIN_PROBE_TIMEOUT_SECS),
+        cmd.output(),
+    )
+    .await
+    {
+        Ok(Ok(output)) => ProbeRunOutcome::Ran(output),
+        Ok(Err(e)) => ProbeRunOutcome::SpawnFailed(e.to_string()),
+        Err(_) => ProbeRunOutcome::TimedOut,
+    }
+}
+
+/// 取命令 stdout 的首个非空行（`--version` 类输出），截断到 200 字符防刷屏。
+fn first_stdout_line(output: &std::process::Output) -> String {
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or("")
+        .chars()
+        .take(200)
+        .collect()
+}
+
+/// `node --version` 输出 `v22.12.0`；`npm --version` 输出 `10.9.0`。
+/// 非数字开头的一律返回 None（不把别的文案当版本号）。
+fn parse_plain_version(line: &str) -> Option<String> {
+    let v = line.trim().strip_prefix('v').unwrap_or(line.trim());
+    let first = v.chars().next()?;
+    if !first.is_ascii_digit() {
+        return None;
+    }
+    Some(v.split_whitespace().next().unwrap_or(v).to_string())
+}
+
+/// `gradle --version` 的版本行是 `Gradle 8.5`（前后还有分隔线，先找行再取词）。
+fn parse_gradle_version(stdout: &str) -> Option<String> {
+    stdout
+        .lines()
+        .map(str::trim)
+        .find(|l| l.starts_with("Gradle "))
+        .and_then(|l| l.split_whitespace().nth(1))
+        .map(str::to_string)
+}
+
+fn probe_check(label: &str, done: bool) -> ToolchainProbeCheck {
+    ToolchainProbeCheck {
+        label: label.to_string(),
+        done,
+    }
+}
+
+/// 探测未完成的目标：状态 `unchecked` + 原因，绝不写成 `missing`。
+fn unchecked_target(id: &'static str, reason: &str) -> ToolchainTargetProbe {
+    ToolchainTargetProbe {
+        id,
+        state: ToolchainTargetState::Unchecked,
+        detail: format!("Probe did not complete: {reason} (unknown, not missing)."),
+        version: None,
+        checks: Vec::new(),
+    }
+}
+
+/// 当前 UTC 时刻的 ISO 8601（`2026-11-30T00:53:20Z`）。std-only：仓库没有
+/// chrono/time 依赖；纯函数 `format_iso_utc` 便于单测。
+fn iso_utc_now() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    format_iso_utc(secs)
+}
+
+fn format_iso_utc(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let tod = secs % 86_400;
+    let (year, month, day) = civil_from_days(days);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        tod / 3600,
+        (tod % 3600) / 60,
+        tod % 60
+    )
+}
+
+/// Howard Hinnant 的 civil-from-days 算法（公有领域算法）的 std-only 实现：
+/// 把 Unix 纪元起的天数换算为 (年, 月, 日)。
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+async fn probe_web() -> ToolchainTargetProbe {
+    let (node, npm) = tokio::join!(
+        run_probe_command("node", &["--version"]),
+        run_probe_command("npm", &["--version"]),
+    );
+    if matches!(node, ProbeRunOutcome::TimedOut) || matches!(npm, ProbeRunOutcome::TimedOut) {
+        return unchecked_target("web", "node / npm probe timed out after 10s");
+    }
+    let node_version = match &node {
+        ProbeRunOutcome::Ran(o) if o.status.success() => parse_plain_version(&first_stdout_line(o)),
+        _ => None,
+    };
+    let npm_version = match &npm {
+        ProbeRunOutcome::Ran(o) if o.status.success() => parse_plain_version(&first_stdout_line(o)),
+        _ => None,
+    };
+    // invoke 能到达本命令，本身就证明跑在 Tauri 桌面壳里。
+    let checks = vec![
+        probe_check("Node available", node_version.is_some()),
+        probe_check("npm available", npm_version.is_some()),
+        probe_check("Tauri desktop shell", true),
+    ];
+    match (node_version, npm_version) {
+        (Some(node_v), Some(npm_v)) => ToolchainTargetProbe {
+            id: "web",
+            state: ToolchainTargetState::Detected,
+            detail: format!("Node v{node_v} and npm {npm_v} found on PATH."),
+            version: Some(node_v),
+            checks,
+        },
+        (Some(node_v), None) => ToolchainTargetProbe {
+            id: "web",
+            state: ToolchainTargetState::Partial,
+            detail: format!("Node v{node_v} found on PATH, but npm was not found."),
+            version: Some(node_v),
+            checks,
+        },
+        (None, Some(npm_v)) => ToolchainTargetProbe {
+            id: "web",
+            state: ToolchainTargetState::Partial,
+            detail: format!("npm {npm_v} found on PATH, but node was not found."),
+            version: None,
+            checks,
+        },
+        (None, None) => ToolchainTargetProbe {
+            id: "web",
+            state: ToolchainTargetState::Missing,
+            detail: "node and npm were not found on PATH.".to_string(),
+            version: None,
+            checks,
+        },
+    }
+}
+
+/// 从环境变量找 Android SDK 目录（存在才算）。只做 metadata 检查，不读内容。
+async fn android_sdk_dir() -> Option<std::path::PathBuf> {
+    for var in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
+        if let Ok(dir) = std::env::var(var) {
+            let path = std::path::PathBuf::from(dir);
+            if tokio::fs::metadata(&path).await.is_ok() {
+                return Some(path);
+            }
+        }
+    }
+    None
+}
+
+async fn probe_android() -> ToolchainTargetProbe {
+    // 模拟器是 best-effort：它超时 / 不在 PATH 不影响目标状态（只影响检查行）。
+    let (gradle, emulator) = tokio::join!(
+        run_probe_command("gradle", &["--version"]),
+        run_probe_command("emulator", &["-list-avds"]),
+    );
+    if matches!(gradle, ProbeRunOutcome::TimedOut) {
+        return unchecked_target("android", "gradle probe timed out after 10s");
+    }
+    let gradle_version = match &gradle {
+        ProbeRunOutcome::Ran(o) if o.status.success() => {
+            parse_gradle_version(&String::from_utf8_lossy(&o.stdout))
+        }
+        _ => None,
+    };
+    let sdk_dir = android_sdk_dir().await;
+    let (emulator_found, avd_count) = match &emulator {
+        ProbeRunOutcome::Ran(o) if o.status.success() => (
+            true,
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .filter(|l| !l.trim().is_empty())
+                .count(),
+        ),
+        _ => (false, 0),
+    };
+    let checks = vec![
+        probe_check("Gradle installed", gradle_version.is_some()),
+        probe_check("Android SDK directory present", sdk_dir.is_some()),
+        probe_check("Emulator AVD configured", avd_count > 0),
+    ];
+    if let Some(version) = gradle_version {
+        let emulator_note = if emulator_found {
+            format!("; {avd_count} emulator AVD(s) listed")
+        } else {
+            "; emulator not on PATH".to_string()
+        };
+        ToolchainTargetProbe {
+            id: "android",
+            state: ToolchainTargetState::Detected,
+            detail: format!("Gradle {version} found on PATH{emulator_note}."),
+            version: Some(version),
+            checks,
+        }
+    } else if let Some(dir) = sdk_dir {
+        ToolchainTargetProbe {
+            id: "android",
+            state: ToolchainTargetState::Partial,
+            detail: format!(
+                "Android SDK found at {} but Gradle is not on PATH.",
+                dir.display()
+            ),
+            version: None,
+            checks,
+        }
+    } else {
+        ToolchainTargetProbe {
+            id: "android",
+            state: ToolchainTargetState::Missing,
+            detail: "Gradle not found on PATH and no Android SDK directory (ANDROID_HOME / ANDROID_SDK_ROOT) found."
+                .to_string(),
+            version: None,
+            checks,
+        }
+    }
+}
+
+/// 微信开发者工具安装目录的**候选路径**——未经 Windows 本机实测确认。
+///
+/// - 以下路径只是“安装程序默认会装到的地方”的候选写法，不是已核实的事实；
+///   实测确认前不得把其中任何一条当作确定路径，也不得据此报 `detected`。
+/// - 用户可设 `WECHAT_DEVTOOLS_PATH` 环境变量指定真实安装目录（优先于候选，
+///   命中即报 `detected`，因为那是用户明确给出的路径）。
+/// - 候选命中只报 `partial`（见 `wechat_state_for_candidate_hit`）；候选
+///   未命中报 `missing`，但 detail 必须写明“候选路径未经实测确认，可能漏检”。
+/// - 不查 PATH 里的 `cli`：`cli` 这个名字太通用，误报风险高于收益。
+/// Windows 实测确认后，把核实过的路径替换本表，并在实现说明里记录实测结果。
+const WECHAT_DEVTOOLS_CANDIDATE_DIRS: &[&str] = &[
+    // Windows 默认安装位置（候选，未实测确认）。
+    "C:\\Program Files (x86)\\Tencent\\微信web开发者工具",
+    "C:\\Program Files\\Tencent\\微信web开发者工具",
+];
+
+/// 候选路径命中时的状态：只能是 `partial`，绝不能是 `detected`。
+/// 候选路径本身未经 Windows 实测确认，不能当作“已确认安装”。
+fn wechat_state_for_candidate_hit(hit: bool) -> ToolchainTargetState {
+    if hit {
+        ToolchainTargetState::Partial
+    } else {
+        ToolchainTargetState::Missing
+    }
+}
+
+async fn probe_wechat() -> ToolchainTargetProbe {
+    let cli_name = if cfg!(target_os = "windows") {
+        "cli.bat"
+    } else {
+        "cli"
+    };
+    // 1. 环境变量覆盖：用户明确给出的路径，命中即 detected。
+    if let Ok(dir) = std::env::var("WECHAT_DEVTOOLS_PATH") {
+        if !dir.trim().is_empty() {
+            let cli = std::path::PathBuf::from(&dir).join(cli_name);
+            if tokio::fs::metadata(&cli).await.is_ok() {
+                return ToolchainTargetProbe {
+                    id: "wechat",
+                    state: ToolchainTargetState::Detected,
+                    detail: format!(
+                        "WeChat DevTools found at WECHAT_DEVTOOLS_PATH ({}).",
+                        dir
+                    ),
+                    version: None,
+                    checks: vec![
+                        probe_check("WeChat DevTools directory found", true),
+                        probe_check("DevTools CLI executable present", true),
+                    ],
+                };
+            }
+        }
+    }
+    // 2. 候选路径：命中只报 partial（路径未经实测确认）。
+    for dir in WECHAT_DEVTOOLS_CANDIDATE_DIRS {
+        let cli = std::path::PathBuf::from(dir).join(cli_name);
+        if tokio::fs::metadata(&cli).await.is_ok() {
+            return ToolchainTargetProbe {
+                id: "wechat",
+                state: wechat_state_for_candidate_hit(true),
+                detail: format!(
+                    "WeChat DevTools found at candidate path {dir} (candidate path, not yet verified on Windows — treat as unconfirmed)."
+                ),
+                version: None,
+                checks: vec![
+                    probe_check("WeChat DevTools directory found", true),
+                    probe_check("DevTools CLI executable present", true),
+                ],
+            };
+        }
+    }
+    ToolchainTargetProbe {
+        id: "wechat",
+        state: wechat_state_for_candidate_hit(false),
+        detail: "WeChat DevTools not found at any candidate path; candidate paths are not yet verified on Windows, so this may miss a real install — confirm the actual install path on Windows first."
+            .to_string(),
+        version: None,
+        checks: vec![
+            probe_check("WeChat DevTools directory found", false),
+            probe_check("DevTools CLI executable present", false),
+        ],
+    }
+}
+
+async fn probe_ios() -> ToolchainTargetProbe {
+    // iOS 模拟器只在 macOS 上可用：非 macOS 直接报 unsupported（平台事实，
+    // 不是未安装），不跑任何命令。
+    if !cfg!(target_os = "macos") {
+        return ToolchainTargetProbe {
+            id: "ios",
+            state: ToolchainTargetState::Unsupported,
+            detail: "iOS Simulator is only available on macOS (unsupported on this platform, not missing)."
+                .to_string(),
+            version: None,
+            checks: vec![probe_check("Simulator runtime available", false)],
+        };
+    }
+    match run_probe_command("xcrun", &["simctl", "list", "devices", "available"]).await {
+        ProbeRunOutcome::Ran(o) if o.status.success() => ToolchainTargetProbe {
+            id: "ios",
+            state: ToolchainTargetState::Detected,
+            detail: "xcrun simctl is available.".to_string(),
+            version: None,
+            checks: vec![probe_check("Simulator runtime available", true)],
+        },
+        ProbeRunOutcome::Ran(o) => ToolchainTargetProbe {
+            id: "ios",
+            state: ToolchainTargetState::Missing,
+            detail: format!(
+                "xcrun simctl failed (exit code {}).",
+                o.status
+                    .code()
+                    .map(|c| c.to_string())
+                    .unwrap_or_else(|| "unknown".to_string())
+            ),
+            version: None,
+            checks: vec![probe_check("Simulator runtime available", false)],
+        },
+        ProbeRunOutcome::SpawnFailed(e) => ToolchainTargetProbe {
+            id: "ios",
+            state: ToolchainTargetState::Missing,
+            detail: format!(
+                "xcrun not found ({e}) — Xcode / Command Line Tools are not installed."
+            ),
+            version: None,
+            checks: vec![probe_check("Simulator runtime available", false)],
+        },
+        ProbeRunOutcome::TimedOut => {
+            unchecked_target("ios", "xcrun simctl probe timed out after 10s")
+        }
+    }
+}
+
+/// 探测四项目标工具链（只读、无副作用）。async 命令：探测走
+/// tokio::process + 每目标 10s 超时，不阻塞、不建 WebView，与
+/// `task_overlay_create` 的 WebView2 死锁问题无关。
+#[tauri::command]
+async fn toolchain_probe() -> Result<ToolchainProbeResult, String> {
+    let (android, wechat, ios, web) = tokio::join!(
+        probe_android(),
+        probe_wechat(),
+        probe_ios(),
+        probe_web(),
+    );
+    Ok(ToolchainProbeResult {
+        probed_at: iso_utc_now(),
+        targets: vec![android, wechat, ios, web],
+    })
+}
+
 #[derive(serde::Serialize)]
 struct McpServerView {
     name: String,
@@ -6696,6 +7156,7 @@ pub fn run() {
             sidecar_start,
             sidecar_stop,
             doctor_check,
+            toolchain_probe,
             runtime_status,
             mcp_list,
             skills_list,
@@ -7040,6 +7501,67 @@ mod pet_overlay_tests {
                 "{name} 必须是 async 命令：Windows 同步命令创建 WebView2 会死锁"
             );
         }
+    }
+
+    #[test]
+    fn toolchain_probe_is_async_and_registered() {
+        // 回归锁（2026-11-30）：`toolchain_probe` 必须是 async 命令并注册进
+        // `generate_handler!`；同步命令里阻塞等子进程会卡住 IPC 线程。
+        // 按行首匹配，避免测试自身的字符串字面量把断言“自证”成通过。
+        let source = include_str!("lib.rs");
+        assert!(
+            source
+                .lines()
+                .any(|line| line.trim_start().starts_with("async fn toolchain_probe(")),
+            "toolchain_probe 必须是 async 命令"
+        );
+        assert!(
+            !source
+                .lines()
+                .any(|line| line.trim_start().starts_with("fn toolchain_probe(")),
+            "toolchain_probe 不得有同步版本"
+        );
+        assert!(
+            source.lines().any(|line| line.trim() == "toolchain_probe,"),
+            "toolchain_probe 必须注册进 generate_handler!"
+        );
+    }
+
+    #[test]
+    fn toolchain_probe_iso_timestamp_is_utc_rfc3339() {
+        assert_eq!(format_iso_utc(0), "1970-01-01T00:00:00Z");
+        assert_eq!(format_iso_utc(1_796_000_000), "2026-11-30T00:53:20Z");
+        assert_eq!(format_iso_utc(1_760_000_000), "2025-10-09T08:53:20Z");
+    }
+
+    #[test]
+    fn toolchain_probe_version_parsing() {
+        assert_eq!(
+            parse_plain_version("v22.12.0"),
+            Some("22.12.0".to_string())
+        );
+        assert_eq!(
+            parse_plain_version("10.9.0"),
+            Some("10.9.0".to_string())
+        );
+        assert_eq!(parse_plain_version(""), None);
+        assert_eq!(parse_plain_version("Gradle 8.5"), None);
+        let gradle_out = "------------------------------------------------------------\nGradle 8.5\n------------------------------------------------------------\n";
+        assert_eq!(parse_gradle_version(gradle_out), Some("8.5".to_string()));
+        assert_eq!(parse_gradle_version("v22.12.0"), None);
+    }
+
+    #[test]
+    fn toolchain_probe_wechat_candidate_hit_is_never_detected() {
+        // 候选路径未经 Windows 实测确认：命中只报 partial，绝不报 detected。
+        assert_eq!(
+            wechat_state_for_candidate_hit(true),
+            ToolchainTargetState::Partial
+        );
+        assert_eq!(
+            wechat_state_for_candidate_hit(false),
+            ToolchainTargetState::Missing
+        );
     }
 
     #[test]
