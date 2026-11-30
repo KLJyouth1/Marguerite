@@ -624,6 +624,124 @@ def main() -> int:
           fin_row["batch"] == 4
           and fin_row["highest_risk_action"] == "发钱、退款、改分成比例")
 
+    print("== 14. 阶段 5（P6）：安全运维闭环 + 复盘沉淀 ==")
+    from guardian import security_ops  # noqa: E402
+    # 轻量 SOC：新规则只记日志；基线不足 7 天不得转 ENFORCE。
+    soc = security_ops.SocLite()
+    soc.add_rule(security_ops.SocRule(name="burst-installs",
+                                      description="同一设备短时间批量安装"))
+    obs = soc.evaluate("burst-installs", "同一设备 10 分钟安装 20 次")
+    check("p6-soc-log-only", obs.mode_at_hit == security_ops.SocRuleMode.LOG_ONLY)
+    try:
+        soc.promote_rule("burst-installs", threshold=">30 次/10 分钟",
+                         baseline_days=3)
+        check("p6-soc-promote-blocked-short-baseline", False, "未抛错")
+    except ValueError:
+        check("p6-soc-promote-blocked-short-baseline", True)
+    soc.promote_rule("burst-installs", threshold=">30 次/10 分钟", baseline_days = 10)
+    check("p6-soc-promote-ok",
+          soc.rules["burst-installs"].mode == security_ops.SocRuleMode.ENFORCE)
+    # 告警分流：去重键不用时间戳；10 分钟未确认即升级；重复风暴合并。
+    a1 = security_ops.Alert(name="relay-500", service="relay", severity=security_ops.AlertSeverity.PAGE)
+    a2 = security_ops.Alert(name="relay-500", service="relay", severity=security_ops.AlertSeverity.PAGE)
+    check("p6-alert-dedup-key", a1.dedup_key() == a2.dedup_key())
+    check("p6-alert-route-page", "指挥台推送" in a1.route())
+    check("p6-alert-no-escalation-yet", not a1.needs_escalation())
+    old = security_ops.Alert(name="relay-500", service="relay",
+                             severity=security_ops.AlertSeverity.PAGE,
+                             created_at="2026-11-30T00:00:00+00:00")
+    check("p6-alert-escalate-10min",
+          old.needs_escalation(now=datetime.fromisoformat("2026-11-30T00:11:00+00:00")))
+    check("p6-alert-dedupe-storm",
+          len(security_ops.dedupe_alerts([a1, a2])) == 1)
+    # runbook：C-1 至 C-7 各一页；未知类型不编。
+    books = security_ops.build_all_runbooks()
+    check("p6-runbooks-7", len(books) == 7 and set(books) == set(security_ops.CRISIS_TYPES))
+    md = books["C-1"].render_markdown()
+    check("p6-runbook-c1-content",
+          "三条首查" in md and "先遏制" in md and "指挥官" in md)
+    try:
+        security_ops.build_runbook("C-9")
+        check("p6-runbook-unknown-blocked", False, "未抛错")
+    except ValueError:
+        check("p6-runbook-unknown-blocked", True)
+    # 密钥轮换：台账先行；明文拒收；观察期未满不得吊销旧密钥；失败可回滚。
+    ledger = security_ops.KeyLedger()
+    try:
+        ledger.register(security_ops.KeyEntry(key_ref="sk-abc123", used_where="x",
+                                              accessible_by="y"))
+        check("p6-key-ledger-rejects-plaintext", False, "未抛错")
+    except ValueError:
+        check("p6-key-ledger-rejects-plaintext", True)
+    ledger.register(security_ops.KeyEntry(
+        key_ref="vault://guardian/keys/relay-upstream",
+        used_where="relay 上游调用", accessible_by="大管家 relay 适配器"))
+    rot = ledger.start_rotation("vault://guardian/keys/relay-upstream")
+    rot.create_new(new_key_ref="vault://guardian/keys/relay-upstream-v2")
+    rot.set_new()
+    rot.test_new(ok=True)
+    try:
+        rot.finish()
+        check("p6-rotation-finish-blocked-observation", False, "未抛错")
+    except ValueError:
+        check("p6-rotation-finish-blocked-observation", True)
+    rot.finish(now=datetime.fromisoformat("2999-01-01T00:00:00+00:00"))
+    check("p6-rotation-done",
+          rot.state == security_ops.KeyRotationState.DONE)
+    rot2 = ledger.start_rotation("vault://guardian/keys/relay-upstream")
+    rot2.create_new(new_key_ref="vault://guardian/keys/relay-upstream-v3")
+    rot2.set_new()
+    try:
+        rot2.test_new(ok=False)
+        check("p6-rotation-test-fail-blocks", False, "未抛错")
+    except ValueError:
+        check("p6-rotation-test-fail-blocks", True)
+    rot2.rollback()
+    check("p6-rotation-rollback",
+          rot2.state == security_ops.KeyRotationState.ROLLED_BACK)
+    # 备份恢复：0 个错误即通过；RTO/RPO 按数据逐项定。
+    rt_ok = security_ops.record_restore_test(kind="monthly", target="记忆文件",
+                                             errors=0, detail="恢复到别处并打开验内容")
+    check("p6-restore-pass", rt_ok.passed)
+    check("p6-restore-fail",
+          not security_ops.record_restore_test(
+              kind="monthly", target="记忆文件", errors=1).passed)
+    check("p6-backup-rto-rpo",
+          security_ops.BACKUP_RTO_RPO["审计日志"]["rpo"].startswith("0"))
+    # 行为复盘：抽样比例；技能晋升三门槛 + Noah 批；审计重建复测。
+    check("p6-sample-cold-start-full",
+          security_ops.sample_traces_for_review(10) == 10)
+    check("p6-sample-15pct",
+          security_ops.sample_traces_for_review(100) == 15)
+    promo = security_ops.check_skill_promotion(
+        tools.SkillRecord(name="daily-patrol", description="每日巡检",
+                          path="skills/daily-patrol",
+                          not_applicable_when="非巡检类任务",
+                          verification_rule="20 条真实任务样本回归通过",
+                          success_traces=["trace-1", "trace-2"]),
+        approved_by="noah")
+    check("p6-skill-promotion-noah", promo["passed"] and promo["approved"])
+    promo2 = security_ops.check_skill_promotion(
+        tools.SkillRecord(name="daily-patrol", description="每日巡检",
+                          path="skills/daily-patrol",
+                          not_applicable_when="非巡检类任务",
+                          verification_rule="20 条真实任务样本回归通过",
+                          success_traces=["trace-1", "trace-2"]),
+        approved_by="someone")
+    check("p6-skill-promotion-non-noah-blocked", not promo2["approved"])
+    with tempfile.TemporaryDirectory() as tmp:
+        log5 = audit.AuditLog(os.path.join(tmp, "audit.db"))
+        log5.append(run_id="run-staged", actor="agent-risk", action="freeze",
+                    target="skill-1", result="denied")
+        log5.append(run_id="run-staged", actor="supervisor", action="dispatch",
+                    target="agent-risk", result="success")
+        recon = security_ops.audit_reconstruction_check(log5, run_id="run-staged")
+        check("p6-audit-reconstruction", recon["reconstructable"] is True)
+        recon2 = security_ops.audit_reconstruction_check(log5, run_id="run-none")
+        check("p6-audit-reconstruction-no-run",
+              recon2["reconstructable"] is False)
+        log5.close()
+
     print(f"\n通过 {len(PASSES)} 项，失败 {len(FAILURES)} 项")
     if FAILURES:
         print("失败项：" + ", ".join(FAILURES))
