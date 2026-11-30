@@ -6,6 +6,14 @@
  * must feel like different rooms in the same house, not different skins
  * of the same page.
  *
+ * Design upgrade (2026-11-30, 7h sprint — staging only, not pushed):
+ * applies the 12 reference points from
+ * `~/workspace/marguerite-design-ref/MUSE-AI-DESIGN-REF.md` as *shared*
+ * interaction language, while each mode keeps its own visual language
+ * (amber / mint / ink-blue / blush). Shared language lives in
+ * `sharedMotion` / `sharedChat` below; per-mode values never collapse
+ * into one look.
+ *
  * Pure data. No backend, no Tauri commands, no network, no side effects.
  * Import from `webui/src/design/tokens.ts` once dropped into the webui.
  */
@@ -70,11 +78,30 @@ export interface ModeMotion {
   fast: string
   /** Standard transition. */
   standard: string
-  /** Slow, gentle motion (doll bob, panel entry). */
+  /** Slow, gentle motion (doll bob, panel entry). Kept per-mode. */
   slow: string
   easing: string
-  /** Doll idle bob duration — deliberately different per mode. */
+  /**
+   * Doll idle bob duration — unified to the shared 2.4s "breathing"
+   * rhythm (reference point 4). The per-mode character now lives in
+   * `slow` and in the doll's own state animations, not in a different
+   * breathing tempo.
+   */
   dollBob: string
+  /** Shared working-language breath: 2.4s in, 2.4s out, ease-in-out. */
+  breathe: string
+}
+
+export interface ModeChat {
+  /** User bubble: dark in dark modes, ink in light modes. */
+  userBubble: string
+  userBubbleText: string
+  /** Assistant bubble: one shade off the canvas, never a second accent. */
+  assistantBubble: string
+  assistantBubbleText: string
+  /** Bubble corner radius (three corners) and the trailing corner. */
+  bubbleRadius: string
+  tailRadius: string
 }
 
 export interface ModeTokens {
@@ -85,6 +112,8 @@ export interface ModeTokens {
   radii: ModeRadii
   spacing: ModeSpacing
   motion: ModeMotion
+  /** Chat bubbles for this mode — same shape language, mode's own tones. */
+  chat: ModeChat
   /** Doll palette for this mode — cream body is constant, accent changes. */
   doll: {
     body: string
@@ -94,6 +123,77 @@ export interface ModeTokens {
     accessory: string
   }
 }
+
+/**
+ * Shared motion language (reference points 4 / 5.1-#4, #5, #11).
+ * One rhythm for "working" everywhere; per-mode `fast` / `standard` /
+ * `slow` still differ. All values are plain CSS durations / easings —
+ * generic numbers, implemented in Marguerite's own code.
+ */
+export const sharedMotion = {
+  /** Working breath: 2.4s inhale + 2.4s exhale, ease-in-out. */
+  breathe: '2.4s',
+  /** Spring entry, no overshoot. */
+  easingSpring: 'cubic-bezier(0.22, 0.68, 0, 1)',
+  /** Decelerating entrance. */
+  easingDecelerate: 'cubic-bezier(0.16, 1, 0.3, 1)',
+  /** Screen-action mark locks onto its target. */
+  markLock: '220ms',
+  /** Floating capsule slides in / out. */
+  capsuleIn: '320ms',
+  capsuleOut: '220ms',
+  /** Action marks fade out after the action. */
+  markFade: '1.6s',
+  /** Working glow goes out when the round ends. */
+  glowOff: '400ms',
+  /** Quick micro-interaction. */
+  micro: '150ms',
+  /** Slow reveal. */
+  reveal: '500ms',
+} as const
+
+/**
+ * Shared chat shape language (reference point 1): asymmetric bubble
+ * corners — three corners round, the trailing corner small — so speaker
+ * is readable by shape, not colour alone. Colours stay per-mode (see
+ * `ModeChat`); only the radii are shared.
+ */
+export const sharedChat = {
+  bubbleRadius: '20px',
+  tailRadius: '6px',
+  /** Assistant message line-height for long replies. */
+  bodyLineHeight: 1.6,
+  /** Message gap: breathing room between bubbles. */
+  messageGap: '20px',
+} as const
+
+/**
+ * Shared surface language (reference points 5 / 3.3 / 3.4):
+ * hairline dividers, whisper shadows, frosted-glass composer.
+ * Colours are NOT shared — each mode supplies its own surface tones.
+ */
+export const sharedSurfaces = {
+  /** Hairline divider / card edge. */
+  hairline: '0.5px',
+  /** Whisper shadows, lightest → deepest. No shadow shouts. */
+  shadowCard: '0 2px 8px rgba(0, 0, 0, 0.08)',
+  shadowPopover: '0 8px 24px rgba(0, 0, 0, 0.12)',
+  shadowFloat: '0 16px 48px rgba(0, 0, 0, 0.16)',
+  /** Frosted glass: ~72% opaque + 20px blur + 180% saturation. */
+  glassBlur: '20px',
+  glassSaturate: '180%',
+} as const
+
+/**
+ * Accent discipline (reference point 12): the mode accent covers at
+ * most ~5% of the picture and only ever marks interactive elements
+ * (send key, active state, primary button, focus border) — never large
+ * fills or decoration.
+ */
+export const accentBudget = {
+  maxShare: '5%',
+  rule: 'Accent only on interactive elements: send key, active state, primary action, focus border.',
+} as const
 
 const spacing: ModeSpacing = { xs: '4px', sm: '8px', md: '16px', lg: '24px', xl: '40px' }
 
@@ -128,7 +228,16 @@ export const modeTokens: Record<ModeId, ModeTokens> = {
       standard: '220ms',
       slow: '520ms',
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-      dollBob: '3.2s',
+      dollBob: '2.4s',
+      breathe: '2.4s',
+    },
+    chat: {
+      userBubble: '#f7efe4',
+      userBubbleText: '#171310',
+      assistantBubble: '#2e261f',
+      assistantBubbleText: '#f7efe4',
+      bubbleRadius: '20px',
+      tailRadius: '6px',
     },
     doll: {
       body: '#f6e3c8',
@@ -168,7 +277,16 @@ export const modeTokens: Record<ModeId, ModeTokens> = {
       standard: '160ms',
       slow: '380ms',
       easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-      dollBob: '2.6s',
+      dollBob: '2.4s',
+      breathe: '2.4s',
+    },
+    chat: {
+      userBubble: '#e6f4ee',
+      userBubbleText: '#0e1a1c',
+      assistantBubble: '#1b3235',
+      assistantBubbleText: '#e6f4ee',
+      bubbleRadius: '18px',
+      tailRadius: '6px',
     },
     doll: {
       body: '#eef3e8',
@@ -208,7 +326,16 @@ export const modeTokens: Record<ModeId, ModeTokens> = {
       standard: '260ms',
       slow: '600ms',
       easing: 'cubic-bezier(0.25, 0.8, 0.25, 1)',
-      dollBob: '4.2s',
+      dollBob: '2.4s',
+      breathe: '2.4s',
+    },
+    chat: {
+      userBubble: '#1d2433',
+      userBubbleText: '#fdf8ef',
+      assistantBubble: '#f6efe0',
+      assistantBubbleText: '#1d2433',
+      bubbleRadius: '20px',
+      tailRadius: '6px',
     },
     doll: {
       body: '#f9ead6',
@@ -248,7 +375,16 @@ export const modeTokens: Record<ModeId, ModeTokens> = {
       standard: '300ms',
       slow: '700ms',
       easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-      dollBob: '3.8s',
+      dollBob: '2.4s',
+      breathe: '2.4s',
+    },
+    chat: {
+      userBubble: '#3d2c2e',
+      userBubbleText: '#fff6ec',
+      assistantBubble: '#ffedd6',
+      assistantBubbleText: '#3d2c2e',
+      bubbleRadius: '22px',
+      tailRadius: '6px',
     },
     doll: {
       body: '#fbeed9',
@@ -276,9 +412,23 @@ export function modeCssVars(mode: ModeId): Record<string, string> {
   return {
     '--mode-bg': t.colors.background,
     '--mode-surface': t.colors.surface,
+    '--mode-surface-raised': t.colors.surfaceRaised,
     '--mode-accent': t.colors.accent,
+    '--mode-accent-soft': t.colors.accentSoft,
     '--mode-ink': t.colors.ink,
     '--mode-muted': t.colors.muted,
+    '--mode-border': t.colors.border,
+    '--mode-success': t.colors.success,
+    '--mode-error': t.colors.error,
+    '--mode-breathe': t.motion.breathe,
+    '--mode-easing-spring': sharedMotion.easingSpring,
+    '--mode-easing-decelerate': sharedMotion.easingDecelerate,
+    '--mode-bubble-radius': t.chat.bubbleRadius,
+    '--mode-bubble-tail': t.chat.tailRadius,
+    '--mode-user-bubble': t.chat.userBubble,
+    '--mode-user-bubble-text': t.chat.userBubbleText,
+    '--mode-assistant-bubble': t.chat.assistantBubble,
+    '--mode-assistant-bubble-text': t.chat.assistantBubbleText,
     '--font-display': t.typography.display,
     '--font-body': t.typography.body,
     '--font-mono': t.typography.mono,

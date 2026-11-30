@@ -1,16 +1,25 @@
 /**
  * OfficeStudio.test.ts — vitest + @vue/test-utils.
  * Run from the webui: `npm run test:unit -- OfficeStudio`
- * Covers: doc-type switching, citation/figure/table numbering,
- * in-browser export producing a file, and .docx/.pptx export through
- * the wired office-docs pack (useCapabilityPacks().run()).
+ *
+ * Merged suite (A5 wiring + design approval/delivery UX):
+ * - doc-type switching, citation/figure/table numbering, in-browser
+ *   export producing a file (A5, unchanged behaviour);
+ * - .docx/.pptx export through the wired office-docs pack
+ *   (useCapabilityPacks().run()), but only after the approval card:
+ *   every pack test clicks Export, then "approval-allow", then asserts;
+ * - each pack outcome lands as a delivery card with the honest status
+ *   (downloaded / generated / failed / not-wired) and the status line
+ *   tracks the last delivery;
+ * - design checks: one-sentence status line, ink-blue accent, sans
+ *   chrome with serif document voice.
  *
  * The packs store is mocked (vi.mock): the tests assert what the
  * component asks the store to do and how it reports each outcome —
  * success with/without a download link, pack failure, unregistered
  * pack, and the busy state. They do not call the real gateway.
  */
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import OfficeStudio from './OfficeStudio.vue'
@@ -31,6 +40,12 @@ vi.mock('@/capabilities/packs/store', () => ({
 
 type PackFormat = 'docx' | 'pptx'
 
+/** Shared download plumbing stubs (jsdom has no createObjectURL). */
+const urlStubs = {
+  createObjectURL: vi.fn((_blob: Blob) => 'blob:mock-url'),
+  revokeObjectURL: vi.fn(),
+}
+
 function okResult(format: PackFormat, overrides: Record<string, unknown> = {}) {
   return {
     ok: true,
@@ -40,7 +55,7 @@ function okResult(format: PackFormat, overrides: Record<string, unknown> = {}) {
     files: [
       {
         name: format === 'docx' ? 'enterprise-document.docx' : 'competition-deck.pptx',
-        path: '/srv/out/enterprise-document.docx',
+        path: format === 'docx' ? '/srv/out/enterprise-document.docx' : '/srv/out/competition-deck.pptx',
         bytes: 12345,
         mime: 'application/octet-stream',
         downloadUrl: '/api/office/download?id=abc',
@@ -66,14 +81,61 @@ function failResult(format: PackFormat) {
   }
 }
 
+type OfficeVm = {
+  exportFile: (f: 'md' | 'html') => void
+  exportOfficePack: (f: PackFormat) => void
+  approvePack: () => void
+  denyPack: () => void
+  dismissDelivery: (id: string) => void
+  switchDocType: (t: 'enterprise' | 'deck' | 'paper') => void
+  buildMarkdown: () => string
+  buildOutline: () => string
+  citationLabel: (i: number) => string
+  figureLabel: (i: number) => string
+  tableLabel: (i: number) => string
+  insertCitation: (i: number) => void
+  tickRehearsal: () => void
+  pendingPack: PackFormat | null
+  deliveries: Array<{ id: string; status: string; filename: string | null; format: string }>
+  officeStatus: string
+  exportBusy: boolean
+  docType: string
+  paper: { results: string }
+  rehearsalSeconds: number
+  formattedTime: string
+}
+
 function mountStudio(initialDocType: 'enterprise' | 'deck' | 'paper' = 'enterprise') {
   return mount(OfficeStudio, { props: { initialDocType } })
+}
+
+/**
+ * Drive a pack export through the approval card: click Export, check
+ * the card appears and nothing has run yet, then allow and settle.
+ */
+async function approveExport(wrapper: ReturnType<typeof mountStudio>, format: PackFormat) {
+  const runCallsBefore = mocks.run.mock.calls.length
+  await wrapper.find(`[data-testid="export-${format}"]`).trigger('click')
+  await nextTick()
+  expect(wrapper.find('[data-testid="approval-card"]').exists()).toBe(true)
+  expect(mocks.run.mock.calls.length).toBe(runCallsBefore)
+  expect(wrapper.emitted('office-pack-requested')).toBeFalsy()
+  await wrapper.find('[data-testid="approval-allow"]').trigger('click')
+  await flushPromises()
+  await nextTick()
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.activePack.value = { id: 'office-docs' }
   mocks.run.mockResolvedValue(okResult('docx'))
+  urlStubs.createObjectURL = vi.fn((_blob: Blob) => 'blob:mock-url')
+  urlStubs.revokeObjectURL = vi.fn()
+  vi.stubGlobal('URL', { ...URL, createObjectURL: urlStubs.createObjectURL, revokeObjectURL: urlStubs.revokeObjectURL })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe('OfficeStudio', () => {
@@ -95,13 +157,7 @@ describe('OfficeStudio', () => {
 
   it('numbers citations [S1]-style, figures and tables from 1', () => {
     const wrapper = mountStudio('paper')
-    const vm = wrapper.vm as unknown as {
-      citationLabel: (i: number) => string
-      figureLabel: (i: number) => string
-      tableLabel: (i: number) => string
-      insertCitation: (i: number) => void
-      paper: { results: string }
-    }
+    const vm = wrapper.vm as unknown as OfficeVm
     expect(vm.citationLabel(0)).toBe('[S1]')
     expect(vm.citationLabel(1)).toBe('[S2]')
     expect(vm.figureLabel(0)).toBe('Figure 1')
@@ -114,11 +170,7 @@ describe('OfficeStudio', () => {
 
   it('the deck has a 16:9 canvas, speaker notes and a rehearsal timer', async () => {
     const wrapper = mountStudio('deck')
-    const vm = wrapper.vm as unknown as {
-      tickRehearsal: () => void
-      formattedTime: string
-      rehearsalSeconds: number
-    }
+    const vm = wrapper.vm as unknown as OfficeVm
     expect(wrapper.find('[data-testid="slide-canvas"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="speaker-notes"]').exists()).toBe(true)
 
@@ -133,40 +185,86 @@ describe('OfficeStudio', () => {
 
   it('in-browser export produces a downloadable file', async () => {
     const wrapper = mountStudio('enterprise')
-    const vm = wrapper.vm as unknown as { exportFile: (f: 'md' | 'html') => void; buildMarkdown: () => string }
-
-    const createObjectURL = vi.fn((_blob: Blob) => 'blob:mock-url')
-    const revokeObjectURL = vi.fn()
-    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL })
+    const vm = wrapper.vm as unknown as OfficeVm
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
     try {
       expect(vm.buildMarkdown()).toContain('Marguerite — Quarterly Review')
       vm.exportFile('md')
       await nextTick()
-      expect(createObjectURL).toHaveBeenCalledTimes(1)
-      const blob = createObjectURL.mock.calls[0][0]
+      expect(urlStubs.createObjectURL).toHaveBeenCalledTimes(1)
+      const blob = urlStubs.createObjectURL.mock.calls[0][0]
       expect(blob).toBeInstanceOf(Blob)
       expect(blob.type).toBe('text/markdown')
       expect(click).toHaveBeenCalled()
-      expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url')
+      expect(urlStubs.revokeObjectURL).toHaveBeenCalledWith('blob:mock-url')
       expect(wrapper.find('[data-testid="export-note"]').text()).toContain('Exported enterprise-document.md')
     } finally {
       click.mockRestore()
-      vi.unstubAllGlobals()
     }
   })
 
-  it('.docx export runs the office-docs pack with the document’s own content and downloads the real file', async () => {
-    const wrapper = mountStudio('enterprise')
+  it('export .md downloads for real and lands as a delivery card', async () => {
+    const wrapper = mountStudio()
+    const vm = wrapper.vm as unknown as OfficeVm
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    const createObjectURL = vi.fn(() => 'blob:mock-url')
-    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() })
+    try {
+      vm.exportFile('md')
+      await nextTick()
+      expect(click).toHaveBeenCalled()
+      expect(wrapper.emitted('exported')).toEqual([[{ format: 'md', filename: 'enterprise-document.md' }]])
+      expect(wrapper.find('[data-testid="export-note"]').text()).toContain('enterprise-document.md')
+      const list = wrapper.find('[data-testid="delivery-list"]')
+      expect(list.exists()).toBe(true)
+      expect(list.text()).toContain('已下载到浏览器')
+      expect(list.text()).toContain('助手批注')
+      expect(wrapper.find('[data-testid="office-status"]').text()).toContain('最近一次交付')
+      // Dismiss removes the card.
+      const id = vm.deliveries[0].id
+      await wrapper.find(`[data-testid="delivery-dismiss-${id}"]`).trigger('click')
+      expect(wrapper.find('[data-testid="delivery-list"]').exists()).toBe(false)
+    } finally {
+      click.mockRestore()
+    }
+  })
+
+  it('an .md delivery can be re-downloaded with the latest content', async () => {
+    const wrapper = mountStudio('enterprise')
+    const vm = wrapper.vm as unknown as OfficeVm
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
     try {
-      await wrapper.find('[data-testid="export-docx"]').trigger('click')
-      await flushPromises()
+      vm.exportFile('md')
       await nextTick()
+      expect(urlStubs.createObjectURL).toHaveBeenCalledTimes(1)
+      const id = vm.deliveries[0].id
+      expect(wrapper.find(`[data-testid="delivery-redownload-${id}"]`).exists()).toBe(true)
+
+      await wrapper.find('[data-testid="enterprise-title"]').setValue('Quarterly Review — Revised')
+      await wrapper.find(`[data-testid="delivery-redownload-${id}"]`).trigger('click')
+      await nextTick()
+      expect(urlStubs.createObjectURL).toHaveBeenCalledTimes(2)
+      const blob = urlStubs.createObjectURL.mock.calls[1][0] as Blob
+      // jsdom's Blob has no .text(); read it back with FileReader.
+      const blobText = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result))
+        reader.onerror = () => reject(reader.error)
+        reader.readAsText(blob)
+      })
+      expect(blobText).toContain('Quarterly Review — Revised')
+      expect(click).toHaveBeenCalled()
+    } finally {
+      click.mockRestore()
+    }
+  })
+
+  it('.docx export asks first, then runs the office-docs pack with the document’s own content and downloads the real file', async () => {
+    const wrapper = mountStudio('enterprise')
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    try {
+      await approveExport(wrapper, 'docx')
 
       // The store was driven in the order it requires: select the pack
       // and action first (both reset params), then set the params.
@@ -181,7 +279,7 @@ describe('OfficeStudio', () => {
       expect(mocks.run).toHaveBeenCalledTimes(1)
 
       // Real download: the gateway's link, not a fabricated blob.
-      expect(createObjectURL).not.toHaveBeenCalled()
+      expect(urlStubs.createObjectURL).not.toHaveBeenCalled()
       expect(click).toHaveBeenCalledTimes(1)
       expect(wrapper.find('[data-testid="export-note"]').text()).toContain('Exported enterprise-document.docx')
       expect(wrapper.find('[data-testid="export-note"]').text()).toContain('download started')
@@ -189,9 +287,18 @@ describe('OfficeStudio', () => {
       expect(wrapper.emitted('exported')?.[0]).toEqual([
         { format: 'docx', filename: 'enterprise-document.docx' },
       ])
+
+      // The outcome lands as a downloaded delivery card — and a pack
+      // file cannot be re-downloaded from this layer (no button).
+      const vm = wrapper.vm as unknown as OfficeVm
+      expect(vm.deliveries).toHaveLength(1)
+      expect(vm.deliveries[0].status).toBe('downloaded')
+      const list = wrapper.find('[data-testid="delivery-list"]')
+      expect(list.text()).toContain('已下载到浏览器')
+      expect(wrapper.find(`[data-testid="delivery-redownload-${vm.deliveries[0].id}"]`).exists()).toBe(false)
+      expect(wrapper.find('[data-testid="office-status"]').text()).toContain('已下载')
     } finally {
       click.mockRestore()
-      vi.unstubAllGlobals()
     }
   })
 
@@ -211,20 +318,16 @@ describe('OfficeStudio', () => {
     )
     const wrapper = mountStudio('deck')
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    const createObjectURL = vi.fn(() => 'blob:mock-url')
-    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() })
 
     try {
-      await wrapper.find('[data-testid="export-pptx"]').trigger('click')
-      await flushPromises()
-      await nextTick()
+      await approveExport(wrapper, 'pptx')
 
       expect(mocks.selectAction).toHaveBeenCalledWith('pptx')
       const outlineCall = mocks.setParam.mock.calls.find((c) => c[0] === 'outline')
       expect(String(outlineCall?.[1])).toContain('# Marguerite')
       expect(String(outlineCall?.[1])).toContain('- A gentle, work-ready desktop assistant')
       expect(click).not.toHaveBeenCalled()
-      expect(createObjectURL).not.toHaveBeenCalled()
+      expect(urlStubs.createObjectURL).not.toHaveBeenCalled()
       const note = wrapper.find('[data-testid="export-note"]').text()
       expect(note).toContain('Generated competition-deck.pptx')
       expect(note).toContain('/srv/out/competition-deck.pptx')
@@ -232,9 +335,15 @@ describe('OfficeStudio', () => {
       expect(wrapper.emitted('exported')?.[0]).toEqual([
         { format: 'pptx', filename: 'competition-deck.pptx' },
       ])
+
+      const vm = wrapper.vm as unknown as OfficeVm
+      expect(vm.deliveries).toHaveLength(1)
+      expect(vm.deliveries[0].status).toBe('generated')
+      expect(wrapper.find('[data-testid="delivery-list"]').text()).toContain('已生成')
+      expect(wrapper.find('[data-testid="delivery-list"]').text()).toContain('/srv/out/competition-deck.pptx')
+      expect(wrapper.find('[data-testid="office-status"]').text()).toContain('已生成')
     } finally {
       click.mockRestore()
-      vi.unstubAllGlobals()
     }
   })
 
@@ -244,9 +353,7 @@ describe('OfficeStudio', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
     try {
-      await wrapper.find('[data-testid="export-docx"]').trigger('click')
-      await flushPromises()
-      await nextTick()
+      await approveExport(wrapper, 'docx')
 
       expect(click).not.toHaveBeenCalled()
       const note = wrapper.find('[data-testid="export-note"]').text()
@@ -255,6 +362,13 @@ describe('OfficeStudio', () => {
       expect(note).toContain('确认侧车（pyengine 网关）在运行，再重试')
       expect(note).toContain('Nothing was downloaded')
       expect(wrapper.emitted('exported')).toBeUndefined()
+
+      const vm = wrapper.vm as unknown as OfficeVm
+      expect(vm.deliveries).toHaveLength(1)
+      expect(vm.deliveries[0].status).toBe('failed')
+      expect(wrapper.find('[data-testid="delivery-list"]').text()).toContain('生成失败')
+      expect(wrapper.find('[data-testid="delivery-list"]').text()).toContain('OFFICE_GENERATE_FAILED')
+      expect(wrapper.find('[data-testid="office-status"]').text()).toContain('失败')
     } finally {
       click.mockRestore()
     }
@@ -266,9 +380,7 @@ describe('OfficeStudio', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
     try {
-      await wrapper.find('[data-testid="export-docx"]').trigger('click')
-      await flushPromises()
-      await nextTick()
+      await approveExport(wrapper, 'docx')
 
       expect(mocks.run).not.toHaveBeenCalled()
       expect(click).not.toHaveBeenCalled()
@@ -276,6 +388,16 @@ describe('OfficeStudio', () => {
       expect(note).toContain('PACK_NOT_WIRED')
       expect(note).toContain('not registered')
       expect(wrapper.emitted('exported')).toBeUndefined()
+
+      // The request itself was still emitted on approval (A5 behaviour:
+      // the emit happens when the approved run starts, before the
+      // wiring check) — only the pack call is skipped.
+      expect(wrapper.emitted('office-pack-requested')?.[0]).toEqual(['docx'])
+      const vm = wrapper.vm as unknown as OfficeVm
+      expect(vm.deliveries).toHaveLength(1)
+      expect(vm.deliveries[0].status).toBe('not-wired')
+      expect(wrapper.find('[data-testid="delivery-list"]').text()).toContain('未接线')
+      expect(wrapper.find('[data-testid="office-status"]').text()).toContain('未接线')
     } finally {
       click.mockRestore()
     }
@@ -285,37 +407,120 @@ describe('OfficeStudio', () => {
     let resolveRun!: (value: unknown) => void
     mocks.run.mockImplementation(() => new Promise((resolve) => { resolveRun = resolve }))
     const wrapper = mountStudio('enterprise')
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
-    const clickPromise = wrapper.find('[data-testid="export-docx"]').trigger('click')
-    await flushPromises()
-    await nextTick()
-    expect(wrapper.find('[data-testid="export-docx"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.find('[data-testid="export-pptx"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.find('[data-testid="export-note"]').text()).toContain('Generating .docx')
+    try {
+      await wrapper.find('[data-testid="export-docx"]').trigger('click')
+      await nextTick()
+      expect(wrapper.find('[data-testid="approval-card"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="export-docx"]').attributes('disabled')).toBeUndefined()
 
-    resolveRun(okResult('docx'))
-    await clickPromise
-    await flushPromises()
-    await nextTick()
-    expect(wrapper.find('[data-testid="export-docx"]').attributes('disabled')).toBeUndefined()
-    expect(wrapper.find('[data-testid="export-note"]').text()).toContain('Exported enterprise-document.docx')
+      await wrapper.find('[data-testid="approval-allow"]').trigger('click')
+      await flushPromises()
+      await nextTick()
+      expect(wrapper.find('[data-testid="export-docx"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.find('[data-testid="export-pptx"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.find('[data-testid="export-note"]').text()).toContain('Generating .docx')
+
+      resolveRun(okResult('docx'))
+      await flushPromises()
+      await nextTick()
+      expect(wrapper.find('[data-testid="export-docx"]').attributes('disabled')).toBeUndefined()
+      expect(wrapper.find('[data-testid="export-note"]').text()).toContain('Exported enterprise-document.docx')
+      expect(click).toHaveBeenCalledTimes(1)
+    } finally {
+      click.mockRestore()
+    }
   })
 
   it('the outline carries each document type’s own content', () => {
     const enterprise = mountStudio('enterprise')
-    const enterpriseVm = enterprise.vm as unknown as { buildOutline: () => string }
+    const enterpriseVm = enterprise.vm as unknown as OfficeVm
     expect(enterpriseVm.buildOutline()).toContain('# Executive summary')
     expect(enterpriseVm.buildOutline()).toContain('Sign-off: — — Approver')
 
     const deck = mountStudio('deck')
-    const deckVm = deck.vm as unknown as { buildOutline: () => string }
+    const deckVm = deck.vm as unknown as OfficeVm
     expect(deckVm.buildOutline()).toContain('# Three modes, one assistant')
     expect(deckVm.buildOutline()).toContain('- Video — industrial post-production canvas')
 
     const paper = mountStudio('paper')
-    const paperVm = paper.vm as unknown as { buildOutline: () => string }
+    const paperVm = paper.vm as unknown as OfficeVm
     expect(paperVm.buildOutline()).toContain('# Abstract')
     expect(paperVm.buildOutline()).toContain('# Results')
     expect(paperVm.buildOutline()).toContain('[S1]')
+  })
+
+  it('status line is one sentence by default', () => {
+    const wrapper = mountStudio()
+    expect(wrapper.find('[data-testid="office-status"]').text()).toContain('就绪')
+    expect(wrapper.find('[data-testid="delivery-list"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="approval-card"]').exists()).toBe(false)
+  })
+
+  it('denying a pack export requests nothing and never calls run()', async () => {
+    const wrapper = mountStudio()
+    await wrapper.find('[data-testid="export-pptx"]').trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-testid="approval-card"]').exists()).toBe(true)
+    await wrapper.find('[data-testid="approval-deny"]').trigger('click')
+    await nextTick()
+    expect(wrapper.emitted('office-pack-requested')).toBeFalsy()
+    expect(mocks.run).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="export-note"]').text()).toContain('declined')
+    expect(wrapper.find('[data-testid="delivery-list"]').exists()).toBe(false)
+  })
+
+  it('the approval card names office-docs and warns that failures show an error code', async () => {
+    const wrapper = mountStudio()
+    await wrapper.find('[data-testid="export-docx"]').trigger('click')
+    await nextTick()
+    const card = wrapper.find('[data-testid="approval-card"]')
+    expect(card.exists()).toBe(true)
+    expect(card.text()).toContain('office-docs')
+    expect(card.text()).toContain('失败会显示错误码')
+    expect(card.text()).not.toContain('未接线')
+    // Export buttons no longer claim the pack is unwired.
+    expect(wrapper.find('[data-testid="export-docx"]').text()).toContain('via office pack')
+    expect(wrapper.find('[data-testid="export-docx"]').text()).not.toContain('not wired')
+  })
+
+  it('officeStatus tracks the last delivery outcome', async () => {
+    mocks.run.mockResolvedValue(failResult('docx'))
+    const failed = mountStudio('enterprise')
+    await approveExport(failed, 'docx')
+    expect(failed.find('[data-testid="office-status"]').text()).toContain('最近一次交付')
+    expect(failed.find('[data-testid="office-status"]').text()).toContain('失败')
+
+    mocks.run.mockResolvedValue(
+      okResult('pptx', {
+        files: [
+          {
+            name: 'competition-deck.pptx',
+            path: '/srv/out/competition-deck.pptx',
+            bytes: 54321,
+            mime: 'application/octet-stream',
+          },
+        ],
+      }),
+    )
+    const generated = mountStudio('deck')
+    await approveExport(generated, 'pptx')
+    expect(generated.find('[data-testid="office-status"]').text()).toContain('最近一次交付')
+    expect(generated.find('[data-testid="office-status"]').text()).toContain('已生成')
+  })
+
+  it('accent is one ink-blue for every doc type (ref #12, source check)', async () => {
+    const raw = await import('./OfficeStudio.vue?raw')
+    expect(raw.default).toContain('--office-accent: #1e4fa3')
+    expect(raw.default).not.toContain('#b7791f')
+    expect(raw.default).not.toContain('#c0392b')
+    expect(raw.default).not.toContain('#1e4a7a')
+  })
+
+  it('chrome is sans, the document voice stays serif (ref §3.2, source check)', async () => {
+    const raw = await import('./OfficeStudio.vue?raw')
+    expect(raw.default).toContain("font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;")
+    expect(raw.default).toContain('.doc, .doc input, .doc textarea,')
   })
 })

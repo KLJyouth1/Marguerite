@@ -7,7 +7,8 @@
      /api/office/generate, pyengine generates real OOXML) and download
      the real file when the gateway returns a download link — otherwise
      the real server path is reported and nothing is faked. Failure shows
-     the pack's own error code + remedy. See README.md in this directory. -->
+     the pack's own error code + remedy. .docx / .pptx first ask via an
+     approval card; .md / .html stay direct. See README.md in this directory. -->
 <template>
   <section
     :class="['office', `office--${docType}`]"
@@ -34,6 +35,10 @@
         </button>
       </div>
     </header>
+
+    <!-- Status line (ref #2): one sentence is the only status outlet.
+         Deliveries below are level 3; the document itself is level 4. -->
+    <p class="office__status" data-testid="office-status" role="status">{{ officeStatus }}</p>
 
     <!-- ── Enterprise document ──────────────────────────────────── -->
     <div v-if="docType === 'enterprise'" class="office__panel office__panel--enterprise" data-testid="panel-enterprise">
@@ -211,6 +216,58 @@
       </div>
       <p v-if="exportNote" class="office__export-note" data-testid="export-note" role="status">{{ exportNote }}</p>
     </footer>
+
+    <!-- Approval card (ref #9): the office-pack route leaves this
+         layer, so it asks first. Shield + title + explanation +
+         "Allow once" first + "Decline". .md / .html stay direct:
+         they download locally and never leave the browser. -->
+    <div v-if="pendingPack" class="office__approval" data-testid="approval-card" role="alertdialog" aria-label="导出前确认">
+      <svg class="office__approval-shield" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M12 2 L20 5 V11 C20 16.5 16.5 20.5 12 22 C7.5 20.5 4 16.5 4 11 V5 Z" fill="none" stroke="currentColor" stroke-width="1.8" />
+        <path d="M8.5 12 L11 14.5 L15.5 9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <div class="office__approval-body">
+        <h3>导出前确认</h3>
+        <p>导出 .{{ pendingPack }} 需要调用 office-docs 生成真实文件。确认后将生成并下载 .docx/.pptx，失败会显示错误码。</p>
+      </div>
+      <div class="office__approval-actions">
+        <button type="button" data-testid="approval-allow" class="office__btn office__btn--primary" @click="approvePack">允许一次</button>
+        <button type="button" data-testid="approval-deny" class="office__btn" @click="denyPack">拒绝</button>
+      </div>
+    </div>
+
+    <!-- Delivery cards (ref #2 / §5.2): what was produced arrives as
+         a card — expandable, actionable — never as a bare "done" line.
+         The serif note is the assistant's voice; chrome stays sans. -->
+    <div v-if="deliveries.length" class="office__deliveries" data-testid="delivery-list" aria-label="交付记录">
+      <article
+        v-for="d in deliveries"
+        :key="d.id"
+        class="office__delivery"
+        :data-testid="`delivery-${d.id}`"
+      >
+        <div class="office__delivery-body">
+          <h3>{{ d.title }}</h3>
+          <p class="office__delivery-status">{{ deliveryStatusLabel(d.status) }}</p>
+          <p class="office__delivery-note">助手批注：{{ d.note }}</p>
+        </div>
+        <div class="office__delivery-actions">
+          <button
+            v-if="d.status === 'downloaded' && (d.format === 'md' || d.format === 'html')"
+            type="button"
+            class="office__small-btn"
+            :data-testid="`delivery-redownload-${d.id}`"
+            @click="redownload(d.id)"
+          >再次下载</button>
+          <button
+            type="button"
+            class="office__small-btn"
+            :data-testid="`delivery-dismiss-${d.id}`"
+            @click="dismissDelivery(d.id)"
+          >关闭</button>
+        </div>
+      </article>
+    </div>
   </section>
 </template>
 
@@ -352,6 +409,73 @@ const exportBusy = ref(false)
    (there is no `usePacksStore` export). */
 const packs = useCapabilityPacks()
 
+export interface OfficeDelivery {
+  id: string
+  title: string
+  format: ExportFormat | OfficePackFormat
+  filename: string | null
+  status: 'downloaded' | 'generated' | 'failed' | 'not-wired'
+  note: string
+}
+
+const deliveries = ref<OfficeDelivery[]>([])
+const pendingPack = ref<'docx' | 'pptx' | null>(null)
+let deliveryCounter = 0
+
+/** One-sentence office status (ref #2, level 1). */
+const officeStatus = computed(() => {
+  if (pendingPack.value) return `等待确认 · 导出 .${pendingPack.value} （office-docs）`
+  if (exportBusy.value) return '生成中 — office-docs 正在生成文件'
+  const last = deliveries.value[deliveries.value.length - 1]
+  if (last) {
+    const state = last.status === 'downloaded' ? '已下载'
+      : last.status === 'generated' ? '已生成，未下载到浏览器'
+      : last.status === 'failed' ? '失败，未下载'
+      : '未接线，未下载'
+    return `最近一次交付：${last.title} — ${state}`
+  }
+  return '就绪 — 选择文档类型开始'
+})
+
+/** One-line label for a delivery card's status. */
+function deliveryStatusLabel(status: OfficeDelivery['status']): string {
+  return {
+    downloaded: '已下载到浏览器',
+    generated: '已生成 — 见服务端路径，未下载到浏览器',
+    failed: '生成失败 — 未下载任何文件',
+    'not-wired': '未接线 — 未下载任何文件',
+  }[status]
+}
+
+/** Label of the document type on screen, for delivery titles. */
+function docTypeLabel(): string {
+  return docType.value === 'enterprise' ? '企业文档' : docType.value === 'deck' ? '竞赛 PPT' : '科研论文'
+}
+
+function addDelivery(d: Omit<OfficeDelivery, 'id'>): OfficeDelivery {
+  deliveryCounter += 1
+  const item: OfficeDelivery = { ...d, id: `d${deliveryCounter}` }
+  deliveries.value.push(item)
+  return item
+}
+
+function dismissDelivery(id: string): void {
+  deliveries.value = deliveries.value.filter((d) => d.id !== id)
+}
+
+function redownload(id: string): void {
+  const d = deliveries.value.find((x) => x.id === id)
+  if (!d || d.status !== 'downloaded' || !d.filename) return
+  // Pack deliveries cannot be re-downloaded from this layer: the OOXML
+  // lives on the server (or was already downloaded); only .md / .html
+  // can be rebuilt from the document on screen.
+  if (d.format !== 'md' && d.format !== 'html') return
+  const format = d.format as ExportFormat
+  const content = format === 'md' ? buildMarkdown() : buildHtml()
+  downloadFile(d.filename, content, format === 'md' ? 'text/markdown' : 'text/html')
+  exportNote.value = `Exported ${d.filename} — downloaded in your browser.`
+}
+
 /* ── Rehearsal timer ───────────────────────────────────────────── */
 
 const rehearsalSeconds = ref(0)
@@ -432,7 +556,8 @@ const paperSections = [
 
 /* ── Export ────────────────────────────────────────────────────────
    .md / .html: real in-browser download of the local document model.
-   .docx / .pptx: through the wired office-docs pack (see below). */
+   .docx / .pptx: through the wired office-docs pack (see
+   doExportOfficePack below), after an approval card. */
 
 function slug(): string {
   return docType.value === 'enterprise' ? 'enterprise-document' : docType.value === 'deck' ? 'competition-deck' : 'scientific-paper'
@@ -511,8 +636,16 @@ function exportFile(format: ExportFormat): void {
   const content = format === 'md' ? buildMarkdown() : buildHtml()
   downloadFile(filename, content, format === 'md' ? 'text/markdown' : 'text/html')
   exportNote.value = `Exported ${filename} — downloaded in your browser.`
+  addDelivery({
+    title: `${docType.value === 'enterprise' ? '\企业文档' : docType.value === 'deck' ? '\竞赛 PPT' : '\科研论文'} \· ${filename}`,
+    format,
+    filename,
+    status: 'downloaded',
+    note: '\已按页面现有内容生成，再次下载会用最新内容。',
+  })
   emit('exported', { format, filename })
 }
+
 
 function currentTitle(): string {
   if (docType.value === 'enterprise') return enterprise.value.title
@@ -574,6 +707,29 @@ function downloadFromUrl(url: string, filename: string): void {
   anchor.remove()
 }
 
+/** Office-pack export asks first (ref #9); the approved request runs
+ *  doExportOfficePack() through the wired office-docs pack.
+ *  Behaviour change vs. the A5 version, where exportOfficePack()
+ *  ran the pack at once. */
+function exportOfficePack(format: OfficePackFormat): void {
+  if (exportBusy.value) return
+  pendingPack.value = format
+}
+
+function approvePack(): void {
+  if (!pendingPack.value) return
+  const format = pendingPack.value
+  pendingPack.value = null
+  void doExportOfficePack(format)
+}
+
+function denyPack(): void {
+  if (!pendingPack.value) return
+  const format = pendingPack.value
+  pendingPack.value = null
+  exportNote.value = `Export .${format} declined — nothing was requested or downloaded.`
+}
+
 /**
  * .docx / .pptx through the wired office-docs pack: select the pack +
  * action, set title/subtitle/outline from the document on screen, then
@@ -584,9 +740,9 @@ function downloadFromUrl(url: string, filename: string): void {
  * returns a download link; without one, the real server path is
  * reported and nothing is downloaded. Failure shows the pack's own
  * error code + remedy. A missing/unregistered pack is reported, never
- * treated as success.
+ * treated as success. Each outcome also lands as a delivery card.
  */
-async function exportOfficePack(format: OfficePackFormat): Promise<void> {
+async function doExportOfficePack(format: OfficePackFormat): Promise<void> {
   if (exportBusy.value) return
   exportBusy.value = true
   exportNote.value = `Generating .${format} via the office pack…`
@@ -596,6 +752,13 @@ async function exportOfficePack(format: OfficePackFormat): Promise<void> {
     packs.selectAction(format)
     if (packs.activePack.value.id !== 'office-docs') {
       exportNote.value = `Export .${format} failed (PACK_NOT_WIRED): the office-docs pack is not registered, so nothing was generated or downloaded.`
+      addDelivery({
+        title: `${docTypeLabel()} · .${format}`,
+        format,
+        filename: null,
+        status: 'not-wired',
+        note: 'office-docs 未注册，本次未调用 run()，没有文件。',
+      })
       return
     }
     packs.setParam('template', 'formal-report')
@@ -609,19 +772,54 @@ async function exportOfficePack(format: OfficePackFormat): Promise<void> {
       if (file?.downloadUrl) {
         downloadFromUrl(file.downloadUrl, file.name)
         exportNote.value = `Exported ${file.name}${summary} — download started.`
+        addDelivery({
+          title: `${docTypeLabel()} · ${file.name}`,
+          format,
+          filename: file.name,
+          status: 'downloaded',
+          note: '已按页面现有内容生成，真实文件已下载到浏览器。',
+        })
       } else if (file) {
         exportNote.value = `Generated ${file.name}${summary}. Saved at ${file.path} — no browser download (the gateway returned no download link).`
+        addDelivery({
+          title: `${docTypeLabel()} · ${file.name}`,
+          format,
+          filename: file.name,
+          status: 'generated',
+          note: `已生成，未下载到浏览器。服务端路径：${file.path}。`,
+        })
       } else {
         exportNote.value = `Generated .${format}${summary}, but the pack returned no file. Nothing was downloaded.`
+        addDelivery({
+          title: `${docTypeLabel()} · .${format}`,
+          format,
+          filename: null,
+          status: 'failed',
+          note: 'office pack 返回成功，但未返回任何文件，未下载。',
+        })
       }
       emit('exported', { format, filename: file?.name ?? `${slug()}.${format}` })
     } else {
       const remedy = result.remedy ? ` ${result.remedy}` : ''
       exportNote.value = `Export .${format} failed (${result.code ?? 'OFFICE_GENERATE_FAILED'}): ${result.error ?? 'unknown error'}.${remedy} Nothing was downloaded.`
+      addDelivery({
+        title: `${docTypeLabel()} · .${format}`,
+        format,
+        filename: null,
+        status: 'failed',
+        note: `失败（${result.code ?? 'OFFICE_GENERATE_FAILED'}）：${result.error ?? 'unknown error'}。${result.remedy ?? ''}`,
+      })
     }
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error)
     exportNote.value = `Export .${format} failed: ${message}. Nothing was downloaded.`
+    addDelivery({
+      title: `${docTypeLabel()} · .${format}`,
+      format,
+      filename: null,
+      status: 'failed',
+      note: `失败：${message}。`,
+    })
   } finally {
     exportBusy.value = false
   }
@@ -640,6 +838,13 @@ defineExpose({
   exportFile,
   exportOfficePack,
   exportBusy,
+  approvePack,
+  denyPack,
+  dismissDelivery,
+  redownload,
+  pendingPack,
+  deliveries,
+  officeStatus,
   startRehearsal,
   stopRehearsal,
   resetRehearsal,
@@ -660,16 +865,22 @@ defineExpose({
 /* Office visual language: light paper, generous whitespace, serif
    display headings. Deliberately unlike Coding (slate/mint/mono) and
    Video (dark/amber). Per-type accent via --office-accent. */
+/* Chrome is sans; serif belongs to the document voice and the
+   assistant's notes only (ref §3.2). Accent is one ink-blue
+   (#1e4fa3, the office token) for every doc type, used only on
+   interactive elements and capped at ~5% of the picture (ref #12).
+   The old per-type accents (enterprise gold, deck stage-red,
+   paper ink-blue) are retired. */
 .office {
   --paper: #fdfbf6;
   --paper-2: #ffffff;
   --ink: #26221c;
   --ink-soft: #6b6257;
   --line: #e8dfd0;
-  --office-accent: #b7791f;
+  --office-accent: #1e4fa3;
   background: var(--paper);
   color: var(--ink);
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -677,9 +888,9 @@ defineExpose({
   min-height: 100%;
   box-sizing: border-box;
 }
-.office--enterprise { --office-accent: #b7791f; } /* paper-warm */
-.office--deck { --office-accent: #c0392b; }      /* bold stage-red */
-.office--paper { --office-accent: #1e4a7a; }     /* ink-blue */
+.office--enterprise { --office-accent: #1e4fa3; } /* unified ink-blue */
+.office--deck { --office-accent: #1e4fa3; }      /* unified ink-blue */
+.office--paper { --office-accent: #1e4fa3; }     /* unified ink-blue */
 .office h2 { font-size: 28px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
 .office h3 { font-size: 19px; margin: 0 0 8px; }
 .office p { margin: 0; line-height: 1.65; }
@@ -708,6 +919,10 @@ defineExpose({
 }
 .office__type-btn--active { background: var(--office-accent); border-color: var(--office-accent); color: #fff; }
 .office__panel { max-width: 860px; width: 100%; margin: 0 auto; }
+.office__status { margin: 0; color: var(--ink-soft); font-size: 13px; }
+/* Serif is the document / assistant voice (ref §3.2). */
+.doc, .doc input, .doc textarea,
+.office__delivery-note { font-family: Georgia, 'Times New Roman', serif; }
 .doc { background: var(--paper-2); border: 1px solid var(--line); border-radius: 4px; padding: 40px 48px; box-shadow: 0 2px 12px rgba(38, 34, 28, 0.06); }
 .doc__cover { text-align: center; border-bottom: 1px solid var(--line); padding-bottom: 24px; margin-bottom: 24px; }
 .doc__kicker { text-transform: uppercase; letter-spacing: 0.18em; font-size: 12px; color: var(--office-accent); }
@@ -783,5 +998,29 @@ defineExpose({
 .office__export { border-top: 1px solid var(--line); padding-top: 16px; }
 .office__export-group { display: flex; gap: 10px; flex-wrap: wrap; }
 .office__export-note { margin-top: 10px; color: var(--ink-soft); font-style: italic; }
+
+/* Approval card (ref #9): shield + title + explanation; "Allow once"
+   (ink-blue, first) vs "Decline" (ghost). */
+.office__approval {
+  display: flex; gap: 12px; align-items: flex-start;
+  background: var(--paper-2); border: 1px solid var(--office-accent); border-radius: 8px; padding: 14px;
+}
+.office__approval-shield { color: var(--office-accent); flex-shrink: 0; margin-top: 2px; }
+.office__approval-body { flex: 1; min-width: 0; }
+.office__approval-body h3 { margin: 0 0 4px; font-size: 16px; }
+.office__approval-body p { color: var(--ink-soft); font-size: 14px; }
+.office__approval-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+/* Delivery cards (ref §5.2): what was produced arrives as a card. */
+.office__deliveries { display: flex; flex-direction: column; gap: 10px; }
+.office__delivery {
+  display: flex; gap: 12px; align-items: flex-start; justify-content: space-between;
+  background: var(--paper-2); border: 1px solid var(--line); border-left: 3px solid var(--office-accent);
+  border-radius: 8px; padding: 14px;
+}
+.office__delivery-body h3 { margin: 0 0 4px; font-size: 16px; }
+.office__delivery-status { color: var(--ink-soft); font-size: 13px; }
+.office__delivery-note { color: var(--ink-soft); font-style: italic; font-size: 14px; margin-top: 6px; }
+.office__delivery-actions { display: flex; gap: 8px; flex-shrink: 0; }
 @media (max-width: 640px) { .office { padding: 16px; } .doc { padding: 24px 20px; } }
 </style>

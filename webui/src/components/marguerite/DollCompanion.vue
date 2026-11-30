@@ -12,6 +12,7 @@
     :data-state="state"
     :data-mode="mode"
     :data-reduced-motion="reducedMotion ? 'true' : 'false'"
+    :data-static="isSmall ? 'true' : 'false'"
     :style="cssVars"
     role="img"
     :aria-label="ariaLabel"
@@ -112,6 +113,16 @@
       </g>
     </svg>
 
+    <!-- status dot: the doll itself is the status indicator (ref #2).
+         Breathes at 2.4s while working / thinking / listening; steady otherwise.
+         Small dolls (<44px) render a static dot. -->
+    <span
+      v-if="state === 'working' || state === 'thinking' || state === 'listening'"
+      class="doll-status-dot"
+      data-testid="doll-status-dot"
+      aria-hidden="true"
+    />
+
     <!-- error: a gentle offer of help — never an alarm -->
     <span v-if="state === 'error'" class="doll-help">Need a hand?</span>
     <span v-if="state === 'listening'" class="doll-caption">Listening…</span>
@@ -122,7 +133,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { CSSProperties } from 'vue'
-import { getModeTokens } from './tokens'
+import { getModeTokens, sharedMotion } from './tokens'
 import type { ModeId } from './tokens'
 
 export type DollState =
@@ -158,14 +169,21 @@ const cssVars = computed<CSSProperties>(() => ({
   '--doll-accent': tokens.value.doll.accent,
   '--doll-accent-soft': tokens.value.doll.accentSoft,
   '--doll-bob': tokens.value.motion.dollBob,
+  '--doll-breathe': tokens.value.motion.breathe,
   '--doll-easing': tokens.value.motion.easing,
+  '--doll-mark-lock': sharedMotion.markLock,
 } as CSSProperties))
 
 const dollClasses = computed(() => [
   `doll--${props.state}`,
   `doll--${props.mode}`,
   { 'doll--reduced-motion': reducedMotion.value },
+  { 'doll--static': isSmall.value },
 ])
+
+/** Small dolls (<44px) render a still frame only — no motion, no
+ *  breathing dot animation (ref #10 / §6.3). */
+const isSmall = computed(() => props.size < 44)
 
 const ariaLabel = computed(() => {
   const stateText: Record<DollState, string> = {
@@ -211,7 +229,8 @@ onUnmounted(() => {
   --doll-blush: #f4a7b8;
   --doll-accent: #e58aa0;
   --doll-accent-soft: #fde3ea;
-  --doll-bob: 3.8s;
+  --doll-bob: 2.4s;
+  --doll-breathe: 2.4s;
   --doll-easing: cubic-bezier(0.34, 1.56, 0.64, 1);
   user-select: none;
 }
@@ -292,6 +311,23 @@ onUnmounted(() => {
   transform-origin: 100px 100px;
 }
 
+.doll-status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--doll-accent);
+  /* Working language: one breath, 2.4s in + 2.4s out, ease-in-out (ref #4). */
+  animation: doll-breathe var(--doll-breathe) ease-in-out infinite;
+}
+
+/* Mode change: accessory colour cross-fades instead of snapping
+   (ref §5.2 — 220–300ms ease-out on mode switch). */
+.doll-body-group .accessory path,
+.doll-body-group .accessory rect,
+.doll-body-group .accessory circle {
+  transition: fill 260ms ease-out, stroke 260ms ease-out;
+}
+
 .accessory-video path,
 .accessory-video rect {
   fill: var(--doll-accent);
@@ -333,7 +369,7 @@ onUnmounted(() => {
 
 /* idle — slow blink + gentle bob */
 .doll--idle .doll-body-group {
-  animation: doll-bob var(--doll-bob) ease-in-out infinite;
+  animation: doll-bob var(--doll-breathe) ease-in-out infinite;
 }
 .doll--idle .eye {
   animation: doll-blink 4.4s ease-in-out infinite;
@@ -377,7 +413,7 @@ onUnmounted(() => {
   animation: doll-spin 1.6s linear infinite;
 }
 .doll--working .doll-body-group {
-  animation: doll-bob 2.2s ease-in-out infinite;
+  animation: doll-bob var(--doll-breathe) ease-in-out infinite;
 }
 
 /* done — happy bounce + closed-eye smile */
@@ -410,6 +446,10 @@ onUnmounted(() => {
   animation-delay: 0.3s;
 }
 
+@keyframes doll-breathe {
+  0%, 100% { opacity: 0.45; transform: scale(0.86); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
 @keyframes doll-bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-4px); }
@@ -441,6 +481,17 @@ onUnmounted(() => {
 @keyframes doll-twinkle {
   0%, 100% { opacity: 0.4; transform: scale(0.85); }
   50% { opacity: 1; transform: scale(1.1); }
+}
+
+/* Small dolls (<44px): still frame only (ref #10 / §6.3). */
+.doll--static *,
+.doll--static *::before,
+.doll--static *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.doll--static .doll-status-dot {
+  opacity: 0.8;
 }
 
 /* prefers-reduced-motion: no bobbing, blinking, hopping or spinning. */

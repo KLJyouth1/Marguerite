@@ -36,6 +36,31 @@
       </p>
     </header>
 
+    <!-- Status line (ref #2): one sentence is the only status outlet.
+         Level 1: idle / waiting. Level 2: what was requested.
+         Level 3: click to expand build details. Level 4 (terminal
+         output) stays folded in the terminal pane below. -->
+    <div class="coding__statusbar">
+      <button
+        type="button"
+        class="coding__status"
+        :class="{ 'is-busy': !!pendingAction }"
+        data-testid="build-status"
+        :aria-expanded="buildDetailsOpen"
+        aria-controls="coding-build-details"
+        @click="toggleBuildDetails"
+      >
+        <span class="coding__status-dot" :class="{ 'is-busy': !!pendingAction }" aria-hidden="true" />
+        <span>{{ buildStatus }}</span>
+        <span class="coding__status-caret" aria-hidden="true">{{ buildDetailsOpen ? '\u25b4' : '\u25be' }}</span>
+      </button>
+      <div v-if="buildDetailsOpen" id="coding-build-details" class="coding__build-details" data-testid="build-details">
+        <p>活动目标：{{ activeTargetLabel }}</p>
+        <p>最近请求：{{ lastRequest ?? '\u2014 暂无' }}</p>
+        <p>终端行数：{{ terminalLines.length }}（默认折叠，点开查看）</p>
+      </div>
+    </div>
+
     <!-- ── Target cards ─────────────────────────────────────────── -->
     <div class="coding__targets" data-testid="target-cards" aria-label="Build targets">
       <article
@@ -146,10 +171,49 @@
       </aside>
     </div>
 
+    <!-- Approval card (ref #9): tool execution is confirmed here first.
+         Shield + title + what will happen + "Allow once" first +
+         optional "always allow for this project" + revocable record
+         (the remembered list is exposed and cleared via revokeRemembered).
+         Nothing is executed by this layer either way. -->
+    <div v-if="pendingAction" class="coding__approval" data-testid="approval-card" role="alertdialog" aria-label="运行前确认">
+      <svg class="coding__approval-shield" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M12 2 L20 5 V11 C20 16.5 16.5 20.5 12 22 C7.5 20.5 4 16.5 4 11 V5 Z" fill="none" stroke="currentColor" stroke-width="1.8" />
+        <path d="M8.5 12 L11 14.5 L15.5 9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <div class="coding__approval-body">
+        <h3>运行前确认</h3>
+        <p>将在项目 <code>{{ currentProjectId }}</code> 上请求{{ pendingAction.kind === 'run' ? '运行' : '测试' }}。本层不执行任何命令，只把请求交给宿主。</p>
+        <label class="coding__approval-remember">
+          <input type="checkbox" v-model="rememberAlways" data-testid="approval-remember" />
+          仅在此项目始终允许
+        </label>
+      </div>
+      <div class="coding__approval-actions">
+        <button type="button" data-testid="approval-allow" class="coding__btn coding__btn--primary" @click="approvePending">允许一次</button>
+        <button type="button" data-testid="approval-deny" class="coding__btn" @click="denyPending">拒绝</button>
+      </div>
+    </div>
+
+    <!-- Operation capsule (ref #11): a floating pill carries the
+         outstanding request; it never pushes content aside. -->
+    <div v-if="capsuleVisible" class="coding__capsule" data-testid="op-capsule" role="status">
+      <span class="coding__capsule-ring" aria-hidden="true" />
+      <span>{{ capsuleText }}</span>
+      <button type="button" data-testid="capsule-dismiss" class="coding__capsule-dismiss" aria-label="关闭提示" @click="dismissCapsule">\u00d7</button>
+    </div>
+
     <!-- ── Terminal ─────────────────────────────────────────────── -->
-    <div class="coding__terminal" data-testid="terminal-pane" aria-label="Terminal">
+    <div class="coding__terminal" :class="{ 'is-collapsed': !terminalOpen }" data-testid="terminal-pane" aria-label="Terminal">
       <div class="coding__terminal-bar">
         <span>Terminal</span>
+        <button
+          type="button"
+          class="coding__terminal-toggle"
+          data-testid="terminal-toggle"
+          :aria-expanded="terminalOpen"
+          @click="toggleTerminal"
+        >{{ terminalOpen ? '\u6536起终端' : '\u5c55开终端' }}</button>
         <span class="coding__terminal-dir">{{ currentDirectory }}</span>
       </div>
       <ol class="coding__terminal-lines">
@@ -391,6 +455,28 @@ const activeToolContext = ref('')
 const terminalLines = ref<string[]>([])
 const terminalInput = ref('')
 const lastRequest = ref<string | null>(null)
+const terminalOpen = ref(false)
+const buildDetailsOpen = ref(false)
+const pendingAction = ref<{ kind: 'run' | 'test' } | null>(null)
+const rememberAlways = ref(false)
+const rememberedProjects = ref<Set<string>>(new Set())
+const capsuleVisible = ref(false)
+const capsuleText = ref('')
+
+/** One-sentence build status (ref #2, level 1/2). */
+const buildStatus = computed(() => {
+  if (pendingAction.value) return `\u7b49待确认 \u00b7 \u8bf7求${pendingAction.value.kind === 'run' ? '\u8fd0行' : '\u6d4b试'} ${activeTargetLabel.value}`
+  if (lastRequest.value) return lastRequest.value
+  return `\u5c31绪 \u2014 \u9009择目标后\u8fd0行或测试\uff08${activeTargetLabel.value}\uff09`
+})
+
+function toggleBuildDetails(): void {
+  buildDetailsOpen.value = !buildDetailsOpen.value
+}
+
+function toggleTerminal(): void {
+  terminalOpen.value = !terminalOpen.value
+}
 
 function applyProject(project: CodingProject): void {
   // One synchronous block: directory + file tree + editor file + tool
@@ -434,16 +520,59 @@ function runCommand(command: string): void {
   terminalInput.value = ''
 }
 
+/** Run / Test now open the approval card first (ref #9). A project
+ *  the user marked "always allow" skips the card; the approval is
+ *  revocable via revokeRemembered(). Behaviour change vs. the
+ *  previous version, where requestRun/requestTest emitted at once. */
 function requestRun(): void {
-  lastRequest.value = 'Run requested — not executed (no backend in this layer)'
-  terminalLines.value.push('$ run — requested, not executed (no backend in this layer)')
-  emit('run-requested', { kind: 'run', projectId: currentProjectId.value })
+  requestAction('run')
 }
 
 function requestTest(): void {
-  lastRequest.value = 'Test requested — not executed (no backend in this layer)'
-  terminalLines.value.push('$ test — requested, not executed (no backend in this layer)')
-  emit('run-requested', { kind: 'test', projectId: currentProjectId.value })
+  requestAction('test')
+}
+
+function requestAction(kind: 'run' | 'test'): void {
+  if (rememberedProjects.value.has(currentProjectId.value)) {
+    doRequest(kind)
+    return
+  }
+  rememberAlways.value = false
+  pendingAction.value = { kind }
+}
+
+function approvePending(): void {
+  if (!pendingAction.value) return
+  const kind = pendingAction.value.kind
+  if (rememberAlways.value) rememberedProjects.value.add(currentProjectId.value)
+  pendingAction.value = null
+  doRequest(kind)
+}
+
+function denyPending(): void {
+  if (!pendingAction.value) return
+  const kind = pendingAction.value.kind
+  pendingAction.value = null
+  lastRequest.value = `${kind === 'run' ? 'Run' : 'Test'} declined by user — nothing was requested`
+}
+
+/** Revoke a remembered "always allow" for one project (or all). */
+function revokeRemembered(projectId?: string): void {
+  if (projectId) rememberedProjects.value.delete(projectId)
+  else rememberedProjects.value.clear()
+}
+
+function dismissCapsule(): void {
+  capsuleVisible.value = false
+}
+
+function doRequest(kind: 'run' | 'test'): void {
+  const label = kind === 'run' ? 'Run' : 'Test'
+  lastRequest.value = `${label} requested — not executed (no backend in this layer)`
+  terminalLines.value.push(`$ ${kind} — requested, not executed (no backend in this layer)`)
+  capsuleText.value = `\u5df2请求${kind === 'run' ? '\u8fd0行' : '\u6d4b试'} \u00b7 ${activeTargetLabel.value} \u00b7 \u7b49待宿主执行`
+  capsuleVisible.value = true
+  emit('run-requested', { kind, projectId: currentProjectId.value })
 }
 
 /* ── Derived ───────────────────────────────────────────────────── */
@@ -499,6 +628,20 @@ defineExpose({
   runCommand,
   requestRun,
   requestTest,
+  approvePending,
+  denyPending,
+  revokeRemembered,
+  dismissCapsule,
+  toggleTerminal,
+  toggleBuildDetails,
+  pendingAction,
+  rememberAlways,
+  rememberedProjects,
+  capsuleVisible,
+  capsuleText,
+  terminalOpen,
+  buildDetailsOpen,
+  buildStatus,
   currentProjectId,
   currentDirectory,
   fileTree,
@@ -539,6 +682,64 @@ defineExpose({
 .coding h2, .coding h3 { margin: 0; font-size: 13px; letter-spacing: 0.04em; }
 .coding p { margin: 0; }
 .coding code { font-family: inherit; }
+
+/* Status line (ref #2): one sentence, hairline box, breathing dot
+   while an approval is outstanding. */
+.coding__statusbar { background: var(--slate-950); border: 1px solid var(--slate-800); border-radius: 8px; padding: 6px 10px; }
+.coding__status {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: none; border: 1px solid transparent; border-radius: 999px;
+  color: var(--slate-400); font: inherit; font-size: 12px;
+  padding: 4px 10px 4px 6px; cursor: pointer;
+}
+.coding__status:hover { border-color: var(--slate-700); }
+.coding__status.is-busy { color: var(--mint); background: #0f2a22; }
+.coding__status-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 999px; background: var(--slate-400); }
+.coding__status-dot.is-busy { background: var(--mint); animation: coding-breathe 2.4s ease-in-out infinite; }
+@keyframes coding-breathe {
+  0%, 100% { opacity: 0.45; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+.coding__status-caret { font-size: 10px; opacity: 0.7; }
+.coding__build-details { display: flex; flex-direction: column; gap: 4px; padding: 6px 4px 4px; color: var(--slate-400); font-size: 11px; }
+.coding__build-details p { margin: 0; }
+
+/* Approval card (ref #9): shield + title + explanation; "Allow once"
+   (mint, first) vs "Decline" (ghost). Mint only on the primary action. */
+.coding__approval {
+  display: flex; gap: 12px; align-items: flex-start;
+  background: var(--slate-950); border: 1px solid var(--mint); border-radius: 8px; padding: 12px;
+}
+.coding__approval-shield { color: var(--mint); flex-shrink: 0; margin-top: 2px; }
+.coding__approval-body { flex: 1; min-width: 0; }
+.coding__approval-body p { color: var(--slate-400); font-size: 11px; margin: 6px 0; line-height: 1.6; }
+.coding__approval-body code { color: var(--mint); }
+.coding__approval-remember { display: flex; gap: 6px; align-items: center; color: var(--slate-400); font-size: 11px; cursor: pointer; }
+.coding__approval-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+/* Operation capsule (ref #11): floats, slides in 320ms, breathing ring. */
+.coding__capsule {
+  position: sticky; bottom: 8px; z-index: 5;
+  display: flex; align-items: center; gap: 10px;
+  align-self: flex-start; max-width: 100%;
+  background: var(--slate-950); border: 1px solid var(--mint); border-radius: 999px;
+  padding: 8px 8px 8px 12px; font-size: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  animation: coding-capsule-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes coding-capsule-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.coding__capsule-ring {
+  width: 10px; height: 10px; flex-shrink: 0; border-radius: 999px;
+  border: 2px solid var(--mint); animation: coding-breathe 2.4s ease-in-out infinite;
+}
+.coding__capsule-dismiss { background: none; border: none; color: var(--slate-400); font: inherit; font-size: 14px; cursor: pointer; padding: 0 6px; }
+.coding__capsule-dismiss:hover { color: var(--mint); }
+
+/* Terminal folded by default (ref #2): the lines stay in the DOM so
+   nothing is lost, but the pane collapses to its bar until opened. */
+.coding__terminal-toggle { background: none; border: 1px solid var(--slate-700); border-radius: 4px; color: var(--mint); font: inherit; font-size: 11px; padding: 2px 8px; cursor: pointer; }
+.coding__terminal.is-collapsed .coding__terminal-lines,
+.coding__terminal.is-collapsed .coding__terminal-input-row { display: none; }
 
 .coding__header {
   display: flex;
@@ -676,6 +877,10 @@ defineExpose({
 .coding__terminal-input-row { display: flex; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--slate-800); color: var(--mint); }
 .coding__terminal-input { flex: 1; background: transparent; border: none; outline: none; color: var(--slate-200); font: inherit; }
 
+@media (prefers-reduced-motion: reduce) {
+  .coding__status-dot.is-busy, .coding__capsule-ring { animation: none !important; opacity: 1; }
+  .coding__capsule { animation: none; }
+}
 @media (max-width: 760px) {
   .coding__workbench { grid-template-columns: 1fr; }
 }
