@@ -15,8 +15,20 @@
    已是通用复式总账，字段比数据模型 §2.2.2 的 ``mt_cash_ledger``
    只多不少；现金分录写 ``mt_ledger_entries``，科目由
    ``mt_chart_of_accounts.code`` 映射到 ``mt_accounts`` 平台行。
-2. 余额允许短暂为负到 -500 积分（主文档 §2.5 透支规则优先于
-   数据模型 §2.1.1 / §3.4 的 ``CHECK >= 0``，后者待修订）。
+2. 余额下限为 0（已定口径，2026-11-30；旧口径“余额可到 -500”已废止）：
+   结算扣到 0 为止，余额永不为负；宽限 -50 只是预检放行额度
+   （``can_start_task``：余额 - 预估 >= -50 即可开工），不是余额下限；
+   欠账上限 500 只在 ``mt_deferred_debts`` 表里执行（决定 3，迁移 012）：
+   超支的积分记该表，下次充值先按时间顺序整笔抵扣。数据模型 §2.1.1 /
+   §3.4 的 ``CHECK >= 0`` 是对的；011 迁移里的 ``CHECK >= -500`` 由
+   新迁移 013 改回 ``>= 0``（011 已上桥，只追加不修改）。
+   调用方现状（2026-11-30 核查）：在本次拉取的 server 文件
+   （relay.py、relay_credits.py、engine.py、db.py）中，未见任何模块
+   import 本模块或调用 post_credit / consume_points / can_start_task /
+   record_manual_recharge（relay.py 走 mt_quota_balances +
+   relay_credits，不走本账本）。因此本次改动只按函数契约改，不假设
+   调用方；谁调 consume_points、充值流程何时调欠账结清，待后续接线
+   工作另行验证。
 3. 审计“七类”在两份设计稿里实际都列了 8 项（多出“欠账豁免”），
    本模块按 8 项实现，并注明计数出入。
 
@@ -47,6 +59,11 @@ import uuid
 __all__ = [
     "LedgerError",
     "MAX_DEBT_POINTS",
+    "BALANCE_FLOOR",
+    "GRACE_ALLOWANCE_POINTS",
+    "allocate_recharge_to_debts",
+    "open_deferred_total",
+    "settle_deferred_debts_on_recharge",
     "BOOKKEEPING_ENTITY",
     "CHART_OF_ACCOUNTS",
     "AUDIT_ACTIONS",
@@ -70,8 +87,18 @@ __all__ = [
 # 常量
 # ---------------------------------------------------------------------------
 
-#: 单用户累计欠账上限（积分）。主文档 §2.5 建议值 500，待 Noah / 会计确认；
-#: 阶段 1 按 500 实现（任务要求），调整时只改这一处 + 落地说明。
+#: 余额下限（积分）：已定口径，余额永不为负。结算扣到 0 为止。
+BALANCE_FLOOR = 0
+
+#: 预检放行额度（积分）：余额 - 预估 >= -50 即可开工。宽限只是预检
+#: 放行额度，不是余额下限；与 relay_credits.CREDIT_OVERDRAFT_LIMIT
+#: 同值 50，两处须保持一致（改一处必须改另一处 + engine.py 的锚点注释）。
+GRACE_ALLOWANCE_POINTS = 50
+
+#: 单用户未结递延欠账上限（积分）：只在 mt_deferred_debts 表里执行
+#: （未结合计 <= 500）；不是余额下限，余额下限是 0（见 BALANCE_FLOOR）。
+#: 主文档 §2.5 建议值 500，待 Noah / 会计确认；阶段 1 按 500 实现
+#: （任务要求），调整时只改这一处 + 落地说明。
 MAX_DEBT_POINTS = 500
 
 #: 记账主体：公司（Noah 2026-11-30 00:58 已定，有对公账户）。
@@ -281,6 +308,147 @@ def _totals_delta(kind: str, delta: int) -> dict:
     return {}  # reversal 不动累计口径（冲正只冲余额，不改“累计充值/消耗”）
 
 
+def allocate_recharge_to_debts(debts, recharge_credits: int) -> dict:
+    """充值抵扣未结欠账的纯计算：按创建时间顺序逐笔结清（决定 3）。
+
+    与 ``relay_credits.allocate_recharge_to_debts`` 同口径、同返回值，
+    两处须保持一致，不另造一套：``debts`` 是未结欠账行，每行含 ``id`` /
+    ``credits``（正整数）/ ``created_at_ms``；返回 ``{"settled":
+    [{"id", "credits"}], "settled_credits": int, "remaining_credits":
+    int}``——``remaining_credits`` 是抵扣完后才能记入余额的部分。
+    只做纯计算，不碰数据库。只整笔结清：剩余充值不够整笔结清下一笔时
+    即停止，剩余部分记入余额，不拆笔、不跳过（拆笔会改写欠账行金额，
+    丢了原始欠账数）。
+    """
+    remaining = max(0, int(recharge_credits))
+    ordered = sorted(
+        (d for d in (debts or []) if int(d.get("credits", 0)) > 0),
+        key=lambda d: (int(d.get("created_at_ms", 0)), str(d.get("id", ""))),
+    )
+    settled: list[dict] = []
+    settled_credits = 0
+    for debt in ordered:
+        amount = int(debt["credits"])
+        if remaining < amount:
+            break
+        settled.append({"id": str(debt["id"]), "credits": amount})
+        settled_credits += amount
+        remaining -= amount
+    return {
+        "settled": settled,
+        "settled_credits": settled_credits,
+        "remaining_credits": remaining,
+    }
+
+
+def open_deferred_total(conn, user_id: str) -> int:
+    """该用户未结欠账合计（积分，mt_deferred_debts status='open' 之和）。
+
+    表不存在时（012 未应用）返回 0；调用方在需要写欠账的路径上须先经
+    ``_require_deferred_table`` 显式报错，不许把“表不存在”当成“无欠账”。
+    """
+    try:
+        row = _fetchone(
+            conn,
+            "SELECT COALESCE(SUM(credits),0) AS total FROM mt_deferred_debts "
+            "WHERE user_id=? AND status='open'",
+            (user_id,),
+        )
+    except Exception:
+        return 0
+    return int(row["total"]) if row is not None else 0
+
+
+def _require_deferred_table(conn) -> None:
+    """写欠账前确认 mt_deferred_debts 表存在（012 已应用）。
+
+    表不存在时抛错、不静默丢欠账：欠账是负债，不许在无表可记的情况下
+    把缺口一扣了之或假装没发生。
+    """
+    try:
+        _fetchone(conn, "SELECT 1 AS present FROM mt_deferred_debts LIMIT 1")
+    except Exception as exc:
+        raise LedgerError(
+            "DEFERRED_DEBT_TABLE_MISSING",
+            "mt_deferred_debts 表不存在：请先应用 012 迁移再结算超支部分",
+        ) from exc
+
+
+def _record_deferred_debt(conn, *, user_id: str, org_id: str | None,
+                          credits: int, source_task_id: str, now: int) -> dict:
+    """记一笔递延欠账进 mt_deferred_debts（决定 3）。
+
+    ``credits`` 必须是正整数；同一 (user_id, source_task_id) 只记一次
+    （UNIQUE 约束；撞键时返回已存在的行，不抛错）。欠账是负债表，
+    不是余额表：只追加行，不改任何账本流水。返回 ``{"recorded": bool,
+    "row": dict | None}``。
+    """
+    try:
+        conn.execute(
+            "INSERT INTO mt_deferred_debts"
+            "(id,user_id,org_id,credits,source_task_id,created_at_ms,"
+            " settled_at_ms,status)"
+            " VALUES(?,?,?,?,?,?,NULL,'open')",
+            (new_id(), user_id, org_id, int(credits), source_task_id, now),
+        )
+        # 是否记上以实际读到的行判定，不依赖各驱动的 rowcount 口径。
+        row = _fetchone(
+            conn,
+            "SELECT * FROM mt_deferred_debts WHERE user_id=? AND source_task_id=?",
+            (user_id, source_task_id),
+        )
+        return {"recorded": row is not None, "row": row}
+    except sqlite3.IntegrityError:
+        # UNIQUE (user_id, source_task_id) 撞键：此前已记过同一笔欠账。
+        row = _fetchone(
+            conn,
+            "SELECT * FROM mt_deferred_debts WHERE user_id=? AND source_task_id=?",
+            (user_id, source_task_id),
+        )
+        return {"recorded": False, "row": row}
+
+
+def settle_deferred_debts_on_recharge(conn, *, user_id: str,
+                                      recharge_credits: int, now: int) -> dict:
+    """充值抵扣：按创建时间顺序结清未结欠账（决定 3）。
+
+    抵扣完余额才增加——返回的 ``remaining_credits`` 才是可入账的充值
+    余额，调用方只把这部分记入积分余额。分配口径复用
+    ``allocate_recharge_to_debts``（与 relay_credits 同口径）；
+    只整笔结清，不够结清下一笔时剩余部分记入余额。表不存在时（012
+    未应用）视作无欠账、原样返回（无欠账可抵扣；欠账不可能存在于
+    无表之时）。结清的行把状态置 ``settled`` 并写 settled_at_ms；
+    账本流水（mt_credit_ledger）仍只追加、不修改。
+    """
+    remaining = max(0, int(recharge_credits))
+    if not user_id or remaining <= 0:
+        return {"settled": [], "settled_credits": 0,
+                "remaining_credits": remaining}
+    try:
+        rows = _fetchall(
+            conn,
+            "SELECT id,credits,created_at_ms FROM mt_deferred_debts "
+            "WHERE user_id=? AND status='open' "
+            "ORDER BY created_at_ms ASC, id ASC",
+            (user_id,),
+        )
+    except Exception:
+        return {"settled": [], "settled_credits": 0,
+                "remaining_credits": remaining}
+    debts = [{"id": str(r["id"]), "credits": int(r["credits"]),
+              "created_at_ms": int(r["created_at_ms"])} for r in rows]
+    plan = allocate_recharge_to_debts(debts, remaining)
+    if not plan["settled"]:
+        return plan
+    for item in plan["settled"]:
+        conn.execute(
+            "UPDATE mt_deferred_debts SET status='settled', settled_at_ms=? "
+            "WHERE id=? AND status='open'",
+            (now, item["id"]),
+        )
+    return plan
+
+
 def post_credit(
     conn,
     *,
@@ -300,11 +468,29 @@ def post_credit(
 ) -> dict:
     """写一笔积分流水（单式流水 + 余额表同步更新，同一事务）。
 
-    幂等：同一组织内同一幂等键重复提交只记一笔，返回原记录
-    （``replayed=True``），不重复入账、不重复扣费。
-    负余额：余额可短暂为负到 -500（主文档 §2.5）；低于 -500 拒绝，
-    返回 ``DEBT_LIMIT_EXCEEDED``。``kind='refund'`` 扣积分时不许透支
-    （退款只退未消耗部分，见主文档 §2.6），余额不足即拒绝。
+    已定口径（余额下限 0；宽限 -50 只是预检放行额度；欠账上限 500 只在
+    mt_deferred_debts 执行）：
+    - 余额永不为负：任何一笔入账后余额 < 0 都拒绝（``kind='refund'`` 沿用
+      ``REFUND_OVERDRAFT``，其余 kind 用 ``BALANCE_FLOOR_ZERO``）。
+    - ``kind='consume'``：余额只扣到 0 为止（实扣 ``charged_points``），
+      缺口记一笔递延欠账进 ``mt_deferred_debts``（``source_task_id`` 为
+      ``task_id``，无 task_id 时取 business_id；同一来源只记一次）。
+      未结欠账合计 + 本次缺口 > 500 时整笔拒绝（``DEBT_LIMIT_EXCEEDED``），
+      不扣余额、不记欠账。失败请求 0 扣由调用方保证（无 usage 不结算）。
+    - ``kind='recharge'``：先按创建时间顺序整笔结清未结欠账（只整笔结清，
+      不够结清下一笔即停，剩余记入余额），只有抵扣后的剩余部分才写入
+      积分余额与本笔流水；全部被抵扣时（剩余为 0）不写流水行，只返回
+      结清结果（已知限制见 record_manual_recharge）。
+    - 幂等：同一组织内同一幂等键重复提交只记一笔，返回原记录
+      （``replayed=True``）。实扣为 0 的消费（余额为 0、全额递延）不写
+      流水行，幂等凭同一 ``source_task_id`` 的欠账行识别。
+    - 返回的 ``debt_points`` 是本次操作后该用户的未结欠账合计（不再是
+      旧口径的 ``max(0, -balance)``）；``debt_offset_points`` 是本次充值
+      实际结清的欠账积分（消费时为 0）。``total_consumed`` 计已交付的
+      全部服务量（含递延部分），``total_recharged`` 计实际到账的全部
+      充值；流水行的 delta 只记净余额变动，因此对账
+      ``verify_credit_balance``（余额 = 流水 delta 加总、balance_after
+      逐笔连续）仍然成立。
     """
     if kind not in CREDIT_KINDS:
         raise LedgerError("CREDIT_KIND_INVALID", f"未知的积分流水类型：{kind}")
@@ -330,7 +516,8 @@ def post_credit(
             if existing is not None:
                 if commit:
                     conn.commit()  # 无写操作，仅结束可能存在的读事务
-                return {"replayed": True, "row": existing, "balance_after": existing["balance_after"]}
+                return {"replayed": True, "row": existing, "balance_after": existing["balance_after"],
+                        "debt_points": open_deferred_total(conn, user_id)}
 
             now = now_ms()
             account = _get_or_create_credit_account(conn, org_id, now)
@@ -343,19 +530,120 @@ def post_credit(
             )
             if max_row and max_row["m"] is not None:
                 now = max(now, int(max_row["m"]) + 1)
+            # 欠账行的时间戳同样严格递增（充值抵扣按 created_at_ms 排序，
+            # 毫秒碰撞会让“先到先得”变成按 id 随机排）。表不存在时（012
+            # 未应用）跳过——此时也不可能有欠账行。
+            try:
+                debt_max_row = _fetchone(
+                    conn,
+                    "SELECT MAX(created_at_ms) AS m FROM mt_deferred_debts WHERE user_id=?",
+                    (user_id,),
+                )
+            except Exception:
+                debt_max_row = None
+            if debt_max_row and debt_max_row["m"] is not None:
+                now = max(now, int(debt_max_row["m"]) + 1)
             old_balance = int(account["balance"])
-            new_balance = old_balance + delta
-            if new_balance < -MAX_DEBT_POINTS:
-                raise LedgerError(
-                    "DEBT_LIMIT_EXCEEDED",
-                    f"单用户欠账上限 {MAX_DEBT_POINTS} 积分：本次变动后余额为 {new_balance}，"
-                    "请先充值补足再继续",
+            source_task_id = task_id or business_id
+
+            # ---- 按 kind 分流：算出净余额变动 effective_delta 与欠账动作 ----
+            charged_points = 0
+            deferred_credits = 0
+            debt_recorded = False
+            settled_debts: list[dict] = []
+            settled_credits = 0
+            recharge_points = 0
+            totals_source_delta = delta
+            if kind == "consume":
+                points = -delta
+                charged_points = min(points, old_balance)
+                deferred_credits = points - charged_points
+                if deferred_credits > 0:
+                    _require_deferred_table(conn)
+                    # 幂等：同一来源的欠账行已存在（上次实扣为 0、无流水行）。
+                    prior = _fetchone(
+                        conn,
+                        "SELECT * FROM mt_deferred_debts WHERE user_id=? AND source_task_id=?",
+                        (user_id, source_task_id),
+                    )
+                    if prior is not None:
+                        if commit:
+                            conn.commit()
+                        return {
+                            "replayed": True,
+                            "row": None,
+                            "balance_after": old_balance,
+                            "charged_points": 0,
+                            "deferred_credits": int(prior["credits"]),
+                            "debt_recorded": True,
+                            "debt_points": open_deferred_total(conn, user_id),
+                            "debt_offset_points": 0,
+                        }
+                    open_total = open_deferred_total(conn, user_id)
+                    if open_total + deferred_credits > MAX_DEBT_POINTS:
+                        raise LedgerError(
+                            "DEBT_LIMIT_EXCEEDED",
+                            f"单用户未结欠账上限 {MAX_DEBT_POINTS} 积分：已有未结 {open_total} 积分，"
+                            f"本次缺口 {deferred_credits} 积分，合计超限，请先充值补足再继续",
+                        )
+                    recorded = _record_deferred_debt(
+                        conn, user_id=user_id, org_id=org_id, credits=deferred_credits,
+                        source_task_id=source_task_id, now=now,
+                    )
+                    debt_recorded = bool(recorded["recorded"] or recorded["row"] is not None)
+                effective_delta = -charged_points
+                # total_consumed 计已交付的全部服务量（含递延部分），
+                # 与旧口径一致；余额只扣实扣部分。
+                totals_source_delta = delta
+            elif kind == "recharge":
+                recharge_points = delta
+                plan = settle_deferred_debts_on_recharge(
+                    conn, user_id=user_id, recharge_credits=delta, now=now,
                 )
-            if kind == "refund" and new_balance < 0:
+                settled_debts = plan["settled"]
+                settled_credits = plan["settled_credits"]
+                effective_delta = plan["remaining_credits"]
+                # total_recharged 计实际到账的全部充值；余额只进抵扣后剩余。
+                totals_source_delta = delta
+            else:
+                if old_balance + delta < 0:
+                    if kind == "refund":
+                        raise LedgerError(
+                            "REFUND_OVERDRAFT",
+                            "退款扣积分不许透支：可退的只是未消耗部分对应的积分",
+                        )
+                    raise LedgerError(
+                        "BALANCE_FLOOR_ZERO",
+                        f"余额下限为 0：本次变动后余额为 {old_balance + delta}，拒绝入账",
+                    )
+                effective_delta = delta
+                totals_source_delta = delta
+            new_balance = old_balance + effective_delta
+            if new_balance < 0:  # 纵深防御：任何路径都不许写出负余额
                 raise LedgerError(
-                    "REFUND_OVERDRAFT",
-                    "退款扣积分不许透支：可退的只是未消耗部分对应的积分",
+                    "BALANCE_FLOOR_ZERO",
+                    f"余额下限为 0：本次变动后余额为 {new_balance}，拒绝入账",
                 )
+
+            # 净变动为 0 时不写流水行（delta <> 0 的 CHECK 也不许写 0 行）：
+            # 消费全额递延（余额为 0）或充值全额抵扣欠账时，欠账动作本身
+            # 已在同一事务内完成提交；余额表无变化，不 bump 版本。
+            if effective_delta == 0:
+                if commit:
+                    conn.commit()
+                return {
+                    "replayed": False,
+                    "row": None,
+                    "balance_after": new_balance,
+                    "debt_points": open_deferred_total(conn, user_id),
+                    "debt_offset_points": settled_credits,
+                    "charged_points": charged_points,
+                    "deferred_credits": deferred_credits,
+                    "debt_recorded": debt_recorded,
+                    "settled_debts": settled_debts,
+                    "settled_credits": settled_credits,
+                    "recharge_points": recharge_points,
+                }
 
             row_id = new_id()
             conn.execute(
@@ -369,7 +657,7 @@ def post_credit(
                     org_id,
                     user_id,
                     kind,
-                    delta,
+                    effective_delta,
                     new_balance,
                     key,
                     order_id,
@@ -381,7 +669,7 @@ def post_credit(
                     now,
                 ),
             )
-            totals = _totals_delta(kind, delta)
+            totals = _totals_delta(kind, totals_source_delta)
             set_clause = "balance=?,version=version+1,updated_at_ms=?"
             params: list = [new_balance, now]
             for column, amount in totals.items():
@@ -404,18 +692,18 @@ def post_credit(
             if commit:
                 conn.commit()
             row = _fetchone(conn, "SELECT * FROM mt_credit_ledger WHERE id=?", (row_id,))
-            debt_points = max(0, -new_balance)
-            debt_offset = 0
-            if kind == "recharge" and old_balance < 0:
-                # 欠账下次充值优先抵扣（主文档 §2.5）：抵扣体现在余额
-                # 算术里，不另写一行；这里只返回抵扣了多少积分。
-                debt_offset = min(delta, -old_balance)
             return {
                 "replayed": False,
                 "row": row,
                 "balance_after": new_balance,
-                "debt_points": debt_points,
-                "debt_offset_points": debt_offset,
+                "debt_points": open_deferred_total(conn, user_id),
+                "debt_offset_points": settled_credits,
+                "charged_points": charged_points,
+                "deferred_credits": deferred_credits,
+                "debt_recorded": debt_recorded,
+                "settled_debts": settled_debts,
+                "settled_credits": settled_credits,
+                "recharge_points": recharge_points,
             }
         except LedgerError:
             conn.rollback()
@@ -429,31 +717,39 @@ def post_credit(
                 (org_id, key),
             )
             if existing is not None:
-                return {"replayed": True, "row": existing, "balance_after": existing["balance_after"]}
+                return {"replayed": True, "row": existing, "balance_after": existing["balance_after"],
+                        "debt_points": open_deferred_total(conn, user_id)}
             raise
 
 
 def can_start_task(conn, org_id: str, points: int) -> dict:
-    """任务开始前判断：按预估积分检查是否可在欠账上限内开工。
+    """任务开始前判断：按预估积分检查是否可开工（只读，不写账）。
 
-    规则（主文档 §2.5）：余额 − 预估 >= -500 即可开工（跑完再结算）；
-    余额已透支到 -500 的用户，下一次任务开始前必须先充值补足。
-    只读，不写账。
+    已定口径：
+    - 余额下限为 0，余额永不为负；宽限 -50 只是预检放行额度：余额 - 预估
+      >= -50 即可开工（跑完再结算，结算时余额扣到 0、缺口记递延）。
+    - 欠账上限 500 只在 mt_deferred_debts 按用户执行（未结合计 >= 500
+      即拦截新任务，见 relay_credits.deferred_debt_blocked / relay 预检）。
+      本函数签名只有 org_id、没有 user_id，查不到按用户的未结欠账，
+      因此不执行该项检查——调用方须另行按用户查未结欠账（relay 预检已做）。
     """
     if not isinstance(points, int) or points <= 0:
         raise LedgerError("TASK_POINTS_INVALID", "任务预估积分必须是正整数")
     row = _fetchone(conn, "SELECT balance FROM mt_credit_accounts WHERE org_id=?", (org_id,))
     balance = int(row["balance"]) if row else 0
     projected = balance - points
-    allowed = projected >= -MAX_DEBT_POINTS
+    allowed = projected >= -GRACE_ALLOWANCE_POINTS
     return {
         "allowed": allowed,
         "balance": balance,
         "projected_balance": projected,
-        "max_debt_points": MAX_DEBT_POINTS,
+        "balance_floor": BALANCE_FLOOR,
+        "grace_allowance_points": GRACE_ALLOWANCE_POINTS,
+        "is_grace": bool(allowed and projected < 0),
+        "max_debt_points": MAX_DEBT_POINTS,  # 递延欠账上限（表内执行），不是余额下限
         "reason": None
         if allowed
-        else f"余额不足：开工后将透支 { -projected } 积分，超过上限 {MAX_DEBT_POINTS}，请先充值补足",
+        else f"余额不足：按宽限 -50 仍不够开工（余额 {balance}，预估 {points}），请先充值补足",
     }
 
 
@@ -470,9 +766,11 @@ def consume_points(
 ) -> dict:
     """relay / 集市消耗扣积分（kind='consume'）。
 
-    任务进行中余额耗尽**不中途打断**：超出的消耗记为透支（余额可为负，
-    见主文档 §2.5），返回 ``debt_points`` 供调用方在任务完成后提示
-    用户“本次任务透支 X 积分，请充值补足”。超过上限 500 时拒绝入账。
+    任务进行中余额耗尽**不中途打断**：余额只扣到 0 为止，超出的消耗
+    记一笔递延欠账进 ``mt_deferred_debts``（见 post_credit），返回
+    ``deferred_credits`` / ``debt_points`` 供调用方在任务完成后提示
+    用户“本次任务超支 X 积分，已记欠账，请充值补足”。未结欠账合计 +
+    本次缺口超过上限 500 时整笔拒绝入账（``DEBT_LIMIT_EXCEEDED``）。
     """
     if not isinstance(points, int) or points <= 0:
         raise LedgerError("CONSUME_POINTS_INVALID", "消耗积分必须是正整数")
@@ -510,6 +808,13 @@ def record_manual_recharge(
     本函数只记“积分已到账”这一半，并如实返回 ``cash_recorded=False``
     与原因；调用方不得把它展示成“已收款”。``amount_minor`` 仅作
     备查记录（不参与任何现金分录），必须是整数分。
+
+    欠账抵扣：充值先按时间顺序整笔结清该用户的未结欠账（见 post_credit），
+    只有剩余部分才进余额；返回的 ``debt_offset_points`` / ``settled_credits``
+    是实际结清的欠账积分。已知限制：充值被欠账全额抵扣（剩余为 0）时
+    不写 mt_credit_ledger 行，幂等凭流水行识别的调用方重放同一
+    business_id 会再次入账——调用方须以订单幂等键自行防重放（充值流程
+    的订单层幂等），或待后续接线补一个充值结算记录。
     """
     if not isinstance(points, int) or points <= 0:
         raise LedgerError("RECHARGE_POINTS_INVALID", "充值积分必须是正整数")
@@ -551,6 +856,8 @@ def reverse_credit(
     原行永远留在账本里；冲正行 ``kind='reversal'``、``delta`` 与原行
     相反，并用 ``source_id`` 指回原行 id。冲正本身也要记审计日志，
     由调用方在冲正后调 ``write_audit(action='reversal')``。
+    余额下限为 0：冲正后余额会变负时拒绝入账（``BALANCE_FLOOR_ZERO``），
+    例如已把充值消费掉之后再冲正整笔充值。
     """
     original = _fetchone(
         conn, "SELECT * FROM mt_credit_ledger WHERE id=? AND org_id=?", (original_id, org_id)

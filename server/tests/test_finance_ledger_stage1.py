@@ -1,13 +1,16 @@
 """财务账本一阶段测试（server/tests/test_finance_ledger_stage1.py）。
 
-覆盖：建表、幂等（10 次重复只记一次）、复式平衡、负余额保护、
-审计日志（8 类人工操作）、对账（余额 = 流水加总）、只追加触发器、
-合并决策（mt_cash_ledger 不另建表，现金分录走 mt_ledger_entries）。
+覆盖：建表、幂等（10 次重复只记一次）、复式平衡、余额下限 0 与递延欠账
+（结算扣到 0、缺口进 mt_deferred_debts、充值按时间顺序整笔抵扣、欠账
+上限 500、开工门宽限 -50）、审计日志（8 类人工操作）、对账（余额 =
+流水加总）、只追加触发器、合并决策（mt_cash_ledger 不另建表，现金分录
+走 mt_ledger_entries）。
 
 运行（轻量 harness，不需要 fastapi / 全量依赖）：
   cd server && python -m pytest tests/test_finance_ledger_stage1.py -q --noconftest
-用 sqlite 内存库跑 001_init + 002_billing + 011_finance_ledger 三份
-迁移原文；未在真实 MySQL 上验证（见落地说明 §7，待宝塔机跑）。
+用 sqlite 内存库跑 001_init + 002_billing + 011_finance_ledger +
+012_deferred_debts + 013_balance_floor_zero 五份迁移原文；未在真实
+MySQL 上验证（见落地说明 §7，待宝塔机跑）。
 """
 from __future__ import annotations
 
@@ -23,6 +26,8 @@ MIGRATIONS = (
     REPO / "server/app/multitenant/migrations/001_init.sql",
     REPO / "server/app/billing/migrations/002_billing.sql",
     REPO / "server/app/multitenant/migrations/011_finance_ledger.sql",
+    REPO / "server/app/multitenant/migrations/012_deferred_debts.sql",
+    REPO / "server/app/multitenant/migrations/013_balance_floor_zero.sql",
 )
 
 
@@ -84,6 +89,23 @@ def _balance(conn) -> int:
     return int(row["balance"]) if row else 0
 
 
+def _open_debts(conn) -> list:
+    return conn.execute(
+        "SELECT * FROM mt_deferred_debts WHERE user_id=? AND status='open'"
+        " ORDER BY created_at_ms, id",
+        (USER,),
+    ).fetchall()
+
+
+def _open_debt_total(conn) -> int:
+    row = conn.execute(
+        "SELECT COALESCE(SUM(credits),0) AS t FROM mt_deferred_debts"
+        " WHERE user_id=? AND status='open'",
+        (USER,),
+    ).fetchone()
+    return int(row["t"])
+
+
 def _credit_rows(conn) -> list:
     return conn.execute(
         "SELECT * FROM mt_credit_ledger WHERE org_id=? ORDER BY created_at_ms, id",
@@ -120,6 +142,8 @@ def test_tables_created_and_cash_ledger_merged(conn):
 def test_migration_wired_in_db_py():
     db_py = (REPO / "server/app/multitenant/db.py").read_text(encoding="utf-8")
     assert '"011_finance_ledger"' in db_py
+    assert '"012_deferred_debts"' in db_py
+    assert '"013_balance_floor_zero"' in db_py
     assert '"mt_credit_ledger"' in db_py
 
 
@@ -228,11 +252,11 @@ def test_cash_group_bad_amount_rejected(conn):
 
 
 # ---------------------------------------------------------------------------
-# 负余额保护：任务跑完再提示、欠账抵扣、上限 500
+# 余额下限 0 与递延欠账：结算扣到 0、缺口进欠账表、充值按序抵扣、上限 500
 # ---------------------------------------------------------------------------
 
 
-def test_overdraft_allowed_to_500_then_blocked(conn):
+def test_consume_floors_at_zero_and_defers_shortfall(conn):
     fl.record_manual_recharge(
         conn, org_id=ORG, user_id=USER, points=100,
         amount_minor=200, business_id="ord-ov",
@@ -240,48 +264,107 @@ def test_overdraft_allowed_to_500_then_blocked(conn):
     result = fl.consume_points(
         conn, org_id=ORG, user_id=USER, task_id="task-ov-1", points=400
     )
-    assert result["balance_after"] == -300
+    assert result["balance_after"] == 0  # 结算扣到 0 为止，余额永不为负
+    assert result["charged_points"] == 100
+    assert result["deferred_credits"] == 300  # 缺口进欠账表
+    assert result["debt_recorded"] is True
     assert result["debt_points"] == 300
+    assert _balance(conn) == 0
+    debts = _open_debts(conn)
+    assert len(debts) == 1
+    assert debts[0]["credits"] == 300
+    assert debts[0]["source_task_id"] == "task-ov-1"
+    assert debts[0]["status"] == "open"
+    # 对账仍成立：流水 delta 只记净变动（-100），余额 = 流水加总。
+    assert fl.verify_credit_balance(conn, ORG)["ok"] is True
+
+
+def test_consume_zero_balance_fully_deferred_and_replayed(conn):
+    first = fl.consume_points(
+        conn, org_id=ORG, user_id=USER, task_id="task-zero", points=80
+    )
+    assert first["balance_after"] == 0
+    assert first["charged_points"] == 0
+    assert first["deferred_credits"] == 80
+    assert first["row"] is None  # 实扣为 0，不写流水行
+    second = fl.consume_points(
+        conn, org_id=ORG, user_id=USER, task_id="task-zero", points=80
+    )
+    assert second["replayed"] is True  # 幂等凭同一 source_task_id 的欠账行识别
+    assert second["deferred_credits"] == 80
+    assert len(_open_debts(conn)) == 1  # 同一来源只记一次
+    assert _balance(conn) == 0
+
+
+def test_deferred_cap_500_then_blocked(conn):
+    result = fl.consume_points(
+        conn, org_id=ORG, user_id=USER, task_id="task-cap-1", points=500
+    )
+    assert result["balance_after"] == 0
+    assert result["deferred_credits"] == 500
+    assert _open_debt_total(conn) == 500
     with pytest.raises(fl.LedgerError) as excinfo:
         fl.consume_points(
-            conn, org_id=ORG, user_id=USER, task_id="task-ov-2", points=201
+            conn, org_id=ORG, user_id=USER, task_id="task-cap-2", points=1
         )
     assert excinfo.value.code == "DEBT_LIMIT_EXCEEDED"
-    assert _balance(conn) == -300  # 拒绝的扣费未入账
+    assert _balance(conn) == 0  # 拒绝的扣费未入账
+    assert _open_debt_total(conn) == 500  # 拒绝的缺口未记欠账
 
 
-def test_overdraft_boundary_exactly_500(conn):
-    result = fl.consume_points(
-        conn, org_id=ORG, user_id=USER, task_id="task-edge", points=500
-    )
-    assert result["balance_after"] == -500
-    with pytest.raises(fl.LedgerError):
-        fl.consume_points(
-            conn, org_id=ORG, user_id=USER, task_id="task-edge-2", points=1
-        )
-
-
-def test_can_start_task_gate(conn):
+def test_can_start_task_gate_is_grace_minus_50(conn):
     fl.record_manual_recharge(
         conn, org_id=ORG, user_id=USER, points=100,
         amount_minor=200, business_id="ord-gate",
     )
-    assert fl.can_start_task(conn, ORG, 600)["allowed"] is True  # 100-600=-500
-    assert fl.can_start_task(conn, ORG, 601)["allowed"] is False
-    fl.consume_points(conn, org_id=ORG, user_id=USER, task_id="task-g1", points=600)
-    assert _balance(conn) == -500
-    assert fl.can_start_task(conn, ORG, 1)["allowed"] is False  # 透支满了，先充值
+    gate = fl.can_start_task(conn, ORG, 150)
+    assert gate["allowed"] is True  # 100-150=-50：宽限内放行
+    assert gate["is_grace"] is True
+    assert gate["grace_allowance_points"] == 50
+    assert gate["balance_floor"] == 0
+    assert fl.can_start_task(conn, ORG, 151)["allowed"] is False  # -51 超出宽限
+    fl.consume_points(conn, org_id=ORG, user_id=USER, task_id="task-g1", points=100)
+    assert _balance(conn) == 0
+    # 余额归零后仍可凭宽限开工一次（预估 ≤ 50）；51 分则拦截。
+    # 欠账上限 500 不由本函数执行（签名无 user_id，见 can_start_task 文档），
+    # 由 relay 预检按用户查未结欠账；此处只断言余额侧的宽限门。
+    assert fl.can_start_task(conn, ORG, 50)["allowed"] is True
+    assert fl.can_start_task(conn, ORG, 51)["allowed"] is False
 
 
-def test_debt_offset_on_next_recharge(conn):
+def test_recharge_settles_oldest_first_whole_rows_only(conn):
     fl.consume_points(conn, org_id=ORG, user_id=USER, task_id="task-d1", points=300)
-    assert _balance(conn) == -300
+    fl.consume_points(conn, org_id=ORG, user_id=USER, task_id="task-d2", points=200)
+    assert _open_debt_total(conn) == 500
+    # 充值 400：先结清最早的 300，剩 100 不够整笔结清 200，停住、记入余额。
     result = fl.record_manual_recharge(
-        conn, org_id=ORG, user_id=USER, points=2000,
-        amount_minor=4000, business_id="ord-payback",
+        conn, org_id=ORG, user_id=USER, points=400,
+        amount_minor=800, business_id="ord-payback-1",
     )
-    assert result["balance_after"] == 1700
-    assert result["debt_offset_points"] == 300  # 欠账优先抵扣
+    assert result["balance_after"] == 100
+    assert result["debt_offset_points"] == 300
+    assert result["settled_credits"] == 300
+    assert [d["credits"] for d in result["settled_debts"]] == [300]
+    assert _open_debt_total(conn) == 200
+    rows = conn.execute(
+        "SELECT source_task_id, status FROM mt_deferred_debts"
+        " WHERE user_id=? ORDER BY created_at_ms",
+        (USER,),
+    ).fetchall()
+    assert [(r["source_task_id"], r["status"]) for r in rows] == [
+        ("task-d1", "settled"),
+        ("task-d2", "open"),
+    ]
+    # 再充值 200：结清剩下的 200，剩余为 0，不写流水行、余额不动。
+    result2 = fl.record_manual_recharge(
+        conn, org_id=ORG, user_id=USER, points=200,
+        amount_minor=400, business_id="ord-payback-2",
+    )
+    assert result2["row"] is None
+    assert result2["balance_after"] == 100
+    assert result2["settled_credits"] == 200
+    assert _open_debt_total(conn) == 0
+    assert fl.verify_credit_balance(conn, ORG)["ok"] is True
 
 
 def test_refund_cannot_overdraft(conn):
@@ -295,6 +378,54 @@ def test_refund_cannot_overdraft(conn):
             business_id="ord-rf", reason="退款扣积分",
         )
     assert excinfo.value.code == "REFUND_OVERDRAFT"
+    assert _balance(conn) == 100
+
+
+def test_reversal_cannot_drive_balance_negative(conn):
+    first = fl.record_manual_recharge(
+        conn, org_id=ORG, user_id=USER, points=100,
+        amount_minor=200, business_id="ord-rev-neg",
+    )
+    fl.consume_points(conn, org_id=ORG, user_id=USER, task_id="task-rn", points=100)
+    assert _balance(conn) == 0
+    with pytest.raises(fl.LedgerError) as excinfo:
+        fl.reverse_credit(
+            conn, org_id=ORG, user_id=USER, original_id=first["row"]["id"],
+            business_id="rev-neg-1", reason="冲正已消费的充值",
+            actor_id="admin-p4",
+        )
+    assert excinfo.value.code == "BALANCE_FLOOR_ZERO"
+    assert _balance(conn) == 0
+
+
+def test_negative_grant_rejected_by_floor(conn):
+    with pytest.raises(fl.LedgerError) as excinfo:
+        fl.post_credit(
+            conn, org_id=ORG, user_id=USER, kind="grant", delta=-50,
+            business_id="biz-neg-grant", reason="负数赠送",
+        )
+    assert excinfo.value.code == "BALANCE_FLOOR_ZERO"
+    assert _balance(conn) == 0
+
+
+def test_013_checks_reject_negative_balance_writes(conn):
+    fl.record_manual_recharge(
+        conn, org_id=ORG, user_id=USER, points=100,
+        amount_minor=200, business_id="ord-013",
+    )
+    with pytest.raises(Exception):  # CHECK (balance >= 0)：余额表写负即拒
+        conn.execute("UPDATE mt_credit_accounts SET balance=-1 WHERE org_id=?", (ORG,))
+    conn.rollback()
+    with pytest.raises(Exception):  # CHECK (balance_after >= 0)：流水写负即拒
+        conn.execute(
+            "INSERT INTO mt_credit_ledger"
+            "(id,org_id,user_id,kind,delta,balance_after,idempotency_key,"
+            " source_type,source_id,reason,created_at_ms)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("neg-row", ORG, USER, "grant", -1, -1, "grant:neg-row",
+             "grant", "neg-row", "负快照", 999),
+        )
+    conn.rollback()
     assert _balance(conn) == 100
 
 

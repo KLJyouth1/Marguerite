@@ -39,7 +39,7 @@ PACK_CREDITS = 2000
 PAYMENT_FEE_RATE = 0.006  # 支付通道费率（微信/支付宝约 0.6%）
 PEAK_SHARE = 0.60  # 期望情形：按成本计，峰时请求占比
 UPSTREAM_RISE_REVIEW_THRESHOLD = 0.10  # 上游涨价 > 10% 触发重定价复核
-CREDIT_OVERDRAFT_LIMIT = 50  # 宽限：余额可透支到 −50 积分
+CREDIT_OVERDRAFT_LIMIT = 50  # 宽限：预检放行额度 50 积分（余额 − 预估 ≥ −50 即可开工；余额下限仍为 0，余额永不为负；欠账上限 500 只在 mt_deferred_debts 执行）。本常量在本引擎内未被使用（宽限判定在 relay_credits.decide_precheck），仅作口径锚点，值不许改。
 REPRICING_NOTICE_MIN_DAYS = 7  # 换算率调整须提前 7 天公告（与 relay_credits 一致）
 
 # 典型任务画像与任务混合（计算器 TASK_PROFILES / TASK_CREDIT_SHARE 原样照抄）。
