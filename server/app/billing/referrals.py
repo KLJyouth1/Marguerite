@@ -75,8 +75,10 @@ def reward_on_first_paid(connection, *, org_id: str, actor_id: str = "system",
     ).fetchone()
     if referral is None:
         return None
+    # 只数真实付费订单：注册试用 $0 订单（trial_id 非空、status='paid'）不计入，
+    # 否则被推荐组织后续第一次真付费时 paid_count=2，推荐会被误作废、奖励永远发不出。
     paid_count = connection.execute(
-        "SELECT COUNT(*) AS total FROM mt_orders WHERE org_id=? AND status IN ('paid','refunded')", (org_id,),
+        "SELECT COUNT(*) AS total FROM mt_orders WHERE org_id=? AND status IN ('paid','refunded') AND trial_id IS NULL", (org_id,),
     ).fetchone()["total"]
     if paid_count != 1:
         if paid_count > 1:

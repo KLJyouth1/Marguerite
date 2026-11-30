@@ -240,8 +240,11 @@ def test_redeem_card_nothing_to_reset_then_double_use(db):
     assert double.value.code == "RESET_CARD_NOT_USABLE"
 
     with db.connection() as connection:
+        # 注册试用已在当期建了一行余额（300_000/0）；这里断言的是手工插的那行
+        # （period_start_ms=at-1000），必须按周期过滤，不能无条件取第一行。
         quota = connection.execute(
-            "SELECT granted,consumed FROM mt_quota_balances WHERE org_id=? AND unit='token'", (org,)
+            "SELECT granted,consumed FROM mt_quota_balances WHERE org_id=? AND unit='token' AND period_start_ms=?",
+            (org, at - 1000),
         ).fetchone()
         status = connection.execute("SELECT status FROM mt_reset_cards WHERE org_id=?", (org,)).fetchone()["status"]
     assert (quota["granted"], quota["consumed"]) == (15, 5)  # granted+=consumed，历史 consumed 保留

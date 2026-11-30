@@ -27,7 +27,8 @@ def test_four_metering_states_preserve_unknown_and_never_fake_billing(db):
             "SELECT state,usage_amount,saved_amount,host_known_model_tool_rounds FROM mt_metering_ledger WHERE org_id=? ORDER BY created_at_ms,source_id",
             (identity["org"]["id"],),
         ).fetchall()
-    assert tuple(balance) == (3_000_000, 0)
+    # 注册试用 300_000 与购买的 cloud_starter 3_000_000 在首月叠加。
+    assert tuple(balance) == (3_300_000, 0)
     assert len(rows) == 3
     assert all(tuple(row)[1:] == (None, None, None) for row in rows)
 

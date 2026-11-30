@@ -91,6 +91,25 @@ class QuotaService:
                     WHERE org_id=? AND unit=? AND period_start_ms=?""",
                     (amount, at_ms, org_id, unit, start),
                 )
+        # 多权益叠加：同一周期可能同时有试用与购买两条有效权益（注册试用 +
+        # 首月购买）。余额行的 soft/hard 上限必须覆盖总额度，否则 granted 已到
+        # 3_300_000、hard_limit 仍钉在先建行的 300_000，购买额度消费不到。
+        # 单权益时求和结果就是该权益自身的上限，行为与原来一字不差。
+        soft_total = sum(int(item[f"{prefix}_soft_limit"]) for item in entitlements)
+        hard_total = sum(int(item[f"{prefix}_hard_limit"]) for item in entitlements)
+        policies = {item[f"{prefix}_overage_policy"] for item in entitlements}
+        if len(policies) == 1:
+            connection.execute(
+                """UPDATE mt_quota_balances SET soft_limit=?,hard_limit=?,overage_policy=?,updated_at_ms=?
+                WHERE org_id=? AND unit=? AND period_start_ms=?""",
+                (soft_total, hard_total, policies.pop(), at_ms, org_id, unit, start),
+            )
+        else:
+            connection.execute(
+                """UPDATE mt_quota_balances SET soft_limit=?,hard_limit=?,updated_at_ms=?
+                WHERE org_id=? AND unit=? AND period_start_ms=?""",
+                (soft_total, hard_total, at_ms, org_id, unit, start),
+            )
         row = connection.execute(
             "SELECT * FROM mt_quota_balances WHERE org_id=? AND unit=? AND period_start_ms=?",
             (org_id, unit, start),

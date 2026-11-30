@@ -344,6 +344,14 @@ class AuthService:
                 "INSERT INTO mt_memberships(org_id,user_id,role,created_at_ms) VALUES(?,?,'owner',?)",
                 (org_id, user_id, at),
             )
+            # 注册即授 30 天试用（P3 决定 2 的配套接线）：同一事务内建试用行 +
+            # $0 试用订单 + 权益行并立即授额，否则新组织调中转会被默认拦截。
+            # 试用授额失败时整个注册回滚，绝不留“有组织无配额”的半吊子状态。
+            from app.billing import trials
+
+            trial = trials.grant_at_registration(
+                connection, org_id=org_id, user_id=user_id, base_url=base_url, at_ms=at,
+            )
             # 三处身份打通（P0-1）：站点账号注册与 mt_users/mt_orgs/mt_memberships
             # 在同一事务里落到 buyer_identity，后续 license 激活/自助查询共用这一行。
             _link_buyer_identity(connection, email, mt_user_id=user_id, mt_org_id=org_id)
@@ -363,7 +371,7 @@ class AuthService:
             org = dict(connection.execute("SELECT * FROM mt_orgs WHERE id=?", (org_id,)).fetchone())
             memberships = self._memberships(connection, user_id)
         return {"user": user, "org": org, "session": session, "csrf_token": session["csrf_token"],
-                "memberships": memberships, "delivery": delivery}
+                "memberships": memberships, "delivery": delivery, "trial": trial}
 
     def _rate_key(self, email: str, client_ip: str) -> str:
         return token_hash(f"{self.privacy_salt}:{email}:{client_ip}")
