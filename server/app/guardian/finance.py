@@ -26,6 +26,33 @@
 本模块只做只读核对（输入是调用方提供的账目摘录，不连任何账本、不执行任何
 支付 / 退款 / 结算 / 改分成动作）；无真实商户号、无真实交易时，所有核对
 结果都须标注数据来源，未接通的数据源返回“未接通”而不编数字。
+
+接线状态（D-02，2026-11-30，闭环审计断点核对，桥上实查结论）：
+本模块 9 个核对函数 + ``finance_console_status()`` 在 ``server/app/`` 内
+0 调用方，是纯函数库，未接入运行链——不是漏接，是上游真实流不存在：
+- reconcile_daily：应由每日 09:00 对账任务调用；渠道账单与银行到账无
+  数据源（无真实商户号）。``billing/accounts.reconcile`` 是另一套内部
+  账本余额核对，不产生三方摘录，不得混淆。
+- check_revenue_recognition：应由收入确认报表调用；无“已确认收入上报值”
+  的真实来源。
+- check_settlement_split / settlement 相关：应由分成结算执行调用；无
+  分成结算执行流。
+- check_payout_threshold：应由提现执行调用；无提现执行流。
+- check_circuit_breaker：应由月度成本核算调用（需当月上游成本与积分收入
+  两个真实月度汇总）；两个汇总均不存在。relay 已有的熔断是另一套失败
+  次数熔断（``relay_credits.RelayCircuitBreaker``），与本函数无关。
+- repricing_precheck：应由重定价激活关口调用；定价提案（
+  ``guardian/pricing_ingest.py``）不带公告时间字段，无法真实喂数；现行
+  live 公告校验是 ``relay.py`` 经 ``relay_credits.validate_repricing_notice``
+  的那一处。
+- build_dispute_evidence：应由拒付 / 争议处理流调用；无争议处理流。
+- check_negative_balance：见本函数 docstring（旧口径输入核对）。
+- finance_console_status：预留给 D-01 在建的 guardian 路由状态端点调用
+  （``server/app/guardian/router.py`` 在桥上尚不存在，``main.py`` 亦未
+  挂载 guardian）；本批不接，等 D-01。
+调用方核查范围：``server/app/`` 全量 grep（2026-11-30 实查）；``main.py``
+全文 0 处 “guardian”；``governance/rules.py:298-299`` 的
+``finance.*`` 只是审计动作名字符串，不是调用。
 """
 
 from __future__ import annotations
@@ -38,7 +65,8 @@ from .fallback import FallbackChain, byok_fallback_target
 # 计费锚（计费模型口径）：1 积分 = 0.0024 美元上游成本。
 CREDITS_PER_PACKAGE = 2000
 PACKAGE_PRICE_CENTS = 4000  # 40 元
-# 负余额保护：宽限 −50 积分；单用户欠账上限建议 500 积分。
+# 负余额保护（旧口径阈值，见 check_negative_balance 接线注）：宽限 50 积分是预检
+# 放行额度，不是余额下限（余额下限为 0，真实余额永不为负）；单用户欠账上限建议 500 积分。
 GRACE_CREDITS = -50
 MAX_USER_DEBT_CREDITS = 500
 # 成本熔断阈值（财务稿 / 管控稿口径）：70% 黄线 / 85% 红线 / 100% 熔断。
@@ -93,6 +121,8 @@ def reconcile_daily(orders: list[dict], channel_bills: list[dict],
 
     输入是调用方提供的三方摘录（每条含 order_id 与 amount_cents，金额整数分）；
     本函数不连账本、不写账本。无差异时明确写“无差异”，不写“大概没问题”。
+    接线（D-02）：未接入运行链——应由每日 09:00 对账任务调用，该任务与
+    渠道账单 / 银行到账数据源均不存在。
     差异超过阈值（由财务稿定；默认 0，即任一差异即升级）直升 G2；
     差异未解决前相关订单的结算冻结（G3）只作“建议”，不执行冻结。
     """
@@ -140,6 +170,8 @@ def check_revenue_recognition(*, charged_cents: int, credits_granted: int,
     消耗 1000 积分才确认 20 元收入。应确认收入 = 充值金额 × 已消耗积分 /
     授予积分（整数分，向下取整）；上报的已确认收入与应确认不一致 → 不通过。
     只核对、不改账本。
+    接线（D-02）：未接入运行链——应由收入确认报表调用，无“已确认收入上报值”
+    的真实来源。
     """
     if credits_granted <= 0:
         raise ValueError("授予积分须 > 0")
@@ -162,6 +194,7 @@ def check_settlement_split(*, sale_cents: int, product_kind: str,
     模板类平台抽 10%（创作者 90%）、Skill 类平台抽 15%（创作者 85%）；
     Pro 订阅收入不分给创作者（创作者分成须为 0）。金额整数分、比例基点整数。
     只核对、不执行提现、不改分成比例。
+    接线（D-02）：未接入运行链——应由分成结算执行调用，无分成结算执行流。
     """
     if product_kind not in CREATOR_SHARE_BPS:
         raise ValueError(
@@ -178,7 +211,9 @@ def check_settlement_split(*, sale_cents: int, product_kind: str,
 
 def check_payout_threshold(*, amount_cents: int) -> dict:
     """提现门槛核对：提现门槛建议 100 元；提现手续费渠道实收、平台不加收。
-    只核对门槛，不执行提现。"""
+    只核对门槛，不执行提现。
+    接线（D-02）：未接入运行链——应由提现执行调用，无提现执行流。
+    """
     return {"amount_cents": amount_cents,
             "meets_threshold": amount_cents >= PAYOUT_MIN_CENTS,
             "threshold_cents": PAYOUT_MIN_CENTS,
@@ -197,6 +232,9 @@ def check_circuit_breaker(*, upstream_cost_cents: int,
       界面明示），不是停服务。
     - 收入为 0 时无法计算占比 → 返回“无数据，不判定”，不编占比。
     - 本函数只判定级别与给出 BYOK 降级目标，不执行降级、不定阈值（财务稿口径）。
+    接线（D-02）：未接入运行链——应由月度成本核算调用，需当月上游成本与
+    积分收入两个真实月度汇总，二者均不存在；relay 已有的熔断是失败次数
+    熔断（``relay_credits.RelayCircuitBreaker``），与本函数无关。
     """
     if credits_revenue_cents <= 0:
         return {"level": "no_data", "ratio_bps": None,
@@ -226,7 +264,11 @@ def repricing_precheck(*, announced_days_ago: Optional[int],
                        announcement_clear: bool) -> dict:
     """重定价前检查：是否已提前 7 天公告、已购积分是否锁定、公告是否写清
     新旧换算率与生效时间。未公告即改换算率按 G3 处置并直升 N2 舆情。
-    本函数只做检查，不改换算率。"""
+    本函数只做检查，不改换算率。
+    接线（D-02）：未接入运行链——应由重定价激活关口调用；定价提案不带
+    公告时间字段，无法真实喂数；现行 live 公告校验在 ``relay.py`` 经
+    ``relay_credits.validate_repricing_notice``。
+    """
     problems: list[str] = []
     if announced_days_ago is None or announced_days_ago < REPRICE_NOTICE_DAYS:
         problems.append(f"未提前 {REPRICE_NOTICE_DAYS} 天公告")
@@ -251,6 +293,7 @@ def build_dispute_evidence(*, login_records: list[dict],
     三类缺一类 → 证据不完整（返回缺失项，不编证据）；齐全才算完整。
     只组装证据包，不执行退款；退款按比例退未消耗部分、冲正只追加红字，
     退款后积分同步扣回（执行方另行处理，本函数只校验完整性）。
+    接线（D-02）：未接入运行链——应由拒付 / 争议处理流调用，无争议处理流。
     """
     missing = []
     if not login_records:
@@ -270,8 +313,15 @@ def build_dispute_evidence(*, login_records: list[dict],
 # -- 负余额保护（计费模型 / 财务系统口径） --------------------------------------------
 
 def check_negative_balance(*, balance_credits: int) -> dict:
-    """负余额保护核对：余额不足先做完当前任务再提示（预扣 + 宽限 −50 积分）；
-    单用户欠账上限建议 500 积分；欠账下次充值优先抵扣。只核对，不扣费。"""
+    """负余额保护核对（旧口径输入核对）：余额下限现为 0，真实余额永不为负；
+    本函数接受负值输入仅用于核对旧口径数据，−50 是预检放行额度（余额不足
+    50 积分以内预检放行），不是余额下限。余额不足先做完当前任务再提示
+    （预扣 + 宽限 50 积分）；单用户欠账上限建议 500 积分；欠账下次充值
+    优先抵扣。只核对，不扣费。
+    接线（D-02）：未接入运行链——真实余额核对已由 relay 预检
+    （``relay_credits.decide_precheck``）+ 结算（``relay._settle_overdraft``，
+    余额扣到 0、缺口记 ``mt_deferred_debts``）实现，本函数无真实输入来源。
+    """
     if balance_credits >= 0:
         return {"status": "ok", "action": "余额充足"}
     if balance_credits >= GRACE_CREDITS:
@@ -291,6 +341,8 @@ def finance_console_status() -> dict:
 
     后台“订单与财务总览”分区（流水 / 订阅 / 报表三层分离、CSV 导出、
     对账差异告警、成本熔断状态）的数据源状态；接通前是指挥台上诚实展示的口径。
+    接线（D-02）：未接入运行链——自然调用点是 D-01 在建的 guardian 路由
+    状态端点（``server/app/guardian/router.py`` 在桥上尚不存在）；本批不接，等 D-01。
     """
     return {
         "merchant_account": "未接通",  # 无真实商户号，收不了钱

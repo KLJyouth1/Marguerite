@@ -33,6 +33,7 @@ from .errors import ApiError
 from .extended import router as extended_router
 from .governance.router import router as governance_router
 from .governance.router import user_router as governance_user_router
+from .guardian.router import router as guardian_router
 from .license_api import router as license_router
 from .multitenant.db import Database
 from .security import BundleError, MAX_UPLOAD_BYTES, CHUNK_BYTES, scan_bundle, sha256_file, validate_original_filename
@@ -678,6 +679,10 @@ def create_app() -> FastAPI:
     # 接口名一致。
     app.include_router(governance_router)
     app.include_router(governance_user_router)
+    # 大管家指挥台只读状态端点（闭环审计 D-01，2026-11-30）：9 个 GET 端点，
+    # 只暴露本地已有真实状态（名册定义、注册表快照、审计日志尾部），其余诚实
+    # 标“未接通”；无执行能力。路由前缀在 guardian/router.py 里。
+    app.include_router(guardian_router)
     from .admin_ops import router as admin_ops_router
     app.include_router(admin_ops_router)
     from .admin_access_api import router as admin_access_router

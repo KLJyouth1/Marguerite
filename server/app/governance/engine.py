@@ -12,6 +12,17 @@
   任何本地删除能力，状态只影响花圃 / 广场上的分发（评分、排名、结算、
   新安装）。
 - 每一次处置都写审计五元组 + 改前改后值 + 规则 id，可申诉、有期限。
+
+接线状态（D-02，2026-11-30，闭环审计断点核对，桥上实查结论）：
+本模块末尾 6 个计费 / 财务纯函数（``refund_clawback`` /
+``circuit_breaker`` / ``repricing_notice_ok`` / ``settlement_holds`` /
+``debt_guard`` / ``triage_sentiment``）在 ``server/app/`` 内 0 调用方，
+是纯函数库，未接入运行链——不是漏接，是上游真实流不存在或已有另一套
+live 实现（各函数 docstring 注明）。``governance/rules.py:298-299``
+的 ``finance.*`` 只是审计动作名字符串，不是调用；``governance/store.py``
+的 docstring 只提及 ``guardian/audit.py``（同一哈希链），未 import
+本模块的财务函数。引擎类本身（``GovernanceEngine``）的接线不在 D-02
+范围内。
 """
 
 from __future__ import annotations
@@ -744,6 +755,13 @@ def refund_clawback(purchased_credits: int, consumed_credits: int,
     返回：未消费积分 / 应扣回积分 / 应退金额（分）/ 不退金额（分）。
     本函数只算数，不写账：真正的退款与扣回由财务侧按 mt_refunds
     （points_returned 字段）执行，管控侧只在退款前冻结（G3）与复核。
+    接线（D-02）：未接入运行链——真实退款流存在（
+    ``billing/admin_api.py:736`` POST /orders/{order_id}/refund →
+    ``multitenant/payments.py:494`` ``refund_via_channel`` →
+    ``_mark_refunded``：渠道退款 + 权益撤销 + 额度回收 + 钱款分录），
+    但它按钱（分）+ 权益 / 额度回收结算，没有“某订单已消费积分数”
+    这一输入，无法真实喂数；硬接须新造消费数来源，属新建假流程，故不接。
+    “退款前冻结（G3）”的执行方同样不存在。
     """
     if purchased_credits < 0 or consumed_credits < 0 or amount_minor < 0:
         raise GovernanceError("BAD_AMOUNT", "积分与金额不能为负")
@@ -768,6 +786,9 @@ def circuit_breaker(cost_minor: int, revenue_minor: int) -> dict:
     阈值 70%/85%/100% 是建议值、待 Noah 确认——本函数只按这组建议值
     算档位，不把建议值写成已定稿。熔断后降级为 BYOK，不是停服务；
     已在跑的任务不受影响（由调用方保证）。
+    接线（D-02）：未接入运行链——应由月度成本核算调用，需当月上游成本
+    与积分收入两个真实月度汇总，二者均不存在；relay 已有的熔断是另一套
+    失败次数熔断（``relay_credits.RelayCircuitBreaker``），与本函数无关。
     """
     if cost_minor < 0 or revenue_minor < 0:
         raise GovernanceError("BAD_AMOUNT", "成本与收入不能为负")
@@ -805,7 +826,12 @@ def circuit_breaker(cost_minor: int, revenue_minor: int) -> dict:
 def repricing_notice_ok(announced_at_ms: int | None,
                         effective_at_ms: int) -> dict:
     """重定价公告合规检查（设计稿 §6.2）：换算率调整须提前 7 天公告，
-    绝不静默改；已购积分换算率锁定。未公告即改换算率，按 G3 处置。"""
+    绝不静默改；已购积分换算率锁定。未公告即改换算率，按 G3 处置。
+    接线（D-02）：未接入运行链——应由重定价激活关口调用；定价提案（
+    ``guardian/pricing_ingest.py``）不带公告时间字段，无法真实喂数；
+    现行 live 公告校验在 ``relay.py`` 经
+    ``relay_credits.validate_repricing_notice``。
+    """
     if announced_at_ms is None:
         return {"ok": False, "notice_days": None,
                 "reason": "未公告即改换算率，按 G3 处置（冻结相关结算，Noah 复核）"}
@@ -819,7 +845,10 @@ def repricing_notice_ok(announced_at_ms: int | None,
 def settlement_holds(sale: dict) -> list[dict]:
     """分成欺诈防控 F1–F6（设计稿 §6.4）。输入一笔成交的事实字段，
     输出应暂缓 / 拒绝的结算处置。无公开判例支撑（调研综合 U11），
-    结算上线前须补一次专项评估——本函数只实现规则推导部分。"""
+    结算上线前须补一次专项评估——本函数只实现规则推导部分。
+    接线（D-02）：未接入运行链——应由分成结算执行调用，无分成结算执行
+    流；F6 税务与发票口径待会计 / 法务确认。
+    """
     holds: list[dict] = []
     if sale.get("buyer_used_within_7d") is False:
         holds.append({"rule": "F1", "grade": "G2", "action": "hold_settlement",
@@ -848,9 +877,16 @@ def settlement_holds(sale: dict) -> list[dict]:
 
 
 def debt_guard(balance_credits: int) -> dict:
-    """负余额保护（设计稿 §6.3、财务稿 §2.5）：
-    宽限 −50 积分是管控红线；欠账上限 500 积分是建议值。
-    欠账用户下次充值优先抵扣欠账，抵扣完成前不恢复宽限额度。"""
+    """负余额保护（设计稿 §6.3、财务稿 §2.5，旧口径输入核对）：
+    余额下限现为 0，真实余额永不为负；本函数接受负值输入仅用于核对旧口
+    径数据，−50 是预检放行额度（余额不足 50 积分以内预检放行），不是
+    余额下限。欠账上限 500 积分是建议值。欠账用户下次充值优先抵扣欠账，
+    抵扣完成前不恢复宽限额度。
+    接线（D-02）：未接入运行链——同一政策 relay 预检已用
+    ``relay_credits.decide_precheck`` + ``deferred_debt_blocked``（
+    ``relay.py:1293-1310``）与结算 ``relay._settle_overdraft``（余额扣到
+    0、缺口记 ``mt_deferred_debts``）实现，本函数是重复实现，无真实输入来源。
+    """
     if balance_credits >= 0:
         return {"status": "ok", "action": "none",
                 "reason": "余额正常"}
@@ -868,7 +904,10 @@ def debt_guard(balance_credits: int) -> dict:
 def triage_sentiment(level: str) -> dict:
     """舆情分级联动（设计稿 §7.2–§7.3）：舆情本身不是证据，舆情触发
     的是“复核”，不是“处置”。N1 只回复不复核；N2 触发内部复核；
-    N3 直升复核 + 危机预案，1 小时内确认是唯一不放宽的底线。"""
+    N3 直升复核 + 危机预案，1 小时内确认是唯一不放宽的底线。
+    接线（D-02）：未接入运行链——应由舆情监测流调用；舆情监测无数据源
+    与历史基线。
+    """
     if level not in rules.SENTIMENT_LEVELS:
         raise GovernanceError("BAD_LEVEL", f"未知舆情级别：{level}")
     if level == "N1":

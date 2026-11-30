@@ -83,7 +83,7 @@ CREDIT_RATES: dict[str, dict[str, int]] = {
 TOKENS_PER_CREDIT_OUTPUT = 2000
 
 # ── 宽限与提醒（定价文档 §8）────────────────────────────────────
-CREDIT_OVERDRAFT_LIMIT = 50  # 宽限：余额可透支到 −50 积分
+CREDIT_OVERDRAFT_LIMIT = 50  # 宽限：预检允许余额不足 50 积分以内放行（宽限是预检放行额度，不是余额下限；余额下限为 0，结算扣到 0 为止，余额永不为负）
 CREDIT_LOW_BALANCE_REMINDER = 200  # 余额 200 积分（10%）时提醒一次
 
 # 重定价公告最短提前天数（定价文档 §9）：换算率调整须提前 7 天公告。
@@ -257,7 +257,7 @@ def decide_precheck(*, estimated_credits: int, remaining_credits: int,
 
     放行规则（定价文档 §8，顺序即优先级）：
     1. 预估 ≤ 余额 → allow；
-    2. 余额 > 0 且缺口 ≤ 50 积分 → grace（宽限：余额可透支到 −50，
+    2. 余额 > 0 且缺口 ≤ 50 积分 → grace（宽限是预检放行额度，
        本次任务照做；结算时余额扣到 0，缺口记递延，下次请求拦截）；
     3. 余额 = 0 且预估 ≤ 50 且本周期未用过宽限 → grace（余额归零后
        仍可凭宽限做一次任务；用过宽限后下次请求拦截）；
