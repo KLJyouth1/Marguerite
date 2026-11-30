@@ -1,16 +1,10 @@
 <template>
-  <!--
-    Marguerite — the doll companion.
-    Original character: a soft, round, cream-coloured doll ("Mallow").
-    Pure inline SVG + CSS. No image elements, no image assets, no external fetch.
-    The doll is an emotional anchor in the top-left companion rail:
-    it never blocks work and never speaks for the user.
-  -->
   <div
     class="doll"
     :class="dollClasses"
-    :data-state="state"
+    :data-state="safeState"
     :data-mode="mode"
+    :data-outfit="outfit ?? ''"
     :data-reduced-motion="reducedMotion ? 'true' : 'false'"
     :data-static="isSmall ? 'true' : 'false'"
     :style="cssVars"
@@ -29,13 +23,23 @@
 
       <!-- progress ring (working only) -->
       <circle
-        v-if="state === 'working'"
+        v-if="safeState === 'working'"
         class="progress-ring"
         cx="100"
         cy="100"
         r="88"
         fill="none"
       />
+
+      <!-- petal burst: one shot on done / celebrating, never ambient -->
+      <g v-if="burstVisible" class="petal-burst" data-testid="petal-burst">
+        <ellipse class="petal petal-1" cx="100" cy="30" rx="5" ry="8" style="--dx: -34px; --dy: -18px; --rot: -40deg" />
+        <ellipse class="petal petal-2" cx="100" cy="30" rx="5" ry="8" style="--dx: 30px; --dy: -22px; --rot: 36deg" />
+        <ellipse class="petal petal-3" cx="100" cy="30" rx="5" ry="8" style="--dx: -52px; --dy: 6px; --rot: -70deg" />
+        <ellipse class="petal petal-4" cx="100" cy="30" rx="5" ry="8" style="--dx: 52px; --dy: 4px; --rot: 64deg" />
+        <ellipse class="petal petal-5" cx="100" cy="30" rx="4" ry="7" style="--dx: -16px; --dy: -34px; --rot: -12deg" />
+        <ellipse class="petal petal-6" cx="100" cy="30" rx="4" ry="7" style="--dx: 14px; --dy: -30px; --rot: 18deg" />
+      </g>
 
       <g class="doll-body-group">
         <!-- ears / side puffs -->
@@ -45,46 +49,97 @@
         <!-- body / head: one round form -->
         <circle class="doll-body" cx="100" cy="102" r="66" />
 
-        <!-- hair tuft -->
-        <path class="tuft" d="M100 36 C 92 22, 98 12, 100 8 C 102 12, 108 22, 100 36 Z" />
-
-        <!-- blush -->
-        <ellipse class="blush blush-left" cx="66" cy="118" rx="12" ry="7" />
-        <ellipse class="blush blush-right" cx="134" cy="118" rx="12" ry="7" />
-
-        <!-- open eyes (all states except done) -->
-        <g v-if="state !== 'done'" class="eyes-open">
-          <ellipse class="eye eye-left" cx="76" cy="98" rx="7" ry="9" />
-          <ellipse class="eye eye-right" cx="124" cy="98" rx="7" ry="9" />
-          <circle class="eye-shine eye-shine-left" cx="78.5" cy="94.5" r="2.4" />
-          <circle class="eye-shine eye-shine-right" cx="126.5" cy="94.5" r="2.4" />
-        </g>
-        <!-- closed-eye smile (done only) -->
-        <g v-else class="eyes-closed">
-          <path class="eye-closed eye-closed-left" d="M68 98 Q 76 90, 84 98" />
-          <path class="eye-closed eye-closed-right" d="M116 98 Q 124 90, 132 98" />
+        <!-- cloud cape (outfit): soft cloud behind the lower body -->
+        <g v-if="outfit === 'cloud-cape'" class="outfit outfit-cloud-cape" data-testid="outfit-cloud-cape">
+          <ellipse cx="100" cy="168" rx="58" ry="12" />
+          <ellipse cx="66" cy="162" rx="20" ry="10" />
+          <ellipse cx="134" cy="162" rx="20" ry="10" />
         </g>
 
-        <!-- mouth: shape changes with state -->
-        <path v-if="state === 'done'" class="mouth mouth-smile" d="M88 118 Q 100 130, 112 118" />
-        <path v-else-if="state === 'thinking'" class="mouth mouth-think" d="M96 120 Q 100 124, 104 120" />
-        <path v-else-if="state === 'error'" class="mouth mouth-soft" d="M92 122 Q 100 118, 108 122" />
-        <path v-else class="mouth mouth-smile" d="M90 118 Q 100 126, 110 118" />
+        <!-- face group: tilts as one (micro-expression head tilt) -->
+        <g class="doll-head-group">
+          <!-- hair tuft -->
+          <path class="tuft" d="M100 36 C 92 22, 98 12, 100 8 C 102 12, 108 22, 100 36 Z" />
+
+          <!-- daisy crown (outfit): three tiny daisies across the crown -->
+          <g v-if="outfit === 'daisy-crown'" class="outfit outfit-daisy-crown" data-testid="outfit-daisy-crown">
+            <g class="mini-daisy" transform="translate(78 34)">
+              <circle cx="0" cy="-4" r="3" /><circle cx="3.5" cy="2" r="3" /><circle cx="-3.5" cy="2" r="3" /><circle r="2.2" />
+            </g>
+            <g class="mini-daisy" transform="translate(100 28)">
+              <circle cx="0" cy="-4" r="3" /><circle cx="3.5" cy="2" r="3" /><circle cx="-3.5" cy="2" r="3" /><circle r="2.2" />
+            </g>
+            <g class="mini-daisy" transform="translate(122 34)">
+              <circle cx="0" cy="-4" r="3" /><circle cx="3.5" cy="2" r="3" /><circle cx="-3.5" cy="2" r="3" /><circle r="2.2" />
+            </g>
+          </g>
+
+          <!-- brows: micro-expression layer, driven by --doll-brow-* vars -->
+          <path class="brow brow-left" d="M67 82 Q 76 77, 85 82" />
+          <path class="brow brow-right" d="M115 82 Q 124 77, 133 82" />
+
+          <!-- blush -->
+          <ellipse class="blush blush-left" cx="66" cy="118" rx="12" ry="7" />
+          <ellipse class="blush blush-right" cx="134" cy="118" rx="12" ry="7" />
+
+          <!-- open eyes (all states except closed-eye states) -->
+          <g v-if="!closedEyeStates.includes(safeState)" class="eyes-open">
+            <ellipse class="eye eye-left" cx="76" cy="98" rx="7" ry="9" />
+            <ellipse class="eye eye-right" cx="124" cy="98" rx="7" ry="9" />
+            <circle class="eye-shine eye-shine-left" cx="78.5" cy="94.5" r="2.4" />
+            <circle class="eye-shine eye-shine-right" cx="126.5" cy="94.5" r="2.4" />
+          </g>
+          <!-- closed-eye smile (done / petted) -->
+          <g v-else-if="safeState === 'done' || safeState === 'petted'" class="eyes-closed">
+            <path class="eye-closed eye-closed-left" d="M68 98 Q 76 90, 84 98" />
+            <path class="eye-closed eye-closed-right" d="M116 98 Q 124 90, 132 98" />
+          </g>
+          <!-- dozing: heavy drooping lids -->
+          <g v-else class="eyes-dozing">
+            <path class="eye-closed eye-dozing-left" d="M69 100 Q 76 96, 83 100" />
+            <path class="eye-closed eye-dozing-right" d="M117 100 Q 124 96, 131 100" />
+          </g>
+
+          <!-- mouth: shape comes from the micro-expression table -->
+          <path class="mouth" :class="mouthClasses" :d="mouthPath" />
+
+          <!-- star pin (outfit): one small star on the cheek-side body -->
+          <path
+            v-if="outfit === 'star-pin'"
+            class="outfit outfit-star-pin"
+            data-testid="outfit-star-pin"
+            d="M52 138 l 2.5 5.5 5.5 2.5 -5.5 2.5 -2.5 5.5 -2.5 -5.5 -5.5 -2.5 5.5 -2.5 Z"
+          />
+
+          <!-- golden ribbon (outfit): a small bow at the neck -->
+          <g v-if="outfit === 'golden-ribbon'" class="outfit outfit-golden-ribbon" data-testid="outfit-golden-ribbon">
+            <path d="M100 164 L 86 156 L 86 172 Z" />
+            <path d="M100 164 L 114 156 L 114 172 Z" />
+            <circle cx="100" cy="164" r="4.5" />
+          </g>
+        </g>
 
         <!-- thinking dots (thinking only) -->
-        <g v-if="state === 'thinking'" class="thinking-dots">
+        <g v-if="safeState === 'thinking'" class="thinking-dots">
           <circle class="dot dot-1" cx="158" cy="52" r="4" />
           <circle class="dot dot-2" cx="172" cy="40" r="5" />
           <circle class="dot dot-3" cx="186" cy="28" r="6" />
         </g>
 
-        <!-- celebrating sparkles (celebrating only) -->
-        <g v-if="state === 'celebrating'" class="sparkles">
+        <!-- dozing Zzz (dozing only) -->
+        <g v-if="safeState === 'dozing'" class="dozing-zzz">
+          <text class="zzz zzz-1" x="158" y="52">z</text>
+          <text class="zzz zzz-2" x="170" y="38">z</text>
+          <text class="zzz zzz-3" x="184" y="24">Z</text>
+        </g>
+
+        <!-- celebrating sparkles (celebrating / proud only) -->
+        <g v-if="safeState === 'celebrating' || safeState === 'proud'" class="sparkles">
           <path class="spark spark-1" d="M32 52 l 3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3 Z" />
           <path class="spark spark-2" d="M168 52 l 2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5 Z" />
         </g>
 
-        <!-- per-mode accessories -->
+        <!-- per-mode accessories (second layer: they sway with the body) -->
         <!-- video: warm amber director's beret -->
         <g v-if="mode === 'video'" class="accessory accessory-video">
           <path d="M42 62 C 48 34, 152 34, 158 62 C 158 68, 42 68, 42 62 Z" />
@@ -114,24 +169,42 @@
     </svg>
 
     <!-- status dot: the doll itself is the status indicator (ref #2).
-         Breathes at 2.4s while working / thinking / listening; steady otherwise.
-         Small dolls (<44px) render a static dot. -->
+         Breathes at 2.4s while working / thinking / listening / attentive;
+         steady otherwise. Small dolls (<44px) render a static dot. -->
     <span
-      v-if="state === 'working' || state === 'thinking' || state === 'listening'"
+      v-if="hasStatusDot"
       class="doll-status-dot"
       data-testid="doll-status-dot"
       aria-hidden="true"
     />
 
     <!-- error: a gentle offer of help — never an alarm -->
-    <span v-if="state === 'error'" class="doll-help">Need a hand?</span>
-    <span v-if="state === 'listening'" class="doll-caption">Listening…</span>
-    <span v-if="state === 'thinking'" class="doll-caption">Thinking…</span>
+    <span v-if="safeState === 'error'" class="doll-help">Need a hand?</span>
+    <span v-else-if="captionText" class="doll-caption">{{ captionText }}</span>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+/**
+ * Marguerite — the doll companion.
+ * Original character: a soft, round, cream-coloured doll ("Mallow").
+ * Pure inline SVG + CSS. No image elements, no image assets, no external fetch.
+ * The doll is an emotional anchor in the top-left companion rail:
+ * it never blocks work and never speaks for the user.
+ *
+ * NOTE: the template must start with the .doll element (no leading HTML
+ * comment) — @vue/test-utils reads root attributes/classes off the first
+ * element, and a leading comment makes the mount root a comment node
+ * (the pre-upgrade tests read data-state / data-mode / aria-label off it).
+ *
+ * 15 states (2026-11-30 Mallow upgrade, route 1):
+ * idle | listening | thinking | working | done | error | celebrating
+ * + looking | puzzled | dozing | petted | proud | shy | greeting | attentive.
+ * The doll only renders the state its parent passes in — thinking /
+ * working / done / error must come from real agent events; this component
+ * never invents a state on its own. Blink is a micro-expression, not a state.
+ */
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 import { getModeTokens, sharedMotion } from './tokens'
 import type { ModeId } from './tokens'
@@ -144,25 +217,135 @@ export type DollState =
   | 'done'
   | 'error'
   | 'celebrating'
+  | 'looking'
+  | 'puzzled'
+  | 'dozing'
+  | 'petted'
+  | 'proud'
+  | 'shy'
+  | 'greeting'
+  | 'attentive'
+
+const DOLL_STATE_LIST: DollState[] = [
+  'idle', 'listening', 'thinking', 'working', 'done', 'error', 'celebrating',
+  'looking', 'puzzled', 'dozing', 'petted', 'proud', 'shy', 'greeting', 'attentive',
+]
+
+function isDollState(value: unknown): value is DollState {
+  return typeof value === 'string' && (DOLL_STATE_LIST as string[]).includes(value)
+}
+
+export type MallowOutfit = 'daisy-crown' | 'star-pin' | 'golden-ribbon' | 'cloud-cape'
+
+const MALLOW_OUTFIT_LIST: MallowOutfit[] = [
+  'daisy-crown', 'star-pin', 'golden-ribbon', 'cloud-cape',
+]
+
+/** Mouth shapes used by the micro-expression layer. */
+export type DollMouth =
+  | 'smile'
+  | 'big-smile'
+  | 'open-smile'
+  | 'flat'
+  | 'think'
+  | 'soft-frown'
+  | 'wavy'
+  | 'tiny'
+  | 'yawn'
+
+const DOLL_MOUTH_PATHS: Record<DollMouth, string> = {
+  smile: 'M90 118 Q 100 126, 110 118',
+  'big-smile': 'M88 118 Q 100 132, 112 118',
+  'open-smile': 'M89 118 Q 100 131, 111 118',
+  flat: 'M92 120 Q 100 122, 108 120',
+  think: 'M96 120 Q 100 124, 104 120',
+  'soft-frown': 'M92 122 Q 100 118, 108 122',
+  wavy: 'M90 121 Q 96 117, 100 121 Q 104 125, 110 121',
+  tiny: 'M94 121 Q 100 125, 106 121',
+  yawn: 'M96 122 Q 100 126, 104 122',
+}
+
+/**
+ * Micro-expression parameters, one set per state. Brow / eye-open /
+ * mouth / blush / head-tilt / breathing amplitude combine independently:
+ * the SVG renders them through CSS variables, so a state is a recipe,
+ * not a hard-coded drawing.
+ */
+export interface DollMicroExpression {
+  /** Brow lift in px (positive = raised). */
+  browLift: number
+  /** Brow tilt in degrees (positive = inner ends down, worried/puzzled). */
+  browTilt: number
+  /** Eye openness, 0 (shut) .. 1.15 (wide). */
+  eyeOpen: number
+  mouth: DollMouth
+  /** Blush opacity, 0 .. 1. */
+  blush: number
+  /** Head tilt in degrees (negative = tilt left). */
+  headTilt: number
+  /** Breathing amplitude, 0 (still) .. 1 (full). */
+  breatheAmp: number
+}
+
+const DOLL_MICRO_EXPRESSIONS: Record<DollState, DollMicroExpression> = {
+  idle:        { browLift: 0, browTilt: 0,  eyeOpen: 1,    mouth: 'smile',      blush: 0.65, headTilt: 0,  breatheAmp: 0.5 },
+  listening:   { browLift: 2, browTilt: 0,  eyeOpen: 1.05, mouth: 'smile',      blush: 0.65, headTilt: 2,  breatheAmp: 0.6 },
+  thinking:    { browLift: 3, browTilt: 4,  eyeOpen: 0.9,  mouth: 'think',      blush: 0.5,  headTilt: -7, breatheAmp: 0.4 },
+  working:     { browLift: 1, browTilt: 0,  eyeOpen: 0.75, mouth: 'flat',       blush: 0.45, headTilt: 0,  breatheAmp: 0.7 },
+  done:        { browLift: 2, browTilt: 0,  eyeOpen: 0,    mouth: 'big-smile',  blush: 0.85, headTilt: 0,  breatheAmp: 0.8 },
+  error:       { browLift: 3, browTilt: 8,  eyeOpen: 0.7,  mouth: 'soft-frown', blush: 0.4,  headTilt: 2,  breatheAmp: 0.25 },
+  celebrating: { browLift: 4, browTilt: 0,  eyeOpen: 1.1,  mouth: 'open-smile', blush: 0.9,  headTilt: 0,  breatheAmp: 1 },
+  looking:     { browLift: 2, browTilt: 0,  eyeOpen: 1.05, mouth: 'tiny',       blush: 0.55, headTilt: 3,  breatheAmp: 0.5 },
+  puzzled:     { browLift: 4, browTilt: 10, eyeOpen: 0.95, mouth: 'wavy',       blush: 0.5,  headTilt: -9, breatheAmp: 0.35 },
+  dozing:      { browLift: -2, browTilt: 0, eyeOpen: 0,    mouth: 'yawn',       blush: 0.4,  headTilt: 5,  breatheAmp: 0.3 },
+  petted:      { browLift: 1, browTilt: 0,  eyeOpen: 0,    mouth: 'big-smile',  blush: 1,    headTilt: 4,  breatheAmp: 0.6 },
+  proud:       { browLift: 3, browTilt: 0,  eyeOpen: 1.1,  mouth: 'open-smile', blush: 0.8,  headTilt: -3, breatheAmp: 0.9 },
+  shy:         { browLift: 2, browTilt: 6,  eyeOpen: 0.8,  mouth: 'tiny',       blush: 1,    headTilt: 6,  breatheAmp: 0.35 },
+  greeting:    { browLift: 4, browTilt: 0,  eyeOpen: 1.1,  mouth: 'open-smile', blush: 0.85, headTilt: -2, breatheAmp: 0.8 },
+  attentive:   { browLift: 3, browTilt: 0,  eyeOpen: 1.15, mouth: 'smile',      blush: 0.6,  headTilt: 0,  breatheAmp: 0.55 },
+}
 
 export interface DollCompanionProps {
-  /** What the app is doing — drives the doll's expression and motion. */
+  /** What the app is doing — drives the doll's expression and motion.
+   *  Must come from real agent / app events; the doll never invents a state. */
   state?: DollState
   /** Which mode the doll is dressed for. */
   mode?: ModeId
   /** Rendered size in px (width = height). */
   size?: number
+  /** Optional extra dressing. Undefined = the mode's default dressing only. */
+  outfit?: MallowOutfit
 }
 
 const props = withDefaults(defineProps<DollCompanionProps>(), {
   state: 'idle',
   mode: 'home',
   size: 120,
+  outfit: undefined,
 })
+
+/** Unknown runtime values fall back to idle — never render a broken face. */
+const safeState = computed<DollState>(() =>
+  isDollState(props.state) ? props.state : 'idle',
+)
+
+const micro = computed<DollMicroExpression>(() => DOLL_MICRO_EXPRESSIONS[safeState.value])
+const mouthPath = computed(() => DOLL_MOUTH_PATHS[micro.value.mouth])
+
+/** Smile hook kept for the pre-upgrade contract: `mouth-smile` is present
+ *  whenever the mouth is any smile variant (smile / big-smile / open-smile). */
+const mouthClasses = computed(() => [
+  `mouth-${micro.value.mouth}`,
+  { 'mouth-smile': ['smile', 'big-smile', 'open-smile'].includes(micro.value.mouth) },
+])
+
+/** States whose eyes are drawn closed. */
+const closedEyeStates: DollState[] = ['done', 'petted', 'dozing']
 
 const tokens = computed(() => getModeTokens(props.mode))
 
-/** CSS variables: palette follows the mode, never a hard-coded colour. */
+/** CSS variables: palette follows the mode, never a hard-coded colour;
+ *  micro-expression values follow the state. */
 const cssVars = computed<CSSProperties>(() => ({
   '--doll-body': tokens.value.doll.body,
   '--doll-blush': tokens.value.doll.blush,
@@ -172,30 +355,65 @@ const cssVars = computed<CSSProperties>(() => ({
   '--doll-breathe': tokens.value.motion.breathe,
   '--doll-easing': tokens.value.motion.easing,
   '--doll-mark-lock': sharedMotion.markLock,
+  '--doll-brow-lift': `${micro.value.browLift}px`,
+  '--doll-brow-tilt': `${micro.value.browTilt}deg`,
+  '--doll-eye-open': String(micro.value.eyeOpen),
+  '--doll-blush-opacity': String(micro.value.blush),
+  '--doll-head-tilt': `${micro.value.headTilt}deg`,
+  '--doll-breathe-amp': String(micro.value.breatheAmp),
 } as CSSProperties))
 
 const dollClasses = computed(() => [
-  `doll--${props.state}`,
+  `doll--${safeState.value}`,
   `doll--${props.mode}`,
   { 'doll--reduced-motion': reducedMotion.value },
   { 'doll--static': isSmall.value },
+  { 'doll--blinking': blinking.value },
 ])
 
 /** Small dolls (<44px) render a still frame only — no motion, no
  *  breathing dot animation (ref #10 / §6.3). */
 const isSmall = computed(() => props.size < 44)
 
+const hasStatusDot = computed(() =>
+  ['working', 'thinking', 'listening', 'attentive'].includes(safeState.value),
+)
+
+const captionText = computed(() => {
+  const captions: Partial<Record<DollState, string>> = {
+    listening: 'Listening…',
+    thinking: 'Thinking…',
+    looking: 'Looking around…',
+    puzzled: 'Hmm…',
+    dozing: 'Sleepy…',
+    petted: 'Hee~',
+    proud: 'I did it!',
+    shy: '…',
+    greeting: 'Hello!',
+    attentive: "I'm all ears",
+  }
+  return captions[safeState.value] ?? ''
+})
+
 const ariaLabel = computed(() => {
   const stateText: Record<DollState, string> = {
-    idle: 'Mallow is resting',
-    listening: 'Mallow is listening',
-    thinking: 'Mallow is thinking',
+    idle: 'Mallow is resting, soft and still',
+    listening: 'Mallow is listening, ears up',
+    thinking: 'Mallow is thinking, head tilted',
     working: 'Mallow is working on it',
-    done: 'Mallow finished — all done',
+    done: 'Mallow finished — all done, smiling',
     error: 'Mallow is stuck, but ready to help',
-    celebrating: 'Mallow is celebrating',
+    celebrating: 'Mallow is celebrating, hopping with joy',
+    looking: 'Mallow is looking around, curious',
+    puzzled: 'Mallow is puzzled, head tilted the other way',
+    dozing: 'Mallow is dozing off, sleepy',
+    petted: 'Mallow is being petted, eyes closed in a happy squint',
+    proud: 'Mallow is proud, bouncing with pride',
+    shy: 'Mallow is shy, blushing',
+    greeting: 'Mallow is waving hello',
+    attentive: 'Mallow is listening closely, fully focused',
   }
-  return `Marguerite companion, ${tokens.value.label} mode. ${stateText[props.state]}.`
+  return `Marguerite companion, ${tokens.value.label} mode. ${stateText[safeState.value]}.`
 })
 
 /* prefers-reduced-motion: respected in JS (attribute + class, testable)
@@ -204,18 +422,72 @@ const reducedMotion = ref(false)
 let mediaQuery: MediaQueryList | null = null
 let onChange: ((e: MediaQueryListEvent) => void) | null = null
 
-onMounted(() => {
-  if (typeof window === 'undefined' || !window.matchMedia) return
-  mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-  reducedMotion.value = mediaQuery.matches
-  onChange = (e: MediaQueryListEvent) => {
-    reducedMotion.value = e.matches
+/* Randomised blink (micro-expression, not a state): every 2.5–6s, lasting
+   120–180ms. Never a mechanical loop; skipped when small, reduced-motion,
+   or the eyes are already drawn closed. */
+const blinking = ref(false)
+let blinkTimer: ReturnType<typeof setTimeout> | null = null
+let blinkEndTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearBlinkTimers() {
+  if (blinkTimer) { clearTimeout(blinkTimer); blinkTimer = null }
+  if (blinkEndTimer) { clearTimeout(blinkEndTimer); blinkEndTimer = null }
+}
+
+function scheduleBlink() {
+  clearBlinkTimers()
+  if (isSmall.value || reducedMotion.value) return
+  if (closedEyeStates.includes(safeState.value)) return
+  const delay = 2500 + Math.random() * 3500
+  blinkTimer = setTimeout(() => {
+    blinking.value = true
+    const duration = 120 + Math.random() * 60
+    blinkEndTimer = setTimeout(() => {
+      blinking.value = false
+      scheduleBlink()
+    }, duration)
+  }, delay)
+}
+
+/* Petal burst: fires once when entering done / celebrating, then clears.
+   Never ambient, never looping. */
+const burstVisible = ref(false)
+let burstTimer: ReturnType<typeof setTimeout> | null = null
+
+function maybeBurst(next: DollState) {
+  if (burstTimer) { clearTimeout(burstTimer); burstTimer = null }
+  burstVisible.value = false
+  if ((next === 'done' || next === 'celebrating') && !isSmall.value && !reducedMotion.value) {
+    burstVisible.value = true
+    burstTimer = setTimeout(() => { burstVisible.value = false }, 900)
   }
-  mediaQuery.addEventListener('change', onChange)
+}
+
+watch(safeState, (next, prev) => {
+  if (next !== prev) {
+    maybeBurst(next)
+    scheduleBlink()
+  }
+})
+
+onMounted(() => {
+  if (typeof window !== 'undefined' && window.matchMedia) {
+    mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    reducedMotion.value = mediaQuery.matches
+    onChange = (e: MediaQueryListEvent) => {
+      reducedMotion.value = e.matches
+      scheduleBlink()
+    }
+    mediaQuery.addEventListener('change', onChange)
+  }
+  maybeBurst(safeState.value)
+  scheduleBlink()
 })
 
 onUnmounted(() => {
   if (mediaQuery && onChange) mediaQuery.removeEventListener('change', onChange)
+  clearBlinkTimers()
+  if (burstTimer) clearTimeout(burstTimer)
 })
 </script>
 
@@ -232,12 +504,20 @@ onUnmounted(() => {
   --doll-bob: 2.4s;
   --doll-breathe: 2.4s;
   --doll-easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --doll-brow-lift: 0px;
+  --doll-brow-tilt: 0deg;
+  --doll-eye-open: 1;
+  --doll-blush-opacity: 0.65;
+  --doll-head-tilt: 0deg;
+  --doll-breathe-amp: 0.5;
   user-select: none;
 }
 
 .doll-svg {
   display: block;
   overflow: visible;
+  /* Entrance: fade in + gentle rise, once on mount. */
+  animation: doll-enter 350ms var(--doll-easing) both;
 }
 
 .doll-shadow {
@@ -256,6 +536,19 @@ onUnmounted(() => {
   stroke-width: 1;
   transform-origin: center;
   transform-box: fill-box;
+  transition: transform 300ms var(--doll-easing);
+}
+
+/* State changes interpolate (200–350ms) instead of snapping, so
+   done → idle and petted → previous state settle gently. */
+.doll-body-group {
+  transition: transform 300ms var(--doll-easing);
+}
+
+.doll-head-group {
+  transform: rotate(var(--doll-head-tilt));
+  transform-origin: 100px 110px;
+  transition: transform 300ms var(--doll-easing);
 }
 
 .tuft {
@@ -264,13 +557,35 @@ onUnmounted(() => {
 
 .blush {
   fill: var(--doll-blush);
-  opacity: 0.65;
+  opacity: var(--doll-blush-opacity);
+  transition: opacity 300ms ease-out;
+}
+
+.brow {
+  fill: none;
+  stroke: #3d2c2e;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transform-origin: center;
+  transform-box: fill-box;
+  transition: transform 300ms var(--doll-easing);
+  opacity: 0.75;
+}
+
+.brow-left {
+  transform: translateY(calc(var(--doll-brow-lift) * -1)) rotate(calc(var(--doll-brow-tilt) * -1));
+}
+
+.brow-right {
+  transform: translateY(calc(var(--doll-brow-lift) * -1)) rotate(var(--doll-brow-tilt));
 }
 
 .eye {
   fill: #3d2c2e;
   transform-origin: center;
   transform-box: fill-box;
+  transform: scaleY(var(--doll-eye-open));
+  transition: transform 180ms ease-out;
 }
 
 .eye-shine {
@@ -289,9 +604,15 @@ onUnmounted(() => {
   stroke: #3d2c2e;
   stroke-width: 3;
   stroke-linecap: round;
+  transition: d 300ms ease-out;
 }
 
 .mouth-think {
+  stroke-width: 2.5;
+}
+
+.mouth-tiny,
+.mouth-yawn {
   stroke-width: 2.5;
 }
 
@@ -301,6 +622,21 @@ onUnmounted(() => {
 
 .spark {
   fill: var(--doll-accent);
+}
+
+.petal {
+  fill: var(--doll-accent);
+  opacity: 0;
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: doll-petal-fly 900ms ease-out forwards;
+}
+
+.zzz {
+  fill: var(--doll-accent);
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
 }
 
 .progress-ring {
@@ -328,29 +664,68 @@ onUnmounted(() => {
   transition: fill 260ms ease-out, stroke 260ms ease-out;
 }
 
+/* Second layer: accessories sway a beat behind the body. */
+.doll-body-group .accessory {
+  transform-origin: 100px 60px;
+  transform-box: view-box;
+  animation: doll-accessory-sway var(--doll-breathe) ease-in-out infinite;
+}
+
 .accessory-video path,
 .accessory-video rect {
   fill: var(--doll-accent);
 }
+
 .accessory-coding path {
   stroke: var(--doll-accent);
   stroke-width: 6;
   stroke-linecap: round;
 }
+
 .accessory-coding rect {
   fill: var(--doll-accent);
 }
+
 .accessory-office path {
   fill: var(--doll-accent);
 }
+
 .accessory-office circle {
   fill: var(--doll-accent);
 }
+
 .accessory-home circle {
   fill: var(--doll-accent);
 }
+
 .accessory-home circle:last-child {
   fill: #fff;
+}
+
+/* Outfits: small, restrained, accent-coloured. */
+.outfit-daisy-crown circle {
+  fill: #fff;
+}
+
+.outfit-daisy-crown circle:last-child {
+  fill: var(--doll-accent);
+}
+
+.outfit-star-pin {
+  fill: var(--doll-accent);
+}
+
+.outfit-golden-ribbon path {
+  fill: #d9a441;
+}
+
+.outfit-golden-ribbon circle {
+  fill: #b9822e;
+}
+
+.outfit-cloud-cape ellipse {
+  fill: var(--doll-accent-soft);
+  opacity: 0.9;
 }
 
 .doll-help,
@@ -367,56 +742,47 @@ onUnmounted(() => {
 
 /* ---------- states: each one visibly distinct ---------- */
 
-/* idle — slow blink + gentle bob */
+/* idle — slow blink + gentle bob; breathing amplitude follows the state */
 .doll--idle .doll-body-group {
   animation: doll-bob var(--doll-breathe) ease-in-out infinite;
-}
-.doll--idle .eye {
-  animation: doll-blink 4.4s ease-in-out infinite;
 }
 
 /* listening — ears up + soft pulse */
 .doll--listening .doll-body-group {
   animation: doll-pulse 1.8s ease-in-out infinite;
 }
+
 .doll--listening .ear-left {
   transform: translateY(-5px) rotate(-8deg);
 }
+
 .doll--listening .ear-right {
   transform: translateY(-5px) rotate(8deg);
 }
-.doll--listening .ear {
-  transition: transform 260ms var(--doll-easing);
-}
 
-/* thinking — tilted head + drifting dots */
-.doll--thinking .doll-body-group {
-  transform: rotate(-7deg);
-  transform-origin: 100px 110px;
-  transition: transform 300ms var(--doll-easing);
-}
+/* thinking — tilted head (via --doll-head-tilt) + drifting dots */
 .doll--thinking .dot {
   animation: doll-drift 1.6s ease-in-out infinite;
 }
+
 .doll--thinking .dot-2 {
   animation-delay: 0.2s;
 }
+
 .doll--thinking .dot-3 {
   animation-delay: 0.4s;
 }
 
 /* working — focused + small progress ring */
-.doll--working .eye {
-  transform: scaleY(0.75);
-}
 .doll--working .progress-ring {
   animation: doll-spin 1.6s linear infinite;
 }
+
 .doll--working .doll-body-group {
   animation: doll-bob var(--doll-breathe) ease-in-out infinite;
 }
 
-/* done — happy bounce + closed-eye smile */
+/* done — happy bounce + closed-eye smile + one petal burst */
 .doll--done .doll-body-group {
   animation: doll-bounce 0.9s var(--doll-easing) infinite;
 }
@@ -425,62 +791,201 @@ onUnmounted(() => {
 .doll--error .doll-body-group {
   transform: translateY(4px) rotate(2deg);
   transform-origin: 100px 110px;
-  transition: transform 300ms var(--doll-easing);
 }
+
 .doll--error .ear-left,
 .doll--error .ear-right {
   transform: translateY(3px);
 }
-.doll--error .eye {
-  transform: scaleY(0.7);
-}
 
-/* celebrating — tiny hop */
+/* celebrating — tiny hop + twinkling sparkles + one petal burst */
 .doll--celebrating .doll-body-group {
   animation: doll-hop 0.7s var(--doll-easing) infinite;
 }
+
 .doll--celebrating .spark {
   animation: doll-twinkle 0.9s ease-in-out infinite;
 }
+
 .doll--celebrating .spark-2 {
   animation-delay: 0.3s;
+}
+
+/* looking — eyes glance side to side, slow curious bob */
+.doll--looking .doll-body-group {
+  animation: doll-bob 3.2s ease-in-out infinite;
+}
+
+.doll--looking .eyes-open {
+  animation: doll-glance 3.2s ease-in-out infinite;
+}
+
+/* puzzled — tilted head (via --doll-head-tilt) + one ear cocked */
+.doll--puzzled .ear-right {
+  transform: translateY(-4px) rotate(6deg);
+}
+
+.doll--puzzled .doll-body-group {
+  animation: doll-bob 2.8s ease-in-out infinite;
+}
+
+/* dozing — slow sink, heavy lids, drifting Zzz */
+.doll--dozing .doll-body-group {
+  animation: doll-dozing 4.8s ease-in-out infinite;
+}
+
+.doll--dozing .zzz {
+  animation: doll-zzz 2.4s ease-out infinite;
+}
+
+.doll--dozing .zzz-2 {
+  animation-delay: 0.8s;
+}
+
+.doll--dozing .zzz-3 {
+  animation-delay: 1.6s;
+}
+
+/* petted — squash & stretch happy squint, blush at full */
+.doll--petted .doll-body-group {
+  animation: doll-petted 1.2s ease-in-out infinite;
+}
+
+/* proud — squash & stretch bounce, sparkles */
+.doll--proud .doll-body-group {
+  animation: doll-proud 0.8s var(--doll-easing) infinite;
+}
+
+.doll--proud .spark {
+  animation: doll-twinkle 0.9s ease-in-out infinite;
+}
+
+.doll--proud .spark-2 {
+  animation-delay: 0.3s;
+}
+
+/* shy — small, tilted away, blush at full, eyes lowered */
+.doll--shy .doll-body-group {
+  transform: scale(0.98);
+  transform-origin: 100px 110px;
+}
+
+.doll--shy .eye {
+  transform: translateY(2px) scaleY(0.8);
+}
+
+/* greeting — wave sway (rotate ±4deg) + open smile */
+.doll--greeting .doll-body-group {
+  animation: doll-wave 0.9s ease-in-out infinite;
+}
+
+/* attentive — ears up, eyes wide, leaning in, slow pulse */
+.doll--attentive .doll-body-group {
+  animation: doll-pulse 2.2s ease-in-out infinite;
+}
+
+.doll--attentive .ear-left {
+  transform: translateY(-6px) rotate(-10deg);
+}
+
+.doll--attentive .ear-right {
+  transform: translateY(-6px) rotate(10deg);
+}
+
+/* Randomised blink (JS-driven class): fast shut, 120–180ms. */
+.doll--blinking .eye {
+  transform: scaleY(0.08);
+  transition-duration: 90ms;
+}
+
+@keyframes doll-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes doll-breathe {
   0%, 100% { opacity: 0.45; transform: scale(0.86); }
   50% { opacity: 1; transform: scale(1.12); }
 }
+
 @keyframes doll-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(calc(-4px * var(--doll-breathe-amp, 0.5))) scale(1.005, 0.995); }
 }
-@keyframes doll-blink {
-  0%, 92%, 100% { transform: scaleY(1); }
-  95% { transform: scaleY(0.08); }
-}
+
 @keyframes doll-pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.03); }
 }
+
 @keyframes doll-drift {
   0%, 100% { transform: translateY(0); opacity: 0.55; }
   50% { transform: translateY(-5px); opacity: 1; }
 }
+
 @keyframes doll-spin {
   to { transform: rotate(360deg); }
 }
+
 @keyframes doll-bounce {
   0%, 100% { transform: translateY(0) scale(1, 1); }
   40% { transform: translateY(-8px) scale(0.98, 1.03); }
   70% { transform: translateY(0) scale(1.04, 0.96); }
 }
+
 @keyframes doll-hop {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-10px) scale(0.97, 1.04); }
 }
+
 @keyframes doll-twinkle {
   0%, 100% { opacity: 0.4; transform: scale(0.85); }
   50% { opacity: 1; transform: scale(1.1); }
+}
+
+@keyframes doll-glance {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(3px); }
+  75% { transform: translateX(-3px); }
+}
+
+@keyframes doll-dozing {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(3px) scale(1.01, 0.99); }
+}
+
+@keyframes doll-zzz {
+  0% { opacity: 0; transform: translateY(4px); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+
+@keyframes doll-petted {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.03, 0.97); }
+}
+
+@keyframes doll-proud {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  40% { transform: translateY(-9px) scale(0.97, 1.04); }
+  70% { transform: translateY(0) scale(1.05, 0.95); }
+}
+
+@keyframes doll-wave {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-4deg) translateY(-2px); }
+  75% { transform: rotate(4deg) translateY(-2px); }
+}
+
+@keyframes doll-accessory-sway {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(2deg); }
+}
+
+@keyframes doll-petal-fly {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(0.6); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 0)) rotate(var(--rot, 0deg)) scale(1); }
 }
 
 /* Small dolls (<44px): still frame only (ref #10 / §6.3). */
@@ -490,6 +995,7 @@ onUnmounted(() => {
   animation: none !important;
   transition: none !important;
 }
+
 .doll--static .doll-status-dot {
   opacity: 0.8;
 }
@@ -502,8 +1008,11 @@ onUnmounted(() => {
     animation: none !important;
     transition: none !important;
   }
-  .doll--thinking .doll-body-group,
-  .doll--error .doll-body-group {
+  .doll--error .doll-body-group,
+  .doll--shy .doll-body-group {
+    transform: none;
+  }
+  .doll-head-group {
     transform: none;
   }
 }
@@ -513,5 +1022,9 @@ onUnmounted(() => {
 .doll--reduced-motion *::after {
   animation: none !important;
   transition: none !important;
+}
+
+.doll--reduced-motion .doll-head-group {
+  transform: none;
 }
 </style>
