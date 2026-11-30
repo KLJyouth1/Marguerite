@@ -113,6 +113,9 @@
       <section v-else class="modes__home">
         <p>选一个模式开始吧。娃娃会一直陪着你。</p>
       </section>
+      <!-- Skill Garden (P2 stage 1): embedded garden section, filtered by
+           the current mode. Seeds are local + traceable; no backend calls. -->
+      <SkillGarden :mode="mode" data-testid="modes-garden" />
     </main>
 
     <!-- Conversation: bubbles, no avatars on rows (ref #1). -->
@@ -201,6 +204,7 @@ import DollCompanion from './DollCompanion.vue'
 import VideoCanvas, { type CanvasLink, type VideoNode } from './VideoCanvas.vue'
 import CodingWorkspace from './CodingWorkspace.vue'
 import OfficeStudio from './OfficeStudio.vue'
+import SkillGarden from './SkillGarden.vue'
 import { isModeId, modeCssVars, type ModeId } from './tokens'
 import { loadStoredProject, saveStoredProject } from './modesProjectStorage'
 import type { DollState } from './DollCompanion.vue'

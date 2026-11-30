@@ -168,6 +168,11 @@ const stubs = {
       '<button data-testid="emit-doctype" @click="$emit(\'doc-type-change\', \'report\')">doctype</button>' +
       '</div>',
   },
+  SkillGarden: {
+    name: 'SkillGarden',
+    props: ['mode'],
+    template: '<section data-testid="modes-garden" :data-mode="mode" />',
+  },
 }
 
 function mountModes(props: Record<string, unknown> = {}, realDoll = false) {
@@ -695,5 +700,23 @@ describe('ModesView — merged-only: coding / office events reach the request li
     // with this merge (see MERGE-REPORT §4). Only the stable part is
     // asserted here so the test does not lock in the stale label.
     expect(tasks[1].text()).toContain('.docx')
+  })
+})
+
+/* ═══════════ §G — P2 技能花圃：三模式内嵌分区 ═══════════ */
+
+describe('ModesView — skill garden section (P2 stage 1)', () => {
+  it('renders the garden section in every mode', () => {
+    for (const initialMode of ['video', 'coding', 'office', 'home'] as const) {
+      const wrapper = mountModes({ initialMode })
+      expect(wrapper.find('[data-testid="modes-garden"]').exists()).toBe(true)
+    }
+  })
+
+  it('passes the current mode through to the garden', async () => {
+    const wrapper = mountModes({ initialMode: 'video' })
+    expect(wrapper.find('[data-testid="modes-garden"]').attributes('data-mode')).toBe('video')
+    await wrapper.find('[data-testid="mode-switch-coding"]').trigger('click')
+    expect(wrapper.find('[data-testid="modes-garden"]').attributes('data-mode')).toBe('coding')
   })
 })
