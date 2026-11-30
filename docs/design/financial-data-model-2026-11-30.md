@@ -27,7 +27,7 @@
 - 不写迁移脚本、不写建表以外的代码（DDL 片段只在 §2 作“类型说明”，不是可直接执行的迁移文件，落地时按迁移设计稿的翻译层走，见 §5）；计费口径以并行的计费模型文档为准，本稿只预留计费快照字段，不定义算价公式。
 
 ## 1. 表清单总览
-共 17 张表：复用 2 张，扩展 0 张（不改现有表结构，只新增），新建 15 张。现有表一个字段都不改——演进靠加新表，不动已跑在生产上的账。
+共 18 张表：复用 2 张，扩展 0 张（不改现有表结构，只新增），新建 16 张。现有表一个字段都不改——演进靠加新表，不动已跑在生产上的账。
 | # | 表名 | 用途 | 与现有台账的关系 |
 |---|---|---|---|
 | 1 | `mt_credit_accounts` | 积分账户：余额、冻结额、累计充值/消耗 | 新建；与 `mt_quota_balances` 并存分工（见 §1.1） |
@@ -47,6 +47,7 @@
 | 15 | `mt_risk_events` | 风控事件：批量注册、异常消耗、退款套利的检测记录 | 新建；与 `mt_audit_log` 分工（见 §2.7） |
 | 16 | `mt_subscriptions` | 订阅：Pro 订阅、周期、权益、自动续费状态 | 新建；权益发放复用现有 `mt_entitlements` |
 | 17 | `mt_revenue_recognition` | 订阅收入确认：按月摊销 | 新建 |
+| 18 | `mt_deferred_debts` | 递延欠账：任务跑完余额不足时记的债，可结算、可设上限 | 新建；与 `mt_credit_accounts` / `mt_credit_ledger` 分工（见 §2.1.3） |
 ### 1.1 `mt_credit_accounts` 与 `mt_quota_balances` 的关系：并存分工，不合并
 - `mt_quota_balances`（已有）：**配额台账**，按组织 + 单位（`unit` = `token` / `edg_cache`）+ 周期记 `granted` / `consumed`；是“本周期能用多少 token”的额度账，由网关计量（`QuotaService.consume`）真实扣减写入；`GET /api/v1/account/usage` 只读它。
 - `mt_credit_accounts`（新建）：**积分钱包**，按组织记积分余额，是“用户花钱买的积分还剩多少”的资金账，与 token 额度不是同一东西。一次 relay 消耗同时产生两条记录——`mt_quota_ledger` / `mt_metering_ledger` 记 token 计量（已有），`mt_credit_ledger` 记积分扣减（新建），后者带计费快照指向前者的 `source_id`；积分余额耗尽时 relay 拒绝新建任务（应用层判断，见 §3），不改 `mt_quota_balances` 的语义。
@@ -87,6 +88,30 @@
 计费快照 `billing_snapshot_json` 的字段（与计费模型文档对接，**计费口径以计费模型文档为准**，本稿只定快照结构）：`model`（模型名，如 `DeepSeek-V4.1-Flash`——对外称本项目专属模型是生态闭环的口径，本字段记真实上游模型名）、`input_tokens`（整数）、`output_tokens`（整数）、`period_factor_bp`（时段系数，基点整数，谷峰定价用）、`points_charged`（本次扣积分，整数）、`pricing_version`（计费模型版本号，算价规则变了就升版，旧快照不重算）。
 
 索引与约束：`UNIQUE (org_id, idempotency_key)`（幂等，同一组织内键唯一）；`INDEX (org_id, created_at_ms)`（查流水翻页）；`INDEX (task_id)`（按任务追溯扣费）；`INDEX (order_id)`（按订单追溯）。**为什么这样设计**：只追加 + 幂等唯一键照搬 `mt_quota_ledger` 的已有模式（`UNIQUE (org_id,unit,period_start_ms,reason,source_type,source_id)` + append-only 触发器，见 `db.py` 的 `APPEND_ONLY_TABLES`）；新表落地时同样要进 append-only 清单，`UPDATE`/`DELETE` 由触发器拦截（SQLite 用 `RAISE(ABORT)`，MySQL 用 `SIGNAL SQLSTATE '45000'`，见迁移设计稿 §4）。`balance_after` 是冗余快照，换取“对账不用全表汇总”，写入时由同一事务内计算，错了就对不上账、能被 §3 的校验发现。
+
+#### 2.1.3 `mt_deferred_debts`（递延欠账表，新建）
+
+已定口径（2026-11-30，Noah 授权 Muse 定夺；与计费文档 `relay-credits-pricing-2026-11-30.md` §13.3 同一口径）：欠账是“用户欠平台的债”，余额是“用户已付的钱”，两者绝不混在一张表——混在一起会破坏“余额 = 流水加总”的不变量（见 §3 C2）。欠账单独建表，可审计、可结算、可设上限。
+
+| 字段 | 类型 | 含义与约束 |
+|---|---|---|
+| `id` | TEXT PK | 欠账记录 ID |
+| `user_id` / `org_id` | `user_id` TEXT NOT NULL，`org_id` TEXT NULL（可空），FK | 欠账用户 / 归属组织；财务主体是组织（见 §0.3），`user_id` 记触发任务的提交人；`org_id` 可空——充值抵扣按 user 查，与组织无关 |
+| `credits` | BIGINT NOT NULL，CHECK > 0 | 欠账积分（整数，**正数表示欠账**，不是负余额） |
+| `source_task_id` | TEXT NOT NULL | 来源任务 ID（跑完余额不足的那次任务）；同一任务只记一笔欠账 |
+| `created_at` | BIGINT NOT NULL | 记账时间（毫秒时间戳，按 §0.3 约定） |
+| `settled_at` | BIGINT NULL | 结清时间（毫秒时间戳）；`status='open'` 时为空，结清/豁免时填 |
+| `status` | TEXT NOT NULL，CHECK IN (`open`, `settled`, `waived`) | `open` 未结 / `settled` 已结清 / `waived` 已豁免（豁免须经人工审批，审批动作记入 `mt_audit_log`） |
+
+规则：
+
+- **何时记账**：任务跑完余额不足时，短缺部分记入本表（与计费文档 §8 预扣 + 宽限 −50 积分衔接：−50 是单次任务的放行尺度，500 积分是累计未结欠账的上限）。
+- **上限**：单用户未结欠账上限 **500 积分**（`SUM(credits) WHERE user_id = ? AND status = 'open' ≤ 500`）；超限不再宽限，直接拦截新任务并提示充值（中转预检返回 409 `DEFERRED_DEBT_LIMIT_REACHED`）。
+- **结算顺序**：下次充值先按创建时间顺序抵扣未结欠账，只整笔结清——剩余充值不够整笔结清下一笔时即停止，剩余部分记入余额，不拆笔、不跳过；抵扣完余额才增加（抵扣时对应行 `status` 置 `settled` 并填 `settled_at`，不删行、不改 `credits` 原值）。
+- **账本关系**：账本流水仍只追加、不修改；欠账是负债表，不是余额表——欠账不写进 `mt_credit_accounts`（不以负余额出现），不写进 `mt_credit_ledger`（不产生一笔负的 `balance_after` 流水），余额校验 C2 只认流水汇总，不受欠账影响。
+- **本节不改 §3.4 的 CHECK 约束**：`mt_credit_accounts.balance` 等 CHECK 口径的同步修正另路由负责，不在本节改动。
+
+索引与约束：`UNIQUE (user_id, source_task_id)`（同一任务只记一笔，防重复记账）；`INDEX (user_id, status, created_at)`（查某用户未结欠账并按创建时间顺序抵扣）；`INDEX (org_id)`（按组织查未结欠账）；`INDEX (source_task_id)`（按任务追溯）。**为什么这样设计**：`credits` 用正数记债、状态机只前进（`open` → `settled` / `waived`，不回退、不删除），与本稿 §0.3 “财务记录只追加、只冲正、不抹除”同一习惯；结算只改 `status`/`settled_at` 两列，不改 `credits` 原值，事后仍可按 `source_task_id` 追溯到原任务与原扣费流水。
 
 ### 2.2 现金账本
 #### 2.2.1 `mt_chart_of_accounts`（科目表，新建，最小可用）
@@ -310,7 +335,7 @@
 
 ## 3. 关键关系与约束
 ### 3.1 关系图（文字版）
-`mt_users` → `mt_memberships` → `mt_orgs` → 各财务表：`mt_credit_accounts` → `mt_credit_ledger`；`mt_credit_orders` → `mt_payments` → `mt_refunds`；`mt_orders` → `mt_subscriptions` → `mt_revenue_recognition`（权益发放复用已有 `mt_entitlements`）；`mt_cash_ledger` → `mt_chart_of_accounts`；`mt_revenue_share_details` → `mt_settlements` → `mt_payouts`；`mt_reconciliations` → `mt_exceptions` → `mt_risk_events`；`mt_audit_log`（复用）记所有人工改账动作。
+`mt_users` → `mt_memberships` → `mt_orgs` → 各财务表：`mt_credit_accounts` → `mt_credit_ledger` → `mt_deferred_debts`（欠账，见 §2.1.3）；`mt_credit_orders` → `mt_payments` → `mt_refunds`；`mt_orders` → `mt_subscriptions` → `mt_revenue_recognition`（权益发放复用已有 `mt_entitlements`）；`mt_cash_ledger` → `mt_chart_of_accounts`；`mt_revenue_share_details` → `mt_settlements` → `mt_payouts`；`mt_reconciliations` → `mt_exceptions` → `mt_risk_events`；`mt_audit_log`（复用）记所有人工改账动作。
 
 外键一律 `ON DELETE RESTRICT`（与现有表一致）：财务记录不随用户/组织删除而消失；组织注销时财务记录归档，不删行。
 
@@ -327,6 +352,7 @@
 | C8 | 订阅收入确认不超预收 | 同一订阅累计已确认 ≤ 该订阅实收金额；确认记录 `UNIQUE (subscription_id, period_start_ms)` 防重复确认 |
 | C9 | 渠道单号唯一 | `UNIQUE (provider, provider_order_id)`（`mt_orders` 已有，`mt_payments` 同款）；回调重复投递时以 `mt_payment_events (provider, event_id)` 去重 |
 | C10 | 同一组织同一周期一结算单 | `UNIQUE (seller_org_id, period_start_ms)`；同一规则同时只能有一行现行（`active=1` 唯一，应用层保证） |
+| C11 | 递延欠账可结算、可设上限 | 单用户未结欠账 `SUM(credits) WHERE status='open' ≤ 500`；充值先按 `created_at` 顺序抵扣未结欠账（只整笔结清，见 §2.1.3），抵扣完余额才增加；欠账不计入 C2 的余额汇总 |
 ### 3.3 并发控制：乐观锁 + 幂等键，双保险
 - **乐观锁**：`mt_credit_accounts.version` 每次余额变动 +1；扣费事务按“读余额与版本号 → 写流水 → 按版本号更新余额（`WHERE version = 旧值`）”执行，`rowcount = 0` 即有人并发改过，重试整事务（最多 3 次，之后报“系统繁忙请重试”，不静默重扣）。结算单确认、提现审批同理，各自在 `updated_at_ms` 旁用状态机 + 版本号防“两个人同时点通过”。
 - **幂等键 + 状态机防重入**：充值下单、积分入账、支付回调、退款申请四处入口一律要求调用方传 `idempotency_key`，数据库层 `UNIQUE` 约束是最后一道防线——撞键时返回已存在的那笔记录，不新建、不重复扣费、不报 500；所有状态变更写成“按当前状态断言更新”（如 `UPDATE ... WHERE status='pending'`），`rowcount = 0` 说明已被别人处理过，直接返回当前状态，不重复执行副作用（不重复发积分、不重复打款）。
@@ -348,14 +374,15 @@
 | 7 | `POST /api/v1/finance/payouts`（提现申请） | `amount_minor`、`bank_name`、`bank_account_last4`（只传后四位，不传完整卡号） | `id`、`amount_minor`、`fee_minor`、`net_minor`、`status: pending` | 申请时校验 C5（提现 ≤ 可提余额）；实名未认证时 422 + “实名信息待补” |
 | 8 | `GET /api/v1/finance/reconciliations`（对账查询） | `provider`、`recon_date` | `provider`、`recon_date`、`channel_total_minor`、`platform_total_minor`、`diff_minor`、`long_count`、`short_count`、`status`；渠道未接通时 `channel_total_minor` 接口未返回该字段 | 日对账结果查询；有差异时附 `exception_id` |
 | 9 | `GET /api/v1/finance/dashboard`（经营仪表盘） | `period_start_ms`、`period_end_ms`（可选，默认本月） | `recharge_minor`（充值收入）、`subscription_minor`（订阅收入）、`share_platform_minor`（平台抽成）、`creator_payable_minor`（应付创作者）、`upstream_cost_minor`（上游成本）、`pending_settlements`（待结算单数） | 全部数字来自真实汇总；任一口径无数据时该格显示“接口未返回该字段”，不补 0。敏感字段规则：银行卡只收、只存后四位（`bank_account_last4`），完整卡号、身份证号、支付密码**永不进入请求体与数据库**；实名只存掩码（`real_name_masked`）；管理端查看完整信息的接口不在本稿范围内（须另行设计权限与脱敏展示，不先承诺）。
+| 10 | `GET /api/v1/finance/deferred-debts`（查递延欠账） | `status`（可选过滤，默认 `open`） | `items[]`：`id`、`credits`（正数欠账积分）、`source_task_id`、`status`、`created_at`；`settled_at` 未结清时接口未返回该字段 | 对应 `mt_deferred_debts`（见 §2.1.3）；只返回本人/本组织数据，充值抵扣顺序按 `created_at` 升序（只整笔结清） |
 
 ## 5. 迁移与演进
 ### 5.1 从 `mt_quota_balances` 起步的三步演进路径
 | 步 | 做什么 | 表 | 前置条件 |
 |---|---|---|---|
-| 第 1 步 | 先加积分流水 | `mt_credit_accounts` + `mt_credit_ledger`（+ 计费快照字段） | 计费模型文档定稿快照字段；`mt_credit_ledger` 进 `APPEND_ONLY_TABLES` 清单并装触发器 |
+| 第 1 步 | 先加积分流水 | `mt_credit_accounts` + `mt_credit_ledger`（+ 计费快照字段）+ `mt_deferred_debts`（递延欠账，见 §2.1.3） | 计费模型文档定稿快照字段；`mt_credit_ledger` 进 `APPEND_ONLY_TABLES` 清单并装触发器 |
 | 第 2 步 | 再加现金账本 | `mt_chart_of_accounts` + `mt_cash_ledger` + `mt_credit_orders` + `mt_payments` + `mt_refunds` | 支付渠道至少跑通一个（sandbox 先行，真实渠道后置，见 §6）；与 `mt_ledger_entries` 的合并决策（§1.2）先定 |
-| 第 3 步 | 再加分成结算 | `mt_revenue_share_rules` + `mt_revenue_share_details` + `mt_settlements` + `mt_payouts` + `mt_reconciliations` + `mt_exceptions` + `mt_risk_events` + `mt_subscriptions` + `mt_revenue_recognition` | 集市有真实成交；结算流程与支付通道跑通；创作者协议定稿。三步顺序不可颠倒（无积分流水就没法对“扣了多少积分”负责，无现金账本就没法对“收了多少钱”负责）；每步落地后先跑 §3 的 C1–C10 校验，通过再进下一步 |
+| 第 3 步 | 再加分成结算 | `mt_revenue_share_rules` + `mt_revenue_share_details` + `mt_settlements` + `mt_payouts` + `mt_reconciliations` + `mt_exceptions` + `mt_risk_events` + `mt_subscriptions` + `mt_revenue_recognition` | 集市有真实成交；结算流程与支付通道跑通；创作者协议定稿。三步顺序不可颠倒（无积分流水就没法对“扣了多少积分”负责，无现金账本就没法对“收了多少钱”负责）；每步落地后先跑 §3 的 C1–C11 校验，通过再进下一步 |
 
 ### 5.2 sqlite → mysql 切换注意点（沿用迁移设计稿的抽象层，不写新迁移脚本）
 - **不写新迁移脚本**：切换走迁移设计稿的既定路线——同一份迁移文件、同一套业务代码，翻译只在 `app/sqlcompat.py` + `Connection.execute` 里发生（翻译层是闭集，未枚举形态抛 `ValueError`，不静默放过）；本稿新表的 DDL 按 SQLite 口径写，MySQL 口径由翻译层生成。

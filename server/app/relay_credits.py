@@ -16,6 +16,11 @@
 - 对外模型名：**Marguerite 专属模型 · 极速版**（平台独家提供的模型
   服务，绝不声称自研/自训；上游映射只写在内部文档里，不对外宣称）。
 
+决定 1（P3，2026-11-30，Noah 授权 Muse 定夺）：订阅额度先扣、超出走积分、账本分开记。
+订阅与积分是两条收入线，绝不混记。当前实现已是分开算
+（订阅额度走 ``mt_quota_balances`` 的 granted/consumed，积分只活在
+兑换层），此处只把口径写死，不改代码。
+
 红线（定价文档 §8，缺一不可）：
 - 绝不为省成本中途偷换更便宜的模型：白名单只放行定价过的模型，
   未定价的模型即使在白名单里也拒绝（``RELAY_MODEL_NOT_PRICED``）。
@@ -72,6 +77,61 @@ CREDIT_LOW_BALANCE_REMINDER = 200  # 余额 200 积分（10%）时提醒一次
 
 # 重定价公告最短提前天数（定价文档 §9）：换算率调整须提前 7 天公告。
 REPRICING_NOTICE_MIN_DAYS = 7
+
+# ── 未配置配额的组织默认拦截（决定 2，P3，2026-11-30）──────────────
+# 此前实现：预检读不到余额（mt_quota_balances 当期无 token 行）时静默
+# 放行。现改为默认拦截：未配置配额的组织调用中转，一律在预检拒绝。
+# 判定点在 relay.py 预检（balance is None 且非读账异常）；本模块只定
+# 错误码与文案，不做判定。
+ORG_QUOTA_NOT_CONFIGURED = "ORG_QUOTA_NOT_CONFIGURED"
+ORG_QUOTA_NOT_CONFIGURED_MESSAGE = "请管理员配置配额后使用"
+
+# ── 递延欠账（决定 3，P3，2026-11-30）────────────────────────────────
+# 任务跑完余额不足时，超支的积分记入 mt_deferred_debts（迁移 012）：
+# 欠账是负债表，不是余额表——只追加行，不改任何账本流水。
+DEFERRED_DEBT_CAP_CREDITS = 500  # 单用户未结欠账上限：达 500 即不再宽限
+DEFERRED_DEBT_LIMIT_CODE = "DEFERRED_DEBT_LIMIT_REACHED"
+DEFERRED_DEBT_LIMIT_MESSAGE = "递延欠账已达 500 积分上限，请先充值后再发起新请求"
+DEFERRED_DEBT_STATUSES = ("open", "settled", "waived")
+
+
+def deferred_debt_blocked(open_credits: int) -> bool:
+    """未结欠账是否已达上限：达上限即拦截新任务（不再宽限），提示充值。"""
+    return max(0, int(open_credits)) >= DEFERRED_DEBT_CAP_CREDITS
+
+
+def allocate_recharge_to_debts(debts, recharge_credits: int) -> dict:
+    """充值抵扣未结欠账的纯计算：按创建时间顺序逐笔结清。
+
+    ``debts`` 是未结欠账行，每行含 ``id`` / ``credits``（正整数）/
+    ``created_at_ms``；``recharge_credits`` 是本次充值积分。返回
+    ``{"settled": [{"id", "credits"}], "settled_credits": int,
+    "remaining_credits": int}``——``remaining_credits`` 是抵扣完后
+    才能记入余额的部分。只做纯计算，不碰数据库、不改账本流水；
+    调用方按返回的 ``settled`` 逐行把状态置 ``settled``。
+    只整笔结清：剩余充值不够整笔结清下一笔时即停止，剩余部分记入
+    余额，不拆笔、不跳过（保持先到先得的顺序；拆笔会改写欠账行
+    金额，丢了原始欠账数）。
+    """
+    remaining = max(0, int(recharge_credits))
+    ordered = sorted(
+        (d for d in (debts or []) if int(d.get("credits", 0)) > 0),
+        key=lambda d: (int(d.get("created_at_ms", 0)), str(d.get("id", ""))),
+    )
+    settled: list[dict] = []
+    settled_credits = 0
+    for debt in ordered:
+        amount = int(debt["credits"])
+        if remaining < amount:
+            break
+        settled.append({"id": str(debt["id"]), "credits": amount})
+        settled_credits += amount
+        remaining -= amount
+    return {
+        "settled": settled,
+        "settled_credits": settled_credits,
+        "remaining_credits": remaining,
+    }
 
 
 class UnknownModelError(ValueError):

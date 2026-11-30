@@ -19,8 +19,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import sqlite3
 import sys
 import time
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
@@ -99,7 +101,7 @@ class FakeMetering:
     def __init__(self, *, granted=10_000_000, consumed=0, hard_limit=None,
                  soft_limit=None, overage_policy="reject", org_id="org-1",
                  period_start_ms=None, period_end_ms=None,
-                 entitlement=True):
+                 entitlement=True, has_balance=True):
         self.available = True
         self.org_id = org_id
         self.granted = granted
@@ -111,15 +113,22 @@ class FakeMetering:
         self.period_start_ms = now_ms - 24 * 3600 * 1000 if period_start_ms is None else period_start_ms
         self.period_end_ms = now_ms + 30 * 24 * 3600 * 1000 if period_end_ms is None else period_end_ms
         self.entitlement = entitlement
+        self.has_balance = has_balance  # False = 组织未配置配额：read_balance 返回 None
         self.charges: dict[str, int] = {}
         self.consume_calls = 0
         self.grace_used_flag = False
         self.grace_marks = 0
+        # 内存欠账表：与 _LiveMetering 的 mt_deferred_debts 同语义
+        #（同一 (user_id, source_task_id) 只记一次；status open/settled）。
+        self.debts: list[dict] = []
+        self._debt_seq = 0
 
     def org_id_for(self, user_id):  # noqa: ARG002
         return self.org_id
 
     def read_balance(self, org_id):  # noqa: ARG002
+        if not self.has_balance:
+            return None
         return {
             "granted": self.granted,
             "consumed": self.consumed,
@@ -157,6 +166,39 @@ class FakeMetering:
     def mark_grace(self, org_id, period_start_ms):  # noqa: ARG002
         self.grace_used_flag = True
         self.grace_marks += 1
+
+    # ---- 递延欠账（决定 3）：与 _LiveMetering 同语义的内存实现 ----
+    def record_deferred_debt(self, user_id, org_id, credits, source_task_id):
+        if int(credits) <= 0 or not user_id or not source_task_id:
+            return False
+        for debt in self.debts:
+            if (debt["user_id"] == user_id
+                    and debt["source_task_id"] == source_task_id):
+                return False
+        self._debt_seq += 1
+        self.debts.append({
+            "id": f"debt-{self._debt_seq}", "user_id": user_id,
+            "org_id": org_id, "credits": int(credits),
+            "source_task_id": source_task_id,
+            "created_at_ms": self._debt_seq, "status": "open",
+        })
+        return True
+
+    def open_deferred_total(self, user_id):
+        return sum(d["credits"] for d in self.debts
+                   if d["user_id"] == user_id and d["status"] == "open")
+
+    def settle_deferred_debts_on_recharge(self, user_id, recharge_credits):
+        # 分配口径复用 relay_credits 的纯函数（与 _LiveMetering 同口径）。
+        credits_module = sys.modules["relay_credits"]
+        open_debts = [dict(d) for d in self.debts
+                      if d["user_id"] == user_id and d["status"] == "open"]
+        plan = credits_module.allocate_recharge_to_debts(open_debts, recharge_credits)
+        settled_ids = {item["id"] for item in plan["settled"]}
+        for debt in self.debts:
+            if debt["id"] in settled_ids:
+                debt["status"] = "settled"
+        return plan
 
 
 def _enable(monkeypatch, **extra):
@@ -678,3 +720,221 @@ def test_status_reports_invalid_repricing_notice(client, monkeypatch):
     payload = client.get("/api/v1/relay/status").json()
     assert payload["credits"]["repricing_notice"] is None
     assert "7 天" in payload["credits"]["repricing_notice_error"]
+
+
+# ---- 7. 决定 2：未配置配额的组织默认拦截 ----
+
+def test_org_quota_not_configured_constants(credits):
+    assert credits.ORG_QUOTA_NOT_CONFIGURED == "ORG_QUOTA_NOT_CONFIGURED"
+    assert credits.ORG_QUOTA_NOT_CONFIGURED_MESSAGE == "请管理员配置配额后使用"
+
+
+def test_precheck_blocks_org_without_quota(client, monkeypatch, relay):
+    # 组织有归属、无配额行（read_balance 为 None）：预检 409 拦截，
+    # 上游一次也不调、一次也不扣；此前实现是静默放行。
+    _enable(monkeypatch)
+    metering = FakeMetering(has_balance=False)
+    relay.TEST_METERING = metering
+    seen = _mock_upstream(relay)
+    response = client.post(
+        "/api/v1/relay/chat/completions",
+        json={"model": "deepseek-flash", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert response.status_code == 409
+    assert response.json()["code"] == "ORG_QUOTA_NOT_CONFIGURED"
+    assert response.json()["error"] == "请管理员配置配额后使用"
+    assert len(seen) == 0
+    assert metering.consume_calls == 0
+
+
+def test_precheck_allows_org_with_quota(client, monkeypatch, relay):
+    # 有配额行的组织：预检放行，走正常转发 + 结算。
+    _enable(monkeypatch)
+    metering = FakeMetering(has_balance=True)
+    relay.TEST_METERING = metering
+    seen = _mock_upstream(relay)
+    response = client.post(
+        "/api/v1/relay/chat/completions",
+        json={"model": "deepseek-flash", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert response.status_code == 200, response.text
+    assert len(seen) == 1
+    assert _billing(response)["billed"] is True
+
+
+# ---- 8. 决定 3：递延欠账表 mt_deferred_debts ----
+
+def test_deferred_debt_cap(credits):
+    assert credits.DEFERRED_DEBT_CAP_CREDITS == 500
+    assert credits.deferred_debt_blocked(499) is False
+    assert credits.deferred_debt_blocked(500) is True
+    assert credits.deferred_debt_blocked(501) is True
+    assert credits.DEFERRED_DEBT_LIMIT_CODE == "DEFERRED_DEBT_LIMIT_REACHED"
+
+
+def test_allocate_recharge_settles_oldest_first(credits):
+    debts = [
+        {"id": "b", "credits": 300, "created_at_ms": 2},
+        {"id": "a", "credits": 200, "created_at_ms": 1},
+    ]
+    plan = credits.allocate_recharge_to_debts(debts, 500)
+    assert [s["id"] for s in plan["settled"]] == ["a", "b"]
+    assert plan["settled_credits"] == 500
+    assert plan["remaining_credits"] == 0
+
+
+def test_allocate_recharge_stops_when_next_debt_not_fully_covered(credits):
+    # 只整笔结清：250 只能结清 200 的旧账，剩余 50 记入余额，不拆笔。
+    debts = [
+        {"id": "a", "credits": 200, "created_at_ms": 1},
+        {"id": "b", "credits": 300, "created_at_ms": 2},
+    ]
+    plan = credits.allocate_recharge_to_debts(debts, 250)
+    assert plan["settled"] == [{"id": "a", "credits": 200}]
+    assert plan["settled_credits"] == 200
+    assert plan["remaining_credits"] == 50
+
+
+def test_allocate_recharge_zero_and_empty(credits):
+    assert credits.allocate_recharge_to_debts(
+        [{"id": "a", "credits": 10, "created_at_ms": 1}], 0) == {
+        "settled": [], "settled_credits": 0, "remaining_credits": 0}
+    assert credits.allocate_recharge_to_debts([], 100) == {
+        "settled": [], "settled_credits": 0, "remaining_credits": 100}
+
+
+def test_hook_overdraft_persists_deferred_debt(relay):
+    # 与 test_hook_overdraft_caps_and_defers 同口径：超支 2 积分记入欠账表。
+    metering = FakeMetering(granted=4000, consumed=0)
+    relay.TEST_METERING = metering
+    record = relay.record_usage_hook(
+        user_id="user-1", model="deepseek-flash",
+        usage={"prompt_tokens": 10000, "completion_tokens": 5000, "total_tokens": 15000},
+        request_id="req-od", metering=metering, grace_authorized=True)
+    assert record["deferred_credits"] == 2
+    assert record["debt_recorded"] is True
+    assert len(metering.debts) == 1
+    assert metering.debts[0]["credits"] == 2
+    assert metering.debts[0]["source_task_id"] == "relay:req-od"
+    assert metering.debts[0]["status"] == "open"
+    assert metering.open_deferred_total("user-1") == 2
+
+
+def test_hook_overdraft_without_debt_method_still_settles(relay):
+    # 旧计量器没有 record_deferred_debt：结算仍照常，只是不落欠账表。
+    class OldMetering(FakeMetering):
+        record_deferred_debt = None  # type: ignore[assignment]
+        open_deferred_total = None  # type: ignore[assignment]
+
+    metering = OldMetering(granted=4000, consumed=0)
+    relay.TEST_METERING = metering
+    record = relay.record_usage_hook(
+        user_id="user-1", model="deepseek-flash",
+        usage={"prompt_tokens": 10000, "completion_tokens": 5000, "total_tokens": 15000},
+        request_id="req-od-old", metering=metering, grace_authorized=True)
+    assert record["deferred_credits"] == 2
+    assert record["debt_recorded"] is False
+
+
+def test_precheck_blocks_when_deferred_debt_at_cap(client, monkeypatch, relay):
+    # 未结欠账达 500 上限：新任务直接拦截并提示充值，上游一次也不调。
+    _enable(monkeypatch)
+    metering = FakeMetering()
+    assert metering.record_deferred_debt("user-1", "org-1", 500, "relay:req-old") is True
+    relay.TEST_METERING = metering
+    seen = _mock_upstream(relay)
+    response = client.post(
+        "/api/v1/relay/chat/completions",
+        json={"model": "deepseek-flash", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert response.status_code == 409
+    assert response.json()["code"] == "DEFERRED_DEBT_LIMIT_REACHED"
+    assert "充值" in response.json()["error"]
+    assert len(seen) == 0
+    assert metering.consume_calls == 0
+
+
+def test_precheck_allows_when_deferred_debt_below_cap(client, monkeypatch, relay):
+    # 未结欠账 499（未达上限）：正常放行。
+    _enable(monkeypatch)
+    metering = FakeMetering()
+    assert metering.record_deferred_debt("user-1", "org-1", 499, "relay:req-old") is True
+    relay.TEST_METERING = metering
+    seen = _mock_upstream(relay)
+    response = client.post(
+        "/api/v1/relay/chat/completions",
+        json={"model": "deepseek-flash", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert response.status_code == 200, response.text
+    assert len(seen) == 1
+
+
+def test_settle_on_recharge_oldest_first(credits, relay):
+    # 充值抵扣：2000 积分先结清 200 + 300 两笔旧账，剩余 1500 才入余额。
+    metering = FakeMetering()
+    relay.TEST_METERING = metering
+    assert metering.record_deferred_debt("user-1", "org-1", 200, "relay:req-a") is True
+    assert metering.record_deferred_debt("user-1", "org-1", 300, "relay:req-b") is True
+    plan = metering.settle_deferred_debts_on_recharge("user-1", 2000)
+    assert [s["id"] for s in plan["settled"]] == ["debt-1", "debt-2"]
+    assert plan["settled_credits"] == 500
+    assert plan["remaining_credits"] == 1500
+    assert metering.open_deferred_total("user-1") == 0
+
+
+# ---- 9. 决定 3：_LiveMetering + 012 迁移的真实 SQLite 落表 ----
+
+class _MemoryDb:
+    """sqlite3 内存库 + connection()/transaction() 上下文（模拟仓库 Database 最小接口）。"""
+
+    def __init__(self):
+        self._conn = sqlite3.connect(":memory:")
+        self._conn.row_factory = sqlite3.Row
+
+    @contextmanager
+    def connection(self):
+        yield self._conn
+
+    @contextmanager
+    def transaction(self):
+        try:
+            yield self._conn
+            self._conn.commit()
+        except Exception:
+            self._conn.rollback()
+            raise
+
+
+def test_live_metering_deferred_debts_sqlite(relay):
+    migration = (SERVER_DIR / "app" / "multitenant" / "migrations"
+                 / "012_deferred_debts.sql").read_text(encoding="utf-8")
+    db = _MemoryDb()
+    with db.connection() as connection:
+        connection.executescript(migration)
+    metering = relay._LiveMetering(db, "org-1", "user-1")
+    assert metering.open_deferred_total("user-1") == 0
+    assert metering.record_deferred_debt("user-1", "org-1", 200, "relay:req-a") is True
+    # 同一 (user_id, source_task_id) 只记一次：重复记账返回 False。
+    assert metering.record_deferred_debt("user-1", "org-1", 200, "relay:req-a") is False
+    assert metering.record_deferred_debt("user-1", "org-1", 300, "relay:req-b") is True
+    # 非正数不记账。
+    assert metering.record_deferred_debt("user-1", "org-1", 0, "relay:req-c") is False
+    assert metering.open_deferred_total("user-1") == 500
+    # 充值 300：只整笔结清最早的 200，剩余 100 记入余额。
+    plan = metering.settle_deferred_debts_on_recharge("user-1", 300)
+    assert plan["settled_credits"] == 200
+    assert plan["remaining_credits"] == 100
+    assert metering.open_deferred_total("user-1") == 300
+    with db.connection() as connection:
+        rows = connection.execute(
+            "SELECT source_task_id,status,settled_at_ms FROM mt_deferred_debts "
+            "ORDER BY created_at_ms").fetchall()
+    assert rows[0]["status"] == "settled"
+    assert rows[0]["settled_at_ms"] is not None
+    assert rows[1]["status"] == "open"
+    assert rows[1]["settled_at_ms"] is None
+    # 再充 500：结清剩下的 300，剩余 200 入余额，未结归零。
+    plan = metering.settle_deferred_debts_on_recharge("user-1", 500)
+    assert plan["settled_credits"] == 300
+    assert plan["remaining_credits"] == 200
+    assert metering.open_deferred_total("user-1") == 0

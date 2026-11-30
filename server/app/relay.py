@@ -409,6 +409,24 @@ def _repricing_notice() -> tuple[dict | None, str | None]:
         return None, str(exc)
 
 
+def _now_ms() -> int:
+    """毫秒时间戳：仓库 util 有则用，没有（独立测试）则用 time 回退。"""
+    try:
+        from app.multitenant.util import now_ms as _repo_now_ms
+        return int(_repo_now_ms())
+    except Exception:
+        return int(time.time() * 1000)
+
+
+def _new_id() -> str:
+    """新行 id：仓库 util 有则用，没有（独立测试）则用 uuid 回退。"""
+    try:
+        from app.multitenant.util import new_id as _repo_new_id
+        return str(_repo_new_id())
+    except Exception:
+        return uuid.uuid4().hex
+
+
 class _LiveMetering:
     """生产计量器：用仓库的 Database + QuotaService 实现计量协议。
 
@@ -422,8 +440,9 @@ class _LiveMetering:
       （``source_id = relay:grace:<org_id>:<period_start_ms>``），
       不改变 granted / consumed，仅作为“本周期已用宽限 / 有递延欠账”
       的持久化标记；新周期 period_start 不同，标记自然失效。
-      欠账金额本身不进账本（只记审计日志与响应 billing 块），
-      持久化欠账表由财务账本一阶段（P4）落。
+      欠账金额本身不进 token 账本（只记审计日志与响应 billing 块）；
+      持久化欠账记 ``mt_deferred_debts``（决定 3，迁移 012），见
+      ``record_deferred_debt`` / ``settle_deferred_debts_on_recharge``。
     """
 
     def __init__(self, db, org_id: str, user_id: str) -> None:
@@ -499,6 +518,74 @@ class _LiveMetering:
                 (_new_id(), org_id, "token", period_start_ms,
                  f"relay:grace:{org_id}:{period_start_ms}", _now_ms()),
             )
+
+    def record_deferred_debt(self, user_id: str, org_id: str | None,
+                             credits: int, source_task_id: str) -> bool:
+        """记一笔递延欠账进 mt_deferred_debts（决定 3）。
+
+        ``credits`` 必须是正整数；同一 (user_id, source_task_id) 只记
+        一次（UNIQUE 约束 + ON CONFLICT DO NOTHING，重复记账返回
+        False）。欠账是负债表，不是余额表：只追加行，不改任何账本流水。
+        """
+        credits = int(credits)
+        if credits <= 0 or not user_id or not source_task_id:
+            return False
+        with self._db.transaction() as connection:
+            cursor = connection.execute(
+                """INSERT INTO mt_deferred_debts
+                   (id,user_id,org_id,credits,source_task_id,created_at_ms,
+                    settled_at_ms,status)
+                   VALUES(?,?,?,?,?,?,NULL,'open') ON CONFLICT DO NOTHING""",
+                (_new_id(), user_id, org_id, credits, source_task_id, _now_ms()),
+            )
+            return cursor.rowcount == 1
+
+    def open_deferred_total(self, user_id: str) -> int:
+        """该用户未结欠账合计（积分，status='open' 的 credits 之和）。"""
+        with self._db.connection() as connection:
+            row = connection.execute(
+                "SELECT COALESCE(SUM(credits),0) AS total FROM mt_deferred_debts "
+                "WHERE user_id=? AND status='open'",
+                (user_id,),
+            ).fetchone()
+        return int(row["total"]) if row is not None else 0
+
+    def settle_deferred_debts_on_recharge(self, user_id: str,
+                                          recharge_credits: int) -> dict:
+        """充值抵扣：按创建时间顺序结清未结欠账（决定 3）。
+
+        抵扣完余额才增加——返回的 ``remaining_credits`` 才是可入账的
+        充值余额，调用方（充值流程）只把这部分记入积分余额。
+        分配口径复用 ``relay_credits.allocate_recharge_to_debts``，
+        不另造一套；只整笔结清，不够结清下一笔时剩余部分记入余额。
+        """
+        credits_module = _credits_module()
+        remaining = max(0, int(recharge_credits))
+        if not user_id or remaining <= 0:
+            return {"settled": [], "settled_credits": 0,
+                    "remaining_credits": remaining}
+        with self._db.connection() as connection:
+            rows = connection.execute(
+                """SELECT id,credits,created_at_ms FROM mt_deferred_debts
+                   WHERE user_id=? AND status='open'
+                   ORDER BY created_at_ms ASC, id ASC""",
+                (user_id,),
+            ).fetchall()
+        debts = [{"id": str(row["id"]), "credits": int(row["credits"]),
+                  "created_at_ms": int(row["created_at_ms"])} for row in rows]
+        plan = credits_module.allocate_recharge_to_debts(debts, remaining)
+        if not plan["settled"]:
+            return plan
+        now = _now_ms()
+        with self._db.transaction() as connection:
+            for item in plan["settled"]:
+                connection.execute(
+                    """UPDATE mt_deferred_debts
+                       SET status='settled', settled_at_ms=?
+                       WHERE id=? AND status='open'""",
+                    (now, item["id"]),
+                )
+        return plan
 
 
 def _resolve_metering(request: Request, user_id: str):
@@ -666,6 +753,7 @@ def record_usage_hook(*, user_id: str, model: str, usage: dict | None,
         "charged_tokens": 0,
         "charged_credits": 0,
         "deferred_credits": 0,
+        "debt_recorded": False,
         "duplicate": False,
         "usage_id": f"relay:{request_id or uuid.uuid4().hex}",
         "org_id": None,
@@ -775,6 +863,19 @@ def _settle_overdraft(record: dict, *, metering, org_id: str, usage_id: str,
     record["reason"] = (
         "quota-exceeded-grace" if grace_authorized else "quota-exceeded-race"
     )
+    # 决定 3：超支的积分记入 mt_deferred_debts（负债表，只追加行）。
+    # 计量器未实现该方法时跳过；记账失败绝不能掐断用户响应。
+    if record["deferred_credits"] > 0:
+        _recorder = getattr(metering, "record_deferred_debt", None)
+        if callable(_recorder):
+            try:
+                record["debt_recorded"] = bool(_recorder(
+                    str(record.get("user_id") or ""), org_id,
+                    record["deferred_credits"], usage_id,
+                ))
+            except Exception:
+                logger.exception(
+                    "relay billing record_deferred_debt failed org_id=%s", org_id)
     try:
         if period_start_ms is not None:
             metering.mark_grace(org_id, int(period_start_ms))
@@ -1053,6 +1154,8 @@ async def relay_chat_completions(
     # 不写账、不预扣 token；真正的扣费在响应后按上游 usage 结算。
     # 计量不可用（独立测试、无组织、无数据库）时跳过本段，转发照常，
     # 结算时如实记 metering-not-wired。
+    # 决定 2：未配置配额的组织默认拦截（ORG_QUOTA_NOT_CONFIGURED）；
+    # 决定 3：单用户未结欠账达 500 积分上限时拦截新任务并提示充值。
     credits_module = _credits_module()
     request_id = uuid.uuid4().hex
     metering = _resolve_metering(request, user_id)
@@ -1092,10 +1195,23 @@ async def relay_chat_completions(
         except Exception:
             org_id = None
         if org_id and estimated_credits is not None:
+            balance_error = False
             try:
                 balance = metering.read_balance(org_id)
             except Exception:
                 balance = None
+                balance_error = True
+            if balance is None and not balance_error:
+                # 决定 2：未配置配额的组织默认拦截（此前静默放行）。
+                # balance 为 None = mt_quota_balances 当期无 token 行，
+                # 即该组织没有任何有效配额权益（QuotaService.ensure_period
+                # 无 entitlement 时报 QUOTA_NOT_CONFIGURED）。读账异常
+                # （balance_error）仍走旧的放行路径，不把故障误报成未配置。
+                return _error(
+                    409,
+                    credits_module.ORG_QUOTA_NOT_CONFIGURED,
+                    credits_module.ORG_QUOTA_NOT_CONFIGURED_MESSAGE,
+                )
             if balance is not None:
                 remaining_tokens = max(
                     0, int(balance.get("granted", 0)) - int(balance.get("consumed", 0))
@@ -1113,6 +1229,22 @@ async def relay_chat_completions(
                     0,
                     int(balance.get("period_end_ms") or 0) - int(time.time() * 1000),
                 )
+                # 决定 3：单用户未结欠账达 500 积分上限时不再宽限，
+                # 直接拦截新任务并提示充值。计量器未实现该方法时
+                # （旧假计量器 / 未升级部署）跳过本检查，不误拦。
+                _open_total_fn = getattr(metering, "open_deferred_total", None)
+                if callable(_open_total_fn):
+                    try:
+                        open_debts = _open_total_fn(user_id)
+                    except Exception:
+                        open_debts = None
+                    if (open_debts is not None
+                            and credits_module.deferred_debt_blocked(open_debts)):
+                        return _error(
+                            409,
+                            credits_module.DEFERRED_DEBT_LIMIT_CODE,
+                            credits_module.DEFERRED_DEBT_LIMIT_MESSAGE,
+                        )
                 decision = credits_module.decide_precheck(
                     estimated_credits=estimated_credits,
                     remaining_credits=precheck_remaining_credits,
