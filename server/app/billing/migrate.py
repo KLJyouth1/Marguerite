@@ -6,6 +6,7 @@ SQLite 无法原地修改 CHECK，因此采用“改名为 legacy -> 建新表 -
 """
 from __future__ import annotations
 
+from app import sqlcompat
 from app.multitenant.util import new_id, now_ms
 
 ORDERS_DDL = """
@@ -215,13 +216,10 @@ def prepare_feature_source(connection) -> None:
     """
     import json
 
-    tables = {_value(row, "name") for row in connection.execute(
-        "SELECT name FROM sqlite_master WHERE type='table'"
-    ).fetchall()} if connection.dialect == "sqlite" else set()
-    if connection.dialect != "sqlite":
-        tables = {_value(row, "table_name") for row in connection.execute(
-            "SELECT table_name FROM information_schema.tables WHERE table_schema='public'"
-        ).fetchall()}
+    # 表名查询按方言自适应（sqlite_master / information_schema）；
+    # 旧代码的非 sqlite 分支写死了 table_schema='public'，MySQL 上会
+    # 查不到表而静默跳过整个权益合并——这是迁移到 MySQL 时必须修的点。
+    tables = sqlcompat.table_names(connection)
     if not {"license_tiers", "mt_plans", "mt_feature_catalog"}.issubset(tables):
         return
     catalog = {_value(row, "key") for row in connection.execute("SELECT key FROM mt_feature_catalog").fetchall()}
@@ -564,6 +562,50 @@ def clarify_organization_workspace(connection) -> None:
 
 def prepare_billing(connection, dialect: str = "sqlite") -> None:
     """在应用 002_billing.sql 之前完成无法用纯 SQL 表达的结构升级。"""
+    if dialect == "mysql":
+        # 与 postgres 分支同构：补列 + 替换 mt_orders 状态 CHECK。
+        # 差异有二，都是 MySQL 语法所迫：
+        # ① MySQL 没有 ADD COLUMN IF NOT EXISTS，先查列是否存在再 ALTER；
+        # ② MySQL 的旧 CHECK 是 001_init.sql 里未命名的 CHECK，建表时自动
+        #    命名为 mt_orders_chk_1 这类名字（不是 postgres 那样自动命名为
+        #    mt_orders_status_check），因此不能按名字 DROP——改为按子句内容
+        #    查出所有提到 status 的 CHECK 再逐个删掉，最后加新的命名 CHECK。
+        #    若未来有别的列的 CHECK 子句提到 status，会被一并删掉重建；
+        #    目前 mt_orders 上只有 status 这一处用到 status，见设计文档。
+        orders_columns = _table_columns(connection, "mt_orders", dialect)
+        for column, ddl in (
+            ("coupon_code", "TEXT"),
+            ("coupon_snapshot_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("discount_minor", "BIGINT NOT NULL DEFAULT 0"),
+            ("balance_applied_minor", "BIGINT NOT NULL DEFAULT 0"),
+            ("payable_minor", "BIGINT NOT NULL DEFAULT 0"),
+            ("trial_id", "TEXT"),
+            ("referral_code", "TEXT"),
+            ("anomaly_reason", "TEXT"),
+            ("payment_split_json", "TEXT NOT NULL DEFAULT '{}'"),
+            ("refunded_amount_minor", "BIGINT NOT NULL DEFAULT 0"),
+            ("cancelled_at_ms", "BIGINT"),
+        ):
+            if column not in orders_columns:
+                connection.execute(f"ALTER TABLE mt_orders ADD COLUMN {column} {ddl}")
+        for row in connection.execute(
+            "SELECT cc.constraint_name AS name FROM information_schema.check_constraints cc "
+            "JOIN information_schema.table_constraints tc "
+            "ON cc.constraint_name = tc.constraint_name AND cc.constraint_schema = tc.table_schema "
+            "WHERE tc.table_schema = DATABASE() AND tc.table_name = 'mt_orders' "
+            "AND tc.constraint_type = 'CHECK' AND cc.check_clause LIKE '%status%'"
+        ).fetchall():
+            connection.execute(f"ALTER TABLE mt_orders DROP CHECK {row['name']}")
+        connection.execute(
+            "ALTER TABLE mt_orders ADD CONSTRAINT mt_orders_status_check "
+            "CHECK (status IN ('created','pending','paid','failed','refunded','cancelled','anomaly'))"
+        )
+        plans_columns = _table_columns(connection, "mt_plans", dialect)
+        if "features_json" not in plans_columns:
+            connection.execute(
+                "ALTER TABLE mt_plans ADD COLUMN features_json TEXT NOT NULL DEFAULT '[]'"
+            )
+        return
     if dialect == "postgres":
         connection.execute(
             "ALTER TABLE mt_orders ADD COLUMN IF NOT EXISTS coupon_code TEXT"
@@ -686,6 +728,13 @@ def _table_columns(connection, table: str, dialect: str) -> set[str]:
         if dialect == "postgres":
             rows = connection.execute(
                 "SELECT column_name FROM information_schema.columns WHERE table_name=?",
+                (table,),
+            ).fetchall()
+            return {str(row["column_name"] if hasattr(row, "keys") else row[0]) for row in rows}
+        if dialect == "mysql":
+            rows = connection.execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema = DATABASE() AND table_name=?",
                 (table,),
             ).fetchall()
             return {str(row["column_name"] if hasattr(row, "keys") else row[0]) for row in rows}

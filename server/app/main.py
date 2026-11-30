@@ -198,18 +198,19 @@ def _save_campaign(connection: sqlite3.Connection, payload: CampaignInput, setti
 def _run_startup_migrations(settings: Settings, gateway_database: Database) -> None:
     """一次启动内完成站点表 + ``mt_*`` + ``gw_*`` + ``market_*`` 的幂等迁移。
 
-    站点表（18 张）过去只能靠 ``server/scripts/migrate.py`` 手动建立，新库首启
+    站点表（21 张）过去只能靠 ``server/scripts/migrate.py`` 手动建立，新库首启
     必然撞上 ``no such table``。现在并入启动路径；``MARGUERITE_AUTO_MIGRATE=false``
     可显式关闭（保留「健康检查不建库」的旧语义，供运维自行管理库结构）。
 
-    站点层与市场层只支持 SQLite（``app.db.sqlite_path`` 拒绝其它 scheme），
-    因此非 SQLite 部署只迁移多租户层与网关层，并用 warning 明确告知缺口 ——
+    站点层与市场层支持 SQLite 与 MySQL（MySQL 上每条语句经
+    ``app.multitenant.db.Connection`` 翻译，见 ``app/sqlcompat.py``）。
+    只有 PostgreSQL 仍只迁移多租户层与网关层，并用 warning 明确告知缺口 ——
     静默跳过会让「站点 API 全 500」长期无人发现。
     """
-    if not settings.database_url.startswith("sqlite:///"):
+    if settings.database_url.startswith(("postgresql://", "postgres://")):
         logging.warning(
-            "站点层/市场层未迁移：DATABASE_URL 非 sqlite:///（仅支持 SQLite）。"
-            "多租户层与网关层继续迁移。"
+            "站点层/市场层未迁移：DATABASE_URL 是 PostgreSQL（站点层只支持 "
+            "SQLite 与 MySQL）。多租户层与网关层继续迁移。"
         )
         gateway_database.migrate()
         from .commerce import migrate_storefront
@@ -218,9 +219,14 @@ def _run_startup_migrations(settings: Settings, gateway_database: Database) -> N
         migrate_gateway(gateway_database)
         migrate_storefront(gateway_database)
         return
-    db_path = Path(settings.database_url.removeprefix("sqlite:///"))
-    db_path.parent.mkdir(parents=True, exist_ok=True)
+    if settings.database_url.startswith("sqlite:///"):
+        # 只有 SQLite 需要本地建目录；MySQL 的库由部署方事先建好
+        #（migrate_mysql.py schema 或宝塔面板）。
+        db_path = Path(settings.database_url.removeprefix("sqlite:///"))
+        db_path.parent.mkdir(parents=True, exist_ok=True)
     with closing(connect(settings.database_url)) as connection:
+        # MySQL 上 "BEGIN IMMEDIATE" 由 Connection.execute 翻译成
+        # START TRANSACTION；SQLite 上仍是原语义。
         connection.execute("BEGIN IMMEDIATE")
         try:
             migrate_site_schema(connection)
@@ -683,6 +689,9 @@ def create_app() -> FastAPI:
         # 买家自助（W2）：与 mt 路由同一 /api/v1 前缀与同一会话解析。
         from .account_api import router as account_router
         app.include_router(account_router, prefix="/api/v1")
+        # 模型转发（L0/L1 + L2/L3，默认全关）：与 account_api 同一前缀与鉴权。
+        from .relay import router as relay_router
+        app.include_router(relay_router, prefix="/api/v1")
     # 统一管理员入口：/admin/login 是公开的第一因子页面；/admin/key 只接受
     # 已通过口令的待验证会话；/admin、/eco-admin、/market-admin、/store-admin、
     # /gateway 以及它们的静态文件在未完成两因子时一律返回普通 404。

@@ -114,11 +114,27 @@ def _ensure_indexes(connection: sqlite3.Connection) -> None:
     所以先去重（同一订单同一用户保留最早一条），再建部分唯一索引。
     order_id 为空的历史评价不参与约束。
     """
-    connection.execute(
-        """DELETE FROM eco_reviews WHERE order_id<>'' AND rowid NOT IN (
-               SELECT MIN(rowid) FROM eco_reviews WHERE order_id<>'' GROUP BY order_id, user_id
-           )"""
-    )
+    # MySQL 没有 rowid：用 id（TEXT PRIMARY KEY）做去重锚点。SQLite 保留
+    # MIN(rowid)（最早插入的一条），MySQL 保留每组字典序最小的 id——两边
+    # “留一条、删其余”的效果一致，只是留下的具体行不同（重复行是缺约束时
+    # 攒下的脏数据，内容等价）；eco_reviews 没有数值时间戳，无法按插入
+    # 顺序取舍，见设计文档。派生表包一层是为绕开 MySQL “UPDATE/DELETE
+    # 不能在 FROM 子句里直接引用目标表”的限制。
+    if getattr(connection, "dialect", "sqlite") == "mysql":
+        connection.execute(
+            """DELETE FROM eco_reviews WHERE order_id<>'' AND id NOT IN (
+                   SELECT id FROM (
+                       SELECT MIN(id) AS id FROM eco_reviews
+                       WHERE order_id<>'' GROUP BY order_id, user_id
+                   ) AS keepers
+               )"""
+        )
+    else:
+        connection.execute(
+            """DELETE FROM eco_reviews WHERE order_id<>'' AND rowid NOT IN (
+                   SELECT MIN(rowid) FROM eco_reviews WHERE order_id<>'' GROUP BY order_id, user_id
+               )"""
+        )
     connection.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_eco_reviews_order_user "
         "ON eco_reviews (order_id, user_id) WHERE order_id<>''"

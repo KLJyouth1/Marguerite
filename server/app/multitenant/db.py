@@ -3,9 +3,21 @@ from __future__ import annotations
 from contextlib import contextmanager
 import os
 from pathlib import Path
+import re
 import sqlite3
 from typing import Iterator
 
+from .. import sqlcompat
+from ..sqlcompat import (
+    MYSQL_DDL_IDEMPOTENT_CODES,
+    CursorWrapper,
+    normalize_rowcount,
+    parse_database_url,
+    replace_placeholders,
+    split_statements,
+    translate_error,
+    translate_sql,
+)
 from .util import now_ms
 
 DEFAULT_BUSY_TIMEOUT_MS = 5_000
@@ -54,7 +66,10 @@ def _applied(wrapped, version: str) -> bool:
 
 
 def _install_append_only_triggers(wrapped) -> None:
-    if wrapped.dialect == "sqlite":
+    # MySQL 与 SQLite 走同一份触发器 DDL：Connection.execute 在 mysql
+    # 方言下把 CREATE TRIGGER ... RAISE 翻译成 DROP + CREATE SIGNAL，
+    # 因此这里不需要单独的 mysql 分支；只有 PostgreSQL 需要 plpgsql。
+    if wrapped.dialect in ("sqlite", "mysql"):
         for table in APPEND_ONLY_TABLES:
             wrapped.execute(
                 f"CREATE TRIGGER IF NOT EXISTS {table}_no_update BEFORE UPDATE ON {table} "
@@ -95,7 +110,13 @@ def _seed_plans(wrapped) -> None:
 
 
 def migrate_connection(connection) -> None:
-    """在同一调用方事务内执行共同迁移；SQLite/PostgreSQL 共用迁移文件。"""
+    """在同一调用方事务内执行共同迁移；SQLite/PostgreSQL/MySQL 共用迁移文件。
+
+    MySQL 上每条语句都经 Connection.execute 翻译（sqlcompat），迁移文件
+    本身仍是 SQLite 方言；迁移后不做 PRAGMA foreign_key_check（MySQL
+    没有等价命令，InnoDB 在写入时强制外键），完整性由
+    scripts/migrate_mysql.py verify 校验行数与校验和。
+    """
     wrapped = connection if isinstance(connection, Connection) else Connection(connection, "sqlite")
     wrapped.execute(
         "CREATE TABLE IF NOT EXISTS mt_schema_migrations "
@@ -140,26 +161,112 @@ def migrate_connection(connection) -> None:
         violations = wrapped.execute("PRAGMA foreign_key_check").fetchall()
         if violations:
             raise sqlite3.Error(f"迁移后外键校验失败：{len(violations)} 条")
+    # MySQL：无等价的全库外键校验命令；InnoDB 在写入时强制外键，
+    # 迁移完整性由 scripts/migrate_mysql.py verify 校验。
 
 
 class Connection:
+    """数据库连接包装：三种方言的唯一 choke point。
+
+    - sqlite：直接透传原生 ``sqlite3`` 连接（行为零改动）。
+    - postgres：沿用原有的 ``?`` → ``%s`` 替换（现为字面量感知版本，
+      对现有 SQL 输出一致），其余透传。
+    - mysql：每条语句经 ``sqlcompat.translate_sql`` 翻译后执行；
+      行包成 ``CompatRow``（与 sqlite3.Row 一样支持下标与列名）；
+      rowcount 按 ``normalize_rowcount`` 归一；PyMySQL 异常映射成
+      ``sqlite3`` 异常，让现有 ``except sqlite3.*`` 继续生效。
+    """
+
     def __init__(self, raw, dialect: str) -> None:
         self.raw = raw
         self.dialect = dialect
 
     def execute(self, sql: str, params=()):
+        if self.dialect == "sqlite":
+            return self.raw.execute(sql, tuple(params))
         if self.dialect == "postgres":
-            sql = sql.replace("?", "%s")
-        return self.raw.execute(sql, tuple(params))
+            return self.raw.execute(replace_placeholders(sql), tuple(params))
+        statements = translate_sql(sql, "mysql")
+        kind = _translation_kind(sql)
+        last_cursor = None
+        for index, statement in enumerate(statements):
+            query = replace_placeholders(statement)
+            is_last = index == len(statements) - 1
+            stmt_params = tuple(params) if is_last else ()
+            try:
+                cursor = self.raw.cursor()
+                cursor.execute(query, stmt_params)
+            except Exception as exc:
+                # DDL 幂等容忍：迁移重跑时“对象已存在”不报错（1050/1060/
+                # 1061/1068）；其它错误一律映射后抛出。
+                if _is_mysql_ddl(statement) and _mysql_error_code(exc) in MYSQL_DDL_IDEMPOTENT_CODES:
+                    continue
+                raise translate_error(exc) from exc
+            last_cursor = cursor
+        if last_cursor is None:
+            # 语句被翻译层跳过（如空语句）或 DDL 被幂等容忍：返回一个
+            # 未执行的游标，fetchone() -> None、fetchall() -> []。
+            return CursorWrapper(self.raw.cursor())
+        return CursorWrapper(
+            last_cursor,
+            rowcount_override=normalize_rowcount(kind, last_cursor.rowcount),
+        )
+
+    def executescript(self, script: str) -> None:
+        """执行多条语句的脚本（buyer_identity.ensure_schema 用它建表）。
+
+        sqlite：透传原生 executescript（保留其隐式提交语义，调用方
+        已在 BEGIN 之前建表，见 license_api._IdentityConnection 的注释）。
+        mysql：按 sqlite3.complete_statement 切分后逐条翻译执行。
+        """
+        if self.dialect == "sqlite":
+            return self.raw.executescript(script)
+        if self.dialect == "mysql":
+            for statement in split_statements(script):
+                self.execute(statement)
+            return None
+        raise ValueError("executescript 仅支持 sqlite 与 mysql")
+
+    def commit(self):
+        return self.raw.commit()
+
+    def rollback(self):
+        return self.raw.rollback()
+
+    def close(self):
+        return self.raw.close()
+
+
+def _translation_kind(sql: str) -> str:
+    """按原始 SQL 判定 rowcount 归一的种类（见 sqlcompat.normalize_rowcount）。"""
+    upper = sql.upper()
+    if "ON CONFLICT" in upper:
+        if re.search(r"DO\s+UPDATE\s+SET", upper):
+            return "upsert-do-update"
+        return "upsert-do-nothing"
+    if re.match(r"\s*INSERT\s+OR\s+REPLACE\b", sql, re.IGNORECASE):
+        return "replace"
+    if re.match(r"\s*INSERT\s+OR\s+IGNORE\b", sql, re.IGNORECASE):
+        return "insert-ignore"
+    return "plain"
+
+
+def _is_mysql_ddl(statement: str) -> bool:
+    return re.match(r"\s*(CREATE|ALTER|DROP)\b", statement, re.IGNORECASE) is not None
+
+
+def _mysql_error_code(exc: BaseException):
+    args = getattr(exc, "args", None) or ()
+    return args[0] if args and isinstance(args[0], int) else None
 
 
 class Database:
     def __init__(self, url: str, busy_timeout_ms: int = DEFAULT_BUSY_TIMEOUT_MS) -> None:
         self.url = url
         self.busy_timeout_ms = busy_timeout_ms
-        self.dialect = "sqlite" if url.startswith("sqlite:///") else "postgres" if url.startswith(("postgresql://", "postgres://")) else ""
-        if not self.dialect:
-            raise ValueError("仅支持 sqlite:/// 或 postgresql:// 数据库地址")
+        parsed = parse_database_url(url)
+        self.dialect = parsed["dialect"]
+        self._url_params = parsed
         self._closed = False
         self._local = None
 
@@ -175,13 +282,49 @@ class Database:
             raw.execute(f"PRAGMA busy_timeout={self.busy_timeout_ms}")
             raw.execute("PRAGMA journal_mode=WAL")
             return Connection(raw, self.dialect)
-        try:
-            import psycopg
-            from psycopg.rows import dict_row
-        except ImportError as exc:
-            raise RuntimeError("PostgreSQL 需要可选依赖 psycopg 3；当前未安装") from exc
-        raw = psycopg.connect(self.url, row_factory=dict_row, autocommit=True)
-        return Connection(raw, self.dialect)
+        if self.dialect == "postgres":
+            try:
+                import psycopg
+                from psycopg.rows import dict_row
+            except ImportError as exc:
+                raise RuntimeError("PostgreSQL 需要可选依赖 psycopg 3；当前未安装") from exc
+            raw = psycopg.connect(self.url, row_factory=dict_row, autocommit=True)
+            return Connection(raw, self.dialect)
+        if self.dialect == "mysql":
+            try:
+                import pymysql
+            except ImportError as exc:
+                raise RuntimeError(
+                    "MySQL 方言需要 PyMySQL（pip install PyMySQL==1.2.4）；"
+                    "SQLite 默认路径不需要它"
+                ) from exc
+            params = self._url_params
+            try:
+                # autocommit=True 是刻意选择：SQLite 侧用 isolation_level=None
+                #（每条语句自动提交），事务由 transaction()/migrate() 显式
+                # BEGIN/START TRANSACTION 界定；MySQL 用 autocommit=True
+                # 才能复刻同一语义，否则 connection() 上下文里的写入会在
+                # close 时被悄悄回滚。PyMySQL 默认不自动提交，不要去掉。
+                raw = pymysql.connect(
+                    host=params["host"],
+                    port=params["port"],
+                    user=params["user"],
+                    password=params["password"],
+                    database=params["database"],
+                    charset=params["charset"],
+                    autocommit=True,
+                    connect_timeout=10,
+                    read_timeout=30,
+                    write_timeout=30,
+                )
+            except Exception as exc:
+                raise translate_error(exc) from exc
+            return Connection(raw, self.dialect)
+        raise ValueError("仅支持 sqlite:///、postgresql:// 或 mysql:// 数据库地址")
+
+    def connect(self) -> Connection:
+        """返回一个连接（调用方负责 close；app.db.connect 用它）。"""
+        return self._connect()
 
     @contextmanager
     def connection(self):
@@ -210,6 +353,7 @@ class Database:
             if self.dialect == "sqlite":
                 # 重建 mt_orders 时子表可能已有数据，必须在 BEGIN 之前关闭外键。
                 connection.execute("PRAGMA foreign_keys=OFF")
+            # MySQL 上 "BEGIN" 由 Connection.execute 翻译成 START TRANSACTION。
             connection.execute("BEGIN IMMEDIATE" if self.dialect == "sqlite" else "BEGIN")
             try:
                 migrate_connection(connection)

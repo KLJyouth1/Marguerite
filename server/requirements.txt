@@ -54,5 +54,9 @@ python-multipart==0.0.32
 # 微信 Native 支付二维码（纯 Python，无传递依赖；未装时 /payments/qr 明确 503）
 segno==1.6.6
 
+# MySQL 生产目标（纯 Python 驱动，无编译依赖；仅 DATABASE_URL 为 mysql:// 时用到，
+# 懒加载——SQLite 默认路径不需要它；版本为 2026-11-30 当天 PyPI 最新）
+PyMySQL==1.2.4
+
 # 传递依赖（anyio / h11 / click 等）交给 pip 解析；能锁的兼容性约束只有上面
 # fastapi ↔ starlette 这一对，其余由这两个包自身的元数据决定。
