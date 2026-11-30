@@ -9721,6 +9721,23 @@
       "notConnectable": "Noch nicht verbindbar",
       "empty": "Keine passenden Dienste.",
       "footer": "Die Autorisierung erfolgt pro Dienst und pro Berechtigungsumfang und ist widerrufbar. Ein Widerruf wirkt sofort; Anmeldedaten liegen nur im System-Schlüsselbund, nie im Chatverlauf oder in Protokollen. Details siehe {file}."
+    },
+    "auth": {
+      "status": {
+        "requested": "Autorisierung angefragt",
+        "awaiting-provider": "Wartet auf Autorisierung beim Anbieter",
+        "sandbox-pending": "Sandbox – kein echtes OAuth verbunden",
+        "denied": "Abgelehnt",
+        "revoked": "Widerrufen",
+        "not-wired": "Nicht angebunden",
+        "authorized": "Autorisiert",
+        "not-requested": "Nicht angefragt"
+      },
+      "openProvider": "Offizielle Autorisierungsseite öffnen",
+      "openSandbox": "Sandbox-Anleitung",
+      "deny": "Ablehnen",
+      "revoke": "Widerrufen",
+      "sandboxNote": "Sandbox – kein echtes OAuth verbunden: Diese Version führt keine echte Prüfung durch, daher wird nach Abschluss der Sandbox-Schritte nicht „Autorisiert“ angezeigt."
     }
   },
   "memory": {

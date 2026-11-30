@@ -9721,6 +9721,23 @@
       "notConnectable": "Non connectable",
       "empty": "Aucun service correspondant.",
       "footer": "L'autorisation est accordée par service et par périmètre, et elle est révocable. La révocation prend effet immédiatement ; les identifiants restent dans le trousseau système, jamais dans l'historique des conversations ni dans les journaux. Voir {file} pour en savoir plus."
+    },
+    "auth": {
+      "status": {
+        "requested": "Autorisation demandée",
+        "awaiting-provider": "En attente d’autorisation chez le fournisseur",
+        "sandbox-pending": "Bac à sable — aucun OAuth réel connecté",
+        "denied": "Refusée",
+        "revoked": "Révoquée",
+        "not-wired": "Non branchée",
+        "authorized": "Autorisée",
+        "not-requested": "Non demandée"
+      },
+      "openProvider": "Ouvrir la page d’autorisation officielle",
+      "openSandbox": "Guide du bac à sable",
+      "deny": "Refuser",
+      "revoke": "Révoquer",
+      "sandboxNote": "Bac à sable — aucun OAuth réel connecté : cette version ne fait aucune vérification réelle, donc terminer les étapes du bac à sable n’affichera pas « Autorisée »."
     }
   },
   "memory": {

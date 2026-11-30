@@ -9721,6 +9721,23 @@
       "notConnectable": "Not connectable yet",
       "empty": "No matching services.",
       "footer": "Authorization is per service and per scope, and revocable. Revocation takes effect immediately; credentials live only in the system keychain, never in chat history or logs. See {file} for details."
+    },
+    "auth": {
+      "status": {
+        "requested": "Authorization requested",
+        "awaiting-provider": "Waiting for authorization at the provider",
+        "sandbox-pending": "Sandbox — no real OAuth connected",
+        "denied": "Declined",
+        "revoked": "Revoked",
+        "not-wired": "Not wired",
+        "authorized": "Authorized",
+        "not-requested": "Not requested"
+      },
+      "openProvider": "Open provider authorization",
+      "openSandbox": "Sandbox guide",
+      "deny": "Decline",
+      "revoke": "Revoke",
+      "sandboxNote": "Sandbox — no real OAuth connected: this version performs no real verification, so completing the sandbox steps will not show “Authorized”."
     }
   },
   "memory": {

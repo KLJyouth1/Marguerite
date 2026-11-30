@@ -1,16 +1,20 @@
-"""买家自助端点（W2）：当前登录主体自己的订单 / 授权 / 设备。
+"""买家自助端点（W2）：当前登录主体自己的订单 / 授权 / 设备 / 用量。
 
 归属判据只有一条：会话中的 `mt_users.id`。
 - 订单：按 `mt_memberships` 的组织成员身份可见（同一组织内的订单对成员可见）；
 - 授权：经 `buyer_identity` 由 `mt_user_id` 找到 `license_user_id`，再读 `licenses`；
-- 设备：`desktop_device_grants.user_id` 必须是当前用户。
+- 设备：`desktop_device_grants.user_id` 必须是当前用户；
+- 用量：按 `mt_memberships` 读所属组织当期的 `mt_quota_balances` 账面
+  （granted / consumed / 周期起止），只读、不写账、不调用 ensure_period
+  （GET 绝不以读操作触发额度授予）。
 
-三个端点都只返回本人数据：不接受任何「查谁」的参数，跨主体天然不可达，
+四个端点都只返回本人数据：不接受任何「查谁」的参数，跨主体天然不可达，
 因此不存在「用 403 泄露某条记录存在」的通道；没有数据时返回空列表而不是 404。
 """
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query, Request
 from starlette import status
@@ -18,6 +22,7 @@ from starlette import status
 from app import buyer_identity
 from app.errors import ApiError
 from app.multitenant.api import current_identity, database
+from app.multitenant.util import now_ms
 
 router = APIRouter()
 
@@ -60,6 +65,115 @@ def _order_dict(row: sqlite3.Row) -> dict:
         "created_at_ms": row["created_at_ms"],
         "paid_at_ms": row["paid_at_ms"],
     }
+
+
+# 用量展示的业务时区：与 app.multitenant.quota.BUSINESS_TZ 同值
+# （Asia/Shanghai，UTC+8，无夏令时）。周期起止本身取账面
+# period_start_ms / period_end_ms，这里只做毫秒到日期/时间的格式化，
+# 不参与周期切分。
+_BUSINESS_TZ = timezone(timedelta(hours=8))
+
+# mt_quota_balances 的 unit 是原始账本单位；对外原样返回，不换算、不改名。
+# label 只是给用量页分项表的展示名。
+USAGE_UNIT_LABELS = {"token": "Token 用量", "edg_cache": "缓存用量（EDG）"}
+USAGE_UNIT_NAMES = {"token": "tokens", "edg_cache": "edg_cache"}
+
+
+def _usage_date(ms: int) -> str:
+    """账面毫秒 → 业务时区的 YYYY-MM-DD。"""
+    return datetime.fromtimestamp(ms / 1000, _BUSINESS_TZ).date().isoformat()
+
+
+def _usage_datetime(ms: int) -> str:
+    """账面毫秒 → 业务时区的 ISO 8601（秒精度，带 +08:00）。"""
+    return datetime.fromtimestamp(ms / 1000, _BUSINESS_TZ).isoformat(timespec="seconds")
+
+
+@router.get("/account/usage")
+def account_usage(request: Request, identity: dict = Depends(current_identity)):
+    """当前用户所属组织的当期配额用量（只读，见约定稿
+    docs/design/commerce-usage-api-contract-2026-11-30.md 形状 A）。
+
+    数据来源只有一处：`mt_quota_balances` 当期行（period_start_ms <= now
+    < period_end_ms）的 granted / consumed。`consumed` 由网关计量
+    （QuotaService.consume）真实扣减写入，本接口不写账、不估算。
+
+    诚实口径（与本文件其他端点一致，不用 0 冒充）：
+    - 未登录 → 401（current_identity），不返回 200 + 空数据；
+    - 没有当期账面行 → `items: []` 且不返回 `totals` / 周期字段，
+      前端按约定显示“暂无用量记录”与“接口未返回汇总用量”，不补 0；
+    - `totals` 只汇总 token 单元（跨组织求和）；edg_cache 只出现在分项里；
+    - 分项没有 `model` 字段：计量账本（mt_metering_ledger）只有
+      traffic_class / source_id，没有按模型拆分的用量，缺失就省略，
+      前端逐格写“接口未返回该字段”，不编造模型名；
+    - `period_end` 是周期内最后一天（period_end_ms 是左闭右开的下周期起点，
+      减 1ms 再取日期）；`resets_at` 是下周期起点的准确时刻。
+    """
+    user_id = identity["user"]["id"]
+    at = now_ms()
+    items: list[dict] = []
+    token_used = 0
+    token_limit = 0
+    token_remaining = 0
+    has_token = False
+    period_start_ms: int | None = None
+    period_end_ms: int | None = None
+    with database(request).connection() as connection:
+        org_ids = [
+            row["org_id"]
+            for row in connection.execute(
+                "SELECT org_id FROM mt_memberships WHERE user_id=? ORDER BY org_id",
+                (user_id,),
+            ).fetchall()
+        ]
+        multi_org = len(org_ids) > 1
+        for org_id in org_ids:
+            rows = connection.execute(
+                """SELECT unit,granted,consumed,period_start_ms,period_end_ms,updated_at_ms
+                   FROM mt_quota_balances WHERE org_id=? AND period_start_ms<=? AND period_end_ms>?
+                   ORDER BY unit""",
+                (org_id, at, at),
+            ).fetchall()
+            for row in rows:
+                granted = int(row["granted"])
+                consumed = int(row["consumed"])
+                # 与 /api/v1/me/overview 的 available 口径一致：剩余不为负。
+                remaining = max(0, granted - consumed)
+                unit = str(row["unit"])
+                label = USAGE_UNIT_LABELS.get(unit, unit)
+                if multi_org:
+                    label = f"{label} · {org_id}"
+                items.append({
+                    "label": label,
+                    "used": consumed,
+                    "limit": granted,
+                    "remaining": remaining,
+                    "unit": USAGE_UNIT_NAMES.get(unit, unit),
+                    "updated_at": _usage_datetime(int(row["updated_at_ms"])),
+                })
+                if unit == "token":
+                    has_token = True
+                    token_used += consumed
+                    token_limit += granted
+                    token_remaining += remaining
+                start = int(row["period_start_ms"])
+                end = int(row["period_end_ms"])
+                period_start_ms = start if period_start_ms is None else min(period_start_ms, start)
+                period_end_ms = end if period_end_ms is None else max(period_end_ms, end)
+    payload: dict = {"items": items}
+    if has_token:
+        payload["totals"] = {
+            "used": token_used,
+            "limit": token_limit,
+            "remaining": token_remaining,
+            "unit": "tokens",
+        }
+        payload["unit"] = "tokens"
+    if period_start_ms is not None and period_end_ms is not None:
+        payload["period_start"] = _usage_date(period_start_ms)
+        payload["period_end"] = _usage_date(period_end_ms - 1)
+        payload["resets_at"] = _usage_datetime(period_end_ms)
+    return payload
 
 
 @router.get("/account/orders")

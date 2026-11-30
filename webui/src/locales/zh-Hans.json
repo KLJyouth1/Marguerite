@@ -9721,6 +9721,23 @@
       "notConnectable": "暂不可连接",
       "empty": "没有匹配的服务。",
       "footer": "授权说明：分服务、分权限、可撤销。撤销后立即停用，凭据只保存在系统钥匙串里，不会出现在聊天记录或日志中。详情见 {file}。"
+    },
+    "auth": {
+      "status": {
+        "requested": "已请求授权",
+        "awaiting-provider": "等待在服务方完成授权",
+        "sandbox-pending": "沙箱，未接真实 OAuth",
+        "denied": "已放弃",
+        "revoked": "已撤销",
+        "not-wired": "未接线",
+        "authorized": "已授权",
+        "not-requested": "未请求"
+      },
+      "openProvider": "去官方授权",
+      "openSandbox": "沙箱指引",
+      "deny": "放弃",
+      "revoke": "撤销",
+      "sandboxNote": "沙箱，未接真实 OAuth：本版本不做任何真实核查，走完沙箱步骤也不会显示“已授权”。"
     }
   },
   "memory": {

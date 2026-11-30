@@ -317,17 +317,65 @@
       </div>
     </section>
 
-    <!-- ⑤ 预置目录：只浏览、不授权。
-         与上方的 `catalog`（mcp.servers.list.catalog，后端返回的 DSN 需求表）
-         无关；这里挂的是预置服务目录组件（docs/design/mcp-catalog-2026-11-29.md）。
-         该组件只发出 `request-authorization` 事件，不执行授权、不发起网络请求；
-         授权流程尚未接线，见下方的 onCatalogAuthorizationRequest。 -->
+    <!-- ⑤ 预置目录：浏览 + 授权请求状态流转（不执行授权）。
+         McpCatalog 只发出 `request-authorization` 事件；状态流转由
+         `useMcpAuthorization` 接管（见
+         docs/design/mcp-authorization-flow-2026-11-29.md §4）：
+         请求只记录请求本身（时间 + 范围），不向任何服务发请求；
+         没有真实核查调用，就永远不显示“已授权”；滴滴 / 麦当劳可走
+         沙箱指引，终点是 sandbox-pending（沙箱，未接真实 OAuth）。 -->
     <section class="mcp-card">
       <div class="mcp-card__head">
         <div class="mcp-card__title">{{ t('mcp.page.catalogTitle') }}</div>
       </div>
       <div class="mcp-note">{{ t('mcp.page.catalogHint') }}</div>
       <div v-if="catalogNotice" class="mcp-note" data-testid="mcp-catalog-notice">{{ catalogNotice }}</div>
+      <div v-if="authRecords.length" class="mcp-auth" data-testid="mcp-auth-states">
+        <div
+          v-for="record in authRecords"
+          :key="record.serviceId"
+          class="mcp-auth__row"
+          :data-service="record.serviceId"
+          :data-status="record.status"
+        >
+          <div class="mcp-auth__main">
+            <strong>{{ record.serviceName }}</strong>
+            <span class="mcp-badge">{{ t(`mcp.auth.status.${record.status}`) }}</span>
+            <span class="mcp-dim">{{ record.updatedAt }}</span>
+          </div>
+          <p class="mcp-note">{{ t('mcp.catalog.scopesLabel') }}{{ record.scopes }}</p>
+          <p v-if="record.status === 'sandbox-pending'" class="mcp-note" data-testid="mcp-auth-sandbox-note">
+            {{ t('mcp.auth.sandboxNote') }}
+          </p>
+          <div class="mcp-auth__actions">
+            <a
+              v-if="record.docsUrl && (record.status === 'requested' || record.status === 'awaiting-provider')"
+              :href="record.docsUrl"
+              target="_blank"
+              rel="noopener"
+              @click="openProvider(record.serviceId)"
+            >{{ t('mcp.auth.openProvider') }}</a>
+            <button
+              v-if="MCP_SANDBOX_GUIDES[record.serviceId] && record.status === 'requested'"
+              type="button"
+              class="btn btn--sm btn--ghost"
+              @click="openSandbox(record.serviceId)"
+            >{{ t('mcp.auth.openSandbox') }}</button>
+            <button
+              v-if="record.status === 'requested' || record.status === 'awaiting-provider' || record.status === 'sandbox-pending'"
+              type="button"
+              class="btn btn--sm btn--ghost"
+              @click="denyAuth(record.serviceId)"
+            >{{ t('mcp.auth.deny') }}</button>
+            <button
+              v-if="record.status === 'requested' || record.status === 'awaiting-provider' || record.status === 'sandbox-pending'"
+              type="button"
+              class="btn btn--sm btn--ghost"
+              @click="revokeAuth(record.serviceId)"
+            >{{ t('mcp.auth.revoke') }}</button>
+          </div>
+        </div>
+      </div>
       <McpCatalog @request-authorization="onCatalogAuthorizationRequest" />
     </section>
   </div>
@@ -340,6 +388,8 @@ import Icon from '@/components/Icon.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ControlSwitch from '@/components/ControlSwitch.vue'
 import McpCatalog from '@/components/marguerite/McpCatalog.vue'
+import { DEFAULT_ITEMS } from '@/components/marguerite/mcpCatalogData'
+import { MCP_SANDBOX_GUIDES, useMcpAuthorization } from '@/composables/useMcpAuthorization'
 import { useRpcStore } from '@/stores/rpc'
 import { useConfirm } from '@/composables/useConfirm'
 
@@ -968,14 +1018,46 @@ async function retryPluginCall(name: string): Promise<void> {
   } finally { pluginBusy.value = false }
 }
 
-/* ── ⑤ 预置目录：只记录请求，不执行授权 ──────────────────────────── */
-// McpCatalog 的“请求授权”只发出事件。授权流程尚未接线
-// （见 docs/design/mcp-authorization-flow-2026-11-29.md），这里只如实记录
-// 请求：不向任何服务发送请求、不改变任何授权状态、不显示“已授权”。
+/* ── ⑤ 预置目录：授权请求状态流转（只记录、不执行） ──────────────── */
+// McpCatalog 的“请求授权”只发出事件。状态流转由 useMcpAuthorization 接管
+// （见 docs/design/mcp-authorization-flow-2026-11-29.md §4）：
+// 请求只记录请求本身（时间 + 范围），不向任何服务发送请求；没有真实核查
+// 调用，就永远不显示“已授权”；滴滴 / 麦当劳可走沙箱指引，终点是
+// sandbox-pending（沙箱，未接真实 OAuth）。
 const catalogNotice = ref('')
+const mcpAuth = useMcpAuthorization()
+const authRecords = computed(() => mcpAuth.records.value)
 
 function onCatalogAuthorizationRequest(id: string): void {
+  const item = DEFAULT_ITEMS.find((entry) => entry.id === id)
+  if (!item) {
+    catalogNotice.value = t('mcp.page.catalogRequestRecorded', { id })
+    return
+  }
+  mcpAuth.requestAuthorization({
+    id: item.id,
+    name: item.name,
+    scopes: item.scopes,
+    status: item.status,
+    docsUrl: item.docsUrl,
+  })
   catalogNotice.value = t('mcp.page.catalogRequestRecorded', { id })
+}
+
+function openProvider(serviceId: string): void {
+  mcpAuth.markAwaitingProvider(serviceId)
+}
+
+function openSandbox(serviceId: string): void {
+  mcpAuth.markSandboxPending(serviceId)
+}
+
+function denyAuth(serviceId: string): void {
+  mcpAuth.deny(serviceId)
+}
+
+function revokeAuth(serviceId: string): void {
+  mcpAuth.revoke(serviceId)
 }
 
 async function loadAll() {
@@ -1020,6 +1102,10 @@ onMounted(() => {
 .mcp-card__title { font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
 .mcp-note { margin-top: 8px; font-size: var(--fs-xs); color: var(--text-dim); word-break: break-word; }
 .mcp-note--err { color: var(--danger); }
+.mcp-auth { margin-top: 12px; display: grid; gap: 10px; }
+.mcp-auth__row { padding: 10px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg-hover); }
+.mcp-auth__main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-xs); }
+.mcp-auth__actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: var(--fs-xs); }
 .mcp-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: var(--fs-xs); }
 .mcp-table th,
 .mcp-table td {

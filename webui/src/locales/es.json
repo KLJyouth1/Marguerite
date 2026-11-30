@@ -9721,6 +9721,23 @@
       "notConnectable": "No conectable por ahora",
       "empty": "No hay servicios coincidentes.",
       "footer": "La autorización es por servicio y por ámbito, y es revocable. La revocación surte efecto de inmediato; las credenciales solo se guardan en el llavero del sistema, nunca en el historial de chat ni en los registros. Véase {file} para más detalles."
+    },
+    "auth": {
+      "status": {
+        "requested": "Autorización solicitada",
+        "awaiting-provider": "Esperando autorización en el proveedor",
+        "sandbox-pending": "Sandbox: OAuth real no conectado",
+        "denied": "Rechazada",
+        "revoked": "Revocada",
+        "not-wired": "No conectado",
+        "authorized": "Autorizada",
+        "not-requested": "No solicitada"
+      },
+      "openProvider": "Abrir la página oficial de autorización",
+      "openSandbox": "Guía de sandbox",
+      "deny": "Rechazar",
+      "revoke": "Revocar",
+      "sandboxNote": "Sandbox: OAuth real no conectado: esta versión no realiza ninguna verificación real, por lo que completar los pasos de sandbox no mostrará «Autorizada»."
     }
   },
   "memory": {

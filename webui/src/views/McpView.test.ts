@@ -24,6 +24,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import McpView from './McpView.vue'
+import { MCP_AUTHORIZATION_STORAGE_KEY, useMcpAuthorization } from '@/composables/useMcpAuthorization'
+
+const mcpAuth = useMcpAuthorization()
 
 const rpcCalls = vi.hoisted(() => [] as Array<{ method: string; params?: unknown }>)
 const tCalls = vi.hoisted(() => [] as Array<{ key: string; params?: Record<string, unknown> }>)
@@ -74,6 +77,7 @@ describe('McpView + McpCatalog wiring', () => {
   beforeEach(() => {
     rpcCalls.length = 0
     tCalls.length = 0
+    mcpAuth.__resetForTests()
   })
 
   it('still renders the existing sections (servers, plugins, tools)', async () => {
@@ -129,5 +133,66 @@ describe('McpView + McpCatalog wiring', () => {
     const btn = wrapper.findAll('.mcp-catalog__filters button').find((b) => b.text().startsWith('mcp.catalog.categorySocial'))!
     await btn.trigger('click')
     expect(wrapper.findAll('li.mcp-card')).toHaveLength(10)
+  })
+
+  it('a request moves the service into the authorization panel as requested — no RPC, no authorized state', async () => {
+    const wrapper = await mountView()
+    expect(wrapper.find('[data-testid="mcp-auth-states"]').exists()).toBe(false)
+    await requestAuthButton(wrapper, '滴滴出行').trigger('click')
+    const panel = wrapper.find('[data-testid="mcp-auth-states"]')
+    expect(panel.exists()).toBe(true)
+    const row = panel.find('[data-service="didi"]')
+    expect(row.exists()).toBe(true)
+    expect(row.attributes('data-status')).toBe('requested')
+    expect(row.text()).toContain('mcp.auth.status.requested')
+    expect(row.text()).toContain('估价（只读）、行程查询（只读）、直接下单（写操作，默认不勾）')
+    expect(row.text()).not.toContain('已授权')
+    // The request is persisted locally with time + scopes.
+    const stored = JSON.parse(localStorage.getItem(MCP_AUTHORIZATION_STORAGE_KEY) as string)
+    expect(stored.records.didi.status).toBe('requested')
+    expect(stored.records.didi.scopes).toBe('估价（只读）、行程查询（只读）、直接下单（写操作，默认不勾）')
+    expect(stored.records.didi.updatedAt).toBeTruthy()
+    expect(rpcCalls).toHaveLength(0)
+  })
+
+  it('didi can enter the sandbox flow, which ends at sandbox-pending — never authorized', async () => {
+    const wrapper = await mountView()
+    await requestAuthButton(wrapper, '滴滴出行').trigger('click')
+    const row = wrapper.find('[data-service="didi"]')
+    const sandboxBtn = row.findAll('button').find((b) => b.text() === 'mcp.auth.openSandbox')!
+    expect(sandboxBtn.exists()).toBe(true)
+    await sandboxBtn.trigger('click')
+    expect(row.attributes('data-status')).toBe('sandbox-pending')
+    expect(wrapper.find('[data-testid="mcp-auth-sandbox-note"]').text()).toContain('mcp.auth.sandboxNote')
+    expect(wrapper.text()).not.toContain('已授权')
+    expect(mcpAuth.canCallService('didi')).toBe(false)
+  })
+
+  it('a service without a sandbox guide has no sandbox button', async () => {
+    const wrapper = await mountView()
+    await requestAuthButton(wrapper, '高德地图').trigger('click')
+    const row = wrapper.find('[data-service="amap"]')
+    expect(row.attributes('data-status')).toBe('requested')
+    expect(row.findAll('button').filter((b) => b.text() === 'mcp.auth.openSandbox')).toHaveLength(0)
+  })
+
+  it('deny moves requested → denied; revoke moves requested → revoked and survives remount', async () => {
+    const wrapper = await mountView()
+    await requestAuthButton(wrapper, '滴滴出行').trigger('click')
+    const row = wrapper.find('[data-service="didi"]')
+    await row.findAll('button').find((b) => b.text() === 'mcp.auth.deny')!.trigger('click')
+    expect(row.attributes('data-status')).toBe('denied')
+
+    await requestAuthButton(wrapper, '麦当劳中国').trigger('click')
+    const mcRow = wrapper.find('[data-service="mcdonalds-cn"]')
+    await mcRow.findAll('button').find((b) => b.text() === 'mcp.auth.revoke')!.trigger('click')
+    expect(mcRow.attributes('data-status')).toBe('revoked')
+
+    // Remount after reloading the store from localStorage: the revoked
+    // state must be restored from storage, not from module memory.
+    mcpAuth.__reloadForTests()
+    const again = await mountView()
+    expect(again.find('[data-service="mcdonalds-cn"]').attributes('data-status')).toBe('revoked')
+    expect(again.find('[data-service="didi"]').attributes('data-status')).toBe('denied')
   })
 })
