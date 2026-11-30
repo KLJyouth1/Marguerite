@@ -1,0 +1,165 @@
+{
+  "applicable_when": "Noah 发来模型定价截图、或直接贴价格卡 JSON，需要更新中转站价格卡时；定价数字只来自截图或 Noah 手动录入。",
+  "description": "大管家定价截图摄入：收到 Noah 给的模型定价截图或手动贴的价格卡 JSON 后，提取并校验价格卡、与当前生效卡做 diff、生成含 40 元包利润影响预估的定价提案；只有 Noah 批准后才激活新版本。用于模型定价变化时更新中转站价格卡。",
+  "failure_recovery": "未配置模型：返回 pending_model_config，停在待模型配置，不伪造提取结果，等 Noah 配好模型再试。提取失败：返回 extract_failed 与原因，改用 ingest_manual_json 手动贴数字。校验失败：返回 errors 列表，修正数字后重新提交。非 Noah 批准：返回 denied，提案保持待批准。",
+  "input_schema": {
+    "properties": {
+      "manual_json": {
+        "description": "手动录入的价格卡 JSON（后备通道，不走视觉提取）",
+        "type": "object"
+      },
+      "screenshot_ref": {
+        "description": "截图登记：screenshot_id、file_ref（文件引用，只存引用不存图片本身）、source、received_at",
+        "required": [
+          "screenshot_id",
+          "file_ref"
+        ],
+        "type": "object"
+      }
+    },
+    "type": "object"
+  },
+  "intent": "把上游模型定价变化变成一张可批准、可版本化、可审计的价格卡，不伪造、不自动生效。",
+  "level": "internal",
+  "name": "guardian-pricing-ingest",
+  "not_applicable_when": "没有定价截图也没有手动 JSON 时不用；未配置视觉提取模型时不强行提取；定价改动未获 Noah 批准时绝不激活；本技能不决定模型选型、不做成本优先路由、不改计费口径。",
+  "output_schema": {
+    "properties": {
+      "candidate": {
+        "description": "候选价格卡（见 price_card_schema）",
+        "type": "object"
+      },
+      "proposal": {
+        "description": "定价提案：候选卡 + diff + 影响预估（impact），status 为 pending_approval",
+        "type": "object"
+      },
+      "status": {
+        "description": "ok=提取到候选卡；pending_model_config=待模型配置；extract_failed=提取失败；invalid=候选不合法；pending_approval=提案待 Noah 批准；activated=已激活；denied=非 Noah 批准被拒绝",
+        "enum": [
+          "ok",
+          "pending_model_config",
+          "extract_failed",
+          "invalid",
+          "pending_approval",
+          "activated",
+          "denied"
+        ],
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "path": "server/app/guardian/pricing_ingest.py",
+  "permissions": {
+    "allowed_callers": [
+      "guardian"
+    ],
+    "auto_activate": false,
+    "extract": "read_only",
+    "posture": "in_the_loop",
+    "propose": "allowed",
+    "requires_approver": "noah",
+    "risk_tier": "external"
+  },
+  "preconditions": "截图须先经 store_screenshot 登记（只存引用，不存图片本身）；视觉提取须在注册表里配置好带 vision + json_mode 能力的模型与适配器，否则返回待模型配置；激活须 Noah 本人批准。",
+  "price_card_schema": {
+    "description": "价格卡 schema（与计费引擎 server/app/pricing/price_cards.py 对齐；单位：美元/每百万 token；数字口径与 pricing-calculator.py 一致，不许改；规范化后的卡可直接交给引擎 PriceCard.from_dict）",
+    "properties": {
+      "currency": {
+        "default": "USD",
+        "description": "货币 3 字母代码，默认 USD；大小写不敏感，规范化为大写；非 USD 须给 fx",
+        "type": "string"
+      },
+      "effective_from": {
+        "description": "可选，生效起 YYYY-MM-DD 或 ISO 日期时间",
+        "type": "string"
+      },
+      "effective_to": {
+        "description": "可选，生效止 YYYY-MM-DD 或 ISO 日期时间",
+        "type": "string"
+      },
+      "fx": {
+        "description": "人民币/美元汇率（> 0）；currency 非 USD 时必填，USD 时默认 7.00；别名 fx_cny_per_usd；换算方向与引擎 fx.py 一致：CNY 价格除以 fx 得美元价",
+        "type": "number"
+      },
+      "holidays": {
+        "description": "可选，节假日低谷日期 YYYY-MM-DD 列表",
+        "type": "array"
+      },
+      "input_hit": {
+        "description": "输入（缓存命中）价，同上；缺失时按 hit = miss"
+      },
+      "input_miss": {
+        "description": "输入（未命中）价：数字（flat）或 {peak, offpeak}（峰谷卡），须 > 0；三个方向须同为 flat 或同为峰谷价"
+      },
+      "model": {
+        "description": "模型标识，如 deepseek-flash",
+        "type": "string"
+      },
+      "output": {
+        "description": "输出价，同上，须 > 0"
+      },
+      "peak_windows": {
+        "description": "可选，峰时窗口列表，每项 {weekdays: [0..6 的整数，周一=0], start: HH:MM, end: HH:MM}；end 须晚于 start，不支持跨午夜窗口；days 字符串写法（Mon..Sun）也接受，规范化时转成 weekday 整数",
+        "type": "array"
+      },
+      "provider": {
+        "description": "服务商标识，如 deepseek",
+        "type": "string"
+      },
+      "source": {
+        "description": "可选，来源页",
+        "type": "string"
+      },
+      "unit": {
+        "default": "per_million_tokens",
+        "description": "计价单位：每百万 token",
+        "type": "string"
+      },
+      "version": {
+        "description": "可选，vN 字符串（如 v1）或 ≥1 的整数；激活时由系统按旧版数 +1 重新编号（v1、v2…），候选自带版本号不生效",
+        "type": "integer"
+      },
+      "weekend_offpeak": {
+        "description": "可选，周末是否全天低谷",
+        "type": "boolean"
+      },
+      "peak_timezone": {
+        "description": "可选，峰时窗口所在的时区名，如 UTC，默认 UTC",
+        "type": "string"
+      }
+    },
+    "required": [
+      "provider",
+      "model",
+      "input_miss",
+      "output"
+    ],
+    "type": "object"
+  },
+  "pricing_anchors_readonly": {
+    "anchor_usd_per_credit": 0.0024,
+    "cost_ceiling_per_credit_cny": 0.0175,
+    "credit_face_cny": 0.02,
+    "fx_cny_per_usd_default": 7.0,
+    "note": "以下数字只读引用自 pricing-calculator.py，本技能与价格卡均不得改动",
+    "pack_credits": 2000,
+    "pack_price_cny": 40.0,
+    "payment_fee_rate": 0.006,
+    "peak_share_expected": 0.6,
+    "profit_floor_per_pack_cny": 5.0
+  },
+  "progress_signals": "截图已登记；提取返回 ok 与候选卡；校验通过；提案已生成（pending_approval）；Noah 批准后状态变为 activated 且版本号 +1。",
+  "steps": "1. store_screenshot 登记截图（截图 id、来源、收到时间、文件引用）。2. extract_pricing 调已配置模型做视觉提取（结构化提示词，只输出价格表 JSON）；未配置模型返回 pending_model_config，非 JSON 或缺字段返回 extract_failed，不猜不补。3. validate_card 按 schema 逐项校验，不合法一律拒绝。4. diff_cards 与当前生效卡逐项 diff。5. build_proposal 生成提案（候选卡 + diff + 按锚重算的 40 元包最坏/期望利润；最坏利润 < 5 元标红警示）。6. approve_and_activate：approver 必须为 noah，否则拒绝；批准后版本化激活，旧版保留备查；提案生成、批准、激活每步写审计日志。7. 后备：ingest_manual_json 直接贴价格卡 JSON，走同样的 validate → diff → proposal → 批准后激活，不走视觉提取。",
+  "success_traces": [],
+  "termination_evidence": "新价格卡已激活（版本号 +1、effective_from 为激活时间）、旧版仍在历史里可查、审计日志里有 proposal_generated、proposal_approved（approver=noah）、card_activated 三条记录且哈希链校验通过。",
+  "tool_registration": {
+    "allowed_callers": [
+      "guardian"
+    ],
+    "note": "按 tools.py 的 ToolRegistry / SkillRegistry 格式注册；风险 external（涉钱），姿态 in_the_loop（每步都批），调用者仅 guardian；无自动激活权限",
+    "posture": "in_the_loop",
+    "risk": "external"
+  },
+  "verification_rule": "pytest：server/tests/test_pricing_ingest.py 全过（未配置模型待配置、提取失败不伪造、非法候选被拒绝、diff 正确、非 Noah 批准被拒绝、批准后激活版本化且旧版保留、手动 JSON 全流程、审计日志有记录且哈希链校验通过）；py_compile 全过。"
+}

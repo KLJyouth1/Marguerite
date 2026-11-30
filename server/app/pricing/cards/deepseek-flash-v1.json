@@ -1,0 +1,54 @@
+{
+  "currency": "USD",
+  "effective_from": "2026-11-30",
+  "effective_to": null,
+  "holidays": [
+    "2026-01-01",
+    "2026-05-01",
+    "2026-10-01"
+  ],
+  "input_hit": {
+    "offpeak": 0.003,
+    "peak": 0.006
+  },
+  "input_miss": {
+    "offpeak": 0.15,
+    "peak": 0.3
+  },
+  "model": "deepseek-flash",
+  "notes": "DeepSeek-V4.1-Flash，对外称“Marguerite 专属模型·极速版”。峰时 = UTC 周一至周五 01:00-04:00 与 06:00-10:00（北京时间 09:00-12:00、14:00-18:00）；周末与中国节假日全天低谷；低谷恒为峰时 5 折。价格亲读于 DeepSeek 官方定价页，2026-11-30。holidays 目前只含固定日期的法定节假日（元旦、劳动节、国庆节），春节等农历节假日须随当年官方放假安排补全，此处不编造日期。",
+  "output": {
+    "offpeak": 0.6,
+    "peak": 1.2
+  },
+  "peak_timezone": "UTC",
+  "peak_windows": [
+    {
+      "end": "04:00",
+      "start": "01:00",
+      "weekdays": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "end": "10:00",
+      "start": "06:00",
+      "weekdays": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  ],
+  "provider": "deepseek",
+  "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "unit": "per_million_tokens",
+  "version": "v1",
+  "weekend_offpeak": true
+}
