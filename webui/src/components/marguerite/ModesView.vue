@@ -206,6 +206,7 @@ import { loadStoredProject, saveStoredProject } from './modesProjectStorage'
 import type { DollState } from './DollCompanion.vue'
 import { useCapabilityPacks } from '../../capabilities/packs/store'
 import { useVideoGeneration, type VideoCanvasHandle, type VideoNodeKind } from './useVideoGeneration'
+import { resolveVideoExport } from '../../composables/useVideoExportHonesty'
 
 /**
  * initialMode exists so the router can deep-link straight into a mode,
@@ -448,8 +449,10 @@ async function onVideoRegenerate(payload: { nodeId: string }): Promise<void> {
 }
 
 function onVideoExport(payload: { readyShotIds: string[] }): void {
+  const outcome = resolveVideoExport(videoCanvasRef.value, payload.readyShotIds)
   addRequest(`视频 · 导出 ${payload.readyShotIds.length} 个就绪镜头`)
-  onWorking()
+  if (outcome.notice) generationNotice.value = { ...outcome.notice, nodeId: '', at: Date.now() }
+  dollState.value = outcome.dollState === 'error' ? 'error' : 'idle'
 }
 
 function onCodingRun(payload: { kind: 'run' | 'test'; projectId: string }): void {
