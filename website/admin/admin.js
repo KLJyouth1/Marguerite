@@ -31,6 +31,7 @@
     { href: 'announcements.html', name: '公告发布', section: '开关与公告' },
     { href: 'user-detail.html', name: '用户详情', section: '用户管理' },
     { href: 'settings.html', name: '后台设置', section: '设置' },
+    { href: 'guardian.html', name: '超级智能监管守护大管家', section: '大管家' },
     { href: 'login.html', name: '管理员登录', section: '登录' }
   ];
 

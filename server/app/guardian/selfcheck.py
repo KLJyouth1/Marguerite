@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""大管家骨架自检脚本（纯标准库，``python3 selfcheck.py`` 可跑）。
+
+覆盖：导入无循环依赖、注册表读写、降级链决策、记忆三层读写、
+行为日志哈希链校验、任务单校验、抖音状态机流转。
+不发任何网络请求、不读真实密钥、不碰计费与账本代码。
+任一检查失败即退出码非零并打印失败项。
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import guardian  # noqa: F401,E402
+from guardian import agents, audit, douyin, fallback, memory as mem  # noqa: E402
+from guardian import orchestrator, probe, registry, review, tools  # noqa: E402
+from guardian.adapters import (AnthropicAdapter, GeminiAdapter,  # noqa: E402
+                               OpenAICompatibleAdapter, adapter_for)
+from guardian.contract import CapabilityNeed, ModelRequest, Protocol  # noqa: E402
+
+FAILURES: list[str] = []
+PASSES: list[str] = []
+
+
+def check(name: str, cond: bool, detail: str = "") -> None:
+    if cond:
+        PASSES.append(name)
+        print(f"  PASS {name}")
+    else:
+        FAILURES.append(name)
+        print(f"  FAIL {name} {detail}")
+
+
+def main() -> int:
+    print("== 1. 导入（无循环依赖） ==")
+    try:
+        check("import-all", True)
+        check("agents-count-9", len(agents.AGENTS) == 9,
+              f"got {len(agents.AGENTS)}")
+    except Exception as exc:  # noqa: BLE001
+        check("import-all", False, repr(exc))
+        print(f"\n自检失败：{len(FAILURES)} 项")
+        return 1
+
+    print("== 2. 注册表读写 ==")
+    reg = registry.ModelRegistry()
+    reg.add_provider(registry.ProviderRecord(
+        id="deepseek", display_name="DeepSeek", protocol=Protocol.OPENAI_COMPATIBLE,
+        base_url="https://api.deepseek.com/v1",
+        credential_ref="vault://guardian/providers/deepseek/api-key"))
+    model = registry.ModelRecord.unknown_capabilities(
+        id="deepseek-flash", provider_id="deepseek",
+        model_name="deepseek-chat")
+    reg.add_model(model)
+    reg.set_group(registry.ModelGroup(role="general", model_id="deepseek-flash"))
+    check("registry-model-for-role",
+          reg.model_for_role("general") is model)
+    check("registry-unknown-capability-default",
+          model.capabilities.flags.tool_use is None)
+    check("registry-check-needs-unknown-fails",
+          reg.check_call("deepseek-flash", CapabilityNeed(tool_use=True)) == ["tool_use"])
+    check("registry-stale-unprobed", "deepseek-flash" in reg.stale_models())
+    check("registry-mask",
+          registry.mask_credential_ref("vault://guardian/providers/deepseek/api-key").startswith("••••"))
+    check("registry-mask-rejects-plaintext",
+          registry.mask_credential_ref("sk-abc123") ==
+          "<invalid: expected credential reference>")
+    change = reg.record_change(changed_by="noah", summary="新增 deepseek-flash",
+                               probe_result="not_run")
+    check("registry-versioned-change", change.version == 1 and reg.version == 1)
+    check("registry-guess-provider",
+          registry.guess_provider_id("deepseek-chat") == "deepseek")
+    check("registry-guess-fallback-ollama",
+          registry.guess_provider_id("some-unknown-model-xyz") == "ollama")
+
+    print("== 3. 适配器（OpenAI 完整 / Anthropic·Gemini 未实现） ==")
+    provider = reg.providers["deepseek"]
+    adapter = adapter_for(provider, model)
+    check("adapter-openai-selected", isinstance(adapter, OpenAICompatibleAdapter))
+    body = adapter.build_request_body(ModelRequest(
+        messages=[{"role": "user", "content": "hi"}], needs=CapabilityNeed(json_mode=True)))
+    check("adapter-openai-body",
+          body["model"] == "deepseek-chat"
+          and body["response_format"] == {"type": "json_object"})
+    parsed = adapter.parse_response_body({
+        "choices": [{"message": {"content": "ok", "tool_calls": []},
+                     "finish_reason": "stop"}],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
+    check("adapter-openai-parse",
+          parsed.text == "ok" and parsed.usage.input_tokens == 10
+          and not parsed.is_empty_completion)
+    check("adapter-openai-empty-is-failure",
+          adapter.parse_response_body(
+              {"choices": [{"message": {"content": "  "}, "finish_reason": "stop"}],
+               "usage": {}}).is_empty_completion)
+    for cls in (AnthropicAdapter, GeminiAdapter):
+        try:
+            cls(provider, model).build_request_body(
+                ModelRequest(messages=[]))
+            check(f"adapter-{cls.__name__}-not-implemented", False, "未抛错")
+        except Exception as exc:  # noqa: BLE001
+            check(f"adapter-{cls.__name__}-not-implemented",
+                  "未实现，待接入" in str(exc), str(exc))
+
+    print("== 4. 降级链决策 ==")
+    chain = fallback.FallbackChain(
+        task_type="general",
+        model_ids=("main-model", "backup-model", "byok:local-model"))
+    d = fallback.decide_next(chain, "main-model", fallback.FailureKind.RATE_LIMITED, 1)
+    check("fallback-retry-429", d.action == "retry" and d.retry_after_s > 0)
+    d = fallback.decide_next(chain, "main-model", fallback.FailureKind.SERVER_ERROR, 3)
+    check("fallback-next-after-retries",
+          d.action == "next" and d.next_model_id == "backup-model")
+    d = fallback.decide_next(chain, "backup-model", fallback.FailureKind.TIMEOUT, 3)
+    check("fallback-next-to-byok",
+          d.action == "next" and d.next_model_id == "byok:local-model")
+    d = fallback.decide_next(chain, "byok:local-model", fallback.FailureKind.EMPTY_COMPLETION, 3)
+    check("fallback-honest-failure-at-end", d.action == "fail")
+    d = fallback.decide_next(chain, "main-model", fallback.FailureKind.REFUSAL, 1)
+    check("fallback-refusal-no-retry",
+          d.action == "fail" and "不换模型重试" in d.reason)
+    check("fallback-byok-target",
+          fallback.byok_fallback_target(chain) == "byok:local-model")
+    msg = fallback.honest_failure_message(
+        chain, [("main-model", fallback.FailureKind.SERVER_ERROR)])
+    check("fallback-honest-message", "未伪造" in msg and "Noah" in msg)
+    tracker = fallback.FallbackTracker(chain=chain, cool_down_threshold=2)
+    tracker.record_failure("main-model")
+    tracker.record_failure("main-model")
+    check("fallback-cooldown", "main-model" in tracker.cooled_down)
+
+    print("== 5. 一键探测（未配置 → 未配置，不发请求） ==")
+    # 已填配置但能力快照从未同步：能力核对 FAIL（标“未核实”），整体 FAIL。
+    report = probe.probe_configuration(reg, "deepseek-flash")
+    cap = [i for i in report.items if i.name == "capability_check"]
+    check("probe-stale-capability-fails",
+          report.overall == probe.ProbeStatus.FAIL
+          and cap and cap[0].status == probe.ProbeStatus.FAIL)
+    # 真未配置（无 base_url、无凭证引用）：整体 NOT_CONFIGURED，不发请求。
+    reg.add_provider(registry.ProviderRecord(
+        id="empty", display_name="未配置厂商",
+        protocol=Protocol.OPENAI_COMPATIBLE, base_url="", credential_ref=""))
+    reg.add_model(registry.ModelRecord.unknown_capabilities(
+        id="empty-model", provider_id="empty", model_name="x"))
+    report_unconf = probe.probe_configuration(reg, "empty-model")
+    check("probe-unconfigured-model",
+          report_unconf.overall == probe.ProbeStatus.NOT_CONFIGURED
+          and all(i.status == probe.ProbeStatus.NOT_CONFIGURED
+                  for i in report_unconf.items))
+    report2 = probe.probe_configuration(reg, "no-such-model")
+    check("probe-unknown-model-not-configured",
+          report2.overall == probe.ProbeStatus.NOT_CONFIGURED)
+
+    print("== 6. 记忆三层读写 ==")
+    with tempfile.TemporaryDirectory() as tmp:
+        store = mem.MemoryStore(os.path.join(tmp, "memory.db"))
+        tid = store.write_trajectory(run_id="run-1", agent="agent-finance",
+                                     kind="reconcile",
+                                     content="昨日对账无差异", importance=0.8)
+        check("memory-trajectory-write", tid > 0)
+        fid = store.write_fact(content="Noah 偏好中文沟通",
+                               source="MEMORY.md", importance=0.9)
+        check("memory-fact-write", fid > 0)
+        fid2 = store.write_fact(content="Noah 偏好英文沟通",
+                                source="MEMORY.md", importance=0.9)
+        store.invalidate_fact(fid, superseded_by=fid2)
+        old = store.get_fact(fid)
+        check("memory-fact-invalidate-not-delete",
+              old is not None and not old.is_valid
+              and old.superseded_by == fid2)
+        check("memory-fact-valid-only",
+              all(f.is_valid for f in store.list_facts(valid_only=True)))
+        hits = mem.retrieve(store, "Noah 偏好沟通")
+        check("memory-retrieve-with-source",
+              bool(hits) and all("source" in h for h in hits))
+        check("memory-retrieve-empty-query",
+              mem.retrieve(store, "不存在的量子纠缠偏好") is not None)
+        clog = mem.compact_daily(store, approved_by="noah",
+                                 verbatim_items=["宽限 −50 积分是管控红线"],
+                                 droppable_items=["一次被否决的排期方案"])
+        check("memory-compaction-logged", clog > 0)
+        check("memory-trajectory-verbatim-kept",
+              any("宽限" in t.content for t in store.list_trajectory(limit=10)))
+        store.close()
+
+    print("== 7. 行为日志哈希链 ==")
+    with tempfile.TemporaryDirectory() as tmp:
+        log = audit.AuditLog(os.path.join(tmp, "audit.db"))
+        log.append(run_id="run-1", actor="supervisor", action="dispatch",
+                   target="agent-finance", result="success", task_id="ts-1")
+        log.append(run_id="run-1", actor="agent-risk", action="freeze",
+                   target="skill-1", result="denied",
+                   reason_code="needs_noah_approval", task_id="ts-2")
+        log.append(run_id="run-1", actor="supervisor", action="call-model",
+                   target="sk-abc123-should-be-redacted", result="success")
+        ok, broken = log.verify()
+        check("audit-hash-chain-ok", ok and broken is None)
+        events = log.list()
+        check("audit-denied-recorded",
+              any(e.result == "denied" for e in events))
+        check("audit-no-secret-in-log",
+              all("sk-abc123" not in e.target for e in events))
+        # 篡改一条 → 校验必须断裂。
+        log.conn.execute("UPDATE audit_log SET result='success' WHERE id=2")
+        log.conn.commit()
+        ok2, broken2 = log.verify()
+        check("audit-tamper-detected", (not ok2) and broken2 == 2)
+        log.close()
+
+    print("== 8. 任务单校验 / 监督者 / 工件锁 / 收据 ==")
+    sup = orchestrator.Supervisor()
+    sheet = sup.create_task_sheet(
+        goal="核对昨日订单—渠道账单—银行到账三方勾稽，输出差异清单",
+        output_format="结论（一句话）+ 关键证据 + 置信 / 完整度自述 + 未完成项清单",
+        tools_and_sources="可用：对账读接口（只读）；不得：支付通道写接口",
+        boundary="只核对、不处置；差异超过阈值时不自行冻结，只标记并升级",
+        assignee="agent-finance", artifact="reconcile-2026-11-29")
+    check("task-sheet-valid", validate_missing(sheet) == [])
+    bad = orchestrator.TaskSheet(id="ts-x", goal="", output_format="x",
+                                 tools_and_sources="x", boundary="x",
+                                 assignee="agent-finance")
+    check("task-sheet-missing-goal",
+          "goal（目标）" in orchestrator.validate_task_sheet(bad))
+    check("artifact-lock-first", sup.dispatch(sheet) is True)
+    check("artifact-lock-second-blocked", sup.dispatch(sheet) is False)
+    sup.lock.release("reconcile-2026-11-29", sheet.id)
+    check("artifact-lock-release", sup.dispatch(sheet) is True)
+    result_ok = orchestrator.TaskResult(
+        task_sheet_id=sheet.id, conclusion="无差异",
+        evidence=["订单 3 笔与渠道账单一致"],
+        confidence_statement="完整：三方均已核对")
+    check("supervisor-verify-evidence",
+          sup.verify_against_evidence(result_ok)[0] is True)
+    result_bad = orchestrator.TaskResult(
+        task_sheet_id=sheet.id, conclusion="大概没问题", evidence=[],
+        confidence_statement="不完整")
+    check("supervisor-reject-no-evidence",
+          sup.verify_against_evidence(result_bad)[0] is False)
+    summary = sup.summarize([result_ok, result_bad])
+    check("supervisor-summarize-missing-flagged",
+          summary["missing"] == [sheet.id] and summary["completed"] == 1)
+    check("graded-decision-ask",
+          orchestrator.graded_decision(missing_info=True, in_scope=True,
+                                       can_continue=True) == orchestrator.Decision.ASK)
+    check("graded-decision-stop",
+          orchestrator.graded_decision(missing_info=False, in_scope=True,
+                                       can_continue=False) == orchestrator.Decision.STOP)
+    receipt = orchestrator.Receipt(id="rc-1", task_sheet_id=sheet.id,
+                                   run_id="run-1", what_was_done="对账",
+                                   result="无差异", evidence=["订单 3 笔"],
+                                   credits_spent=12)
+    sup.write_receipt(receipt)
+    check("receipt-resume", sup.resume_from_receipts() == [sheet.id])
+
+    print("== 9. 工具与技能注册表 ==")
+    treg = tools.ToolRegistry()
+    treg.register(tools.ToolRecord(
+        name="reconcile-read", purpose="只读对账",
+        when_to_use="每日 09:00 对账时", when_not_to_use="任何写操作时",
+        input_schema={"required": ["date"], "ranges": {}},
+        output_schema={"type": "object"},
+        risk=tools.RiskTier.READ_ONLY, posture=tools.Posture.IN_COMMAND,
+        allowed_callers=("agent-finance",)))
+    ok_call, _ = treg.check_call(tools.ToolCallRequest(
+        caller="agent-finance", tool_name="reconcile-read",
+        arguments={"date": "2026-11-29"}))
+    check("tool-check-allowed", ok_call)
+    ok_call2, _ = treg.check_call(tools.ToolCallRequest(
+        caller="agent-opinion", tool_name="reconcile-read",
+        arguments={"date": "2026-11-29"}))
+    check("tool-check-denied-by-default", not ok_call2)
+    sreg = tools.SkillRegistry()
+    sreg.register(tools.SkillRecord(
+        name="daily-patrol", description="每日巡检：召回记忆后拆任务派发汇总",
+        path="skills/daily-patrol", not_applicable_when="非巡检类任务",
+        verification_rule="20 条真实任务样本回归通过",
+        success_traces=["trace-1", "trace-2"]))
+    promo = tools.check_promotion_thresholds(sreg.get("daily-patrol"))
+    check("skill-promotion-three-gates", promo.passed)
+    sreg.register(tools.SkillRecord(
+        name="ark-direction", description="方舟方向制定",
+        path="skills/ark-direction"))
+    bridge = tools.ArkSkillBridge(sreg)
+    call = bridge.build_pack_call("ark-direction", task_sheet_id="ts-1",
+                                  arguments={})
+    check("ark-bridge-interface-only",
+          call["status"] == "not_executed" and call["entry"] == "packs.execute")
+
+    print("== 10. 自我反省（无模型 → 待模型配置） ==")
+    with tempfile.TemporaryDirectory() as tmp:
+        log = audit.AuditLog(os.path.join(tmp, "audit.db"))
+        log.append(run_id="run-1", actor="agent-risk", action="freeze",
+                   target="skill-1", result="denied")
+        report = review.generate_review_report(
+            log, [review.ReviewInput(
+                level="task", what_happened="一次限流误判",
+                objective_signals=["工具报错：速率规则误触发"],
+                attribution="rule", route_to="change_rule")],
+            model_configured=False, period="2026-11-30")
+        check("review-no-model-flag",
+              report.model_status == "待模型配置"
+              and "待模型配置" in report.markdown)
+        check("review-attribution-kept", report.attribution == "rule")
+        log.close()
+
+    print("== 11. 抖音状态机 ==")
+    oauth = douyin.DouyinOAuthStateMachine()
+    check("douyin-oauth-initial-unauthorized",
+          oauth.state == douyin.OAuthState.UNAUTHORIZED)
+    oauth.authorize(scopes=("video.list",))
+    check("douyin-oauth-authorized",
+          oauth.state == douyin.OAuthState.AUTHORIZED)
+    for _ in range(douyin.MAX_REFRESH_COUNT):
+        oauth.refresh()
+    check("douyin-oauth-max-refresh-5",
+          oauth.refresh() is False
+          and oauth.state == douyin.OAuthState.EXPIRED)
+    oauth2 = douyin.DouyinOAuthStateMachine()
+    oauth2.authorize(scopes=("video.list",))
+    oauth2.revoke()
+    check("douyin-oauth-revoked", oauth2.state == douyin.OAuthState.REVOKED)
+    sm = douyin.DouyinPublishStateMachine()
+    sm.create(douyin.PublishItem(id="v-1", title="测试视频"))
+    sm.transition("v-1", douyin.PublishState.PENDING_REVIEW)
+    sm.transition("v-1", douyin.PublishState.APPROVED)
+    sm.hand_off("v-1", share_id="share-123")
+    check("douyin-handoff-awaits-user",
+          sm.items["v-1"].state == douyin.PublishState.AWAITING_USER_CONFIRM)
+    try:
+        sm.transition("v-1", douyin.PublishState.REVIEWED)
+        check("douyin-illegal-transition-blocked", False, "未抛错")
+    except ValueError:
+        check("douyin-illegal-transition-blocked", True)
+    sm.transition("v-1", douyin.PublishState.PUBLISHED)
+    sm.transition("v-1", douyin.PublishState.DATA_COLLECTED)
+    sm.transition("v-1", douyin.PublishState.REVIEWED)
+    check("douyin-full-flow",
+          sm.items["v-1"].state == douyin.PublishState.REVIEWED)
+    spec = douyin.validate_publish_spec(
+        media_type="video", size_bytes=5 * 1024**3, duration_s=900,
+        fmt="mp4", has_brand_watermark=True, title="x")
+    check("douyin-spec-rejects-oversize", not spec.ok and len(spec.problems) >= 2)
+    spec_ok = douyin.validate_publish_spec(
+        media_type="video", size_bytes=100 * 1024**2, duration_s=60,
+        fmt="mp4", has_brand_watermark=False, title="x")
+    check("douyin-spec-ok", spec_ok.ok)
+    data = douyin.collect_video_data(item_id="v-1")
+    check("douyin-analytics-placeholder",
+          data["status"] == "not_connected" and data["metrics"] is None)
+    check("douyin-no-video-create",
+          not hasattr(douyin, "video_create")
+          and "video_create" not in dir(douyin))
+
+    print(f"\n通过 {len(PASSES)} 项，失败 {len(FAILURES)} 项")
+    if FAILURES:
+        print("失败项：" + ", ".join(FAILURES))
+        return 1
+    print("自检全部通过。")
+    return 0
+
+
+def validate_missing(sheet: "orchestrator.TaskSheet") -> list:
+    return orchestrator.validate_task_sheet(sheet)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

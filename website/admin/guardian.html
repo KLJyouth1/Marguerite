@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>超级智能监管守护大管家 — Marguerite 运营后台</title>
+<meta name="description" content="大管家指挥台：晨报、审批队列、九个子智能体名册、审计日志、模型配置、抖音分区。无真实数据源的卡片一律标“未接通”。">
+<link rel="canonical" href="guardian.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="超级智能监管守护大管家 — Marguerite 运营后台">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="../assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="../site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="../styles.css">
+<script>document.documentElement.classList.add('js');</script>
+<link rel="stylesheet" href="../assets/nav/nav.css">
+<link rel="stylesheet" href="../assets/atlas/atlas.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+  <div class="nav__inner">
+    <a class="brand" href="../index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
+<main id="main">
+  <div class="wrap admin">
+
+<aside class="admin-nav" aria-label="后台导航">
+  <p class="admin-nav__kicker">运营后台</p>
+  <label class="admin-search" for="adminSearch">全局搜索
+    <input type="search" id="adminSearch" data-admin-search placeholder="搜页面名直达，例如“审核”" autocomplete="off">
+  </label>
+  <p class="admin-search__note">第一版只支持搜页面名与分区名直达；搜用户 / 订单 / Skill 对象需后端接口，对象搜索未接通。</p>
+  <div data-admin-search-results aria-live="polite"></div>
+  <nav aria-label="后台分区">
+    <ul class="admin-nav__list">
+<li><a href="index.html">总览</a></li>
+<li><a href="users.html">用户</a></li>
+<li class="admin-nav__group" aria-label="审核"><span>审核</span><ul>
+<li><a href="review-skills.html">Skill 上架审核</a></li>
+<li><a href="review-demos.html">Demo 广场内容审核</a></li>
+</ul></li>
+<li class="admin-nav__group" aria-label="订单与财务"><span>订单与财务</span><ul>
+<li><a href="orders.html">订单</a></li>
+<li><a href="finance.html">财务总览</a></li>
+</ul></li>
+<li><a href="analytics.html">数据看板</a></li>
+<li><a href="audit.html">审计日志</a></li>
+<li class="admin-nav__group" aria-label="开关与公告"><span>开关与公告</span><ul>
+<li><a href="flags.html">功能开关</a></li>
+<li><a href="announcements.html">公告发布</a></li>
+</ul></li>
+<li><a href="settings.html">后台设置</a></li>
+    </ul>
+  </nav>
+  <div class="admin-nav__steward" aria-label="超级智能监管守护大管家">
+    <a class="admin-nav__steward-link is-current" href="guardian.html" aria-current="page">超级智能监管守护大管家</a>
+    <p>大管家指挥台：晨报、审批队列、九个子智能体名册、审计日志、模型配置、抖音分区。它的每一次自动操作都要像人一样进审计日志，不得有无日志的自动操作。</p>
+  </div>
+  <p class="admin-nav__rbac">无权限的分区在导航里不显示；直接访问无权限的分区显示“无权限”，不返回空列表冒充“暂无数据”。当前管理员身份未验证，无法按角色过滤导航；权限 enforcement 需后端，静态页面的隐藏导航不是安全边界。</p>
+</aside>
+    <div class="admin-main">
+      <p class="admin-auth" data-admin-auth role="status">正在确认登录态与角色…</p>
+      <p data-login-host-note role="status" hidden></p>
+      <div data-admin-login hidden>
+        <h2>未登录（HTTP 401）：请先登录后再查看。</h2>
+        <p>后台与个人中心是同一套登录，登录后按角色决定能看到哪些分区。<a href="../login.html">先去登录</a>。未登录时本页不渲染数据表格、不显示“暂无数据”。</p>
+      </div>
+      <div data-admin-data>
+
+<header class="sec-head">
+  <h1 class="sec-title">超级智能监管守护大管家</h1>
+  <p class="sec-take">Noah 指挥、它配合：大管家是执行者，不是决策者。凡是涉及价值判断、对外承诺、动钱、剥夺他人分发与收入的决定，最终由 Noah 拍板或由申诉通道兜底。</p>
+</header>
+<p class="admin-src">数据来源：<strong>未接通</strong>：大管家后端（监督者、记忆系统、模型无关层）处于骨架阶段，指挥台分区暂无真实数据源；本页所有卡片、队列、名册、日志视图在接通前一律标“未接通”，不编数字、不做假执行。模型配置见本页 §6；抖音分区见本页 §7。</p>
+<p class="admin-src">可见角色：仅所有者（Noah）可见；RBAC 四层骨架（所有者唯一 → 管理员 → 单职能窄角色 → 只读），权限 enforcement 需后端。</p>
+
+<h2>总览：只放异常与待决</h2>
+<p class="admin-note">正常状态折叠；死掉的任务显示为失败，不显“ok”。</p>
+<div class="admin-grid">
+<section class="admin-card" aria-label="待审核 Skill 数"><h3>待审核 Skill 数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/skills</code></p><p><a href="review-skills.html">去 Skill 上架审核队列</a></p></section><section class="admin-card" aria-label="待处理举报数"><h3>待处理举报数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/skills</code></p><p><a href="review-skills.html">去审核队列</a></p></section><section class="admin-card" aria-label="待结算分成笔数"><h3>待结算分成笔数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/finance</code></p><p><a href="finance.html">去财务总览</a></p></section><section class="admin-card" aria-label="待复核舆情数"><h3>待复核舆情数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/guardian/opinion</code>（待部署）</p><p class="admin-note">舆情分级 N1/N2/N3 按管控稿 §7；舆情本身不是证据，舆情触发的是“复核”，不是“处置”。</p></section><section class="admin-card" aria-label="大管家待决"><h3>大管家待决</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">审批队列数、未完成领域数、告警数。需要的接口：<code>/api/v1/admin/guardian/pending</code>（待部署）</p><p><a href="#approval">去审批队列</a></p></section>
+</div>
+
+<h2>晨报</h2>
+<p><em class="admin-badge">未接通</em></p>
+<p class="admin-note">晨报（昨夜做了什么、待决什么、可忽略什么）+ 实时审批队列双形态。需要的接口：<code>/api/v1/admin/guardian/morning-brief</code>（待部署）。大管家是 24 小时运营场景，晨报不能只抄“早上摘要 5 分钟”。</p>
+
+<h2 id="approval">审批队列</h2>
+<p class="admin-note">审批队列是第一屏的核心。沉默即拒绝：人回复即批准、沉默或说“不”即拒绝。审批卡片三要素：做什么、为什么、怎么回滚；四态：批准 / 拒绝 / 修改 / 升级（“修改后批准”是独立的一态）。每项审批带风险等级、AI 推理、预估影响三要素 + 证据（要改什么的 diff、AI 依据的数据、触发它的规则）；拒绝理由回流调优。第一要务是让“不需要 Noah 看的动作”根本不进队列（只读与可逆写不进队列）。</p>
+<p><em class="admin-badge">未接通</em></p>
+<p class="admin-note">需要的接口：<code>/api/v1/admin/guardian/approvals</code>（待部署）。队列为空时不显示示例卡片、不编造待决事项。</p>
+<section class="admin-card" aria-label="审批卡片示例结构（占位，无真实待决事项）">
+  <h3>审批卡片结构占位</h3>
+  <p class="admin-note">做什么：<span>（待真实待决事项）</span></p>
+  <p class="admin-note">为什么：<span>（待真实待决事项）</span></p>
+  <p class="admin-note">怎么回滚：<span>（待真实待决事项）</span></p>
+  <p class="admin-note">证据 diff 占位：<span>（待真实待决事项，diff + 依据数据 + 触发规则）</span></p>
+  <p><button class="btn btn--sm" type="button" disabled>批准</button> <button class="btn btn--sm" type="button" disabled>拒绝</button> <button class="btn btn--sm" type="button" disabled>修改后批准</button> <button class="btn btn--sm" type="button" disabled>升级</button> <span class="admin-note">未接通：无真实待决事项，按钮禁用。</span></p>
+</section>
+<p class="admin-note">高风险动作（发钱、封号、公开上架、对外发布、改分成比例）一律走审批卡片；职责分离：执行者不能批准自己的动作。</p>
+
+<h2>九个子智能体名册</h2>
+<p class="admin-note">每个子智能体一页：状态、成本、失败日志、提示词 / 规则版本、工具 allow-list、kill-switch 状态。状态、成本、失败日志等动态字段未接通，页面上诚实标“未接通”，不编数字。</p>
+<p><em class="admin-badge">未接通</em></p>
+<p class="admin-note">需要的接口：<code>/api/v1/admin/guardian/agents</code>（待部署）。定义见服务端 <code>server/app/guardian/agents.py</code>（职责 / 输入 / 输出 / 工具 / 触发条件 / 升级路径，照设计稿 §3）。</p>
+<ul class="admin-todos">
+  <li>日常运营 — 内容排期、发布准备、数据回收、应用商店评论与用户反馈 — 最高风险动作：对外发布、公开回复 — 状态：未接通</li>
+  <li>数媒运营 — 抖音等数媒渠道的作品管理、定时计划、数据回收与复盘；不负责“点发布” — 最高风险动作：递交抖音、定时计划确认 — 状态：未接通</li>
+  <li>舆情监督 — 全网提及监测、分级、溯源、复核触发；只监测、不定性、不回应 — 最高风险动作：公开回应、holding 声明 — 状态：未接通</li>
+  <li>风险控制 — 速率与行为异常、刷量与套利信号、分级处置建议；只建议、不处置 — 最高风险动作：冻结、封禁、扣积分 — 状态：未接通</li>
+  <li>财务核算 — 对账、收入确认核对、分成结算核对、成本熔断监测；只核对、不动钱 — 最高风险动作：发钱、退款、改分成比例 — 状态：未接通</li>
+  <li>用户管理 — 用户列表与详情、处罚记录、反馈闭环、授权管理；只整理、不处置 — 最高风险动作：封号、禁言、停用、删除账号 — 状态：未接通</li>
+  <li>生态维护 — 技能花圃 / Demo 广场 / 模板库的内容审核辅助、信任分与评价维护；只初筛、不终审 — 最高风险动作：上架 Verified、下架 — 状态：未接通</li>
+  <li>平台运维 — 备份恢复、部署、值班与升级、状态页 — 最高风险动作：部署回滚、停服 — 状态：未接通</li>
+  <li>安全守护 — 入侵检测与告警、密钥轮换、审计日志、事故响应；只检测与建议、不自动执法 — 最高风险动作：封禁 IP、隔离主机、吊销密钥 — 状态：未接通</li>
+</ul>
+
+<h2>审计日志视图</h2>
+<p class="admin-note">只记事实、不记评价；查询靠结构化过滤器，不做全文搜索；导出（CSV）是标配。审计日志只追加 + 哈希链 + 拒绝也要记 + 变更与日志同事务 + 日志里无密钥与完整个人数据；验收标准是“能仅凭日志重建一次 staged 事故”。大管家的每一次自动操作都要像人一样进审计日志，不得有无日志的自动操作。</p>
+<p><em class="admin-badge">未接通</em></p>
+<p class="admin-note">需要的接口：<code>/api/v1/admin/guardian/audit</code>（待部署）；服务端实现见 <code>server/app/guardian/audit.py</code>（只追加表 + 哈希链 + 脱敏）。全站审计日志页见 <a href="audit.html">审计日志</a>。</p>
+<p><button class="btn btn--sm" type="button" disabled>导出 CSV</button> <span class="admin-note">未接通：无真实日志可导出。</span></p>
+
+<h2>模型配置区</h2>
+<p class="admin-note">Noah 只填四项：模型 API（凭证）、接入地址、协议选择、模型名称。换模型 / 换厂商只改配置，不改业务代码；协议选择是独立配置项，不从模型名推断。大管家不替 Noah 选模型、不替 Noah 申请 key、不替 Noah 付上游账单。凭证只存引用（安全存储），后台只显示掩码与“最后验证时间”；配置变更记带版本号的变更记录。</p>
+<p><em class="admin-badge">未接通</em></p>
+<p class="admin-note">模型状态：待配置。需要的接口：<code>/api/v1/admin/guardian/model-config</code>（待部署）。服务端实现见 <code>server/app/guardian/registry.py</code>、<code>adapters.py</code>、<code>probe.py</code>。</p>
+<div class="admin-grid">
+<section class="admin-card" aria-label="模型 API（凭证）"><h3>模型 API（凭证）</h3><p class="admin-note">占位符：<code>vault://guardian/providers/&lt;provider-id&gt;/api-key</code>。只存引用，绝不存明文密钥；后台只显示掩码。</p><p><input type="password" placeholder="凭证引用占位符，不填真实密钥" disabled aria-label="模型 API 凭证引用"></p></section>
+<section class="admin-card" aria-label="接入地址"><h3>接入地址（base_url）</h3><p class="admin-note">换厂商只改一行配置：base_url + key + 模型名。</p><p><input type="url" placeholder="https://api.example.com/v1" disabled aria-label="接入地址"></p></section>
+<section class="admin-card" aria-label="协议选择"><h3>协议选择</h3><p class="admin-note">OpenAI 兼容（默认实现）/ Anthropic 原生 / Gemini 原生；Responses API 仅预留枚举位，首期不实现。</p><p><select disabled aria-label="协议选择"><option>OpenAI 兼容</option><option>Anthropic 原生（未实现，待接入）</option><option>Gemini 原生（未实现，待接入）</option></select></p></section>
+<section class="admin-card" aria-label="模型名称"><h3>模型名称</h3><p class="admin-note">注册表模型标识。新模型默认“未知能力”，首次调用只做最小能力探测。</p><p><input type="text" placeholder="模型标识" disabled aria-label="模型名称"></p></section>
+</div>
+<p><button class="btn btn--sm" type="button" disabled>一键探测（连通性 + 最小调用 + 能力核对）</button> <span class="admin-note">未接通：模型待配置，探测不发真实请求。探测通过后可选“先切一个低风险任务类型验证 24 小时”再全量；全程老配置保留，一键可回滚。</span></p>
+<p><button class="btn btn--sm" type="button" disabled>灰度切换（先切一个低风险任务类型验证 24 小时）</button> <button class="btn btn--sm" type="button" disabled>一键回滚</button> <span class="admin-note">未接通：无老配置可回滚。</span></p>
+<p class="admin-note">计费口径（只引用，不改）：1 积分 = 0.0024 美元上游成本；积分 = 兑换层单位，底层账本仍是 token，用量接口仍是 usage（tokens），钱仍是账户余额。成本熔断（70% 黄线 / 85% 红线 / 100% 熔断降级为 BYOK）由财务核算子智能体判定，模型层只提供 usage 数据与降级执行。</p>
+
+<h2>抖音分区</h2>
+<p class="admin-note">大管家对抖音的合法形态只有三段：准备（本地生成标题 / 话题 / 封面 / 定时计划，不碰抖音）→ 递交（经官方分享 SDK / H5 递到抖音 App，由 Noah 在抖音内亲自点发布）→ 回收（经官方视频数据接口读自家账号数据，写复盘）。“已递交”与“已发布”是两个状态。video.create 不在任何阶段的范围内；“24 小时自动发布”不在任何阶段的范围内。</p>
+<h3>授权状态</h3>
+<p><em class="admin-badge">未授权</em></p>
+<p class="admin-note">OAuth 2.0 授权码模式；access_token 15 天、refresh_token 30 天、最多续期 5 次、到期前 3 天提醒重新授权；最小 scope 原则；用户撤权后提示重新授权，不反复重试。前置条件：创建开放平台应用并通过应用审核 + Noah 在抖音侧同意授权。服务端状态机见 <code>server/app/guardian/douyin.py</code>。</p>
+<h3>发布队列</h3>
+<p><em class="admin-badge">未接通</em></p>
+<p class="admin-note">发布状态机：草稿 → 待审核 → 已批准 → 已递交抖音 → 待人在抖音内确认 → 已发布 / 审核中 → 已回收数据 → 已复盘。发布前本地规格校验（4GB / 15 分钟 / 格式 / 水印自查），不合规不提交。需要的接口：<code>/api/v1/admin/guardian/douyin/queue</code>（待部署）。</p>
+<p><button class="btn btn--sm" type="button" disabled>递交到抖音（Noah 确认后）</button> <span class="admin-note">未接通：无已批准的发布准备包，递交按钮禁用；递交后状态停在“待人在抖音内确认”，直到 Webhooks 或数据接口确认已发布才变“已发布”。</span></p>
+<h3>数据回收</h3>
+<p><em class="admin-badge">未接通</em></p>
+<p class="admin-note">官方视频数据接口待授权后接；只读自家账号，不碰他人账号数据；每条记两个时间点（发布后 20–30 小时、第 7 天）；与自身中位数比，不跨账号比；离线数据 30 天窗口。需要的接口：<code>/api/v1/admin/guardian/douyin/analytics</code>（待部署）。</p>
+
+<h2>财务核算摘要入口</h2>
+<p class="admin-note">支付可视化接口已在 <a href="finance.html">财务总览</a>（渠道管理、结算总览、对账视图、提现管理，全部诚实标“未接通/待接入”），指挥台不重建支付页。财务核算子智能体只做只读核对、不动钱；财务数据口径按财务数据模型（17 张表、金额整数分、幂等键 <code>business_type:business_id:provider_order_id</code>）。记账主体已确定为公司；税目与发票口径等其余 17 项待会计 / 法务确认，在确认前不写税率数字。</p>
+<p><a href="finance.html">去财务总览</a> · <a href="orders.html">去订单</a></p>
+
+<h2>叫停与接管</h2>
+<p class="admin-note">叫停分两个按钮，不是同一个：暂停（停新动作、在跑的做完）与接管（人直接接手未完成的工作，智能体只读）。kill-switch 至少覆盖三把闸：“停全部对外发布”“停 relay 新任务”“停结算”，启用前必演练；新能力默认关、影子跑、kill-switch 演练通过后再启用。</p>
+<p><button class="btn btn--sm" type="button" disabled>暂停（停新动作，在跑的做完）</button> <button class="btn btn--sm" type="button" disabled>接管（人直接接手，智能体只读）</button> <span class="admin-note">未接通：大管家后端未部署，叫停按钮禁用。</span></p>
+<p><button class="btn btn--sm" type="button" disabled>停全部对外发布</button> <button class="btn btn--sm" type="button" disabled>停 relay 新任务</button> <button class="btn btn--sm" type="button" disabled>停结算</button> <span class="admin-note">未接通：kill-switch 未演练，不可启用。</span></p>
+
+<h2>沉默纪律</h2>
+<p class="admin-note">智能体只在三种情况下打扰人——被阻塞、已完成（带收据）、需要批准；日常进展保持沉默。任务收据：每件工作结束前先把收据写盘（做了什么、结果是什么、证据在哪、花费多少积分），API 出错也不丢活，重启后凭收据续做；没有收据的工作视为未完成。</p>
+
+      </div>
+      <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；后台接口未接通时所有数据卡片只显示“未接通”。</p></noscript>
+    </div>
+  </div>
+</main>
+
+<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="../index.html">返回首页</a> · <a href="../account.html">我的订单、许可与设备</a> · <a href="index.html">运营后台总览</a> · <a href="../license.html">服务档位</a> · <a href="../download.html">下载</a></p></div><!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
+<img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
+</footer>
+<script src="../login-host-guard.js" defer></script>
+<script src="admin.js" defer></script>
+<script src="../site-auth.js" defer></script>
+<script src="../assets/brand-bloom.js" defer></script>
+<script src="../assets/nav/nav.js" defer></script>
+
+</body>
+</html>
