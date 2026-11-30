@@ -600,6 +600,30 @@ def main() -> int:
           eco_row["batch"] == 3 and eco_row["cost"] == "未接通"
           and "l1-scan-execute" in eco_row["tools"])
 
+    print("== 13d. 阶段 4 第 4 批（P6）：财务核算、平台运维、安全守护 ==")
+    treg_all = tools.ToolRegistry()
+    all_names = subagents.register_all_tools(treg_all)
+    check("p6-all-tools-36",
+          len(all_names) == 36, f"got {len(all_names)}")
+    check("p6-all-tools-no-forbidden",
+          subagents.assert_no_forbidden_tools is not None
+          and douyin.assert_no_forbidden_tools(treg_all.names()) is None)
+    # 第 4 批工具：部署执行是破坏性 + in the loop（须 Noah 批后执行）。
+    dep = treg_all.get("deploy-execute-after-approval")
+    check("p6-deploy-risk-posture",
+          dep is not None and dep.risk == tools.RiskTier.DESTRUCTIVE
+          and dep.posture == tools.Posture.IN_THE_LOOP)
+    rows = rt.roster()
+    row = [r for r in rows if r["id"] == "agent-daily-ops"][0]
+    check("p6-roster-fields",
+          len(rows) == 9 and row["batch"] == 1 and row["cost"] == "未接通"
+          and row["kill_switch_verified"] is True
+          and "share-handoff" in [r for r in rows if r["id"] == "agent-media-ops"][0]["tools"])
+    fin_row = [r for r in rows if r["id"] == "agent-finance"][0]
+    check("p6-roster-batch4",
+          fin_row["batch"] == 4
+          and fin_row["highest_risk_action"] == "发钱、退款、改分成比例")
+
     print(f"\n通过 {len(PASSES)} 项，失败 {len(FAILURES)} 项")
     if FAILURES:
         print("失败项：" + ", ".join(FAILURES))
