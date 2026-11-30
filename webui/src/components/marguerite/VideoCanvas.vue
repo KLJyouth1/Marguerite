@@ -24,6 +24,41 @@
       </div>
     </header>
 
+    <!-- Generation status (ref #2): one line is the only status outlet.
+         Level 1: working or not. Level 2: which shot. Level 3: click
+         to expand the step list. Level 4: click a step to focus the
+         node — details live in the inspector. -->
+    <div class="vc-statusbar">
+      <button
+        type="button"
+        class="vc-status"
+        :class="{ 'is-working': !!generatingShot }"
+        data-testid="generation-status"
+        :aria-expanded="showSteps"
+        aria-controls="vc-generation-steps"
+        @click="toggleSteps"
+      >
+        <span class="vc-status-dot" :class="{ 'is-working': !!generatingShot }" aria-hidden="true" />
+        <span>{{ generationStatus }}</span>
+        <span class="vc-status-caret" aria-hidden="true">{{ showSteps ? '\u25b4' : '\u25be' }}</span>
+      </button>
+      <div v-if="showSteps" id="vc-generation-steps" class="vc-steps" data-testid="generation-steps">
+        <button
+          v-for="(shot, i) in shotNodes"
+          :key="shot.id"
+          type="button"
+          class="vc-step"
+          :data-testid="`generation-step-${shot.id}`"
+          @click="focusNode(shot.id)"
+        >
+          <span class="vc-step-mark" aria-hidden="true">{{ shot.status === 'ready' ? '\u2713' : shot.status === 'failed' ? '\u2715' : shot.status === 'generating' ? '\u2026' : '\u25cb' }}</span>
+          <span class="vc-step-label">Shot {{ shot.shotNumber ?? i + 1 }} \u00b7 {{ shot.title }}</span>
+          <span class="vc-step-status">{{ shot.status }}</span>
+        </button>
+        <p v-if="shotNodes.length === 0" class="vc-steps-empty">No shots yet \u2014 add Shot nodes and they will appear here.</p>
+      </div>
+    </div>
+
     <div class="vc-body">
       <!-- ── Left rail: palette + character sheet ─────────────── -->
       <aside class="vc-rail vc-rail--left">
@@ -139,6 +174,10 @@
                 <span class="vc-timecode">{{ formatTimecode(node.durationSec ?? 0) }}</span>
               </p>
               <p class="vc-node-prompt">{{ node.prompt || 'No prompt yet — add one in the inspector.' }}</p>
+              <div v-if="node.status === 'generating'" class="vc-node-shimmer" :data-testid="`node-shimmer-${node.id}`" aria-hidden="true">
+                <span class="vc-node-shimmer-bar" />
+                <span class="vc-node-shimmer-bar vc-node-shimmer-bar--short" />
+              </div>
               <p class="vc-node-assets" :data-testid="`node-assets-${node.id}`">
                 {{ node.assets.length ? `${node.assets.length} asset${node.assets.length === 1 ? '' : 's'}: ${node.assets.join(', ')}` : 'No assets yet' }}
               </p>
@@ -186,24 +225,35 @@
             <span class="vc-storyboard-count">{{ shotNodes.length }} shots · {{ formatTimecode(totalDurationSec) }} total</span>
           </div>
           <div class="vc-storyboard-strip">
-            <button
-              v-for="shot in shotNodes"
+            <article
+              v-for="(shot, shotIndex) in shotNodes"
               :key="shot.id"
-              type="button"
               class="vc-board-panel"
               :class="{ 'is-focused': shot.id === focusedNodeId, [`is-${shot.status}`]: true }"
               :data-testid="`storyboard-panel-${shot.id}`"
+              role="button"
+              tabindex="0"
               @click="focusNode(shot.id)"
+              @keydown.enter="focusNode(shot.id)"
             >
-              <span class="vc-board-thumb" aria-hidden="true">{{ shot.shotNumber ?? '·' }}</span>
+              <span class="vc-board-thumb" :class="{ 'is-generating': shot.status === 'generating' }" aria-hidden="true">{{ shot.shotNumber ?? '·' }}</span>
               <span class="vc-board-body">
                 <span class="vc-board-title">Shot {{ shot.shotNumber ?? '—' }} · {{ shot.camera ?? '—' }}</span>
                 <span class="vc-board-meta">
                   <span class="vc-timecode">{{ formatTimecode(shot.durationSec ?? 0) }}</span>
                   <span>{{ shot.status }}</span>
+                  <span>第 {{ shotIndex + 1 }} / {{ shotNodes.length }} 步</span>
+                </span>
+                <span class="vc-board-actions">
+                  <button
+                    type="button"
+                    class="vc-board-copy"
+                    :data-testid="`copy-step-${shot.id}-btn`"
+                    @click.stop="copyStep(shot.id)"
+                  >{{ copiedStepId === shot.id ? '\u5df2\u590d\u5236' : copyFailedId === shot.id ? '\u526a\u8d34\u677f\u4e0d\u53ef\u7528' : '\u590d\u5236\u8be5\u6b65' }}</button>
                 </span>
               </span>
-            </button>
+            </article>
             <p v-if="shotNodes.length === 0" class="vc-board-empty">
               No shots yet — add Shot nodes on the canvas and they will appear here.
             </p>
@@ -349,7 +399,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
 /* ── Types ─────────────────────────────────────────────────── */
 
@@ -427,6 +477,7 @@ const emit = defineEmits<{
   (e: 'export-requested', payload: { readyShotIds: string[] }): void
   (e: 'node-focus', payload: { nodeId: string }): void
   (e: 'link-created', payload: CanvasLink): void
+  (e: 'project-changed', payload: { nodes: VideoNode[]; links: CanvasLink[] }): void
 }>()
 
 /* ── Constants ─────────────────────────────────────────────── */
@@ -510,9 +561,31 @@ const character = reactive<CharacterSheet>({
   locked: false,
   turnarounds: { front: null, side: null, back: null },
 })
+/* ── Project change notifications (host persistence) ──────── */
+/** Emit a plain (non-reactive) snapshot whenever nodes or links change,
+ *  so the host (ModesView) can persist the project. No `immediate`:
+ *  the initial seed / restored project must NOT be re-emitted on mount,
+ *  or the host would overwrite a stored project with the seed.
+ *  Debouncing the write is the host's job — this emit is cheap. */
+watch(
+  () => [nodes, links],
+  () => {
+    emit('project-changed', {
+      // Plain copies, not structuredClone: props arrive as reactive
+      // proxies in tests / host apps, and structuredClone throws
+      // DataCloneError on them (same reason as the props copy above).
+      nodes: nodes.map((n) => ({ ...n, assets: [...n.assets] })),
+      links: links.map((l) => ({ ...l })),
+    })
+  },
+  { deep: true },
+)
 const exportState = reactive<ExportState>({ status: 'idle', fileName: null, error: null })
 
 const focusedNodeId = ref<string | null>(null)
+const showSteps = ref(false)
+const copiedStepId = ref<string | null>(null)
+const copyFailedId = ref<string | null>(null)
 const selectedNodeId = ref<string | null>(null)
 const connectingFromId = ref<string | null>(null)
 const panX = ref(0)
@@ -535,6 +608,41 @@ const totalDurationSec = computed(() =>
   shotNodes.value.reduce((sum, n) => sum + (n.durationSec ?? 0), 0),
 )
 const pxPerSec = computed(() => props.pxPerSec)
+
+/** First shot currently generating, if any — drives the status line. */
+const generatingShot = computed(() => shotNodes.value.find((n) => n.status === 'generating') ?? null)
+
+/** Level 1/2 status: one sentence, nothing more (ref #2). */
+const generationStatus = computed(() => {
+  if (generatingShot.value) {
+    return `\u6b63\u5728\u751f\u6210\u7b2c ${generatingShot.value.shotNumber ?? '\u2014'} \u955c \u00b7 ${generatingShot.value.title}`
+  }
+  if (shotNodes.value.length === 0) return '\u5c31\u7eea \u2014 \u9009\u4e00\u4e2a\u8282\u70b9\u5f00\u59cb\u751f\u6210'
+  return `\u5df2\u5c31\u7eea ${readyShotCount.value} / ${shotNodes.value.length} \u955c`
+})
+
+function toggleSteps(): void {
+  showSteps.value = !showSteps.value
+}
+
+/** Copy one trajectory step's prompt. Honest clipboard handling:
+ *  success is only reported when the clipboard write resolves;
+ *  without a clipboard (e.g. tests, some embeds) the card says so. */
+function copyStep(id: string): void {
+  const node = nodeById(id)
+  if (!node) return
+  copiedStepId.value = null
+  copyFailedId.value = null
+  const clipboard = (navigator as Navigator & { clipboard?: Clipboard }).clipboard
+  if (clipboard?.writeText) {
+    clipboard.writeText(node.prompt || node.title).then(
+      () => { copiedStepId.value = id },
+      () => { copyFailedId.value = id },
+    )
+  } else {
+    copyFailedId.value = id
+  }
+}
 
 const canvasTransform = computed(() => ({
   transform: `translate(${panX.value}px, ${panY.value}px)`,
@@ -746,6 +854,19 @@ function markNodeFailed(id: string): void {
   if (!node) return
   node.status = 'failed'
 }
+/**
+ * Host-reported "generating": the regenerate path needs it, because
+ * regenerateShot() resets the node to `draft` and only emits
+ * `regenerate-requested` — without this the node would look idle while
+ * the host is actually generating. Fresh Generate already sets
+ * `generating` inside requestGeneration(); calling this again is a no-op
+ * state-wise, so the host calls it uniformly for both paths.
+ */
+function markNodeGenerating(id: string): void {
+  const node = nodeById(id)
+  if (!node) return
+  node.status = 'generating'
+}
 function addAsset(id: string, assetLabel: string): void {
   const node = nodeById(id)
   if (!node || !assetLabel.trim()) return
@@ -844,6 +965,13 @@ defineExpose({
   focusedNodeId,
   selectedNodeId,
   playheadSec,
+  showSteps,
+  copiedStepId,
+  copyFailedId,
+  generatingShot,
+  generationStatus,
+  toggleSteps,
+  copyStep,
   shotNodes,
   addNode,
   selectNode,
@@ -854,6 +982,7 @@ defineExpose({
   requestGeneration,
   markNodeReady,
   markNodeFailed,
+  markNodeGenerating,
   addAsset,
   setTurnaround,
   toggleCharacterLock,
@@ -914,15 +1043,64 @@ defineExpose({
 }
 
 /* Header */
+/* Scrim header (ref #5): flat translucent surface, no decorative
+   gradient, no divider rule — content fades under it. */
 .vc-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   padding: 14px 16px 12px;
-  border-bottom: 1px solid var(--vc-line);
-  background: linear-gradient(180deg, #1a1712, #14110d);
+  background: rgba(23, 20, 16, 0.78);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
 }
+/* Generation status bar (ref #2): the single status outlet. */
+.vc-statusbar {
+  border-bottom: 1px solid var(--vc-line);
+  background: #14110d;
+  padding: 6px 12px;
+}
+.vc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--vc-muted);
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px 4px 6px;
+  cursor: pointer;
+}
+.vc-status:hover { border-color: var(--vc-line); }
+.vc-status.is-working { color: var(--vc-amber); background: var(--vc-amber-soft); }
+.vc-status-dot {
+  width: 8px; height: 8px; flex-shrink: 0;
+  border-radius: 999px; background: var(--vc-muted);
+}
+.vc-status-dot.is-working {
+  background: var(--vc-amber);
+  animation: vc-breathe 2.4s ease-in-out infinite;
+}
+@keyframes vc-breathe {
+  0%, 100% { opacity: 0.45; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+.vc-status-caret { font-size: 10px; opacity: 0.7; }
+.vc-steps { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.vc-step {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--vc-panel); border: 1px solid var(--vc-line); border-radius: 6px;
+  padding: 6px 10px; color: var(--vc-text); font: inherit; font-size: 12px;
+  cursor: pointer; text-align: left;
+}
+.vc-step:hover { border-color: var(--vc-amber); }
+.vc-step-mark { color: var(--vc-amber); font-family: var(--vc-mono); width: 14px; text-align: center; }
+.vc-step-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-step-status { color: var(--vc-muted); font-family: var(--vc-mono); font-size: 11px; }
+.vc-steps-empty { color: var(--vc-muted); font-size: 12px; margin: 4px 0; }
 .vc-title { margin: 2px 0; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
 .vc-subtitle { margin: 0; color: var(--vc-muted); font-size: 12px; }
 .vc-header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -1045,6 +1223,25 @@ defineExpose({
 .vc-node-meta { display: flex; gap: 8px; margin: 0 0 6px; color: var(--vc-muted); font-size: 11px; }
 .vc-node-prompt { margin: 0 0 6px; color: #cfc6b4; font-size: 12px; line-height: 1.45; }
 .vc-node-assets { margin: 0 0 8px; color: var(--vc-muted); font-size: 11px; }
+/* Generating media card: shimmer placeholder, layout-stable (ref §5.2).
+   Fixed height, no layout jump while generating. */
+.vc-node-shimmer { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.vc-node-shimmer-bar {
+  display: block; height: 10px; border-radius: 5px;
+  background: linear-gradient(90deg, var(--vc-panel-2) 25%, var(--vc-amber-soft) 50%, var(--vc-panel-2) 75%);
+  background-size: 200% 100%;
+  animation: vc-shimmer 2.4s ease-in-out infinite;
+}
+.vc-node-shimmer-bar--short { width: 62%; }
+@keyframes vc-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.vc-board-thumb.is-generating {
+  animation: vc-shimmer 2.4s ease-in-out infinite;
+  background: linear-gradient(90deg, var(--vc-panel-2) 25%, var(--vc-amber-soft) 50%, var(--vc-panel-2) 75%);
+  background-size: 200% 100%;
+}
 .vc-node-foot { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
 .vc-port { background: none; border: none; color: var(--vc-muted); font-size: 11px; cursor: pointer; padding: 2px 0; }
 .vc-port:hover { color: var(--vc-amber); }
@@ -1070,7 +1267,13 @@ defineExpose({
 }
 .vc-board-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .vc-board-title { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vc-board-meta { display: flex; gap: 10px; color: var(--vc-muted); font-size: 11px; }
+.vc-board-meta { display: flex; gap: 10px; color: var(--vc-muted); font-size: 11px; flex-wrap: wrap; }
+.vc-board-actions { display: flex; gap: 6px; margin-top: 4px; }
+.vc-board-copy {
+  background: none; border: 1px solid var(--vc-line); color: var(--vc-amber);
+  border-radius: 4px; padding: 3px 7px; font-size: 11px; cursor: pointer;
+}
+.vc-board-copy:hover { border-color: var(--vc-amber); }
 .vc-board-empty { color: var(--vc-muted); font-size: 12px; }
 
 /* Inspector / export */
@@ -1113,6 +1316,11 @@ defineExpose({
   pointer-events: none; box-shadow: 0 0 6px rgba(240, 168, 50, 0.7);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .vc-status-dot.is-working,
+  .vc-node-shimmer-bar,
+  .vc-board-thumb.is-generating { animation: none !important; }
+}
 @media (max-width: 980px) {
   .vc-body { grid-template-columns: 1fr; }
   .vc-rail--left, .vc-rail--right { border: none; border-top: 1px solid var(--vc-line); }
