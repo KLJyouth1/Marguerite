@@ -1,6 +1,8 @@
 # 中转站积分计费模型
 
-> 状态：设计稿 + 可重算计算器。**未改任何产品代码。**
+> 状态：设计稿 + 可重算计算器。接线见 `docs/design/relay-credits-wiring-2026-11-30.md`
+> （P3，2026-11-30）：`record_usage_hook` 已接通 `QuotaService.consume`，产品代码已改；
+> 本稿的模型、换算表与数字本身未变，数字仍以计算器为准。
 > 配套计算器：`docs/design/pricing-calculator.py`（纯标准库，改定价表重跑即可）。
 > 价格查于 2026-11-30；汇率与任务画像为建模参数（见 §12）。
 > 推送前核对的桥头：`bc78600`（Mallow 升级提交之后）。
@@ -309,9 +311,10 @@ credits = max(1, ceil(in_miss / R_in_miss + in_hit / R_in_hit + out / R_out))
 6. **前端与 locale**：`licenseStore`（余额结算）与用量页文案按 §1.2 统一命名；
    `failureCredits` 改名避让；`license.status` 的 ja / fr / de / es 四种语言仍缺键
    （`commerce-gaps.md` §4 第 4 项；en / zh-Hans 已有 18 键）。
-7. **文档更新**：`commerce-usage-api-contract-2026-11-30.md`（“接口不存在”已过时，接口已实现）；
-   转发裁决文档 `model-forwarding/DECISION.md` 在桥上不存在（`relay.py` 多处引用它，
-   如 `:6`、`:52`），需确认真实路径与是否已推送。
+7. **文档更新**：`commerce-usage-api-contract-2026-11-30.md`（“接口不存在”已过时，接口已实现；
+   P3 已补 `credits` 块约定）；转发裁决文档 `model-forwarding/DECISION.md` 在桥上不存在
+   （P3 于 2026-11-30 核实），`relay.py` 的引用已改指设计稿
+   `docs/design/model-forwarding-design-2026-11-30.md`（见接线文档 §5）。
 
 ## §11 与订阅档位、财务系统的关系
 
@@ -338,9 +341,12 @@ credits = max(1, ceil(in_miss / R_in_miss + in_hit / R_in_hit + out / R_out))
   与峰时占比 60% 都是建模假设。上线后须用真实用量数据每月重算一次，替换假设。
 - **汇率 7.00 是参数**：人民币没有官方价（DeepSeek 官方页只有美元），7.00 是建模取的整数；
   实际结算汇率以支付通道为准，计算器里改一个数即可重算。
-- **未定位**：`mt_quota_balances` 的 `CREATE TABLE` 语句未在桥上找到（`server/app/multitenant/db.py`
-  只有 `mt_schema_migrations` 建表；quota 相关表名只出现在该文件 `:41` 的表清单里）。
-  接线前须先定位建表语句。
+- **已定位（P3，2026-11-30）**：`mt_quota_balances` 的 `CREATE TABLE` 在
+  `server/app/multitenant/migrations/001_init.sql:169`（`unit CHECK (unit IN
+  ('token','edg_cache'))`；另有 `mt_quota_ledger:184`、`mt_metering_ledger:203`）。
+  旧注记“未在桥上找到”已过时。顺带结论：账本 `unit` 只有 `token` / `edg_cache`
+  两种，积分不能作为新 unit 写进账本而不改迁移——底层账本仍是 token
+  （见接线文档 §2.1）。
 - **两份文档已过时**：`commerce-gaps.md` §2.1 与 `commerce-usage-api-contract-2026-11-30.md`
   写于实现之前，称“接口不存在”——接口已实现（`account_api.py:93-177`），须更新。
 - **本稿不涉及**：订阅档位定价（已有 `license-tiers.json`）、集市抽成（已有区间 10–15%）、
