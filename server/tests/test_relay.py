@@ -106,6 +106,7 @@ def _mock_upstream(relay, status_code=200, payload=None):
 def _reset_transport(relay):
     yield
     relay.TEST_TRANSPORT = None
+    relay.reset_circuit_breaker()
 
 
 # ---- 1. 默认关闭 ----

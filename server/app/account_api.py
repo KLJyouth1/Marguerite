@@ -23,6 +23,11 @@ from app import buyer_identity
 from app.errors import ApiError
 from app.multitenant.api import current_identity, database
 from app.multitenant.util import now_ms
+from app.relay_credits import (
+    credits_for_tokens_limit,
+    credits_for_tokens_remaining,
+    credits_for_tokens_used,
+)
 
 router = APIRouter()
 
@@ -98,9 +103,18 @@ def account_usage(request: Request, identity: dict = Depends(current_identity)):
     < period_end_ms）的 granted / consumed。`consumed` 由网关计量
     （QuotaService.consume）真实扣减写入，本接口不写账、不估算。
 
+    积分口径（P3 接线，定价文档 §1.2 / §3.2）：底层账本仍是 token，
+    本接口在 token 汇总之外另给一个 `credits` 块——按公布换算表把
+    token 总量折算成积分展示（输出口径：1 积分 = 2000 token，余额
+    只少不多、已用只多不少；换算率本身不进 API，前端按公布的换算表
+    换算展示）。`credits` 里只有积分数字与单位，没有任何金额、价格、
+    上游名、谷峰信息；用户侧只看到积分。分项里 token 行同样带一个
+    `credits` 子对象，edg_cache 行没有（非模型用量，不折算）。
+    没有 token 账面行时不返回 `credits`（与 `totals` 同规则，不用 0 冒充）。
+
     诚实口径（与本文件其他端点一致，不用 0 冒充）：
     - 未登录 → 401（current_identity），不返回 200 + 空数据；
-    - 没有当期账面行 → `items: []` 且不返回 `totals` / 周期字段，
+    - 没有当期账面行 → `items: []` 且不返回 `totals` / `credits` / 周期字段，
       前端按约定显示“暂无用量记录”与“接口未返回汇总用量”，不补 0；
     - `totals` 只汇总 token 单元（跨组织求和）；edg_cache 只出现在分项里；
     - 分项没有 `model` 字段：计量账本（mt_metering_ledger）只有
@@ -150,6 +164,12 @@ def account_usage(request: Request, identity: dict = Depends(current_identity)):
                     "remaining": remaining,
                     "unit": USAGE_UNIT_NAMES.get(unit, unit),
                     "updated_at": _usage_datetime(int(row["updated_at_ms"])),
+                    **({"credits": {
+                        "used": credits_for_tokens_used(consumed),
+                        "limit": credits_for_tokens_limit(granted),
+                        "remaining": credits_for_tokens_remaining(remaining),
+                        "unit": "credits",
+                    }} if unit == "token" else {}),
                 })
                 if unit == "token":
                     has_token = True
@@ -169,6 +189,14 @@ def account_usage(request: Request, identity: dict = Depends(current_identity)):
             "unit": "tokens",
         }
         payload["unit"] = "tokens"
+        # 积分口径（P3）：只含积分数字与单位，不含金额、价格、换算率、上游名。
+        payload["credits"] = {
+            "used": credits_for_tokens_used(token_used),
+            "limit": credits_for_tokens_limit(token_limit),
+            "remaining": credits_for_tokens_remaining(token_remaining),
+            "unit": "credits",
+            "basis": "按公布换算表折算，仅供展示",
+        }
     if period_start_ms is not None and period_end_ms is not None:
         payload["period_start"] = _usage_date(period_start_ms)
         payload["period_end"] = _usage_date(period_end_ms - 1)

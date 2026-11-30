@@ -1,7 +1,10 @@
 """模型请求转发（L0/L1 + 默认关闭的 L2/L3）：同源 FastAPI 代发上游聊天接口。
 
-裁决依据：``docs/design/model-forwarding-design-2026-11-30.md``（2026-11-30 修订版）
-与 ``model-forwarding/DECISION.md``。本模块只实现低风险转发部分：
+裁决依据：``docs/design/model-forwarding-design-2026-11-30.md``（2026-11-30 修订版，
+含 §7 裁决摘要与各处 [2026-11-30 修订]）。注意：本文件此前引用的
+``model-forwarding/DECISION.md`` 从未推送到 ``muse-bridge``（2026-11-30 核实
+不存在），全部引用已改指设计稿原文；裁决内容以设计稿为准，不得另造
+一份“裁决原文”。本模块只实现低风险转发部分：
 
 - L0 不做任何指纹混淆：不改 TLS、不轮换出口 IP、不碰设备指纹。
 - L1 只做最小请求头规范化：上游只收到固定 4 个头
@@ -9,19 +12,33 @@
   Marguerite-Relay/1.0``），客户端原始头一律不转发，也不伪装成浏览器
   或其他客户端。
 - L2/L3（2026-11-29 Noah 明确下令实现，推翻 2026-11-30“不做”裁决；
-  详见 ``model-forwarding/DECISION.md`` §6、§11）：默认关闭，须显式开启，
+  详见设计稿 §3 [2026-11-30 修订] 与 §7 裁决 2）：默认关闭，须显式开启，
   非法配置值回退到 L1（关闭混淆），不以 503 拒绝请求——见
   ``effective_obfuscation``。L2 = 传输层混淆：TLS 档案轮换（TLS 版本与
   密码套件档位，改 ClientHello；不是完整 JA3/JA4 随机化——标准库 ssl
-  做不到扩展重排与 GREASE，见 DECISION.md 适用边界）、HTTP/1.1 与
+  做不到扩展重排与 GREASE，见设计稿 §3 适用边界）、HTTP/1.1 与
   HTTP/2 切换（需装 ``h2``，否则回退）、出口代理轮换、固定头集的顺序
   轮换、发送时序抖动。L3 = L2 + 转发前 scrub 请求体顶层的设备标识字段
   （默认 ``device_id`` 等 5 个），设备身份不离境。设计稿原文的 L3 是
   “在客户端改浏览器/设备指纹”——那需要桌面客户端代码，且与
   ``activate.html`` 许可绑定设备指纹直接冲突，因此**本模块不实现原文
   L3**，只实现服务端可做的等价收敛：不把设备标识发给上游（见
-  DECISION.md §6 适用边界）。L2/L3 开启后仍受同一预算门禁与白名单
+  设计稿 §3 适用边界）。L2/L3 开启后仍受同一预算门禁与白名单
   约束；法务复核待做，未部署实测。
+
+积分计费接线（P3，2026-11-30；口径见
+``docs/design/relay-credits-pricing-2026-11-30.md`` 与
+``server/app/relay_credits.py``）：
+- 底层账本仍是 token：``record_usage_hook`` 调 ``QuotaService.consume``
+  扣实际 token 数（``usage_id = relay:<request-id>``，每请求唯一，幂等）；
+  积分只活在兑换层（换算表在 ``relay_credits``，锚 1 积分 = 0.0024 美元）。
+- 扣费时点：白名单校验后、发请求前做余额预检（读账面，不写账），
+  响应后按上游 usage 实际结算；失败请求（无 usage）0 扣。
+- 余额不足：预检宽限 −50 积分放行本次任务，结算超支部分记递延，
+  下次请求才拦截；熔断（上游连续失败）后降级走 BYOK，不停服务，
+  已在跑的任务不受影响。
+- 未定价的模型即使在白名单里也拒绝（``RELAY_MODEL_NOT_PRICED``）；
+  绝不为省成本中途偷换模型，绝不截断输出。
 
 与仓库现有风格的对应关系（头 e6b8157d 实测）：
 - 路由挂载方式与 ``server/app/account_api.py`` 一致：本模块只暴露一个
@@ -49,10 +66,19 @@
   默认空（空 = 一个模型也不放行）。
 - ``MARGUERITE_RELAY_MONTHLY_TOKEN_LIMIT``：试点月度 token 预算上限，
   默认 0 = 预算未批，转发一律拒绝；批预算后填正整数才放行。累计
-  消耗的强制执行依赖计量账本接线（见 ``record_usage_hook``），未接线前
-  本值只是“预算已批”门禁，不是实时限流——见 DECISION.md 遗留风险。
+  消耗的强制执行由计量账本接线负责（``record_usage_hook`` 调
+  ``QuotaService.consume``，超支按账面 ``overage_policy`` 三档处理）；
+  本值仍是“预算已批”门禁，实时余额以账面为准。
 - ``MARGUERITE_RELAY_TIMEOUT_SECONDS``：上游超时，默认 30。
 - ``MARGUERITE_RELAY_MAX_BODY_BYTES``：请求体上限，默认 1_000_000。
+- 熔断（P3）：``MARGUERITE_RELAY_BREAKER_FAILURES``（上游连续失败
+  多少次后打开熔断，默认 5）、``MARGUERITE_RELAY_BREAKER_COOLDOWN_SECONDS``
+  （熔断冷却秒数，默认 60）。熔断打开时新请求直接走 BYOK 回退并提示，
+  不阻塞用户的自带 key 路径；熔断状态是进程内记忆，重启后复位。
+- 重定价公告（P3）：``MARGUERITE_RELAY_REPRICING_NOTICE``（JSON：
+  ``{"announced_at": "YYYY-MM-DD", "effective_from": "YYYY-MM-DD",
+  "summary": "..."}``）。换算率调整须提前 7 天公告，不足 7 天的公告
+  无效、不生效；公告只在状态接口公示，不改任何扣费逻辑。
 - L2/L3（默认全关；须 ``MARGUERITE_RELAY_OBFUSCATION_ENABLED=true`` 才生效，
   且只在 relay 本身开启时才可能生效）：
   ``MARGUERITE_RELAY_OBFUSCATION_LEVEL``（``L2``/``L3``，默认 ``L2``）；
@@ -74,7 +100,8 @@
 - 上游不可达 / 超时 → 502 ``RELAY_UPSTREAM_UNAVAILABLE``；上游报错
   （4xx/5xx）→ 原样透传状态码与错误体，不编造、不改写。
 - 本批只做非流式 ``/chat/completions``；``"stream": true`` → 400
-  ``RELAY_STREAM_UNSUPPORTED``。流式、重试、熔断均不在本批范围。
+  ``RELAY_STREAM_UNSUPPORTED``。流式、重试均不在本批范围；熔断已由 P3 接线
+  实现（上游连续失败 → 暂停 relay，新请求走 BYOK 回退）。
 """
 
 from __future__ import annotations
@@ -86,9 +113,12 @@ import logging
 import os
 import random
 import ssl
+import sys
 import time
 import types
+import uuid
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 
 import httpx
 from fastapi import APIRouter, Depends, Request
@@ -112,7 +142,7 @@ MAX_JITTER_MS = 5000
 # 每个档案产生不同的 ClientHello（密码套件列表与 TLS 版本不同 → JA3
 # 哈希不同）。注意适用边界：标准库 ssl 只能控制版本与密码套件，不能
 # 重排 TLS 扩展、不能加 GREASE，因此这不是完整 JA3/JA4 随机化——
-# DECISION.md §6 写清了这一点，不得对外宣称“已实现 JA3 随机化”。
+# 设计稿 §3 适用边界写清了这一点，不得对外宣称“已实现 JA3 随机化”。
 TLS_PROFILES: dict[str, tuple[ssl.TLSVersion, ssl.TLSVersion, str | None]] = {
     # 默认：与现网大多数客户端一致的 TLS 1.2+、系统默认套件。
     "standard": (ssl.TLSVersion.TLSv1_2, ssl.TLSVersion.TLSv1_3, None),
@@ -150,6 +180,9 @@ class RelaySettings:
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
     max_body_bytes: int = DEFAULT_MAX_BODY_BYTES
     allow_http_upstream: bool = False
+    # ── 熔断（P3 计费接线）──
+    breaker_failure_threshold: int = 5
+    breaker_cooldown_seconds: int = 60
     # ── L2/L3 指纹混淆（默认全关）──
     obfuscation_enabled: bool = False
     obfuscation_level: str = "L2"
@@ -228,6 +261,8 @@ class RelaySettings:
             timeout_seconds=_float("MARGUERITE_RELAY_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS),
             max_body_bytes=_int("MARGUERITE_RELAY_MAX_BODY_BYTES", DEFAULT_MAX_BODY_BYTES),
             allow_http_upstream=_truthy("MARGUERITE_RELAY_ALLOW_HTTP_UPSTREAM"),
+            breaker_failure_threshold=max(1, _int("MARGUERITE_RELAY_BREAKER_FAILURES", 5)),
+            breaker_cooldown_seconds=max(0, _int("MARGUERITE_RELAY_BREAKER_COOLDOWN_SECONDS", 60)),
             obfuscation_enabled=_truthy("MARGUERITE_RELAY_OBFUSCATION_ENABLED"),
             obfuscation_level=str(env.get("MARGUERITE_RELAY_OBFUSCATION_LEVEL", "L2")).strip().upper() or "L2",
             tls_profiles=tls_profiles,
@@ -305,6 +340,217 @@ class RelaySettings:
 TEST_TRANSPORT: httpx.BaseTransport | None = None
 
 
+# ── 积分计费接线（P3）─────────────────────────────────────────────
+# 计费分两层：纯计算层在 ``relay_credits.py``（标准库 only，可独立加载）；
+# 计量账本层在这里，以“计量器（metering）”协议与 QuotaService 对接。
+# relay.py 本身不 import 仓库内部模块（独立测试可直接按文件路径加载），
+# 因此 relay_credits 与计量器全部是惰性加载；加载失败 = 计量不可用，
+# 转发照常进行，但结算如实记 metering-not-wired，绝不谎称已扣费。
+
+_CREDITS_MODULE = None
+# 测试专用注入点：pytest 注入假计量器（实现文末 _Metering 协议），
+# 断言扣费/幂等/预检/宽限/熔断；生产路径永远为 None。
+TEST_METERING = None
+# 熔断器是进程内单例：连续失败计数跨请求累计，重启后复位。
+_BREAKER = None
+
+
+def _credits_module():
+    """取 relay_credits 计算模块：仓库内优先 ``app.relay_credits``，
+    独立加载时回落到与本文件同目录的 relay_credits.py。"""
+    global _CREDITS_MODULE
+    if _CREDITS_MODULE is not None:
+        return _CREDITS_MODULE
+    try:
+        from app import relay_credits as module
+    except Exception:
+        spec = importlib.util.spec_from_file_location(
+            "relay_credits", Path(__file__).resolve().parent / "relay_credits.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        # dataclasses 在装饰 @dataclass 类时查 sys.modules[cls.__module__]
+        # 解析字符串注解：必须先注册再执行，否则报 AttributeError。
+        sys.modules["relay_credits"] = module
+        spec.loader.exec_module(module)
+    _CREDITS_MODULE = module
+    return module
+
+
+def _circuit_breaker(settings: RelaySettings):
+    """取进程内熔断器（配置变了就按新阈值重建；测试用 reset 复位）。"""
+    global _BREAKER
+    if (
+        _BREAKER is None
+        or _BREAKER.failure_threshold != settings.breaker_failure_threshold
+        or _BREAKER.cooldown_seconds != settings.breaker_cooldown_seconds
+    ):
+        _BREAKER = _credits_module().RelayCircuitBreaker(
+            failure_threshold=settings.breaker_failure_threshold,
+            cooldown_seconds=settings.breaker_cooldown_seconds,
+        )
+    return _BREAKER
+
+
+def reset_circuit_breaker() -> None:
+    """复位熔断器（测试用；运维重启进程等效）。"""
+    global _BREAKER
+    _BREAKER = None
+
+
+def _repricing_notice() -> tuple[dict | None, str | None]:
+    """读重定价公告（环境变量 JSON）：返回 (公告, 校验错误)。
+    公告无效时不使接口崩溃，错误写进状态接口公示。"""
+    raw = os.environ.get("MARGUERITE_RELAY_REPRICING_NOTICE", "").strip()
+    if not raw:
+        return None, None
+    try:
+        return _credits_module().validate_repricing_notice(raw), None
+    except ValueError as exc:
+        return None, str(exc)
+
+
+class _LiveMetering:
+    """生产计量器：用仓库的 Database + QuotaService 实现计量协议。
+
+    - 组织归属：``mt_memberships`` 查用户所属组织（与 account_api 同款
+      写法，第一组织按 org_id 排序）；用户无组织 → 计量不可用。
+    - 余额：只读当期 ``mt_quota_balances`` 的 token 行，不调
+      ``ensure_period``（预检是读操作，不以读触发额度授予）。
+    - 扣费：``QuotaService.consume``，unit 恒为 ``"token"``（底层账本
+      仍是 token，积分只活在兑换层）；``usage_id`` 每请求唯一。
+    - 宽限标记：零金额 adjustment 行记入 ``mt_quota_ledger``
+      （``source_id = relay:grace:<org_id>:<period_start_ms>``），
+      不改变 granted / consumed，仅作为“本周期已用宽限 / 有递延欠账”
+      的持久化标记；新周期 period_start 不同，标记自然失效。
+      欠账金额本身不进账本（只记审计日志与响应 billing 块），
+      持久化欠账表由财务账本一阶段（P4）落。
+    """
+
+    def __init__(self, db, org_id: str, user_id: str) -> None:
+        self._db = db
+        self._org_id = org_id
+        self._user_id = user_id
+        self.available = True
+        self.reason: str | None = None
+
+    def org_id_for(self, user_id: str) -> str | None:  # noqa: ARG002 - 协议方法
+        return self._org_id
+
+    def read_balance(self, org_id: str) -> dict | None:
+        from app.multitenant.util import now_ms as _now_ms
+
+        at = _now_ms()
+        with self._db.connection() as connection:
+            row = connection.execute(
+                """SELECT granted,consumed,soft_limit,hard_limit,overage_policy,
+                          period_start_ms,period_end_ms
+                   FROM mt_quota_balances
+                   WHERE org_id=? AND unit='token'
+                     AND period_start_ms<=? AND period_end_ms>?
+                   ORDER BY period_start_ms DESC LIMIT 1""",
+                (org_id, at, at),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "granted": int(row["granted"]),
+            "consumed": int(row["consumed"]),
+            "soft_limit": int(row["soft_limit"]),
+            "hard_limit": int(row["hard_limit"]),
+            "overage_policy": str(row["overage_policy"]),
+            "period_start_ms": int(row["period_start_ms"]),
+            "period_end_ms": int(row["period_end_ms"]),
+        }
+
+    def consume(self, org_id: str, amount_tokens: int, usage_id: str) -> dict:
+        from app.multitenant.quota import QuotaService
+
+        service = QuotaService(self._db)
+        return service.consume(
+            self._user_id,
+            org_id, "token", int(amount_tokens), usage_id,
+            metering_state="METERED", traffic_class="production",
+        )
+
+    def grace_used(self, org_id: str, period_start_ms: int) -> bool:
+        with self._db.connection() as connection:
+            row = connection.execute(
+                """SELECT 1 AS present FROM mt_quota_ledger
+                   WHERE org_id=? AND unit='token' AND period_start_ms=?
+                     AND reason='adjustment' AND source_type='admin' AND source_id=?""",
+                (org_id, period_start_ms, f"relay:grace:{org_id}:{period_start_ms}"),
+            ).fetchone()
+        return row is not None
+
+    def mark_grace(self, org_id: str, period_start_ms: int) -> None:
+        try:
+            from app.multitenant.util import new_id as _new_id
+        except Exception:
+            _new_id = lambda: uuid.uuid4().hex  # noqa: E731
+        from app.multitenant.util import now_ms as _now_ms
+
+        with self._db.transaction() as connection:
+            connection.execute(
+                """INSERT INTO mt_quota_ledger
+                   (id,org_id,unit,period_start_ms,reason,source_type,source_id,
+                    granted_delta,consumed_delta,delta,created_at_ms)
+                   VALUES(?,?,?,?, 'adjustment','admin',?,0,0,0,?)
+                   ON CONFLICT DO NOTHING""",
+                (_new_id(), org_id, "token", period_start_ms,
+                 f"relay:grace:{org_id}:{period_start_ms}", _now_ms()),
+            )
+
+
+def _resolve_metering(request: Request, user_id: str):
+    """解析本次请求的计量器：测试注入优先；生产按组织归属解析。
+
+    返回计量器对象，或 None（计量不可用：独立测试环境、无组织、
+    无数据库配置——转发照常进行，结算如实记原因）。
+    """
+    if TEST_METERING is not None:
+        return TEST_METERING
+    try:
+        from app.multitenant.api import database
+    except Exception:
+        return None
+    try:
+        db = database(request)
+        with db.connection() as connection:
+            rows = connection.execute(
+                "SELECT org_id FROM mt_memberships WHERE user_id=? ORDER BY org_id",
+                (user_id,),
+            ).fetchall()
+        if not rows:
+            return None
+        return _LiveMetering(db, str(rows[0]["org_id"]), user_id)
+    except Exception:
+        return None
+
+
+def _estimate_prompt_chars(payload: dict) -> int:
+    """预检用的提示词字符数：messages 各 content 字符串长度之和；
+    取不到时按请求体 JSON 长度估（保守偏大，只影响预检，不影响结算）。"""
+    messages = payload.get("messages")
+    if isinstance(messages, list):
+        total = 0
+        for message in messages:
+            if isinstance(message, dict):
+                content = message.get("content")
+                if isinstance(content, str):
+                    total += len(content)
+                elif isinstance(content, list):
+                    for part in content:
+                        if isinstance(part, dict) and isinstance(part.get("text"), str):
+                            total += len(part["text"])
+        return total
+    return len(json.dumps(payload, ensure_ascii=False))
+
+
+def _billing_header_value(billing: dict) -> str:
+    """结算信息响应头（只含积分与余额数字，不含提示词、输出、密钥）。"""
+    return json.dumps(billing, ensure_ascii=True, separators=(",", ":"))
+
+
 def _error(status_code: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,
@@ -342,14 +588,17 @@ def _unauthorized() -> Exception:
 
 def _audit_log(*, user_id: str, model: str, status_code: int, elapsed_ms: int,
                usage: dict | None = None, obf: str = "off", tls_profile: str = "-",
-               egress_index: int = -1, jitter_ms: float = 0.0, scrubbed: int = 0) -> None:
+               egress_index: int = -1, jitter_ms: float = 0.0, scrubbed: int = 0,
+               credits: int | None = None, billed: str | None = None,
+               deferred_credits: int | None = None) -> None:
     """只记元数据：绝不记提示词、模型输出、密钥、上游 URL 全文以外的任何内容。
 
     usage 只取上游响应自带的 usage 字段中的三个整数；上游没给就记
     ``usage_not_reported``，不估算、不补 0。混淆元数据只记档位名与下标：
     ``obf``（off/L2/L3）、``tls``（档案名）、``egress``（代理下标，-1=直连）、
     ``jitter_ms``、``scrubbed``（L3 删掉的字段个数）——代理 URL、密钥、
-    请求体一律不出现在这里。
+    请求体一律不出现在这里。结算元数据只记积分数字与 billed 状态
+    （``billed``：true/false/partial/deferred），不记金额与价格。
     """
     if usage is None:
         usage_part = "usage_not_reported"
@@ -363,23 +612,47 @@ def _audit_log(*, user_id: str, model: str, status_code: int, elapsed_ms: int,
         f"obf={obf} tls={tls_profile} egress={egress_index} "
         f"jitter_ms={jitter_ms:.1f} scrubbed={scrubbed}"
     )
+    billing_part = ""
+    if credits is not None or billed is not None or deferred_credits is not None:
+        billing_part = (
+            f" credits={credits} billed={billed} "
+            f"deferred_credits={deferred_credits}"
+        )
     # 注意：本行只含元数据；settings.api_key / 请求体永远不出现在这里。
     logger.info(
-        "relay model=%s status=%s elapsed_ms=%s user_id=%s %s %s",
-        model, status_code, elapsed_ms, user_id, usage_part, obf_part,
+        "relay model=%s status=%s elapsed_ms=%s user_id=%s %s %s%s",
+        model, status_code, elapsed_ms, user_id, usage_part, obf_part, billing_part,
     )
 
 
-def record_usage_hook(*, user_id: str, model: str, usage: dict | None) -> dict:
-    """用量记账钩子（本批：元数据记录，未接计量账本）。
+def record_usage_hook(*, user_id: str, model: str, usage: dict | None,
+                      request_id: str | None = None, metering=None,
+                      estimated_credits: int | None = None,
+                      grace_authorized: bool = False) -> dict:
+    """用量记账钩子（P3：真接线，调 QuotaService.consume）。
 
-    返回的记录只用于审计日志；**不写** ``mt_quota_balances``、不调
-    ``QuotaService.consume``。原因：计量账本按组织 + 周期记账，需要
-    调用方组织 id 与周期切分（``multitenant.quota.period_bounds``），
-    转发层现在拿不到可信的组织归属；硬写会造假账。接线是明确的后续
-    工作（见 DECISION.md 遗留风险 R3），接线前 ``recorded`` 恒为 False，
-    不得对外宣称“已扣费/已计入用量”。
+    结算规则（定价文档 §3.3 / §8）：
+    - 底层账本记 token：按上游 usage 的实际 token 数扣
+      ``QuotaService.consume``（unit 恒为 ``"token"``）；积分只用于
+      展示与预检口径，换算见 ``relay_credits.credits_for_usage``
+      （``max(1, ceil(...))``，每请求最少 1 积分）。
+    - ``usage_id = relay:<request_id>``，每请求唯一；重复同一
+      ``usage_id`` 且金额相同只扣一次（consume 的幂等校验），
+      金额不同报 409 ``IDEMPOTENCY_CONFLICT``，不重复扣。
+    - 失败请求 0 扣：``usage`` 为空或 total 为 0 时不调 consume。
+    - 余额不足：任务已经跑完，绝不掐断、不失败响应；结算时
+      ``consume`` 报 ``QUOTA_EXCEEDED``，则按账面剩余 token 封顶扣
+      一次（余额扣到 0），缺口记 ``deferred_credits``（递延，下次
+      充值优先抵扣），并写宽限标记；下次请求预检即拦截。
+    - 计量不可用（``metering`` 为 None：独立测试、无组织、无数据库）
+      时不写账，返回 ``recorded: False``，原因如实写
+      ``metering-not-wired``，不得谎称已扣费。
+    - 本函数绝不因计费失败而抛错：计费异常只记入返回的 ``reason``，
+      调用方仍把上游响应原样返回用户。
     """
+    credits_module = _credits_module()
+    in_miss, in_hit, out_tokens = credits_module.split_usage(usage)
+    total_tokens = in_miss + in_hit + out_tokens
     record = {
         "user_id": user_id,
         "model": model,
@@ -387,8 +660,126 @@ def record_usage_hook(*, user_id: str, model: str, usage: dict | None) -> dict:
         "completion_tokens": (usage or {}).get("completion_tokens"),
         "total_tokens": (usage or {}).get("total_tokens"),
         "recorded": False,
-        "reason": "metering-not-wired",
+        "reason": None,
+        "billed": False,
+        "credits": None,
+        "charged_tokens": 0,
+        "charged_credits": 0,
+        "deferred_credits": 0,
+        "duplicate": False,
+        "usage_id": f"relay:{request_id or uuid.uuid4().hex}",
+        "org_id": None,
+        "effect": None,
     }
+    if usage is None or total_tokens <= 0:
+        # 无 usage 可结算：上游未报告用量，或上游报错无 usage——0 扣。
+        record["reason"] = "usage-not-reported"
+        return record
+    if metering is None or not getattr(metering, "available", True):
+        record["reason"] = "metering-not-wired"
+        return record
+    try:
+        org_id = metering.org_id_for(user_id)
+    except Exception:
+        record["reason"] = "org-unresolved"
+        return record
+    if not org_id:
+        record["reason"] = "no-org"
+        return record
+    record["org_id"] = org_id
+    try:
+        credits = credits_module.credits_for_usage(
+            model, prompt_tokens=in_miss + in_hit,
+            completion_tokens=out_tokens, cached_tokens=in_hit,
+        )
+    except Exception:
+        # 未定价的模型：预检本应拦住；走到这里说明预检被跳过
+        #（计量当时不可用），仍不扣费、不伪造费率。
+        record["reason"] = "model-not-priced"
+        return record
+    record["credits"] = credits
+    usage_id = record["usage_id"]
+    try:
+        result = metering.consume(org_id, total_tokens, usage_id)
+    except Exception as exc:  # noqa: BLE001 - 计费失败绝不能掐断用户响应
+        code = getattr(exc, "code", None) or getattr(exc, "args", [None])[0]
+        if code == "QUOTA_NOT_CONFIGURED":
+            record["reason"] = "quota-not-configured"
+            return record
+        if code == "IDEMPOTENCY_CONFLICT":
+            record["reason"] = "idempotency-conflict"
+            return record
+        if code != "QUOTA_EXCEEDED":
+            logger.exception("relay billing consume failed user_id=%s", user_id)
+            record["reason"] = f"consume-failed:{code}" if code else "consume-failed"
+            return record
+        # QUOTA_EXCEEDED：任务已跑完，封顶扣余额、缺口记递延。
+        return _settle_overdraft(
+            record, metering=metering, org_id=org_id, usage_id=usage_id,
+            total_tokens=total_tokens, credits=credits,
+            grace_authorized=grace_authorized,
+        )
+    record["recorded"] = True
+    record["billed"] = bool(result.get("billed", True))
+    record["duplicate"] = bool(result.get("duplicate", False))
+    record["effect"] = result.get("effect")
+    record["charged_tokens"] = total_tokens if record["billed"] else 0
+    record["charged_credits"] = credits if record["billed"] else 0
+    if result.get("effect") == "throttle":
+        record["billed"] = False
+        record["charged_credits"] = 0
+        record["reason"] = "throttle"
+    elif result.get("effect") == "degrade":
+        record["billed"] = False
+        record["charged_credits"] = 0
+        record["reason"] = "degrade"
+    return record
+
+
+def _settle_overdraft(record: dict, *, metering, org_id: str, usage_id: str,
+                      total_tokens: int, credits: int,
+                      grace_authorized: bool) -> dict:
+    """结算超支：按账面剩余封顶扣一次，缺口记递延，并写宽限标记。
+
+    余额内部分的积分按输出口径折算（``ceil(剩余 token / 2000)``，
+    输出是最贵方向，余额内 token 至多值这么多积分——保守口径，
+    见 relay_credits）；超出部分的积分全部递延。余额扣到 0 后，
+    下次请求预检即拦截（宽限标记 + 余额 0 双重兜底）。
+    """
+    credits_module = _credits_module()
+    try:
+        balance = metering.read_balance(org_id) or {}
+        # 可扣余额受 hard_limit 约束：min(granted, hard_limit) − consumed。
+        cap = min(int(balance.get("granted", 0)), int(balance.get("hard_limit", 0)))
+        remaining_tokens = max(0, cap - int(balance.get("consumed", 0)))
+        period_start_ms = balance.get("period_start_ms")
+    except Exception:
+        remaining_tokens, period_start_ms = 0, None
+    charged_tokens = 0
+    if remaining_tokens > 0:
+        try:
+            capped = metering.consume(org_id, remaining_tokens, usage_id)
+            if capped.get("billed"):
+                charged_tokens = remaining_tokens
+        except Exception:
+            charged_tokens = 0
+    charged_credits = min(
+        credits, credits_module.credits_for_tokens_used(charged_tokens)
+    )
+    record["recorded"] = charged_tokens > 0
+    record["billed"] = "partial" if charged_tokens > 0 else False
+    record["charged_tokens"] = charged_tokens
+    record["charged_credits"] = charged_credits
+    record["deferred_credits"] = max(0, credits - charged_credits)
+    record["effect"] = "overdraft"
+    record["reason"] = (
+        "quota-exceeded-grace" if grace_authorized else "quota-exceeded-race"
+    )
+    try:
+        if period_start_ms is not None:
+            metering.mark_grace(org_id, int(period_start_ms))
+    except Exception:
+        logger.exception("relay billing mark_grace failed org_id=%s", org_id)
     return record
 
 
@@ -410,7 +801,7 @@ def _upstream_headers(settings: RelaySettings, order: tuple[str, ...] | None = N
 
 # ── L2/L3 指纹混淆（默认关闭；Noah 2026-11-29 明确下令实现）────────────
 #
-# 适用边界（见 DECISION.md §6，如实写明，不得夸大）：
+# 适用边界（见设计稿 §3，如实写明，不得夸大）：
 # - TLS 档案轮换改的是 ClientHello 的版本与密码套件（JA3 哈希随之改变），
 #   但标准库 ssl 不能重排 TLS 扩展、不能加 GREASE——不是完整 JA3/JA4 随机化。
 # - 出口代理轮换只换“走哪个代理”，不提供代理本身；代理须由运维另行配置。
@@ -581,9 +972,14 @@ def relay_status(identity: dict = Depends(require_relay_identity)):
     """转发开关与配置就绪状态（只返回布尔值与白名单，绝不返回密钥与 URL 全文）。
 
     混淆状态只报开关、级别、TLS 档案名与代理个数——代理 URL、密钥一律不报。
+    积分计费状态只报公开口径（换算表版本、锚、宽限、熔断状态、重定价公告），
+    不报任何余额数字（余额只在用量接口返回）、不报价格与上游名。
     """
     settings = RelaySettings.from_env()
     effective_level, config_error = settings.effective_obfuscation()
+    credits_module = _credits_module()
+    breaker = _circuit_breaker(settings)
+    notice, notice_error = _repricing_notice()
     return {
         "enabled": settings.enabled,
         "configured": settings.upstream_configured and settings.upstream_scheme_ok(),
@@ -601,6 +997,18 @@ def relay_status(identity: dict = Depends(require_relay_identity)):
         "obfuscation_config_error": config_error,
         "tls_profiles": list(settings.tls_profiles) if settings.obfuscation_enabled else [],
         "egress_proxies_configured": len(settings.egress_proxies) if settings.obfuscation_enabled else 0,
+        # 积分计费（P3）：公开口径，不含余额、价格、上游名。
+        "credits": {
+            "table_version": credits_module.TABLE_VERSION,
+            "anchor_usd_per_credit": credits_module.ANCHOR_USD_PER_CREDIT,
+            "face_cny_per_credit": credits_module.CREDIT_FACE_CNY,
+            "grace_credits": credits_module.CREDIT_OVERDRAFT_LIMIT,
+            "low_balance_reminder_credits": credits_module.CREDIT_LOW_BALANCE_REMINDER,
+            "priced_models": sorted(credits_module.CREDIT_RATES),
+            "circuit_breaker": breaker.state(time.monotonic()),
+            "repricing_notice": notice,
+            "repricing_notice_error": notice_error,
+        },
     }
 
 
@@ -639,6 +1047,103 @@ async def relay_chat_completions(
         return _error(403, "RELAY_MODEL_NOT_ALLOWED", "该模型不在试点白名单内")
     if payload.get("stream") is True:
         return _error(400, "RELAY_STREAM_UNSUPPORTED", "本批转发只支持非流式调用")
+
+    # ── P3 积分计费：定价校验 → 熔断 → 余额预检 ──
+    # 顺序（定价文档 §10）：白名单校验之后、发请求之前。预检只读账面，
+    # 不写账、不预扣 token；真正的扣费在响应后按上游 usage 结算。
+    # 计量不可用（独立测试、无组织、无数据库）时跳过本段，转发照常，
+    # 结算时如实记 metering-not-wired。
+    credits_module = _credits_module()
+    request_id = uuid.uuid4().hex
+    metering = _resolve_metering(request, user_id)
+    estimated_credits: int | None = None
+    grace_authorized = False
+    precheck_remaining_credits: int | None = None
+    if metering is not None:
+        # 未定价的模型不得放行：白名单只放行定价过的模型，换模型须
+        # 改配置 + 公告；绝不为省成本中途偷换更便宜的模型。
+        if model not in credits_module.CREDIT_RATES:
+            return _error(503, "RELAY_MODEL_NOT_PRICED", "该模型尚未定价，转发暂不放行")
+        breaker = _circuit_breaker(settings)
+        now = time.monotonic()
+        if not breaker.allow(now):
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "ok": False,
+                    "code": "RELAY_CIRCUIT_OPEN",
+                    "error": "中转暂不可用，请使用你自己的 API 密钥（BYOK）完成本次请求",
+                    "fallback": "byok",
+                    "retry_after_ms": breaker.retry_after_ms(now),
+                },
+            )
+        max_tokens = payload.get("max_tokens")
+        try:
+            estimated_credits = credits_module.estimate_credits_for_request(
+                model,
+                prompt_chars=_estimate_prompt_chars(payload),
+                max_tokens=max_tokens if isinstance(max_tokens, int) else None,
+            )
+        except Exception:
+            estimated_credits = None
+        org_id = None
+        try:
+            org_id = metering.org_id_for(user_id)
+        except Exception:
+            org_id = None
+        if org_id and estimated_credits is not None:
+            try:
+                balance = metering.read_balance(org_id)
+            except Exception:
+                balance = None
+            if balance is not None:
+                remaining_tokens = max(
+                    0, int(balance.get("granted", 0)) - int(balance.get("consumed", 0))
+                )
+                precheck_remaining_credits = (
+                    credits_module.credits_for_tokens_remaining(remaining_tokens)
+                )
+                try:
+                    grace_used = metering.grace_used(
+                        org_id, int(balance.get("period_start_ms") or 0)
+                    )
+                except Exception:
+                    grace_used = False
+                retry_after_ms = max(
+                    0,
+                    int(balance.get("period_end_ms") or 0) - int(time.time() * 1000),
+                )
+                decision = credits_module.decide_precheck(
+                    estimated_credits=estimated_credits,
+                    remaining_credits=precheck_remaining_credits,
+                    overage_policy=str(balance.get("overage_policy") or "reject"),
+                    grace_used=grace_used,
+                    retry_after_ms=retry_after_ms,
+                )
+                if decision.decision == "grace":
+                    grace_authorized = True
+                elif decision.decision == "reject":
+                    return _error(409, "QUOTA_EXCEEDED", "积分余额不足，请先充值再发起新请求")
+                elif decision.decision == "throttle":
+                    return JSONResponse(
+                        status_code=429,
+                        content={
+                            "ok": False,
+                            "code": "RELAY_QUOTA_THROTTLED",
+                            "error": "用量受限，请稍后重试",
+                            "retry_after_ms": decision.retry_after_ms,
+                        },
+                    )
+                elif decision.decision == "degrade":
+                    return JSONResponse(
+                        status_code=503,
+                        content={
+                            "ok": False,
+                            "code": "RELAY_DEGRADED_USE_BYOK",
+                            "error": "中转额度不足，请使用你自己的 API 密钥（BYOK）完成本次请求",
+                            "fallback": "byok",
+                        },
+                    )
 
     # ── L2/L3：非法配置回退到 L1（关闭混淆），不以 503 拒绝请求 ──
     # 混淆是可选增强，配错了不该连累一次合法的转发请求；但回退必须如实
@@ -679,11 +1184,20 @@ async def relay_chat_completions(
                 headers=_upstream_headers(settings, plan.header_order),
             )
     except httpx.TimeoutException:
+        _circuit_breaker(settings).record_failure(time.monotonic())
         _audit_log(user_id=user_id, model=model, status_code=502, elapsed_ms=_elapsed_ms(), **_obf_meta())
         return _error(502, "RELAY_UPSTREAM_UNAVAILABLE", "上游服务超时")
     except httpx.TransportError:
+        _circuit_breaker(settings).record_failure(time.monotonic())
         _audit_log(user_id=user_id, model=model, status_code=502, elapsed_ms=_elapsed_ms(), **_obf_meta())
         return _error(502, "RELAY_UPSTREAM_UNAVAILABLE", "上游服务不可达")
+
+    # 熔断记账：上游 5xx 计失败，2xx 计成功并清零；4xx 是请求问题，
+    # 不计入熔断（不把一次写错的请求算成上游故障）。
+    if 200 <= upstream.status_code < 300:
+        _circuit_breaker(settings).record_success()
+    elif upstream.status_code >= 500:
+        _circuit_breaker(settings).record_failure(time.monotonic())
 
     usage = None
     try:
@@ -692,17 +1206,62 @@ async def relay_chat_completions(
             usage = upstream_json["usage"]
     except ValueError:
         usage = None
-    record_usage_hook(user_id=user_id, model=model, usage=usage)
+    # ── P3 结算：响应后按上游 usage 实际结算 ──
+    # 失败请求 0 扣：上游报错且无 usage 时不调 consume；上游已计费但
+    # 我方失败（报错体里带 usage）时按 usage 结算一次，不重复扣。
+    # 结算绝不让用户响应失败：record_usage_hook 内部已兜底，返回的
+    # record 只用于审计与 billing 响应头。
+    billing: dict | None = None
+    record = None
+    if metering is not None:
+        record = record_usage_hook(
+            user_id=user_id, model=model, usage=usage, request_id=request_id,
+            metering=metering, estimated_credits=estimated_credits,
+            grace_authorized=grace_authorized,
+        )
+        billing = {
+            "billed": record["billed"],
+            "credits": record["credits"],
+            "charged_credits": record["charged_credits"],
+            "deferred_credits": record["deferred_credits"],
+            "reason": record["reason"],
+        }
+        # 结算后重读余额：给客户端一个最新的积分余额与提醒；读不到就省略。
+        try:
+            org_id = metering.org_id_for(user_id)
+            balance = metering.read_balance(org_id) if org_id else None
+        except Exception:
+            balance = None
+        if balance is not None:
+            remaining_credits = credits_module.credits_for_tokens_remaining(
+                max(0, int(balance.get("granted", 0)) - int(balance.get("consumed", 0)))
+            )
+            billing["balance_credits"] = remaining_credits
+            if remaining_credits <= 0:
+                billing["reminder"] = "exhausted"
+            elif remaining_credits <= credits_module.CREDIT_LOW_BALANCE_REMINDER:
+                billing["reminder"] = "low-balance"
+        elif precheck_remaining_credits is not None:
+            billing["balance_credits"] = precheck_remaining_credits
     _audit_log(
         user_id=user_id, model=model,
         status_code=upstream.status_code, elapsed_ms=_elapsed_ms(), usage=usage,
+        credits=(record or {}).get("credits"),
+        billed=(str((record or {}).get("billed")) if record else None),
+        deferred_credits=(record or {}).get("deferred_credits"),
         **_obf_meta(),
     )
     # 原样透传：状态码与错误体/响应体都不改写；只透传 content-type，不透传
-    # 上游其他响应头（避免泄露上游基础设施细节）。
+    # 上游其他响应头（避免泄露上游基础设施细节）。结算信息只走响应头
+    # X-Marguerite-Billing（积分数字与余额，不含提示词、输出、密钥）。
     media_type = upstream.headers.get("content-type", "application/json")
+    headers = (
+        {"X-Marguerite-Billing": _billing_header_value(billing)}
+        if billing is not None else None
+    )
     return Response(
         content=upstream.content,
         status_code=upstream.status_code,
         media_type=media_type,
+        headers=headers,
     )
