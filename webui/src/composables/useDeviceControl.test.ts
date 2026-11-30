@@ -17,6 +17,7 @@ import {
   escalatedTier,
   isApprovalExpired,
   mapDeviceResult,
+  mapDeviceWindowList,
   tierLabel,
   tierNeedsApproval,
   useDeviceControl,
@@ -153,20 +154,55 @@ describe('mapDeviceResult — 返回体校验', () => {
   })
 })
 
-describe('deviceArgsFor — 动作参数映射', () => {
-  it('点击带坐标与目标校验字段；删文件带审批 id', () => {
+describe('deviceArgsFor — 动作参数映射（键名须是 Rust 形参原名）', () => {
+  it('点击带坐标与目标校验字段；删文件带审批 id；键一律 snake_case', () => {
+    // Tauri invoke 按 Rust 形参名精确反序列化：camelCase 会因缺字段
+    // 直接失败（见 device_control.rs 各命令签名）。不多传 Rust 未声明
+    // 的参数（激活/最小化不带 target，鼠标点击不带 target）。
     expect(deviceArgsFor(CLICK, 'dcs-1')).toEqual({
-      sessionId: 'dcs-1',
+      session_id: 'dcs-1',
       x: 100,
       y: 200,
-      expectTitleContains: '微信开发者工具',
-      target: '微信开发者工具',
+      expect_title_contains: '微信开发者工具',
     })
     expect(deviceArgsFor({ ...DELETE_FILE, approvalId: 'a-9' }, 'dcs-1')).toEqual({
-      sessionId: 'dcs-1',
+      session_id: 'dcs-1',
       path: 'C:/proj/old.txt',
-      approvalId: 'a-9',
+      approval_id: 'a-9',
     })
+    expect(deviceArgsFor(LIST, 'dcs-1')).toEqual({ session_id: 'dcs-1' })
+    expect(
+      deviceArgsFor({ kind: 'window-activate', target: '微信开发者工具', label: '激活', pid: 7 }, 'dcs-1'),
+    ).toEqual({ session_id: 'dcs-1', pid: 7, expect_title_contains: '微信开发者工具' })
+    expect(
+      deviceArgsFor({ kind: 'window-minimize', target: '微信开发者工具', label: '最小化', pid: 7 }, 'dcs-1'),
+    ).toEqual({ session_id: 'dcs-1', pid: 7 })
+    // approval_id 在 Rust 侧是必填 String：缺失时传 ''，后端验审批会
+    // 明确拒绝，而不是反序列化类型错。
+    expect(deviceArgsFor(DELETE_FILE, 'dcs-1')).toEqual({
+      session_id: 'dcs-1',
+      path: 'C:/proj/old.txt',
+      approval_id: '',
+    })
+  })
+})
+
+describe('mapDeviceWindowList — device_window_list 的数组返回体', () => {
+  it('合法数组映射为窗口列表（camelCase 的 processName）', () => {
+    const out = mapDeviceWindowList([
+      { pid: 7, processName: 'WeChatDevTools', title: '微信开发者工具' },
+      { pid: 9, processName: 'Code', title: 'Marguerite — VS Code' },
+    ])
+    expect(out.ok).toBe(true)
+    expect(out.windows).toHaveLength(2)
+    expect(out.windows[0]).toEqual({ pid: 7, processName: 'WeChatDevTools', title: '微信开发者工具' })
+  })
+
+  it('非数组 / 条目非法判失败，不编造窗口列表', () => {
+    expect(mapDeviceWindowList({ ok: true }).ok).toBe(false)
+    expect(mapDeviceWindowList(null).ok).toBe(false)
+    expect(mapDeviceWindowList([{ pid: 7, processName: 'x' }]).ok).toBe(false)
+    expect(mapDeviceWindowList([{ pid: '7', processName: 'x', title: 't' }]).ok).toBe(false)
   })
 })
 
@@ -176,6 +212,28 @@ describe('useDeviceControl — 执行门禁 canExecute', () => {
     dc.control.start()
     expect(dc.canExecute(CLICK).allowed).toBe(false)
     expect(dc.canExecute(CLICK).reason).toContain('未接线')
+  })
+
+  it('会话未开始时不允许执行（须先 startSession）', () => {
+    const dc = useDeviceControl({ backendWired: true, allowedTargets: ['微信开发者工具'] })
+    dc.control.start()
+    expect(dc.canExecute(CLICK).allowed).toBe(false)
+    expect(dc.canExecute(CLICK).reason).toContain('会话未开始')
+  })
+
+  it('L0 观察不要求目标进 allowlist（“全部窗口”不是单个应用）', () => {
+    const dc = wired()
+    dc.control.start()
+    expect(dc.canExecute(LIST).allowed).toBe(true)
+    expect(dc.canExecute({ kind: 'screenshot', target: '主屏', label: '截图' }).allowed).toBe(true)
+  })
+
+  it('屏幕来源把 L0 升到 L1 后，同样要过 allowlist', () => {
+    const dc = wired()
+    dc.control.start()
+    const fromScreen = { ...LIST, paramSource: 'screen' as const, target: '未知应用' }
+    expect(dc.canExecute(fromScreen).allowed).toBe(false)
+    expect(dc.canExecute(fromScreen).reason).toContain('allowlist')
   })
 
   it('不在 running 时不允许执行（idle / user-control 都不行）', () => {
@@ -282,9 +340,46 @@ describe('useDeviceControl — execute（注入式 invoke）', () => {
     expect(outcome.result?.detail).toBe('已点击：100,200')
     expect(invoke).toHaveBeenCalledWith(
       'device_mouse_click',
-      expect.objectContaining({ x: 100, y: 200, sessionId: 'dcs-test-1' }),
+      expect.objectContaining({ x: 100, y: 200, session_id: 'dcs-test-1' }),
     )
     expect(dc.currentAction.value).toBeNull()
+  })
+
+  it('列窗口经数组映射成功：窗口列表进 result.data，不判非法返回体', async () => {
+    const dc = wired()
+    dc.control.start()
+    const invoke = vi.fn().mockResolvedValue([
+      { pid: 7, processName: 'WeChatDevTools', title: '微信开发者工具' },
+    ])
+    const outcome = await dc.execute(LIST, invoke)
+    expect(outcome.ok).toBe(true)
+    expect(invoke).toHaveBeenCalledWith('device_window_list', { session_id: 'dcs-test-1' })
+    const windows = (outcome.result?.data as { windows?: unknown[] } | undefined)?.windows
+    expect(windows).toHaveLength(1)
+    expect(outcome.result?.detail).toContain('1 个窗口')
+  })
+
+  it('列窗口返回非法数组时判失败', async () => {
+    const dc = wired()
+    dc.control.start()
+    const invoke = vi.fn().mockResolvedValue([{ pid: 'x' }])
+    const outcome = await dc.execute(LIST, invoke)
+    expect(outcome.ok).toBe(false)
+    expect(outcome.result).toBeNull()
+  })
+
+  it('L2 执行时自动回填已批准记录的后端 approvalId', async () => {
+    const dc = wired()
+    dc.control.start()
+    const req = dc.requestApproval(DELETE_FILE)
+    dc.markApprovalGranted(req.id, 'apr-backend-1')
+    const invoke = vi.fn().mockResolvedValue({ ok: true, detail: '已删除' })
+    const outcome = await dc.execute(DELETE_FILE, invoke)
+    expect(outcome.ok).toBe(true)
+    expect(invoke).toHaveBeenCalledWith(
+      'device_file_delete',
+      expect.objectContaining({ session_id: 'dcs-test-1', approval_id: 'apr-backend-1' }),
+    )
   })
 
   it('门禁不通过时不调 invoke，不伪造执行', async () => {
@@ -316,6 +411,7 @@ describe('useDeviceControl — execute（注入式 invoke）', () => {
     const slow = useDeviceControl({
       backendWired: true,
       allowedTargets: ['微信开发者工具'],
+      sessionId: 'dcs-test-1',
       timeoutMs: 10,
     })
     slow.control.start()
@@ -323,5 +419,55 @@ describe('useDeviceControl — execute（注入式 invoke）', () => {
     const timedOut = await slow.execute(CLICK, hanging)
     expect(timedOut.ok).toBe(false)
     expect(timedOut.reason).toContain('timed out')
+  })
+})
+
+describe('useDeviceControl — 会话生命周期 startSession / endSession', () => {
+  it('startSession 成功后 sessionId 写入，之后 execute 才能过门禁', async () => {
+    const dc = useDeviceControl({ backendWired: true, allowedTargets: ['微信开发者工具'] })
+    expect(dc.sessionId.value).toBe('')
+    expect(dc.canExecute(CLICK).allowed).toBe(false)
+    const invoke = vi.fn().mockResolvedValue({
+      ok: true,
+      detail: '设备控制会话已开始：dcs-9',
+      data: { sessionId: 'dcs-9' },
+    })
+    const started = await dc.startSession('C:/proj', ['微信开发者工具'], invoke)
+    expect(started).toEqual({ ok: true, sessionId: 'dcs-9', reason: null })
+    expect(dc.sessionId.value).toBe('dcs-9')
+    expect(invoke).toHaveBeenCalledWith('device_control_start', {
+      project_root: 'C:/proj',
+      allowed_apps: ['微信开发者工具'],
+    })
+    dc.control.start()
+    expect(dc.canExecute(CLICK).allowed).toBe(true)
+  })
+
+  it('startSession 未接线 / 未注入 invoke / 后端未返回 id 时失败且不改原会话', async () => {
+    const unwired = useDeviceControl({ backendWired: false })
+    expect((await unwired.startSession('C:/proj', [], vi.fn())).ok).toBe(false)
+    const dc = useDeviceControl({ backendWired: true, sessionId: 'dcs-old' })
+    expect((await dc.startSession('C:/proj', [])).ok).toBe(false)
+    expect(dc.sessionId.value).toBe('dcs-old')
+    const noId = vi.fn().mockResolvedValue({ ok: true, detail: 'ok', data: {} })
+    const res = await dc.startSession('C:/proj', [], noId)
+    expect(res.ok).toBe(false)
+    expect(res.reason).toContain('未返回会话 id')
+    expect(dc.sessionId.value).toBe('dcs-old')
+    const failing = vi.fn().mockRejectedValue(new Error('boom'))
+    expect((await dc.startSession('C:/proj', [], failing)).ok).toBe(false)
+    expect(dc.sessionId.value).toBe('dcs-old')
+  })
+
+  it('endSession 成功后清空 sessionId；失败时保留以便重试；无会话时直接拒绝', async () => {
+    const dc = useDeviceControl({ backendWired: true, sessionId: 'dcs-9' })
+    const failing = vi.fn().mockRejectedValue(new Error('boom'))
+    expect((await dc.endSession(failing)).ok).toBe(false)
+    expect(dc.sessionId.value).toBe('dcs-9')
+    const invoke = vi.fn().mockResolvedValue({ ok: true, detail: '会话已结束' })
+    expect((await dc.endSession(invoke)).ok).toBe(true)
+    expect(invoke).toHaveBeenCalledWith('device_control_stop', { session_id: 'dcs-9' })
+    expect(dc.sessionId.value).toBe('')
+    expect((await dc.endSession(invoke)).ok).toBe(false)
   })
 })
