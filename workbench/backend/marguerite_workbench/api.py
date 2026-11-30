@@ -40,6 +40,7 @@ from marguerite_workbench.harness import adapters as harness_adapters
 from marguerite_workbench.harness import dispatch as harness_dispatch
 from marguerite_workbench.kb import KnowledgeBase  # noqa: F401 — re-exported pre-existing symbol
 from marguerite_workbench.memory import MemoryEngine  # noqa: F401 — re-exported pre-existing symbol
+from marguerite_workbench.gelab.router import router as gelab_router
 from marguerite_workbench.models import (
     AskResult, DisplayResult, ExpertAnalysis, ExpertRole, FileCard, FileSection,
     HarnessAdapter, HarnessResult, InteractResult, KbIngestResult, KbSearchHit,
@@ -69,6 +70,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Marguerite File Intelligence Workbench", version="1.1.0", lifespan=lifespan)
 _compat.ensure_app_attributes(app)
+app.include_router(gelab_router)
 
 # CORS policy — restrictive by default (localhost-only).  The dangerous
 # ``allow_origins=["*"]`` + ``allow_credentials=True`` combination is avoided in
