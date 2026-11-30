@@ -1,0 +1,220 @@
+# =============================================================================
+# Marguerite — desktop installer (Windows, manual)
+# -----------------------------------------------------------------------------
+# 配套设计稿：docs/design/ci-desktop-installer-2026-11-30.md（单一真源，本文件
+# 按其 §3/§4/§5/§6 逐项落地；改本文件前先改设计稿）。
+#
+# 与既有工作流的关系（设计稿 §7）：release.yml 只产命令行压缩包、ci.yml 无打包；
+# 本工作流是第一条能产 MSI/NSIS 的 CI 路径。仅手动触发，不自动跑、不创建
+# Release、不上传 Marguerite-Releases、无签名 Secret 时保持未签名。
+#
+# 关键原则（设计稿 §4）：工作流**不重新实现** package_full.cmd 的任何一步——
+# 目标目录安全、行尾自检、债务棘轮、LFS 指针、wallclock、MCP 诚实性、sidecar
+# 原生编译、暂存资源卫生等门禁全部由脚本自己跑；本工作流只负责把前置条件备齐。
+#
+# 首轮运行即调试轮（设计稿 §8）：磁盘门禁 / 债务棘轮 fail-closed 是门禁在正常
+# 工作，不要为变绿而调阈值或绕过。
+# =============================================================================
+
+name: Desktop installer (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_note:
+        description: "备注（发版批次/工单号），只写进 run summary，不影响构建"
+        required: false
+        default: ""
+      skip_wix:
+        description: "跳过 WiX 安装，只出 NSIS（等价 MARGUERITE_NO_MSI=1）"
+        type: boolean
+        required: false
+        default: false
+
+# package_full.cmd 会清空并重建共用的 D:\cargo-target，两次运行重叠会互相毁掉
+# 构建目录 —— 排队等待，不取消正在跑的那一次（设计稿 §3）。
+concurrency:
+  group: desktop-installer
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: "1.95.0"
+  # build-target.cmd 的磁盘门禁按这个根判定（C: 会被拒绝；不足 30 GB fail-closed）
+  MARGUERITE_CARGO_TARGET_ROOT: "D:\\cargo-target"
+  # Tauri 更新产物签名：Secret 缺省为空 → 构建继续，产物不做更新签名（设计稿 §5）
+  TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+  # Windows 代码签名：Secret 缺省为空 → 签名步骤整体跳过，summary 注明未签名
+  WINDOWS_CODESIGN_PFX_BASE64: ${{ secrets.WINDOWS_CODESIGN_PFX_BASE64 }}
+  WINDOWS_CODESIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_PFX_PASSWORD }}
+
+jobs:
+  installer:
+    name: windows-desktop-installer
+    runs-on: windows-latest
+    timeout-minutes: 180
+
+    steps:
+      # LFS：package_full.cmd 的 LFS 指针门禁要求真实文件；全历史：避免浅克隆
+      # 让读 git 状态的门禁量错东西（设计稿 §4 步骤 1）
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
+
+      # rust-toolchain.toml 钉的是 msvc host triple → 与 release.yml 同法选宿主原生
+      - name: Select host-native Rust ${{ env.RUST_VERSION }}
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$RUST_VERSION" >> "$GITHUB_ENV"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: desktop-installer-windows
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # installer/build.ps1 用 dotnet build 编译 net48 安装器壳（Setup + Downloader）
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      # C 依赖（tree-sitter）与 sidecar 原生编译需要 cl.exe（设计稿 §4 步骤 8）
+      - name: Install MSVC build environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install cargo-tauri CLI (Tauri v2)
+        shell: pwsh
+        run: cargo install tauri-cli --version "^2" --locked
+
+      # WiX 缺失是**有意设计的降级**：写 MARGUERITE_NO_MSI=1 只出 NSIS（package_full.cmd
+      # 会记 manifest installers.msi=false），不是失败（设计稿 §3/§8）
+      - name: Install WiX (best-effort) or honor skip_wix
+        shell: pwsh
+        run: |
+          if ("${{ inputs.skip_wix }}" -eq "true") {
+            "MARGUERITE_NO_MSI=1" >> $env:GITHUB_ENV
+            "WIX_MISSING=1" >> $env:GITHUB_ENV
+            Write-Host "skip_wix requested -> NSIS-only (MARGUERITE_NO_MSI=1)"
+            exit 0
+          }
+          choco install wixtoolset -y --no-progress
+          Add-Content $env:GITHUB_PATH "C:\Program Files (x86)\WiX Toolset v3.14\bin"
+          if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue)) {
+            "MARGUERITE_NO_MSI=1" >> $env:GITHUB_ENV
+            "WIX_MISSING=1" >> $env:GITHUB_ENV
+            Write-Host "candle.exe not found -> NSIS-only fallback (MARGUERITE_NO_MSI=1)"
+          }
+
+      # 前端构建：npm run build = typecheck + vite build；产物必须在 webui/dist
+      # 且含 index.html，否则 package_full.cmd 的断言会退出（设计稿 §4 步骤 11）
+      - name: Frontend build (webui/dist)
+        working-directory: webui
+        shell: pwsh
+        run: |
+          npm ci
+          npm run build
+          if (-not (Test-Path "dist/index.html")) { throw "webui/dist/index.html missing" }
+
+      # 主路径：完整出包脚本，通道必须是 public（脚本内部硬性检查，internal 拒绝）
+      - name: Full packaging (package_full.cmd public)
+        shell: cmd
+        run: scripts\package_full.cmd public
+
+      # 安装器壳：dotnet build 两个 net48 工程；版本单一真源 = core/Cargo.toml，
+      # 载荷版本对不上会失败（设计稿 §4 步骤 13）
+      - name: Installer shell (Setup + Downloader)
+        shell: pwsh
+        run: installer\build.ps1 -Configuration Release -Channel public
+
+      # 占位签名步骤：仅当证书 Secret 已配置时执行；否则跳过并在 summary 注明
+      # 未签名（仓库脚本内没有签名命令，设计稿 §5/§8 第 3 条）
+      - name: Codesign MSI / NSIS / Setup / Downloader
+        if: ${{ env.WINDOWS_CODESIGN_PFX_BASE64 != '' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CODESIGN_PFX_BASE64))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+            Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signtool) { throw "signtool.exe not found in Windows Kits" }
+          $out = Join-Path (Get-Location) "out"
+          $targets = Get-ChildItem $out -Recurse -Include *.msi, *.exe
+          foreach ($t in $targets) {
+            & $signtool sign /fd SHA256 /f $pfxPath /p $env:WINDOWS_CODESIGN_PFX_PASSWORD $t.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed for $($t.FullName)" }
+            Write-Host "signed $($t.Name)"
+          }
+
+      # 校验 + 收集：NSIS .exe 必有且非空；WiX 预期存在时 .msi 必须非空；
+      # Setup/Downloader/SHA256SUMS.txt 三者缺一不可（设计稿 §6）
+      - name: Verify and collect deliverables
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bundleRoot = Join-Path $env:MARGUERITE_CARGO_TARGET_ROOT "marguerite-full-package-public\release\bundle"
+          if (-not (Test-Path $bundleRoot)) { throw "bundle directory missing: $bundleRoot" }
+          $nsis = Get-ChildItem $bundleRoot -Recurse -Filter *.exe | Where-Object { $_.Length -gt 0 }
+          if (-not $nsis) { throw "no non-empty NSIS .exe produced" }
+          $msi = Get-ChildItem $bundleRoot -Recurse -Filter *.msi | Where-Object { $_.Length -gt 0 }
+          if (-not $msi -and $env:MARGUERITE_NO_MSI -ne "1") {
+            throw "expected MSI but bundle has none"
+          }
+          $ver = (Select-String -Path core\Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' |
+            Select-Object -First 1).Matches[0].Groups[1].Value
+          $setupDir = Join-Path "deliverables" "Marguerite-Setup-$ver"
+          foreach ($f in @("MargueriteSetup.exe", "MargueriteDownloader.exe", "SHA256SUMS.txt")) {
+            if (-not (Test-Path (Join-Path $setupDir $f))) { throw "missing $f in $setupDir" }
+          }
+          $outI = Join-Path "out" "installers"; $outS = Join-Path "out" "setup"
+          New-Item -ItemType Directory -Force -Path $outI, $outS | Out-Null
+          Get-ChildItem $bundleRoot -Recurse -Include *.exe, *.msi |
+            Where-Object { $_.Length -gt 0 } |
+            ForEach-Object { Copy-Item $_.FullName $outI -Force; "collected installer $($_.Name) ($([math]::Round($_.Length/1MB,1)) MB)" }
+          Copy-Item (Join-Path $setupDir "*") $outS -Recurse -Force
+          Write-Host "payload version: $ver"
+          Get-ChildItem $outI, $outS -File | Select-Object Name, Length
+
+      - name: Upload installers artifact (MSI + NSIS)
+        uses: actions/upload-artifact@v4
+        with:
+          name: marguerite-installers
+          path: out/installers/*
+          if-no-files-found: error
+
+      - name: Upload setup shell artifact (Setup + Downloader + SHA256SUMS)
+        uses: actions/upload-artifact@v4
+        with:
+          name: marguerite-setup
+          path: out/setup/*
+          if-no-files-found: error
+
+      - name: Run summary
+        if: always()
+        shell: pwsh
+        run: |
+          $msiState = if (Test-Path "out\installers\*.msi") { "MSI + NSIS" } else { "NSIS only（WiX 缺失或勾选 skip_wix）" }
+          $signState = if ($env:WINDOWS_CODESIGN_PFX_BASE64) { "已签名（代码签名证书）" } else { "未签名（未配置证书 Secret，见设计稿 §5）" }
+          $updateState = if ($env:TAURI_SIGNING_PRIVATE_KEY) { "已配置更新签名密钥" } else { "未做更新签名（未配置 TAURI_SIGNING_PRIVATE_KEY）" }
+          @(
+            "## Desktop installer run",
+            "- 版本（core/Cargo.toml 单一真源）: $((Select-String -Path core\Cargo.toml -Pattern '^version\s*=\s*""([^""]+)""' | Select-Object -First 1).Matches[0].Groups[1].Value)",
+            "- 产物: $msiState",
+            "- 代码签名: $signState",
+            "- 更新签名: $updateState",
+            "- 本运行未创建 Release、未上传 Marguerite-Releases（人工确认 SHA256 与安装测试后手动发布）",
+            "- 备注: ${{ inputs.version_note }}"
+          ) | Add-Content $env:GITHUB_STEP_SUMMARY
