@@ -742,6 +742,101 @@ def main() -> int:
               recon2["reconstructable"] is False)
         log5.close()
 
+    print("== 15. 阶段 6（P6）：财务接线（只读核对，不动钱） ==")
+    from guardian import finance  # noqa: E402
+    from guardian.fallback import FallbackChain  # noqa: E402
+    check("p6-idempotency-key",
+          finance.idempotency_key("recharge", "ord-1", "wx-123")
+          == "recharge:ord-1:wx-123")
+    check("p6-idempotency-key-no-channel",
+          finance.idempotency_key("point_consume", "task-1") == "point_consume:task-1")
+    # 每日对账：无差异明确写“无差异”；差异直升 G2 + 建议冻结（G3），不执行。
+    res_ok = finance.reconcile_daily(
+        [{"order_id": "o1", "amount_cents": 4000}],
+        [{"order_id": "o1", "amount_cents": 4000}],
+        [{"order_id": "o1", "amount_cents": 4000}], date="2026-11-29")
+    check("p6-reconcile-no-diff",
+          res_ok.status == "无差异" and res_ok.diffs == []
+          and res_ok.escalate_to is None)
+    res_bad = finance.reconcile_daily(
+        [{"order_id": "o1", "amount_cents": 4000},
+         {"order_id": "o2", "amount_cents": 2000}],
+        [{"order_id": "o1", "amount_cents": 4000}],
+        [{"order_id": "o1", "amount_cents": 3999},
+         {"order_id": "o2", "amount_cents": 2000}], date="2026-11-29")
+    check("p6-reconcile-diff-g2-freeze",
+          res_bad.status == "有差异" and res_bad.escalate_to == "G2"
+          and set(res_bad.freeze_recommendations) == {"o1", "o2"})
+    # 收入确认：40 元/2000 积分，消耗 1000 积分确认 20 元。
+    rec = finance.check_revenue_recognition(
+        charged_cents=4000, credits_granted=2000, credits_consumed=1000,
+        recognized_cents_reported=2000)
+    check("p6-revenue-recognition-40-2000",
+          rec["expected_recognized_cents"] == 2000 and rec["matches"]
+          and rec["prepaid_remaining_cents"] == 2000)
+    rec2 = finance.check_revenue_recognition(
+        charged_cents=4000, credits_granted=2000, credits_consumed=1000,
+        recognized_cents_reported=4000)
+    check("p6-revenue-recognition-mismatch", not rec2["matches"])
+    # 分成：模板 90% / Skill 85% / Pro 0；提现门槛 100 元。
+    split_t = finance.check_settlement_split(
+        sale_cents=2000, product_kind="template", creator_share_cents_reported=1800)
+    check("p6-split-template-90", split_t["matches"]
+          and split_t["expected_creator_share_cents"] == 1800)
+    split_s = finance.check_settlement_split(
+        sale_cents=2000, product_kind="skill", creator_share_cents_reported=1700)
+    check("p6-split-skill-85", split_s["matches"])
+    split_p = finance.check_settlement_split(
+        sale_cents=2000, product_kind="pro_subscription",
+        creator_share_cents_reported=0)
+    check("p6-split-pro-zero", split_p["matches"])
+    check("p6-payout-threshold",
+          finance.check_payout_threshold(amount_cents=10000)["meets_threshold"]
+          and not finance.check_payout_threshold(amount_cents=9999)["meets_threshold"])
+    # 成本熔断：70 黄 / 85 红 / 100 熔断降级 BYOK；无收入数据不判定。
+    chain6 = FallbackChain(task_type="general",
+                           model_ids=("main-model", "byok:local-model"))
+    cb_y = finance.check_circuit_breaker(upstream_cost_cents=7000,
+                                         credits_revenue_cents=10000)
+    check("p6-circuit-yellow", cb_y["level"] == "yellow")
+    cb_r = finance.check_circuit_breaker(upstream_cost_cents=8500,
+                                         credits_revenue_cents=10000)
+    check("p6-circuit-red", cb_r["level"] == "red")
+    cb_b = finance.check_circuit_breaker(upstream_cost_cents=10000,
+                                         credits_revenue_cents=10000, chain=chain6)
+    check("p6-circuit-breaker-byok",
+          cb_b["level"] == "circuit_breaker"
+          and cb_b["byok_target"] == "byok:local-model")
+    check("p6-circuit-no-data",
+          finance.check_circuit_breaker(upstream_cost_cents=0,
+                                        credits_revenue_cents=0)["level"] == "no_data")
+    # 重定价：未提前 7 天公告即 G3 + 直升 N2；齐全才通过。
+    rp = finance.repricing_precheck(announced_days_ago=3,
+                                    purchased_credits_locked=True,
+                                    announcement_clear=True)
+    check("p6-reprice-unannounced-g3",
+          not rp["passed"] and "G3" in rp["disposition"])
+    rp2 = finance.repricing_precheck(announced_days_ago=7,
+                                     purchased_credits_locked=True,
+                                     announcement_clear=True)
+    check("p6-reprice-ok", rp2["passed"])
+    # 证据包：缺一类即不完整；负余额：宽限 −50、上限 500。
+    ev = finance.build_dispute_evidence(login_records=[{"user": "u1"}],
+                                        credit_usage=[], relay_calls=[{"id": "r1"}])
+    check("p6-evidence-incomplete",
+          not ev["complete"] and "credit_usage" in ev["missing"][0])
+    ev2 = finance.build_dispute_evidence(login_records=[{"user": "u1"}],
+                                         credit_usage=[{"credits": 10}],
+                                         relay_calls=[{"id": "r1"}])
+    check("p6-evidence-complete", ev2["complete"])
+    check("p6-negative-grace",
+          finance.check_negative_balance(balance_credits=-50)["status"] == "grace")
+    check("p6-negative-over-cap",
+          finance.check_negative_balance(balance_credits=-501)["status"] == "over_cap")
+    check("p6-finance-console-unconnected",
+          all(v == "未接通" for k, v in finance.finance_console_status().items()
+              if k != "note"))
+
     print(f"\n通过 {len(PASSES)} 项，失败 {len(FAILURES)} 项")
     if FAILURES:
         print("失败项：" + ", ".join(FAILURES))

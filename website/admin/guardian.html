@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>超级智能监管守护大管家 — Marguerite 运营后台</title>
-<meta name="description" content="大管家指挥台：晨报、审批队列、九个子智能体名册、审计日志、模型配置、抖音分区。无真实数据源的卡片一律标“未接通”。">
+<meta name="description" content="大管家指挥台：晨报、审批队列、九个子智能体名册、审计日志、模型配置、抖音分区、安全运维、财务接线。无真实数据源的卡片一律标“未接通”。">
 <link rel="canonical" href="guardian.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Marguerite">
@@ -69,7 +69,7 @@
   </nav>
   <div class="admin-nav__steward" aria-label="超级智能监管守护大管家">
     <a class="admin-nav__steward-link is-current" href="guardian.html" aria-current="page">超级智能监管守护大管家</a>
-    <p>大管家指挥台：晨报、审批队列、九个子智能体名册、审计日志、模型配置、抖音分区。它的每一次自动操作都要像人一样进审计日志，不得有无日志的自动操作。</p>
+    <p>大管家指挥台：晨报、审批队列、九个子智能体名册、审计日志、模型配置、抖音分区、安全运维、财务接线。它的每一次自动操作都要像人一样进审计日志，不得有无日志的自动操作。</p>
   </div>
   <p class="admin-nav__rbac">无权限的分区在导航里不显示；直接访问无权限的分区显示“无权限”，不返回空列表冒充“暂无数据”。当前管理员身份未验证，无法按角色过滤导航；权限 enforcement 需后端，静态页面的隐藏导航不是安全边界。</p>
 </aside>
@@ -86,7 +86,7 @@
   <h1 class="sec-title">超级智能监管守护大管家</h1>
   <p class="sec-take">Noah 指挥、它配合：大管家是执行者，不是决策者。凡是涉及价值判断、对外承诺、动钱、剥夺他人分发与收入的决定，最终由 Noah 拍板或由申诉通道兜底。</p>
 </header>
-<p class="admin-src">数据来源：<strong>未接通</strong>：大管家后端（监督者、记忆系统、模型无关层）处于骨架阶段，指挥台分区暂无真实数据源；本页所有卡片、队列、名册、日志视图在接通前一律标“未接通”，不编数字、不做假执行。模型配置见本页 §6；抖音分区见本页 §7。</p>
+<p class="admin-src">数据来源：<strong>未接通</strong>：大管家后端（监督者、记忆系统、模型无关层）处于骨架阶段，指挥台分区暂无真实数据源；本页所有卡片、队列、名册、日志视图在接通前一律标“未接通”，不编数字、不做假执行。模型配置、抖音分区、安全运维、财务接线见本页下方各分区。服务端已落地阶段 3–6 的模块（<code>server/app/guardian/douyin.py</code> 三段式、<code>subagents.py</code> 九子智能体分批上线、<code>security_ops.py</code> 安全运维闭环、<code>finance.py</code> 财务接线），未部署到服务器，指挥台接口仍待部署。</p>
 <p class="admin-src">可见角色：仅所有者（Noah）可见；RBAC 四层骨架（所有者唯一 → 管理员 → 单职能窄角色 → 只读），权限 enforcement 需后端。</p>
 
 <h2>总览：只放异常与待决</h2>
@@ -116,7 +116,8 @@
 <h2>九个子智能体名册</h2>
 <p class="admin-note">每个子智能体一页：状态、成本、失败日志、提示词 / 规则版本、工具 allow-list、kill-switch 状态。状态、成本、失败日志等动态字段未接通，页面上诚实标“未接通”，不编数字。</p>
 <p><em class="admin-badge">未接通</em></p>
-<p class="admin-note">需要的接口：<code>/api/v1/admin/guardian/agents</code>（待部署）。定义见服务端 <code>server/app/guardian/agents.py</code>（职责 / 输入 / 输出 / 工具 / 触发条件 / 升级路径，照设计稿 §3）。</p>
+<p class="admin-note">需要的接口：<code>/api/v1/admin/guardian/agents</code>（待部署）。定义见服务端 <code>server/app/guardian/agents.py</code>（职责 / 输入 / 输出 / 工具 / 触发条件 / 升级路径，照设计稿 §3）；分批上线编排见 <code>server/app/guardian/subagents.py</code>（工具 allow-list、任务单模板、影子跑、kill-switch、失败隔离、名册）。</p>
+<p class="admin-note">分批上线顺序（落地稿阶段 4，不可颠倒）：第 1 批 日常运营、数媒运营 → 第 2 批 舆情监督、风险控制 → 第 3 批 生态维护、用户管理 → 第 4 批 财务核算、平台运维、安全守护。每批通用验收：工具 allow-list 已定、任务单模板已定、影子跑 1–2 周、kill-switch 演练通过、失败隔离验证、高风险动作挂审批卡片、阶段复盘已写。当前各子智能体状态：<em class="admin-badge">未接通</em>（后端未部署，名册动态字段不编数字）。</p>
 <ul class="admin-todos">
   <li>日常运营 — 内容排期、发布准备、数据回收、应用商店评论与用户反馈 — 最高风险动作：对外发布、公开回复 — 状态：未接通</li>
   <li>数媒运营 — 抖音等数媒渠道的作品管理、定时计划、数据回收与复盘；不负责“点发布” — 最高风险动作：递交抖音、定时计划确认 — 状态：未接通</li>
@@ -161,15 +162,47 @@
 <h3>数据回收</h3>
 <p><em class="admin-badge">未接通</em></p>
 <p class="admin-note">官方视频数据接口待授权后接；只读自家账号，不碰他人账号数据；每条记两个时间点（发布后 20–30 小时、第 7 天）；与自身中位数比，不跨账号比；离线数据 30 天窗口。需要的接口：<code>/api/v1/admin/guardian/douyin/analytics</code>（待部署）。</p>
+<h3>三段式（阶段 3 落地）</h3>
+<p><em class="admin-badge">未接通</em></p>
+<p class="admin-note">服务端实现见 <code>server/app/guardian/douyin.py</code>（发布准备包、递交段、回查、回收两时间点、周复盘、禁止清单校验）：</p>
+<ul class="admin-todos">
+  <li>准备：本地生成标题 / 话题 / 封面 / 定时计划 + 本地规格校验；不合规不提交；携带组件开关各自独立（话题默认开；@、POI、小程序各自独立开关，POI 与小程序默认关）。</li>
+  <li>递交：经官方分享 SDK / H5 递到抖音 App，由 Noah 在抖音内亲自点发布；或 Noah 在创作者中心网页人工上传（到点提醒，大管家不代替点上传）。递交须 Noah 点审批卡片确认 + OAuth 已授权；无卡片、无授权不递交。递交后状态停在“待人在抖音内确认”。</li>
+  <li>回查：定时到点后回查一次；未确认已发布时告警、不显示为“已发布”；卡在审核时状态变“审核中”并告警。</li>
+  <li>回收：官方视频数据接口待授权后接；每条两个时间点（发布后 20–30 小时、第 7 天）；与账号自身中位数比，不跨账号比；周复盘每周只改一个变量，留档。</li>
+  <li>禁止清单：video.create、模拟操作、非官方接口、插件 / 外挂一律不在工具注册表里（查注册表即能验证）。</li>
+</ul>
+<p><button class="btn btn--sm" type="button" disabled>回查（到点后确认是否已发布）</button> <button class="btn btn--sm" type="button" disabled>回收数据（发布后 20–30 小时 / 第 7 天）</button> <span class="admin-note">未接通：官方接口待授权后接，按钮禁用，不编数据。</span></p>
 
 <h2>财务核算摘要入口</h2>
 <p class="admin-note">支付可视化接口已在 <a href="finance.html">财务总览</a>（渠道管理、结算总览、对账视图、提现管理，全部诚实标“未接通/待接入”），指挥台不重建支付页。财务核算子智能体只做只读核对、不动钱；财务数据口径按财务数据模型（17 张表、金额整数分、幂等键 <code>business_type:business_id:provider_order_id</code>）。记账主体已确定为公司；税目与发票口径等其余 17 项待会计 / 法务确认，在确认前不写税率数字。</p>
+<p class="admin-note">阶段 6 接线（服务端实现见 <code>server/app/guardian/finance.py</code>，只读核对、不动钱；无真实商户号、无真实交易时全部标“未接通”）：</p>
+<ul class="admin-todos">
+  <li>每日对账：每日 09:00 对上一日账（订单—渠道账单—银行到账三方勾稽）；差异清单 + 差异告警；差异超过阈值直升 G2；差异未解决前相关订单结算冻结（G3，建议、不执行）— 状态：未接通</li>
+  <li>收入确认核对：收到的钱先是负债（积分充值记预收账款、订阅费记递延收入），消耗时才确认为收入；40 元/2000 积分算例（消耗 1000 积分确认 20 元）— 状态：未接通</li>
+  <li>分成结算核对：月度汇总每月 5 日前、月结 + 账期 T+15、提现门槛建议 100 元；模板类抽 10%、Skill 类抽 15%，创作者拿 85–90%；Pro 订阅收入不分给创作者 — 状态：未接通</li>
+  <li>成本熔断监测：70% 黄线告警、85% 红线限流新任务、100% 熔断降级为 BYOK（新任务用用户自己的 key，已在跑的任务不受影响，界面明示），不是停服务；重定价前检查（提前 7 天公告、已购积分锁定），未公告即改换算率按 G3 处置并直升 N2 舆情 — 状态：未接通</li>
+  <li>拒付 / 退款证据包：登录记录、积分消费明细、relay 调用记录；退款按比例退未消耗部分、冲正只追加红字；退款后积分同步扣回 — 状态：未接通</li>
+</ul>
 <p><a href="finance.html">去财务总览</a> · <a href="orders.html">去订单</a></p>
 
 <h2>叫停与接管</h2>
 <p class="admin-note">叫停分两个按钮，不是同一个：暂停（停新动作、在跑的做完）与接管（人直接接手未完成的工作，智能体只读）。kill-switch 至少覆盖三把闸：“停全部对外发布”“停 relay 新任务”“停结算”，启用前必演练；新能力默认关、影子跑、kill-switch 演练通过后再启用。</p>
 <p><button class="btn btn--sm" type="button" disabled>暂停（停新动作，在跑的做完）</button> <button class="btn btn--sm" type="button" disabled>接管（人直接接手，智能体只读）</button> <span class="admin-note">未接通：大管家后端未部署，叫停按钮禁用。</span></p>
 <p><button class="btn btn--sm" type="button" disabled>停全部对外发布</button> <button class="btn btn--sm" type="button" disabled>停 relay 新任务</button> <button class="btn btn--sm" type="button" disabled>停结算</button> <span class="admin-note">未接通：kill-switch 未演练，不可启用。</span></p>
+
+<h2>安全运维闭环</h2>
+<p class="admin-note">阶段 5 落地（服务端实现见 <code>server/app/guardian/security_ops.py</code>）：轻量 SOC、事故响应、密钥轮换、备份恢复、告警分流、行为复盘。主动响应默认关；执法动作（封 IP、隔离主机、吊销密钥）须 Noah 批后另行执行。</p>
+<p><em class="admin-badge">未接通</em></p>
+<ul class="admin-todos">
+  <li>轻量 SOC（最小可行版）：日志集中 + 规则告警 + 人工分流；第一阶段不上 Wazuh；新规则先只记日志跑 1–2 周，出基线再定阈值；每月留固定时间做规则复盘 — 状态：未接通</li>
+  <li>事故响应：NIST 四阶段循环；每类危机（C-1 安全 / C-2 资金 / C-3 数据 / C-4 内容 / C-5 服务中断 / C-6 口碑 / C-7 合规）一页 runbook（前 30 分钟 + 指挥官与备份 + 三条首查 + 升级条件 + 回滚命令 + 状态模板）；90 分钟桌面推演 + 改进 backlog — 状态：未接通</li>
+  <li>密钥轮换：台账先行（只存引用，绝不存明文）；Create → Set → Test → Finish 四步 + 新旧共存 + 金丝雀 + 24–48 小时观察期；泄露 / 离职 / 迁移即触发轮换；轮换失败有回滚路径 — 状态：未接通</li>
+  <li>备份恢复：3-2-1-1-0；每月 30 分钟恢复测试 + 每季度库恢复 + 每年全量演练；备份失败立即告警；备份加密、密钥与备份分开存；RTO/RPO 按数据逐项定 — 状态：未接通</li>
+  <li>告警分流：三档路由（page / ticket / info）；去重键由告警身份定（环境 + 服务 + 告警名 + 区域），绝不用时间戳；每条告警带 runbook、负责人与自动恢复条件；10 分钟未确认即升级；每周一次 P3 摘要复盘 — 状态：未接通</li>
+  <li>行为复盘与技能沉淀：每周抽 10–20% 任务 trace 复核；每月一次行为复核会（升级率、误判案例、规则修订清单）；复盘三级 + 固定四段；复盘结论分流（改规则 / 改技能 / 改提示词 / 改权限）；技能晋升三门槛，晋升须 Noah 批 — 状态：未接通</li>
+</ul>
+<p><button class="btn btn--sm" type="button" disabled>确认告警</button> <button class="btn btn--sm" type="button" disabled>开始密钥轮换</button> <button class="btn btn--sm" type="button" disabled>恢复测试记录</button> <span class="admin-note">未接通：无真实日志与告警源，按钮禁用。</span></p>
 
 <h2>沉默纪律</h2>
 <p class="admin-note">智能体只在三种情况下打扰人——被阻塞、已完成（带收据）、需要批准；日常进展保持沉默。任务收据：每件工作结束前先把收据写盘（做了什么、结果是什么、证据在哪、花费多少积分），API 出错也不丢活，重启后凭收据续做；没有收据的工作视为未完成。</p>
