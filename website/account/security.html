@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安全 — Marguerite</title>
+<meta name="description" content="管我的密码、会话、授权与通知开关。清单 + 可撤销 + 会话可见。">
+<link rel="canonical" href="security.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="安全 — Marguerite">
+<meta property="og:description" content="管我的密码、会话、授权与通知开关。清单 + 可撤销 + 会话可见。">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="安全 — Marguerite">
+<meta name="twitter:description" content="管我的密码、会话、授权与通知开关。清单 + 可撤销 + 会话可见。">
+<link rel="icon" href="../assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="../site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="../styles.css">
+<script>document.documentElement.classList.add('js');</script>
+<link rel="stylesheet" href="../assets/nav/nav.css">
+<link rel="stylesheet" href="../assets/atlas/atlas.css">
+<link rel="stylesheet" href="account-center.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+  <div class="nav__inner">
+    <a class="brand" href="../index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
+<main id="main">
+  <section class="band ac-band" aria-labelledby="pageTitle">
+    <div class="wrap">
+<nav aria-label="个人中心分区"><ul class="ac-tabs">
+<li><a href="index.html">总览</a></li>
+<li><a href="profile.html">资料</a></li>
+<li><a href="subscription.html">订阅</a></li>
+<li><a href="credits.html">积分明细</a></li>
+<li><a href="../usage.html" class="is-external">用量</a></li>
+<li><a href="achievements.html">成就</a></li>
+<li><a href="works.html">我的作品 / Skill</a></li>
+<li><a href="settings.html">设置</a></li>
+<li><a href="security.html" class="is-current" aria-current="page">安全</a></li>
+<li><a href="notifications.html">通知</a></li>
+</ul></nav><p class="ac-note" data-login-host-note hidden></p>
+<header class="sec-head">
+<h1 class="sec-title" id="pageTitle">安全</h1>
+<p class="sec-take">管我的密码、会话、授权与通知开关。清单 + 可撤销 + 会话可见。</p>
+</header>
+<p class="ac-note">密码、双因素、会话、密钥、MCP 授权均未接通。授权设备沿用 account.html 现状（部署状态待核实，页面按诚实口径显示）。</p>
+<div class="ac-grid">
+  <div class="ac-card">
+    <h2>密码与双因素 <span class="ac-tag">未接通</span></h2>
+    <ul>
+      <li>改密码 —— 未接通</li>
+      <li>双因素（开 / 关、备用码）—— 未接通</li>
+    </ul>
+    <div class="ac-actions">
+      <button type="button" disabled data-requires-api="security-password">改密码</button>
+      <button type="button" disabled data-requires-api="security-2fa">设置双因素</button>
+      <span class="ac-tag">未接通</span>
+    </div>
+    <p class="ac-need">需要接口：<code>GET /api/v1/account/security</code>（未接通）</p>
+  </div>
+  <div class="ac-card">
+    <h2>活跃会话 <span class="ac-tag">未接通</span></h2>
+    <p>设备、时间、地点、可逐个撤销。</p>
+    <p class="ac-empty">暂无会话数据（接口未接通）。</p>
+    <div class="ac-actions">
+      <button type="button" disabled data-requires-api="security-sessions">撤销全部会话</button>
+      <span class="ac-tag">未接通</span>
+    </div>
+  </div>
+  <div class="ac-card">
+    <h2>密钥 <span class="ac-tag">未接通</span></h2>
+    <p>SSH / API 密钥列表、可撤销。密钥类值只写不回显，页面上不展示密钥明文。</p>
+    <div class="ac-actions">
+      <button type="button" disabled data-requires-api="security-keys">新建密钥</button>
+      <span class="ac-tag">未接通</span>
+    </div>
+  </div>
+  <div class="ac-card">
+    <h2>授权设备</h2>
+    <p>接现有 <code>GET /api/v1/account/devices</code>（account.html 已有接线代码，部署状态待核实，页面按诚实口径显示）。</p>
+    <p><a href="../account.html#devices">去订单、许可与设备页 →</a></p>
+  </div>
+  <div class="ac-card">
+    <h2>已授权应用 / 服务 <span class="ac-tag">未接通</span></h2>
+    <p>分服务、分权限、可撤销，范围明确；不凭空调用未授权的服务，不伪造已授权状态。MCP 授权清单形态待补查，本页只定“分服务、分权限、可撤销”的结构。</p>
+    <p class="ac-empty">暂无已授权服务（接口未接通）。</p>
+    <p class="ac-need">需要接口：<code>GET /api/v1/account/security</code>（MCP 授权，未接通）</p>
+  </div>
+  <div class="ac-card">
+    <h2>用户名</h2>
+    <p>改用户名会改公开主页 URL，改动前明示后果。用户名改动接口未接通。</p>
+    <div class="ac-actions">
+      <button type="button" disabled data-requires-api="security-username">改用户名</button>
+      <span class="ac-tag">未接通</span>
+    </div>
+  </div>
+</div>
+<div class="ac-danger">
+  <h2>危险区</h2>
+  <p>删除账户：后果说明 + 二次确认。接口未接通前按钮禁用，不做假删除。</p>
+  <div class="ac-actions">
+    <button type="button" disabled data-requires-api="account-delete">删除账户</button>
+    <span class="ac-tag">未接通</span>
+  </div>
+</div>
+
+      <noscript><p class="ac-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因。雏菊成长读本机 localStorage，也需要启用 JavaScript。</p></noscript>
+    </div>
+  </section>
+</main>
+<footer class="foot">
+  <div class="wrap foot__grid">
+    <div class="foot__brand">
+      <img class="foot__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="lazy" decoding="async">
+      <p class="foot__tag">本地优先的桌面 AI Agent 工作台。片头、安装、使用，共用同一套取景。</p>
+    </div>
+    <nav class="foot__col" aria-label="站内">
+      <h2 class="foot__h">站内</h2>
+      <ul>
+        <li><a href="../ecosystem.html">生态市场</a></li>
+        <li><a href="../games.html">游戏专区</a></li>
+        <li><a href="../works.html">作品专区</a></li>
+        <li><a href="../works.html#wall">作品墙</a></li>
+        <li><a href="../control.html">控制台 / API / 权益</a></li>
+        <li><a href="../login.html">登录 / 注册</a></li>
+        <li><a href="index.html">个人中心</a></li>
+        <li><a href="../docs.html">技术文档</a></li>
+        <li><a href="../field-notes.html">案例与开发史</a></li>
+        <li><a href="../changelog.html">更新日志</a></li>
+        <li><a href="../license.html">服务档位</a></li>
+        <li><a href="../download.html">下载与校验</a></li>
+      </ul>
+    </nav>
+    <div class="foot__col">
+      <h2 class="foot__h">运行信息</h2>
+      <ul class="foot__plain">
+        <li>版本 <code data-ver>0.2.25</code></li>
+        <li>网关 <code>127.0.0.1:18790</code></li>
+        <li>CLI 路由 22 条，四入口共用</li>
+        <li>RPC 方法 541 条，内置工具 76 个</li>
+        <li>架构守卫 16 道 · 界面语言 8 种</li>
+      </ul>
+    </div>
+  </div>
+  <p class="foot__end">站内数字与口径见各节注记；没有分项的地方明确写「未分项统计」，不用 0 冒充。</p>
+  <p class="foot__status" data-backend-status data-backend-scope="status" hidden></p>
+  <!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
+  <img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
+</footer>
+<script src="account-center.js" defer></script>
+<script src="../login-host-guard.js" defer></script>
+<script src="../site-auth.js" defer></script>
+<script src="../assets/brand-bloom.js" defer></script>
+<script src="../assets/nav/nav.js" defer></script>
+</body>
+</html>

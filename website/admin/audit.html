@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>审计日志 — Marguerite 运营后台</title>
+<meta name="description" content="审计日志：谁动了钱、谁下了架、谁改了权限，必须有据可查。">
+<link rel="canonical" href="audit.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="审计日志 — Marguerite 运营后台">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="../assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="../site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="../styles.css">
+<script>document.documentElement.classList.add('js');</script>
+<link rel="stylesheet" href="../assets/nav/nav.css">
+<link rel="stylesheet" href="../assets/atlas/atlas.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+  <div class="nav__inner">
+    <a class="brand" href="../index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
+<main id="main">
+  <div class="wrap admin">
+
+<aside class="admin-nav" aria-label="后台导航">
+  <p class="admin-nav__kicker">运营后台</p>
+  <label class="admin-search" for="adminSearch">全局搜索
+    <input type="search" id="adminSearch" data-admin-search placeholder="搜页面名直达，例如“审核”" autocomplete="off">
+  </label>
+  <p class="admin-search__note">第一版只支持搜页面名与分区名直达；搜用户 / 订单 / Skill 对象需后端接口，对象搜索未接通。</p>
+  <div data-admin-search-results aria-live="polite"></div>
+  <nav aria-label="后台分区">
+    <ul class="admin-nav__list">
+<li><a href="index.html">总览</a></li>
+<li><a href="users.html">用户</a></li>
+<li class="admin-nav__group" aria-label="审核"><span>审核</span><ul>
+<li><a href="review-skills.html">Skill 上架审核</a></li>
+<li><a href="review-demos.html">Demo 广场内容审核</a></li>
+</ul></li>
+<li class="admin-nav__group" aria-label="订单与财务"><span>订单与财务</span><ul>
+<li><a href="orders.html">订单</a></li>
+<li><a href="finance.html">财务总览</a></li>
+</ul></li>
+<li><a href="analytics.html">数据看板</a></li>
+<li><a href="audit.html" aria-current="page" class="is-current">审计日志</a></li>
+<li class="admin-nav__group" aria-label="开关与公告"><span>开关与公告</span><ul>
+<li><a href="flags.html">功能开关</a></li>
+<li><a href="announcements.html">公告发布</a></li>
+</ul></li>
+<li><a href="settings.html">后台设置</a></li>
+    </ul>
+  </nav>
+  <div class="admin-nav__steward" aria-label="超级智能监管守护大管家（预留位置）">
+    <span class="admin-nav__steward-name" aria-disabled="true" tabindex="-1">超级智能监管守护大管家</span>
+    <em class="admin-badge admin-badge--soon">即将上线</em>
+    <p>只预留分区位置，不实现大管家本身（另路设计与落地中）。它的每一次自动操作将来都要像人一样进审计日志，不得有无日志的自动操作。</p>
+  </div>
+  <p class="admin-nav__rbac">无权限的分区在导航里不显示；直接访问无权限的分区显示“无权限”，不返回空列表冒充“暂无数据”。当前管理员身份未验证，无法按角色过滤导航；权限 enforcement 需后端，静态页面的隐藏导航不是安全边界。</p>
+</aside>
+    <div class="admin-main">
+      <p class="admin-auth" data-admin-auth role="status">正在确认登录态与角色…</p>
+      <p data-login-host-note role="status" hidden></p>
+      <div data-admin-login hidden>
+        <h2>未登录（HTTP 401）：请先登录后再查看。</h2>
+        <p>后台与个人中心是同一套登录，登录后按角色决定能看到哪些分区。<a href="../login.html">先去登录</a>。未登录时本页不渲染数据表格、不显示“暂无数据”。</p>
+      </div>
+      <div data-admin-data>
+
+<header class="sec-head">
+  <h1 class="sec-title">审计日志</h1>
+  <p class="sec-take">审核、结算、权限变更的留痕是生态闭环的硬性要求；没有日志，治理没有问责。日志只记事实，不记评价。</p>
+</header>
+<p class="admin-src">数据来源：<strong>未接通</strong>：<code>/api/v1/admin/audit（查询 / 导出）</code>。第一版以“静态说明 + 待接通”呈现字段与保留期口径。</p><p class="admin-src">可见角色：所有者、管理员（可查全部）、安全角色（可查全部）、只读角色（可查、不可导出）；财务角色仅财务类，审核角色仅审核类。</p>
+<h2>五元组字段</h2>
+<div class="admin-table-wrap"><table class="admin-table">
+<thead><tr><th scope="col">字段</th><th scope="col">内容</th><th scope="col">格式示例（不是真实数据）</th></tr></thead>
+<tbody>
+<tr><td>时间</td><td>操作发生的服务器时间（UTC + 北京时间对照显示）</td><td>2026-11-30 10:00:00 UTC</td></tr>
+<tr><td>操作人</td><td>操作者账号 + 当时生效的角色</td><td>noah（所有者）</td></tr>
+<tr><td>动作</td><td>类别 + 操作，点分命名</td><td>review.approve、finance.settle、role.grant、user.suspend、flag.enable</td></tr>
+<tr><td>对象</td><td>被操作的对象的类型 + 标识</td><td>skill:xxx、order:xxx、user:xxx</td></tr>
+<tr><td>结果</td><td>成功 / 失败 + 失败原因码（如有）</td><td>成功 / 失败：权限不足</td></tr>
+</tbody>
+</table></div>
+<h2>必须记的事件（最小可用清单）</h2>
+<ul>
+  <li>每次审核流转（通过 / 拒绝 / 冻结 / 恢复 / 移除 / 申诉复核，含原因码与是否自动）。</li>
+  <li>每次分成结算（结算人、金额口径、收款人、结算周期——金额字段本身待财务接口，未接通前记“事件未发生”）。</li>
+  <li>每次权限变更（授角色、撤角色、改所有者）。</li>
+  <li>每次用户处置（警告 / 禁言 / 停用 / 删除）。</li>
+  <li>每次开关变更与公告发布 / 撤回。</li>
+  <li>每次登录失败（记次数与来源，不记密码）与每次敏感权限使用。</li>
+</ul>
+<h2>查询与导出</h2>
+<p class="admin-note">查询靠结构化过滤器（<code>action:</code> / <code>actor:</code> / 对象类型 / 时间范围），不做全文搜索。导出 JSON / CSV 是标配能力（接口接通后）；导出操作本身记一条日志。</p>
+<p><label>动作 <input type="text" placeholder="action:review.approve" disabled></label>
+<label>操作人 <input type="text" placeholder="actor:…" disabled></label>
+<label>时间范围 <input type="date" disabled> 至 <input type="date" disabled></label>
+<button class="btn btn--sm" type="button" disabled>导出 CSV</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/audit（导出）</code></span></p>
+<h2>日志列表</h2>
+<div class="admin-table-wrap"><table class="admin-table">
+<thead><tr><th scope="col">时间</th><th scope="col">操作人</th><th scope="col">动作</th><th scope="col">对象</th><th scope="col">结果</th></tr></thead>
+<tbody><tr><td colspan="5">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>/api/v1/admin/audit</code></td></tr></tbody>
+</table></div>
+<h2>保留期</h2>
+<p>保留期待定（财务稿建议 3 年），账本流水永久保留；定下后在本页顶部明示（“保留 X 天，过期自动清理”），未确认前不写死天数。</p>
+<h2>公开处置日志</h2>
+<p>下架、冻结、恢复操作记一条<strong>公开</strong>处置日志（时间、对象、原因、处理人代号——代号不是真名），挂在被处置对象的详情页与官网治理说明页；公开日志不含用户邮箱与举报人身份。</p>
+<p class="admin-note">审计日志不是活动动态（activity feed），不与“通知”混用；日志页不放“点赞、被复用”这类用户行为通知。</p>
+
+      </div>
+      <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；后台接口未接通时所有数据卡片只显示“未接通”。</p></noscript>
+    </div>
+  </div>
+</main>
+
+<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="../index.html">返回首页</a> · <a href="../account.html">我的订单、许可与设备</a> · <a href="index.html">运营后台总览</a> · <a href="../license.html">服务档位</a> · <a href="../download.html">下载</a></p></div><!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
+<img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
+</footer>
+<script src="../login-host-guard.js" defer></script>
+<script src="admin.js" defer></script>
+<script src="../site-auth.js" defer></script>
+<script src="../assets/brand-bloom.js" defer></script>
+<script src="../assets/nav/nav.js" defer></script>
+
+</body>
+</html>

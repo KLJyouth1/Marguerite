@@ -1,0 +1,231 @@
+/* Marguerite 官网 · 运营后台共享样式（admin/admin.css）
+ *
+ * 只给 admin/*.html 用，不改 styles.css。变量全部取自 styles.css
+ *（--bg / --surface / --text / --text-2 / --text-3 / --accent / --border 等），
+ * 云海视觉语言：金蓝淡彩 + 柔和圆角 + 轻阴影；后台专用的两枚点缀色
+ * 只在 .admin 作用域内定义（--admin-gold / --admin-amber）。
+ * 页脚雏菊与小屋剪影的样式仍在 styles.css 里，本文件不动它们。
+ */
+
+.admin {
+  --admin-gold: #e3b341;
+  --admin-amber: #e8a13d;
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 2rem;
+  padding-top: 2.4rem;
+  padding-bottom: 3rem;
+  align-items: start;
+}
+
+.admin-main { min-width: 0; }
+.admin-main h2 { font-size: 1.25rem; margin: 2rem 0 .6rem; }
+.admin-main h3 { font-size: 1.05rem; margin: 0 0 .5rem; }
+.admin-main p { line-height: 1.7; }
+.admin-main ul, .admin-main ol { line-height: 1.7; }
+
+/* 登录态横幅：只写状态，不写数据。 */
+.admin-auth {
+  margin: 0 0 1.4rem;
+  padding: .8rem 1rem;
+  border: 1px solid var(--border-2);
+  border-radius: 12px;
+  background: var(--accent-faint);
+  color: var(--text-2);
+  font-size: .92rem;
+  line-height: 1.7;
+}
+.admin-auth[data-state="unauthenticated"],
+.admin-auth[data-state="error"] { color: var(--text); }
+
+/* 未接通徽标：琥珀色描边，不冒充有数。 */
+.admin-badge {
+  display: inline-block;
+  font-style: normal;
+  font-size: .82rem;
+  font-weight: 700;
+  color: var(--admin-amber);
+  border: 1px solid var(--admin-amber);
+  border-radius: 999px;
+  padding: .1rem .6rem;
+  white-space: nowrap;
+}
+.admin-badge--soon {
+  color: var(--admin-gold);
+  border-color: var(--admin-gold);
+  border-style: dashed;
+}
+
+.admin-note { color: var(--text-2); font-size: .92rem; }
+.admin-src {
+  color: var(--text-2);
+  font-size: .92rem;
+  border-left: 3px solid var(--accent);
+  padding-left: .8rem;
+}
+.admin-src code, .admin-note code, .admin-card code { font-family: var(--font-mono); }
+
+/* 指标卡片网格。 */
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin: 0 0 1.6rem;
+}
+.admin-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.1rem 1.2rem;
+  box-shadow: 0 10px 30px -22px var(--accent-glow);
+}
+.admin-card p { margin: .45rem 0; }
+
+/* 异常置顶区：红色置顶只在有异常时出现；未接通时只写状态。 */
+.admin-alert {
+  border: 1px solid var(--admin-amber);
+  border-left-width: 4px;
+  border-radius: 12px;
+  padding: 1rem 1.2rem;
+  margin: 0 0 1.6rem;
+  background: var(--surface);
+}
+.admin-alert h2 { margin-top: 0; }
+
+/* 危险区：删除、转让所有权、关停站点。 */
+.admin-danger {
+  border: 1px solid rgba(244, 114, 182, .5);
+  border-radius: 12px;
+  padding: 1rem 1.2rem;
+  margin: 1rem 0;
+  background: var(--surface);
+}
+
+/* 表格：横向滚动兜底窄屏；未接通行只写状态，不写假行。 */
+.admin-table-wrap { overflow-x: auto; margin: 0 0 1.4rem; }
+.admin-table { min-width: 44rem; width: 100%; border-collapse: collapse; font-size: .92rem; }
+.admin-table th, .admin-table td {
+  text-align: left;
+  padding: .6rem .8rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  line-height: 1.6;
+}
+.admin-table th { color: var(--text-3); font-weight: 600; }
+
+/* 待办清单。 */
+.admin-todos { list-style: none; padding: 0; margin: 0 0 1.4rem; }
+.admin-todos li { padding: .45rem 0; border-bottom: 1px solid var(--border); }
+
+/* 左侧边栏导航。 */
+.admin-nav {
+  position: sticky;
+  top: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.1rem 1.2rem;
+}
+.admin-nav__kicker {
+  font-family: var(--font-mono);
+  font-size: .78rem;
+  letter-spacing: .2em;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin: 0 0 .8rem;
+}
+.admin-search { display: block; font-size: .9rem; color: var(--text-2); }
+.admin-search input {
+  display: block;
+  width: 100%;
+  margin-top: .35rem;
+  padding: .55rem .7rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-2);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.admin-search__note { color: var(--text-3); font-size: .82rem; line-height: 1.6; }
+.admin-nav__list { list-style: none; padding: 0; margin: 1rem 0; }
+.admin-nav__list li { margin: .15rem 0; }
+.admin-nav__list a {
+  display: block;
+  padding: .45rem .6rem;
+  border-radius: 8px;
+  color: var(--text-2);
+  text-decoration: none;
+}
+.admin-nav__list a:hover { background: var(--accent-faint); color: var(--text); }
+.admin-nav__list a.is-current {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.admin-nav__group > span {
+  display: block;
+  padding: .45rem .6rem 0;
+  color: var(--text-3);
+  font-size: .85rem;
+}
+.admin-nav__group ul { list-style: none; padding: 0; margin: 0; }
+.admin-nav__steward {
+  border-top: 1px dashed var(--border-2);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+.admin-nav__steward-name {
+  display: block;
+  padding: .45rem .6rem;
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+.admin-nav__steward p { color: var(--text-3); font-size: .82rem; line-height: 1.6; }
+.admin-nav__rbac { color: var(--text-3); font-size: .82rem; line-height: 1.6; }
+
+/* 登录页 tab。 */
+.admin-login { display: flex; gap: .5rem; margin: 1.2rem 0; }
+.admin-login button {
+  padding: .55rem 1.2rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+.admin-login button[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.admin-main form p label { display: block; }
+.admin-main form input[type="email"],
+.admin-main form input[type="password"],
+.admin-main form input[type="text"],
+.admin-main form input[type="search"],
+.admin-main form input[type="date"],
+.admin-main form select {
+  display: block;
+  width: 100%;
+  max-width: 26rem;
+  margin-top: .35rem;
+  padding: .6rem .7rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-2);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.admin-main form input:disabled,
+.admin-main form select:disabled { opacity: .55; }
+
+@media (max-width: 720px) {
+  .admin { grid-template-columns: 1fr; }
+  .admin-nav { position: static; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-card { box-shadow: none; }
+}

@@ -1,0 +1,154 @@
+/* Marguerite 官网 · 个人中心共享样式（account-center.css）
+ *
+ * 只写个人中心 9 页的布局与状态色，不改 styles.css。
+ * 颜色、字号、圆角、间距全部引用 styles.css 的 :root 变量
+ * （--bg / --surface / --text / --text-2 / --text-3 / --border /
+ *   --accent / --accent-soft / --r / --r-lg / --wrap）。
+ * 云海视觉语言：金蓝淡彩（--mq-petal / --mq-blue）+ 雏菊点缀，
+ * 与 App 云海改版同一套语言，不另起一套皮肤。
+ * 本文件不写任何数字、价格与示例数据；状态色只区分“未接通 /
+ * 本地真实 / 正在读取”，不伪装数据状态。
+ */
+
+/* ---- 布局 ---- */
+.ac-band { padding-top: 2.4rem; }
+.ac-band .sec-take code { font-family: var(--font-mono); font-size: .9em; }
+
+/* 个人中心顶部标签导航（与后台左侧对象导航区分开，一眼分清“管自己”） */
+.ac-tabs {
+  display: flex; flex-wrap: wrap; gap: .5rem;
+  margin: 0 0 2rem; padding: 0 0 .9rem;
+  border-bottom: 1px solid var(--border);
+  list-style: none;
+}
+.ac-tabs a {
+  display: inline-block; padding: .45rem .9rem;
+  border: 1px solid var(--border); border-radius: 999px;
+  color: var(--text-2); font-size: .92rem; line-height: 1.4; text-decoration: none;
+}
+.ac-tabs a:hover { color: var(--text); border-color: var(--border-2); }
+.ac-tabs a.is-current {
+  background: var(--accent-soft); border-color: var(--accent);
+  color: var(--text); font-weight: 700;
+}
+.ac-tabs a.is-external { border-style: dashed; }
+
+/* ---- 卡片与网格 ---- */
+.ac-grid {
+  display: grid; gap: 1.2rem; margin: 0 0 2.2rem;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+}
+.ac-card {
+  padding: 1.1rem 1.2rem;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+.ac-card h2, .ac-card h3 { font-size: 1.05rem; margin: 0 0 .5rem; }
+.ac-card p { margin: 0 0 .6rem; color: var(--text-2); font-size: .95rem; line-height: 1.7; }
+.ac-card p:last-child { margin-bottom: 0; }
+.ac-card .ac-num { font-size: 1.3rem; font-weight: 700; color: var(--text); }
+.ac-card ul { margin: .2rem 0 .6rem; padding-left: 1.2em; color: var(--text-2); font-size: .95rem; line-height: 1.8; }
+.ac-card ul:last-child { margin-bottom: 0; }
+
+/* ---- 状态 ---- */
+.ac-note { margin: 0 0 1.6rem; color: var(--text-2); font-size: .95rem; line-height: 1.7; }
+.ac-state { margin: 0 0 1rem; min-height: 1.4em; color: var(--text-2); font-size: .9rem; line-height: 1.7; }
+.ac-state[data-state="error"] { color: var(--text); }
+.ac-state[data-state="empty"], .ac-empty { color: var(--text-3); }
+.ac-tag {
+  display: inline-block; padding: .1rem .55rem; margin-left: .4rem;
+  border: 1px solid var(--border-2); border-radius: 999px;
+  color: var(--text-3); font-size: .78rem; font-weight: 400; line-height: 1.6;
+  vertical-align: middle; white-space: nowrap;
+}
+.ac-tag--local { color: var(--st-ok, #34d399); border-color: var(--st-ok, #34d399); }
+.ac-tag--pending { color: var(--st-warn, #fbbf24); border-color: var(--st-warn, #fbbf24); }
+.ac-need { color: var(--text-3); font-size: .85rem; }
+.ac-need code { font-family: var(--font-mono); font-size: .9em; }
+
+/* 未接通的按钮：禁用态，不可点、不出假成功提示 */
+.ac-card button[disabled], .ac-card a[aria-disabled="true"] {
+  opacity: .55; cursor: not-allowed;
+}
+.ac-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .8rem; }
+
+/* ---- 身份卡与雏菊 ---- */
+.ac-identity { display: flex; gap: 1.2rem; align-items: flex-start; flex-wrap: wrap; }
+.ac-daisy { flex: 0 0 auto; width: 96px; text-align: center; }
+.ac-daisy svg { width: 96px; height: 96px; display: block; }
+.ac-daisy figcaption { color: var(--text-2); font-size: .85rem; line-height: 1.5; margin-top: .3rem; }
+.ac-identity dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .3rem 1rem; font-size: .95rem; line-height: 1.7; }
+.ac-identity dt { color: var(--text-3); }
+.ac-identity dd { margin: 0; color: var(--text); }
+
+/* 雏菊成长阶段条：种子 → 发芽 → 开花（只反映本地存档，不可购买、不可刷） */
+.ac-stages { display: flex; gap: .5rem; flex-wrap: wrap; margin: .6rem 0; padding: 0; list-style: none; }
+.ac-stages li {
+  padding: .35rem .8rem; border: 1px solid var(--border); border-radius: 999px;
+  color: var(--text-3); font-size: .88rem;
+}
+.ac-stages li.is-now { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
+.ac-milestones { margin: .2rem 0 0; padding-left: 1.2em; color: var(--text-2); font-size: .95rem; line-height: 1.9; }
+.ac-milestones li.is-unlocked { color: var(--text); }
+.ac-milestones .ac-lock { color: var(--text-3); font-size: .85rem; }
+
+/* ---- 表格与空态 ---- */
+.ac-table-wrap { overflow-x: auto; }
+.ac-table { width: 100%; min-width: 36rem; border-collapse: collapse; font-size: .92rem; }
+.ac-table th, .ac-table td { padding: .55rem .7rem; border-bottom: 1px solid var(--border); text-align: left; line-height: 1.6; }
+.ac-table th { color: var(--text-3); font-weight: 600; }
+.ac-table td { color: var(--text-2); }
+
+/* ---- 表单（仅本地偏好是真实可存的） ---- */
+.ac-field { margin: 0 0 1.1rem; }
+.ac-field label { display: block; margin-bottom: .35rem; color: var(--text); font-size: .95rem; }
+.ac-field select, .ac-field input[type="checkbox"] { accent-color: var(--accent); }
+.ac-field select {
+  padding: .45rem .6rem; border: 1px solid var(--border-2); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text); font: inherit; font-size: .95rem;
+}
+.ac-field .ac-hint { margin: .3rem 0 0; color: var(--text-3); font-size: .85rem; line-height: 1.6; }
+.ac-danger {
+  border: 1px solid var(--st-no, #f87171); border-radius: var(--r-lg);
+  padding: 1.1rem 1.2rem; margin: 0 0 2.2rem;
+}
+.ac-danger h2 { color: var(--st-no, #f87171); font-size: 1.05rem; margin: 0 0 .5rem; }
+.ac-danger p { margin: 0 0 .6rem; color: var(--text-2); font-size: .95rem; line-height: 1.7; }
+
+/* 三段式（订阅页）：当前状态 → 变更方式 → 变更后果 */
+.ac-steps { counter-reset: ac-step; margin: 0 0 2.2rem; padding: 0; list-style: none; }
+.ac-steps > li {
+  counter-increment: ac-step;
+  margin: 0 0 1.2rem; padding: 1.1rem 1.2rem 1.1rem 3.2rem; position: relative;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
+}
+.ac-steps > li::before {
+  content: counter(ac-step);
+  position: absolute; left: 1.1rem; top: 1.05rem;
+  width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent);
+  font-weight: 700; font-size: .9rem; line-height: 1.5rem; text-align: center;
+}
+.ac-steps h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
+.ac-steps p, .ac-steps li li { color: var(--text-2); font-size: .95rem; line-height: 1.7; }
+.ac-steps ul { margin: .2rem 0 .6rem; padding-left: 1.2em; }
+
+/* 页脚“站内”栏的个人中心链接不做特殊样式，沿用现有页脚样式。 */
+
+/* 浅色外观偏好：只覆盖本页用到的变量，styles.css 其余部分不动。 */
+html[data-ac-theme="light"] {
+  --bg: #f7f7f8; --bg-2: #ffffff; --surface: #ffffff; --surface-2: #f0f1f3;
+  --border: rgba(11, 14, 20, .12); --border-2: rgba(11, 14, 20, .28);
+  --text: #101014; --text-2: #3d4452; --text-3: #6b7280;
+  --accent: #1a56db; --accent-soft: rgba(26, 86, 219, .1);
+  --nav-bg: rgba(247, 247, 248, .85); --nav-bg-2: rgba(247, 247, 248, .97);
+}
+html[data-ac-theme="light"] body { background: var(--bg); color: var(--text); }
+
+/* 减动效：尊重系统设置；本机开关再叠加一层。 */
+@media (prefers-reduced-motion: reduce) {
+  .ac-card, .ac-tabs a { transition: none; }
+}
+html[data-ac-motion="reduced"] *, html[data-ac-motion="reduced"] *::before, html[data-ac-motion="reduced"] *::after {
+  animation-duration: .01ms !important; transition-duration: .01ms !important;
+}

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>总览雷达 — Marguerite 运营后台</title>
+<meta name="description" content="运营后台总览：早上 60 秒读完今天要干什么。无真实数据源的卡片一律标“未接通”。">
+<link rel="canonical" href="index.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="总览雷达 — Marguerite 运营后台">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="../assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="../site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="../styles.css">
+<script>document.documentElement.classList.add('js');</script>
+<link rel="stylesheet" href="../assets/nav/nav.css">
+<link rel="stylesheet" href="../assets/atlas/atlas.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+  <div class="nav__inner">
+    <a class="brand" href="../index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
+<main id="main">
+  <div class="wrap admin">
+
+<aside class="admin-nav" aria-label="后台导航">
+  <p class="admin-nav__kicker">运营后台</p>
+  <label class="admin-search" for="adminSearch">全局搜索
+    <input type="search" id="adminSearch" data-admin-search placeholder="搜页面名直达，例如“审核”" autocomplete="off">
+  </label>
+  <p class="admin-search__note">第一版只支持搜页面名与分区名直达；搜用户 / 订单 / Skill 对象需后端接口，对象搜索未接通。</p>
+  <div data-admin-search-results aria-live="polite"></div>
+  <nav aria-label="后台分区">
+    <ul class="admin-nav__list">
+<li><a href="index.html" aria-current="page" class="is-current">总览</a></li>
+<li><a href="users.html">用户</a></li>
+<li class="admin-nav__group" aria-label="审核"><span>审核</span><ul>
+<li><a href="review-skills.html">Skill 上架审核</a></li>
+<li><a href="review-demos.html">Demo 广场内容审核</a></li>
+</ul></li>
+<li class="admin-nav__group" aria-label="订单与财务"><span>订单与财务</span><ul>
+<li><a href="orders.html">订单</a></li>
+<li><a href="finance.html">财务总览</a></li>
+</ul></li>
+<li><a href="analytics.html">数据看板</a></li>
+<li><a href="audit.html">审计日志</a></li>
+<li class="admin-nav__group" aria-label="开关与公告"><span>开关与公告</span><ul>
+<li><a href="flags.html">功能开关</a></li>
+<li><a href="announcements.html">公告发布</a></li>
+</ul></li>
+<li><a href="settings.html">后台设置</a></li>
+    </ul>
+  </nav>
+  <div class="admin-nav__steward" aria-label="超级智能监管守护大管家（预留位置）">
+    <span class="admin-nav__steward-name" aria-disabled="true" tabindex="-1">超级智能监管守护大管家</span>
+    <em class="admin-badge admin-badge--soon">即将上线</em>
+    <p>只预留分区位置，不实现大管家本身（另路设计与落地中）。它的每一次自动操作将来都要像人一样进审计日志，不得有无日志的自动操作。</p>
+  </div>
+  <p class="admin-nav__rbac">无权限的分区在导航里不显示；直接访问无权限的分区显示“无权限”，不返回空列表冒充“暂无数据”。当前管理员身份未验证，无法按角色过滤导航；权限 enforcement 需后端，静态页面的隐藏导航不是安全边界。</p>
+</aside>
+    <div class="admin-main">
+      <p class="admin-auth" data-admin-auth role="status">正在确认登录态与角色…</p>
+      <p data-login-host-note role="status" hidden></p>
+      <div data-admin-login hidden>
+        <h2>未登录（HTTP 401）：请先登录后再查看。</h2>
+        <p>后台与个人中心是同一套登录，登录后按角色决定能看到哪些分区。<a href="../login.html">先去登录</a>。未登录时本页不渲染数据表格、不显示“暂无数据”。</p>
+      </div>
+      <div data-admin-data>
+
+<header class="sec-head">
+  <h1 class="sec-title">总览雷达</h1>
+  <p class="sec-take">早上 60 秒读完今天要干什么：今天有什么异常、有什么待办、趋势是涨是跌；深挖去报表页。</p>
+</header>
+<p class="admin-src">数据来源：<strong>未接通</strong>：<code>/api/v1/admin/overview（待审计数、举报计数、待结算计数、飞轮指标汇总）</code>。用量接口 <code>GET /api/v1/account/usage</code> 是用户自看口径，不能直接当全站用量卡片的数据源，须后端另给管理员汇总口径，未确认前相关卡片标“未接通（口径待确认）”。</p><p class="admin-src">可见角色：全部后台角色可见，但卡片按角色过滤：财务角色看不到用户举报明细卡，审核角色看不到结算金额卡。</p>
+<section class="admin-alert" aria-labelledby="alertTitle">
+  <h2 id="alertTitle">异常提醒</h2>
+  <p><em class="admin-badge">未接通</em></p>
+  <p>异常提醒未接通：未处理争议、待验证身份、失败付款、队列积压超 3–5 工作日承诺、举报 1 个工作日未响应——有异常才置顶出现；无异常不写“一切正常”。需要的接口：<code>/api/v1/admin/overview</code>。</p>
+</section>
+<h2>指标卡片</h2>
+<p class="admin-note">每张卡片 = 数值 + 同比 / 环比 + “去详情页”链接；无数据的卡片只显示标题与“未接通”，不显示 0、不显示示例曲线。</p>
+<div class="admin-grid">
+<section class="admin-card" aria-label="待审核 Skill 数"><h3>待审核 Skill 数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/skills</code></p><p><a href="review-skills.html">去 Skill 上架审核队列</a></p></section><section class="admin-card" aria-label="待处理举报数"><h3>待处理举报数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/skills</code></p><p><a href="review-skills.html">去审核队列</a></p></section><section class="admin-card" aria-label="待结算分成笔数"><h3>待结算分成笔数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/finance</code></p><p><a href="finance.html">去财务总览</a></p></section><section class="admin-card" aria-label="本周集市内容净增长"><h3>本周集市内容净增长</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/analytics</code></p><p><a href="analytics.html">去数据看板</a></p></section><section class="admin-card" aria-label="本周成交额与订阅数"><h3>本周成交额与订阅数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/analytics</code></p><p><a href="analytics.html">去数据看板</a></p></section><section class="admin-card" aria-label="分享链接转化"><h3>分享链接转化</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/analytics</code></p><p class="admin-note">飞轮验证指标。口径：分享链接点击 → 注册 → 安装 → 首个作品。</p><p><a href="analytics.html">去数据看板</a></p></section><section class="admin-card" aria-label="全站用量"><h3>全站用量</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/overview（管理员汇总口径待确认）</code></p><p class="admin-note">未接通（口径待确认）：用量接口是用户自看口径，未确认前不作全站用量卡片。</p></section>
+</div>
+<h2>待办清单</h2>
+<p class="admin-note">按队列聚合，每项点开即到对应队列页；计数需接口，未接通前不显示件数。</p>
+<ul class="admin-todos">
+  <li><a href="review-skills.html">Skill 上架审核队列</a> — 待人工复核的提交（计数未接通）</li>
+  <li><a href="review-demos.html">Demo 广场内容审核队列</a> — 待人工复核的作品（计数未接通）</li>
+  <li><a href="finance.html">分成结算</a> — 待结算分成（计数未接通）</li>
+  <li><a href="audit.html">审计日志</a> — 待复核的异常与申诉（计数未接通）</li>
+</ul>
+<h2>快捷区</h2>
+<p class="admin-note">最近访问与已固定页面只存在本机浏览器里（localStorage），不依赖后端、不上传。</p>
+<div class="admin-grid">
+  <section class="admin-card" aria-label="最近访问"><h3>最近访问</h3><div data-admin-recent><p class="admin-note">暂无最近访问记录。</p></div></section>
+  <section class="admin-card" aria-label="已固定页面"><h3>已固定页面</h3><div data-admin-pinned><p class="admin-note">暂无已固定页面。</p></div>
+  <p><button class="btn btn--ghost btn--sm" type="button" data-admin-pin>固定本页到快捷区</button></p></section>
+</div>
+
+      </div>
+      <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；后台接口未接通时所有数据卡片只显示“未接通”。</p></noscript>
+    </div>
+  </div>
+</main>
+
+<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="../index.html">返回首页</a> · <a href="../account.html">我的订单、许可与设备</a> · <a href="index.html">运营后台总览</a> · <a href="../license.html">服务档位</a> · <a href="../download.html">下载</a></p></div><!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
+<img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
+</footer>
+<script src="../login-host-guard.js" defer></script>
+<script src="admin.js" defer></script>
+<script src="../site-auth.js" defer></script>
+<script src="../assets/brand-bloom.js" defer></script>
+<script src="../assets/nav/nav.js" defer></script>
+
+</body>
+</html>

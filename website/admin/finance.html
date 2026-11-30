@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>财务总览 — Marguerite 运营后台</title>
+<meta name="description" content="财务总览：渠道管理、结算总览、对账视图、提现管理。记账主体是公司，结算账户是公司对公账户；全部未接通。">
+<link rel="canonical" href="finance.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="财务总览 — Marguerite 运营后台">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="../assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="../site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="../styles.css">
+<script>document.documentElement.classList.add('js');</script>
+<link rel="stylesheet" href="../assets/nav/nav.css">
+<link rel="stylesheet" href="../assets/atlas/atlas.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+  <div class="nav__inner">
+    <a class="brand" href="../index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
+<main id="main">
+  <div class="wrap admin">
+
+<aside class="admin-nav" aria-label="后台导航">
+  <p class="admin-nav__kicker">运营后台</p>
+  <label class="admin-search" for="adminSearch">全局搜索
+    <input type="search" id="adminSearch" data-admin-search placeholder="搜页面名直达，例如“审核”" autocomplete="off">
+  </label>
+  <p class="admin-search__note">第一版只支持搜页面名与分区名直达；搜用户 / 订单 / Skill 对象需后端接口，对象搜索未接通。</p>
+  <div data-admin-search-results aria-live="polite"></div>
+  <nav aria-label="后台分区">
+    <ul class="admin-nav__list">
+<li><a href="index.html">总览</a></li>
+<li><a href="users.html">用户</a></li>
+<li class="admin-nav__group" aria-label="审核"><span>审核</span><ul>
+<li><a href="review-skills.html">Skill 上架审核</a></li>
+<li><a href="review-demos.html">Demo 广场内容审核</a></li>
+</ul></li>
+<li class="admin-nav__group" aria-label="订单与财务"><span>订单与财务</span><ul>
+<li><a href="orders.html">订单</a></li>
+<li><a href="finance.html" aria-current="page" class="is-current">财务总览</a></li>
+</ul></li>
+<li><a href="analytics.html">数据看板</a></li>
+<li><a href="audit.html">审计日志</a></li>
+<li class="admin-nav__group" aria-label="开关与公告"><span>开关与公告</span><ul>
+<li><a href="flags.html">功能开关</a></li>
+<li><a href="announcements.html">公告发布</a></li>
+</ul></li>
+<li><a href="settings.html">后台设置</a></li>
+    </ul>
+  </nav>
+  <div class="admin-nav__steward" aria-label="超级智能监管守护大管家（预留位置）">
+    <span class="admin-nav__steward-name" aria-disabled="true" tabindex="-1">超级智能监管守护大管家</span>
+    <em class="admin-badge admin-badge--soon">即将上线</em>
+    <p>只预留分区位置，不实现大管家本身（另路设计与落地中）。它的每一次自动操作将来都要像人一样进审计日志，不得有无日志的自动操作。</p>
+  </div>
+  <p class="admin-nav__rbac">无权限的分区在导航里不显示；直接访问无权限的分区显示“无权限”，不返回空列表冒充“暂无数据”。当前管理员身份未验证，无法按角色过滤导航；权限 enforcement 需后端，静态页面的隐藏导航不是安全边界。</p>
+</aside>
+    <div class="admin-main">
+      <p class="admin-auth" data-admin-auth role="status">正在确认登录态与角色…</p>
+      <p data-login-host-note role="status" hidden></p>
+      <div data-admin-login hidden>
+        <h2>未登录（HTTP 401）：请先登录后再查看。</h2>
+        <p>后台与个人中心是同一套登录，登录后按角色决定能看到哪些分区。<a href="../login.html">先去登录</a>。未登录时本页不渲染数据表格、不显示“暂无数据”。</p>
+      </div>
+      <div data-admin-data>
+
+<header class="sec-head">
+  <h1 class="sec-title">财务总览</h1>
+  <p class="sec-take">造血两条线（Pro 订阅、集市抽成）的钱从这里看。本页只写接线关系与字段，不重复写账本设计（财务系统设计稿已上桥）。</p>
+</header>
+<p class="admin-src">数据来源：<strong>未接通</strong>：<code>/api/v1/admin/finance（流水 / 订阅 / 结算 / 对账导出）、/api/v1/admin/orders</code>。支付与财务总览没有真实商户数据；第一版只能是“未接通”状态页 + 接口契约说明，不得展示示例订单、示例金额、示例分成。</p><p class="admin-src">可见角色：所有者、管理员、财务角色、只读角色；审核角色不可见金额与结算明细（只能看到“有 N 笔待结算”这一计数卡片的标题，数字本身未接通前也不显示）。</p>
+<section class="admin-card" aria-label="记账主体与结算账户">
+  <h3>记账主体与结算账户（已定事实）</h3>
+  <p>记账主体是<strong>公司</strong>（Noah 2026-11-30 已定，不是个体户），公司有<strong>对公账户</strong>。四组界面按此设计：用户付款经支付渠道 T+1 结算到<strong>公司对公账户</strong>；创作者提现由公司对公账户打款到创作者个人账户（提现打款到创作者个人账户仍需实名与银行卡，这点不变）。</p>
+</section>
+<h2>三层分离</h2>
+<p class="admin-note">不要混在一页——① 交易流水（每一笔：原币种 + 手续费 + 净额）；② 订阅与发票（按人按周期：计划、周期、续费日、状态、发票下载入口）；③ 报表与对账（汇总与导出：抽成 10–15% 的结算、创作者分成待结算 / 已结算、对账导出 CSV）。订阅与积分是两条分开记的收入线，绝不混记；收到的钱先是负债（积分充值记预收账款、订阅费记递延收入），消耗时才确认为收入。</p>
+<p class="admin-note">已定结论（引用财务系统设计稿，不重复写账本）：分成按次成交立即拆分，模板类建议抽 10%、Skill 类抽 15%，<strong>Pro 订阅收入不分给创作者</strong>；月度汇总（每月 5 日前出汇总单）、月结 + 账期 T+15、提现门槛建议 100 元；对账每日 09:00 对上一日账，订单—渠道账单—银行到账三方勾稽；成本熔断黄线 70%、红线 85%、100% 熔断后降级为 BYOK 而不是停服务。税目与代开口径待会计 / 法务确认，本页不得写死。</p>
+
+<h2>① 渠道管理</h2>
+<p class="admin-note">渠道现在还没接通，所有与真实支付有关的界面一律诚实标“未接通 / 待接入”，只做界面与配置入口，不做假支付、假到账、假对账数据。渠道未接通前，两张卡片只做状态展示与配置入口，<strong>不做假的“测试支付”按钮</strong>。</p>
+<div class="admin-grid">
+  <section class="admin-card" aria-label="微信支付">
+    <h3>微信支付</h3>
+    <p>接入状态：<em class="admin-badge">未接通 / 待接入</em></p>
+    <p class="admin-note">费率：待接通后按渠道协议显示，接通前不写死数字。结算周期：T+1（待接通后按渠道协议确认）。</p>
+    <p><label>商户号配置 <input type="text" autocomplete="off" placeholder="商户号（提交后只存后端配置，不回显）" disabled></label></p>
+    <p><button class="btn btn--sm" type="button" disabled>保存商户号配置</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/settings（支付渠道配置）</code></span></p>
+    <p class="admin-note">商户号、密钥、证书等敏感信息绝不写进前端代码、文档与页面源码；配置接口未接通前输入框与保存按钮均禁用。</p>
+  </section>
+  <section class="admin-card" aria-label="支付宝">
+    <h3>支付宝</h3>
+    <p>接入状态：<em class="admin-badge">未接通 / 待接入</em></p>
+    <p class="admin-note">费率：待接通后按渠道协议显示，接通前不写死数字。结算周期：T+1（待接通后按渠道协议确认）。</p>
+    <p><label>商户号配置 <input type="text" autocomplete="off" placeholder="商户号（提交后只存后端配置，不回显）" disabled></label></p>
+    <p><button class="btn btn--sm" type="button" disabled>保存商户号配置</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/settings（支付渠道配置）</code></span></p>
+    <p class="admin-note">商户号、密钥、证书等敏感信息绝不写进前端代码、文档与页面源码；配置接口未接通前输入框与保存按钮均禁用。</p>
+  </section>
+</div>
+
+<h2>② 结算总览</h2>
+<div class="admin-grid">
+  <section class="admin-card" aria-label="T+1 到账说明">
+    <h3>T+1 到账说明</h3>
+    <p>渠道扣费后 T+1 结算到公司对公账户。到账说明只写规则，不写日期；具体到账日期待渠道接通后按渠道账单显示。</p>
+  </section>
+<section class="admin-card" aria-label="公司对公账户余额"><h3>公司对公账户余额</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/finance（结算总览）</code></p><p class="admin-note">余额在接口接通前不显示任何数字。</p></section><section class="admin-card" aria-label="待结算金额（待结算分成 + 待处理退款）"><h3>待结算金额（待结算分成 + 待处理退款）</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/finance（结算总览）</code></p><p class="admin-note">待结算金额在接口接通前不显示任何数字。</p></section>
+</div>
+
+<h2>③ 对账视图</h2>
+<p class="admin-note">订单—渠道账单—银行到账三方勾稽（财务系统设计稿口径：每日 09:00 对上一日账）。对账单表 <code>mt_reconciliations</code> 状态口径：<code>pending</code> 待对账 / <code>matched</code> 已平 / <code>diff</code> 有差异 / <code>resolved</code> 差异已处理；差异单进 <code>mt_exceptions</code>（<code>recon_diff</code> 对账差异 / <code>payment_anomaly</code> 支付异常 / <code>settlement_dispute</code> 结算争议 / <code>refund_abuse</code> 退款套利嫌疑）。</p>
+<div class="admin-grid">
+<section class="admin-card" aria-label="订单"><h3>订单</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/finance（对账）</code></p></section><section class="admin-card" aria-label="渠道账单"><h3>渠道账单</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/finance（对账）</code></p></section><section class="admin-card" aria-label="银行到账"><h3>银行到账</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/finance（对账）</code></p></section>
+</div>
+<h3>差异列表</h3>
+<div class="admin-table-wrap"><table class="admin-table">
+<thead><tr><th scope="col">对账日期</th><th scope="col">差异类型</th><th scope="col">涉及金额</th><th scope="col">状态</th></tr></thead>
+<tbody><tr><td colspan="4">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>/api/v1/admin/finance（对账）</code></td></tr></tbody>
+</table></div>
+<p class="admin-note">差异列表在接口接通前只写“未接通”，不放示例差异。</p>
+<p><button class="btn btn--sm" type="button" disabled>导出对账 CSV</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/finance（对账导出）</code></span></p>
+
+<h2>④ 提现管理</h2>
+<section class="admin-card" aria-label="提现规则">
+  <h3>提现规则（写死在页面说明区）</h3>
+  <ul>
+    <li>提现门槛建议 100 元；月结 + 账期 T+15；手续费渠道实收、平台不加收。</li>
+    <li>税目与代开口径待会计 / 法务确认，页面不得写死。</li>
+    <li>提现打款到创作者个人账户仍需实名与银行卡；银行卡只存后四位、实名只存掩码，完整卡号与身份证号永不入库、永不上页。</li>
+    <li>提现申请表 <code>mt_payouts</code> 字段口径：金额 <code>amount_minor</code>（分）、手续费 <code>fee_minor</code>（分）、实到 <code>net_minor</code>（分）；状态机 <code>pending</code> 申请 → <code>approved</code> 审批 → <code>paying</code> 打款中 → <code>paid</code> 已到账，<code>rejected</code> / <code>failed</code> 为终态。</li>
+  </ul>
+</section>
+<h3>提现申请列表</h3>
+<div class="admin-table-wrap"><table class="admin-table">
+<thead><tr><th scope="col">申请人</th><th scope="col">金额</th><th scope="col">申请时间</th><th scope="col">状态</th><th scope="col">打款状态</th></tr></thead>
+<tbody><tr><td colspan="5">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>/api/v1/admin/finance（提现）</code></td></tr></tbody>
+</table></div>
+<p class="admin-note">列表在接口接通前为空态 + “未接通”，不编造示例申请。</p>
+<h3>提现审核</h3>
+<p class="admin-note">审核（通过 / 驳回）须进审计日志；打款由公司对公账户出款。</p>
+<p><button class="btn btn--sm" type="button" disabled>通过提现申请</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/finance/payouts/{id}/approve</code></span> <button class="btn btn--sm" type="button" disabled>驳回提现申请</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/finance/payouts/{id}/reject</code></span></p>
+
+<h2>字段与状态口径（与财务系统设计稿接线，不另起一套）</h2>
+<ul>
+  <li>金额一律整数分、积分一律整数、比例一律基点整数。</li>
+  <li>幂等键 <code>business_type:business_id:provider_order_id</code> 唯一索引。</li>
+  <li>订单、结算单、提现单的状态机与字段名以财务系统数据模型（17 张表）为准：<code>mt_payments</code>（<code>pending</code> / <code>paid</code> / <code>reconciled</code> / <code>anomaly</code> / <code>failed</code>）、<code>mt_settlements</code>（月结）、<code>mt_payouts</code>、<code>mt_reconciliations</code>、<code>mt_exceptions</code>、<code>mt_revenue_share_details</code>（<code>pending</code> / <code>settled</code> / <code>voided</code>）。本页不另发明字段。</li>
+</ul>
+
+      </div>
+      <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；后台接口未接通时所有数据卡片只显示“未接通”。</p></noscript>
+    </div>
+  </div>
+</main>
+
+<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="../index.html">返回首页</a> · <a href="../account.html">我的订单、许可与设备</a> · <a href="index.html">运营后台总览</a> · <a href="../license.html">服务档位</a> · <a href="../download.html">下载</a></p></div><!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
+<img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
+</footer>
+<script src="../login-host-guard.js" defer></script>
+<script src="admin.js" defer></script>
+<script src="../site-auth.js" defer></script>
+<script src="../assets/brand-bloom.js" defer></script>
+<script src="../assets/nav/nav.js" defer></script>
+
+</body>
+</html>
