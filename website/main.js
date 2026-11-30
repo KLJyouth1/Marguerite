@@ -801,7 +801,7 @@
   var label = btn ? btn.querySelector('[data-hero-sound-label]') : null;
   var band = document.querySelector('[data-band-video]');
 
-  // 轮播顺序：品牌片 → 鱼群 → 瀑布 → 回到品牌片
+  // 轮播顺序：品牌片 → 鱼群 → 瀑布 → 山顶小屋 → 回到品牌片
   // 品牌片用的是「背景剪辑」clip-promo-bg.mp4（42–54s 霓虹网络 + 78–90s 山顶加冕，
   // 中间 1s 交叉溶解）：完整 90s 片里有开头/结尾的大字标题卡，直接当首屏底图会和站点
   // 自己的 logo 打架。剪辑保留最有电影感的两段，且没有烧录文字。
@@ -809,8 +809,9 @@
     'assets/video/clip-promo-bg.mp4',
     'assets/video/hero.mp4',
     'assets/video/band.mp4',
+    'assets/video/clip-promo-04.mp4',
   ];
-  var CLIP_NAMES = ['品牌片', '深海鱼群', '瀑布'];
+  var CLIP_NAMES = ['品牌片', '深海鱼群', '瀑布', '山顶小屋'];
   var SWAP_READY_TIMEOUT_MS = 4000;
 
   var clipIdx = 0;
@@ -825,7 +826,7 @@
   var pauseIcon = pauseButton ? pauseButton.querySelector('[data-pause-icon]') : null;
   var playIcon = pauseButton ? pauseButton.querySelector('[data-play-icon]') : null;
 
-  // 暴露给自检脚本：轮播清单必须恰好三段（网站自检会断言这个数）
+  // 暴露给自检脚本：轮播清单必须恰好四段（网站自检会断言这个数）
   window.MARGUERITE_HERO_CLIPS = CLIPS.slice();
 
   function canPlay() {
