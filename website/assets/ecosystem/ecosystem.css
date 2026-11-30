@@ -1425,6 +1425,16 @@ button, input, select, textarea { font-family: inherit; }
   .eco-foot__daisy.is-bloom .brand-bloom__petal { animation: none; opacity: 1; transform: rotate(calc(var(--a) * 1deg)) scale(1); }
   .eco-wall__toast { transition: none; }
 }
+
+/* 页脚小屋剪影（生态页）：与 styles.css 的 .foot__cabin 同款，仅类名前缀不同。
+   生态页不加载 styles.css，故规则须在此重复；brand-bloom.js 与雏菊动画不动。 */
+.eco-foot__cabin { position: absolute; left: -24px; bottom: -34px; width: 250px; height: auto; opacity: .55; pointer-events: none; z-index: 0; }
+@media (max-width: 640px) {
+  .eco-foot__cabin { width: 170px; left: -30px; bottom: -24px; opacity: .45; }
+}
+@media (max-width: 400px) {
+  .eco-foot__cabin { display: none; }
+}
 @media (max-width: 720px) {
   .eco-nav__links[data-eco-mobile]:not([hidden]) {
     display: flex;

@@ -1,0 +1,194 @@
+diff --git a/website/assets/brand/svg/cabin-silhouette.svg b/website/assets/brand/svg/cabin-silhouette.svg
+new file mode 100644
+--- /dev/null
++++ b/website/assets/brand/svg/cabin-silhouette.svg
+@@ -0,0 +1,76 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img"
++     aria-label="山顶石砌小屋剪影" fill="rgba(233,240,255,0.52)">
++  <!--
++    Marguerite 页脚小屋剪影 · 原创描摹（非复制素材）
++    描摹依据：website/assets/video/clip-promo-bg.mp4 约 13 秒处全景抽帧
++    （~/workspace/marguerite-website-staging/cabin-still-wide-13s.jpg），
++    22 秒特写（cabin-still-closeup-22s.jpg）用于核对门洞与门口雏菊。
++    画面要素取自静帧：云海山顶的深色石砌小屋、石板坡顶、左中部高烟囱、
++    右端山墙下的拱形门洞、门前台阶、门口一丛白雏菊、脚下嶙峋山岩。
++    剪影化简化：去掉女孩人物（只留她站立的门洞）、云海与石块纹理；
++    门洞与窄窗以 evenodd 镂空表现；屋顶石板只留三道淡缝线。
++    单色浅色填充 rgba(233,240,255,0.52)：与页脚雏菊花瓣描边同 palette。
++    注意：本文件以 <img> 挂载，<img> 内的 SVG 继承不到页面 currentColor，
++    所以填色必须写死在文件内（不是 currentColor）；各页脚底色均为深色
++    （#0B0E14 系，见集成文档 §3），浅色剪影在深色底上可读。
++    若将来改为行内 SVG，可把 fill 改回 currentColor 再由 CSS 控制。
++    详见同目录 cabin-footer-integration-2026-11-30.md §1。
++  -->
++  <title>山顶石砌小屋剪影</title>
++  <desc>云海山顶的石砌小屋：石板坡顶、高烟囱、拱形门洞、门前台阶与一丛雏菊，脚下是嶙峋山岩。</desc>
++
++  <!-- 山岩地基：脚下嶙峋的山顶，与屋身连成一体 -->
++  <path d="M0 172 L34 160 L78 168 L128 158 L176 166 L224 156 L268 164 L320 156
++           L320 200 L0 200 Z"/>
++
++  <!-- 烟囱：左中部高出屋脊，顶有压顶石板 -->
++  <path d="M80 66 L80 20 L84 16 L100 16 L104 20 L104 66 Z"/>
++  <path d="M76 18 L108 18 L108 10 L76 10 Z"/>
++
++  <!-- 石板坡顶：长坡面，左檐低、右端山墙处收；三道淡缝线暗示石板层叠 -->
++  <path d="M6 102 L168 60 L296 94 L296 106 L168 74 L6 114 Z"/>
++  <g fill="none" stroke="#e9f0ff" stroke-width="1.4" opacity="0.28">
++    <path d="M52 100 L58 112"/>
++    <path d="M118 82 L124 95"/>
++    <path d="M196 76 L202 89"/>
++    <path d="M252 88 L258 100"/>
++  </g>
++
++  <!-- 屋身：石墙；门洞（右端拱形）与左墙窄窗以 evenodd 镂空 -->
++  <path fill-rule="evenodd" d="M22 114 L292 106 L292 158 L22 158 Z
++           M236 158 L236 124 Q249 108 262 124 L262 158 Z
++           M60 146 L60 124 L72 124 L72 146 Z"/>
++  <!-- 石墙两道淡横缝（仅暗示砌石层，不写石块纹理） -->
++  <g fill="none" stroke="#e9f0ff" stroke-width="1.2" opacity="0.22">
++    <path d="M28 132 L228 128"/>
++    <path d="M28 146 L228 142"/>
++  </g>
++
++  <!-- 门前台阶：两级 -->
++  <path d="M228 158 L272 158 L272 164 L228 164 Z"/>
++  <path d="M222 164 L278 164 L278 170 L222 170 Z"/>
++
++  <!-- 门口雏菊丛：三朵小花（花盘 + 五瓣），呼应页脚雏菊与片中门前白雏菊 -->
++  <g>
++    <path d="M276 170 L276 150 M286 170 L286 154 M268 170 L268 156"
++          fill="none" stroke="#e9f0ff" stroke-width="1.6"/>
++    <g>
++      <circle cx="276" cy="146" r="3.2"/>
++      <circle cx="272.5" cy="143" r="1.4"/><circle cx="279.5" cy="143" r="1.4"/>
++      <circle cx="272.5" cy="148.5" r="1.4"/><circle cx="279.5" cy="148.5" r="1.4"/>
++      <circle cx="276" cy="141.5" r="1.4"/>
++    </g>
++    <g>
++      <circle cx="286" cy="150" r="2.8"/>
++      <circle cx="283" cy="147.5" r="1.2"/><circle cx="289" cy="147.5" r="1.2"/>
++      <circle cx="283" cy="152.5" r="1.2"/><circle cx="289" cy="152.5" r="1.2"/>
++      <circle cx="286" cy="146" r="1.2"/>
++    </g>
++    <g>
++      <circle cx="268" cy="152" r="2.6"/>
++      <circle cx="265.2" cy="149.6" r="1.1"/><circle cx="270.8" cy="149.6" r="1.1"/>
++      <circle cx="265.2" cy="154.4" r="1.1"/><circle cx="270.8" cy="154.4" r="1.1"/>
++      <circle cx="268" cy="148.4" r="1.1"/>
++    </g>
++  </g>
++</svg>
+diff --git a/website/styles.css b/website/styles.css
+--- a/website/styles.css
++++ b/website/styles.css
+@@ -2098,6 +2098,19 @@
+ @media (prefers-reduced-motion: reduce) {
+   .foot__daisy.is-bloom .brand-bloom__petal { animation: none; opacity: 1; transform: rotate(calc(var(--a) * 1deg)) scale(1); }
+ }
++
++/* 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹（assets/brand/svg/cabin-silhouette.svg）。
++   只加元素与样式；brand-bloom.js、雏菊动画、视频文件一字不动。小屋为静态 SVG，无动画。 */
++.foot__cabin { position: absolute; left: -24px; bottom: -34px; width: 250px; height: auto; opacity: .55; pointer-events: none; z-index: 0; }
++@media (max-width: 640px) {
++  .foot__cabin { width: 170px; left: -30px; bottom: -24px; opacity: .45; }
++}
++@media (max-width: 400px) {
++  .foot__cabin { display: none; }
++}
+ 
+ /* 首页直白说明：这是什么 / 怎么用 */
+ .plain-intro{padding:clamp(2.2rem,4vw,3.6rem) 0;border-top:1px solid var(--border);background:var(--bg);}
+diff --git a/website/assets/ecosystem/ecosystem.css b/website/assets/ecosystem/ecosystem.css
+--- a/website/assets/ecosystem/ecosystem.css
++++ b/website/assets/ecosystem/ecosystem.css
+@@ -1423,6 +1423,19 @@
+ @media (prefers-reduced-motion: reduce) {
+   .eco-foot__daisy.is-bloom .brand-bloom__petal { animation: none; opacity: 1; transform: rotate(calc(var(--a) * 1deg)) scale(1); }
+   .eco-wall__toast { transition: none; }
+ }
++
++/* 页脚小屋剪影（生态页）：与 styles.css 的 .foot__cabin 同款，仅类名前缀不同。
++   生态页不加载 styles.css，故规则须在此重复；brand-bloom.js 与雏菊动画不动。 */
++.eco-foot__cabin { position: absolute; left: -24px; bottom: -34px; width: 250px; height: auto; opacity: .55; pointer-events: none; z-index: 0; }
++@media (max-width: 640px) {
++  .eco-foot__cabin { width: 170px; left: -30px; bottom: -24px; opacity: .45; }
++}
++@media (max-width: 400px) {
++  .eco-foot__cabin { display: none; }
++}
+ 
+ @media (max-width: 720px) {
+   .eco-nav__links[data-eco-mobile]:not([hidden]) {
+diff --git a/website/pro.css b/website/pro.css
+--- a/website/pro.css
++++ b/website/pro.css
+@@ -319,7 +319,18 @@
+   .foot__grid { grid-template-columns: 1fr 1fr; }
+ }
+ 
+-.foot { border-top: 1px solid var(--line); padding: 44px clamp(16px, 4vw, 40px) 36px; }
++/* 页脚小屋剪影（pro 页）：pro.css 没有雏菊定位规则，.foot 也无 position，
++   故此处一并给 .foot 补 position:relative + overflow:hidden（与 styles.css 的 .foot 对齐）。
++   副作用：此前无定位样式的雏菊也因此获得定位包含块；雏菊代码本身不动。 */
++.foot { position: relative; overflow: hidden; border-top: 1px solid var(--line); padding: 44px clamp(16px, 4vw, 40px) 36px; }
++.foot__cabin { position: absolute; left: -24px; bottom: -34px; width: 250px; height: auto; opacity: .55; pointer-events: none; z-index: 0; }
++@media (max-width: 640px) {
++  .foot__cabin { width: 170px; left: -30px; bottom: -24px; opacity: .45; }
++}
++@media (max-width: 400px) {
++  .foot__cabin { display: none; }
++}
+ .foot__grid { max-width: var(--max); margin: 0 auto; display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 28px; }
+ .foot b { font-size: 12px; letter-spacing:.02em; }
+ .foot p { margin: 10px 0 0; color: var(--text-3); font-size: 12.5px; max-width: 420px; }
+diff --git a/website/login.html b/website/login.html
+--- a/website/login.html
++++ b/website/login.html
+@@ -80,6 +80,7 @@
+ .foot__daisy.is-bloom .brand-bloom__petal{animation:footDaisyBloom 1.15s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 55ms)}
+ @keyframes footDaisyBloom{0%{opacity:0;transform:rotate(calc(var(--a) * 1deg)) scale(.12)}60%{opacity:1}100%{opacity:1;transform:rotate(calc(var(--a) * 1deg)) scale(1)}}
+ @media (max-width:640px){.foot__daisy{width:220px;height:220px;right:-60px;bottom:-58px;opacity:.38}}
++/* 页脚小屋剪影（login 页内联样式；本页不引 styles.css，雏菊代码为内嵌副本——只加小屋规则，不改内嵌的雏菊代码） */
++.foot__cabin{position:absolute;left:-24px;bottom:-34px;width:250px;height:auto;opacity:.55;pointer-events:none;z-index:0}
++@media (max-width:640px){.foot__cabin{width:170px;left:-30px;bottom:-24px;opacity:.45}}
++@media (max-width:400px){.foot__cabin{display:none}}
+ @media (prefers-reduced-motion:reduce){.foot__daisy.is-bloom .brand-bloom__petal{animation:none;opacity:1;transform:rotate(calc(var(--a) * 1deg)) scale(1)}}
+ @media (max-width:820px){.auth{grid-template-columns:1fr}.intro{order:2}}
+ @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@@ -165,6 +166,8 @@
+ <footer class="foot">
+   <div class="wrap"><p>Marguerite — 本地优先的桌面 AI Agent 工作台 · <a href="index.html">返回首页</a> · <a href="control.html">控制台</a></p></div>
++  <!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
++  <img class="foot__cabin" src="assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
+ </footer>
+ 
+ <script>
+diff --git a/website/index.html b/website/index.html
+--- a/website/index.html
++++ b/website/index.html
+@@ -495,6 +495,8 @@
+   <p class="foot__end">站内数字与口径见各节注记；没有分项的地方明确写「未分项统计」，不用 0 冒充。</p>
+   <!-- 后台连通状态：同源部署下显示真实版本与时间；不可达时写明失败原因，不写成「暂无数据」。 -->
+   <p class="foot__status" data-backend-status data-backend-scope="status" hidden></p>
++  <!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
++  <img class="foot__cabin" src="assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
+ </footer>
+ 
+ <!-- 窄屏常驻下载条：过了首屏才出现，到下载区自动收起 -->
+# --- 其余 19 个有页脚页面的 <img> 接入（与上面 index.html / login.html 同款，只改类名） ---
+# 在每个页面关闭其 .foot / .eco-foot 的 </footer> 之前，紧贴插入下面一行（连同注释行）；
+# .foot 页用 class="foot__cabin"，.eco-foot 页用 class="eco-foot__cabin"，src 一律相同。
+#   <img class="foot__cabin" src="assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
+#   <img class="eco-foot__cabin" src="assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
+# .foot 页（15 个，除已给补丁的 index.html、login.html 外 13 个）：
+#   404.html / account.html / activate.html / assets.html / changelog.html / checkout.html /
+#   docs.html（注意：本页有两个 <footer>，只加在后一个、即 class="foot" 的那一个里，勿加进 L351 的 <footer class="op__prov">）/
+#   download.html / field-notes.html / license.html / omnipilot.html / product.html / usage.html
+# .eco-foot 页（5 个）：
+#   control.html / ecosystem.html / games.html / legal.html / works.html
+# 无页脚、不接入（2 个）：
+#   market.html（2 秒自动跳转到 ecosystem.html 的过渡页，无 <footer>；跳转后由 ecosystem.html 的页脚承接）
+#   index.en.html（英文页，无 <footer>、无 brand-bloom 引用；加页脚超出本次任务范围）
+# 补丁不含这 19 行逐页 diff：逐页插入点均为“该页页脚的 </footer> 之前”，
+# 应用时按上表逐页插入即可；verify-cabin-footer.py 会核对集成文档已列出全部 21 个有页脚页面。

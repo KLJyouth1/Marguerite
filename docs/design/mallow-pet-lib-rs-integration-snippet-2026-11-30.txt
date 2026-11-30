@@ -1,0 +1,51 @@
+# lib.rs 合入片段（staged 说明，不要直接改桥上 lib.rs）
+
+合入位置：`gui/src-tauri/src/lib.rs`（桥头 e6b8157d 上的版本，
+含 batch-9 的 pet-overlay 命令与 batch-13 的 toolchain_probe）。
+
+## 1. 声明模块（放在 `mod device_control;` / `mod toolchain_probe;` 附近）
+
+```rust
+mod mallow_pet;
+```
+
+## 2. 注册命令（放进 `invoke_handler` 的命令列表，与既有
+## `pet_overlay_show` / `pet_overlay_hide` / `pet_overlay_toggle` 并列，
+## 不改、不删既有命令）
+
+```rust
+mallow_pet::mallow_pet_show,
+mallow_pet::mallow_pet_hide,
+mallow_pet::mallow_pet_toggle,
+mallow_pet::mallow_pet_open_chat,
+```
+
+注意：`mallow_pet.rs` 里的 4 个命令已写成 `pub(crate)`，`mod mallow_pet;`
+声明后 lib.rs 可直接引用；不要再把函数体复制一份进 lib.rs（像
+pet-overlay 那样内联是另一条路，二选一，不要两份）。
+
+## 3. 关窗拦截（`should_hide_instead_of_close`，batch-9 已有）
+
+既有函数只拦 `label == "main"`，并注释说明 `pet-overlay` /
+`task-overlay` 是独立 webview、用户点关闭就是想关掉浮窗。
+Mallow 同理：**不要**把 `"mallow-pet"` 加进拦截名单。
+用户点桌宠窗口的关闭（如果以后给了关闭按钮）就是想关掉它；
+隐藏走菜单 / `mallow_pet_hide` / 托盘。
+
+## 4. 同批必须一起改的三处（缺一不可）
+
+1. 本文件（模块 + invoke_handler）；
+2. `gui/src-tauri/build.rs` 的 `AppManifest::commands` 清单
+   （加 `mallow_pet_show` / `mallow_pet_hide` / `mallow_pet_toggle` /
+   `mallow_pet_open_chat`，见 capabilities 补法 §2）；
+3. `gui/src-tauri/capabilities/default.json`
+   （`windows` 加 `"mallow-pet"`，`permissions` 加 9 条
+   `core:window:allow-*` 与 4 条 `allow-mallow-pet-*`，
+   见 capabilities 补法 §1）。
+
+## 5. 合入前检查（Windows 本机）
+
+- `cargo check` 0 报错；`cargo test mallow_pet` 3/3 通过；
+- 与本机未暂存改动逐行比对（batch-9 的教训：lib.rs 本机可能有
+  未提交改动，推前必须先比对，不能直接覆盖）；
+- release 下实测托盘恢复与 ACL 反向验证（见 capabilities 补法 §4）。

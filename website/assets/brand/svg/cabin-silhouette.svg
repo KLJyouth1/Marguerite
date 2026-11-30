@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img"
+     aria-label="山顶石砌小屋剪影" fill="rgba(233,240,255,0.52)">
+  <!--
+    Marguerite 页脚小屋剪影 · 原创描摹（非复制素材）
+    描摹依据：website/assets/video/clip-promo-bg.mp4 约 13 秒处全景抽帧
+    （~/workspace/marguerite-website-staging/cabin-still-wide-13s.jpg），
+    22 秒特写（cabin-still-closeup-22s.jpg）用于核对门洞与门口雏菊。
+    画面要素取自静帧：云海山顶的深色石砌小屋、石板坡顶、左中部高烟囱、
+    右端山墙下的拱形门洞、门前台阶、门口一丛白雏菊、脚下嶙峋山岩。
+    剪影化简化：去掉女孩人物（只留她站立的门洞）、云海与石块纹理；
+    门洞与窄窗以 evenodd 镂空表现；屋顶石板只留三道淡缝线。
+    单色浅色填充 rgba(233,240,255,0.52)：与页脚雏菊花瓣描边同 palette。
+    注意：本文件以 <img> 挂载，<img> 内的 SVG 继承不到页面 currentColor，
+    所以填色必须写死在文件内（不是 currentColor）；各页脚底色均为深色
+    （#0B0E14 系，见集成文档 §3），浅色剪影在深色底上可读。
+    若将来改为行内 SVG，可把 fill 改回 currentColor 再由 CSS 控制。
+    详见同目录 cabin-footer-integration-2026-11-30.md §1。
+  -->
+  <title>山顶石砌小屋剪影</title>
+  <desc>云海山顶的石砌小屋：石板坡顶、高烟囱、拱形门洞、门前台阶与一丛雏菊，脚下是嶙峋山岩。</desc>
+
+  <!-- 山岩地基：脚下嶙峋的山顶，与屋身连成一体 -->
+  <path d="M0 172 L34 160 L78 168 L128 158 L176 166 L224 156 L268 164 L320 156
+           L320 200 L0 200 Z"/>
+
+  <!-- 烟囱：左中部高出屋脊，顶有压顶石板 -->
+  <path d="M80 66 L80 20 L84 16 L100 16 L104 20 L104 66 Z"/>
+  <path d="M76 18 L108 18 L108 10 L76 10 Z"/>
+
+  <!-- 石板坡顶：长坡面，左檐低、右端山墙处收；三道淡缝线暗示石板层叠 -->
+  <path d="M6 102 L168 60 L296 94 L296 106 L168 74 L6 114 Z"/>
+  <g fill="none" stroke="#e9f0ff" stroke-width="1.4" opacity="0.28">
+    <path d="M52 100 L58 112"/>
+    <path d="M118 82 L124 95"/>
+    <path d="M196 76 L202 89"/>
+    <path d="M252 88 L258 100"/>
+  </g>
+
+  <!-- 屋身：石墙；门洞（右端拱形）与左墙窄窗以 evenodd 镂空 -->
+  <path fill-rule="evenodd" d="M22 114 L292 106 L292 158 L22 158 Z
+           M236 158 L236 124 Q249 108 262 124 L262 158 Z
+           M60 146 L60 124 L72 124 L72 146 Z"/>
+  <!-- 石墙两道淡横缝（仅暗示砌石层，不写石块纹理） -->
+  <g fill="none" stroke="#e9f0ff" stroke-width="1.2" opacity="0.22">
+    <path d="M28 132 L228 128"/>
+    <path d="M28 146 L228 142"/>
+  </g>
+
+  <!-- 门前台阶：两级 -->
+  <path d="M228 158 L272 158 L272 164 L228 164 Z"/>
+  <path d="M222 164 L278 164 L278 170 L222 170 Z"/>
+
+  <!-- 门口雏菊丛：三朵小花（花盘 + 五瓣），呼应页脚雏菊与片中门前白雏菊 -->
+  <g>
+    <path d="M276 170 L276 150 M286 170 L286 154 M268 170 L268 156"
+          fill="none" stroke="#e9f0ff" stroke-width="1.6"/>
+    <g>
+      <circle cx="276" cy="146" r="3.2"/>
+      <circle cx="272.5" cy="143" r="1.4"/><circle cx="279.5" cy="143" r="1.4"/>
+      <circle cx="272.5" cy="148.5" r="1.4"/><circle cx="279.5" cy="148.5" r="1.4"/>
+      <circle cx="276" cy="141.5" r="1.4"/>
+    </g>
+    <g>
+      <circle cx="286" cy="150" r="2.8"/>
+      <circle cx="283" cy="147.5" r="1.2"/><circle cx="289" cy="147.5" r="1.2"/>
+      <circle cx="283" cy="152.5" r="1.2"/><circle cx="289" cy="152.5" r="1.2"/>
+      <circle cx="286" cy="146" r="1.2"/>
+    </g>
+    <g>
+      <circle cx="268" cy="152" r="2.6"/>
+      <circle cx="265.2" cy="149.6" r="1.1"/><circle cx="270.8" cy="149.6" r="1.1"/>
+      <circle cx="265.2" cy="154.4" r="1.1"/><circle cx="270.8" cy="154.4" r="1.1"/>
+      <circle cx="268" cy="148.4" r="1.1"/>
+    </g>
+  </g>
+</svg>

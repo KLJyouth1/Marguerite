@@ -2101,6 +2101,16 @@ body{
   .foot__daisy.is-bloom .brand-bloom__petal { animation: none; opacity: 1; transform: rotate(calc(var(--a) * 1deg)) scale(1); }
 }
 
+/* 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹（assets/brand/svg/cabin-silhouette.svg）。
+   只加元素与样式；brand-bloom.js、雏菊动画、视频文件一字不动。小屋为静态 SVG，无动画。 */
+.foot__cabin { position: absolute; left: -24px; bottom: -34px; width: 250px; height: auto; opacity: .55; pointer-events: none; z-index: 0; }
+@media (max-width: 640px) {
+  .foot__cabin { width: 170px; left: -30px; bottom: -24px; opacity: .45; }
+}
+@media (max-width: 400px) {
+  .foot__cabin { display: none; }
+}
+
 /* 首页直白说明：这是什么 / 怎么用 */
 .plain-intro{padding:clamp(2.2rem,4vw,3.6rem) 0;border-top:1px solid var(--border);background:var(--bg);}
 .plain-intro__grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(1.6rem,4vw,4rem);align-items:start;}

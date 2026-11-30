@@ -203,6 +203,7 @@
             ✓ Test
           </button>
         </div>
+        <p v-if="fullAuthEnabled" class="coding__full-auth-note" data-testid="full-auth-notice" role="status">完全授权已开启：Run / Test 不再弹出审批卡，直接执行；每次执行都会记入本地审批记录。</p>
         <dl class="coding__run-meta">
           <div>
             <dt>Active target</dt>
@@ -286,6 +287,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { applyProbeToTargets, probeToolchains } from '../../composables/useToolchainProbe'
 import { useToolchainDisplayPrefs } from '../../composables/useToolchainDisplayPrefs'
+import { useFullAuthorization } from '../../composables/useFullAuthorization'
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
@@ -538,6 +540,18 @@ const lastRequest = ref<string | null>(null)
 const terminalOpen = ref(false)
 const buildDetailsOpen = ref(false)
 const pendingAction = ref<{ kind: 'run' | 'test' } | null>(null)
+
+/* Full authorization (ref #9 extension): an explicit user opt-in that
+ * skips the approval card for Run / Test. Default off; the decision
+ * point re-reads storage (isEnabledNow), so flipping the switch in
+ * Settings takes effect without remounting. Every skip is written to
+ * the local audit log via recordSkip(). The backend approval chain
+ * (approval_decide) is untouched — this only stops the card popping.
+ * 注意：模板里必须用顶层 fullAuthEnabled，不要写 fullAuth.enabled——
+ * 嵌在普通对象里的 ref 在模板中不会自动解包，会恒为真，提示行将
+ * 永远显示（2026-11-30 harness 首跑 4 个测试因此失败，已修）。 */
+const fullAuth = useFullAuthorization()
+const fullAuthEnabled = fullAuth.enabled
 const rememberAlways = ref(false)
 const rememberedProjects = ref<Set<string>>(new Set())
 const capsuleVisible = ref(false)
@@ -613,6 +627,11 @@ function requestTest(): void {
 }
 
 function requestAction(kind: 'run' | 'test'): void {
+  if (fullAuth.isEnabledNow()) {
+    fullAuth.recordSkip({ action: kind, surface: 'coding', detail: currentProjectId.value })
+    doRequest(kind)
+    return
+  }
   if (rememberedProjects.value.has(currentProjectId.value)) {
     doRequest(kind)
     return
@@ -745,6 +764,9 @@ defineExpose({
   approvePending,
   denyPending,
   revokeRemembered,
+  setFullAuthorization: fullAuth.setEnabled,
+  fullAuthorizationEnabled: fullAuth.enabled,
+  fullAuthorizationAuditLog: fullAuth.auditLog,
   dismissCapsule,
   reprobeToolchain,
   showIosCard,
@@ -989,6 +1011,7 @@ defineExpose({
 }
 .coding__run-note { color: var(--slate-400); font-size: 11px; margin: 8px 0; }
 .coding__run-actions { display: flex; gap: 6px; }
+.coding__full-auth-note { color: var(--amber, #b45309); font-size: 11px; margin: 8px 0 0; line-height: 1.6; }
 .coding__btn {
   background: var(--slate-800);
   color: var(--slate-200);

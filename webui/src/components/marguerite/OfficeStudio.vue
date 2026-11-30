@@ -214,6 +214,7 @@
           Export .pptx — via office pack
         </button>
       </div>
+      <p v-if="fullAuthEnabled" class="office__full-auth-note" data-testid="full-auth-notice" role="status">完全授权已开启：.docx / .pptx 导出不再弹出确认卡，直接执行；每次导出都会记入本地审批记录。</p>
       <p v-if="exportNote" class="office__export-note" data-testid="export-note" role="status">{{ exportNote }}</p>
     </footer>
 
@@ -274,6 +275,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
 import { useCapabilityPacks } from '@/capabilities/packs/store'
+import { useFullAuthorization } from '../../composables/useFullAuthorization'
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
@@ -420,6 +422,19 @@ export interface OfficeDelivery {
 
 const deliveries = ref<OfficeDelivery[]>([])
 const pendingPack = ref<'docx' | 'pptx' | null>(null)
+
+/* Full authorization (ref #9 extension): an explicit user opt-in that
+ * skips the approval card for .docx / .pptx export. Default off; the
+ * decision point re-reads storage (isEnabledNow), so flipping the
+ * switch in Settings takes effect without remounting. Every skip is
+ * written to the local audit log via recordSkip(). The backend approval
+ * chain (approval_decide) is untouched — this only stops the card
+ * popping. .md / .html stay direct as before (they never had a card).
+ * 注意：模板里必须用顶层 fullAuthEnabled，不要写 fullAuth.enabled——
+ * 嵌在普通对象里的 ref 在模板中不会自动解包，会恒为真，提示行将
+ * 永远显示（2026-11-30 harness 首跑 4 个测试因此失败，已修）。 */
+const fullAuth = useFullAuthorization()
+const fullAuthEnabled = fullAuth.enabled
 let deliveryCounter = 0
 
 /** One-sentence office status (ref #2, level 1). */
@@ -713,6 +728,15 @@ function downloadFromUrl(url: string, filename: string): void {
  *  ran the pack at once. */
 function exportOfficePack(format: OfficePackFormat): void {
   if (exportBusy.value) return
+  if (fullAuth.isEnabledNow()) {
+    fullAuth.recordSkip({
+      action: format === 'docx' ? 'export-docx' : 'export-pptx',
+      surface: 'office',
+      detail: `${docType.value} · .${format}`,
+    })
+    void doExportOfficePack(format)
+    return
+  }
   pendingPack.value = format
 }
 
@@ -840,6 +864,9 @@ defineExpose({
   exportBusy,
   approvePack,
   denyPack,
+  setFullAuthorization: fullAuth.setEnabled,
+  fullAuthorizationEnabled: fullAuth.enabled,
+  fullAuthorizationAuditLog: fullAuth.auditLog,
   dismissDelivery,
   redownload,
   pendingPack,
@@ -998,6 +1025,7 @@ defineExpose({
 .office__export { border-top: 1px solid var(--line); padding-top: 16px; }
 .office__export-group { display: flex; gap: 10px; flex-wrap: wrap; }
 .office__export-note { margin-top: 10px; color: var(--ink-soft); font-style: italic; }
+.office__full-auth-note { margin-top: 10px; color: var(--amber, #b45309); font-size: 12px; }
 
 /* Approval card (ref #9): shield + title + explanation; "Allow once"
    (ink-blue, first) vs "Decline" (ghost). */

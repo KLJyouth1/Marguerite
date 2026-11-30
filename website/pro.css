@@ -319,7 +319,17 @@ code { font-family: var(--mono); font-size: .92em; color: #DBEAFE; background: r
 .closing__cta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 
 /* foot */
-.foot { border-top: 1px solid var(--line); padding: 44px clamp(16px, 4vw, 40px) 36px; }
+/* 页脚小屋剪影（pro 页）：pro.css 没有雏菊定位规则，.foot 也无 position，
+   故此处一并给 .foot 补 position:relative + overflow:hidden（与 styles.css 的 .foot 对齐）。
+   副作用：此前无定位样式的雏菊也因此获得定位包含块；雏菊代码本身不动。 */
+.foot { position: relative; overflow: hidden; border-top: 1px solid var(--line); padding: 44px clamp(16px, 4vw, 40px) 36px; }
+.foot__cabin { position: absolute; left: -24px; bottom: -34px; width: 250px; height: auto; opacity: .55; pointer-events: none; z-index: 0; }
+@media (max-width: 640px) {
+  .foot__cabin { width: 170px; left: -30px; bottom: -24px; opacity: .45; }
+}
+@media (max-width: 400px) {
+  .foot__cabin { display: none; }
+}
 .foot__grid { max-width: var(--max); margin: 0 auto; display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 28px; }
 .foot b { font-size: 12px; letter-spacing:.02em; }
 .foot p { margin: 10px 0 0; color: var(--text-3); font-size: 12.5px; max-width: 420px; }

@@ -1,0 +1,20 @@
+{
+  "app": {
+    "windows": [
+      {
+        "acceptFirstMouse": true,
+        "alwaysOnTop": true,
+        "decorations": false,
+        "height": 208,
+        "label": "mallow-pet",
+        "resizable": false,
+        "skipTaskbar": true,
+        "title": "Mallow",
+        "transparent": true,
+        "url": "/mallow-pet",
+        "visible": false,
+        "width": 168
+      }
+    ]
+  }
+}
