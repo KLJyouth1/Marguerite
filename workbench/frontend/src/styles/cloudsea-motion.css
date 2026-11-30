@@ -1,0 +1,153 @@
+/* =====================================================================
+   Cloudsea motion — 云海主题动效类（STYLE-BRIEF §5）
+   ---------------------------------------------------------------------
+   8 个契约类名，全部只用本文件内定义的 @keyframes 与
+   cloudsea-tokens.css 的 --cs-t-* 时长变量。气质：温柔克制，
+   不花哨、不卡顿。全部动效在 prefers-reduced-motion: reduce 下停掉
+   （global.css 已有此模式，本文件同样加）。
+   ===================================================================== */
+
+/* ---- 固定花瓣飘落层（≤12 片，CSS 绘制花瓣形状，勿用图片） ----
+   用法：<div class="cs-petals" aria-hidden="true"><i></i>×12</div>。
+   每片 <i> 为一枚 CSS 花瓣（圆角椭圆），nth-child 分散位置/延迟/大小；
+   实际片数由 B 的 CloudseaBackdrop 控制，本类只提供容器与动画。 */
+.cs-petals {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.cs-petals i {
+  position: absolute;
+  top: -4vh;
+  display: block;
+  width: 12px;
+  height: 18px;
+  border-radius: 100% 4px 100% 4px;
+  background: var(--cs-petal-pink);
+  opacity: 0.75;
+  animation: cs-petal-fall var(--cs-t-petal);
+}
+.cs-petals i:nth-child(3n) { background: var(--cs-sky-mid); }
+.cs-petals i:nth-child(4n) { background: var(--cs-lavender-soft); width: 9px; height: 14px; }
+.cs-petals i:nth-child(1) { left: 6%; animation-delay: 0s; }
+.cs-petals i:nth-child(2) { left: 14%; animation-delay: -2s; }
+.cs-petals i:nth-child(3) { left: 23%; animation-delay: -5s; }
+.cs-petals i:nth-child(4) { left: 31%; animation-delay: -8s; }
+.cs-petals i:nth-child(5) { left: 40%; animation-delay: -3s; }
+.cs-petals i:nth-child(6) { left: 48%; animation-delay: -10s; }
+.cs-petals i:nth-child(7) { left: 57%; animation-delay: -6s; }
+.cs-petals i:nth-child(8) { left: 65%; animation-delay: -1s; }
+.cs-petals i:nth-child(9) { left: 73%; animation-delay: -12s; }
+.cs-petals i:nth-child(10) { left: 81%; animation-delay: -4s; }
+.cs-petals i:nth-child(11) { left: 89%; animation-delay: -9s; }
+.cs-petals i:nth-child(12) { left: 96%; animation-delay: -7s; }
+@keyframes cs-petal-fall {
+  0% { transform: translate3d(0, -4vh, 0) rotate(0deg); opacity: 0; }
+  8% { opacity: 0.75; }
+  50% { transform: translate3d(3vw, 50vh, 0) rotate(180deg); }
+  92% { opacity: 0.75; }
+  100% { transform: translate3d(-2vw, 104vh, 0) rotate(340deg); opacity: 0; }
+}
+
+/* ---- 流动云海层（CSS 渐变/径向云团，勿用图片） ----
+   用法：<div class="cs-clouds" aria-hidden="true"></div>，配合
+   cloudsea-effects.css 的 .cs-cloudsea 层叠使用。 */
+.cs-clouds {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 22% at 20% 78%, rgba(255, 255, 255, 0.75) 0%, transparent 70%),
+    radial-gradient(ellipse 55% 20% at 62% 84%, rgba(233, 240, 255, 0.8) 0%, transparent 70%),
+    radial-gradient(ellipse 45% 18% at 88% 72%, rgba(230, 222, 245, 0.7) 0%, transparent 70%);
+  background-size: 200% 100%;
+  animation: cs-cloud-drift var(--cs-t-cloud);
+}
+@keyframes cs-cloud-drift {
+  from { background-position: 0% 0; }
+  to { background-position: -100% 0; }
+}
+
+/* ---- Mallow 呼吸（2.4s） ---- */
+.cs-breathe {
+  animation: cs-breathe var(--cs-t-breathe);
+  transform-origin: 50% 60%;
+}
+@keyframes cs-breathe {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50% { transform: scale(1.03) translateY(-1px); }
+}
+
+/* ---- 面板进入（淡入 + 上移 8px，320ms） ---- */
+.cs-page-enter {
+  animation: cs-page-enter var(--cs-t-enter);
+}
+@keyframes cs-page-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- 加载微光 ---- */
+.cs-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.cs-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.55) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: cs-shimmer 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes cs-shimmer {
+  to { transform: translateX(100%); }
+}
+
+/* ---- 按钮按压（scale 0.97，120ms） ---- */
+.cs-press {
+  transition: transform 120ms ease;
+}
+.cs-press:active {
+  transform: scale(0.97);
+}
+
+/* ---- 雏菊缓慢旋转（24s 一圈，仅装饰位） ---- */
+.cs-daisy-spin-slow {
+  animation: cs-daisy-spin 24s linear infinite;
+}
+@keyframes cs-daisy-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---- 通用淡入上浮 ---- */
+.cs-fade-up {
+  animation: cs-fade-up var(--cs-t-enter);
+}
+@keyframes cs-fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- 减弱动效：全部停掉 ---- */
+@media (prefers-reduced-motion: reduce) {
+  .cs-petals,
+  .cs-petals i,
+  .cs-clouds,
+  .cs-breathe,
+  .cs-page-enter,
+  .cs-shimmer,
+  .cs-shimmer::after,
+  .cs-press,
+  .cs-daisy-spin-slow,
+  .cs-fade-up {
+    animation: none !important;
+    transition: none !important;
+  }
+  .cs-petals { display: none; }
+  .cs-shimmer::after { display: none; }
+}

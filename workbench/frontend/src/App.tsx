@@ -3,6 +3,10 @@ import { useWorkbenchStore } from './store/workbenchStore';
 import { GROUPS, PANELS, panelRegistry, type PanelId } from './registry';
 import { Icon } from './components/ui/icons';
 import { CommandPalette } from './components/ui/CommandPalette';
+import { Splash } from './components/ui/Splash';
+import { CloudseaBackdrop } from './components/ui/CloudseaBackdrop';
+import { MallowApp, type MallowAppState } from './components/ui/MallowApp';
+import { Daisy } from './components/ui/DaisyPattern';
 import { api } from './api/client';
 
 function ToastStack(): JSX.Element {
@@ -36,6 +40,12 @@ export default function App(): JSX.Element {
     typeof window === 'undefined' ? true : window.innerWidth > 1180
   );
   const [viewport, setViewport] = useState({ w: 0, h: 0 });
+
+  // Mallow 状态只接真实引擎探测信号，绝不伪造其他状态：
+  // online === null（正在探测）→ thinking；online === false → error；其余 idle。
+  const mallowState: MallowAppState = online === null ? 'thinking' : online === false ? 'error' : 'idle';
+  const mallowTitle =
+    online === null ? '正在探测本地引擎' : online ? '本地引擎在线' : '本地引擎离线';
 
   // 视口尺寸是右栏里唯一能真实读到的"画布信息"，不猜、不写死。
   useEffect(() => {
@@ -82,7 +92,15 @@ export default function App(): JSX.Element {
 
   return (
     <div className="app">
-      <header className="titlebar">
+      <CloudseaBackdrop />
+      <Splash />
+      <header
+        className="titlebar"
+        style={{
+          background:
+            'linear-gradient(180deg, var(--cs-sky-top) 0%, var(--cs-sky-mid) 100%)',
+        }}
+      >
         <div className="titlebar__brand">
           <span className="titlebar__logo" aria-hidden="true">
             <Icon name="logo" size={17} />
@@ -129,6 +147,9 @@ export default function App(): JSX.Element {
 
       <div className={`app__body ${inspectorOpen ? '' : 'app__body--no-inspector'}`}>
         <aside className="rail" aria-label="Quick actions">
+          <span className="rail__mallow" title={mallowTitle} aria-hidden="true">
+            <MallowApp state={mallowState} size={36} />
+          </span>
           <button
             type="button"
             className="rail__btn"
@@ -154,7 +175,16 @@ export default function App(): JSX.Element {
               if (members.length === 0) return null;
               return (
                 <section className="nav__group" key={group.id} aria-label={group.label}>
-                  <p className="nav__grouplabel">{group.label}</p>
+                  <p className="nav__grouplabel">
+                    {group.label}
+                    <span
+                      className="nav__daisy"
+                      aria-hidden="true"
+                      style={{ display: 'inline-block', verticalAlign: '-2px', marginLeft: 6 }}
+                    >
+                      <Daisy size={12} />
+                    </span>
+                  </p>
                   <ul className="nav__items">
                     {members.map((panel) => (
                       <li key={panel.id}>

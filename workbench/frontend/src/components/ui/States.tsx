@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Icon, type IconName } from './icons';
+import { Daisy } from './DaisyPattern';
 
 export function Spinner({ size = 18 }: { size?: number }): JSX.Element {
   return (
@@ -25,7 +26,7 @@ export function Spinner({ size = 18 }: { size?: number }): JSX.Element {
 
 export function LoadingState({ label = 'Loading…' }: { label?: string }): JSX.Element {
   return (
-    <div className="state state--loading" role="status" aria-live="polite">
+    <div className="state state--loading cs-shimmer" role="status" aria-live="polite">
       <Spinner size={22} />
       <span>{label}</span>
     </div>
@@ -37,16 +38,19 @@ export function EmptyState({
   title,
   hint,
   action,
+  variant,
 }: {
   icon?: IconName;
   title: string;
   hint?: string;
   action?: ReactNode;
+  /** 'daisy' 时用雏菊代替默认图标；默认不变。 */
+  variant?: 'daisy';
 }): JSX.Element {
   return (
     <div className="state state--empty">
       <span className="state__glyph" aria-hidden="true">
-        <Icon name={icon} size={26} />
+        {variant === 'daisy' ? <Daisy size={26} /> : <Icon name={icon} size={26} />}
       </span>
       <p className="state__title">{title}</p>
       {hint ? <p className="state__hint">{hint}</p> : null}
