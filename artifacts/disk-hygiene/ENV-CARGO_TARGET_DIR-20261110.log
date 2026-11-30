@@ -1,0 +1,25 @@
+ACTION: 修改用户级环境变量 CARGO_TARGET_DIR（用户明确授权，2026-11-10）
+SCOPE: User（HKCU\Environment），非 Machine，非系统级
+
+--- BEFORE ---
+User    = E:\cargo-target
+Machine = (空)
+当前进程 = E:\cargo-target
+
+--- COMMAND ---
+[Environment]::SetEnvironmentVariable('CARGO_TARGET_DIR','D:\cargo-target','User')
+
+--- AFTER (读回) ---
+User    = D:\cargo-target
+Machine = (空)
+修改前已运行的本 shell 进程 = E:\cargo-target
+  ↑ 属预期：Windows 环境变量改动只对**新创建**的进程生效，已运行进程持有自己的环境块副本。
+
+--- 磁盘目录处置 ---
+已存在的 E:\cargo-target 目录：未删除、未移动、未改名、未做任何写入。
+本次只改环境变量指向，不动盘上任何已有产物。E 盘维持「零写入、零修复」约束。
+
+--- 依据（取证） ---
+1) 同一棵 cargo 树在 E 盘上：墙钟 50 分钟，CPU 仅 12 秒（几乎全在等 I/O）。
+2) 同一棵树换 D 盘后：14 分 17 秒编译完成。
+3) E 盘原始读：4 MB @ offset 0，300 秒不返回（进程只能被杀）。

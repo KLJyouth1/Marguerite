@@ -81,11 +81,11 @@ VALUES
      || char(10) || char(10) ||
      '这不是素材拼盘：三件作品都有完整结构、响应式布局和可替换的演示数据。',
      'amber', '["源码包","前端模板","作品集","可商用交付"]',
-     'https://kljyouth1.github.io/Marguerite/downloads/marguerite-curated-works-vol1.zip',
+     '',
      '',
      'personal', 'one_time', 3900, 'CNY', '{}', '{}',
      '{"experience":"download","license":"personal","format":"zip","contents":3}',
-     'active', 1, 0, 0, 0, 0, '1.0.0', '0.2.0',
+     'delisted', 1, 0, 0, 0, 0, '1.0.0', '0.2.0',
      '629d87b52ee023fa6e3f41fcdfd7d5aaeaff14ca900cfdcf63c928d159643007', 14792,
      '2026-11-23T10:00:00+08:00', '2026-11-23T10:00:00+08:00', '2026-11-23T10:00:00+08:00');
 
@@ -106,6 +106,10 @@ VALUES
      '2026-11-23T10:00:00+08:00'),
     ('evers_curated_vol1_100', 'eitem_curated_vol1', '1.0.0',
      '第一辑：三件单文件作品、README 与个人许可。',
-     'https://kljyouth1.github.io/Marguerite/downloads/marguerite-curated-works-vol1.zip',
+     '',
      '629d87b52ee023fa6e3f41fcdfd7d5aaeaff14ca900cfdcf63c928d159643007', 14792, '0.2.0',
      '2026-11-23T10:00:00+08:00');
+
+UPDATE eco_listings
+SET status='delisted', external_url='', package_name='', delivery_mode='local'
+WHERE id='eitem_curated_vol1';

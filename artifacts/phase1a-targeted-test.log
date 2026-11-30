@@ -1,0 +1,34 @@
+   Compiling marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 45s
+     Running unittests src\lib.rs (E:\cargo-target\debug\deps\marguerite_core-d2c5c5835850cda7.exe)
+
+running 25 tests
+test context::compaction::tests::estimate_is_deterministic_and_splits_cjk_vs_ascii ... ok
+test context::compaction_policy::tests::default_policy_matches_upstream_formula ... ok
+test context::compaction::tests::no_plan_under_trigger ... ok
+test context::compaction::tests::apply_never_goes_below_floor ... ok
+test context::compaction::tests::apply_records_every_stage_with_real_before_after ... ok
+test context::compaction::tests::no_plan_when_already_below_target ... ok
+test context::compaction::tests::apply_stops_once_target_reached ... ok
+test context::compaction::tests::offline_backend_is_usable_without_network ... ok
+test context::compaction::tests::plan_stops_adding_stages_once_coverage_reached ... ok
+test context::compaction::tests::plan_targets_clamp_retain_budget_to_minimum_floor ... ok
+test context::compaction::tests::pressure_uses_integer_permille ... ok
+test context::compaction::tests::stage_names_are_stable ... ok
+test context::compaction::tests::hard_truncate_only_when_nothing_else_covers ... ok
+test context::compaction_policy::tests::invalid_ratios_are_rejected ... ok
+test context::compaction_policy::tests::ratio_is_capped_by_headroom ... ok
+test context::compaction_policy::tests::retain_must_be_below_trigger ... ok
+test context::compaction::tests::record_json_has_only_integer_numbers ... ok
+test context::compaction_policy::tests::should_compact_is_inclusive_and_respects_auto ... ok
+test context::compaction_policy::tests::small_window_requires_explicit_lower_headroom ... ok
+test context::compaction_policy::tests::zero_window_is_rejected ... ok
+test context::compaction::tests::same_input_same_record ... ok
+test context::session::tests::compaction_evidence_wires_execution_layer_into_production_path ... ok
+test context::session::tests::test_summary_cache_reuses_second_compaction ... ok
+test context::session::tests::compact_write_failure_is_not_a_completed_compaction ... ok
+test gateway::chat::tests::compaction_does_not_change_stable_prefix_sha ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 6504 filtered out; finished in 0.22s
+
+TARGETED_TEST_EXIT=0

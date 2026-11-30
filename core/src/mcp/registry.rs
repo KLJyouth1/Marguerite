@@ -34,6 +34,7 @@ pub trait ToolExecutor: Send + Sync {
 ///
 /// 将 MCP 客户端发现的工具包装为 ToolExecutor，使其可通过注册表统一调用。
 struct McpToolExecutor {
+    step: Option<Arc<crate::plan::StepDispatch>>,
     client: Arc<McpClient>,
     tool_name: String,
     description: String,
@@ -46,6 +47,7 @@ impl McpToolExecutor {
         client: Arc<McpClient>,
         tool: &super::client::McpTool,
         reliability: Arc<ToolReliability>,
+        step: Option<Arc<crate::plan::StepDispatch>>,
     ) -> Self {
         Self {
             client,
@@ -53,6 +55,7 @@ impl McpToolExecutor {
             description: tool.description.clone(),
             input_schema: tool.input_schema.clone(),
             reliability,
+            step,
         }
     }
 
@@ -61,6 +64,9 @@ impl McpToolExecutor {
         &self,
         args: &std::collections::HashMap<String, String>,
     ) -> Result<ToolResult> {
+        if let Some(step) = &self.step {
+            step.before_write(&self.tool_name)?;
+        }
         let result = self.client.call_tool(&self.tool_name, args).await?;
 
         if result.is_error {
@@ -515,6 +521,7 @@ impl ToolAccessPolicy {
 ///   与台账一一对应」——不存在无账可查的静默收缩。
 #[derive(Default)]
 pub struct ToolRegistry {
+    pub(crate) plan_step: RwLock<Option<Arc<crate::plan::StepDispatch>>>,
     /// 本地工具映射
     local_tools: HashMap<String, Box<dyn ToolExecutor>>,
     /// 历史别名表：注册时被规范化过的原始名 → 实际派发键。
@@ -559,6 +566,21 @@ struct ToolScopeView {
 }
 
 impl ToolRegistry {
+    pub(crate) fn preflight_scope(&self, name: &str, args: &HashMap<String, String>) -> Option<ToolResult> {
+        let scope = self.scope.as_ref()?;
+        let canonical = scope.parent.canonical_tool_name(name);
+        let (code, reason) = scope.policy.check(&scope.workspace, &canonical, args).err()?;
+        scope.policy.record(ToolTraceRecord {
+            tool: canonical,
+            args: summarize_args(args),
+            verdict: ToolVerdict::Denied { code: code.clone(), reason: reason.clone() },
+            ok: None,
+            output_preview: None,
+        });
+        scope.policy.denials.fetch_add(1, Ordering::Relaxed);
+        Some(ToolResult::Error { message: reason, code })
+    }
+
     /// 创建新的工具注册表
     pub fn new() -> Self {
         Self {
@@ -571,6 +593,7 @@ impl ToolRegistry {
             rejected_mcp_endpoints: Vec::new(),
             reliability: None,
             scope: None,
+            plan_step: RwLock::default(),
             turn_allowed_tools: RwLock::new(None),
             mcp_activation_view: RwLock::new(None),
         }
@@ -833,6 +856,7 @@ impl ToolRegistry {
                     client.clone(),
                     &tool,
                     self.reliability_handle(),
+                    self.plan_step.read().unwrap_or_else(|e| e.into_inner()).clone(),
                 )));
             }
         }
@@ -1106,7 +1130,18 @@ impl ToolRegistry {
         let reliability = self.reliability_handle();
         let scope = ToolExecutionScope::ambient();
         let result = reliability
-            .execute_with_policy(name, effective_args, &scope, || tool.execute(effective_args))
+            .execute_with_policy(name, effective_args, &scope, || async {
+                let writes = !crate::tools::reliability::classify_tool(dispatch).is_read_only()
+                    || (dispatch == "http_request" && effective_args.get("method").is_some_and(|m| {
+                        !matches!(m.to_ascii_uppercase().as_str(), "GET" | "HEAD" | "OPTIONS")
+                    }));
+                if writes {
+                    if let Some(step) = self.plan_step.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
+                        step.before_write(dispatch)?;
+                    }
+                }
+                tool.execute(effective_args).await
+            })
             .await?;
         Ok(with_port_notes(result, &port_notes))
     }

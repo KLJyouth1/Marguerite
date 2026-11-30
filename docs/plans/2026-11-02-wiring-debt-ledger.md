@@ -189,7 +189,7 @@ SELFTEST= PASS
 | `core/src/dev/` | `DevPipeline/LayerBudget::allocate/DevIntent::classify_intent` | 由 `95f1d3f8 后端既有改动落库` 引入，零消费者 |
 
 `node` 模块（N1 局域网节点闸门）也零引用，但**有意为之**：先落凭据/配对/审计，监听器等不变量 #1
-局域网例外拍板（[`docs/plans/2026-11-02-remote-assistant-node.md`](2026-11-02-remote-assistant-node.md) §N2）。
+局域网例外拍板（`docs/plans/2026-11-02-remote-assistant-node.md`（历史标识 `b6ab2b6b:docs/plans/2026-11-02-remote-assistant-node.md`） §N2）。
 它记在基线 `module_allowlist` 里并附解锁条件——豁免表必须写理由，不是垃圾桶。
 
 ## 3.5 渠道层单独查了一遍（用户点名的就是它）

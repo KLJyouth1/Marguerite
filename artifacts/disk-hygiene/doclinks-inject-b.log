@@ -1,0 +1,4 @@
+﻿SCANNED=390
+SKIPPED_GITIGNORED=1
+       skip docs/_doclinks-inject.md:5  ->  artifacts/doclinks-inject-missing.bin
+[PASS] 1665 relative links across 390 first-party docs all resolve (SKIPPED_GITIGNORED=1: gitignored targets, annotated)

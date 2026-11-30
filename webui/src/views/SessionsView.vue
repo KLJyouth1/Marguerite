@@ -54,6 +54,24 @@
       </div>
     </header>
 
+    <details class="phone-panel">
+      <summary>{{ t('sessions.phone.title') }}</summary>
+      <div class="phone-panel__body">
+        <label>{{ t('sessions.phone.task') }}
+          <select v-model="phoneSession" @change="phoneMessage = ''">
+            <option value="" disabled>{{ t('sessions.phone.select') }}</option>
+            <option v-for="item in allSessions" :key="item.key" :value="item.key">{{ item.title || item.key }}</option>
+          </select>
+        </label>
+        <div class="phone-panel__actions">
+          <button type="button" class="btn btn--primary" :disabled="!phoneSession || phoneBusy" @click="managePhone('issue')">{{ t('sessions.phone.issue') }}</button>
+          <button type="button" class="btn btn--ghost" :disabled="!phoneSession || phoneBusy" @click="managePhone('close')">{{ t('sessions.phone.close') }}</button>
+          <a href="/phone" target="_blank" rel="noopener noreferrer">{{ t('sessions.phone.open') }}</a>
+        </div>
+        <p role="status" aria-atomic="true">{{ phoneMessage }}</p>
+      </div>
+    </details>
+
     <nav class="sessions-topnav__bar" :aria-label="t('sessions.filter.ariaLabel')">
       <div class="hub-filters control-segmented" role="group" :aria-label="t('sessions.filter.ariaLabel')">
         <button
@@ -698,6 +716,31 @@ async function loadAgents() {
   }
 }
 
+const phoneSession = ref('')
+const phoneMessage = ref('')
+const phoneBusy = ref(false)
+async function managePhone(action: 'issue' | 'close') {
+  const session = phoneSession.value
+  phoneBusy.value = true
+  phoneMessage.value = ''
+  try {
+    const response = await fetch(`/api/phone/${action}`, {
+      method: 'POST', headers: { ...approvalAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session }),
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const result = await response.json()
+    if (session !== phoneSession.value) return
+    if (action === 'issue' && typeof result.code === 'string') phoneMessage.value = t('sessions.phone.issued', { code: result.code })
+    else if (action === 'close' && Number.isInteger(result.revoked)) phoneMessage.value = t('sessions.phone.closed', { count: result.revoked })
+    else throw new Error(t('sessions.phone.unexpected'))
+  } catch (error) {
+    if (session === phoneSession.value) phoneMessage.value = t('sessions.phone.failed', { error: String(error) })
+  } finally {
+    phoneBusy.value = false
+  }
+}
+
 function approvalAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {}
   const token = readAuthToken()
@@ -983,6 +1026,65 @@ onUnmounted(teardownLive)
   display: none;
 }
 
+.phone-panel {
+  border-block: 1px solid var(--border);
+  background: var(--bg-elevated);
+  padding-inline: var(--sp-4);
+  min-width: 0;
+}
+
+.phone-panel summary {
+  padding-block: var(--sp-3);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.phone-panel__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--sp-3);
+  padding-bottom: var(--sp-4);
+}
+
+.phone-panel label {
+  display: grid;
+  gap: var(--sp-1);
+  color: var(--text-muted);
+}
+
+.phone-panel select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding-inline: var(--sp-2);
+  font: inherit;
+  background: var(--bg-surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.phone-panel__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.phone-panel [role='status'] {
+  grid-column: 1 / -1;
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.phone-panel [role='status']:empty { margin-top: calc(-1 * var(--sp-3)); }
+
+.phone-panel :focus-visible,
+.hub-search:focus-within { box-shadow: var(--focus-ring); }
+
 /* 分组开关与筛选 chip 同高同形，避免在筛选栏里出现第三个视觉体系。 */
 .sessions-group-toggle {
   flex-shrink: 0;
@@ -1223,6 +1325,11 @@ onUnmounted(teardownLive)
   .sessions-stage {
     padding-bottom: var(--sp-6);
   }
+
+  .phone-panel__body { grid-template-columns: minmax(0, 1fr); }
+  .phone-panel__actions { align-items: stretch; flex-direction: column; }
+  .phone-panel__actions :is(a, button) { min-height: 44px; align-content: center; text-align: center; }
+  .sessions-stage .control-stage__actions { flex-wrap: wrap; }
 
   .sessions-topnav__bar {
     align-items: stretch;

@@ -1,0 +1,11 @@
+WIRING_CLAIMS_SELFTEST: PASS
+SCANNED=715
+[PASS] prompt_cache_audit: 文件与声明标记存在 :: core/src/model/prompt_cache_audit.rs 需含 '//! WIRING_STATE: wired|unwired' 头标记
+[PASS] prompt_cache_audit: 声明状态与契约表一致 :: 契约表 expect=wired / 实际 WIRING_STATE=wired
+[PASS] prompt_cache_audit: 生产引用与声明一致 :: expect=wired / 实际引用点 1 处: core/src/model/prompt_contract.rs
+[PASS] prompt_cache_audit: 锚点 core/src/model/prompt_contract.rs 仍引用 :: 登记的消费点被删除或改名，闸门会被看瞎
+[PASS] prompt_contract: 文件与声明标记存在 :: core/src/model/prompt_contract.rs 需含 '//! WIRING_STATE: wired|unwired' 头标记
+[PASS] prompt_contract: 声明状态与契约表一致 :: 契约表 expect=wired / 实际 WIRING_STATE=wired
+[PASS] prompt_contract: 生产引用与声明一致 :: expect=wired / 实际引用点 2 处: core/src/gateway/chat.rs, core/src/gateway/prompt_experiment.rs
+[PASS] prompt_contract: 锚点 core/src/gateway/chat.rs 仍引用 :: 登记的消费点被删除或改名，闸门会被看瞎
+=== PASS: 8/8 项接线声明对账通过 ===

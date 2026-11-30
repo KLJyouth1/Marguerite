@@ -1,0 +1,52 @@
+{
+  "checked_file": {
+    "path": "D:\\Downloads\\Marguerite\\skills\\examples\\reading.pptx",
+    "bytes": 187173,
+    "sha256": "72a60d1735614efd20e0fd6f3aec0752a4280e6a2a138926142496db086729fd"
+  },
+  "render": true,
+  "static": {
+    "slides": [
+      {
+        "slide_index": 0,
+        "slide_name": "slide-01",
+        "text_shapes": 3,
+        "picture_count": 1,
+        "max_overflow_px": 0.0
+      },
+      {
+        "slide_index": 1,
+        "slide_name": "slide-02",
+        "text_shapes": 8,
+        "picture_count": 0,
+        "max_overflow_px": 0.0
+      },
+      {
+        "slide_index": 2,
+        "slide_name": "slide-03",
+        "text_shapes": 3,
+        "picture_count": 0,
+        "max_overflow_px": 0.0
+      }
+    ]
+  },
+  "rendered": {
+    "pages": 3,
+    "render_dir": "D:\\Downloads\\Marguerite\\skills\\examples\\reading_qa\\render",
+    "pdf": "D:\\Downloads\\Marguerite\\skills\\examples\\reading_qa\\render\\reading.pdf"
+  },
+  "issues": [],
+  "summary": {
+    "slide_count": 3,
+    "issue_count": 0,
+    "blocking_issue_count": 0,
+    "by_type": {},
+    "passed": true
+  },
+  "thresholds": {
+    "max_image_upscale": 1.25,
+    "min_ink_ratio": 0.005,
+    "overflow_tolerance_px": 2.0,
+    "rendered_overflow_tolerance_pt": 1.0
+  }
+}

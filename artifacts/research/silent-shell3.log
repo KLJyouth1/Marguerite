@@ -1,0 +1,3 @@
+[F10] charter binding OK — docs/persona/master-charter.yaml -> scripts/check-silent-failures.mjs
+SCANNED=940
+[F10][silent-failures] OK — scanned 940 files; 537 existing silent catch(es) are in the baseline (537 recorded), 0 new, 0 already-fixed.

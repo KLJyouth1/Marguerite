@@ -1326,9 +1326,29 @@
           +panelTable('成员',d.members,[[r=>`<span class="code">${esc(r.user_id.slice(0,ID_PREVIEW_CHARS))}</span>`,'用户 ID'],['email','邮箱'],[r=>`<input data-user-name="${esc(r.user_id)}" maxlength="40" value="${esc(r.display_name||'')}" placeholder="展示名" style="width:130px" aria-label="展示名">`,'展示名'],[r=>`<input data-user-avatar="${esc(r.user_id)}" value="${esc(r.avatar||'')}" placeholder="头像 URL / data:image" style="width:190px" aria-label="头像">`,'头像'],[r=>`<span class="pill">${esc(r.role)}</span>`,'角色']],r=>`<button data-user-save="${esc(r.user_id)}">保存资料</button>`,'该组织暂无成员。')
           +panelTable('能力（生效）',d.features.filter(f=>f.enabled),[['feature_key','能力'],['category','分类'],[r=>yesNo(r.enabled),'状态'],[r=>esc((r.sources||[]).map(s=>s.source).join(', ')||'—'),'来源']],null,'没有生效能力。发放权益或后台授权后出现。')
           +panelTable('权益',d.entitlements,[['plan_code','计划'],['plan_version','版本'],['status','状态'],[r=>r.starts_at_ms?msToDt(r.starts_at_ms):'—','开始'],[r=>r.ends_at_ms?msToDt(r.ends_at_ms):'—','结束']],null,'暂无权益记录。')
+          +'<div id="org-device-panel"><button class="quiet" id="org-device-load">查看组织设备</button></div>'
           +panelTable('试用',d.trials,[['id','ID'],['plan_code','计划'],['status','状态'],[r=>r.ends_at_ms?msToDt(r.ends_at_ms):'—','到期']],null,'暂无试用记录。')
           +panelTable('流水（最近 50）',d.ledger,[[r=>r.created_at_ms?msToDt(r.created_at_ms):'—','时间'],['direction','方向'],[r=>money(r.amount_minor),'金额'],[r=>clip(r.reason||'—',true),'原因'],[r=>money(r.balance_after_minor),'余额快照'],['actor_type','操作者类型']],null,'暂无余额流水。');
         const run=async(fn)=>{try{await fn();await openOrg(id);toast('已写入并回读校验');}catch(err){toast(UI.errorInfo?UI.errorInfo(err).title:err.message,true);}};
+        const devicePanel = $('org-device-panel');
+        const devicePath = '/api/admin/billing/orgs/' + encodeURIComponent(id) + '/devices';
+        async function showDevices() {
+          const data = await api(devicePath);
+          devicePanel.innerHTML = panelTable('组织设备 · 已绑定 ' + num(data.bound) + ' 台', data.devices,
+            [['device_name','设备'],['user_id','所属用户'],[r=>r.revoked_at_ms?'已撤销':'有效','状态']],
+            r=>r.revoked_at_ms?'':`<button data-revoke-device="${esc(r.id)}">撤销</button>`, '没有绑定设备。');
+          devicePanel.querySelectorAll('[data-revoke-device]').forEach(button => {
+            button.onclick = async () => {
+              if (!confirm('撤销 ' + d['org'].name + ' 中选定设备的授权？')) return;
+              button.disabled = true;
+              try {
+                await api(devicePath + '/' + encodeURIComponent(button.dataset.revokeDevice) + '/revoke', {method:'POST'});
+                await showDevices();
+              } catch (error) { toast(error.message, true); button.disabled = false; }
+            };
+          });
+        }
+        bindButtons('#org-device-load', showDevices);
         $('topup-form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const amount=yuan(f.get('amount'));if(!confirm(`向 ${d.org.name} 充值 ¥${(amount/100).toFixed(2)}？会写入余额与借贷分录。`)) return;run(async()=>{const r=await api(`/api/admin/billing/orgs/${encodeURIComponent(id)}/balance/topup`,{method:'POST',json:{amount_minor:amount,memo:f.get('memo')||''}});if(r.duplicate)toast('幂等命中：未重复加钱');});});
         $('adjust-form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const delta=yuan(f.get('delta'));if(!confirm(`调账 ${delta>=0?'+':''}¥${(delta/100).toFixed(2)}？请确认原因已写清。`)) return;run(async()=>{await api(`/api/admin/billing/orgs/${encodeURIComponent(id)}/balance/adjust`,{method:'POST',json:{delta_minor:delta,reason:f.get('reason')}});});});
         $('quota-form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const delta=Number(f.get('delta'));if(!Number.isFinite(delta)||delta===0){toast('调整量必须是非零数字',true);return;}run(async()=>{const r=await api(`/api/admin/billing/orgs/${encodeURIComponent(id)}/quota/adjust`,{method:'POST',json:{unit:f.get('unit'),delta,reason:f.get('reason')}});if(r.duplicate)toast('幂等命中：额度未重复调整');});});
@@ -1401,6 +1421,7 @@
         + `<div class="stat"><b class="au-num">${num(summary.pending_review || 0)}</b>待审核作品</div>`
         + `<div class="stat"><b class="au-num">${num(summary.active_listings || 0)}</b>当前可售</div>`
         + `<div class="stat"><b class="au-num">${num(summary.flagged_runs || 0)}</b>异常对局</div></div>`
+        + `<form id="eco-package"><h3>收费应用私有存储</h3><label>应用 ID <input name="listing" required></label> <label>商城存储目录 eco-apps 下的 ZIP 文件名 <input name="filename" required></label> <button>绑定应用包</button></form>`
         + panelTable('作品审核队列', pending, [
           [r => `<b>${esc(r.title)}</b><br><span class="code">${esc(r.kind)} · v${esc(r.version)}</span>`, '作品'],
           [r => esc(r.creator_name || r.creator_id || '—'), '创作者'],
@@ -1423,6 +1444,10 @@
           [r => `${num(r.integrity_score)} · ${num(r.points_awarded)} 积分`, '完整度 / 收益'],
           [r => (r.flags || []).map(esc).join('、') || '—', '标记'],
         ], null, '暂无异常对局。');
+      bind('eco-package', async form => {
+        const data = dataOf(form);
+        await api(`/api/eco/admin/listings/${encodeURIComponent(data.listing)}/package`, {method:'PUT', json:{filename:data.filename}});
+      });
       bindButtons('[data-eco-review]', async (el) => {
         const decision = el.dataset.ecoReview;
         const reason = decision === 'reject' ? (prompt('驳回原因（会写入审核记录）') || '不符合上架规则') : '';

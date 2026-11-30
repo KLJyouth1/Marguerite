@@ -1,0 +1,12 @@
+PASS e2e\studio-selection.spec.ts:230:3 grid renders every asset with clip/verdict badges and a reachable clip action
+PASS e2e\studio-selection.spec.ts:273:3 search no-match is distinct from an empty library; clearing restores the grid
+PASS e2e\studio-selection.spec.ts:297:3 empty library offers guidance with a reachable acceptance-case action
+PASS e2e\studio-selection.spec.ts:311:3 duration mismatch exposes reachable disposition actions and records the verdict
+PASS e2e\studio-selection.spec.ts:338:3 workflow dialog restores focus and opens the prompt inspector
+PASS e2e\studio-selection.spec.ts:362:3 Copilot discovers a skill and inserts its instruction without sending chat
+PASS e2e\studio-selection.spec.ts:383:3 Copilot shows a recoverable error when skill discovery fails
+PASS e2e\studio-selection.spec.ts:399:3 stage blocking edits update the 2D projection and persist real parameters
+PASS e2e\studio-selection.spec.ts:418:3 Studio image opens as one authenticated persistent Design reference
+SUMMARY PASS=9 FAILED=0 UNVERIFIED=0 SKIPPED=0
+PASS_RATE=9/(9+0)=100.00% (UNVERIFIED/SKIPPED excluded)
+UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.

@@ -1,0 +1,34 @@
+2026-11-15 cold-start preflight runs (preflight_bench, release)
+data_dir=C:\Users\Administrator\AppData\Local\Marguerite
+included=299756912 bytes / 7316 files (after exclusion rules)
+
+run1 wall_ms=7426 total_ms=7408
+  Collect        enter=3     delta=3
+  Fingerprint    enter=443   delta=440
+  ColdBackup     enter=1009  delta=566
+  VerifyBackup   enter=5778  delta=4768
+  SqliteCheck    enter=6129  delta=351
+  SourceValidation enter=6358 delta=229
+  Complete       enter=7408  delta=1049
+
+run2 wall_ms=7471 total_ms=7460
+  Collect        enter=2     delta=2
+  Fingerprint    enter=358   delta=356
+  ColdBackup     enter=695   delta=337
+  VerifyBackup   enter=5491  delta=4795
+  SqliteCheck    enter=5875  delta=383
+  SourceValidation enter=6166 delta=291
+  Complete       enter=7460  delta=1293
+
+run3 wall_ms=11331 total_ms=11317
+  Collect        enter=3     delta=3
+  Fingerprint    enter=561   delta=558
+  ColdBackup     enter=1020  delta=458
+  VerifyBackup   enter=8161  delta=7141
+  SqliteCheck    enter=8757  delta=595
+  SourceValidation enter=9206 delta=449
+  Complete       enter=11317 delta=2110
+
+median total_ms=7460 (7408, 7460, 11317)
+median VerifyBackup=4795 (4768, 4795, 7141)
+median Complete=1293 (1049, 1293, 2110)

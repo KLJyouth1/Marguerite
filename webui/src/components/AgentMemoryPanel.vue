@@ -60,6 +60,7 @@ const sweeping = ref(false)
 
 let debounceTimer: number | undefined
 let requestSeq = 0
+let detailSeq = 0
 
 const kindLabel = (kind: string) => t(`memoryPage.agent.kinds.${kind}`)
 const statusLabel = (status: string) => {
@@ -168,16 +169,17 @@ async function refreshAll() {
 }
 
 async function openItem(item: MemoryItem) {
+  const seq = ++detailSeq
   selected.value = item
   detailError.value = ''
   detailLoading.value = true
   try {
     const result = await getMemory(item.id)
-    if (selected.value?.id === item.id) selected.value = result.item
+    if (seq === detailSeq && selected.value?.id === item.id) selected.value = result.item
   } catch (e) {
-    detailError.value = e instanceof Error ? e.message : String(e)
+    if (seq === detailSeq) detailError.value = e instanceof Error ? e.message : String(e)
   } finally {
-    detailLoading.value = false
+    if (seq === detailSeq) detailLoading.value = false
   }
 }
 
@@ -297,14 +299,14 @@ const contextPreview = computed(() => context.value?.text ?? '')
 
     <div class="agent-memory__body">
       <div class="agent-memory__list-wrap">
-        <p class="agent-memory__count">
+        <p v-if="!loading && !error" class="agent-memory__count">
           {{ t('memoryPage.agent.resultCount', { shown: items.length, total }) }}
         </p>
         <ul class="agent-memory__list">
           <li v-if="loading && !items.length" class="agent-memory__empty">
             {{ t('memoryPage.agent.loading') }}
           </li>
-          <li v-else-if="!items.length" class="agent-memory__empty">
+          <li v-else-if="!items.length && !error" class="agent-memory__empty">
             {{ query ? t('memoryPage.agent.searchEmpty') : t('memoryPage.agent.empty') }}
           </li>
           <li v-for="item in items" :key="item.id">
@@ -339,7 +341,10 @@ const contextPreview = computed(() => context.value?.text ?? '')
         <p v-if="!selected" class="agent-memory__empty">{{ t('memoryPage.agent.detailEmpty') }}</p>
         <template v-else>
           <h3 class="agent-memory__detail-title">{{ selected.title || selected.id }}</h3>
-          <p v-if="detailError" class="agent-memory__note agent-memory__note--error">{{ detailError }}</p>
+          <div v-if="detailError" class="agent-memory__note agent-memory__note--error" role="alert">
+            {{ detailError }}
+            <button type="button" class="agent-memory__btn" @click="openItem(selected)">{{ t('shared.errorState.retry') }}</button>
+          </div>
           <p v-if="detailLoading" class="agent-memory__empty">{{ t('memoryPage.agent.loading') }}</p>
           <pre class="agent-memory__body-text">{{ selected.body }}</pre>
 

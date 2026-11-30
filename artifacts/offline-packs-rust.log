@@ -1,0 +1,2599 @@
+﻿cargo : [1m[92m   Compiling[0m proc-macro2 v1.0.107
+所在位置 行:15 字符: 1640
++ ... ck-verify'; cargo test --offline -p marguerite-core --lib gateway::pa ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m   Com...macro2 v1.0.107:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m   Compiling[0m unicode-ident v1.0.24
+[1m[92m   Compiling[0m quote v1.0.47
+[1m[92m   Compiling[0m cfg-if v1.0.4
+[1m[92m   Compiling[0m windows-link v0.2.1
+[1m[92m   Compiling[0m shlex v2.0.1
+[1m[92m   Compiling[0m find-msvc-tools v0.1.11
+[1m[92m   Compiling[0m version_check v0.9.5
+[1m[92m   Compiling[0m smallvec v1.15.2
+[1m[92m   Compiling[0m serde_core v1.0.229
+[1m[92m   Compiling[0m itoa v1.0.18
+[1m[92m   Compiling[0m once_cell v1.21.4
+[1m[92m   Compiling[0m equivalent v1.0.2
+[1m[92m   Compiling[0m pin-project-lite v0.2.17
+[1m[92m   Compiling[0m serde v1.0.229
+[1m[92m   Compiling[0m log v0.4.33
+[1m[92m   Compiling[0m windows-sys v0.61.2
+[1m[92m   Compiling[0m getrandom v0.2.17
+[1m[92m   Compiling[0m bytes v1.12.1
+[1m[92m   Compiling[0m zerocopy v0.8.56
+[1m[92m   Compiling[0m parking_lot_core v0.9.12
+[1m[92m   Compiling[0m allocator-api2 v0.2.21
+[1m[92m   Compiling[0m scopeguard v1.2.0
+[1m[92m   Compiling[0m memchr v2.8.3
+[1m[92m   Compiling[0m typenum v1.20.1
+[1m[92m   Compiling[0m rand_core v0.6.4
+[1m[92m   Compiling[0m lock_api v0.4.14
+[1m[92m   Compiling[0m foldhash v0.2.0
+[1m[92m   Compiling[0m generic-array v0.14.7
+[1m[92m   Compiling[0m cc v1.4.3
+[1m[92m   Compiling[0m getrandom v0.3.4
+[1m[92m   Compiling[0m subtle v2.6.1
+[1m[92m   Compiling[0m futures-core v0.3.34
+[1m[92m   Compiling[0m hashbrown v0.17.1
+[1m[92m   Compiling[0m libc v0.2.189
+[1m[92m   Compiling[0m parking_lot v0.12.5
+[1m[92m   Compiling[0m stable_deref_trait v1.2.1
+[1m[92m   Compiling[0m zmij v1.0.23
+[1m[92m   Compiling[0m http v1.5.0
+[1m[92m   Compiling[0m crossbeam-utils v0.8.22
+[1m[92m   Compiling[0m percent-encoding v2.3.2
+[1m[92m   Compiling[0m fnv v1.0.7
+[1m[92m   Compiling[0m tracing-core v0.1.36
+[1m[92m   Compiling[0m strsim v0.11.1
+[1m[92m   Compiling[0m writeable v0.6.4
+[1m[92m   Compiling[0m syn v3.0.3
+[1m[92m   Compiling[0m syn v2.0.119
+[1m[92m   Compiling[0m crypto-common v0.1.7
+[1m[92m   Compiling[0m serde_json v1.0.151
+[1m[92m   Compiling[0m autocfg v1.5.1
+[1m[92m   Compiling[0m winapi v0.3.9
+[1m[92m   Compiling[0m litemap v0.8.3
+[1m[92m   Compiling[0m tree-sitter-language v0.1.7
+[1m[92m   Compiling[0m ident_case v1.0.1
+[1m[92m   Compiling[0m ahash v0.8.12
+[1m[92m   Compiling[0m icu_properties_data v2.3.0
+[1m[92m   Compiling[0m icu_normalizer_data v2.3.0
+[1m[92m   Compiling[0m rustversion v1.0.23
+[1m[92m   Compiling[0m utf8_iter v1.0.4
+[1m[92m   Compiling[0m futures-sink v0.3.34
+[1m[92m   Compiling[0m bitflags v2.13.1
+[1m[92m   Compiling[0m regex-syntax v0.8.11
+[1m[92m   Compiling[0m num-traits v0.2.19
+[1m[92m   Compiling[0m aho-corasick v1.1.5
+[1m[92m   Compiling[0m pkg-config v0.3.34
+[1m[92m   Compiling[0m crc32fast v1.5.0
+[1m[92m   Compiling[0m simd-adler32 v0.3.10
+[1m[92m   Compiling[0m thiserror v2.0.20
+[1m[92m   Compiling[0m windows_x86_64_msvc v0.52.6
+[1m[92m   Compiling[0m zeroize v1.9.0
+[1m[92m   Compiling[0m indexmap v2.14.2
+[1m[92m   Compiling[0m httparse v1.10.1
+[1m[92m   Compiling[0m slab v0.4.12
+[1m[92m   Compiling[0m cpufeatures v0.2.17
+[1m[92m   Compiling[0m rustls-pki-types v1.15.1
+[1m[92m   Compiling[0m ring v0.17.14
+[1m[92m   Compiling[0m block-buffer v0.10.4
+[1m[92m   Compiling[0m form_urlencoded v1.2.2
+[1m[92m   Compiling[0m windows-result v0.4.1
+[1m[92m   Compiling[0m windows-strings v0.5.1
+[1m[92m   Compiling[0m ryu v1.0.23
+[1m[92m   Compiling[0m digest v0.10.7
+[1m[92m   Compiling[0m regex-automata v0.4.18
+[1m[92m   Compiling[0m rand_core v0.9.5
+[1m[92m   Compiling[0m either v1.17.0
+[1m[92m   Compiling[0m crossbeam-epoch v0.9.20
+[1m[92m   Compiling[0m futures-task v0.3.34
+[1m[92m   Compiling[0m base64 v0.22.1
+[1m[92m   Compiling[0m adler2 v2.0.1
+[1m[92m   Compiling[0m windows-targets v0.52.6
+[1m[92m   Compiling[0m num-integer v0.1.47
+[1m[92m   Compiling[0m miniz_oxide v0.8.9
+[1m[92m   Compiling[0m http-body v1.1.0
+[1m[92m   Compiling[0m crossbeam-deque v0.8.7
+[1m[92m   Compiling[0m portable-atomic v1.15.0
+[1m[92m   Compiling[0m option-ext v0.2.0
+[1m[92m   Compiling[0m encode_unicode v1.0.0
+[1m[92m   Compiling[0m unicode-width v0.2.2
+[1m[92m   Compiling[0m synstructure v0.13.2
+[1m[92m   Compiling[0m ppv-lite86 v0.2.21
+[1m[92m   Compiling[0m darling_core v0.20.11
+[1m[92m   Compiling[0m windows_x86_64_msvc v0.53.1
+[1m[92m   Compiling[0m zlib-rs v0.6.8
+[1m[92m   Compiling[0m byteorder v1.5.0
+[1m[92m   Compiling[0m rand_chacha v0.9.0
+[1m[92m   Compiling[0m untrusted v0.9.0
+[1m[92m   Compiling[0m windows-sys v0.59.0
+[1m[92m   Compiling[0m data-encoding v2.11.1
+[1m[92m   Compiling[0m heck v0.5.0
+[1m[92m   Compiling[0m rand v0.9.5
+[1m[92m   Compiling[0m rustls v0.23.43
+[1m[92m   Compiling[0m windows_x86_64_msvc v0.48.5
+[1m[92m   Compiling[0m rayon-core v1.13.0
+[1m[92m   Compiling[0m tower-service v0.3.3
+[1m[92m   Compiling[0m castaway v0.2.4
+[1m[92m   Compiling[0m num-bigint v0.4.8
+[1m[92m   Compiling[0m webpki-roots v1.0.9
+[1m[92m   Compiling[0m onig_sys v69.9.3
+[1m[92m   Compiling[0m thiserror v1.0.69
+[1m[92m   Compiling[0m ref-cast v1.0.27
+[1m[92m   Compiling[0m atomic-waker v1.1.2
+[1m[92m   Compiling[0m unicode-segmentation v1.13.3
+[1m[92m   Compiling[0m serde_derive v1.0.229
+[1m[92m   Compiling[0m zerovec-derive v0.11.5
+[1m[92m   Compiling[0m displaydoc v0.2.7
+[1m[92m   Compiling[0m tokio-macros v2.7.2
+[1m[92m   Compiling[0m thiserror-impl v2.0.20
+[1m[92m   Compiling[0m zerofrom-derive v0.1.7
+[1m[92m   Compiling[0m yoke-derive v0.8.2
+[1m[92m   Compiling[0m tracing-attributes v0.1.31
+[1m[92m   Compiling[0m futures-macro v0.3.34
+[1m[92m   Compiling[0m flate2 v1.1.9
+[1m[92m   Compiling[0m static_assertions v1.1.0
+[1m[92m   Compiling[0m darling_macro v0.20.11
+[1m[92m   Compiling[0m try-lock v0.2.5
+[1m[92m   Compiling[0m paste v1.0.15
+[1m[92m   Compiling[0m want v0.3.1
+[1m[92m   Compiling[0m num-rational v0.4.2
+[1m[92m   Compiling[0m thiserror-impl v1.0.69
+[1m[92m   Compiling[0m windows-interface v0.59.3
+[1m[92m   Compiling[0m windows-implement v0.60.2
+[1m[92m   Compiling[0m darling v0.20.11
+[1m[92m   Compiling[0m futures-util v0.3.34
+[1m[92m   Compiling[0m console v0.15.11
+[1m[92m   Compiling[0m derive_builder_core v0.20.2
+[1m[92m   Compiling[0m zerofrom v0.1.8
+[1m[92m   Compiling[0m yoke v0.8.3
+[1m[92m   Compiling[0m mio v1.2.2
+[1m[92m   Compiling[0m socket2 v0.6.5
+[1m[92m   Compiling[0m zerovec v0.11.8
+[1m[92m   Compiling[0m zerotrie v0.2.5
+[1m[92m   Compiling[0m tracing v0.1.44
+[1m[92m   Compiling[0m rustls-webpki v0.103.14
+[1m[92m   Compiling[0m tokio v1.53.1
+[1m[92m   Compiling[0m dirs-sys v0.5.0
+[1m[92m   Compiling[0m ref-cast-impl v1.0.27
+[1m[92m   Compiling[0m tinystr v0.8.4
+[1m[92m   Compiling[0m potential_utf v0.1.6
+[1m[92m   Compiling[0m regex v1.13.1
+[1m[92m   Compiling[0m webpki-roots v0.26.11
+[1m[92m   Compiling[0m icu_locale_core v2.3.0
+[1m[92m   Compiling[0m icu_collections v2.3.0
+[1m[92m   Compiling[0m windows-targets v0.53.5
+[1m[92m   Compiling[0m socks v0.3.4
+[1m[92m   Compiling[0m num-iter v0.1.46
+[1m[92m   Compiling[0m sha1 v0.10.7
+[1m[92m   Compiling[0m num-complex v0.4.6
+[1m[92m   Compiling[0m esaxx-rs v0.1.10
+[1m[92m   Compiling[0m futures-channel v0.3.34
+[1m[92m   Compiling[0m sync_wrapper v1.0.2
+[1m[92m   Compiling[0m httpdate v1.0.3
+[1m[92m   Compiling[0m native-tls v0.2.18
+[1m[92m   Compiling[0m tower-layer v0.3.3
+[1m[92m   Compiling[0m icu_provider v2.3.0
+[1m[92m   Compiling[0m minimal-lexical v0.2.1
+[1m[92m   Compiling[0m lazy_static v1.5.0
+[1m[92m   Compiling[0m number_prefix v0.4.0
+[1m[92m   Compiling[0m num v0.4.3
+[1m[92m   Compiling[0m icu_properties v2.3.0
+[1m[92m   Compiling[0m icu_normalizer v2.3.0
+[1m[92m   Compiling[0m nom v7.1.3
+[1m[92m   Compiling[0m indicatif v0.17.11
+[1m[92m   Compiling[0m windows-sys v0.60.2
+[1m[92m   Compiling[0m windows-targets v0.48.5
+[1m[92m   Compiling[0m rayon v1.12.0
+[1m[92m   Compiling[0m derive_builder_macro v0.20.2
+[1m[92m   Compiling[0m hashbrown v0.14.5
+[1m[92m   Compiling[0m dirs v6.0.0
+[1m[92m   Compiling[0m windows-core v0.62.2
+[1m[92m   Compiling[0m schannel v0.1.29
+[1m[92m   Compiling[0m console v0.16.6
+[1m[92m   Compiling[0m monostate-impl v0.1.18
+[1m[92m   Compiling[0m http-body-util v0.1.5
+[1m[92m   Compiling[0m darling_core v0.24.0
+[1m[92m   Compiling[0m itertools v0.14.0
+[1m[92m   Compiling[0m idna_adapter v1.2.2
+[1m[92m   Compiling[0m windows-registry v0.6.1
+[1m[92m   Compiling[0m idna v1.1.0
+[1m[92m   Compiling[0m inout v0.1.4
+[1m[92m   Compiling[0m parking v2.2.1
+[1m[92m   Compiling[0m unicode-general-category v1.1.0
+[1m[92m   Compiling[0m unit-prefix v0.5.2
+[1m[92m   Compiling[0m ipnet v2.12.1
+[1m[92m   Compiling[0m url v2.5.8
+[1m[92m   Compiling[0m vcpkg v0.2.15
+[1m[92m   Compiling[0m tokio-util v0.7.19
+[1m[92m   Compiling[0m borrow-or-share v0.2.4
+[1m[92m   Compiling[0m base64 v0.13.1
+[1m[92m   Compiling[0m cfg_aliases v0.1.1
+[1m[92m   Compiling[0m getrandom v0.4.3
+[1m[92m   Compiling[0m ureq v2.12.1
+[1m[92m   Compiling[0m jsonschema-value v0.58.6
+[1m[92m   Compiling[0m macro_rules_attribute-proc_macro v0.2.3
+[1m[92m   Compiling[0m bit-vec v0.8.0
+[1m[92m   Compiling[0m pastey v0.2.3
+[1m[92m   Compiling[0m onig v6.5.3
+[1m[92m   Compiling[0m spm_precompiled v0.1.4
+[1m[92m   Compiling[0m nix v0.28.0
+[1m[92m   Compiling[0m libsqlite3-sys v0.28.0
+[1m[92m   Compiling[0m bit-set v0.8.0
+[1m[92m   Compiling[0m fluent-uri v0.4.1
+[1m[92m   Compiling[0m h2 v0.4.17
+[1m[92m   Compiling[0m rayon-cond v0.4.0
+[1m[92m   Compiling[0m hf-hub v0.4.3
+[1m[92m   Compiling[0m derive_builder v0.20.2
+[1m[92m   Compiling[0m monostate v0.1.18
+[1m[92m   Compiling[0m tower v0.5.3
+[1m[92m   Compiling[0m indicatif v0.18.6
+[1m[92m   Compiling[0m event-listener v5.4.2
+[1m[92m   Compiling[0m cipher v0.4.4
+[1m[92m   Compiling[0m macro_rules_attribute v0.2.3
+[1m[92m   Compiling[0m windows-sys v0.48.0
+[1m[92m   Compiling[0m fraction v0.17.0
+[1m[92m   Compiling[0m dary_heap v0.3.9
+[1m[92m   Compiling[0m compact_str v0.9.1
+[1m[92m   Compiling[0m winapi-util v0.1.11
+[1m[92m   Compiling[0m deepseek-recipe-macros v0.2.0
+[1m[92m   Compiling[0m strum_macros v0.28.0
+[1m[92m   Compiling[0m rand_chacha v0.3.1
+[1m[92m   Compiling[0m universal-hash v0.5.1
+[1m[92m   Compiling[0m unicode-normalization-alignments v0.1.12
+[1m[92m   Compiling[0m vsimd v0.8.0
+[1m[92m   Compiling[0m unicode_categories v0.1.1
+[1m[92m   Compiling[0m bytecount v0.6.9
+[1m[92m   Compiling[0m darling_macro v0.24.0
+[1m[92m   Compiling[0m instability v0.3.13
+[1m[92m   Compiling[0m daachorse v3.0.3
+[1m[92m   Compiling[0m num-cmp v0.1.0
+[1m[92m   Compiling[0m anyhow v1.0.104
+[1m[92m   Compiling[0m foldhash v0.1.5
+[1m[92m   Compiling[0m mime v0.3.17
+[1m[92m   Compiling[0m winreg v0.10.1
+[1m[92m   Compiling[0m micromap v0.3.0
+[1m[92m   Compiling[0m outref v0.5.2
+[1m[92m   Compiling[0m opaque-debug v0.3.1
+[1m[92m   Compiling[0m uuid-simd v0.8.0
+[1m[92m   Compiling[0m polyval v0.6.2
+[1m[92m   Compiling[0m tokenizers v0.23.2
+[1m[92m   Compiling[0m darling v0.24.0
+[1m[92m   Compiling[0m referencing v0.58.6
+[1m[92m   Compiling[0m hashbrown v0.15.5
+[1m[92m   Compiling[0m rand v0.8.7
+[1m[92m   Compiling[0m deepseek-recipe-core v0.2.0
+[1m[92m   Compiling[0m same-file v1.0.6
+[1m[92m   Compiling[0m tree-sitter v0.25.10
+[1m[92m   Compiling[0m tokio-native-tls v0.3.1
+[1m[92m   Compiling[0m event-listener-strategy v0.5.4
+[1m[92m   Compiling[0m fancy-regex v0.19.2
+[1m[92m   Compiling[0m tokio-stream v0.1.19
+[1m[92m   Compiling[0m email_address v0.2.9
+[1m[92m   Compiling[0m serde_urlencoded v0.7.1
+[1m[92m   Compiling[0m sharded-slab v0.1.7
+[1m[92m   Compiling[0m tungstenite v0.29.0
+[1m[92m   Compiling[0m nu-ansi-term v0.50.3
+[1m[92m   Compiling[0m strum_macros v0.26.4
+[1m[92m   Compiling[0m async-stream-impl v0.3.6
+[1m[92m   Compiling[0m matchers v0.2.0
+[1m[92m   Compiling[0m itertools v0.13.0
+[1m[92m   Compiling[0m crossterm_winapi v0.9.1
+[1m[92m   Compiling[0m jsonschema-regex v0.58.6
+[1m[92m   Compiling[0m tree-sitter-rust v0.24.2
+[1m[92m   Compiling[0m tree-sitter-go v0.25.0
+[1m[92m   Compiling[0m tree-sitter-javascript v0.25.0
+[1m[92m   Compiling[0m hyper v1.11.0
+[1m[92m   Compiling[0m tree-sitter-python v0.25.0
+[1m[92m   Compiling[0m tree-sitter-typescript v0.23.2
+[1m[92m   Compiling[0m crossbeam-channel v0.5.16
+[1m[92m   Compiling[0m tracing-log v0.2.0
+[1m[92m   Compiling[0m strum v0.28.0
+[1m[92m   Compiling[0m thread_local v1.1.10
+[1m[92m   Compiling[0m filetime v0.2.29
+[1m[92m   Compiling[0m windows-threading v0.2.1
+[1m[92m   Compiling[0m deranged v0.5.8
+[1m[92m   Compiling[0m ttf-parser v0.25.1
+[1m[92m   Compiling[0m unicode-width v0.1.14
+[1m[92m   Compiling[0m num-conv v0.2.2
+[1m[92m   Compiling[0m indoc v2.0.7
+[1m[92m   Compiling[0m powerfmt v0.2.0
+[1m[92m   Compiling[0m bumpalo v3.20.3
+[1m[92m   Compiling[0m time-core v0.1.9
+[1m[92m   Compiling[0m utf-8 v0.7.6
+[1m[92m   Compiling[0m unicode-truncate v1.1.0
+[1m[92m   Compiling[0m tracing-subscriber v0.3.23
+[1m[92m   Compiling[0m windows-future v0.3.2
+[1m[92m   Compiling[0m tungstenite v0.24.0
+[1m[92m   Compiling[0m zopfli v0.8.3
+[1m[92m   Compiling[0m hyper-util v0.1.20
+[1m[92m   Compiling[0m jsonschema v0.58.6
+[1m[92m   Compiling[0m time v0.3.55
+[1m[92m   Compiling[0m async-stream v0.3.6
+[1m[92m   Compiling[0m strum v0.26.3
+[1m[92m   Compiling[0m tokio-tungstenite v0.29.0
+[1m[92m   Compiling[0m crossterm v0.28.1
+[1m[92m   Compiling[0m async-lock v3.4.2
+[1m[92m   Compiling[0m owned_ttf_parser v0.25.1
+[1m[92m   Compiling[0m lru v0.12.5
+[1m[92m   Compiling[0m walkdir v2.5.0
+[1m[92m   Compiling[0m hyper-tls v0.6.0
+[1m[92m   Compiling[0m dirs-sys v0.4.1
+[1m[92m   Compiling[0m ghash v0.5.1
+[1m[92m   Compiling[0m axum-core v0.5.6
+[1m[92m   Compiling[0m tower-http v0.6.11
+[1m[92m   Compiling[0m aes v0.8.4
+[1m[92m   Compiling[0m ctr v0.9.2
+[1m[92m   Compiling[0m hashlink v0.9.1
+[1m[92m   Compiling[0m dashmap v6.2.1
+[1m[92m   Compiling[0m windows-collections v0.3.2
+[1m[92m   Compiling[0m windows-numerics v0.3.1
+[1m[92m   Compiling[0m filedescriptor v0.8.3
+[1m[92m   Compiling[0m shared_library v0.1.9
+[1m[92m   Compiling[0m serial2 v0.2.38
+[1m[92m   Compiling[0m compact_str v0.8.2
+[1m[92m   Compiling[0m async-trait v0.1.92
+[1m[92m   Compiling[0m arc-swap v1.9.2
+[1m[92m   Compiling[0m hmac v0.12.1
+[1m[92m   Compiling[0m serde_path_to_error v0.1.20
+[1m[92m   Compiling[0m fdeflate v0.3.7
+[1m[92m   Compiling[0m aead v0.5.2
+[1m[92m   Compiling[0m smallstr v0.3.1
+[1m[92m   Compiling[0m encoding_rs v0.8.35
+[1m[92m   Compiling[0m cassowary v0.3.0
+[1m[92m   Compiling[0m fallible-iterator v0.3.0
+[1m[92m   Compiling[0m xxhash-rust v0.8.19
+[1m[92m   Compiling[0m matchit v0.8.4
+[1m[92m   Compiling[0m symlink v0.1.0
+[1m[92m   Compiling[0m downcast-rs v1.2.1
+[1m[92m   Compiling[0m unsafe-libyaml v0.2.11
+[1m[92m   Compiling[0m fallible-streaming-iterator v0.1.9
+[1m[92m   Compiling[0m streaming-iterator v0.1.9
+[1m[92m   Compiling[0m typed-path v0.13.0
+[1m[92m   Compiling[0m ab_glyph_rasterizer v0.1.10
+[1m[92m   Compiling[0m twox-hash v2.1.3
+[1m[92m   Compiling[0m shell-words v1.1.1
+[1m[92m   Compiling[0m data-url v0.3.2
+[1m[92m   Compiling[0m bitflags v1.3.2
+[1m[92m   Compiling[0m fastrand v2.5.0
+[1m[92m   Compiling[0m portable-pty v0.9.0
+[1m[92m   Compiling[0m ab_glyph v0.2.32
+[1m[92m   Compiling[0m ruzstd v0.9.0
+[1m[92m   Compiling[0m axum v0.8.9
+[1m[92m   Compiling[0m rusqlite v0.31.0
+[1m[92m   Compiling[0m serde_yaml v0.9.34+deprecated
+[1m[92m   Compiling[0m tracing-appender v0.2.5
+[1m[92m   Compiling[0m reqwest v0.12.28
+[1m[92m   Compiling[0m zip v9.1.3
+[1m[92m   Compiling[0m ratatui v0.28.1
+[1m[92m   Compiling[0m yrs v0.27.3
+[1m[92m   Compiling[0m png v0.18.1
+[1m[92m   Compiling[0m aes-gcm v0.10.3
+[1m[92m   Compiling[0m pbkdf2 v0.12.2
+[1m[92m   Compiling[0m windows v0.62.2
+[1m[92m   Compiling[0m dirs v5.0.1
+[1m[92m   Compiling[0m notify v6.1.1
+[1m[92m   Compiling[0m deepseek-recipe v0.2.0
+[1m[92m   Compiling[0m deepseek-recipe-encoding v0.2.0
+[1m[92m   Compiling[0m tokio-tungstenite v0.24.0
+[1m[92m   Compiling[0m tar v0.4.46
+[1m[92m   Compiling[0m tokio-test v0.4.5
+[1m[92m   Compiling[0m uuid v1.24.1
+[1m[92m   Compiling[0m chrono v0.4.45
+[1m[92m   Compiling[0m winreg v0.55.0
+[1m[92m   Compiling[0m sha2 v0.10.9
+[1m[92m   Compiling[0m md5 v0.8.1
+[1m[92m   Compiling[0m marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+[1m[91merror[0m[1m[97m: couldn't read `D:\Downloads\Marguerite\core/../docs/audit/sparse-routing-corpus-2026-11-03
+.jsonl`: 系统找不到指定的文件。 (os error 2)[0m
+    [1m[96m--> [0mcore\src\agent\sparse_activation.rs:2027:19
+     [1m[96m|[0m
+[1m[96m2027[0m [1m[96m|[0m           let raw = include_str!(concat!(
+     [1m[96m|[0m [1m[91m ___________________^[0m
+[1m[96m2028[0m [1m[96m|[0m [1m[91m|[0m             env!("CARGO_MANIFEST_DIR"),
+[1m[96m2029[0m [1m[96m|[0m [1m[91m|[0m             "/../docs/audit/sparse-routing-corpus-2026-11-03.jsonl"
+[1m[96m2030[0m [1m[96m|[0m [1m[91m|[0m         ));
+     [1m[96m|[0m [1m[91m|__________^[0m
+
+[1m[91merror[E0428][0m[1m[97m: the name `BlockReason` is defined multiple times[0m
+   [1m[96m--> [0mcore\src\governance\completion_gate.rs:276:1
+    [1m[96m|[0m
+[1m[96m206[0m [1m[96m|[0m pub enum BlockReason {
+    [1m[96m|[0m [1m[96m--------------------[0m [1m[96mprevious definition of the type `BlockReason` here[0m
+[1m[96m...[0m
+[1m[96m276[0m [1m[96m|[0m pub enum BlockReason {
+    [1m[96m|[0m [1m[91m^^^^^^^^^^^^^^^^^^^^[0m [1m[91m`BlockReason` redefined here[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: `BlockReason` must be defined only once in the type namespace of this module
+
+[1m[91merror[E0432][0m[1m[97m: unresolved imports `crate::tests::test_serialization`, `crate::tests::test_serializ
+ation`[0m
+    [1m[96m--> [0mcore\src\gateway\methods.rs:1984:23
+     [1m[96m|[0m
+[1m[96m1984[0m [1m[96m|[0m     use crate::tests::test_serialization::{self, EnvVarGuard};
+     [1m[96m|[0m                       [1m[91m^^^^^^^^^^^^^^^^^^[0m   [1m[91m^^^^[0m [1m[91mno `test_seriali
+zation` in `tests`[0m
+     [1m[96m|[0m                       [1m[91m|[0m
+     [1m[96m|[0m                       [1m[91mcould not find `test_serialization` in `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+   [1m[96m--> [0mcore\src\gateway\queue_rpc.rs:223:23
+    [1m[96m|[0m
+[1m[96m223[0m [1m[96m|[0m     use crate::tests::test_serialization::{lock_blocking, unique_temp_path, EnvVarGuard
+};
+    [1m[96m|[0m                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` i
+n `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+    [1m[96m--> [0mcore\src\gateway\sessions.rs:2839:23
+     [1m[96m|[0m
+[1m[96m2839[0m [1m[96m|[0m     use crate::tests::test_serialization::{lock_blocking, unique_temp_path};
+     [1m[96m|[0m                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` 
+in `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+   [1m[96m--> [0mcore\src\gateway\trust_rpc.rs:185:23
+    [1m[96m|[0m
+[1m[96m185[0m [1m[96m|[0m     use crate::tests::test_serialization::{lock_blocking, unique_temp_path, EnvVarGuard
+};
+    [1m[96m|[0m                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` i
+n `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+   [1m[96m--> [0mcore\src\model\byok.rs:466:23
+    [1m[96m|[0m
+[1m[96m466[0m [1m[96m|[0m     use crate::tests::test_serialization::{lock_blocking, unique_temp_path, EnvVarGuard
+};
+    [1m[96m|[0m                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` i
+n `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+   [1m[96m--> [0mcore\src\tools\builtin\web.rs:509:23
+    [1m[96m|[0m
+[1m[96m509[0m [1m[96m|[0m     use crate::tests::test_serialization::EnvVarGuard;
+    [1m[96m|[0m                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` i
+n `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+    [1m[96m--> [0mcore\src\gateway\methods.rs:4229:27
+     [1m[96m|[0m
+[1m[96m4229[0m [1m[96m|[0m         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     [1m[96m|[0m                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializati
+on` in `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+    [1m[96m--> [0mcore\src\gateway\methods.rs:4283:27
+     [1m[96m|[0m
+[1m[96m4283[0m [1m[96m|[0m         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     [1m[96m|[0m                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializati
+on` in `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+    [1m[96m--> [0mcore\src\gateway\methods.rs:4323:27
+     [1m[96m|[0m
+[1m[96m4323[0m [1m[96m|[0m         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     [1m[96m|[0m                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializati
+on` in `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+    [1m[96m--> [0mcore\src\gateway\methods.rs:4353:27
+     [1m[96m|[0m
+[1m[96m4353[0m [1m[96m|[0m         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     [1m[96m|[0m                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializati
+on` in `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+    [1m[96m--> [0mcore\src\gateway\methods.rs:4393:27
+     [1m[96m|[0m
+[1m[96m4393[0m [1m[96m|[0m         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     [1m[96m|[0m                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializati
+on` in `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+    [1m[96m--> [0mcore\src\gateway\methods.rs:4428:27
+     [1m[96m|[0m
+[1m[96m4428[0m [1m[96m|[0m         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     [1m[96m|[0m                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializati
+on` in `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+    [1m[96m--> [0mcore\src\gateway\methods.rs:4447:27
+     [1m[96m|[0m
+[1m[96m4447[0m [1m[96m|[0m         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     [1m[96m|[0m                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializati
+on` in `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+    [1m[96m--> [0mcore\src\gateway\methods.rs:4492:27
+     [1m[96m|[0m
+[1m[96m4492[0m [1m[96m|[0m         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     [1m[96m|[0m                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializati
+on` in `tests`[0m
+
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::tests::test_serialization`[0m
+    [1m[96m--> [0mcore\src\gateway\methods.rs:4559:27
+     [1m[96m|[0m
+[1m[96m4559[0m [1m[96m|[0m         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     [1m[96m|[0m                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializati
+on` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\agent\tool_cycle.rs:1887:46
+     [1m[96m|[0m
+[1m[96m1887[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fin
+d `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\agent\tool_cycle.rs:2237:46
+     [1m[96m|[0m
+[1m[96m2237[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fin
+d `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\agent\tool_cycle.rs:2729:46
+     [1m[96m|[0m
+[1m[96m2729[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fin
+d `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\agent\tool_cycle.rs:2755:46
+     [1m[96m|[0m
+[1m[96m2755[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fin
+d `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\agent\tool_cycle.rs:2777:46
+     [1m[96m|[0m
+[1m[96m2777[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fin
+d `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\agent\tool_cycle.rs:2806:46
+     [1m[96m|[0m
+[1m[96m2806[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fin
+d `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\agent\tool_cycle.rs:2844:46
+     [1m[96m|[0m
+[1m[96m2844[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fin
+d `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\agent\tool_cycle.rs:3023:46
+     [1m[96m|[0m
+[1m[96m3023[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fin
+d `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\agent\tool_cycle.rs:3094:46
+     [1m[96m|[0m
+[1m[96m3094[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fin
+d `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\agent\tool_cycle.rs:3158:46
+     [1m[96m|[0m
+[1m[96m3158[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fin
+d `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\agent\tool_cycle.rs:3203:46
+     [1m[96m|[0m
+[1m[96m3203[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fin
+d `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\rules\mod.rs:424:37
+    [1m[96m|[0m
+[1m[96m424[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\rules\mod.rs:427:37
+    [1m[96m|[0m
+[1m[96m427[0m [1m[96m|[0m         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\rules\mod.rs:451:37
+    [1m[96m|[0m
+[1m[96m451[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\rules\mod.rs:454:37
+    [1m[96m|[0m
+[1m[96m454[0m [1m[96m|[0m         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\aris_brain.rs:608:37
+    [1m[96m|[0m
+[1m[96m608[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\aris_brain.rs:622:37
+    [1m[96m|[0m
+[1m[96m622[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\automation\long_running.rs:862:23
+    [1m[96m|[0m
+[1m[96m862[0m [1m[96m|[0m         crate::tests::test_serialization::lock_blocking()
+    [1m[96m|[0m                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` i
+n `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\automation\long_running.rs:877:23
+    [1m[96m|[0m
+[1m[96m877[0m [1m[96m|[0m         crate::tests::test_serialization::EnvVarGuard,
+    [1m[96m|[0m                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` i
+n `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\automation\long_running.rs:879:33
+    [1m[96m|[0m
+[1m[96m879[0m [1m[96m|[0m         let tmp = crate::tests::test_serialization::unique_temp_path(tag);
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\automation\long_running.rs:882:35
+    [1m[96m|[0m
+[1m[96m882[0m [1m[96m|[0m         let guard = crate::tests::test_serialization::EnvVarGuard::set(
+    [1m[96m|[0m                                   [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\chain\cli.rs:208:34
+    [1m[96m|[0m
+[1m[96m208[0m [1m[96m|[0m         let path = crate::tests::test_serialization::unique_temp_path(name);
+    [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\chain\cli.rs:215:46
+    [1m[96m|[0m
+[1m[96m215[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find
+ `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\chain\cli.rs:218:38
+    [1m[96m|[0m
+[1m[96m218[0m [1m[96m|[0m         let tmp_root = crate::tests::test_serialization::unique_temp_path("chain_cli_ex
+plain");
+    [1m[96m|[0m                                      [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\chain\cli.rs:243:46
+    [1m[96m|[0m
+[1m[96m243[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find
+ `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\chain\cli.rs:255:46
+    [1m[96m|[0m
+[1m[96m255[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find
+ `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\chain\cli.rs:269:38
+    [1m[96m|[0m
+[1m[96m269[0m [1m[96m|[0m         let tmp_root = crate::tests::test_serialization::unique_temp_path("chain_cli_pe
+rsona");
+    [1m[96m|[0m                                      [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\chain\executor.rs:1013:23
+     [1m[96m|[0m
+[1m[96m1013[0m [1m[96m|[0m         crate::tests::test_serialization::lock()
+     [1m[96m|[0m                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` 
+in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\cli\preview.rs:237:32
+    [1m[96m|[0m
+[1m[96m237[0m [1m[96m|[0m         let ws = crate::tests::test_serialization::unique_temp_path("cli-preview-write"
+);
+    [1m[96m|[0m                                [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seriali
+zation` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\cli\preview.rs:249:32
+    [1m[96m|[0m
+[1m[96m249[0m [1m[96m|[0m         let ws = crate::tests::test_serialization::unique_temp_path("cli-preview-edit")
+;
+    [1m[96m|[0m                                [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seriali
+zation` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\cli\preview.rs:263:32
+    [1m[96m|[0m
+[1m[96m263[0m [1m[96m|[0m         let ws = crate::tests::test_serialization::unique_temp_path("cli-preview-nomatc
+h");
+    [1m[96m|[0m                                [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seriali
+zation` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\cli\program.rs:4901:40
+     [1m[96m|[0m
+[1m[96m4901[0m [1m[96m|[0m         let _singleton = crate::tests::test_serialization::lock_blocking();
+     [1m[96m|[0m                                        [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `tes
+t_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\cli\program.rs:4908:41
+     [1m[96m|[0m
+[1m[96m4908[0m [1m[96m|[0m         let _config_dir = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                         [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `te
+st_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\cli\program.rs:4912:39
+     [1m[96m|[0m
+[1m[96m4912[0m [1m[96m|[0m         let _data_dir = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test
+_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\context\continuity.rs:360:19
+    [1m[96m|[0m
+[1m[96m360[0m [1m[96m|[0m     crate::tests::test_serialization::sanitize_git_command(&mut cmd);
+    [1m[96m|[0m                   [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` in `t
+ests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\context\continuity.rs:458:37
+    [1m[96m|[0m
+[1m[96m458[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\context\handoff.rs:1021:37
+     [1m[96m|[0m
+[1m[96m1021[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+  [1m[96m--> [0mcore\src\doctor\tests.rs:87:29
+   [1m[96m|[0m
+[1m[96m87[0m [1m[96m|[0m     let dir = crate::tests::test_serialization::unique_temp_path("doctor-data-dir-ok");
+   [1m[96m|[0m                             [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializati
+on` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+  [1m[96m--> [0mcore\src\doctor\tests.rs:97:30
+   [1m[96m|[0m
+[1m[96m97[0m [1m[96m|[0m     let file = crate::tests::test_serialization::unique_temp_path("doctor-data-dir-file"
+);
+   [1m[96m|[0m                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializat
+ion` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\doctor\tests.rs:531:29
+    [1m[96m|[0m
+[1m[96m531[0m [1m[96m|[0m     let dir = crate::tests::test_serialization::unique_temp_path("doctor-probe-flow");
+    [1m[96m|[0m                             [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializat
+ion` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\doctor\tests.rs:533:33
+    [1m[96m|[0m
+[1m[96m533[0m [1m[96m|[0m     let _serial = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\approvals.rs:815:46
+    [1m[96m|[0m
+[1m[96m815[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find
+ `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\approvals.rs:1028:37
+     [1m[96m|[0m
+[1m[96m1028[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:5954:37
+     [1m[96m|[0m
+[1m[96m5954[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:5955:34
+     [1m[96m|[0m
+[1m[96m5955[0m [1m[96m|[0m         let root = crate::tests::test_serialization::unique_temp_path("experience-auth
+ority");
+     [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:5961:39
+     [1m[96m|[0m
+[1m[96m5961[0m [1m[96m|[0m         let _data_dir = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test
+_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:7761:37
+     [1m[96m|[0m
+[1m[96m7761[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:7762:34
+     [1m[96m|[0m
+[1m[96m7762[0m [1m[96m|[0m         let _env = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:7793:37
+     [1m[96m|[0m
+[1m[96m7793[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:7794:34
+     [1m[96m|[0m
+[1m[96m7794[0m [1m[96m|[0m         let _env = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:7838:37
+     [1m[96m|[0m
+[1m[96m7838[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:7839:34
+     [1m[96m|[0m
+[1m[96m7839[0m [1m[96m|[0m         let _env = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:8702:40
+     [1m[96m|[0m
+[1m[96m8702[0m [1m[96m|[0m         let _singleton = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                        [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `tes
+t_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:8703:34
+     [1m[96m|[0m
+[1m[96m8703[0m [1m[96m|[0m         let root = crate::tests::test_serialization::unique_temp_path("chat-send-four-
+state");
+     [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:8704:37
+     [1m[96m|[0m
+[1m[96m8704[0m [1m[96m|[0m         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:8708:35
+     [1m[96m|[0m
+[1m[96m8708[0m [1m[96m|[0m         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                   [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_ser
+ialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:8712:43
+     [1m[96m|[0m
+[1m[96m8712[0m [1m[96m|[0m         let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `
+test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:9076:23
+     [1m[96m|[0m
+[1m[96m9076[0m [1m[96m|[0m         crate::tests::test_serialization::EnvVarGuard,
+     [1m[96m|[0m                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` 
+in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:9079:34
+     [1m[96m|[0m
+[1m[96m9079[0m [1m[96m|[0m         let lock = crate::tests::test_serialization::lock_blocking();
+     [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:9080:34
+     [1m[96m|[0m
+[1m[96m9080[0m [1m[96m|[0m         let root = crate::tests::test_serialization::unique_temp_path(tag);
+     [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:9087:27
+     [1m[96m|[0m
+[1m[96m9087[0m [1m[96m|[0m             crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", 
+&data_dir);
+     [1m[96m|[0m                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializati
+on` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:9140:28
+     [1m[96m|[0m
+[1m[96m9140[0m [1m[96m|[0m         .map(crate::tests::test_serialization::EnvVarGuard::remove)
+     [1m[96m|[0m                            [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializat
+ion` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:9172:28
+     [1m[96m|[0m
+[1m[96m9172[0m [1m[96m|[0m         .map(crate::tests::test_serialization::EnvVarGuard::remove)
+     [1m[96m|[0m                            [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializat
+ion` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\chat_memory_hooks.rs:280:33
+    [1m[96m|[0m
+[1m[96m280[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("memory-hooks-cap"
+);
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\chat_memory_hooks.rs:311:33
+    [1m[96m|[0m
+[1m[96m311[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("memory-hooks-repl
+ace");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\chat_memory_hooks.rs:327:33
+    [1m[96m|[0m
+[1m[96m327[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("memory-hooks-atom
+ic");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\chat_memory_hooks.rs:346:37
+    [1m[96m|[0m
+[1m[96m346[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\chat_memory_hooks.rs:347:34
+    [1m[96m|[0m
+[1m[96m347[0m [1m[96m|[0m         let _off = crate::tests::test_serialization::EnvVarGuard::remove(MEMORY_HOOKS_E
+NV);
+    [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\chat_memory_hooks.rs:349:33
+    [1m[96m|[0m
+[1m[96m349[0m [1m[96m|[0m         let _on = crate::tests::test_serialization::EnvVarGuard::set(MEMORY_HOOKS_ENV, 
+"true");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\collab.rs:527:33
+    [1m[96m|[0m
+[1m[96m527[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("collab-corrupt-le
+dger");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\collab.rs:553:46
+    [1m[96m|[0m
+[1m[96m553[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find
+ `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\collab.rs:661:46
+    [1m[96m|[0m
+[1m[96m661[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find
+ `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\collab.rs:672:46
+    [1m[96m|[0m
+[1m[96m672[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find
+ `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\collab.rs:684:46
+    [1m[96m|[0m
+[1m[96m684[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find
+ `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\config.rs:1547:37
+     [1m[96m|[0m
+[1m[96m1547[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\config.rs:1596:37
+     [1m[96m|[0m
+[1m[96m1596[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\formation.rs:665:37
+    [1m[96m|[0m
+[1m[96m665[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\formation.rs:666:33
+    [1m[96m|[0m
+[1m[96m666[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("formation-invalid
+-config");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\kb.rs:225:33
+    [1m[96m|[0m
+[1m[96m225[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("kb-corrupt-experi
+ence");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\memory.rs:556:34
+    [1m[96m|[0m
+[1m[96m556[0m [1m[96m|[0m         let path = crate::tests::test_serialization::unique_temp_path("memory-count-fai
+lure")
+    [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\memory.rs:579:33
+    [1m[96m|[0m
+[1m[96m579[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("gateway-memory-di
+r");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\memory_import.rs:1361:37
+     [1m[96m|[0m
+[1m[96m1361[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\memory_import.rs:1362:33
+     [1m[96m|[0m
+[1m[96m1362[0m [1m[96m|[0m         let tmp = crate::tests::test_serialization::unique_temp_path("memory-import-un
+do");
+     [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\memory_import.rs:1429:37
+     [1m[96m|[0m
+[1m[96m1429[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\memory_import.rs:1430:33
+     [1m[96m|[0m
+[1m[96m1430[0m [1m[96m|[0m         let tmp = crate::tests::test_serialization::unique_temp_path("memory-undo-rece
+ipt");
+     [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\memory_import.rs:1482:33
+     [1m[96m|[0m
+[1m[96m1482[0m [1m[96m|[0m         let tmp = crate::tests::test_serialization::unique_temp_path("memory-apply-wri
+te");
+     [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\memory_import.rs:1503:33
+     [1m[96m|[0m
+[1m[96m1503[0m [1m[96m|[0m         let tmp = crate::tests::test_serialization::unique_temp_path("memory-apply-rec
+eipt");
+     [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\memory_import.rs:1556:33
+     [1m[96m|[0m
+[1m[96m1556[0m [1m[96m|[0m         let tmp = crate::tests::test_serialization::unique_temp_path("memory-receipt-l
+oad");
+     [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\memory_import.rs:1572:37
+     [1m[96m|[0m
+[1m[96m1572[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\memory_import.rs:1636:37
+     [1m[96m|[0m
+[1m[96m1636[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\memory_import.rs:1637:33
+     [1m[96m|[0m
+[1m[96m1637[0m [1m[96m|[0m         let tmp = crate::tests::test_serialization::unique_temp_path("memory-cancel-ap
+ply");
+     [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\methods.rs:5346:23
+     [1m[96m|[0m
+[1m[96m5346[0m [1m[96m|[0m         crate::tests::test_serialization::lock_blocking()
+     [1m[96m|[0m                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` 
+in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\mode.rs:445:37
+    [1m[96m|[0m
+[1m[96m445[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\mode.rs:478:33
+    [1m[96m|[0m
+[1m[96m478[0m [1m[96m|[0m         let tmp = crate::tests::test_serialization::unique_temp_path("mode-switch-save"
+);
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\mode.rs:508:33
+    [1m[96m|[0m
+[1m[96m508[0m [1m[96m|[0m         let tmp = crate::tests::test_serialization::unique_temp_path("mode-switch-notic
+e");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\mode.rs:574:33
+    [1m[96m|[0m
+[1m[96m574[0m [1m[96m|[0m         let tmp = crate::tests::test_serialization::unique_temp_path("routing-save");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\mode.rs:611:33
+    [1m[96m|[0m
+[1m[96m611[0m [1m[96m|[0m         let tmp = crate::tests::test_serialization::unique_temp_path("routing-linked-sa
+ve");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\model_access.rs:1026:37
+     [1m[96m|[0m
+[1m[96m1026[0m [1m[96m|[0m             let dir = crate::tests::test_serialization::unique_temp_path("model-access
+-egress");
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\server.rs:2271:37
+     [1m[96m|[0m
+[1m[96m2271[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\server.rs:2554:46
+     [1m[96m|[0m
+[1m[96m2554[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fin
+d `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\server.rs:3876:37
+     [1m[96m|[0m
+[1m[96m3876[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\server.rs:3879:39
+     [1m[96m|[0m
+[1m[96m3879[0m [1m[96m|[0m         let _data_env = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test
+_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\sessions_portability.rs:782:33
+    [1m[96m|[0m
+[1m[96m782[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("session-import-al
+l-fail");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\sessions_portability.rs:809:33
+    [1m[96m|[0m
+[1m[96m809[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("session-import-pa
+rtial");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\sessions_portability.rs:984:33
+    [1m[96m|[0m
+[1m[96m984[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("session-import-se
+ttings");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\shipped_gate.rs:342:36
+    [1m[96m|[0m
+[1m[96m342[0m [1m[96m|[0m         let _guard = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                    [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_ser
+ialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\shipped_gate.rs:343:33
+    [1m[96m|[0m
+[1m[96m343[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("shipped-gate-rpc"
+);
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\shipped_gate.rs:384:36
+    [1m[96m|[0m
+[1m[96m384[0m [1m[96m|[0m         let _guard = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                    [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_ser
+ialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\shipped_gate.rs:385:33
+    [1m[96m|[0m
+[1m[96m385[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("shipped-gate-unma
+naged");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\system.rs:376:37
+    [1m[96m|[0m
+[1m[96m376[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\team.rs:1594:37
+     [1m[96m|[0m
+[1m[96m1594[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\team.rs:1596:33
+     [1m[96m|[0m
+[1m[96m1596[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("team-timeout-can
+cel");
+     [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\team.rs:1600:38
+     [1m[96m|[0m
+[1m[96m1600[0m [1m[96m|[0m         let _timeout = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                      [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_
+serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\team.rs:1607:37
+     [1m[96m|[0m
+[1m[96m1607[0m [1m[96m|[0m         let _lrt_db = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\team.rs:1648:37
+     [1m[96m|[0m
+[1m[96m1648[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\team.rs:1651:33
+     [1m[96m|[0m
+[1m[96m1651[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("team-gate-truth"
+);
+     [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\team.rs:1656:37
+     [1m[96m|[0m
+[1m[96m1656[0m [1m[96m|[0m         let _lrt_db = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\team.rs:1723:37
+     [1m[96m|[0m
+[1m[96m1723[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\team.rs:1724:33
+     [1m[96m|[0m
+[1m[96m1724[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("team-invalid-con
+fig");
+     [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\team.rs:1739:37
+     [1m[96m|[0m
+[1m[96m1739[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\team.rs:1740:33
+     [1m[96m|[0m
+[1m[96m1740[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("team-composition
+-save");
+     [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\gateway\team.rs:1742:38
+     [1m[96m|[0m
+[1m[96m1742[0m [1m[96m|[0m         let data_dir = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_
+DATA_DIR", &dir);
+     [1m[96m|[0m                                      [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_
+serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\workspaces.rs:552:33
+    [1m[96m|[0m
+[1m[96m552[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path(tag);
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\workspaces.rs:559:37
+    [1m[96m|[0m
+[1m[96m559[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\workspaces.rs:561:38
+    [1m[96m|[0m
+[1m[96m561[0m [1m[96m|[0m         let data_dir = crate::tests::test_serialization::EnvVarGuard::set(
+    [1m[96m|[0m                                      [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\workspaces.rs:594:37
+    [1m[96m|[0m
+[1m[96m594[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\workspaces.rs:596:38
+    [1m[96m|[0m
+[1m[96m596[0m [1m[96m|[0m         let data_dir = crate::tests::test_serialization::EnvVarGuard::set(
+    [1m[96m|[0m                                      [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\workspaces.rs:628:37
+    [1m[96m|[0m
+[1m[96m628[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\workspaces.rs:670:37
+    [1m[96m|[0m
+[1m[96m670[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\workspaces.rs:735:37
+    [1m[96m|[0m
+[1m[96m735[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\workspaces.rs:756:37
+    [1m[96m|[0m
+[1m[96m756[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\gateway\workspaces.rs:792:37
+    [1m[96m|[0m
+[1m[96m792[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\goal\mod.rs:665:34
+    [1m[96m|[0m
+[1m[96m665[0m [1m[96m|[0m         let _bad = crate::tests::test_serialization::EnvVarGuard::set(
+    [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\goal\mod.rs:678:40
+    [1m[96m|[0m
+[1m[96m678[0m [1m[96m|[0m         let _bad_again = crate::tests::test_serialization::EnvVarGuard::set(
+    [1m[96m|[0m                                        [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test
+_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\guard\approval_registry.rs:247:46
+    [1m[96m|[0m
+[1m[96m247[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find
+ `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\guard\escalation.rs:501:46
+    [1m[96m|[0m
+[1m[96m501[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find
+ `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\guard\escalation_registry.rs:227:46
+    [1m[96m|[0m
+[1m[96m227[0m [1m[96m|[0m         let _singleton_guard = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                              [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find
+ `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\memory\short_term.rs:1121:37
+     [1m[96m|[0m
+[1m[96m1121[0m [1m[96m|[0m         let tmp_dir = crate::tests::test_serialization::unique_temp_path(name);
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\memory\short_term.rs:1655:37
+     [1m[96m|[0m
+[1m[96m1655[0m [1m[96m|[0m         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_rolling_a
+b");
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\memory\short_term.rs:1819:37
+     [1m[96m|[0m
+[1m[96m1819[0m [1m[96m|[0m         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_bounded_s
+ize_probe");
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\memory\short_term.rs:2383:37
+     [1m[96m|[0m
+[1m[96m2383[0m [1m[96m|[0m         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_id_migrat
+ion");
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\memory\short_term.rs:2474:37
+     [1m[96m|[0m
+[1m[96m2474[0m [1m[96m|[0m         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_cap");
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\memory\short_term.rs:2520:37
+     [1m[96m|[0m
+[1m[96m2520[0m [1m[96m|[0m         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_enospc");
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\memory\short_term.rs:2592:37
+     [1m[96m|[0m
+[1m[96m2592[0m [1m[96m|[0m         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_evict_mat
+ch");
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\memory\short_term.rs:2709:37
+     [1m[96m|[0m
+[1m[96m2709[0m [1m[96m|[0m         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_legacy");
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\memory\short_term.rs:2776:37
+     [1m[96m|[0m
+[1m[96m2776[0m [1m[96m|[0m         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_oldest");
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\memory\inject.rs:115:31
+    [1m[96m|[0m
+[1m[96m115[0m [1m[96m|[0m     let guard = crate::tests::test_serialization::lock();
+    [1m[96m|[0m                               [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializ
+ation` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\memory\inject.rs:127:31
+    [1m[96m|[0m
+[1m[96m127[0m [1m[96m|[0m         _guard: crate::tests::test_serialization::lock_blocking(),
+    [1m[96m|[0m                               [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serializ
+ation` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+  [1m[96m--> [0mcore\src\mode\persist.rs:90:33
+   [1m[96m|[0m
+[1m[96m90[0m [1m[96m|[0m         let tmp = crate::tests::test_serialization::unique_temp_path(label);
+   [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seriali
+zation` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:2881:40
+     [1m[96m|[0m
+[1m[96m2881[0m [1m[96m|[0m         let _singleton = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                        [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `tes
+t_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:2885:34
+     [1m[96m|[0m
+[1m[96m2885[0m [1m[96m|[0m         let root = crate::tests::test_serialization::unique_temp_path("plan-runner-mis
+sing-rev");
+     [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:2886:37
+     [1m[96m|[0m
+[1m[96m2886[0m [1m[96m|[0m         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:2890:35
+     [1m[96m|[0m
+[1m[96m2890[0m [1m[96m|[0m         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                   [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_ser
+ialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:2894:43
+     [1m[96m|[0m
+[1m[96m2894[0m [1m[96m|[0m         let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `
+test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:2951:40
+     [1m[96m|[0m
+[1m[96m2951[0m [1m[96m|[0m         let _singleton = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                        [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `tes
+t_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:2956:34
+     [1m[96m|[0m
+[1m[96m2956[0m [1m[96m|[0m         let root = crate::tests::test_serialization::unique_temp_path("plan-runner-c3-
+cancel");
+     [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:2957:37
+     [1m[96m|[0m
+[1m[96m2957[0m [1m[96m|[0m         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:2961:35
+     [1m[96m|[0m
+[1m[96m2961[0m [1m[96m|[0m         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                   [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_ser
+ialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:2965:43
+     [1m[96m|[0m
+[1m[96m2965[0m [1m[96m|[0m         let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `
+test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3174:50
+     [1m[96m|[0m
+[1m[96m3174[0m [1m[96m|[0m             let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not
+ find `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3233:50
+     [1m[96m|[0m
+[1m[96m3233[0m [1m[96m|[0m             let _singleton_guard = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not
+ find `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3237:38
+     [1m[96m|[0m
+[1m[96m3237[0m [1m[96m|[0m             let root = crate::tests::test_serialization::unique_temp_path("plan-gate-a
+llow");
+     [1m[96m|[0m                                      [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_
+serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3238:41
+     [1m[96m|[0m
+[1m[96m3238[0m [1m[96m|[0m             let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                         [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `te
+st_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3242:39
+     [1m[96m|[0m
+[1m[96m3242[0m [1m[96m|[0m             let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test
+_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3246:47
+     [1m[96m|[0m
+[1m[96m3246[0m [1m[96m|[0m             let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                               [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fi
+nd `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3309:41
+     [1m[96m|[0m
+[1m[96m3309[0m [1m[96m|[0m             let _serial = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                         [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `te
+st_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3314:38
+     [1m[96m|[0m
+[1m[96m3314[0m [1m[96m|[0m             let root = crate::tests::test_serialization::unique_temp_path("plan-gate-w
+oken");
+     [1m[96m|[0m                                      [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_
+serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3315:41
+     [1m[96m|[0m
+[1m[96m3315[0m [1m[96m|[0m             let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                         [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `te
+st_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3319:39
+     [1m[96m|[0m
+[1m[96m3319[0m [1m[96m|[0m             let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test
+_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3323:47
+     [1m[96m|[0m
+[1m[96m3323[0m [1m[96m|[0m             let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                               [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not fi
+nd `test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3962:40
+     [1m[96m|[0m
+[1m[96m3962[0m [1m[96m|[0m         let _singleton = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                        [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `tes
+t_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3963:34
+     [1m[96m|[0m
+[1m[96m3963[0m [1m[96m|[0m         let root = crate::tests::test_serialization::unique_temp_path("gate-four-state
+");
+     [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3964:37
+     [1m[96m|[0m
+[1m[96m3964[0m [1m[96m|[0m         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3968:35
+     [1m[96m|[0m
+[1m[96m3968[0m [1m[96m|[0m         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                   [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_ser
+ialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:3972:43
+     [1m[96m|[0m
+[1m[96m3972[0m [1m[96m|[0m         let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `
+test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:4078:40
+     [1m[96m|[0m
+[1m[96m4078[0m [1m[96m|[0m         let _singleton = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                        [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `tes
+t_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:4079:34
+     [1m[96m|[0m
+[1m[96m4079[0m [1m[96m|[0m         let root = crate::tests::test_serialization::unique_temp_path("manual-goal-sto
+p");
+     [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:4080:37
+     [1m[96m|[0m
+[1m[96m4080[0m [1m[96m|[0m         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:4084:35
+     [1m[96m|[0m
+[1m[96m4084[0m [1m[96m|[0m         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                   [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_ser
+ialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:4088:43
+     [1m[96m|[0m
+[1m[96m4088[0m [1m[96m|[0m         let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `
+test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:4155:40
+     [1m[96m|[0m
+[1m[96m4155[0m [1m[96m|[0m         let _singleton = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                        [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `tes
+t_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:4156:34
+     [1m[96m|[0m
+[1m[96m4156[0m [1m[96m|[0m         let root = crate::tests::test_serialization::unique_temp_path("manual-step-tim
+eout");
+     [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:4157:37
+     [1m[96m|[0m
+[1m[96m4157[0m [1m[96m|[0m         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:4161:35
+     [1m[96m|[0m
+[1m[96m4161[0m [1m[96m|[0m         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                   [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_ser
+ialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\runner.rs:4165:43
+     [1m[96m|[0m
+[1m[96m4165[0m [1m[96m|[0m         let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                           [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `
+test_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\mod.rs:4611:40
+     [1m[96m|[0m
+[1m[96m4611[0m [1m[96m|[0m         let _singleton = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                        [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `tes
+t_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\mod.rs:4612:34
+     [1m[96m|[0m
+[1m[96m4612[0m [1m[96m|[0m         let root = crate::tests::test_serialization::unique_temp_path("verification-ho
+ld-poll");
+     [1m[96m|[0m                                  [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\mod.rs:4613:37
+     [1m[96m|[0m
+[1m[96m4613[0m [1m[96m|[0m         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\plan\mod.rs:4617:35
+     [1m[96m|[0m
+[1m[96m4617[0m [1m[96m|[0m         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     [1m[96m|[0m                                   [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_ser
+ialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\review\base_branch.rs:193:19
+    [1m[96m|[0m
+[1m[96m193[0m [1m[96m|[0m     crate::tests::test_serialization::sanitize_git_command(&mut cmd);
+    [1m[96m|[0m                   [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` in `t
+ests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\review\base_branch.rs:502:23
+    [1m[96m|[0m
+[1m[96m502[0m [1m[96m|[0m         crate::tests::test_serialization::sanitize_git_command(&mut cmd);
+    [1m[96m|[0m                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` i
+n `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\review\base_branch.rs:514:23
+    [1m[96m|[0m
+[1m[96m514[0m [1m[96m|[0m         crate::tests::test_serialization::sanitize_git_command(&mut cmd);
+    [1m[96m|[0m                       [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serialization` i
+n `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\sandbox\policy_store.rs:635:33
+    [1m[96m|[0m
+[1m[96m635[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("policy-save-failu
+re");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\sandbox\policy_store.rs:649:37
+    [1m[96m|[0m
+[1m[96m649[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\sandbox\policy_store.rs:650:33
+    [1m[96m|[0m
+[1m[96m650[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("policy-read-save"
+);
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\sandbox\policy_store.rs:652:38
+    [1m[96m|[0m
+[1m[96m652[0m [1m[96m|[0m         let data_dir = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_D
+ATA_DIR", &dir);
+    [1m[96m|[0m                                      [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\sandbox\policy_store.rs:664:33
+    [1m[96m|[0m
+[1m[96m664[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("policy-corrupt");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\sandbox\policy_store.rs:681:33
+    [1m[96m|[0m
+[1m[96m681[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("policy-egress-cor
+rupt");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\sandbox\policy_store.rs:695:37
+    [1m[96m|[0m
+[1m[96m695[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\sandbox\policy_store.rs:696:33
+    [1m[96m|[0m
+[1m[96m696[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("run-mode-save");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\sandbox\policy_store.rs:698:38
+    [1m[96m|[0m
+[1m[96m698[0m [1m[96m|[0m         let data_dir = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_D
+ATA_DIR", &dir);
+    [1m[96m|[0m                                      [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\sandbox\policy_store.rs:713:33
+    [1m[96m|[0m
+[1m[96m713[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path("policy-enospc");
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\security\exec.rs:1128:37
+     [1m[96m|[0m
+[1m[96m1128[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock().await;
+     [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_s
+erialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\security\skill_scan.rs:285:37
+    [1m[96m|[0m
+[1m[96m285[0m [1m[96m|[0m         let _serial = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_se
+rialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\security\skill_scan.rs:286:40
+    [1m[96m|[0m
+[1m[96m286[0m [1m[96m|[0m         let _audit_env = crate::tests::test_serialization::EnvVarGuard::remove(
+    [1m[96m|[0m                                        [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test
+_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\team\real_executor.rs:528:36
+    [1m[96m|[0m
+[1m[96m528[0m [1m[96m|[0m         let _guard = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                    [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_ser
+ialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\tools\builtin\web.rs:541:35
+    [1m[96m|[0m
+[1m[96m541[0m [1m[96m|[0m         let _lock = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                   [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seri
+alization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+  [1m[96m--> [0mcore\src\tools\builtin\tests_system.rs:56:33
+   [1m[96m|[0m
+[1m[96m56[0m [1m[96m|[0m     let _serial = crate::tests::test_serialization::lock().await;
+   [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seriali
+zation` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\tools\builtin\tests_system.rs:100:33
+    [1m[96m|[0m
+[1m[96m100[0m [1m[96m|[0m     let _serial = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_serial
+ization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+    [1m[96m--> [0mcore\src\usage\mod.rs:1807:33
+     [1m[96m|[0m
+[1m[96m1807[0m [1m[96m|[0m         let dir = crate::tests::test_serialization::unique_temp_path(name);
+     [1m[96m|[0m                                 [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `test_seria
+lization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\tests\team_kernel_e2e.rs:452:42
+    [1m[96m|[0m
+[1m[96m452[0m [1m[96m|[0m     let _singleton_guard = crate::tests::test_serialization::lock_blocking();
+    [1m[96m|[0m                                          [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `te
+st_serialization` in `tests`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `test_serialization` in `tests`[0m
+   [1m[96m--> [0mcore\src\tests\joint_call.rs:168:42
+    [1m[96m|[0m
+[1m[96m168[0m [1m[96m|[0m     let _singleton_guard = crate::tests::test_serialization::lock().await;
+    [1m[96m|[0m                                          [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mcould not find `te
+st_serialization` in `tests`[0m
+
+[1m[91merror[E0425][0m[1m[97m: cannot find function `lock_tests` in this scope[0m
+   [1m[96m--> [0mcore\src\automation\task_queue.rs:688:18
+    [1m[96m|[0m
+[1m[96m688[0m [1m[96m|[0m         let _g = lock_tests();
+    [1m[96m|[0m                  [1m[91m^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
+    [1m[96m|[0m
+[1m[92mnote[0m: these functions exist but are inaccessible
+   [1m[96m--> [0mcore\src\automation\long_running.rs:861:5
+    [1m[96m|[0m
+[1m[96m861[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::plan::runn
+er::tests::long_running::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\model\byok.rs:469:5
+    [1m[96m|[0m
+[1m[96m469[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::model::byo
+k::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\goal\mod.rs:424:5
+    [1m[96m|[0m
+[1m[96m424[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::goal::tests:
+:lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\schedule\mod.rs:948:5
+    [1m[96m|[0m
+[1m[96m948[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::schedule::te
+sts::lock_tests`: not accessible[0m
+
+[1m[91merror[E0425][0m[1m[97m: cannot find function `lock_tests` in this scope[0m
+   [1m[96m--> [0mcore\src\automation\task_queue.rs:717:18
+    [1m[96m|[0m
+[1m[96m717[0m [1m[96m|[0m         let _g = lock_tests();
+    [1m[96m|[0m                  [1m[91m^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
+    [1m[96m|[0m
+[1m[92mnote[0m: these functions exist but are inaccessible
+   [1m[96m--> [0mcore\src\automation\long_running.rs:861:5
+    [1m[96m|[0m
+[1m[96m861[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::plan::runn
+er::tests::long_running::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\model\byok.rs:469:5
+    [1m[96m|[0m
+[1m[96m469[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::model::byo
+k::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\goal\mod.rs:424:5
+    [1m[96m|[0m
+[1m[96m424[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::goal::tests:
+:lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\schedule\mod.rs:948:5
+    [1m[96m|[0m
+[1m[96m948[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::schedule::te
+sts::lock_tests`: not accessible[0m
+
+[1m[91merror[E0425][0m[1m[97m: cannot find function `lock_tests` in this scope[0m
+   [1m[96m--> [0mcore\src\automation\task_queue.rs:746:18
+    [1m[96m|[0m
+[1m[96m746[0m [1m[96m|[0m         let _g = lock_tests();
+    [1m[96m|[0m                  [1m[91m^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
+    [1m[96m|[0m
+[1m[92mnote[0m: these functions exist but are inaccessible
+   [1m[96m--> [0mcore\src\automation\long_running.rs:861:5
+    [1m[96m|[0m
+[1m[96m861[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::plan::runn
+er::tests::long_running::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\model\byok.rs:469:5
+    [1m[96m|[0m
+[1m[96m469[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::model::byo
+k::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\goal\mod.rs:424:5
+    [1m[96m|[0m
+[1m[96m424[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::goal::tests:
+:lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\schedule\mod.rs:948:5
+    [1m[96m|[0m
+[1m[96m948[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::schedule::te
+sts::lock_tests`: not accessible[0m
+
+[1m[91merror[E0425][0m[1m[97m: cannot find function `lock_tests` in this scope[0m
+   [1m[96m--> [0mcore\src\automation\task_queue.rs:786:18
+    [1m[96m|[0m
+[1m[96m786[0m [1m[96m|[0m         let _g = lock_tests();
+    [1m[96m|[0m                  [1m[91m^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
+    [1m[96m|[0m
+[1m[92mnote[0m: these functions exist but are inaccessible
+   [1m[96m--> [0mcore\src\automation\long_running.rs:861:5
+    [1m[96m|[0m
+[1m[96m861[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::plan::runn
+er::tests::long_running::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\model\byok.rs:469:5
+    [1m[96m|[0m
+[1m[96m469[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::model::byo
+k::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\goal\mod.rs:424:5
+    [1m[96m|[0m
+[1m[96m424[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::goal::tests:
+:lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\schedule\mod.rs:948:5
+    [1m[96m|[0m
+[1m[96m948[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::schedule::te
+sts::lock_tests`: not accessible[0m
+
+[1m[91merror[E0425][0m[1m[97m: cannot find function `lock_tests` in this scope[0m
+   [1m[96m--> [0mcore\src\automation\task_queue.rs:828:18
+    [1m[96m|[0m
+[1m[96m828[0m [1m[96m|[0m         let _g = lock_tests();
+    [1m[96m|[0m                  [1m[91m^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
+    [1m[96m|[0m
+[1m[92mnote[0m: these functions exist but are inaccessible
+   [1m[96m--> [0mcore\src\automation\long_running.rs:861:5
+    [1m[96m|[0m
+[1m[96m861[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::plan::runn
+er::tests::long_running::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\model\byok.rs:469:5
+    [1m[96m|[0m
+[1m[96m469[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::model::byo
+k::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\goal\mod.rs:424:5
+    [1m[96m|[0m
+[1m[96m424[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::goal::tests:
+:lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\schedule\mod.rs:948:5
+    [1m[96m|[0m
+[1m[96m948[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::schedule::te
+sts::lock_tests`: not accessible[0m
+
+[1m[91merror[E0425][0m[1m[97m: cannot find function `lock_tests` in this scope[0m
+   [1m[96m--> [0mcore\src\guard\trust.rs:558:18
+    [1m[96m|[0m
+[1m[96m558[0m [1m[96m|[0m         let _g = lock_tests();
+    [1m[96m|[0m                  [1m[91m^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
+    [1m[96m|[0m
+[1m[92mnote[0m: these functions exist but are inaccessible
+   [1m[96m--> [0mcore\src\automation\long_running.rs:861:5
+    [1m[96m|[0m
+[1m[96m861[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::plan::runn
+er::tests::long_running::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\model\byok.rs:469:5
+    [1m[96m|[0m
+[1m[96m469[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::model::byo
+k::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\goal\mod.rs:424:5
+    [1m[96m|[0m
+[1m[96m424[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::goal::tests:
+:lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\schedule\mod.rs:948:5
+    [1m[96m|[0m
+[1m[96m948[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::schedule::te
+sts::lock_tests`: not accessible[0m
+
+[1m[91merror[E0425][0m[1m[97m: cannot find function `lock_tests` in this scope[0m
+   [1m[96m--> [0mcore\src\guard\trust.rs:573:18
+    [1m[96m|[0m
+[1m[96m573[0m [1m[96m|[0m         let _g = lock_tests();
+    [1m[96m|[0m                  [1m[91m^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
+    [1m[96m|[0m
+[1m[92mnote[0m: these functions exist but are inaccessible
+   [1m[96m--> [0mcore\src\automation\long_running.rs:861:5
+    [1m[96m|[0m
+[1m[96m861[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::plan::runn
+er::tests::long_running::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\model\byok.rs:469:5
+    [1m[96m|[0m
+[1m[96m469[0m [1m[96m|[0m     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::model::byo
+k::tests::lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\goal\mod.rs:424:5
+    [1m[96m|[0m
+[1m[96m424[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::goal::tests:
+:lock_tests`: not accessible[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\schedule\mod.rs:948:5
+    [1m[96m|[0m
+[1m[96m948[0m [1m[96m|[0m     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::schedule::te
+sts::lock_tests`: not accessible[0m
+
+[1m[91merror[E0119][0m[1m[97m: conflicting implementations of trait `Debug` for type `completion_gate::BlockReason
+`[0m
+   [1m[96m--> [0mcore\src\governance\completion_gate.rs:274:10
+    [1m[96m|[0m
+[1m[96m205[0m [1m[96m|[0m #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m          [1m[96m-----[0m [1m[96mfirst implementation here[0m
+[1m[96m...[0m
+[1m[96m274[0m [1m[96m|[0m #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m          [1m[91m^^^^^[0m [1m[91mconflicting implementation for `completion_gate::BlockReason`[
+0m
+
+[1m[91merror[E0119][0m[1m[97m: conflicting implementations of trait `Clone` for type `completion_gate::BlockReason
+`[0m
+   [1m[96m--> [0mcore\src\governance\completion_gate.rs:274:17
+    [1m[96m|[0m
+[1m[96m205[0m [1m[96m|[0m #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m                 [1m[96m-----[0m [1m[96mfirst implementation here[0m
+[1m[96m...[0m
+[1m[96m274[0m [1m[96m|[0m #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m                 [1m[91m^^^^^[0m [1m[91mconflicting implementation for `completion_gate::BlockRe
+ason`[0m
+
+[1m[91merror[E0119][0m[1m[97m: conflicting implementations of trait `StructuralPartialEq` for type `completion_gat
+e::BlockReason`[0m
+   [1m[96m--> [0mcore\src\governance\completion_gate.rs:274:24
+    [1m[96m|[0m
+[1m[96m205[0m [1m[96m|[0m #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m                              [1m[96m---------[0m [1m[96mfirst implementation here[0m
+[1m[96m...[0m
+[1m[96m274[0m [1m[96m|[0m #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m                        [1m[91m^^^^^^^^^[0m [1m[91mconflicting implementation for `completion_ga
+te::BlockReason`[0m
+
+[1m[91merror[E0119][0m[1m[97m: conflicting implementations of trait `PartialEq` for type `completion_gate::BlockRe
+ason`[0m
+   [1m[96m--> [0mcore\src\governance\completion_gate.rs:274:24
+    [1m[96m|[0m
+[1m[96m205[0m [1m[96m|[0m #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m                              [1m[96m---------[0m [1m[96mfirst implementation here[0m
+[1m[96m...[0m
+[1m[96m274[0m [1m[96m|[0m #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m                        [1m[91m^^^^^^^^^[0m [1m[91mconflicting implementation for `completion_ga
+te::BlockReason`[0m
+
+[1m[91merror[E0119][0m[1m[97m: conflicting implementations of trait `Eq` for type `completion_gate::BlockReason`[
+0m
+   [1m[96m--> [0mcore\src\governance\completion_gate.rs:274:35
+    [1m[96m|[0m
+[1m[96m205[0m [1m[96m|[0m #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m                                         [1m[96m--[0m [1m[96mfirst implementation here[0m
+[1m[96m...[0m
+[1m[96m274[0m [1m[96m|[0m #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m                                   [1m[91m^^[0m [1m[91mconflicting implementation for `completio
+n_gate::BlockReason`[0m
+
+[1m[91merror[E0119][0m[1m[97m: conflicting implementations of trait `Serialize` for type `completion_gate::BlockRe
+ason`[0m
+   [1m[96m--> [0mcore\src\governance\completion_gate.rs:274:39
+    [1m[96m|[0m
+[1m[96m205[0m [1m[96m|[0m #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m                                             [1m[96m---------[0m [1m[96mfirst implementation her
+e[0m
+[1m[96m...[0m
+[1m[96m274[0m [1m[96m|[0m #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m                                       [1m[91m^^^^^^^^^[0m [1m[91mconflicting implementation for
+ `completion_gate::BlockReason`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: this error originates in the derive macro `Serialize` (in Nightly builds, run wit
+h -Z macro-backtrace for more info)
+
+[1m[91merror[E0119][0m[1m[97m: conflicting implementations of trait `Deserialize<'_>` for type `completion_gate::B
+lockReason`[0m
+   [1m[96m--> [0mcore\src\governance\completion_gate.rs:274:50
+    [1m[96m|[0m
+[1m[96m205[0m [1m[96m|[0m #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m                                                        [1m[96m-----------[0m [1m[96mfirst imple
+mentation here[0m
+[1m[96m...[0m
+[1m[96m274[0m [1m[96m|[0m #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    [1m[96m|[0m                                                  [1m[91m^^^^^^^^^^^[0m [1m[91mconflicting imple
+mentation for `completion_gate::BlockReason`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: this error originates in the derive macro `Deserialize` (in Nightly builds, run w
+ith -Z macro-backtrace for more info)
+
+[1m[91merror[E0599][0m[1m[97m: no method named `preflight_scope` found for struct `std::sync::Arc<mcp::registry::T
+oolRegistry>` in the current scope[0m
+    [1m[96m--> [0mcore\src\agent\tool_cycle.rs:1088:41
+     [1m[96m|[0m
+[1m[96m1088[0m [1m[96m|[0m         if let Some(blocked) = registry.preflight_scope(name, args) {
+     [1m[96m|[0m                                         [1m[91m^^^^^^^^^^^^^^^[0m [1m[91mmethod not found in `
+std::sync::Arc<mcp::registry::ToolRegistry>`[0m
+
+[1m[91merror[E0599][0m[1m[97m: no function or associated item named `sandbox_network_blocked` found for struct `er
+ror_taxonomy::ProviderError` in the current scope[0m
+    [1m[96m--> [0mcore\src\model\llm.rs:1711:73
+     [1m[96m|[0m
+[1m[96m1711[0m [1m[96m|[0m                 return Err(crate::model::error_taxonomy::ProviderError::sandbox_networ
+k_blocked(
+     [1m[96m|[0m                                                                         [1m[91m^^^^^^^^^^^^^^^^^^
+^^^^^[0m [1m[91mfunction or associated item not found in `error_taxonomy::ProviderError`[0m
+     [1m[96m|[0m
+    [1m[96m::: [0mcore\src\model\error_taxonomy.rs:171:1
+     [1m[96m|[0m
+[1m[96m 171[0m [1m[96m|[0m pub struct ProviderError {
+     [1m[96m|[0m [1m[96m------------------------[0m [1m[96mfunction or associated item `sandbox_network_blocked
+` not found for this struct[0m
+     [1m[96m|[0m
+[1m[92mnote[0m: if you're trying to build a new `error_taxonomy::ProviderError` consider using one of the following 
+associated functions:
+      error_taxonomy::ProviderError::new
+      error_taxonomy::ProviderError::from_status
+      error_taxonomy::ProviderError::from_http_response
+    [1m[96m--> [0mcore\src\model\error_taxonomy.rs:185:5
+     [1m[96m|[0m
+[1m[96m 185[0m [1m[96m|[0m     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96m...[0m
+[1m[96m 200[0m [1m[96m|[0m     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96m...[0m
+[1m[96m 218[0m [1m[96m|[0m     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[91merror[E0599][0m[1m[97m: no function or associated item named `sandbox_network_blocked` found for struct `er
+ror_taxonomy::ProviderError` in the current scope[0m
+    [1m[96m--> [0mcore\src\model\llm.rs:2102:72
+     [1m[96m|[0m
+[1m[96m2102[0m [1m[96m|[0m                 let err = crate::model::error_taxonomy::ProviderError::sandbox_network
+_blocked(
+     [1m[96m|[0m                                                                        [1m[91m^^^^^^^^^^^^^^^^^^^
+^^^^[0m [1m[91mfunction or associated item not found in `error_taxonomy::ProviderError`[0m
+     [1m[96m|[0m
+    [1m[96m::: [0mcore\src\model\error_taxonomy.rs:171:1
+     [1m[96m|[0m
+[1m[96m 171[0m [1m[96m|[0m pub struct ProviderError {
+     [1m[96m|[0m [1m[96m------------------------[0m [1m[96mfunction or associated item `sandbox_network_blocked
+` not found for this struct[0m
+     [1m[96m|[0m
+[1m[92mnote[0m: if you're trying to build a new `error_taxonomy::ProviderError` consider using one of the following 
+associated functions:
+      error_taxonomy::ProviderError::new
+      error_taxonomy::ProviderError::from_status
+      error_taxonomy::ProviderError::from_http_response
+    [1m[96m--> [0mcore\src\model\error_taxonomy.rs:185:5
+     [1m[96m|[0m
+[1m[96m 185[0m [1m[96m|[0m     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96m...[0m
+[1m[96m 200[0m [1m[96m|[0m     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96m...[0m
+[1m[96m 218[0m [1m[96m|[0m     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[91merror[E0599][0m[1m[97m: no function or associated item named `sandbox_network_blocked` found for struct `er
+ror_taxonomy::ProviderError` in the current scope[0m
+    [1m[96m--> [0mcore\src\model\llm.rs:2361:73
+     [1m[96m|[0m
+[1m[96m2361[0m [1m[96m|[0m                 return Err(crate::model::error_taxonomy::ProviderError::sandbox_networ
+k_blocked(
+     [1m[96m|[0m                                                                         [1m[91m^^^^^^^^^^^^^^^^^^
+^^^^^[0m [1m[91mfunction or associated item not found in `error_taxonomy::ProviderError`[0m
+     [1m[96m|[0m
+    [1m[96m::: [0mcore\src\model\error_taxonomy.rs:171:1
+     [1m[96m|[0m
+[1m[96m 171[0m [1m[96m|[0m pub struct ProviderError {
+     [1m[96m|[0m [1m[96m------------------------[0m [1m[96mfunction or associated item `sandbox_network_blocked
+` not found for this struct[0m
+     [1m[96m|[0m
+[1m[92mnote[0m: if you're trying to build a new `error_taxonomy::ProviderError` consider using one of the following 
+associated functions:
+      error_taxonomy::ProviderError::new
+      error_taxonomy::ProviderError::from_status
+      error_taxonomy::ProviderError::from_http_response
+    [1m[96m--> [0mcore\src\model\error_taxonomy.rs:185:5
+     [1m[96m|[0m
+[1m[96m 185[0m [1m[96m|[0m     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96m...[0m
+[1m[96m 200[0m [1m[96m|[0m     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96m...[0m
+[1m[96m 218[0m [1m[96m|[0m     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[91merror[E0599][0m[1m[97m: no function or associated item named `sandbox_network_blocked` found for struct `er
+ror_taxonomy::ProviderError` in the current scope[0m
+    [1m[96m--> [0mcore\src\model\llm.rs:2582:72
+     [1m[96m|[0m
+[1m[96m2582[0m [1m[96m|[0m                 let err = crate::model::error_taxonomy::ProviderError::sandbox_network
+_blocked(
+     [1m[96m|[0m                                                                        [1m[91m^^^^^^^^^^^^^^^^^^^
+^^^^[0m [1m[91mfunction or associated item not found in `error_taxonomy::ProviderError`[0m
+     [1m[96m|[0m
+    [1m[96m::: [0mcore\src\model\error_taxonomy.rs:171:1
+     [1m[96m|[0m
+[1m[96m 171[0m [1m[96m|[0m pub struct ProviderError {
+     [1m[96m|[0m [1m[96m------------------------[0m [1m[96mfunction or associated item `sandbox_network_blocked
+` not found for this struct[0m
+     [1m[96m|[0m
+[1m[92mnote[0m: if you're trying to build a new `error_taxonomy::ProviderError` consider using one of the following 
+associated functions:
+      error_taxonomy::ProviderError::new
+      error_taxonomy::ProviderError::from_status
+      error_taxonomy::ProviderError::from_http_response
+    [1m[96m--> [0mcore\src\model\error_taxonomy.rs:185:5
+     [1m[96m|[0m
+[1m[96m 185[0m [1m[96m|[0m     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96m...[0m
+[1m[96m 200[0m [1m[96m|[0m     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96m...[0m
+[1m[96m 218[0m [1m[96m|[0m     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[91merror[E0308][0m[1m[97m: mismatched types[0m
+   [1m[96m--> [0mcore\src\automation\task_queue.rs:747:13
+    [1m[96m|[0m
+[1m[96m747[0m [1m[96m|[0m         let (path, _db_env) = with_temp_db("queue-reorder-persist");
+    [1m[96m|[0m             [1m[91m^^^^^^^^^^^^^^^[0m   [1m[96m-------------------------------------[0m [1m[
+96mthis expression has type `std::path::PathBuf`[0m
+    [1m[96m|[0m             [1m[91m|[0m
+    [1m[96m|[0m             [1m[91mexpected `PathBuf`, found `(_, _)`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: expected struct `[1m[35mstd::path::PathBuf[0m`
+                found tuple `[1m[35m(_, _)[0m`
+
+[1m[91merror[E0308][0m[1m[97m: mismatched types[0m
+   [1m[96m--> [0mcore\src\automation\task_queue.rs:829:13
+    [1m[96m|[0m
+[1m[96m829[0m [1m[96m|[0m         let (path, _db_env) = with_temp_db("queue-unknown-status");
+    [1m[96m|[0m             [1m[91m^^^^^^^^^^^^^^^[0m   [1m[96m------------------------------------[0m [1m[9
+6mthis expression has type `std::path::PathBuf`[0m
+    [1m[96m|[0m             [1m[91m|[0m
+    [1m[96m|[0m             [1m[91mexpected `PathBuf`, found `(_, _)`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: expected struct `[1m[35mstd::path::PathBuf[0m`
+                found tuple `[1m[35m(_, _)[0m`
+
+[1m[91merror[E0599][0m[1m[97m: no method named `path` found for struct `std::path::PathBuf` in the current scope[
+0m
+   [1m[96m--> [0mcore\src\gateway\packs.rs:588:41
+    [1m[96m|[0m
+[1m[96m588[0m [1m[96m|[0m                 "projectPath":workspace.path(),"sessionKey":""}));
+    [1m[96m|[0m                                         [1m[91m^^^^[0m
+    [1m[96m|[0m
+[1m[96mhelp[0m: there is a method `as_path` with a similar name
+    [1m[96m|[0m
+[1m[96m588[0m [1m[96m| [0m                "projectPath":workspace.[92mas_[0mpath(),"sessionKey":""}));
+    [1m[96m|[0m                                         [92m+++[0m
+
+[1m[91merror[E0599][0m[1m[97m: no method named `path` found for struct `std::path::PathBuf` in the current scope[
+0m
+   [1m[96m--> [0mcore\src\gateway\packs.rs:593:48
+    [1m[96m|[0m
+[1m[96m593[0m [1m[96m|[0m             assert!(path.starts_with(workspace.path().canonicalize().unwrap()));
+    [1m[96m|[0m                                                [1m[91m^^^^[0m
+    [1m[96m|[0m
+[1m[96mhelp[0m: there is a method `as_path` with a similar name
+    [1m[96m|[0m
+[1m[96m593[0m [1m[96m| [0m            assert!(path.starts_with(workspace.[92mas_[0mpath().canonicalize().unwrap
+()));
+    [1m[96m|[0m                                                [92m+++[0m
+
+[1m[91merror[E0308][0m[1m[97m: mismatched types[0m
+   [1m[96m--> [0mcore\src\guard\trust.rs:559:13
+    [1m[96m|[0m
+[1m[96m559[0m [1m[96m|[0m         let (_tdb, _path, _db_env) = with_temp_db("revoke-persist");
+    [1m[96m|[0m             [1m[91m^^^^^^^^^^^^^^^^^^^^^^[0m   [1m[96m------------------------------[0m [1m[
+96mthis expression has type `(std::string::String, std::path::PathBuf)`[0m
+    [1m[96m|[0m             [1m[91m|[0m
+    [1m[96m|[0m             [1m[91mexpected a tuple with 2 elements, found one with 3 elements[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: expected tuple `[1m[35m(std::string::String, std::path::PathBuf)[0m`
+               found tuple `[1m[35m(_, _, _)[0m`
+
+[1m[91merror[E0308][0m[1m[97m: mismatched types[0m
+   [1m[96m--> [0mcore\src\guard\trust.rs:574:13
+    [1m[96m|[0m
+[1m[96m574[0m [1m[96m|[0m         let (_tdb, path, _db_env) = with_temp_db("unknown-level");
+    [1m[96m|[0m             [1m[91m^^^^^^^^^^^^^^^^^^^^^[0m   [1m[96m-----------------------------[0m [1m[96
+mthis expression has type `(std::string::String, std::path::PathBuf)`[0m
+    [1m[96m|[0m             [1m[91m|[0m
+    [1m[96m|[0m             [1m[91mexpected a tuple with 2 elements, found one with 3 elements[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: expected tuple `[1m[35m(std::string::String, std::path::PathBuf)[0m`
+               found tuple `[1m[35m(_, _, _)[0m`
+
+[1m[91merror[E0599][0m[1m[97m: no function or associated item named `not_configured` found for struct `research::R
+esearchCapability` in the current scope[0m
+   [1m[96m--> [0mcore\src\orchestration\mod.rs:953:42
+    [1m[96m|[0m
+[1m[96m953[0m [1m[96m|[0m             Arc::new(ResearchCapability::not_configured())
+    [1m[96m|[0m                                          [1m[91m^^^^^^^^^^^^^^[0m [1m[91mfunction or associated
+ item not found in `research::ResearchCapability`[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\research\mod.rs:23:1
+    [1m[96m|[0m
+[1m[96m 23[0m [1m[96m|[0m pub struct ResearchCapability {
+    [1m[96m|[0m [1m[96m-----------------------------[0m [1m[96mfunction or associated item `not_configured` not
+ found for this struct[0m
+    [1m[96m|[0m
+[1m[92mnote[0m: if you're trying to build a new `research::ResearchCapability` consider using one of the following a
+ssociated functions:
+      research::ResearchCapability::new
+      research::ResearchCapability::offline_default
+   [1m[96m--> [0mcore\src\research\mod.rs:30:5
+    [1m[96m|[0m
+[1m[96m 30[0m [1m[96m|[0m     pub fn new(kb: KnowledgeBase, llm: Arc<dyn ResearchLlm>) -> Self {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96m...[0m
+[1m[96m 38[0m [1m[96m|[0m     pub fn offline_default() -> Self {
+    [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[97mSome errors have detailed explanations: E0119, E0308, E0425, E0428, E0432, E0433, E0599.[0m
+[1m[97mFor more information about an error, try `rustc --explain E0119`.[0m
+[1m[91merror[0m: could not compile `marguerite-core` (lib test) due to 255 previous errors

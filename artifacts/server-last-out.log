@@ -1,0 +1,113 @@
+INFO:     127.0.0.1:60291 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /admin/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /admin/auth.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62561 - "GET /admin/auth.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62561 - "GET /api/admin/login/status HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:53091 - "GET /favicon.ico HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53091 - "POST /api/admin/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /admin/key HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /api/admin/login/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "POST /api/admin/login/key HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /admin/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /admin/shared-ui.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62561 - "GET /admin/admin.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51923 - "GET /admin/console-nav.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53617 - "GET /admin/console-atlas.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59459 - "GET /admin/shared-ui.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52165 - "GET /admin/admin.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /admin/console-nav.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52165 - "GET /account/brand/marguerite-mark-dark.svg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /api/admin/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /api/admin/billing/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52165 - "GET /api/admin/billing/orders?limit=500 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59459 - "GET /api/admin/billing/orgs?limit=12 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53617 - "GET /api/admin/applications HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51923 - "GET /api/stats/summary HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62561 - "GET /api/eco/admin/summary HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /api/admin/payment-config HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /api/admin/billing/plans HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62561 - "GET /api/admin/billing/features/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62561 - "GET /api/admin/billing/plans HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /api/admin/billing/features/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /api/admin/billing/plans HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62561 - "GET /api/admin/billing/features/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /api/admin/billing/features/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62561 - "GET /api/admin/billing/plans HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53091 - "GET /api/admin/billing/features/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62561 - "GET /api/admin/billing/plans HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54214 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54214 - "GET /account/?mode=login&next=%2Fpro.html%23plans HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54214 - "GET /account/account.css HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:54214 - "GET /admin/console-nav.css HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:54658 - "GET /admin/console-atlas.css HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:50505 - "GET /account/brand/marguerite-logo-horizontal-dark.svg HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:64325 - "GET /account/brand/marguerite-logo-horizontal-light.svg HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:51816 - "GET /account/account.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51071 - "GET /admin/console-nav.js HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:54214 - "GET /account/brand/marguerite-mark.svg HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:54658 - "GET /account/brand/marguerite-mark-dark.svg HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:51816 - "GET /api/admin/login/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51816 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51816 - "GET /account/brand/favicon.svg HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:51816 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51816 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51816 - "GET /api/v1/me/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51816 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54658 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/features HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54658 - "GET /api/v1/desktop/devices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54658 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/rewards HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51816 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/recharge HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54214 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/referral-code HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51071 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/quota/balances?unit=token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54658 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/checkin HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51071 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/metering/token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54658 - "GET /pro.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51071 - "GET /api/eco/wallet HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51071 - "GET /pro.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54658 - "GET /assets/nav/nav.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51816 - "GET /assets/brand/svg/marguerite-mark-dark.svg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64325 - "GET /pro.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54214 - "GET /assets/brand/svg/marguerite-logo-horizontal-dark.svg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50505 - "GET /assets/brand-bloom.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56634 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:54658 - "GET /assets/nav/nav.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54214 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50505 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56634 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50505 - "GET /assets/brand/favicon.svg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50505 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50505 - "POST /api/v1/auth/refresh HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50505 - "POST /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/orders HTTP/1.1" 201 Created
+INFO:     127.0.0.1:50505 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50505 - "GET /pro.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53826 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50505 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61045 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61045 - "GET /assets/brand/favicon.ico HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56591 - "GET /license.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61701 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56591 - "GET /styles.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60632 - "GET /main.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60632 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56591 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61701 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60632 - "GET /api/license-tiers HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65193 - "GET /api/campaigns?page=%2Flicense.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60632 - "GET /api/plans HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49340 - "GET /changelog.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52336 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60405 - "GET /assets/brand/favicon.ico HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52336 - "GET /styles.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49340 - "GET /assets/nav/nav.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59733 - "GET /assets/brand/svg/marguerite-logo-horizontal-dark.svg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61463 - "GET /assets/atlas/atlas.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61463 - "GET /assets/brand/quantum/quantum-mark.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59733 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52336 - "GET /main.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49340 - "GET /assets/brand-bloom.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63712 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63318 - "GET /assets/nav/nav.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59733 - "GET /api/campaigns?page=%2Fchangelog.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59733 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63318 - "GET /assets/brand/svg/marguerite-mark-dark.svg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63318 - "GET /api/v1/auth/session HTTP/1.1" 200 OK

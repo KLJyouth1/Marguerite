@@ -1,0 +1,5 @@
+﻿[scan] 扫描 3216 个源文件；硬拦 1 处，仅报告 2 处
+[INFO] pyengine/tests/test_engine/test_agent_llm_budget.py [lorem] L5470: big_output = ("synthetic log line: lorem ipsum dolor sit amet 0123456789\n" * 700)[:40_000]
+[INFO] pyengine/tests/test_skills/test_office_automation.py [张三] L58: values={"{{NAME}}": "张三", "{{AMOUNT}}": "42.50"},
+[FAIL] docs/design/2026-11-06-harnessmm-integration-plan.md [Agent A/B/C] L591: 与 `check-placeholder-data`（命中 `docs/执行稳定后任务*.md` 的「Agent A/B/C」占位，与本方案无关）。
+[FAIL] 假数据守卫在 1 处产品路径/文档命中可疑占位。命中清单是给人工裁决的证据：先判断是否真占位，是则换成真实数据；误报则在清单里排除或收紧模式。

@@ -89,6 +89,7 @@ describe('TaskWorkspaceView artifact opening', () => {
     await nextTick()
 
     el.querySelector<HTMLButtonElement>('[data-testid="open-artifact"]')!.click()
+    expect(Array.from(el.querySelectorAll('.task-source dd'), node => node.textContent)).toEqual(['task-a', 'session-a'])
     await flush()
 
     expect(h.toast).toHaveBeenCalledWith(expect.stringContaining('artifact missing'), { tone: 'danger' })

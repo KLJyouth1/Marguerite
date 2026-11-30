@@ -1,0 +1,55 @@
+﻿Starting a Gradle Daemon, 2 incompatible and 1 stopped Daemons could not be reused, use --status for details
+> Task :preBuild UP-TO-DATE
+> Task :preDebugBuild UP-TO-DATE
+> Task :mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :generateDebugResValues
+> Task :javaPreCompileDebug
+> Task :checkDebugAarMetadata
+> Task :mapDebugSourceSetPaths
+> Task :generateDebugResources
+> Task :packageDebugResources
+> Task :mergeDebugResources
+> Task :createDebugCompatibleScreenManifests
+> Task :extractDeepLinksDebug
+> Task :parseDebugLocalResources
+> Task :processDebugMainManifest
+> Task :processDebugManifest
+> Task :mergeDebugShaders
+> Task :compileDebugShaders NO-SOURCE
+> Task :generateDebugAssets UP-TO-DATE
+> Task :mergeDebugAssets
+> Task :compressDebugAssets
+> Task :processDebugJavaRes NO-SOURCE
+> Task :desugarDebugFileDependencies
+> Task :checkDebugDuplicateClasses
+> Task :processDebugManifestForPackage
+> Task :mergeExtDexDebug
+> Task :mergeLibDexDebug
+> Task :mergeDebugJavaResource
+> Task :mergeDebugJniLibFolders
+> Task :mergeDebugNativeLibs NO-SOURCE
+> Task :stripDebugDebugSymbols NO-SOURCE
+> Task :validateSigningDebug
+> Task :writeDebugAppMetadata
+> Task :writeDebugSigningConfigVersions
+> Task :processDebugResources
+
+> Task :compileDebugJavaWithJavac
+gradle.bat : ע: D:\Downloads\Marguerite\mobile\android\src\main\java\app\marguerite\phone\MainActivity.javaʹ�û򸲸����ѹ�ʱ
+�� API��
+所在位置 行:15 字符: 1564
++ ... M = 'dumb'; & "$env:USERPROFILE\.gradle\wrapper\dists\gradle-8.9-bin\ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ע: D:\Downloads...����ѹ�ʱ�� API��:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ע: �й���ϸ��Ϣ, ��ʹ�� -Xlint:deprecation ���±��롣
+
+> Task :dexBuilderDebug
+> Task :mergeProjectDexDebug
+> Task :packageDebug
+> Task :createDebugApkListingFileRedirect
+> Task :assembleDebug
+
+BUILD SUCCESSFUL in 1m 34s
+31 actionable tasks: 31 executed

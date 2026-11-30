@@ -1,0 +1,20 @@
+[Unit]
+Description=Marguerite site backend
+After=network.target
+
+[Service]
+User=marguerite
+WorkingDirectory=/srv/marguerite/current
+ExecStart=/srv/marguerite/current/.venv/bin/python serve.py
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/marguerite/shared
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

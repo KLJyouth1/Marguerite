@@ -1,0 +1,127 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/studio/store.persistence.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/store.persistence.test.ts [2m([22m[2m12 tests[22m[2m | [22m[31m7 failed[39m[2m)[22m[32m 35[2mms[22m[39m
+     [32m✓[39m pan and zoom enter the existing debounced save path with optimistic revisions[32m 9[2mms[22m[39m
+     [32m✓[39m keeps edits made during an in-flight save and saves them against the new revision[32m 2[2mms[22m[39m
+     [32m✓[39m ignores a save response from a project that is no longer selected[32m 2[2mms[22m[39m
+     [32m✓[39m ignores an older project response after a newer project was selected[32m 1[2mms[22m[39m
+[31m     [31m×[31m ignores an older createProject response after another project was selected[39m[32m 5[2mms[22m[39m
+[31m     [31m×[31m ignores an older createAcceptanceProject response after another project was selected[39m[32m 2[2mms[22m[39m
+[31m     [31m×[31m ignores an older import response after another project was selected[39m[32m 4[2mms[22m[39m
+[31m     [31m×[31m ignores a prompt save response and failure from a previously selected project[39m[32m 3[2mms[22m[39m
+[31m     [31m×[31m ignores generation polling results from a previously selected project[39m[32m 2[2mms[22m[39m
+[31m     [31m×[31m ignores a refresh response from a previously selected project[39m[32m 1[2mms[22m[39m
+[31m     [31m×[31m ignores a review response from a previously selected project[39m[32m 2[2mms[22m[39m
+     [32m✓[39m stops review polling when the studio view stops all polling[32m 1[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 7 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores an older createProject response after another project was selected
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores an older createAcceptanceProject response after another project was selected
+[31m[1mAssertionError[22m: expected 'st_aaaaaaaa' to be 'st_bbbbbbbb' // Object.is equality[39m
+
+Expected: [32m"st_[7mbbbbbbbb[27m"[39m
+Received: [31m"st_[7maaaaaaaa[27m"[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m153:31[22m[39m
+    [90m151|[39m
+    [90m152|[39m     [35mawait[39m creating
+    [90m153|[39m     [34mexpect[39m(store[33m.[39mproject[33m![39m[33m.[39mid)[33m.[39m[34mtoBe[39m(second[33m.[39mid)
+    [90m   |[39m                               [31m^[39m
+    [90m154|[39m   })
+    [90m155|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores an older import response after another project was selected
+[31m[1mAssertionError[22m: expected 'st_aaaaaaaa' to be 'st_bbbbbbbb' // Object.is equality[39m
+
+Expected: [32m"st_[7mbbbbbbbb[27m"[39m
+Received: [31m"st_[7maaaaaaaa[27m"[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m171:31[22m[39m
+    [90m169|[39m
+    [90m170|[39m     [35mawait[39m importing
+    [90m171|[39m     [34mexpect[39m(store[33m.[39mproject[33m![39m[33m.[39mid)[33m.[39m[34mtoBe[39m(second[33m.[39mid)
+    [90m   |[39m                               [31m^[39m
+    [90m172|[39m     [34mexpect[39m(store[33m.[39mimportWarnings)[33m.[39m[34mtoEqual[39m([])
+    [90m173|[39m   })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores a prompt save response and failure from a previously selected project
+[31m[1mAssertionError[22m: expected 'old project save failed' to be '' // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[31m+ old project save failed[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m193:29[22m[39m
+    [90m191|[39m
+    [90m192|[39m     [34mexpect[39m(store[33m.[39mproject[33m![39m[33m.[39mid)[33m.[39m[34mtoBe[39m(second[33m.[39mid)
+    [90m193|[39m     [34mexpect[39m(store[33m.[39msaveError)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m   |[39m                             [31m^[39m
+    [90m194|[39m   })
+    [90m195|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores generation polling results from a previously selected project
+[31m[1mAssertionError[22m: expected "vi.fn()" to be called 1 times, but got 2 times[39m
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m218:28[22m[39m
+    [90m216|[39m     [34mexpect[39m(store[33m.[39mproject[33m![39m[33m.[39mid)[33m.[39m[34mtoBe[39m(second[33m.[39mid)
+    [90m217|[39m     [34mexpect[39m(store[33m.[39mproject[33m![39m[33m.[39mjobs)[33m.[39m[34mtoEqual[39m([])
+    [90m218|[39m     [34mexpect[39m(api[33m.[39mgetProject)[33m.[39m[34mtoHaveBeenCalledTimes[39m([34m1[39m)
+    [90m   |[39m                            [31m^[39m
+    [90m219|[39m   })
+    [90m220|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores a refresh response from a previously selected project
+[31m[1mAssertionError[22m: expected 'st_aaaaaaaa' to be 'st_bbbbbbbb' // Object.is equality[39m
+
+Expected: [32m"st_[7mbbbbbbbb[27m"[39m
+Received: [31m"st_[7maaaaaaaa[27m"[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m237:31[22m[39m
+    [90m235|[39m     [35mawait[39m refreshing
+    [90m236|[39m
+    [90m237|[39m     [34mexpect[39m(store[33m.[39mproject[33m![39m[33m.[39mid)[33m.[39m[34mtoBe[39m(second[33m.[39mid)
+    [90m   |[39m                               [31m^[39m
+    [90m238|[39m   })
+    [90m239|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores a review response from a previously selected project
+[31m[1mAssertionError[22m: expected 'st_bbbbbbbb' to be 'st_aaaaaaaa' // Object.is equality[39m
+
+Expected: [32m"st_[7maaaaaaaa[27m"[39m
+Received: [31m"st_[7mbbbbbbbb[27m"[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m276:31[22m[39m
+    [90m274|[39m     [35mawait[39m reviewing
+    [90m275|[39m
+    [90m276|[39m     [34mexpect[39m(store[33m.[39mproject[33m![39m[33m.[39mid)[33m.[39m[34mtoBe[39m(first[33m.[39mid)
+    [90m   |[39m                               [31m^[39m
+    [90m277|[39m     api[33m.[39mgetProject[33m.[39m[34mmockResolvedValue[39m({ ok[33m:[39m [35mtrue[39m[33m,[39m project[33m:[39m first })
+    [90m278|[39m     [35mawait[39m vi[33m.[39m[34madvanceTimersByTimeAsync[39m([34m3000[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m7 failed[39m[22m[2m | [22m[1m[32m5 passed[39m[22m[90m (12)[39m
+[2m   Start at [22m 19:14:19
+[2m   Duration [22m 715ms[2m (transform 142ms, setup 0ms, import 270ms, tests 35ms, environment 264ms)[22m
+

@@ -28,11 +28,16 @@ describe('capability pack schema', () => {
     ])
   })
 
-  it('marks exactly three packs as wired and four as declared', () => {
-    const wired = CAPABILITY_PACKS.filter(pack => pack.status === 'wired').map(pack => pack.id)
-    const declared = CAPABILITY_PACKS.filter(pack => pack.status === 'declared').map(pack => pack.id)
-    expect(wired).toEqual(['three-d-gaussian', 'audio-editing', 'office-docs'])
-    expect(declared).toEqual(['image-design', 'database-design', 'backend-dev', 'frontend-dev'])
+  it('exposes an offline file action and editable defaults for each design/dev pack', () => {
+    for (const [id, action] of Object.entries({
+      'image-design': 'design', 'database-design': 'schema', 'backend-dev': 'openapi', 'frontend-dev': 'page',
+    })) {
+      const pack = findPack(id)!
+      expect(pack.status).toBe('wired')
+      expect(pack.actions).toContainEqual(expect.objectContaining({ id: action, producesFiles: true }))
+      expect(pack.tools).toContain('packs.execute')
+      expect(Object.fromEntries(pack.params.map(field => [field.key, field.default]))).toEqual(pack.defaults)
+    }
   })
 
   it('gives every declared pack an explicit blockers list', () => {

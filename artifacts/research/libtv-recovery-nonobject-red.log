@@ -1,0 +1,44 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+___________ test_recover_interrupted_jobs_skips_non_object_project ____________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-117/test_recover_interrupted_jobs_0')
+caplog = <_pytest.logging.LogCaptureFixture object at 0x000002533493BA10>
+
+    def test_recover_interrupted_jobs_skips_non_object_project(tmp_path: Path, caplog):
+        store = StudioStore(tmp_path)
+        project = _project_with_shot(store)
+        project["jobs"] = [{"id": "jb_queued", "shotId": "sh_1", "status": "queued", "log": []}]
+        store.save(project)
+        malformed = store.projects / "st_deadbeef.json"
+        malformed.write_text("[]", encoding="utf-8")
+        snapshot = malformed.read_bytes()
+    
+        with caplog.at_level("WARNING", logger=studio_mod.__name__):
+>           assert studio_mod.recover_interrupted_jobs(store) == 1
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_studio.py:636: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\opensquilla\gateway\studio.py:2407: in recover_interrupted_jobs
+    project = store.load(project_id)
+              ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <opensquilla.gateway.studio.StudioStore object at 0x000002533493BB60>
+project_id = 'st_deadbeef'
+
+    def load(self, project_id: str) -> dict[str, Any]:
+        path = self.project_path(project_id)
+        if not path.is_file():
+            raise FileNotFoundError(project_id)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        # 旧项目没有这个字段：读取时就按内容派生，不靠前端猜。
+>       if not data.get("continuityStatus"):
+               ^^^^^^^^
+E       AttributeError: 'list' object has no attribute 'get'
+
+src\opensquilla\gateway\studio.py:291: AttributeError
+=========================== short test summary info ===========================
+FAILED tests/test_gateway/test_studio.py::test_recover_interrupted_jobs_skips_non_object_project
+1 failed in 2.86s

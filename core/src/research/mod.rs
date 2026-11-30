@@ -39,6 +39,10 @@ impl ResearchCapability {
         Self::new(KnowledgeBase::default(), Arc::new(MockResearchLlm))
     }
 
+    pub fn not_configured() -> Self {
+        Self::new(KnowledgeBase::default(), Arc::new(pipeline::NotConfiguredResearchLlm))
+    }
+
     /// 注入（替换）研究用 LLM（生产侧注入真实 `LlmResearch`）。
     pub fn set_llm(&self, llm: Arc<dyn ResearchLlm>) {
         *self.llm.lock().unwrap() = llm;

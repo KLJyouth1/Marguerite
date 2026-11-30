@@ -1,0 +1,13 @@
+﻿SCANNED=390
+[FAIL] 1 relative link(s) in first-party docs do not resolve:
+       docs/_doclinks-inject.md:5  ->  ../artifacts/doclinks-inject-missing.bin   [gitignored_without_annotation]
+python : 
+所在位置 行:15 字符: 3645
++ ... arguerite'; python scripts/check-doc-links.py > artifacts/disk-hygien ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+       1 link(s) point into a .gitignore'd path without the
+       annotation. If that is intentional, append `<!-- gitignored-ok -->` to the same
+       line; otherwise fix the path. Ignored targets are never skipped silently.

@@ -850,6 +850,15 @@
     "selectAll": "Select all",
     "reload": "Reload interface"
   },
+  "conversationNames": {
+    "edit": "Conversation names",
+    "user": "What should I call you?",
+    "assistant": "Assistant name",
+    "note": "Saved in this browser, including on shared devices.",
+    "save": "Save names",
+    "hello": "Hello {user}, I’m {assistant}.",
+    "error": "Browser storage is unavailable."
+  },
   "common": {
     "close": "Close",
     "save": "Save",
@@ -4186,6 +4195,18 @@
     }
   },
   "sessions": {
+    "phone": {
+      "title": "Mobile project assistant",
+      "task": "Task to share",
+      "select": "Select a session",
+      "issue": "Generate read-only pairing code",
+      "close": "Revoke mobile access to this task",
+      "open": "Open read-only mobile view",
+      "issued": "One-time pairing code: {code} (valid for 5 minutes).",
+      "closed": "Devices revoked: {count}. Unused pairing codes have been cleared.",
+      "unexpected": "The gateway returned an unexpected result.",
+      "failed": "Request failed: {error}"
+    },
     "title": "Task history",
     "subtitle": "Start a task, unblock a run, or pick up where you left off.",
     "refresh": "Refresh",
@@ -5960,6 +5981,16 @@
       "sessionTokens": "Session tokens {n}",
       "rounds": "Turns {n}",
       "cacheHitRate": "Provider cache hits {pct}%"
+    },
+    "sourceFetch": {
+      "fetched": "Page fetched",
+      "indexed": "Index only",
+      "failed": "Fetch failed",
+      "hint": "These labels describe page retrieval. Claim verification is separate."
+    },
+    "daySep": {
+      "today": "Today",
+      "yesterday": "Yesterday"
     },
     "turnSummary": {
       "aria": "This turn's summary",
@@ -8558,6 +8589,10 @@
     "subtitle": "Third-party plugin manifests, their workbench adaptation status, and live toggles. Import, edit, delete manifests and manage MCP processes.",
     "searchPlaceholder": "Search plugins…",
     "refresh": "Refresh",
+    "officialPackage": "Import official skill package",
+    "packageConfirm": "Confirm installation",
+    "packagePermissions": "Installation writes to the local skills directory. This prompt-only package requests no tools.",
+    "packageInvalid": "Select local-skill-router.zip from the official website.",
     "createSkill": "Create skill",
     "openInWorkbench": "Open in workbench",
     "empty": "No matching plugins",
@@ -9574,6 +9609,16 @@
       "saved": "Saved",
       "saveFailed": "Save failed"
     }
+  },
+  "providerGuides": {
+    "skills": "Skill platforms · Official setup guides",
+    "skillSteps": "Choose a skill in the official directory. Check its publisher, version and permissions before following its installation instructions. Reload your skills and run a read-only example to verify the result. Opening the directory does not install a skill.",
+    "mcp": "DiDi and McDonald’s · Official setup guides",
+    "didi": "DiDi developer guide",
+    "mcd": "McDonald’s China developer guide",
+    "didiSteps": "Request an MCP key with your DiDi account and configure Streamable HTTP as documented. Try a place search in the sandbox first. Production orders incur real charges.",
+    "mcdSteps": "Request an MCP token on the open platform. Configure the Bearer credential in a client that supports the Authorization header, then query the campaign calendar.",
+    "callEvidence": "These links provide official guidance only. Listing tools confirms discovery. Verify availability by checking the result of a successful read-only tools/call with your account in the target environment."
   },
   "mcp": {
     "page": {
@@ -10876,62 +10921,34 @@
     },
     "image": {
       "name": "Image design",
-      "desc": "Posters, logos, covers. Declared only until an image provider route is wired.",
-      "action": {
-        "design": "Design"
-      },
-      "degraded": "Image generation provider is not wired.",
-      "blocker": {
-        "provider": "Image-output provider must be declared in the model profile.",
-        "executor": "packs.execute has no image branch yet."
+      "desc": "Create an SVG title card.",
+      "field": {
+        "title": "Title",
+        "size": "Size"
       }
     },
     "database": {
       "name": "Database design",
-      "desc": "Schema/DDL/ER design. Declared only until a real DB connector is wired.",
-      "action": {
-        "schema": "Schema"
-      },
+      "desc": "Export single-table SQLite DDL from column names and types.",
       "field": {
-        "engine": "Engine",
-        "content": "Requirements"
-      },
-      "degraded": "Database connector is not wired.",
-      "blocker": {
-        "driver": "No real postgres/mysql/sqlite driver wired.",
-        "rollback": "No migration rollback or shadow-DB validation."
+        "table": "Table",
+        "columns": "Columns (name TYPE per line)"
       }
     },
     "backend": {
       "name": "Backend development",
-      "desc": "Service scaffolding and endpoints. Declared only.",
-      "action": {
-        "scaffold": "Scaffold"
-      },
+      "desc": "Export an OpenAPI contract for one GET endpoint.",
       "field": {
-        "stack": "Stack",
-        "content": "Requirements"
-      },
-      "degraded": "Backend scaffolding templates are not wired.",
-      "blocker": {
-        "template": "No offline-compilable project template set.",
-        "recovery": "No recovery for port conflicts / dependency download failures."
+        "title": "Title",
+        "path": "GET path"
       }
     },
     "frontend": {
       "name": "Frontend development",
-      "desc": "Pages and components. Declared only.",
-      "action": {
-        "page": "Page"
-      },
+      "desc": "Export a static HTML page from a title and paragraphs.",
       "field": {
-        "framework": "Framework",
-        "content": "Requirements"
-      },
-      "degraded": "Frontend scaffolding templates are not wired.",
-      "blocker": {
-        "template": "No scaffold templates + dependency cache.",
-        "visual": "Visual acceptance (screenshot baselines) not wired."
+        "title": "Title",
+        "content": "Body"
       }
     }
   },

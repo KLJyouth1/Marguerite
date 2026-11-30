@@ -1,0 +1,62 @@
+﻿cargo : [1m[92m   Compiling[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 4027
++ ... get\intent'; cargo test -p marguerite-core --lib reading 2>&1 | Tee-O ...
++                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m   Com...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[91merror[E0428][0m[1m[97m: the name `audit_ws_rejection` is defined multiple times[0m
+    [1m[96m--> [0mcore\src\gateway\server.rs:1300:1
+     [1m[96m|[0m
+[1m[96m1250[0m [1m[96m|[0m fn audit_ws_rejection(method: &str, target: &str, reason: &str) {
+     [1m[96m|[0m [1m[96m---------------------------------------------------------------[0m [1m[96mprevious defi
+nition of the value `audit_ws_rejection` here[0m
+[1m[96m...[0m
+[1m[96m1300[0m [1m[96m|[0m fn audit_ws_rejection(_method: &str, _target: &str, _reason: &str) {}
+     [1m[96m|[0m [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91m`audit_ws_
+rejection` redefined here[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mnote[0m: `audit_ws_rejection` must be defined only once in the value namespace of this mo
+dule
+
+[1m[91merror[E0425][0m[1m[97m: cannot find value `WS_REJECTION_AUDIT_WINDOW` in this scope[0m
+    [1m[96m--> [0mcore\src\gateway\server.rs:1257:59
+     [1m[96m|[0m
+[1m[96m1247[0m [1m[96m|[0m [1m[96m/[0m static WS_REJECTION_AUDIT: std::sync::Mutex<Option<(std::time::Instant,
+ u64)>> =
+[1m[96m1248[0m [1m[96m|[0m [1m[96m|[0m     std::sync::Mutex::new(None);
+     [1m[96m|[0m [1m[96m|________________________________-[0m [1m[96msimilarly named static `WS_REJECTION_AUDIT
+` defined here[0m
+[1m[96m...[0m
+[1m[96m1257[0m [1m[96m|[0m               Some((at, count)) if now.duration_since(at) < WS_REJECTION_AUDIT_WINDOW 
+=> {
+     [1m[96m|[0m                                                             [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+[1m[96mhelp[0m: a static with a similar name exists
+     [1m[96m|[0m
+[1m[96m1257[0m [91m- [0m            Some((at, count)) if now.duration_since(at) < [91mWS_REJECTION_AUDIT_WINDOW[
+0m => {
+[1m[96m1257[0m [92m+ [0m            Some((at, count)) if now.duration_since(at) < [92mWS_REJECTION_AUDIT[0m => {
+     [1m[96m|[0m
+
+[1m[91merror[E0425][0m[1m[97m: cannot find value `WS_REJECTION_AUDIT_WINDOW` in this scope[0m
+    [1m[96m--> [0mcore\src\gateway\server.rs:1277:13
+     [1m[96m|[0m
+[1m[96m1247[0m [1m[96m|[0m [1m[96m/[0m static WS_REJECTION_AUDIT: std::sync::Mutex<Option<(std::time::Instant,
+ u64)>> =
+[1m[96m1248[0m [1m[96m|[0m [1m[96m|[0m     std::sync::Mutex::new(None);
+     [1m[96m|[0m [1m[96m|________________________________-[0m [1m[96msimilarly named static `WS_REJECTION_AUDIT
+` defined here[0m
+[1m[96m...[0m
+[1m[96m1277[0m [1m[96m|[0m               WS_REJECTION_AUDIT_WINDOW.as_secs()
+     [1m[96m|[0m               [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+[1m[96mhelp[0m: a static with a similar name exists
+     [1m[96m|[0m
+[1m[96m1277[0m [91m- [0m            [91mWS_REJECTION_AUDIT_WINDOW[0m.as_secs()
+[1m[96m1277[0m [92m+ [0m            [92mWS_REJECTION_AUDIT[0m.as_secs()
+     [1m[96m|[0m
+
+[1m[97mSome errors have detailed explanations: E0425, E0428.[0m
+[1m[97mFor more information about an error, try `rustc --explain E0425`.[0m
+[1m[91merror[0m: could not compile `marguerite-core` (lib test) due to 3 previous errors

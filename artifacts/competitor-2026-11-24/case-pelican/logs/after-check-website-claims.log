@@ -1,0 +1,31 @@
+[FAIL] 官网硬事实对账 30 处漂移：
+   - rust_lines: website/field-notes.html 宣称 470,561 · 实测 487,050
+   - rust_files: website/field-notes.html 宣称 740 · 实测 759
+   - fe_lines: website/field-notes.html 宣称 425,285 · 实测 456,047
+   - fe_files: website/field-notes.html 宣称 1,528 · 实测 1,613
+   - py_lines: website/field-notes.html 宣称 477,733 · 实测 496,488
+   - py_files: website/field-notes.html 宣称 1,064 · 实测 1,091
+   - skills_md: website/field-notes.html 宣称 1,633 · 实测 1,663
+   - tool_modules: website/field-notes.html 宣称 42 · 实测 43
+   - views: website/docs.html 宣称 53 · 实测 55
+   - rpc_methods: website/docs.html 宣称 525 · 实测 537
+   - cli_routes: website/docs.html 宣称 21 · 实测 22
+   - locales: website/index.html 宣称 6 · 实测 8
+   - gate_checks: website/docs.html 宣称 40 · 实测 43
+   - webui_tests: website/docs.html 宣称 6,055 · 实测 6,293
+   - website/docs.html views: 官网宣称 53 · 实测 55
+   - website/docs.html rpc: 官网宣称 525 · 实测 537
+   - website/docs.html cli-routes: 官网宣称 21 · 实测 22
+   - website/docs.html webui-tests: 官网宣称 6,055 · 实测 6,293
+   - website/docs.html gate: 官网宣称 40 · 实测 43
+   - website/docs.html webui-tests: 官网宣称 30 失败 · 实测 0 失败
+   - website/docs.html: 终端块宣称 6,055 passed / 30 failed · README 质量闸门表是 6,293 passed / 0 failed
+   - website/index.html rpc_methods: 宣称 525 · 实测 537
+   - website/index.html cli_routes: 宣称 21 · 实测 22
+   - website/field-notes.html gate_checks: 宣称 40 · 实测 43
+   - website/field-notes.html 当前门禁: 宣称 40 · 实测 43
+   - website/docs.html 全量门禁机制: 宣称 40 · 实测 43
+   - website/docs.html 当前门禁: 宣称 40 · 实测 43
+   - website/docs.html 当前门禁: 宣称 40 · 实测 43
+   - website/docs.html 全量门禁卡片正文: 宣称 40 · 实测 43
+   - website/docs.html webui 证据日期 2026-11-14 · README 质量闸门表 2026-11-24（数字与日期必须同一次复测）

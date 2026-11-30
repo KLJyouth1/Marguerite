@@ -67,11 +67,13 @@ export const SKILL_SCENE_BY_NAME: Readonly<Record<string, SkillScene>> = {
   'db-schema-review': 'coding',
   'doc': 'coding',
   'explain': 'coding',
+  'examples': 'coding',
   'fix': 'coding',
   'miniprogram-dev': 'coding',
   'mobile-app-dev': 'coding',
   'project-audit': 'coding',
   'refactor': 'coding',
+  'readonly-code-quality': 'coding',
   'test': 'coding',
   // 工程流程
   'agent-team-debug': 'workflow',

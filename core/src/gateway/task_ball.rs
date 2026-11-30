@@ -582,7 +582,9 @@ pub fn open_result(params: &Value) -> Value {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
+    // `pub(crate)`：methods.rs 的合同用例需复用本模块的宿主闸锁（gate），
+    // 保证全局宿主槽的并发测试隔离；仅 cfg(test) 下可见，不影响产物。
     use super::*;
     use crate::events::EventBus;
     use crate::persistence::config::Config;
@@ -592,7 +594,10 @@ mod tests {
 
     /// 进程内注册表是全局可变状态：用例必须串行，否则「已读后不再返回」这类断言
     /// 会被兄弟用例的 push 打乱（同 `local_hub_contract_tests` 的教训）。
-    fn gate() -> MutexGuard<'static, ()> {
+    /// 宿主槽是**进程级全局单例**：本模块与 `methods.rs` 的合同用例都要动它，
+    /// 所以这把闸必须是 `pub(crate)` 的同一把锁 —— 各自持私锁并发跑时，
+    /// 本模块的 `clear_host()` 用例会拆掉 methods.rs 刚装的哑宿主（2026-11-30 实测翻红）。
+    pub(crate) fn gate() -> MutexGuard<'static, ()> {
         static G: OnceLock<Mutex<()>> = OnceLock::new();
         G.get_or_init(|| Mutex::new(()))
             .lock()

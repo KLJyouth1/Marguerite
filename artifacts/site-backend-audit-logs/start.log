@@ -1,0 +1,6 @@
+﻿首次启动管理员口令（仅显示这一次，请立即保存；明文未写入 .env）：
+ORTk4e96U92fdvMvo6vkOMtx
+admin_auth_ready=true
+license_signing_ready=true
+nginx_rendered=D:\temp\mg-site-audit-20261113\run\nginx-site.conf server_name=_
+server_started pid=27604 url=http://127.0.0.1:18800

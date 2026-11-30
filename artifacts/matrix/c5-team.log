@@ -1,0 +1,59 @@
+﻿marguerite-core.exe : [upgrade-guard] retention_plan 完整备份=11 计划删除=1 清单=C:\Users\Administrator\.marguerite-upgrade-backu
+ps\retention.log
+所在位置 行:3 字符: 34
++ ... erite; $o = & 'E:\cargo-target\debug\marguerite-core.exe' team "为短片《夜 ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([upgrade-guard]...s\retention.log:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[upgrade-guard] retention_remove path="C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261115T033056.675Z-
+42388-0" bytes=301945556 reason=超出保留份数
+[upgrade-guard] retention kept=10 removed=1 failed=0 orphans=0 freed_bytes=301945556
+[startup] 已恢复信任 1 条、队列任务 0 条
+[team] 构造专家团队（并行 spawn）…
+[2m2026-11-15T06:41:20.279436Z[0m [33m WARN[0m [2mmarguerite_core::model::router[0m[2m:[0m 路由改写被拒绝：保持原模型（避免把不存在
+的 id 发给上游） [3mevent[0m[2m=[0m"model.rewrite.rejected" [3moriginal[0m[2m=[0mdeepseek-flash [3mattempted[0m[2m
+=[0mdeepseek-v4-pro [3mreason[0m[2m=[0mcatalog_unavailable [3mevidence[0m[2m=[0m未获取到上游模型清单
+[team] 策略: Expert Team
+[team] 团队成员产出 1 段:
+  [1/1] 已确认：「夜航」是当前项目（Marguerite）的代号，知识库中没有现成剧情梗概可供引用。因此，下面的文案采用片名意象（夜、航行、孤独与互相照见）来写，三条分别走抒情、悬念、明亮三个方向，并且都严格保持“一句话”。
+
+---
+
+## 《夜航》一句话发布文案（3 条）
+
+**1｜抒情向 · 适合微博、朋友圈、豆瓣**
+夜航没有目的地，那些灯也不是为了指路，只是想让你知道，同一片黑里还有人在亮着。
+
+**2｜悬念向 · 适合短视频首帧字幕、B站简介**
+落地前的最后两个小时，他把他这一生没说完的话，全都说给了一朵云。
+
+**3｜明亮向 · 适合海报主文案、宣发口号**
+《夜航》：献给每一个在深夜里还醒着、并且仍然愿意往前飞的人。
+
+---
+
+**使用说明**
+- 字数分别为 39 / 33 / 34 字，都在一句话内，没有副标题堆叠，可直接当首句发布。
+- 如果正片有明确的情节关键点（比如某个人物、某次告别、某个具体时刻），第 2 条最容易替换：把“一朵云”换成片中的具体对象，悬念感会更强。
+- 第 3 条中，“往前飞”如果与片中交通工具不符（船或车），可换成“往前开”；这是唯一需要与画面校验的地方。
+
+需要我按固定句式再扩到 6 条（比如全部改成“人物、动作和落点”的统一结构），或把其中一条压缩到 15 字以内的短视频标题吗？
+
+[team] lead 综合:
+## 《夜航》发布文案（3 条，各一句话）
+
+**1｜抒情向 —— 微博、朋友圈、豆瓣**
+夜航没有目的地，那些灯也不是为了指路，只是想让你知道，同一片黑里还有人在亮着。
+
+**2｜悬念向 —— 短视频首帧字幕、B站简介**
+落地前的最后两个小时，他把一生没说完的话，全说给了一朵云。
+
+**3｜明亮向 —— 海报主文案、宣发口号**
+《夜航》：献给每一个在深夜里还醒着、仍愿意往前飞的人。
+
+**两点提示**
+- 三条均按片名意象（夜、航行、孤独与彼此照见）写成，因为项目内没有现成剧情梗概可引用；若你提供一句故事梗概或一个关键场景，第 2 条最值得替换，把“一朵云”换成片中的具体对象，悬念会立刻变实。
+- 第 3 条的“往前飞”需与画面核对：若交通工具是船或车，改成“往前开”或“往前行”。
+
+需要的话，可再压一版 15 字以内的短视频标题，或统一成“人物＋动作＋落点”句式的 6 条备选。

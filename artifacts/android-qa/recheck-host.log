@@ -1,0 +1,15 @@
+﻿2026-11-28T10:18:47.5809456+08:00
+List of devices attached
+
+
+Name    ProcessId
+----    ---------
+adb.exe     11316
+
+
+
+LocalAddress LocalPort OwningProcess
+------------ --------- -------------
+127.0.0.1         5037         11316
+
+

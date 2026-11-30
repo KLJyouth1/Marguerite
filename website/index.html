@@ -30,6 +30,23 @@
 <link rel="stylesheet" href="styles.css">
 <script>document.documentElement.classList.add('js');</script>
   <link rel="stylesheet" href="assets/nav/nav.css">
+  <style>
+    .home-paths { display:flex; flex-wrap:wrap; gap:1.5rem; margin-top:1rem; }
+    .home-paths a { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; text-underline-offset:.3em; }
+    :is(#memory, #proactive, #scenes, #download) { scroll-margin-top:9rem; }
+    .task-memory { display:grid; grid-template-columns:minmax(0, 2fr) minmax(15rem, 1fr); align-items:center; gap:clamp(1rem,4vw,4rem); margin-bottom:2rem; }
+    .task-memory h3 { font-size:clamp(1.5rem,3vw,2.4rem); }
+    .task-memory p { margin-top:1em; line-height:1.7; }
+    .home-paths a:focus-visible, .hero__actions a:focus-visible { outline:3px solid currentColor; outline-offset:4px; }
+    #nav .nav__cta { display:inline-flex; flex-shrink:0; white-space:nowrap; }
+    #shots .shot--portrait img { object-fit:contain; aspect-ratio:8/5; }
+    @media (max-width:720px) {
+      .task-memory { grid-template-columns:minmax(0,1fr); }
+      #nav .nav__inner { gap:.6rem; padding-inline:.8rem; }
+      #nav .brand { margin-right:auto; }
+      #nav .nav__cta { padding-inline:.75rem; }
+    }
+  </style>
 </head>
 <body id="top" class="splash-lock">
 
@@ -124,11 +141,11 @@
         <span class="ln"><span class="ln__in">成为你的工作台</span></span>
       </h1>
 
-      <p class="hero__lede">本地优先的桌面 AI Agent 工作台：在本机替你查资料、改文件、跑命令，过程留得下来，结果查得回去。</p>
+      <p class="hero__lede">Marguerite 是本地优先的桌面 AI Agent 工作台。在本机查资料、改文件、跑命令，下次接着做时，还能找回任务的来龙去脉。</p>
 
       <div class="hero__actions">
-        <a class="btn btn--solid btn--lg" href="#download">
-          下载桌面端
+        <a class="btn btn--solid btn--lg" href="https://github.com/KLJyouth1/Marguerite-Releases/releases/download/v0.2.25/Marguerite_0.2.25_x64-setup-unsigned.exe">
+          下载 Windows x64 版
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
         </a>
         <a class="btn btn--ghost btn--lg" href="docs.html#film">
@@ -137,6 +154,11 @@
         </a>
       </div>
 
+      <nav class="home-paths" aria-label="了解工作台">
+        <a href="#memory">了解任务记忆</a>
+        <a href="#proactive">查看动画分镜</a>
+        <a href="#scenes">核对审片记录</a>
+      </nav>
       <ul class="facts">
         <li><b>85<small>s</small></b><span>卡点短片，56 BPM</span></li>
         <li><b>1</b><span>个可执行文件</span></li>
@@ -147,7 +169,7 @@
       <!-- 真实任务入口：指向 pro.html 的任务实录，首屏给一条看得到的作品证据。 -->
       <p class="hero__proof">
         <img class="hero__proof-thumb" src="assets/cases/pelican-04-give-back.webp" alt="动画片《鹈鹕送鱼》的一帧：鹈鹕举起翅膀喊「还我鱼」，三只海鸥叼着鱼停在栏杆上。" width="1440" height="900" decoding="async">
-        <span>一句话需求，变成一部能玩的动画。<a href="pro.html#case">看这次任务的记录与作品</a></span>
+        <span>《鹈鹕送鱼》动画项目 · <a href="pro.html#case">对照需求原话与成片</a></span>
       </p>
     </div>
 
@@ -199,7 +221,7 @@
           <p class="cap-row__where"><code>core/src/gateway/</code> 541 条 RPC 方法声明</p>
         </article>
         <article class="cap-row">
-          <h3>分层记忆</h3>
+          <h3 id="memory" tabindex="-1">分层记忆</h3>
           <p>7 层记忆加 1 层经验，共 8 层。长期记忆用本地特征哈希向量化做余弦检索，不依赖外部 embedding 服务。</p>
           <p class="cap-row__where"><code>core/src/memory/</code></p>
         </article>
@@ -218,15 +240,23 @@
   <section class="band band--alt has-glow" id="shots" aria-labelledby="shotsTitle">
     <div class="wrap">
       <header class="sec-head">
-        <h2 class="sec-title sheen" id="shotsTitle">装在你机器上的那一版界面</h2>
+        <h2 class="sec-title sheen" id="shotsTitle">一次任务，留下哪些记忆？</h2>
+        <h3 class="shots__evidence-title">工作现场 · 装在你机器上的那一版界面</h3>
         <p class="sec-take">以下三张均为 2026-10-27 实机录制，与官网首屏使用同一套取景。</p>
       </header>
 
-      <div class="shots shots--home">
+      <div class="task-memory">
         <figure class="shot spotlight tilt">
           <img src="assets/ui/chat.webp" alt="Marguerite 桌面端对话界面：左侧会话列表，中间对话流，右侧工具调用与产物面板" width="2880" height="1800" loading="lazy" decoding="async">
           <figcaption>对话：工具调用与产物在同一屏</figcaption>
         </figure>
+        <div>
+          <h3>接着上次的任务做</h3>
+          <p>打开左侧的会话，先回看当时的要求，再对照右侧的工具记录和产物。想换一个结尾，就从原来的对话接着提。</p>
+          <a class="btn btn--ghost" href="#proactive">看动画任务记录</a>
+        </div>
+      </div>
+      <div>
         <div class="shots__side">
           <figure class="shot spotlight tilt">
             <img src="assets/ui/settings.webp" alt="Marguerite 设置界面：模型、网关与界面语言配置" width="2880" height="1800" loading="lazy" decoding="async">
@@ -241,8 +271,8 @@
 
       <!-- 证据墙：一次真实任务的记录与作品。剧照出自同一部动画，成片与过程在 pro.html 的任务实录里。 -->
       <div class="shots__evidence">
-        <h3 class="shots__evidence-title">一次真实任务留下的东西</h3>
-        <p class="shots__evidence-take">需求只有一句话；下面是同一部动画里的三个瞬间，成片可以在任务实录里直接试玩。</p>
+        <h3 class="shots__evidence-title" id="proactive" tabindex="-1">主动帮助 · 从一句需求到动画分镜</h3>
+        <p class="shots__evidence-take">在《鹈鹕送鱼》这次任务里，工作台把一句话需求拆成步骤，生成动画。沿着三个分镜，可以对照成片和最初的要求。</p>
         <div class="shots__evidence-grid">
           <figure class="shot spotlight tilt">
             <img src="assets/cases/pelican-01-ride.webp" alt="开场：戴红围巾的鹈鹕在海滨公路上骑车，车筐里露出三条鱼尾。" width="1440" height="900" loading="lazy" decoding="async">
@@ -255,6 +285,23 @@
           <figure class="shot spotlight tilt">
             <img src="assets/cases/pelican-04-give-back.webp" alt="鹈鹕举起翅膀喊「还我鱼——！」，三只海鸥叼着鱼停在路边栏杆上。" width="1440" height="900" loading="lazy" decoding="async">
             <figcaption>高潮：要回自己的鱼</figcaption>
+          </figure>
+        </div>
+      </div>
+      <div class="shots__evidence">
+        <h3 class="shots__evidence-title" id="scenes" tabindex="-1">使用场景 · 审片时逐项核对</h3>
+        <div class="shots__evidence-grid">
+          <figure class="shot spotlight tilt">
+            <img src="assets/cases/pelican-02-first-fish-taken.webp" alt="海鸥叼走第一尾鱼，鹈鹕仍在骑车。" width="1440" height="900" loading="lazy" decoding="async">
+            <figcaption>核对剧情：第一尾鱼是怎样丢的</figcaption>
+          </figure>
+          <figure class="shot spotlight tilt">
+            <img src="assets/cases/pelican-05-end-card.webp" alt="鹈鹕停下车，右上角出现「筐空了」结尾卡。" width="1440" height="900" loading="lazy" decoding="async">
+            <figcaption>核对结尾：「筐空了」收束故事</figcaption>
+          </figure>
+          <figure class="shot shot--portrait spotlight tilt">
+            <img src="assets/cases/pelican-06-portrait.webp" alt="竖屏中鹈鹕举翅要鱼，播放控件排在底部。" width="390" height="844" loading="lazy" decoding="async">
+            <figcaption>核对竖屏：画面与播放控件</figcaption>
           </figure>
         </div>
         <p class="shots__evidence-more">
@@ -407,12 +454,13 @@
     <div class="wrap">
       <div class="cta">
         <h2 class="cta__title" id="dlTitle">Windows 安装包，断网也能装</h2>
-        <p class="cta__dek">Windows x64，约 421 MB，内含离线 WebView2。下载器会取最新发布并校验摘要。</p>
+        <p class="cta__dek">Windows x64 安装包约 421 MiB，内含离线 WebView2。安装包未签名，请先核对 SHA256。</p>
+        <p class="cta__note" data-device-status>此版本仅提供 Windows x64 安装包。</p>
         <div class="hero__actions cta__actions">
           <a class="btn btn--solid btn--lg"
-             href="https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe"
+             href="https://github.com/KLJyouth1/Marguerite-Releases/releases/latest"
              rel="noopener">
-            专用下载
+            前往发布页下载
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
           </a>
           <a class="btn btn--ghost btn--lg" href="download.html#download">校验与备选</a>
@@ -421,9 +469,9 @@
         <!-- 可复制的获取入口：仓库里没有安装命令（README 与 CLI 手册都只给安装包），
              所以这里给的是发布页地址；复制按钮由 main.js 挂到每个 pre.code 上。 -->
         <div class="cta__get">
-          <h3 class="cta__get-title">下载器用不了时，从发布页取安装包</h3>
+          <h3 class="cta__get-title">复制安装包发布页地址</h3>
           <pre class="code" data-copy-noun="地址"><code>https://github.com/KLJyouth1/Marguerite-Releases/releases/latest</code></pre>
-          <p class="cta__note">安装包目前只有 Windows x64 版本（.msi 与安装程序 .exe），每个版本附 <code>SHA256SUMS.txt</code>。校验步骤见 <a href="download.html#download">下载页</a>。</p>
+          <p class="cta__note">在发布页下载 Windows x64 安装程序（.exe）及同版本的 <code>SHA256SUMS.txt</code>。校验步骤见 <a href="download.html#download">下载页</a>。</p>
         </div>
       </div>
     </div>
@@ -445,7 +493,7 @@
         <a class="index-row spotlight" href="assets.html"><h3>资产库</h3><p>只列已审核并上架的资产；没有就保持空态，不摆示例卡片。</p></a>
         <a class="index-row spotlight" href="omnipilot.html"><h3>OmniPilot</h3><p>本地体验模型说明、评测、下载与已知限制。</p></a>
         <a class="index-row spotlight" href="license.html"><h3>服务档位</h3><p>五档配置、活动角标与 MIT 红线；价格来自后台接口。</p></a>
-        <a class="index-row spotlight" href="download.html"><h3>下载入口</h3><p>专用下载器、发布仓库、源码构建位置与校验说明。</p></a>
+        <a class="index-row spotlight" href="download.html"><h3>下载入口</h3><p>Windows 安装包、发布记录与校验步骤。</p></a>
       </div>
     </div>
   </section>
@@ -496,11 +544,11 @@
     <span>Windows x64，约 421 MB</span>
   </div>
   <a class="btn btn--solid"
-     href="https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe"
-     rel="noopener" aria-label="下载 Marguerite 专用下载器">专用下载</a>
+     href="download.html#download">下载与校验</a>
 </div>
 
 <script src="pricing.js" defer></script>
+<script src="assets/device-status.js" defer></script>
 <script src="motion.js" defer></script>
 <script src="main.js" defer></script>
 <script src="assets/brand/quantum/quantum-mark.js" defer></script>

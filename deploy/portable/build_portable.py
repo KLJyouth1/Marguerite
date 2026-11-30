@@ -22,6 +22,8 @@ import sys
 import zipfile
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from public_payload import include_payload
 REPO = HERE.parents[1]
 SERVER = REPO / "server"
 WEBSITE = REPO / "website"
@@ -41,7 +43,10 @@ def add_tree(entries: dict[str, bytes], source: Path, prefix: str, *, skip=None)
             continue
         if skip and skip(rel, path):
             continue
-        entries[f"{prefix}/{rel}"] = path.read_bytes()
+        name = f"{prefix}/{rel}"
+        data = path.read_bytes()
+        if include_payload(name, data):
+            entries[name] = data
 
 
 def add_file(entries: dict[str, bytes], path: Path, target: str) -> None:

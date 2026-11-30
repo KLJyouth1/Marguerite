@@ -1,0 +1,51 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+_________________ test_list_projects_skips_non_object_project _________________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-119/test_list_projects_skips_non_o0')
+caplog = <_pytest.logging.LogCaptureFixture object at 0x000001E60D59FA10>
+
+    def test_list_projects_skips_non_object_project(tmp_path: Path, caplog):
+        store = StudioStore(tmp_path)
+        project = _project_with_shot(store)
+        malformed = store.projects / "st_deadbeef.json"
+        malformed.write_text("[]", encoding="utf-8")
+        snapshot = malformed.read_bytes()
+    
+        with caplog.at_level("WARNING", logger=studio_mod.__name__):
+>           listed = store.list_projects()
+                     ^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_studio.py:656: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <opensquilla.gateway.studio.StudioStore object at 0x000001E60D59FB60>
+
+    def list_projects(self) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for path in sorted(self.projects.glob("st_*.json")):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except Exception as exc:  # noqa: BLE001 — 坏文件不该拖垮列表
+                # 跳过但留痕：否则项目只是从列表里消失，用户无从知道是哪一个文件坏了。
+                logger.warning("studio 项目文件读取失败，已跳过 %s: %s", path, exc)
+                continue
+            out.append(
+                {
+>                   "id": data.get("id"),
+                          ^^^^^^^^
+                    "title": data.get("title") or "",
+                    "revision": data.get("revision") or 0,
+                    "updatedAt": data.get("updatedAt") or "",
+                    "scenes": len(data.get("scenes") or []),
+                    "shots": len(data.get("shots") or []),
+                    "assets": len(data.get("assets") or []),
+                    "continuityStatus": data.get("continuityStatus") or _continuity_status(data),
+                }
+            )
+E           AttributeError: 'list' object has no attribute 'get'
+
+src\opensquilla\gateway\studio.py:272: AttributeError
+=========================== short test summary info ===========================
+FAILED tests/test_gateway/test_studio.py::test_list_projects_skips_non_object_project
+1 failed in 2.45s

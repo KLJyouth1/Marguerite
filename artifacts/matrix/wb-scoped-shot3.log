@@ -1,0 +1,17 @@
+﻿{
+  "projectId": "st_a24eeeb4ba",
+  "chosenShot": {
+    "index": 0,
+    "title": "背影推近",
+    "expected": 1
+  },
+  "scopeText": "工程 渡轮十秒 · 验收 · 镜头 背影推近",
+  "scopedRows": 1,
+  "scopedMatchesApi": true,
+  "sub": "1 条（已筛到「渡轮十秒 · 验收」的单镜）· 已落盘 1 · 缺失 0 · 合计 4.6 MB",
+  "overflowPx": 0,
+  "totalRows": 28,
+  "rowsAfterClear": 28,
+  "scopeGone": true,
+  "errors": []
+}

@@ -1,0 +1,20 @@
+﻿python : ע: D:\Downloads\Marguerite\mobile\android\src\main\java\app\marguerite\phone\MainActivity.javaʹ�û򸲸����ѹ�ʱ�� A
+PI��
+所在位置 行:15 字符: 1564
++ ... M = 'dumb'; python mobile/android/sdk-debug.py *> artifacts/android-q ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ע: D:\Downloads...����ѹ�ʱ�� API��:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ע: �й���ϸ��Ϣ, ��ʹ�� -Xlint:deprecation ���±��롣
+����Ϊ���¶������� 2,048 λRSA��Կ�Ժ���ǩ��֤�� (SHA256withRSA) (��Ч��Ϊ 10,000 ��):
+	 CN=Android Debug
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+D:\Downloads\Marguerite\mobile\android\build\outputs\apk\debug\Marguerite-debug.apk

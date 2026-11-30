@@ -474,6 +474,8 @@ pub struct WorkbenchState {
     pub help_open: bool,
     /// 命令面板是否打开
     pub palette_open: bool,
+    pub palette_index: usize,
+    pub sidebar_result: String,
     /// 部署面板视图（Phase I4，FR-16）
     pub deploy_panel: DeployPanelView,
     /// 协作事件流视图（Phase I4，FR-15）
@@ -526,6 +528,8 @@ impl WorkbenchState {
             notice: None,
             help_open: false,
             palette_open: false,
+            palette_index: 0,
+            sidebar_result: String::new(),
             deploy_panel: DeployPanelView::default(),
             collab: CollabView::default(),
             // 桌宠 PetV2 默认初始化：idle、affinity=0、energy=80（与 Slot 原 fallback 一致）。
@@ -844,6 +848,22 @@ impl WorkbenchState {
             return vec![UiEffect::Render]; // 全屏查看（占位）
         }
 
+        if self.palette_open {
+            let commands = super::command::all_commands();
+            match k.code {
+                KeyCode::Esc => self.palette_open = false,
+                KeyCode::Up => self.palette_index = self.palette_index.saturating_sub(1),
+                KeyCode::Down => {
+                    self.palette_index = (self.palette_index + 1).min(commands.len() - 1)
+                }
+                KeyCode::Enter => {
+                    self.composer.buffer = format!("{} ", commands[self.palette_index].name());
+                    self.palette_open = false;
+                }
+                _ => {}
+            }
+            return vec![UiEffect::Render];
+        }
         if k.code == KeyCode::Esc {
             if self.help_open {
                 self.help_open = false;
@@ -1400,6 +1420,21 @@ mod tests {
         };
         assert_eq!(meter_only.label(), "balanced(锁) 预算78%·仅记量");
         assert_eq!(TierLedger::default().label(), "");
+    }
+
+    #[test]
+    fn palette_selection_places_command_in_composer_and_escape_keeps_draft() {
+        let mut state = WorkbenchState::new("session".into(), "model".into());
+        state.palette_open = true;
+        state.reduce(UiEvent::Key(key(KeyCode::Down, KeyModifiers::NONE)));
+        let expected = super::super::command::all_commands()[1].name();
+        state.reduce(UiEvent::Key(key(KeyCode::Enter, KeyModifiers::NONE)));
+        assert_eq!(state.composer.buffer.trim(), expected);
+        assert!(!state.palette_open);
+        state.palette_open = true;
+        state.reduce(UiEvent::Key(key(KeyCode::Esc, KeyModifiers::NONE)));
+        assert!(!state.palette_open);
+        assert_eq!(state.composer.buffer.trim(), expected);
     }
 
     #[test]

@@ -19,6 +19,7 @@
     <nav class="rail__nav" aria-label="运营台导航">
       <button class="rail__item is-on" type="button" data-tab="overview">概览</button>
       <button class="rail__item" type="button" data-tab="queue">审核队列</button>
+      <button class="rail__item" type="button" data-tab="reviews">评价审核</button>
       <button class="rail__item" type="button" data-tab="payouts">结算</button>
       <button class="rail__item" type="button" data-tab="runs">异常对局</button>
     </nav>
@@ -65,11 +66,24 @@
           <option value="pending_review">待审核</option>
           <option value="active">已上架</option>
           <option value="rejected">已驳回</option>
-          <option value="delisted">已下架</option>
+          <option value="delisted">已停售</option>
+          <option value="withdrawn">紧急撤回</option>
         </select>
         <span class="hint" id="queue-count"></span>
       </div>
       <div id="queue-list" class="list"></div>
+    </section>
+
+    <section class="panel" id="view-reviews" hidden>
+      <div class="toolbar">
+        <select id="review-status" aria-label="评价状态">
+          <option value="pending">待审核</option><option value="published">已公开</option>
+          <option value="rejected">已拒绝</option><option value="withdrawn">已撤回</option>
+        </select>
+        <button class="btn" id="reviews-prev" type="button" disabled>上一页</button>
+        <button class="btn" id="reviews-next" type="button" disabled>下一页</button>
+      </div>
+      <div id="review-list" class="list" aria-live="polite"></div>
     </section>
 
     <section class="panel" id="view-payouts" hidden>

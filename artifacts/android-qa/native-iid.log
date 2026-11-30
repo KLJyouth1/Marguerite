@@ -1,0 +1,30 @@
+﻿D:\Downloads\Marguerite\artifacts\android-qa\joint-9f578f1c40
+desktop PID 852
+python : * daemon not running; starting now at tcp:5037
+所在位置 行:15 字符: 1595
++ ... NG='utf-8'; python -u artifacts/android-qa/joint-run.py *> artifacts/ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (* daemon not ru...now at tcp:5037:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+* daemon started successfully
+emulator PID 17920
+boot=1
+GET /phone 200
+host-16 tcp:18790 tcp:18790
+
+
+
+
+page visible
+input verified
+page feedback []
+redeemed
+progress 尚未收到该任务的进度事件。
+native handle acquired
+desktop {'step': 1, 'stepsTotal': 3, 'percent': 0}
+desktop {'step': 2, 'stepsTotal': 3, 'percent': 33}
+desktop {'step': 3, 'stepsTotal': 3, 'percent': 66}
+phone progress · 步骤 3/3 · 66%
+revoked confirmed
+remaining grants closed 0

@@ -1,0 +1,49 @@
+{
+  "title": "图书角借阅比较",
+  "theme": "research",
+  "footer": "图书角 · 教学模拟数据",
+  "slides": [
+    {
+      "type": "cover",
+      "title": "图书角借阅比较",
+      "subtitle": "用一周模拟记录比较三类图书的借阅次数"
+    },
+    {
+      "type": "data",
+      "title": "故事类的模拟借阅次数最多",
+      "chart": {
+        "type": "column",
+        "categories": [
+          "故事",
+          "科普",
+          "艺术"
+        ],
+        "series": [
+          {
+            "name": "借阅次数（次）",
+            "values": [
+              18,
+              12,
+              6
+            ]
+          }
+        ]
+      },
+      "insights": [
+        {
+          "value": "18 次",
+          "label": "故事类借阅"
+        },
+        {
+          "value": "50%",
+          "label": "故事类占总借阅量的一半"
+        }
+      ]
+    },
+    {
+      "type": "closing",
+      "title": "先看类别差异，再追踪时间趋势",
+      "subtitle": "这组模拟数值只演示类别比较。要判断趋势，需要连续多周的同口径记录。"
+    }
+  ]
+}

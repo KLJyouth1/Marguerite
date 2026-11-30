@@ -1,0 +1,7 @@
+﻿  PASS annotated gitignored + ok link: exit=0 want=0
+  PASS missing, not ignored: exit=1 want=1
+  PASS gitignored without annotation: exit=1 want=1
+  PASS annotation cannot launder a dead link: exit=1 want=1
+  PASS tracked-but-missing stays red: exit=1 want=1
+  PASS annotation cannot launder a tracked-but-missing file: exit=1 want=1
+SELFTEST PASS cases=6 mismatched=0

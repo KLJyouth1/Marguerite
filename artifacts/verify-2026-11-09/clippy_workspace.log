@@ -1,0 +1,345 @@
+[1m[92m    Checking[0m marguerite-core v0.2.23 (D:\Downloads\Marguerite\core)
+[1m[92m   Compiling[0m marguerite-gui v0.2.23 (D:\Downloads\Marguerite\gui\src-tauri)
+[1m[91merror[0m[1m[97m: enclosing `Ok` and `?` operator are unneeded[0m
+   [1m[96m--> [0mcore\src\cli\repl.rs:209:9
+    [1m[96m|[0m
+[1m[96m209[0m [1m[96m|[0m         Ok(manager.list_sessions(limit)?)
+    [1m[96m|[0m         [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#needless_question_mark
+    [1m[96m= [0m[1m[97mnote[0m: `-D clippy::needless-question-mark` implied by `-D warnings`
+    [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::needless_question_mark)]`
+[1m[96mhelp[0m: remove the enclosing `Ok` and `?` operator
+    [1m[96m|[0m
+[1m[96m209[0m [91m- [0m        [91mOk([0mmanager.list_sessions(limit)[91m?)[0m
+[1m[96m209[0m [92m+ [0m        manager.list_sessions(limit)
+    [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: the following explicit lifetimes could be elided: 'a[0m
+   [1m[96m--> [0mcore\src\guard\fact.rs:174:19
+    [1m[96m|[0m
+[1m[96m174[0m [1m[96m|[0m fn nearby_context<'a>(code: &'a str, start: usize, end: usize) -> &'a str {
+    [1m[96m|[0m                   [1m[91m^^[0m         [1m[91m^^[0m                                    [1m[91m^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#needless_lifetimes
+    [1m[96m= [0m[1m[97mnote[0m: `-D clippy::needless-lifetimes` implied by `-D warnings`
+    [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::needless_lifetimes)]`
+[1m[96mhelp[0m: elide the lifetimes
+    [1m[96m|[0m
+[1m[96m174[0m [91m- [0mfn nearby_context[91m<'a>[0m(code: &[91m'a [0mstr, start: usize, end: usize) -> &[91m'a [0mstr {
+[1m[96m174[0m [92m+ [0mfn nearby_context(code: &str, start: usize, end: usize) -> &str {
+    [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: found call to `str::trim_start` before `str::split_whitespace`[0m
+   [1m[96m--> [0mcore\src\guard\tool_intent.rs:344:39
+    [1m[96m|[0m
+[1m[96m344[0m [1m[96m|[0m         .filter_map(|segment| segment.trim_start().split_whitespace().next())
+    [1m[96m|[0m                                       [1m[91m^^^^^^^^^^^^^[0m [1m[91mhelp: remove `trim_start()`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#trim_split_whitespace
+    [1m[96m= [0m[1m[97mnote[0m: `-D clippy::trim-split-whitespace` implied by `-D warnings`
+    [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::trim_split_whitespace)]`
+
+[1m[93mwarning[0m: marguerite-gui@0.2.23: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在）—— 跳过 pyengine 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources.py 已在其后校验
+[1m[91merror[0m[1m[97m: `to_string` applied to a type that implements `Display` in `format!` args[0m
+    [1m[96m--> [0mcore\src\tools\media.rs:1356:44
+     [1m[96m|[0m
+[1m[96m1356[0m [1m[96m|[0m [1m[96m...[0m                   summary.to_string()
+     [1m[96m|[0m                              [1m[91m^^^^^^^^^^^^[0m [1m[91mhelp: remove this[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#to_string_in_format_args
+     [1m[96m= [0m[1m[97mnote[0m: `-D clippy::to-string-in-format-args` implied by `-D warnings`
+     [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::to_string_in_format_args)]`
+
+[1m[91merror[0m: could not compile `marguerite-core` (lib) due to 4 previous errors
+[1m[93mwarning[0m: build failed, waiting for other jobs to finish...
+[1m[91merror[0m[1m[97m: very complex type used. Consider factoring parts into `type` definitions[0m
+   [1m[96m--> [0mcore\src\automation\audit.rs:804:21
+    [1m[96m|[0m
+[1m[96m804[0m [1m[96m|[0m         let audits: Vec<(&str, fn(&Path) -> AuditOutcome)> = vec![
+    [1m[96m|[0m                     [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#type_complexity
+    [1m[96m= [0m[1m[97mnote[0m: `-D clippy::type-complexity` implied by `-D warnings`
+    [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::type_complexity)]`
+
+[1m[91merror[0m[1m[97m: this `map_or` can be simplified[0m
+  [1m[96m--> [0mcore\src\dev\intent.rs:44:17
+   [1m[96m|[0m
+[1m[96m44[0m [1m[96m|[0m                 ch.map_or(true, |c| !c.is_ascii_alphanumeric() && c != '_')
+   [1m[96m|[0m                 [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#unnecessary_map_or
+   [1m[96m= [0m[1m[97mnote[0m: `-D clippy::unnecessary-map-or` implied by `-D warnings`
+   [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::unnecessary_map_or)]`
+[1m[96mhelp[0m: use `is_none_or` instead
+   [1m[96m|[0m
+[1m[96m44[0m [91m- [0m                ch.[91mmap_or[0m([91mtrue, [0m|c| !c.is_ascii_alphanumeric() && c != '_')
+[1m[96m44[0m [92m+ [0m                ch.[92mis_none_or[0m(|c| !c.is_ascii_alphanumeric() && c != '_')
+   [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: this call to `clone` can be replaced with `std::slice::from_ref`[0m
+   [1m[96m--> [0mcore\src\gateway\attachments.rs:507:40
+    [1m[96m|[0m
+[1m[96m507[0m [1m[96m|[0m         let rendered = render_for_turn(&[item.clone()]).expect("non-empty input must render");
+    [1m[96m|[0m                                        [1m[91m^^^^^^^^^^^^^^^[0m [1m[91mhelp: try: `std::slice::from_ref(&item)`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#cloned_ref_to_slice_refs
+    [1m[96m= [0m[1m[97mnote[0m: `-D clippy::cloned-ref-to-slice-refs` implied by `-D warnings`
+    [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::cloned_ref_to_slice_refs)]`
+
+[1m[91merror[0m[1m[97m: this `MutexGuard` is held across an await point[0m
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2170:13
+     [1m[96m|[0m
+[1m[96m2170[0m [1m[96m|[0m         let _effective_guard = crate::gateway::chat::effective_config_test_lock();
+     [1m[96m|[0m             [1m[91m^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+[1m[92mnote[0m: these are all the await points this lock is held through
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2181:10
+     [1m[96m|[0m
+[1m[96m2181[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+[1m[96m...[0m
+[1m[96m2187[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#await_holding_lock
+     [1m[96m= [0m[1m[97mnote[0m: `-D clippy::await-holding-lock` implied by `-D warnings`
+     [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::await_holding_lock)]`
+
+[1m[91merror[0m[1m[97m: this `MutexGuard` is held across an await point[0m
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2171:13
+     [1m[96m|[0m
+[1m[96m2171[0m [1m[96m|[0m         let _g = lock_home();
+     [1m[96m|[0m             [1m[91m^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+[1m[92mnote[0m: these are all the await points this lock is held through
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2181:10
+     [1m[96m|[0m
+[1m[96m2181[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+[1m[96m...[0m
+[1m[96m2187[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#await_holding_lock
+
+[1m[91merror[0m[1m[97m: this `MutexGuard` is held across an await point[0m
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2199:13
+     [1m[96m|[0m
+[1m[96m2199[0m [1m[96m|[0m         let _effective_guard = crate::gateway::chat::effective_config_test_lock();
+     [1m[96m|[0m             [1m[91m^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+[1m[92mnote[0m: these are all the await points this lock is held through
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2210:10
+     [1m[96m|[0m
+[1m[96m2210[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+[1m[96m...[0m
+[1m[96m2216[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#await_holding_lock
+
+[1m[91merror[0m[1m[97m: this `MutexGuard` is held across an await point[0m
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2200:13
+     [1m[96m|[0m
+[1m[96m2200[0m [1m[96m|[0m         let _g = lock_home();
+     [1m[96m|[0m             [1m[91m^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+[1m[92mnote[0m: these are all the await points this lock is held through
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2210:10
+     [1m[96m|[0m
+[1m[96m2210[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+[1m[96m...[0m
+[1m[96m2216[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#await_holding_lock
+
+[1m[91merror[0m[1m[97m: this `MutexGuard` is held across an await point[0m
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2228:13
+     [1m[96m|[0m
+[1m[96m2228[0m [1m[96m|[0m         let _effective_guard = crate::gateway::chat::effective_config_test_lock();
+     [1m[96m|[0m             [1m[91m^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+[1m[92mnote[0m: these are all the await points this lock is held through
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2239:10
+     [1m[96m|[0m
+[1m[96m2239[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+[1m[96m...[0m
+[1m[96m2250[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#await_holding_lock
+
+[1m[91merror[0m[1m[97m: this `MutexGuard` is held across an await point[0m
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2229:13
+     [1m[96m|[0m
+[1m[96m2229[0m [1m[96m|[0m         let _g = lock_home();
+     [1m[96m|[0m             [1m[91m^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+[1m[92mnote[0m: these are all the await points this lock is held through
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2239:10
+     [1m[96m|[0m
+[1m[96m2239[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+[1m[96m...[0m
+[1m[96m2250[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#await_holding_lock
+
+[1m[91merror[0m[1m[97m: this `MutexGuard` is held across an await point[0m
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2262:13
+     [1m[96m|[0m
+[1m[96m2262[0m [1m[96m|[0m         let _effective_guard = crate::gateway::chat::effective_config_test_lock();
+     [1m[96m|[0m             [1m[91m^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+[1m[92mnote[0m: these are all the await points this lock is held through
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2273:10
+     [1m[96m|[0m
+[1m[96m2273[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+[1m[96m...[0m
+[1m[96m2284[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#await_holding_lock
+
+[1m[91merror[0m[1m[97m: this `MutexGuard` is held across an await point[0m
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2263:13
+     [1m[96m|[0m
+[1m[96m2263[0m [1m[96m|[0m         let _g = lock_home();
+     [1m[96m|[0m             [1m[91m^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+[1m[92mnote[0m: these are all the await points this lock is held through
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2273:10
+     [1m[96m|[0m
+[1m[96m2273[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+[1m[96m...[0m
+[1m[96m2284[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#await_holding_lock
+
+[1m[91merror[0m[1m[97m: this `MutexGuard` is held across an await point[0m
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2296:13
+     [1m[96m|[0m
+[1m[96m2296[0m [1m[96m|[0m         let _effective_guard = crate::gateway::chat::effective_config_test_lock();
+     [1m[96m|[0m             [1m[91m^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+[1m[92mnote[0m: these are all the await points this lock is held through
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2304:10
+     [1m[96m|[0m
+[1m[96m2304[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+[1m[96m...[0m
+[1m[96m2309[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#await_holding_lock
+
+[1m[91merror[0m[1m[97m: this `MutexGuard` is held across an await point[0m
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2297:13
+     [1m[96m|[0m
+[1m[96m2297[0m [1m[96m|[0m         let _g = lock_home();
+     [1m[96m|[0m             [1m[91m^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+[1m[92mnote[0m: these are all the await points this lock is held through
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2304:10
+     [1m[96m|[0m
+[1m[96m2304[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+[1m[96m...[0m
+[1m[96m2309[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#await_holding_lock
+
+[1m[91merror[0m[1m[97m: this `MutexGuard` is held across an await point[0m
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2341:13
+     [1m[96m|[0m
+[1m[96m2341[0m [1m[96m|[0m         let _effective_guard = crate::gateway::chat::effective_config_test_lock();
+     [1m[96m|[0m             [1m[91m^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+[1m[92mnote[0m: these are all the await points this lock is held through
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2349:10
+     [1m[96m|[0m
+[1m[96m2349[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+[1m[96m...[0m
+[1m[96m2355[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#await_holding_lock
+
+[1m[91merror[0m[1m[97m: this `MutexGuard` is held across an await point[0m
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2342:13
+     [1m[96m|[0m
+[1m[96m2342[0m [1m[96m|[0m         let _g = lock_home();
+     [1m[96m|[0m             [1m[91m^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+[1m[92mnote[0m: these are all the await points this lock is held through
+    [1m[96m--> [0mcore\src\gateway\local_models.rs:2349:10
+     [1m[96m|[0m
+[1m[96m2349[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+[1m[96m...[0m
+[1m[96m2355[0m [1m[96m|[0m         .await;
+     [1m[96m|[0m          [1m[92m^^^^^[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#await_holding_lock
+
+[1m[91merror[0m[1m[97m: useless conversion to the same type: `std::string::String`[0m
+    [1m[96m--> [0mcore\src\gateway\server.rs:3072:17
+     [1m[96m|[0m
+[1m[96m3072[0m [1m[96m|[0m [1m[91m/[0m                 serde_json::json!({
+[1m[96m3073[0m [1m[96m|[0m [1m[91m|[0m                     "type": "req",
+[1m[96m3074[0m [1m[96m|[0m [1m[91m|[0m                     "id": "proto-check",
+[1m[96m3075[0m [1m[96m|[0m [1m[91m|[0m                     "method": "connect",
+[1m[96m...[0m    [1m[91m|[0m
+[1m[96m3078[0m [1m[96m|[0m [1m[91m|[0m                 .to_string()
+[1m[96m3079[0m [1m[96m|[0m [1m[91m|[0m                 .into(),
+     [1m[96m|[0m [1m[91m|_______________________^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#useless_conversion
+     [1m[96m= [0m[1m[97mnote[0m: `-D clippy::useless-conversion` implied by `-D warnings`
+     [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::useless_conversion)]`
+[1m[96mhelp[0m: consider removing `.into()`
+     [1m[96m|[0m
+[1m[96m3072[0m [92m~ [0m                [92mserde_json::json!({[0m
+[1m[96m3073[0m [92m+                     "type": "req",[0m
+[1m[96m3074[0m [92m+                     "id": "proto-check",[0m
+[1m[96m3075[0m [92m+                     "method": "connect",[0m
+[1m[96m3076[0m [92m+                     "params": params,[0m
+[1m[96m3077[0m [92m+                 })[0m
+[1m[96m3078[0m [92m~                 .to_string()[0m,
+     [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: initializer for `thread_local` value can be made `const`[0m
+  [1m[96m--> [0mcore\src\persistence\config.rs:14:69
+   [1m[96m|[0m
+[1m[96m14[0m [1m[96m|[0m     static CONFIG_SAVE_FAIL_AFTER: std::cell::Cell<Option<usize>> = std::cell::Cell::new(None);
+   [1m[96m|[0m                                                                     [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mhelp: replace with: `const { std::cell::Cell::new(None) }`[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#missing_const_for_thread_local
+   [1m[96m= [0m[1m[97mnote[0m: `-D clippy::missing-const-for-thread-local` implied by `-D warnings`
+   [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::missing_const_for_thread_local)]`
+
+[1m[91merror[0m[1m[97m: called `.err().expect()` on a `Result` value[0m
+   [1m[96m--> [0mcore\src\recovery\mod.rs:181:14
+    [1m[96m|[0m
+[1m[96m181[0m [1m[96m|[0m               .err()
+    [1m[96m|[0m [1m[91m ______________^[0m
+[1m[96m182[0m [1m[96m|[0m [1m[91m|[0m             .expect("索引路径是目录时落盘必须失败");
+    [1m[96m|[0m [1m[91m|___________________^[0m [1m[91mhelp: try: `expect_err`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#err_expect
+    [1m[96m= [0m[1m[97mnote[0m: `-D clippy::err-expect` implied by `-D warnings`
+    [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::err_expect)]`
+
+[1m[91merror[0m: could not compile `marguerite-core` (lib test) due to 22 previous errors

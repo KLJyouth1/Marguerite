@@ -1,0 +1,11 @@
+﻿[upgrade-guard] GUI_APPSTATE_CONSTRUCTING
+[upgrade-guard] GUI_APPSTATE_READY
+[upgrade-guard] GUI_RETENTION kept=0 removed=0 failed=0 orphans=0 freed_bytes=0
+[upgrade-guard] GUI_NORMAL_START files=18 backup=D:\tmp\mg-verify\backups\upgrade-20261115T111357.503Z-33132-0 attempts=1
+[upgrade-guard] GUI_GATEWAY_SETUP
+[phase-c] 全局快捷键已注册: CmdOrCtrl+Shift+Space
+[agent-layer] 热键已注册: CmdOrCtrl+Shift+X
+[patch] 装载 1 条 patch（profile: desktop=1），诊断 0 条
+[gateway] 内嵌网关已在 127.0.0.1:18790 就绪（GET /control/ → HTTP 200，真实控制台入口）
+[splash] 就绪即退场：已展示 507ms，人工停留 0ms（品牌停留上限 1200ms）
+[gateway] 已把主窗口从启动动画导航到控制台

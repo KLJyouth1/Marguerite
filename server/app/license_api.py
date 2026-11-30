@@ -204,21 +204,42 @@ def _database(request: Request) -> Database:
     return db if db is not None else Database(request.app.state.settings.database_url)
 
 
-def _desktop_identity(connection: sqlite3.Connection, supplied: str) -> sqlite3.Row:
+def _token_identity(connection: sqlite3.Connection, supplied: str) -> dict:
     token_id = hashlib.sha256(supplied.encode("utf-8")).hexdigest()
     row = connection.execute(
-        """SELECT t.id AS token_id, lu.id AS license_user_id, lu.mt_user_id, lu.mt_org_id,
+        """SELECT t.id AS token_id, lu.id AS license_user_id, lu.mt_user_id,
+                  COALESCE(d.org_id,lu.mt_org_id) AS mt_org_id, d.id AS device_id,
                   lu.email, l.tier_id, l.status AS license_status, l.source
            FROM activation_tokens t
            JOIN license_users lu ON lu.id=t.user_id
            JOIN licenses l ON l.user_id=lu.id
-           WHERE t.id=? AND t.revoked_at IS NULL""",
+           LEFT JOIN desktop_devices d ON d.activation_token_id=t.id
+           WHERE t.id=? AND t.revoked_at IS NULL AND lu.disabled_at IS NULL
+             AND (d.id IS NULL OR (d.revoked_at_ms IS NULL AND d.user_id=lu.mt_user_id
+                  AND d.license_user_id=lu.id))""",
         (token_id,),
     ).fetchone()
     if row is None:
         raise ApiError(401, "UNAUTHORIZED", "access token 无效或已吊销")
     if row["license_status"] != "active":
         raise ApiError(409, "LICENSE_REVOKED", "授权已吊销")
+    identity = dict(row)
+    if row["mt_user_id"] and row["mt_org_id"]:
+        member = connection.execute(
+            "SELECT u.display_name FROM mt_memberships m JOIN mt_users u ON u.id=m.user_id "
+            "WHERE m.user_id=? AND m.org_id=? AND u.status='active'",
+            (row["mt_user_id"], row["mt_org_id"]),
+        ).fetchone()
+        if member is None:
+            raise ApiError(403, "ORG_MEMBERSHIP_REQUIRED", "当前账号无法使用该组织")
+        identity["display_name"] = member["display_name"]
+        if row["source"] == "account":
+            identity["tier_id"] = tier_gate.resolve_org_tier(connection, row["mt_org_id"])["id"]
+    return identity
+
+
+def _desktop_identity(connection: sqlite3.Connection, supplied: str) -> dict:
+    row = _token_identity(connection, supplied)
     if not row["mt_user_id"] or not row["mt_org_id"]:
         raise ApiError(409, "ACCOUNT_NOT_LINKED", "该设备授权尚未绑定站点账号，请在账户中心完成桌面开通")
     return row
@@ -386,18 +407,9 @@ def entitlement(request: Request, credentials: HTTPAuthorizationCredentials | No
     supplied = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else ""
     if not supplied:
         raise ApiError(401, "UNAUTHORIZED", "需要激活接口返回的 Bearer access token")
-    token_id = hashlib.sha256(supplied.encode("utf-8")).hexdigest()
     with closing(connect(request.app.state.settings.database_url)) as connection:
-        row = connection.execute(
-            "SELECT user_id FROM activation_tokens WHERE id=? AND revoked_at IS NULL", (token_id,)
-        ).fetchone()
-        if row is None:
-            raise ApiError(401, "UNAUTHORIZED", "access token 无效或已吊销")
-        # A paid order can become visible on the next desktop refresh without a
-        # second fulfillment pipeline. Manual licenses are deliberately ignored.
-        sync_bridge_license(connection, row["user_id"])
-        connection.commit()
-        return issue_response(request.app.state.settings, connection, row["user_id"])
+        row = _token_identity(connection, supplied)
+        return issue_response(request.app.state.settings, connection, row["license_user_id"], tier_id=row["tier_id"])
 
 
 @router.get("/api/license/desktop/purchases")
@@ -410,17 +422,15 @@ def desktop_purchases(request: Request, credentials: HTTPAuthorizationCredential
     supplied = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else ""
     if not supplied:
         raise ApiError(401, "UNAUTHORIZED", "需要激活接口返回的 Bearer access token")
-    token_id = hashlib.sha256(supplied.encode("utf-8")).hexdigest()
     with closing(connect(request.app.state.settings.database_url)) as connection:
         row = connection.execute(
-            """SELECT lu.mt_user_id, lu.email, mu.display_name
-            FROM activation_tokens t
-            JOIN license_users lu ON lu.id=t.user_id
-            LEFT JOIN mt_users mu ON mu.id=lu.mt_user_id
-            WHERE t.id=? AND t.revoked_at IS NULL""",
-            (token_id,),
+            """SELECT mu.id AS mt_user_id,mu.email,mu.display_name FROM activation_tokens t
+               JOIN license_users lu ON lu.id=t.user_id
+               JOIN mt_users mu ON mu.id=lu.mt_user_id AND mu.status='active'
+               WHERE t.id=? AND t.revoked_at IS NULL AND lu.disabled_at IS NULL""",
+            (hashlib.sha256(supplied.encode("utf-8")).hexdigest(),),
         ).fetchone()
-        if row is None or not row["mt_user_id"]:
+        if row is None:
             raise ApiError(409, "ACCOUNT_NOT_LINKED", "该设备授权尚未绑定站点账号，请在账户中心完成桌面开通")
         identity = {"user": {
             "id": row["mt_user_id"], "email": row["email"],
@@ -496,18 +506,8 @@ def models_catalog_sync(request: Request, credentials: HTTPAuthorizationCredenti
     supplied = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else ""
     if not supplied:
         raise ApiError(401, "UNAUTHORIZED", "需要激活接口返回的 Bearer access token")
-    token_id = hashlib.sha256(supplied.encode("utf-8")).hexdigest()
     with closing(connect(request.app.state.settings.database_url)) as connection:
-        row = connection.execute(
-            "SELECT user_id FROM activation_tokens WHERE id=? AND revoked_at IS NULL", (token_id,)
-        ).fetchone()
-        if row is None:
-            raise ApiError(401, "UNAUTHORIZED", "access token 无效或已吊销")
-        license_row = connection.execute(
-            "SELECT l.tier_id, l.status FROM licenses l WHERE l.user_id=?", (row["user_id"],)
-        ).fetchone()
-        if license_row is None or license_row["status"] != "active":
-            raise ApiError(409, "LICENSE_REVOKED", "授权已吊销")
+        license_row = _token_identity(connection, supplied)
         catalog = build_models_catalog(connection, license_row["tier_id"])
         return {
             "tier_id": license_row["tier_id"],

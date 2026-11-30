@@ -1,0 +1,701 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run --run src/studio/components/StudioCopilotPanel.test.ts src/studio/components/StudioWorkflowPanel.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/components/StudioWorkflowPanel.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[32m 90[2mms[22m[39m
+     [32m✓[39m offers a real retry for failed jobs[32m 25[2mms[22m[39m
+     [32m✓[39m offers a real retry for interrupted jobs[32m 5[2mms[22m[39m
+     [32m✓[39m emits the real node target and closes when inspecting without connect mode[32m 17[2mms[22m[39m
+[31m     [31m×[31m provides separated keyboard-focusable edge removals and restores focus after deletion[39m[32m 20[2mms[22m[39m
+[31m     [31m×[31m traps focus and restores the opener when Escape closes the editor[39m[32m 10[2mms[22m[39m
+[31m     [31m×[31m lets only the topmost dialog consume Escape[39m[32m 11[2mms[22m[39m
+ [31m❯[39m src/studio/components/StudioCopilotPanel.test.ts [2m([22m[2m11 tests[22m[2m | [22m[31m8 failed[39m[2m)[22m[32m 294[2mms[22m[39m
+[31m     [31m×[31m keeps the skill search and empty state visible after a successful empty result[39m[32m 28[2mms[22m[39m
+[31m     [31m×[31m discovers real skills, filters them, and inserts an instruction into the draft[39m[32m 5[2mms[22m[39m
+[31m     [31m×[31m shows skills and history load failures as visible alerts[39m[32m 6[2mms[22m[39m
+[31m     [31m×[31m retries failed skills and history requests without hiding the errors first[39m[32m 4[2mms[22m[39m
+     [32m✓[39m ignores a history response from a previously selected project[32m 5[2mms[22m[39m
+     [32m✓[39m ignores stale history even after returning to the original project[32m 5[2mms[22m[39m
+     [32m✓[39m does not restore a failed message into another project[32m 58[2mms[22m[39m
+[31m     [31m×[31m shows only enabled named skills and explains that insertion does not execute[39m[32m 5[2mms[22m[39m
+[31m     [31m×[31m loads the global skill catalog only on first expansion and keeps it across projects[39m[32m 8[2mms[22m[39m
+[31m     [31m×[31m isolates current stream frames from an older turn in the same project[39m[32m 113[2mms[22m[39m
+[31m     [31m×[31m does not let a history retry overwrite or strand the current send[39m[32m 56[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 11 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mkeeps the skill search and empty state visible after a successful empty result
+[31m[1mTypeError[22m: Cannot read properties of null (reading 'click')[39m
+[36m [2m❯[22m openSkills src/studio/components/StudioCopilotPanel.test.ts:[2m34:80[22m[39m
+    [90m 32|[39m
+    [90m 33|[39m [35masync[39m [35mfunction[39m [34mopenSkills[39m() {
+    [90m 34|[39m   host.querySelector<HTMLButtonElement>('[data-testid="studio-skills-t…
+    [90m   |[39m                                                                                [31m^[39m
+    [90m 35|[39m   [35mawait[39m [34mflush[39m()
+    [90m 36|[39m }
+[90m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m84:11[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mdiscovers real skills, filters them, and inserts an instruction into the draft
+[31m[1mTypeError[22m: Cannot read properties of null (reading 'click')[39m
+[36m [2m❯[22m openSkills src/studio/components/StudioCopilotPanel.test.ts:[2m34:80[22m[39m
+    [90m 32|[39m
+    [90m 33|[39m [35masync[39m [35mfunction[39m [34mopenSkills[39m() {
+    [90m 34|[39m   host.querySelector<HTMLButtonElement>('[data-testid="studio-skills-t…
+    [90m   |[39m                                                                                [31m^[39m
+    [90m 35|[39m   [35mawait[39m [34mflush[39m()
+    [90m 36|[39m }
+[90m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m99:11[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mshows skills and history load failures as visible alerts
+[31m[1mTypeError[22m: Cannot read properties of null (reading 'click')[39m
+[36m [2m❯[22m openSkills src/studio/components/StudioCopilotPanel.test.ts:[2m34:80[22m[39m
+    [90m 32|[39m
+    [90m 33|[39m [35masync[39m [35mfunction[39m [34mopenSkills[39m() {
+    [90m 34|[39m   host.querySelector<HTMLButtonElement>('[data-testid="studio-skills-t…
+    [90m   |[39m                                                                                [31m^[39m
+    [90m 35|[39m   [35mawait[39m [34mflush[39m()
+    [90m 36|[39m }
+[90m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m127:11[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mretries failed skills and history requests without hiding the errors first
+[31m[1mTypeError[22m: Cannot read properties of null (reading 'click')[39m
+[36m [2m❯[22m openSkills src/studio/components/StudioCopilotPanel.test.ts:[2m34:80[22m[39m
+    [90m 32|[39m
+    [90m 33|[39m [35masync[39m [35mfunction[39m [34mopenSkills[39m() {
+    [90m 34|[39m   host.querySelector<HTMLButtonElement>('[data-testid="studio-skills-t…
+    [90m   |[39m                                                                                [31m^[39m
+    [90m 35|[39m   [35mawait[39m [34mflush[39m()
+    [90m 36|[39m }
+[90m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m153:11[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mshows only enabled named skills and explains that insertion does not execute
+[31m[1mTypeError[22m: Cannot read properties of null (reading 'click')[39m
+[36m [2m❯[22m openSkills src/studio/components/StudioCopilotPanel.test.ts:[2m34:80[22m[39m
+    [90m 32|[39m
+    [90m 33|[39m [35masync[39m [35mfunction[39m [34mopenSkills[39m() {
+    [90m 34|[39m   host.querySelector<HTMLButtonElement>('[data-testid="studio-skills-t…
+    [90m   |[39m                                                                                [31m^[39m
+    [90m 35|[39m   [35mawait[39m [34mflush[39m()
+    [90m 36|[39m }
+[90m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m253:11[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mloads the global skill catalog only on first expansion and keeps it across projects
+[31m[1mAssertionError[22m: expected [ [ 'skills.list' ] ] to have a length of +0 but got 1[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 1[39m
+
+[36m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m270:26[22m[39m
+    [90m268|[39m     [35mawait[39m [34mflush[39m()
+    [90m269|[39m     const skillCalls = () => rpcMock.call.mock.calls.filter(([method])…
+    [90m270|[39m     [34mexpect[39m([34mskillCalls[39m())[33m.[39m[34mtoHaveLength[39m([34m0[39m)
+    [90m   |[39m                          [31m^[39m
+    [90m271|[39m
+    [90m272|[39m     [35mawait[39m [34mopenSkills[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22misolates current stream frames from an older turn in the same project
+[31m[1mAssertionError[22m: expected 'Inserting a skill instruction does no…' not to contain 'stale reply'[39m
+
+Expected: [32m"stale reply"[39m
+Received: [31m"Inserting a skill instruction does not run itNo matching skillsYousecond requestAI creationstale replyGenerating…"[39m
+
+[36m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m317:69[22m[39m
+    [90m315|[39m     emitSessionEvent('session.event.text_delta', { text: 'stale reply'…
+    [90m316|[39m     [35mawait[39m [34mflush[39m()
+    [90m317|[39m     expect(host.querySelector('.copilot__thread')?.textContent).not.to…
+    [90m   |[39m                                                                     [31m^[39m
+    [90m318|[39m
+    [90m319|[39m     sends[[34m1[39m][33m.[39m[34mresolve[39m({ task_id[33m:[39m [32m'turn-new'[39m })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mdoes not let a history retry overwrite or strand the current send
+[31m[1mAssertionError[22m: expected 'Inserting a skill instruction does no…' to contain 'live request'[39m
+
+Expected: [32m"live request"[39m
+Received: [31m"Inserting a skill instruction does not run itNo matching skillsAI creationolder threadGenerating…"[39m
+
+[36m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m353:65[22m[39m
+    [90m351|[39m     host.querySelector<HTMLButtonElement>('[data-testid="studio-histor…
+    [90m352|[39m     [35mawait[39m [34mflush[39m()
+    [90m353|[39m     expect(host.querySelector('.copilot__thread')?.textContent).toCont…
+    [90m   |[39m                                                                 [31m^[39m
+    [90m354|[39m     expect(host.querySelector('.copilot__thread')?.textContent).not.to…
+    [90m355|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioWorkflowPanel.test.ts[2m > [22mStudioWorkflowPanel[2m > [22mprovides separated keyboard-focusable edge removals and restores focus after deletion
+[31m[1mAssertionError[22m: expected [] to have a length of 8 but got +0[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 8[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m src/studio/components/StudioWorkflowPanel.test.ts:[2m85:21[22m[39m
+    [90m 83|[39m     const panel = document.querySelector<HTMLElement>('.flow-modal__pa…
+    [90m 84|[39m     const buttons = Array.from(panel.querySelectorAll<HTMLButtonElemen…
+    [90m 85|[39m     [34mexpect[39m(buttons)[33m.[39m[34mtoHaveLength[39m([34m8[39m)
+    [90m   |[39m                     [31m^[39m
+    [90m 86|[39m     [34mexpect[39m(buttons[[34m0[39m][33m.[39mstyle[33m.[39mtop)[33m.[39mnot[33m.[39m[34mtoBe[39m(buttons[[34m1[39m][33m.[39mstyle[33m.[39mtop)
+    [90m 87|[39m     buttons[[34m0[39m][33m.[39m[34mfocus[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioWorkflowPanel.test.ts[2m > [22mStudioWorkflowPanel[2m > [22mtraps focus and restores the opener when Escape closes the editor
+[31m[1mAssertionError[22m: expected <button data-v-127aa825 …(3)></button> to be <button data-v-127aa825 …(3)></button> // Object.is equality
+
+If it should pass with deep equality, replace "toBe" with "toStrictEqual"
+
+Expected: <button data-v-127aa825 …(3)></button>
+Received: serializes to the same string
+[39m
+
+[2mCompared values have no visual difference.[22m
+
+[36m [2m❯[22m src/studio/components/StudioWorkflowPanel.test.ts:[2m106:36[22m[39m
+    [90m104|[39m     [35mawait[39m [34mnextTick[39m()
+    [90m105|[39m     const close = document.querySelector<HTMLButtonElement>('[data-tes…
+    [90m106|[39m     [34mexpect[39m(document[33m.[39mactiveElement)[33m.[39m[34mtoBe[39m(close)
+    [90m   |[39m                                    [31m^[39m
+    [90m107|[39m
+    [90m108|[39m     close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shi…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioWorkflowPanel.test.ts[2m > [22mStudioWorkflowPanel[2m > [22mlets only the topmost dialog consume Escape
+[31m[1mAssertionError[22m: expected <div data-v-127aa825 …(1)>…(1)</div> to be null[39m
+
+[32m- Expected:[39m
+null
+
+[31m+ Received:[39m
+<div
+  class="flow-modal"
+  data-v-127aa825=""
+>
+  <section
+    aria-label="Workflow graph"
+    aria-modal="true"
+    class="flow-modal__panel"
+    data-v-127aa825=""
+    role="dialog"
+  >
+    <header
+      class="flow-modal__head"
+      data-v-127aa825=""
+    >
+      <div
+        class="flow-modal__title"
+        data-v-127aa825=""
+      >
+        <h2
+          data-v-127aa825=""
+        >
+          Workflow graph
+        </h2>
+        <span
+          data-v-127aa825=""
+        >
+          镜头 1
+        </span>
+      </div>
+      <button
+        class="mini"
+        data-testid="studio-workflow-close"
+        data-v-127aa825=""
+        type="button"
+      >
+        Close
+      </button>
+    </header>
+    <div
+      class="flow-modal__bar"
+      data-v-127aa825=""
+    >
+      <button
+        class="mini mini--accent"
+        data-testid="studio-workflow-plan-all"
+        data-v-127aa825=""
+        type="button"
+      >
+        Plan all shots
+      </button>
+      <button
+        class="mini"
+        data-testid="studio-workflow-clear"
+        data-v-127aa825=""
+        type="button"
+      >
+        Clear links
+      </button>
+      <button
+        class="mini"
+        data-testid="studio-workflow-connect"
+        data-v-127aa825=""
+        type="button"
+      >
+        Connect
+      </button>
+      <span
+        class="flow-modal__hint"
+        data-v-127aa825=""
+      >
+        Click nodes to connect; click an edge to delete it
+      </span>
+    </div>
+    <div
+      class="flow-graph"
+      data-testid="studio-workflow-graph"
+      data-v-127aa825=""
+    >
+      <svg
+        aria-hidden="true"
+        class="flow-graph__edges"
+        data-v-127aa825=""
+        style="width: 1804px; height: 252px;"
+        viewBox="0 0 1804 252"
+      >
+        <defs
+          data-v-127aa825=""
+        >
+          <marker
+            data-v-127aa825=""
+            id="flow-arrow"
+            markerHeight="7"
+            markerWidth="7"
+            orient="auto-start-reverse"
+            refX="9"
+            refY="5"
+            viewBox="0 0 10 10"
+          >
+            <path
+              class="flow-graph__arrow"
+              d="M 0 0 L 10 5 L 0 10 z"
+              data-v-127aa825=""
+            />
+          </marker>
+        </defs>
+        
+        <path
+          class="flow-graph__edge"
+          d="M 168 111 C 195 111, 195 111, 222 111"
+          data-v-127aa825=""
+          marker-end="url(#flow-arrow)"
+        >
+          <title
+            data-v-127aa825=""
+          >
+            Click to delete this connection
+          </title>
+        </path>
+        <path
+          class="flow-graph__edge"
+          d="M 370 111 C 397 111, 397 111, 424 111"
+          data-v-127aa825=""
+          marker-end="url(#flow-arrow)"
+        >
+          <title
+            data-v-127aa825=""
+          >
+            Click to delete this connection
+          </title>
+        </path>
+        <path
+          class="flow-graph__edge"
+          d="M 572 111 C 599 111, 599 111, 626 111"
+          data-v-127aa825=""
+          marker-end="url(#flow-arrow)"
+        >
+          <title
+            data-v-127aa825=""
+          >
+            Click to delete this connection
+          </title>
+        </path>
+        <path
+          class="flow-graph__edge"
+          d="M 774 111 C 801 111, 801 111, 828 111"
+          data-v-127aa825=""
+          marker-end="url(#flow-arrow)"
+        >
+          <title
+            data-v-127aa825=""
+          >
+            Click to delete this connection
+          </title>
+        </path>
+        <path
+          class="flow-graph__edge"
+          d="M 976 111 C 1003 111, 1003 111, 1030 111"
+          data-v-127aa825=""
+          marker-end="url(#flow-arrow)"
+        >
+          <title
+            data-v-127aa825=""
+          >
+            Click to delete this connection
+          </title>
+        </path>
+        <path
+          class="flow-graph__edge"
+          d="M 1178 111 C 1205 111, 1205 111, 1232 111"
+          data-v-127aa825=""
+          marker-end="url(#flow-arrow)"
+        >
+          <title
+            data-v-127aa825=""
+          >
+            Click to delete this connection
+          </title>
+        </path>
+        <path
+          class="flow-graph__edge"
+          d="M 1380 111 C 1407 111, 1407 111, 1434 111"
+          data-v-127aa825=""
+          marker-end="url(#flow-arrow)"
+        >
+          <title
+            data-v-127aa825=""
+          >
+            Click to delete this connection
+          </title>
+        </path>
+        <path
+          class="flow-graph__edge"
+          d="M 1582 111 C 1609 111, 1609 111, 1636 111"
+          data-v-127aa825=""
+          marker-end="url(#flow-arrow)"
+        >
+          <title
+            data-v-127aa825=""
+          >
+            Click to delete this connection
+          </title>
+        </path>
+        
+      </svg>
+      
+      <button
+        class="flow-card s--idle"
+        data-testid="studio-workflow-node-script"
+        data-v-127aa825=""
+        style="left: 20px; top: 64px; width: 148px; height: 94px;"
+        type="button"
+      >
+        <!--v-if-->
+        <span
+          class="flow-card__port flow-card__port--out"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__kind"
+          data-v-127aa825=""
+        >
+          Script
+        </span>
+        <span
+          class="flow-card__status"
+          data-v-127aa825=""
+        >
+          Idle
+        </span>
+        <!--v-if-->
+        <!--v-if-->
+      </button>
+      <button
+        class="flow-card s--ready"
+        data-testid="studio-workflow-node-shot"
+        data-v-127aa825=""
+        style="left: 222px; top: 64px; width: 148px; height: 94px;"
+        type="button"
+      >
+        <span
+          class="flow-card__port flow-card__port--in"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__port flow-card__port--out"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__kind"
+          data-v-127aa825=""
+        >
+          Shot
+        </span>
+        <span
+          class="flow-card__status"
+          data-v-127aa825=""
+        >
+          Ready
+        </span>
+        <!--v-if-->
+        <!--v-if-->
+      </button>
+      <button
+        class="flow-card s--idle"
+        data-testid="studio-workflow-node-prompt"
+        data-v-127aa825=""
+        style="left: 424px; top: 64px; width: 148px; height: 94px;"
+        type="button"
+      >
+        <span
+          class="flow-card__port flow-card__port--in"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__port flow-card__port--out"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__kind"
+          data-v-127aa825=""
+        >
+          Prompt
+        </span>
+        <span
+          class="flow-card__status"
+          data-v-127aa825=""
+        >
+          Idle
+        </span>
+        <!--v-if-->
+        <!--v-if-->
+      </button>
+      <button
+        class="flow-card s--idle"
+        data-testid="studio-workflow-node-continuity"
+        data-v-127aa825=""
+        style="left: 626px; top: 64px; width: 148px; height: 94px;"
+        type="button"
+      >
+        <span
+          class="flow-card__port flow-card__port--in"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__port flow-card__port--out"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__kind"
+          data-v-127aa825=""
+        >
+          Continuity
+        </span>
+        <span
+          class="flow-card__status"
+          data-v-127aa825=""
+        >
+          Idle
+        </span>
+        <!--v-if-->
+        <!--v-if-->
+      </button>
+      <button
+        class="flow-card s--idle"
+        data-testid="studio-workflow-node-sound"
+        data-v-127aa825=""
+        style="left: 828px; top: 64px; width: 148px; height: 94px;"
+        type="button"
+      >
+        <span
+          class="flow-card__port flow-card__port--in"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__port flow-card__port--out"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__kind"
+          data-v-127aa825=""
+        >
+          Sound
+        </span>
+        <span
+          class="flow-card__status"
+          data-v-127aa825=""
+        >
+          Idle
+        </span>
+        <!--v-if-->
+        <!--v-if-->
+      </button>
+      <button
+        class="flow-card s--idle"
+        data-testid="studio-workflow-node-generate"
+        data-v-127aa825=""
+        style="left: 1030px; top: 64px; width: 148px; height: 94px;"
+        type="button"
+      >
+        <span
+          class="flow-card__port flow-card__port--in"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__port flow-card__port--out"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__kind"
+          data-v-127aa825=""
+        >
+          Generate
+        </span>
+        <span
+          class="flow-card__status"
+          data-v-127aa825=""
+        >
+          Idle
+        </span>
+        <!--v-if-->
+        <!--v-if-->
+      </button>
+      <button
+        class="flow-card s--idle"
+        data-testid="studio-workflow-node-asset"
+        data-v-127aa825=""
+        style="left: 1232px; top: 64px; width: 148px; height: 94px;"
+        type="button"
+      >
+        <span
+          class="flow-card__port flow-card__port--in"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__port flow-card__port--out"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__kind"
+          data-v-127aa825=""
+        >
+          Asset
+        </span>
+        <span
+          class="flow-card__status"
+          data-v-127aa825=""
+        >
+          Idle
+        </span>
+        <!--v-if-->
+        <!--v-if-->
+      </button>
+      <button
+        class="flow-card s--idle"
+        data-testid="studio-workflow-node-review"
+        data-v-127aa825=""
+        style="left: 1434px; top: 64px; width: 148px; height: 94px;"
+        type="button"
+      >
+        <span
+          class="flow-card__port flow-card__port--in"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__port flow-card__port--out"
+          data-v-127aa825=""
+        />
+        <span
+          class="flow-card__kind"
+          data-v-127aa825=""
+        >
+          Review
+        </span>
+        <span
+          class="flow-card__status"
+          data-v-127aa825=""
+        >
+          Idle
+        </span>
+        <!--v-if-->
+        <!--v-if-->
+      </button>
+      <button
+        class="flow-card s--idle"
+        data-testid="studio-workflow-node-canvas"
+        data-v-127aa825=""
+        style="left: 1636px; top: 64px; width: 148px; height: 94px;"
+        type="button"
+      >
+        <span
+          class="flow-card__port flow-card__port--in"
+          data-v-127aa825=""
+        />
+        <!--v-if-->
+        <span
+          class="flow-card__kind"
+          data-v-127aa825=""
+        >
+          Canvas
+        </span>
+        <span
+          class="flow-card__status"
+          data-v-127aa825=""
+        >
+          Idle
+        </span>
+        <!--v-if-->
+        <!--v-if-->
+      </button>
+      
+    </div>
+    <footer
+      class="flow-modal__foot"
+      data-v-127aa825=""
+    >
+      <span
+        data-v-127aa825=""
+      >
+        8 connection(s)
+      </span>
+      <span
+        data-v-127aa825=""
+      >
+        Changes save automatically
+      </span>
+    </footer>
+  </section>
+</div>
+
+[36m [2m❯[22m src/studio/components/StudioWorkflowPanel.test.ts:[2m152:51[22m[39m
+    [90m150|[39m     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown',…
+    [90m151|[39m     [35mawait[39m [34mnextTick[39m()
+    [90m152|[39m     [34mexpect[39m(document[33m.[39m[34mquerySelector[39m([32m'.flow-modal'[39m))[33m.[39m[34mtoBeNull[39m()
+    [90m   |[39m                                                   [31m^[39m
+    [90m153|[39m     nestedApp[33m.[39m[34munmount[39m()
+    [90m154|[39m     app[33m.[39m[34munmount[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m11 failed[39m[22m[2m | [22m[1m[32m6 passed[39m[22m[90m (17)[39m
+[2m   Start at [22m 21:21:12
+[2m   Duration [22m 1.38s[2m (transform 525ms, setup 0ms, import 877ms, tests 384ms, environment 951ms)[22m
+

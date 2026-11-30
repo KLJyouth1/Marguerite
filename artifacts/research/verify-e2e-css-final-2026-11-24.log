@@ -1,0 +1,59 @@
+############################################################
+# Marguerite 完成前验证闸门  (2026-11-24 12:05:43)
+# 根: /d/Downloads/Marguerite
+# 模式: e2e
+############################################################
+-- 选中的 Python 解释器: /c/Python314/python
+-- 托管产物: cd webui && npm run build
+-- 预置网关二进制: cargo build -p marguerite-core --bin marguerite-core
+[PASS] 二进制新鲜：E:\cargo-target-e2e\debug\marguerite-core.exe（2026-11-23 23:10:00） 不旧于最新源码 D:\Downloads\Marguerite\core\src\gateway\protocol.rs（2026-11-23 22:02:23）
+UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.
+PASS e2e\settings-modal.spec.ts:492:3 history Back with dirty edits raises the discard confirm instead of silently closing
+PASS e2e\settings-modal.spec.ts:531:3 viewport opts out of horizontal overscroll so a trackpad swipe cannot pop history
+PASS e2e\settings-modal.spec.ts:544:3 live save round-trip persists a harmless Privacy toggle
+PASS e2e\settings-modal.spec.ts:581:3 mobile: full-screen dialog with horizontal section chips
+PASS e2e\settings-modal.spec.ts:600:3 boolean settings render as the canonical control-switch and keep checkbox semantics
+PASS e2e\settings-modal.spec.ts:632:3 every boolean control in Capabilities uses the switch primitive (no raw checkboxes)
+PASS e2e\settings-modal.spec.ts:656:3 Appearance section applies theme instantly without a dirty bar
+PASS e2e\settings-modal.spec.ts:690:3 Appearance persists the tool-detail default without a save step
+PASS e2e\settings-modal.spec.ts:713:3 Advanced section surfaces homeless flags, applies instantly without a dirty bar
+PASS e2e\silent-failures.spec.ts:53:3 miniapp scaffold backend 500 raises a readable danger toast
+PASS e2e\silent-failures.spec.ts:72:3 session delete failure is surfaced instead of silently swallowed
+PASS e2e\theme.spec.ts:118:3 appearance menu applies each value theme and persists across reload
+PASS e2e\theme.spec.ts:140:3 system mode follows the OS colour-scheme, live
+PASS e2e\theme.spec.ts:151:3 a persisted value-theme id is honoured over the OS preference
+PASS e2e\theme.spec.ts:159:3 an unknown persisted theme falls back to system (registry validation)
+PASS e2e\theme.spec.ts:167:3 the ink/fill token pairs resolve and alias their ink (P0 contract)
+PASS e2e\theme.spec.ts:182:3 L0 foundation tokens stay invariant across themes
+PASS e2e\theme.spec.ts:203:3 the topbar menu lists only the basic modes plus "More themes…"
+PASS e2e\theme.spec.ts:218:3 a custom value theme (Arctic) applies when selected and is visually distinct
+PASS e2e\theme.spec.ts:242:3 a legacy persisted theme id ("nord") migrates to its renamed theme ("arctic")
+PASS e2e\theme.spec.ts:262:3 selecting Terminal applies its palette globally and lazy-loads the world layer
+PASS e2e\theme.spec.ts:276:3 a new world theme (Vapor) applies and lazy-loads its world
+PASS e2e\theme.spec.ts:291:3 applies to a skinned route, scoped to the content area only
+PASS e2e\theme.spec.ts:305:3 does NOT apply to operational routes
+PASS e2e\theme.spec.ts:315:3 lazily loads its serif face on the skinned route
+PASS e2e\user-message-newlines.spec.ts:79:1 user message bubbles preserve authored line breaks
+PASS e2e\user-message-newlines.spec.ts:94:1 system and error message text preserve authored line breaks
+SUMMARY PASS=102 FAILED=0 UNVERIFIED=0 SKIPPED=2
+PASS_RATE=102/(102+0)=100.00% (UNVERIFIED/SKIPPED excluded)
+UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.
+[PASS] webui e2e (Playwright 确定性子集)  (E2E_SUMMARY status=GREEN pass=102 failed=0 unverified=0 skipped=2 min_pass=98 max_skip=2 playwright_rc=0 exit=0 detail=PASS=102 ≥ baseline 98, FAILED=0, UNVERIFIED=0, SKIPPED=2 ≤ 2；18 个 spec 文件仍在待修复清单)
+日志保留: /d/Downloads/Marguerite/artifacts/verify-logs（保留 7 天）本次删除过期 .txt 0 个、空目录 0 个
+运行戳记: /d/Downloads/Marguerite/artifacts/verify-stamp.json
+
+==================== 验证汇总 ====================
+MODE= e2e
+STARTED=2026-11-24T12:05:43+0800
+HEAD=2101092
+WORKTREE_DIRTY=1782
+STAMP=/d/Downloads/Marguerite/artifacts/verify-stamp.json
+LOGS=/d/Downloads/Marguerite/artifacts/verify-logs/20261124-120543-e2e-1701
+EVIDENCE: 交付与汇报只能引用上面这份戳记（含模式 / clean / HEAD / 逐项 exit code）；单看退出码分不清 --fast 与 --all。
+NOTE: 工作树有 1782 处未提交改动 —— 本次结果对应「工作树状态」，不对应任何提交（HEAD=2101092 只是基线）。
+通过 (1):
+  ✓ webui e2e (Playwright 确定性子集)
+
+SUMMARY PASS=1 FAILED=0 UNVERIFIED=0 NOT_RUN=0
+闸门结果: 全绿 (1 项通过)。可据此声称完成。
+E2E_EXIT=0

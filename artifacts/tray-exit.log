@@ -1,0 +1,8 @@
+﻿=== TRAY EXIT TEST 2026-11-10T20:56:44.5586061+08:00 ===
+PID=18564
+HEALTH={"status":"ok","engine":"rust","version":"0.2.24","uptime_ms":780}
+CHEVRON=True
+ICON_NAME=Marguerite 工作台
+ICON_POINT=1598,995
+QUIT_ITEM_NOT_FOUND
+FALLBACK_KILLED

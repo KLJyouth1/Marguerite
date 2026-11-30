@@ -170,6 +170,8 @@ pub fn provider_code_from_body(body: &str) -> Option<String> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderError {
     class: ProviderErrorClass,
+    /// 特殊策略错误的稳定码覆盖；语义分类仍保持 `RefusedByPolicy`，避免扩大重试面。
+    code_override: Option<&'static str>,
     message: String,
     detail: String,
     http_status: Option<u16>,
@@ -185,6 +187,7 @@ impl ProviderError {
     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
         Self {
             class,
+            code_override: None,
             message: safe_message(class, None),
             detail: detail.into(),
             http_status: None,
@@ -196,11 +199,20 @@ impl ProviderError {
         }
     }
 
+    /// 沙箱主动断网：机器码独立，但仍复用策略拒绝的不可重试语义。
+    pub fn sandbox_network_blocked(detail: impl Into<String>) -> Self {
+        let mut out = Self::new(ProviderErrorClass::RefusedByPolicy, detail);
+        out.code_override = Some("SANDBOX_NETWORK_BLOCKED");
+        out.message = "Network access is disabled by the sandbox policy. Change the sandbox network policy and retry.".to_string();
+        out
+    }
+
     /// 由 HTTP 状态码 + 原始正文构造（经 [`ProviderErrorClass::from_status`] 归类）。
     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
         let class = ProviderErrorClass::from_status(status);
         Self {
             class,
+            code_override: None,
             message: safe_message(class, Some(status)),
             detail: detail.into(),
             http_status: Some(status),
@@ -222,6 +234,7 @@ impl ProviderError {
             ProviderErrorClass::from_response(status, provider_code.as_deref(), &detail);
         Self {
             class,
+            code_override: None,
             message: safe_message(class, Some(status)),
             detail,
             http_status: Some(status),
@@ -264,9 +277,9 @@ impl ProviderError {
         self.class
     }
 
-    /// 稳定错误码（见 [`ProviderErrorClass::code`]）。
+    /// 稳定错误码（见 [`ProviderErrorClass::code`]；特殊策略错误可覆盖）。
     pub fn code(&self) -> &'static str {
-        self.class.code()
+        self.code_override.unwrap_or_else(|| self.class.code())
     }
 
     /// 语义类别（`provider_unreachable` / `timeout` / `rate_limited_or_quota` /

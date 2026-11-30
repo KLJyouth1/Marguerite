@@ -19,6 +19,7 @@ import structlog
 import yaml
 
 from opensquilla.paths import default_opensquilla_home
+from opensquilla.skills.paths import local_skill_source
 from opensquilla.skills.meta.sop_compiler import (
     SOPCompileError,
 )
@@ -356,6 +357,8 @@ class SkillLoader:
         self._snapshot_path = (
             snapshot_path or default_opensquilla_home() / "cache" / "skills_snapshot.json"
         )
+        # Keep third-party instructions in memory and never restore old executable specs.
+        self._memory_only = any(local_skill_source(root) for root, _ in self._get_layer_dirs())
         self._catalog = SkillCatalogSnapshot(0, {}, (), {}, ())
         self._initialized = False
         self._cached: list[SkillSpec] | None = None
@@ -458,6 +461,8 @@ class SkillLoader:
 
     def _write_snapshot(self, catalog: SkillCatalogSnapshot) -> None:
         """Persist an already-published catalog without probing or rebuilding."""
+        if self._memory_only:
+            return
         skills = catalog.skills
         data = {
             "version": _SNAPSHOT_SCHEMA_VERSION,
@@ -564,7 +569,7 @@ class SkillLoader:
                 pass
 
     def _read_snapshot_data(self, current_manifest: Manifest | None = None) -> dict | None:
-        if not self._snapshot_path.exists():
+        if self._memory_only or not self._snapshot_path.exists():
             return None
         try:
             data = json.loads(self._snapshot_path.read_text(encoding="utf-8"))
@@ -881,12 +886,12 @@ class SkillLoader:
                 if not skill_file.exists():
                     continue
                 try:
-                    if not skill_dir.resolve().is_relative_to(dir_path.resolve()):
+                    if not skill_file.is_file() or not skill_file.resolve().is_relative_to(dir_path.resolve()):
                         errors.append(
                             SkillLoadError(
                                 name=skill_dir.name,
                                 path=str(skill_file),
-                                message=f"skill directory escapes layer root {dir_path}",
+                                message=f"skill is not a regular file or escapes layer root {dir_path}",
                             )
                         )
                         continue
@@ -1172,6 +1177,16 @@ class SkillLoader:
 
             name = _validated_skill_name(frontmatter["name"])
             description = frontmatter.get("description", "")
+            source = local_skill_source(root) if root is not None else None
+            if source:
+                # Allow-list descriptive fields. Never activate upstream execution metadata.
+                return SkillSpec(
+                    name=f"{source}-{name}", description=str(description), layer=layer,
+                    always=False, triggers=[], content=body, path=skill_dir,
+                    disable_model_invocation=True,
+                    file_path=str(skill_file.resolve()), base_dir=str(skill_dir.resolve()),
+                    provenance=SkillProvenance(origin=source, maintained_by=source),
+                )
             description_zh = frontmatter.get("description_zh", "") or ""
             when_to_use = str(frontmatter.get("when_to_use", "") or "").strip()
 

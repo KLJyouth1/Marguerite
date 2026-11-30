@@ -1,0 +1,26 @@
+﻿cargo : [1m[92m   Compiling[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 4028
++ ... t-sandbox'; cargo test -p marguerite-core --lib sandbox::runtime > 'd ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m   Com...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test` profile
+ [unoptimized + debuginfo]]8;;\ target(s) in 3m 02s
+[1m[92m     Running[0m unittests src\lib.rs (D:\cargo-target-sandbox\debug\deps\marguerite_core-b4b27698ef9e481a.exe
+)
+
+running 10 tests
+test sandbox::runtime::tests::wsl_exit_50_maps_to_feature_disabled ... ok
+test sandbox::runtime::tests::non_windows_is_cannot_install_and_not_retryable ... ok
+test sandbox::runtime::tests::marker_absent_is_not_installed_and_needs_no_download ... ok
+test sandbox::runtime::tests::corrupt_marker_json_is_broken_with_reason ... ok
+test sandbox::runtime::tests::bundled_assets_missing_file_is_reported_not_silent ... ok
+test sandbox::runtime::tests::marker_without_network_is_broken_not_ready ... ok
+test sandbox::runtime::tests::old_marker_version_is_broken ... ok
+test sandbox::runtime::tests::valid_marker_is_ready_only_with_network_section ... ok
+test sandbox::runtime::tests::marker_ready_but_offline_account_missing_is_broken ... ok
+test sandbox::runtime::tests::marker_ready_but_storage_dirs_missing_is_broken ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 6069 filtered out; finished in 0.01s
+

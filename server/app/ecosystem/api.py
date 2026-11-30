@@ -11,11 +11,16 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..auth import require_roles
+from fastapi.responses import FileResponse
+from ..security import sha256_file
+from ..auth import require_roles, write_admin_audit
 from ..db import connect
 from ..errors import ApiError
 from ..multitenant.api import current_identity, writable_identity
 from . import service
+
+# 生态列表单页返回上限（管理端一次只展示一页，翻页由 has_more 驱动）
+ECOSYSTEM_PAGE_SIZE = 50
 
 router = APIRouter()
 
@@ -81,7 +86,7 @@ class ListingInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     kind: Literal[
         "skill", "tool", "plugin", "prompt", "theme", "agent",
-        "workflow", "design", "game", "work",
+        "workflow", "design", "game", "work", "app",
     ]
     title: str = Field(min_length=1, max_length=160)
     slug: str = Field(default="", max_length=80)
@@ -89,7 +94,7 @@ class ListingInput(BaseModel):
     description: str = Field(default="", max_length=20000)
     cover_style: str = Field(default="aurora", max_length=24)
     tags: list[str] = Field(default_factory=list, max_length=12)
-    external_url: str = Field(min_length=8, max_length=500)
+    external_url: str = Field(default="", max_length=500)
     preview_url: str = Field(default="", max_length=500)
     license_terms: Literal["personal", "team", "commercial", "extended"] = "personal"
     pricing_model: Literal["free", "one_time", "subscription", "iap"] = "one_time"
@@ -159,7 +164,9 @@ class ReviewInput(BaseModel):
 
 
 class AdminReviewInput(BaseModel):
-    decision: Literal["approve", "reject", "delist"]
+    license_id: str = Field(default="", max_length=40)
+    license_url: str = Field(default="", max_length=350)
+    decision: Literal["approve", "reject", "delist", "withdraw"]
     reason: str = Field(default="", max_length=500)
 
 
@@ -396,9 +403,98 @@ def create_review(payload: ReviewInput, request: Request):
         return data
 
 
+@router.get("/api/eco/reviews")
+def published_reviews(listing_id: str, request: Request):
+    with closing(_conn(request)) as connection:
+        rows = connection.execute(
+            """SELECT r.display_name, r.rating, r.body, r.created_at FROM eco_reviews r
+            JOIN eco_listings l ON l.id=r.listing_id WHERE l.id=? AND l.status='active'
+            AND r.status='published' ORDER BY r.created_at DESC, r.id DESC LIMIT 20""", (listing_id,)
+        )
+        return {"reviews": [dict(row) for row in rows]}
+
+
+class ReviewDecisionInput(BaseModel):
+    decision: Literal["approve", "reject", "withdraw"]
+    reason: str = Field(default="", max_length=500)
+
+
+@router.get("/api/eco/admin/reviews")
+def review_queue(request: Request, status: Literal["pending", "published", "rejected", "withdrawn"] = "pending",
+                 offset: int = Query(default=0, ge=0),
+                 _: dict = Depends(require_roles("owner", "operator", "reviewer"))):
+    with closing(_conn(request)) as connection:
+        rows = connection.execute(
+            """SELECT r.id, r.display_name, r.body, r.rating, r.status, l.title FROM eco_reviews r
+            JOIN eco_listings l ON l.id=r.listing_id WHERE r.status=?
+            ORDER BY r.created_at DESC, r.id DESC LIMIT 51 OFFSET ?""", (status, offset)
+        ).fetchall()
+        return {"items": [dict(row) for row in rows[:ECOSYSTEM_PAGE_SIZE]], "has_more": len(rows) > ECOSYSTEM_PAGE_SIZE}
+
+
+@router.post("/api/eco/admin/reviews/{review_id}/moderate")
+def moderate_review(review_id: str, payload: ReviewDecisionInput, request: Request,
+                    identity: dict = Depends(require_roles("owner", "operator"))):
+    with closing(_conn(request)) as connection:
+        data = service.moderate_review(connection, review_id, payload.decision)
+        write_admin_audit(connection, request, identity["admin_user_id"], "eco.review." + payload.decision,
+                          "eco_review", review_id, "success", {**data, "reason": payload.reason})
+        connection.commit()
+        return data
+
+
 # ---------------------------------------------------------------------------
 # 后台
 # ---------------------------------------------------------------------------
+
+class PackageConfig(BaseModel):
+    # 只保留本机私有存储直发；internal_cdn 需要反代配置（/_eco_private/），
+    # 仓库内从未接入过该链路，选项已停用，传入其它值直接 422。
+    delivery_mode: str = Field(default='local', max_length=20)
+    filename: str = Field(pattern=r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,100}\.zip$")
+
+
+def _private_package(request, filename):
+    return service.private_package_path(request.app.state.settings, filename)
+
+
+@router.put("/api/eco/admin/listings/{listing_id}/package")
+def configure_package(listing_id: str, payload: PackageConfig, request: Request,
+                      _: dict = Depends(require_roles("owner", "operator"))):
+    if payload.delivery_mode != 'local':
+        raise ApiError(422, "ECO_DELIVERY_MODE_UNSUPPORTED",
+                       "仅支持 local 交付：internal_cdn 未接入反向代理，已停用")
+    path = _private_package(request, payload.filename)
+    size, digest = sha256_file(path)
+    with closing(_conn(request)) as connection, connection:
+        changed = connection.execute(
+            "UPDATE eco_listings SET package_name=?, sha256=?, size_bytes=?, delivery_mode=? "
+            "WHERE id=? AND kind IN ('app','design','work') AND pricing_model!='free'",
+            (payload.filename, digest, size, payload.delivery_mode, listing_id),
+        ).rowcount
+        if not changed:
+            raise ApiError(404, "ECO_PACKAGE_LISTING_MISSING", "没有对应的收费应用、设计稿或作品")
+    return {"sha256": digest, "filename": payload.filename}
+
+
+@router.get("/api/eco/listings/{listing_id}/download")
+def download_app(listing_id: str, request: Request, identity: dict = Depends(_identity)):
+    with closing(_conn(request)) as connection:
+        row = connection.execute(
+            "SELECT l.package_name, l.sha256 FROM eco_listings l JOIN eco_entitlements e ON e.listing_id=l.id "
+            "WHERE l.id=? AND l.kind IN ('app','design','work') AND l.pricing_model!='free' AND l.status!='withdrawn' "
+            "AND l.delivery_mode='local' "
+            "AND e.buyer_user_id=? AND e.status='active'",
+            (listing_id, identity['user']['id']),
+        ).fetchone()
+    if not row:
+        raise ApiError(403, "ECO_ENTITLEMENT_REQUIRED", "下载需要有效的应用权益")
+    path = _private_package(request, row['package_name'])
+    if sha256_file(path)[1] != row['sha256']:
+        raise ApiError(409, 'ECO_PACKAGE_CHANGED', '包内容有变更，请管理员重新配置')
+    headers = {'Cache-Control': 'private, no-store'}
+    return FileResponse(path, filename=path.name, media_type='application/zip', headers=headers)
+
 
 @router.get("/api/eco/admin/summary")
 def admin_summary(request: Request, _: dict = Depends(require_roles("owner", "operator", "reviewer"))):
@@ -425,7 +521,9 @@ def admin_review(
 ):
     actor = (identity.get("user") or {}).get("email") or "admin"
     with closing(_conn(request)) as connection:
-        data = service.admin_review(connection, actor, listing_id, payload.decision, payload.reason)
+        data = service.admin_review(connection, actor, listing_id, payload.decision, payload.reason,
+                                    settings=request.app.state.settings,
+                                    license_id=payload.license_id, license_url=payload.license_url)
         connection.commit()
         return data
 

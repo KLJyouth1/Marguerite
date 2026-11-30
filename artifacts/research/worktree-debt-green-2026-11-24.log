@@ -1,0 +1,86 @@
+WORKTREES copies=54 dirty=50 repo=D:/Downloads/Marguerite
+MAIN D:/Downloads/Marguerite branch=master
+DEBT criteria=merged-into-master && uncommitted && oldest>14d total=40 pinned=40 new=0 fixed=0
+  [PINNED] age= 17.7d files=  15 branch=detached oldest=2026-11-06 18:45 last=2bcb415 2026-11-06 chore: bump version to 0.2.22 (已知欠账，不计 PASS、不改变 exit)
+          D:/build-snap/2bcb415
+  [PINNED] age= 14.8d files=  55 branch=fix/pyengine-e2e oldest=2026-11-09 16:11 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Margerite-wt-e2e
+  [PINNED] age= 14.8d files= 327 branch=audit/guard-selfproof-only oldest=2026-11-09 16:39 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-gssp
+  [PINNED] age= 14.5d files=  62 branch=audit/hollow-shells-2026-11-09 oldest=2026-11-09 23:07 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-hollow-audit
+  [PINNED] age= 14.5d files=  28 branch=feat/agent-amp oldest=2026-11-09 23:39 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-agent-amp
+  [PINNED] age= 14.5d files=   4 branch=feat/agent-supervisor-bench oldest=2026-11-09 23:12 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-agent-bench
+  [PINNED] age= 14.5d files=  32 branch=feat/artifact-accept oldest=2026-11-09 23:06 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-artifact-accept
+  [PINNED] age= 14.5d files=   3 branch=feat/chief-agent-contract oldest=2026-11-09 23:06 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-chief
+  [PINNED] age= 14.5d files=  10 branch=feat/cli-bench oldest=2026-11-09 23:23 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-cli-bench
+  [PINNED] age= 14.8d files=  33 branch=fix/core-gates oldest=2026-11-09 16:16 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-core
+  [PINNED] age= 14.5d files=  11 branch=feat/core-bench-dsh oldest=2026-11-09 23:16 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-core-bench
+  [PINNED] age= 14.5d files=  12 branch=chore/doc-assertion-audit oldest=2026-11-09 22:44 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-doc-assertions
+  [PINNED] age= 14.5d files=  42 branch=feat/domain-expert-packs oldest=2026-11-09 23:25 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-domain-experts
+  [PINNED] age= 14.8d files=  53 branch=audit/guard-and-test-selfproof oldest=2026-11-09 16:39 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-guard-audit
+  [PINNED] age= 14.7d files=  15 branch=feat/handoff-visibility oldest=2026-11-09 17:24 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-handoff
+  [PINNED] age= 82.9d files= 459 branch=feat/context-trim-and-prompt-schedule oldest=2026-09-02 12:19 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-harness
+  [PINNED] age= 14.5d files=   7 branch=audit/hidden-bugs-2026-11-09 oldest=2026-11-09 23:32 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-hidden-bugs
+  [PINNED] age= 14.6d files=  12 branch=feat/incremental-index oldest=2026-11-09 19:41 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-index
+  [PINNED] age= 14.5d files= 120 branch=audit/mutation-fault-prop-2026-11-09 oldest=2026-11-09 22:54 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-mutation
+  [PINNED] age= 14.7d files=   3 branch=feat/openfilm-adoption oldest=2026-11-09 18:43 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-openfilm
+  [PINNED] age= 14.5d files=   7 branch=perf/webui-responsiveness oldest=2026-11-09 23:38 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-perf
+  [PINNED] age= 14.5d files= 124 branch=feat/ppt-skill-package oldest=2026-11-09 23:13 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-ppt-skill
+  [PINNED] age= 14.7d files=   9 branch=feat/prompt-sensitivity oldest=2026-11-09 18:40 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-prompt
+  [PINNED] age= 14.0d files=  12 branch=feat/queue-dnd oldest=2026-11-10 10:54 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-queue-dnd
+  [PINNED] age= 14.7d files=   3 branch=feat/memory-kb-recall oldest=2026-11-09 18:44 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-recall
+  [PINNED] age= 14.5d files=  25 branch=detached oldest=2026-11-09 23:14 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-routing-bench
+  [PINNED] age= 14.5d files= 244 branch=audit/swallowed-errors oldest=2026-11-09 22:54 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-silent
+  [PINNED] age= 14.5d files=  33 branch=fix/structural-duplication oldest=2026-11-09 22:44 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-structclean
+  [PINNED] age= 14.5d files= 353 branch=feat/supervisor-chain oldest=2026-11-09 23:28 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-supervisor
+  [PINNED] age= 14.7d files=   1 branch=research/survey-intelligence-layer oldest=2026-11-09 19:13 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-survey-ai
+  [PINNED] age= 14.7d files=  26 branch=research/survey-data-layer oldest=2026-11-09 19:08 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-survey-data
+  [PINNED] age= 14.7d files=   1 branch=research/survey-engineering-layer oldest=2026-11-09 19:04 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-survey-eng
+  [PINNED] age= 14.6d files=  24 branch=research/survey-governance-collab oldest=2026-11-09 20:13 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-survey-gov
+  [PINNED] age= 14.7d files=   6 branch=research/survey-logic-layer oldest=2026-11-09 19:09 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-survey-logic
+  [PINNED] age= 14.6d files=  19 branch=research/survey-system-layer oldest=2026-11-09 20:48 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-survey-sys
+  [PINNED] age= 14.7d files=   1 branch=research/survey-ui-layer oldest=2026-11-09 19:12 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-survey-ui
+  [PINNED] age= 14.7d files=   7 branch=feat/swarm-scheduling oldest=2026-11-09 18:42 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-swarm
+  [PINNED] age= 14.5d files= 337 branch=feat/ui-bench-tokens oldest=2026-11-09 23:12 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-ui-bench
+  [PINNED] age= 14.5d files=  26 branch=detached oldest=2026-11-09 22:44 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-wallclock
+  [PINNED] age= 14.8d files=  17 branch=fix/webui-tests oldest=2026-11-09 16:15 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-webui
+WATCH merged-dirty-but-under-14d=10 oldest=14.0d （跨过阈值后会变成 [NEW]）
+[OK] 无新增欠账；40 条 [PINNED] 为基线已知欠账，不计入 PASS、不改变 exit
+WORKTREE_DEBT_EXIT=0

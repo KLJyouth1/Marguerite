@@ -1,0 +1,67 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run --run src/views/StudioView.degraded.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+[90mstderr[2m | src/views/StudioView.degraded.test.ts[2m > [22m[2mStudioView explicit project link[2m > [22m[2mkeeps a failed deep link visible and retryable without selecting its asset
+[22m[39m[studio] explicit project link failed st_missing Error: project missing
+    at D:/Downloads/Marguerite/webui/src/views/StudioView.degraded.test.ts:198:30
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:302:11
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:1903:26
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel [90m(file:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2323:10[90m)[39m
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2272:10[90m)[39m
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2956:64
+
+ [31m❯[39m src/views/StudioView.degraded.test.ts [2m([22m[2m16 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 366[2mms[22m[39m
+     [32m✓[39m says an identical failure once, in the empty state, not in a top banner[32m 47[2mms[22m[39m
+     [32m✓[39m disables backend-dependent actions and points to the engine page[32m 18[2mms[22m[39m
+     [32m✓[39m lists two different failures side by side, each once[32m 15[2mms[22m[39m
+     [32m✓[39m keeps a single alert banner when a project is open[32m 18[2mms[22m[39m
+[31m     [31m×[31m selects the linked asset when boot already opened the requested project[39m[32m 16[2mms[22m[39m
+     [32m✓[39m keeps a failed deep link visible and retryable without selecting its asset[32m 18[2mms[22m[39m
+     [32m✓[39m opens the prompt inspector for generate[32m 30[2mms[22m[39m
+     [32m✓[39m opens the prompt inspector for asset[32m 26[2mms[22m[39m
+     [32m✓[39m opens the prompt inspector for canvas[32m 27[2mms[22m[39m
+     [32m✓[39m opens the stage inspector for continuity[32m 26[2mms[22m[39m
+     [32m✓[39m opens the stage inspector for sound[32m 28[2mms[22m[39m
+     [32m✓[39m opens on a wide screen once a project is open and the API answers[32m 13[2mms[22m[39m
+     [32m✓[39m stays closed on a narrow screen[32m 15[2mms[22m[39m
+     [32m✓[39m stays closed while the project API is failing[32m 15[2mms[22m[39m
+     [32m✓[39m still opens when the user asks for it despite the failing API[32m 16[2mms[22m[39m
+     [32m✓[39m remembers a manual close for the rest of the session[32m 35[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/views/StudioView.degraded.test.ts[2m > [22mStudioView explicit project link[2m > [22mselects the linked asset when boot already opened the requested project
+[31m[1mAssertionError[22m: expected '' to be 'as_1' // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- as_1[39m
+
+[36m [2m❯[22m src/views/StudioView.degraded.test.ts:[2m193:35[22m[39m
+    [90m191|[39m     [34mexpect[39m(openProject)[33m.[39mnot[33m.[39m[34mtoHaveBeenCalled[39m()
+    [90m192|[39m     [34mexpect[39m(store[33m.[39mproject[33m?.[39mid)[33m.[39m[34mtoBe[39m([32m'st_open'[39m)
+    [90m193|[39m     [34mexpect[39m(store[33m.[39mselectedAssetId)[33m.[39m[34mtoBe[39m([32m'as_1'[39m)
+    [90m   |[39m                                   [31m^[39m
+    [90m194|[39m   })
+    [90m195|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m15 passed[39m[22m[90m (16)[39m
+[2m   Start at [22m 20:12:33
+[2m   Duration [22m 1.40s[2m (transform 470ms, setup 0ms, import 619ms, tests 366ms, environment 265ms)[22m
+

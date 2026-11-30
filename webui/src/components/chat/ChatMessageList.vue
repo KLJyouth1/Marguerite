@@ -1,37 +1,56 @@
 <template>
-  <template v-for="(message, index) in messages" :key="chatMessageKey(message, index)">
+  <!-- 虚拟窗口：传入 scrollContainer 后只挂载可视区 ± overscan 行，上下用占位块撑出总高度；
+       不传（分享态/导出/测试）则整列渲染。 -->
+  <div
+    v-if="virtual"
+    class="chat-virtual-pad"
+    :style="{ height: `${topPad}px` }"
+    aria-hidden="true"
+  />
+  <template v-for="row in renderedRows" :key="row.key">
     <!-- 单一阅读列：历史水合与实时气泡共用同一行容器。行内容器（.msg-ai /
          .msg-user / .chat-compaction-event）在自己的 scoped 规则里就是左对齐的
          「上限宽度 + 左起点」，本组件不再叠加任何 `>` 覆盖（覆盖只在某一种 DOM
          形状下命中，失配时回落到居中）。 -->
     <div
+      :ref="el => setRowRef(row.key, el)"
       class="chat-turn-row"
       :class="{
-        'chat-turn-row--group-start': message.showHeader,
-        'chat-turn-row--group-cont': !message.showHeader
-          && (message.displayRole === 'user' || message.displayRole === 'assistant'),
+        'chat-turn-row--message-target': row.key === highlightedMessageId,
+        'chat-turn-row--group-start': row.item.showHeader,
+        'chat-turn-row--group-cont': !row.item.showHeader
+          && (row.item.displayRole === 'user' || row.item.displayRole === 'assistant'),
       }"
-      :data-chat-turn-row="chatMessageKey(message, index)"
+      :data-chat-turn-row="row.key"
     >
+      <div
+        v-if="row.item.daySeparator"
+        class="chat-day-separator"
+        role="separator"
+        :aria-label="row.item.dayLabel"
+        :data-chat-day="row.item.dayLabel"
+      >
+        <span class="chat-day-separator__label">{{ row.item.dayLabel }}</span>
+      </div>
       <slot
-        v-if="message.isRouterStrip"
+        v-if="row.item.isRouterStrip"
         name="router-strip"
-        :message="message"
-        :index="index"
+        :message="row.item"
+        :index="row.index"
       />
       <UserMessage
-        v-else-if="message.displayRole === 'user'"
-        :id="`chat-turn-${index}`"
-        :data-chat-turn-key="chatMessageKey(message, index)"
+        v-else-if="row.item.displayRole === 'user'"
+        :id="`chat-turn-${row.index}`"
+        :data-chat-turn-key="row.key"
         tabindex="-1"
-        :message="message"
+        :message="row.item"
         :share-mode="shareMode"
-        :share-selected="selectedMessageIds.has(chatMessageKey(message, index))"
-        :share-message-id="chatMessageKey(message, index)"
+        :share-selected="selectedMessageIds.has(row.key)"
+        :share-message-id="row.key"
         :strip-time-prefix="stripTimePrefix"
         :copy-message="copyMessage"
         :download-attachment="downloadAttachment"
-        :show-turn-outcome="isTurnTip(index)"
+        :show-turn-outcome="isTurnTip(row.index)"
         :is-streaming="isStreaming"
         @edit="$emit('editMessage', $event)"
         @toggle-share="$emit('toggleShareMessage', $event)"
@@ -39,16 +58,16 @@
         @show-full-message="$emit('showFullMessage', $event)"
       />
       <CompactionEvent
-        v-else-if="message.displayRole === 'maintenance' && message.maintenance?.kind === 'context_compaction'"
-        :message="message"
+        v-else-if="row.item.displayRole === 'maintenance' && row.item.maintenance?.kind === 'context_compaction'"
+        :message="row.item"
       />
       <AssistantMessage
-        v-else-if="message.displayRole === 'assistant'"
-        :message="message"
-        :index="index"
+        v-else-if="row.item.displayRole === 'assistant'"
+        :message="row.item"
+        :index="row.index"
         :share-mode="shareMode"
-        :share-selected="selectedMessageIds.has(chatMessageKey(message, index))"
-        :share-message-id="chatMessageKey(message, index)"
+        :share-selected="selectedMessageIds.has(row.key)"
+        :share-message-id="row.key"
         :render-markdown="renderMarkdown"
         :fmt-tok="fmtTok"
         :tool-call-groups="toolCallGroups"
@@ -62,14 +81,14 @@
         :workbench-enabled="workbenchEnabled"
         :artifact-navigation-items="artifactNavigationItems"
         :copy-message="copyMessage"
-        :is-tip="isForkableAssistant(index)"
+        :is-tip="isForkableAssistant(row.index)"
         :fork-busy="forkBusy"
         :plan-action-pending="planActionPending"
         :plan-actions-disabled="planActionsDisabled"
-        :show-turn-outcome="isTurnTip(index)"
-        :show-turn-summary="index === lastAssistantIndex"
-        :turn-started-at="turnStartTs(index)"
-        @fork="$emit('forkConversation', forkThroughTurnId(index))"
+        :show-turn-outcome="isTurnTip(row.index)"
+        :show-turn-summary="row.index === lastAssistantIndex"
+        :turn-started-at="turnStartTs(row.index)"
+        @fork="$emit('forkConversation', forkThroughTurnId(row.index))"
         @regenerate="$emit('regenerateMessage', $event)"
         @toggle-share="$emit('toggleShareMessage', $event)"
         @download-artifact="$emit('downloadArtifact', $event)"
@@ -92,7 +111,7 @@
       />
       <SystemMessage
         v-else
-        :message="message"
+        :message="row.item"
         :can-replan="canReplan"
         @resume="$emit('resumeSandbox')"
         @open-settings="$emit('openAuthSettings')"
@@ -104,6 +123,12 @@
       />
     </div>
   </template>
+  <div
+    v-if="virtual"
+    class="chat-virtual-pad"
+    :style="{ height: `${bottomPad}px` }"
+    aria-hidden="true"
+  />
 </template>
 
 <script setup lang="ts">
@@ -121,6 +146,7 @@ import type {
 } from '@/types/chat'
 import type { ArtifactPayload } from '@/types/rpc'
 import type { PlanCardAction, PlanCardActionTarget } from '@/types/plans'
+import { useDynamicWindow } from '@/composables/useDynamicWindow'
 import { chatMessageKey } from '@/utils/chat/messageIdentity'
 
 const props = defineProps<{
@@ -150,6 +176,12 @@ const props = defineProps<{
   /** B2：会话里存在可修订方案卡时，失败轮次的卡片提供「改计划」出口。 */
   canReplan?: boolean
   isStreaming?: boolean
+  /** 会话滚动容器；传入后启用虚拟窗口（ChatView 传 threadRef）。 */
+  scrollContainer?: HTMLElement | null
+  /** 跳转目标：对应行加 chat-turn-row--message-target 高亮。 */
+  highlightedMessageId?: string
+  virtualOverscan?: number
+  virtualEstimateHeight?: number
 }>()
 
 defineEmits<{
@@ -186,6 +218,32 @@ defineEmits<{
   turnChangeStats: [payload: { files: number, canRevert: boolean }]
   turnChangesReverted: [count: number]
 }>()
+
+const virtual = computed(() => props.scrollContainer != null)
+const highlightedMessageId = computed(() => props.highlightedMessageId ?? '')
+const messageWindow = useDynamicWindow<ChatRenderedMessage, string>({
+  items: computed(() => props.messages),
+  scrollContainer: computed(() => props.scrollContainer ?? null),
+  getKey: (message, index) => chatMessageKey(message, index),
+  estimateHeight: computed(() => props.virtualEstimateHeight ?? 120),
+  overscan: computed(() => props.virtualOverscan ?? 6),
+})
+
+/** 要渲染的行：虚拟窗口内的行，或（未启用虚拟时）全部行。index 始终是会话里的真实下标。 */
+const renderedRows = computed(() => virtual.value
+  ? messageWindow.visible.value
+  : props.messages.map((item, index) => ({ item, index, key: chatMessageKey(item, index), height: 0 })))
+const topPad = messageWindow.topPad
+const bottomPad = messageWindow.bottomPad
+
+function setRowRef(key: string, element: unknown): void {
+  messageWindow.setRowRef(key, element instanceof Element ? element : null)
+}
+
+defineExpose({
+  scrollToIndex: messageWindow.scrollToIndex,
+  isPinnedToBottom: messageWindow.isPinnedToBottom,
+})
 
 // Legacy transcripts can only use the whole-conversation fallback at the
 // current tip. Historical branches require a durable terminal turn identity so
@@ -262,6 +320,17 @@ function turnStartTs(index: number): string | number | null {
   min-width: 0;
 }
 
+/* 虚拟窗口占位块：只是撑高度，不能被行容器压缩（守卫：chat-surface-v2.virtual.contract.test.ts）。 */
+.chat-virtual-pad {
+  flex: 0 0 auto;
+}
+
+/* 跳转目标行的短暂高亮（ChatView 把 highlightedMessageId 传进来）。 */
+.chat-turn-row--message-target {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 /* 连续同角色分组：组内后续消息收紧上间距，让「头像/标签只在首条出现」的分组
    读成一段连续发言，而不是一串互不相干的独立气泡。间距只作用于本行容器，
    不改变子组件自己的阅读列/对齐规则。 */
@@ -271,5 +340,27 @@ function turnStartTs(index: number): string | number | null {
 
 .chat-turn-row--group-start {
   --chat-row-pad-top: 0.625rem;
+}
+.chat-day-separator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 4px;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1;
+}
+
+.chat-day-separator::before,
+.chat-day-separator::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.chat-day-separator__label {
+  flex: none;
+  white-space: nowrap;
 }
 </style>

@@ -1,0 +1,14 @@
+﻿python : confirmed port collision
+所在位置 行:15 字符: 1899
++ ... [1].Value}; python -B scripts/webui_e2e_gateway.py $bin 0 @specs --wo ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (confirmed port collision:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Traceback (most recent call last):
+  File "D:\Downloads\Marguerite\scripts\webui_e2e_gateway.py", line 108, in <module>
+    sys.exit(run(binary, int(sys.argv[2]), sys.argv[3:]))
+             ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Downloads\Marguerite\scripts\webui_e2e_gateway.py", line 52, in run
+    raise RuntimeError('private sidecar not ready in 120 seconds')
+RuntimeError: private sidecar not ready in 120 seconds

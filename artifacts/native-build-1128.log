@@ -1,0 +1,684 @@
+﻿cargo :     Blocking waiting for file lock on artifact directory
+所在位置 行:15 字符: 1656
++ ... OR='never'; cargo build --locked -p marguerite-gui *> artifacts\nativ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (    Blocking wa...ifact directory:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   Compiling cfg-if v1.0.4
+   Compiling windows-link v0.2.1
+   Compiling itoa v1.0.18
+   Compiling memchr v2.8.3
+   Compiling equivalent v1.0.2
+   Compiling scopeguard v1.2.0
+   Compiling bytes v1.12.1
+   Compiling writeable v0.6.4
+   Compiling litemap v0.8.3
+   Compiling serde_core v1.0.229
+   Compiling zmij v1.0.23
+   Compiling utf8_iter v1.0.4
+   Compiling zerofrom v0.1.8
+   Compiling thiserror v2.0.20
+   Compiling fnv v1.0.7
+   Compiling icu_normalizer_data v2.3.0
+   Compiling windows-sys v0.61.2
+   Compiling lock_api v0.4.14
+   Compiling icu_properties_data v2.3.0
+   Compiling smallvec v1.15.2
+   Compiling once_cell v1.21.4
+   Compiling siphasher v1.0.3
+   Compiling regex-syntax v0.8.11
+   Compiling log v0.4.33
+   Compiling base64 v0.22.1
+   Compiling yoke v0.8.3
+   Compiling getrandom v0.4.3
+   Compiling phf_shared v0.13.1
+   Compiling allocator-api2 v0.2.21
+   Compiling num-conv v0.2.2
+   Compiling time-core v0.1.9
+   Compiling pin-project-lite v0.2.17
+   Compiling powerfmt v0.2.0
+   Compiling indexmap v2.14.2
+   Compiling foldhash v0.2.0
+   Compiling zerovec v0.11.8
+   Compiling http v1.5.0
+   Compiling phf_generator v0.13.1
+   Compiling winnow v1.0.4
+   Compiling zerotrie v0.2.5
+   Compiling toml_writer v1.1.2+spec-1.1.0
+   Compiling typeid v1.0.3
+   Compiling phf_codegen v0.13.1
+   Compiling hashbrown v0.17.1
+   Compiling parking_lot_core v0.9.12
+   Compiling getrandom v0.2.17
+   Compiling web-time v1.1.0
+   Compiling toml_parser v1.1.3+spec-1.1.0
+   Compiling phf_macros v0.13.1
+   Compiling typenum v1.20.1
+   Compiling tinystr v0.8.4
+   Compiling potential_utf v0.1.6
+   Compiling serde_json v1.0.151
+   Compiling bit-vec v0.8.0
+   Compiling string_cache_codegen v0.6.1
+   Compiling alloc-no-stdlib v3.0.0
+   Compiling icu_locale_core v2.3.0
+   Compiling icu_collections v2.3.0
+   Compiling dunce v1.0.5
+   Compiling stable_deref_trait v1.2.1
+   Compiling parking_lot v0.12.5
+   Compiling alloc-stdlib v0.3.0
+   Compiling anyhow v1.0.104
+   Compiling windows_x86_64_msvc v0.52.6
+   Compiling generic-array v0.14.7
+   Compiling quick-xml v0.41.0
+   Compiling semver v1.0.28
+   Compiling web_atoms v0.2.6
+   Compiling windows-targets v0.52.6
+   Compiling serde v1.0.229
+   Compiling string_cache v0.9.0
+   Compiling brotli-decompressor v6.0.1
+   Compiling icu_provider v2.3.0
+   Compiling phf v0.13.1
+   Compiling toml_datetime v1.1.1+spec-1.1.0
+   Compiling serde_spanned v1.1.1
+   Compiling selectors v0.38.0
+   Compiling icu_properties v2.3.0
+   Compiling icu_normalizer v2.3.0
+   Compiling toml v1.1.4+spec-1.1.0
+   Compiling aho-corasick v1.1.5
+   Compiling uuid v1.24.1
+   Compiling glob v0.3.4
+   Compiling ctor v1.0.13
+   Compiling cssparser v0.37.0
+   Compiling brotli v9.0.0
+   Compiling libc v0.2.189
+   Compiling option-ext v0.2.0
+   Compiling percent-encoding v2.3.2
+   Compiling time v0.3.55
+   Compiling cfb v0.14.0
+   Compiling bitflags v2.13.1
+   Compiling jsonptr v0.7.1
+   Compiling bit-set v0.8.0
+   Compiling idna_adapter v1.2.2
+   Compiling regex-automata v0.4.18
+   Compiling markup5ever v0.39.0
+   Compiling idna v1.1.0
+   Compiling winapi-util v0.1.11
+   Compiling erased-serde v0.4.10
+   Compiling cargo_metadata v0.19.2
+   Compiling html5ever v0.39.0
+   Compiling url v2.5.8
+   Compiling same-file v1.0.6
+   Compiling infer v0.22.0
+   Compiling json-patch v4.2.0
+   Compiling walkdir v2.5.0
+   Compiling serde-untagged v0.1.9
+   Compiling serde_with v3.22.0
+   Compiling dom_query v0.28.0
+   Compiling plist v1.10.0
+   Compiling schemars v0.8.22
+   Compiling windows-strings v0.5.1
+   Compiling windows-result v0.4.1
+   Compiling getrandom v0.3.4
+   Compiling regex v1.13.1
+   Compiling heck v0.5.0
+   Compiling crossbeam-utils v0.8.22
+   Compiling tracing-core v0.1.36
+   Compiling subtle v2.6.1
+   Compiling urlpattern v0.6.0
+   Compiling simd-adler32 v0.3.10
+   Compiling tracing v0.1.44
+   Compiling zerocopy v0.8.56
+   Compiling form_urlencoded v1.2.2
+   Compiling crc32fast v1.5.0
+   Compiling adler2 v2.0.1
+   Compiling block-buffer v0.10.4
+   Compiling miniz_oxide v0.8.9
+   Compiling cpufeatures v0.2.17
+   Compiling futures-core v0.3.34
+   Compiling num-traits v0.2.19
+   Compiling tauri-utils v2.10.2
+   Compiling windows-sys v0.59.0
+   Compiling rand_core v0.6.4
+   Compiling windows-core v0.62.2
+   Compiling rustc_version v0.4.1
+   Compiling dirs-sys v0.5.0
+   Compiling byteorder v1.5.0
+   Compiling dirs v7.0.0
+   Compiling crypto-common v0.1.7
+   Compiling cargo_toml v1.0.1
+   Compiling windows-threading v0.2.1
+   Compiling unicode-segmentation v1.13.3
+   Compiling zlib-rs v0.6.8
+   Compiling windows-future v0.3.2
+   Compiling windows-numerics v0.3.1
+   Compiling windows-collections v0.3.2
+   Compiling deranged v0.5.8
+   Compiling time-macros v0.2.32
+   Compiling zeroize v1.9.0
+   Compiling crossbeam-channel v0.5.16
+   Compiling futures-sink v0.3.34
+   Compiling winreg v0.55.0
+   Compiling windows v0.62.2
+   Compiling rustls-pki-types v1.15.1
+   Compiling ppv-lite86 v0.2.21
+   Compiling fdeflate v0.3.7
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.2
+   Compiling embed-resource v3.0.11
+   Compiling tauri-plugin v2.7.2
+   Compiling flate2 v1.1.9
+   Compiling slab v0.4.12
+   Compiling raw-window-handle v0.6.2
+   Compiling tauri-winres v0.3.6
+   Compiling dpi v0.1.2
+   Compiling tokio v1.53.1
+   Compiling webview2-com-sys v0.39.1
+   Compiling windows-version v0.1.7
+   Compiling tauri-build v2.7.4
+   Compiling untrusted v0.9.0
+   Compiling ring v0.17.14
+   Compiling winapi v0.3.9
+   Compiling httparse v1.10.1
+   Compiling futures-task v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling ahash v0.8.12
+   Compiling http-body v1.1.0
+   Compiling mime v0.3.17
+   Compiling rustls-webpki v0.103.14
+   Compiling cookie v0.18.2
+   Compiling png v0.18.1
+   Compiling digest v0.10.7
+   Compiling rand_core v0.9.5
+   Compiling rustls v0.23.43
+   Compiling tower-service v0.3.3
+   Compiling ryu v1.0.23
+   Compiling tokio-util v0.7.19
+   Compiling ico v0.6.0
+   Compiling rand_chacha v0.9.0
+   Compiling sha2 v0.10.9
+   Compiling windows_x86_64_msvc v0.53.1
+   Compiling keyboard-types v0.8.3
+   Compiling atomic-waker v1.1.2
+   Compiling either v1.17.0
+   Compiling try-lock v0.2.5
+   Compiling base64 v0.23.1
+   Compiling pxfm v0.1.30
+   Compiling h2 v0.4.17
+   Compiling want v0.3.1
+   Compiling windows-targets v0.53.5
+   Compiling rand v0.9.5
+   Compiling softbuffer v0.4.8
+   Compiling num-integer v0.1.47
+   Compiling futures-channel v0.3.34
+   Compiling muda v0.20.0
+   Compiling tauri-codegen v2.7.4
+   Compiling darling_core v0.20.11
+   Compiling byteorder-lite v0.1.0
+   Compiling encode_unicode v1.0.0
+   Compiling unicode-width v0.2.2
+   Compiling bytemuck v1.25.2
+   Compiling windows-link v0.1.3
+   Compiling httpdate v1.0.3
+   Compiling serialize-to-javascript v0.1.2
+   Compiling windows-sys v0.60.2
+   Compiling tray-icon v0.25.1
+   Compiling crossbeam-epoch v0.9.20
+   Compiling window-vibrancy v0.8.1
+   Compiling moxcms v0.8.1
+   Compiling sync_wrapper v1.0.2
+   Compiling windows-registry v0.6.1
+   Compiling tower-layer v0.3.3
+   Compiling ipnet v2.12.1
+   Compiling data-encoding v2.11.1
+   Compiling crossbeam-deque v0.8.7
+   Compiling portable-atomic v1.15.0
+   Compiling num-bigint v0.4.8
+   Compiling http-body-util v0.1.5
+   Compiling hyper v1.11.0
+   Compiling castaway v0.2.4
+   Compiling tree-sitter-language v0.1.7
+   Compiling webpki-roots v1.0.9
+   Compiling static_assertions v1.1.0
+   Compiling rayon-core v1.13.0
+   Compiling console v0.15.11
+   Compiling webpki-roots v0.26.11
+   Compiling windows_x86_64_msvc v0.48.5
+   Compiling darling_macro v0.20.11
+   Compiling tower v0.5.3
+   Compiling image v0.25.10
+   Compiling num-rational v0.4.2
+   Compiling windows-result v0.3.4
+   Compiling tauri v2.12.5
+   Compiling tauri-macros v2.7.4
+   Compiling hyper-util v0.1.20
+   Compiling windows-strings v0.4.2
+   Compiling darling v0.20.11
+   Compiling derive_builder_core v0.20.2
+   Compiling num-iter v0.1.46
+   Compiling sha1 v0.10.7
+   Compiling socks v0.3.4
+   Compiling num-complex v0.4.6
+   Compiling minimal-lexical v0.2.1
+   Compiling lazy_static v1.5.0
+   Compiling number_prefix v0.4.0
+   Compiling nom v7.1.3
+   Compiling indicatif v0.17.11
+   Compiling ureq v2.12.1
+   Compiling ref-cast v1.0.27
+   Compiling thiserror v1.0.69
+   Compiling num v0.4.3
+   Compiling windows-core v0.61.2
+   Compiling tauri-plugin-fs v2.5.1
+   Compiling windows-targets v0.48.5
+   Compiling rayon v1.12.0
+   Compiling onig_sys v69.9.3
+   Compiling console v0.16.6
+   Compiling itertools v0.14.0
+   Compiling derive_builder_macro v0.20.2
+   Compiling hashbrown v0.14.5
+   Compiling dirs v6.0.0
+   Compiling schannel v0.1.29
+   Compiling inout v0.1.4
+   Compiling unit-prefix v0.5.2
+   Compiling parking v2.2.1
+   Compiling base64 v0.13.1
+   Compiling borrow-or-share v0.2.4
+   Compiling macro_rules_attribute v0.2.3
+   Compiling cipher v0.4.4
+   Compiling event-listener v5.4.2
+   Compiling indicatif v0.18.6
+   Compiling hf-hub v0.4.3
+   Compiling fluent-uri v0.4.1
+   Compiling rayon-cond v0.4.0
+   Compiling derive_builder v0.20.2
+   Compiling spm_precompiled v0.1.4
+   Compiling monostate v0.1.18
+   Compiling native-tls v0.2.18
+   Compiling onig v6.5.3
+   Compiling windows-sys v0.48.0
+   Compiling fraction v0.17.0
+   Compiling esaxx-rs v0.1.10
+   Compiling tower-http v0.6.11
+   Compiling compact_str v0.9.1
+   Compiling rand_chacha v0.3.1
+   Compiling universal-hash v0.5.1
+   Compiling strum_macros v0.28.0
+   Compiling dary_heap v0.3.9
+   Compiling unicode-normalization-alignments v0.1.12
+   Compiling daachorse v3.0.3
+   Compiling num-cmp v0.1.0
+   Compiling fastrand v2.5.0
+   Compiling vsimd v0.8.0
+   Compiling outref v0.5.2
+   Compiling bumpalo v3.20.3
+   Compiling micromap v0.3.0
+   Compiling opaque-debug v0.3.1
+   Compiling bytecount v0.6.9
+   Compiling unicode_categories v0.1.1
+   Compiling foldhash v0.1.5
+   Compiling jsonschema-value v0.58.6
+   Compiling zopfli v0.8.3
+   Compiling referencing v0.58.6
+   Compiling hashbrown v0.15.5
+   Compiling uuid-simd v0.8.0
+   Compiling tokenizers v0.23.2
+   Compiling polyval v0.6.2
+   Compiling fancy-regex v0.19.2
+   Compiling deepseek-recipe-core v0.2.0
+   Compiling rand v0.8.7
+   Compiling tokio-native-tls v0.3.1
+   Compiling event-listener-strategy v0.5.4
+   Compiling unicode-general-category v1.1.0
+   Compiling sharded-slab v0.1.7
+   Compiling tungstenite v0.29.0
+   Compiling tauri-plugin-global-shortcut v2.3.2
+   Compiling tauri-plugin-notification v2.7.0
+   Compiling tauri-plugin-dialog v2.7.2
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling tauri-plugin-opener v2.5.4
+   Compiling tokio-rustls v0.26.4
+   Compiling windows-threading v0.1.0
+   Compiling itertools v0.13.0
+   Compiling serde_urlencoded v0.7.1
+   Compiling crossterm_winapi v0.9.1
+   Compiling strum_macros v0.26.4
+   Compiling nu-ansi-term v0.50.3
+   Compiling strum v0.28.0
+   Compiling matchers v0.2.0
+   Compiling tracing-log v0.2.0
+   Compiling tree-sitter v0.25.10
+   Compiling email_address v0.2.9
+   Compiling jsonschema-regex v0.58.6
+   Compiling thread_local v1.1.10
+   Compiling filetime v0.2.29
+   Compiling unicode-width v0.1.14
+   Compiling typed-path v0.13.0
+   Compiling ttf-parser v0.25.1
+   Compiling utf-8 v0.7.6
+   Compiling jsonschema v0.58.6
+   Compiling tungstenite v0.24.0
+   Compiling tracing-subscriber v0.3.23
+   Compiling async-stream v0.3.6
+   Compiling crossterm v0.28.1
+   Compiling hyper-rustls v0.27.9
+   Compiling windows-future v0.2.1
+   Compiling tokio-tungstenite v0.29.0
+   Compiling unicode-truncate v1.1.0
+   Compiling zip v9.1.3
+   Compiling async-lock v3.4.2
+   Compiling hyper-tls v0.6.0
+   Compiling libsqlite3-sys v0.28.0
+   Compiling nix v0.28.0
+   Compiling lru v0.12.5
+   Compiling dirs-sys v0.4.1
+   Compiling ghash v0.5.1
+   Compiling winreg v0.10.1
+   Compiling ctr v0.9.2
+   Compiling aes v0.8.4
+   Compiling strum v0.26.3
+   Compiling dashmap v6.2.1
+   Compiling hashlink v0.9.1
+   Compiling windows-collections v0.2.0
+   Compiling windows-numerics v0.2.0
+   Compiling filedescriptor v0.8.3
+   Compiling owned_ttf_parser v0.25.1
+   Compiling shared_library v0.1.9
+   Compiling compact_str v0.8.2
+   Compiling axum-core v0.5.6
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling hmac v0.12.1
+   Compiling tokio-stream v0.1.19
+   Compiling arc-swap v1.9.2
+   Compiling serial2 v0.2.38
+   Compiling keyboard-types v0.7.0
+   Compiling aead v0.5.2
+   Compiling serde_path_to_error v0.1.20
+   Compiling smallstr v0.3.1
+   Compiling encoding_rs v0.8.35
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling data-url v0.3.2
+   Compiling symlink v0.1.0
+   Compiling fallible-iterator v0.3.0
+   Compiling ab_glyph_rasterizer v0.1.10
+   Compiling xxhash-rust v0.8.19
+   Compiling cassowary v0.3.0
+   Compiling streaming-iterator v0.1.9
+   Compiling matchit v0.8.4
+   Compiling unsafe-libyaml v0.2.11
+   Compiling bitflags v1.3.2
+   Compiling downcast-rs v1.2.1
+   Compiling twox-hash v2.1.3
+   Compiling shell-words v1.1.1
+   Compiling axum v0.8.9
+   Compiling portable-pty v0.9.0
+   Compiling ruzstd v0.9.0
+   Compiling reqwest v0.12.28
+   Compiling global-hotkey v0.8.0
+   Compiling serde_yaml v0.9.34+deprecated
+   Compiling rusqlite v0.31.0
+   Compiling ratatui v0.28.1
+   Compiling ab_glyph v0.2.32
+   Compiling tracing-appender v0.2.5
+   Compiling yrs v0.27.3
+   Compiling aes-gcm v0.10.3
+   Compiling deepseek-recipe-encoding v0.2.0
+   Compiling reqwest v0.13.4
+   Compiling pbkdf2 v0.12.2
+   Compiling windows v0.61.3
+   Compiling dirs v5.0.1
+   Compiling tokio-tungstenite v0.24.0
+   Compiling tree-sitter-javascript v0.25.0
+   Compiling tree-sitter-python v0.25.0
+   Compiling tree-sitter-typescript v0.23.2
+   Compiling tree-sitter-rust v0.24.2
+   Compiling tree-sitter-go v0.25.0
+   Compiling rfd v0.16.0
+   Compiling tar v0.4.46
+   Compiling notify v6.1.1
+   Compiling tempfile v3.27.0
+   Compiling deepseek-recipe v0.2.0
+   Compiling marguerite-gui v0.2.25 (D:\Downloads\Marguerite\gui\src-tauri)
+   Compiling chrono v0.4.45
+   Compiling open v5.4.1
+   Compiling minisign-verify v0.3.0
+   Compiling md5 v0.8.1
+   Compiling tao v0.37.1
+   Compiling tauri-winrt-notification v0.8.1
+   Compiling notify-rust v4.18.2
+   Compiling marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+   Compiling webview2-com v0.39.1
+   Compiling tauri-runtime v2.12.2
+   Compiling wry v0.57.0
+error[E0428]: the name `BlockReason` is defined multiple times
+   --> core\src\governance\completion_gate.rs:276:1
+    |
+206 | pub enum BlockReason {
+    | -------------------- previous definition of the type `BlockReason` here
+...
+276 | pub enum BlockReason {
+    | ^^^^^^^^^^^^^^^^^^^^ `BlockReason` redefined here
+    |
+    = note: `BlockReason` must be defined only once in the type namespace of this module
+
+   Compiling tauri-runtime-wry v2.12.3
+   Compiling tauri-plugin-single-instance v2.4.3
+error[E0119]: conflicting implementations of trait `std::fmt::Debug` for type `completion_gate::BlockReason`
+   --> core\src\governance\completion_gate.rs:274:10
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |          ----- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |          ^^^^^ conflicting implementation for `completion_gate::BlockReason`
+
+error[E0119]: conflicting implementations of trait `Clone` for type `completion_gate::BlockReason`
+   --> core\src\governance\completion_gate.rs:274:17
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                 ----- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                 ^^^^^ conflicting implementation for `completion_gate::BlockReason`
+
+error[E0119]: conflicting implementations of trait `StructuralPartialEq` for type `completion_gate::BlockReason`
+   --> core\src\governance\completion_gate.rs:274:24
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                              --------- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                        ^^^^^^^^^ conflicting implementation for `completion_gate::BlockReason`
+
+error[E0119]: conflicting implementations of trait `PartialEq` for type `completion_gate::BlockReason`
+   --> core\src\governance\completion_gate.rs:274:24
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                              --------- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                        ^^^^^^^^^ conflicting implementation for `completion_gate::BlockReason`
+
+error[E0119]: conflicting implementations of trait `Eq` for type `completion_gate::BlockReason`
+   --> core\src\governance\completion_gate.rs:274:35
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                                         -- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                                   ^^ conflicting implementation for `completion_gate::BlockReason`
+
+error[E0119]: conflicting implementations of trait `aris_brain::_::_serde::Serialize` for type `completion_gate::BlockR
+eason`
+   --> core\src\governance\completion_gate.rs:274:39
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                                             --------- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                                       ^^^^^^^^^ conflicting implementation for `completion_gate::BlockReason`
+    |
+    = note: this error originates in the derive macro `Serialize` (in Nightly builds, run with -Z macro-backtrace for m
+ore info)
+
+error[E0119]: conflicting implementations of trait `aris_brain::_::_serde::Deserialize<'_>` for type `completion_gate::
+BlockReason`
+   --> core\src\governance\completion_gate.rs:274:50
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                                                        ----------- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                                                  ^^^^^^^^^^^ conflicting implementation for `completion_gate::Blo
+ckReason`
+    |
+    = note: this error originates in the derive macro `Deserialize` (in Nightly builds, run with -Z macro-backtrace for
+ more info)
+
+error[E0599]: no method named `preflight_scope` found for struct `std::sync::Arc<ToolRegistry>` in the current scope
+    --> core\src\agent\tool_cycle.rs:1088:41
+     |
+1088 |         if let Some(blocked) = registry.preflight_scope(name, args) {
+     |                                         ^^^^^^^^^^^^^^^ method not found in `std::sync::Arc<ToolRegistry>`
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `ProviderError` in the cu
+rrent scope
+    --> core\src\model\llm.rs:1711:73
+     |
+1711 |                 return Err(crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                         ^^^^^^^^^^^^^^^^^^^^^^^ function or asso
+ciated item not found in `ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `ProviderError` consider using one of the following associated functions:
+      ProviderError::new
+      ProviderError::from_status
+      ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `ProviderError` in the cu
+rrent scope
+    --> core\src\model\llm.rs:2102:72
+     |
+2102 |                 let err = crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                        ^^^^^^^^^^^^^^^^^^^^^^^ function or assoc
+iated item not found in `ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `ProviderError` consider using one of the following associated functions:
+      ProviderError::new
+      ProviderError::from_status
+      ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `ProviderError` in the cu
+rrent scope
+    --> core\src\model\llm.rs:2361:73
+     |
+2361 |                 return Err(crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                         ^^^^^^^^^^^^^^^^^^^^^^^ function or asso
+ciated item not found in `ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `ProviderError` consider using one of the following associated functions:
+      ProviderError::new
+      ProviderError::from_status
+      ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `ProviderError` in the cu
+rrent scope
+    --> core\src\model\llm.rs:2582:72
+     |
+2582 |                 let err = crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                        ^^^^^^^^^^^^^^^^^^^^^^^ function or assoc
+iated item not found in `ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `ProviderError` consider using one of the following associated functions:
+      ProviderError::new
+      ProviderError::from_status
+      ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no function or associated item named `not_configured` found for struct `ResearchCapability` in the curren
+t scope
+   --> core\src\orchestration\mod.rs:953:42
+    |
+953 |             Arc::new(ResearchCapability::not_configured())
+    |                                          ^^^^^^^^^^^^^^ function or associated item not found in `ResearchCapabil
+ity`
+    |
+   ::: core\src\research\mod.rs:23:1
+    |
+ 23 | pub struct ResearchCapability {
+    | ----------------------------- function or associated item `not_configured` not found for this struct
+    |
+note: if you're trying to build a new `ResearchCapability` consider using one of the following associated functions:
+      ResearchCapability::new
+      ResearchCapability::offline_default
+   --> core\src\research\mod.rs:30:5
+    |
+ 30 |     pub fn new(kb: KnowledgeBase, llm: Arc<dyn ResearchLlm>) -> Self {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 38 |     pub fn offline_default() -> Self {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: marguerite-gui@0.2.25: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在）—— 跳过 pyengi
+ne 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources.py 已在其后校验
+Some errors have detailed explanations: E0119, E0428, E0599.
+For more information about an error, try `rustc --explain E0119`.
+error: could not compile `marguerite-core` (lib) due to 14 previous errors

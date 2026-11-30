@@ -1,0 +1,63 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/studio/stageMap.spec.ts src/studio/components/StudioStagePanel.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/stageMap.spec.ts [2m([22m[2m0 test[22m[2m)[22m
+ [31m❯[39m src/studio/components/StudioStagePanel.test.ts [2m([22m[2m2 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[32m 57[2mms[22m[39m
+[31m     [31m×[31m keeps real parameter controls and states the 2D projection boundary[39m[32m 44[2mms[22m[39m
+[31m     [31m×[31m updates the projected blocking node when the real position control changes[39m[32m 12[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Suites 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/stageMap.spec.ts[2m [ src/studio/stageMap.spec.ts ][22m
+[31m[1mError[22m: Cannot find module './stageMap' imported from D:/Downloads/Marguerite/webui/src/studio/stageMap.spec.ts[39m
+[36m [2m❯[22m src/studio/stageMap.spec.ts:[2m3:1[22m[39m
+    [90m  1|[39m [35mimport[39m { describe[33m,[39m expect[33m,[39m it } [35mfrom[39m [32m'vitest'[39m
+    [90m  2|[39m [35mimport[39m { defaultStage } [35mfrom[39m [32m'./model'[39m
+    [90m  3|[39m [35mimport[39m { projectStageMap } [35mfrom[39m [32m'./stageMap'[39m
+    [90m   |[39m [31m^[39m
+    [90m  4|[39m
+    [90m  5|[39m [34mdescribe[39m([32m'projectStageMap'[39m[33m,[39m () [33m=>[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯[22m[39m
+
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioStagePanel.test.ts[2m > [22mStudioStagePanel stage map[2m > [22mkeeps real parameter controls and states the 2D projection boundary
+[31m[1mAssertionError[22m: expected null not to be null[39m
+[36m [2m❯[22m src/studio/components/StudioStagePanel.test.ts:[2m42:72[22m[39m
+    [90m 40|[39m     expect(host.querySelectorAll('input[type="range"]').length).toBeGr…
+    [90m 41|[39m     [34mexpect[39m(host[33m.[39m[34mquerySelectorAll[39m([32m'.blocking__actor'[39m)[33m.[39mlength)[33m.[39m[34mtoBe[39m([34m1[39m)
+    [90m 42|[39m     expect(host.querySelector('[data-testid="studio-stage-map"]')).not…
+    [90m   |[39m                                                                        [31m^[39m
+    [90m 43|[39m     expect(host.querySelector('[data-testid="studio-stage-map-boundary…
+    [90m 44|[39m       [32m'2D top-down schematic · not a 3D viewport'[39m[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioStagePanel.test.ts[2m > [22mStudioStagePanel stage map[2m > [22mupdates the projected blocking node when the real position control changes
+[31m[1mTypeError[22m: Cannot read properties of null (reading 'getAttribute')[39m
+[36m [2m❯[22m src/studio/components/StudioStagePanel.test.ts:[2m53:25[22m[39m
+    [90m 51|[39m     [35mconst[39m { app[33m,[39m host[33m,[39m store } [33m=[39m [34mmountPanel[39m()
+    [90m 52|[39m     const node = host.querySelector('[data-stage-map-blocking="blockin…
+    [90m 53|[39m     [35mconst[39m before [33m=[39m node[33m.[39m[34mgetAttribute[39m([32m'transform'[39m)
+    [90m   |[39m                         [31m^[39m
+    [90m 54|[39m
+    [90m 55|[39m     const select = host.querySelector<HTMLSelectElement>('.blocking se…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m   Start at [22m 17:34:48
+[2m   Duration [22m 840ms[2m (transform 262ms, setup 0ms, import 347ms, tests 57ms, environment 267ms)[22m
+
+STAGE_MAP_RED_EXIT=1

@@ -1,0 +1,61 @@
+2026-11-28 10:42:08,453 [INFO] opensquilla.gateway.boot: gateway.control_ui.resolved base_path='/control' templates='D:\\cargo-target\\desktop-native-1128\\debug\\resources\\pyengine\\src\\opensquilla\\gateway\\templates' static='D:\\cargo-target\\desktop-native-1128\\debug\\resources\\pyengine\\src\\opensquilla\\gateway\\static'
+2026-11-28 10:42:08,454 [INFO] opensquilla.gateway.boot: gateway.startup_phase phase='config' status='ready' duration_ms=62 startup_elapsed_ms=62
+2026-11-28 10:42:08,463 [INFO] opensquilla.gateway.boot: gateway.startup_phase phase='ownership' status='ready' duration_ms=0 startup_elapsed_ms=62
+2026-11-28 10:42:08,637 [INFO] opensquilla.gateway.boot: build_services.squilla_router_bundle_ready bundle_dir='D:\\cargo-target\\desktop-native-1128\\debug\\resources\\pyengine\\src\\opensquilla\\squilla_router\\models\\v4.2_phase3_inference'
+2026-11-28 10:42:08,645 [INFO] opensquilla.gateway.boot: build_services.agent_workspace_ready agent_id='main' workspace='D:\\Downloads\\Marguerite\\artifacts\\android-qa\\joint-0399d5c1b1\\sidecar\\state\\workspace' created_files=['AGENTS.md', 'SOUL.md', 'TOOLS.md', 'IDENTITY.md', 'USER.md', 'MEMORY.md', 'HEARTBEAT.md', 'memory/', 'BOOTSTRAP.md'] bootstrap_seeded=True bootstrap_completed=False
+2026-11-28 10:42:08,646 [INFO] opensquilla.sandbox.backend: sandbox.backend_selected: choice=auto resolved=noop available=True
+2026-11-28 10:42:08,647 [WARNING] opensquilla.sandbox.integration: sandbox.backend_unavailable: backend=auto reason=sandbox=true but no real sandbox backend is available for backend=auto; Windows sandbox setup diagnostics: ctypes=ready, windows_default=not ready, network boundary=not ready; Safe mode will request an exact reviewed host retry; Standard mode remains fail closed
+2026-11-28 10:42:08,663 [INFO] opensquilla.sandbox.integration: sandbox.runtime_configured: backend=unavailable level=L1-standard grading=True insecure=False
+2026-11-28 10:42:08,664 [INFO] opensquilla.gateway.boot: build_services.sandbox_ready sandbox_enabled=True grading_enabled=True default_level='L1-standard' backend='auto' insecure_mode=False notes=[]
+2026-11-28 10:42:08,664 [INFO] opensquilla.gateway.boot: build_services.migrations_started
+2026-11-28 10:42:09,374 [INFO] opensquilla.persistence.migrator: migrator.applied
+2026-11-28 10:42:09,374 [INFO] opensquilla.gateway.boot: build_services.migrations_applied count=33 ids=['V001__initial_schema', 'V002__scheduler_session_fields', 'V003__heartbeat_ticks', 'V004__memory_schema_version', 'V005__agent_tasks', 'V006__scheduler_reservations', 'V007__session_cost_source_rollup', 'V008__scheduler_job_tool_policy', 'V009__transcript_reasoning_content', 'V010__meta_skill_runs', 'V010__transcript_turn_usage', 'V011__meta_skill_runs_triggered_by_auto', 'V012__meta_skill_run_steps_allow_llm_chat', 'V013__meta_skill_runs_clarify', 'V014__meta_skill_run_steps_allow_user_input', 'V015__meta_skill_step_usage', 'V016__meta_skill_runs_triggered_by_manual_command', 'V017__router_decisions', 'V018__router_decisions_ts_index', 'V019__turn_errors', 'V020__turn_ingress_receipts', 'V021__usage_ledger', 'V022__telemetry_daily_usage', 'V023__router_deployment_telemetry', 'V024__usage_native_billing_receipts', 'V025__session_collaboration_state', 'V026__plan_revisions', 'V027__plan_runs', 'V028__project_workspaces', 'V029__sandbox_policy_tokens', 'V030__meta_control_intents', 'V031__meta_launch_drafts', 'V032__meta_launch_discard_tombstones']
+2026-11-28 10:42:09,374 [INFO] opensquilla.gateway.boot: build_services.migrations_ready count=33 duration_ms=719
+2026-11-28 10:42:09,375 [INFO] opensquilla.gateway.boot: build_services.session_storage_started
+2026-11-28 10:42:09,377 [INFO] opensquilla.gateway.boot: boot.sandbox_setup_status_completed state='not_setup' platform='win32' requires_admin=True detail='setup=not ready, offline_identity=not ready, sandbox_storage=not ready'
+2026-11-28 10:42:09,377 [INFO] opensquilla.gateway.boot: boot.sandbox_setup_deferred state='not_setup' platform='win32'
+2026-11-28 10:42:09,444 [INFO] opensquilla.gateway.boot: build_services.session_storage_ready duration_ms=62
+2026-11-28 10:42:09,451 [INFO] opensquilla.gateway.boot: build_services.usage_ledger_ready
+2026-11-28 10:42:09,453 [INFO] opensquilla.gateway.boot: build_services.provider_pending_configuration provider='tokenrhythm' hint='configure an API key via the Web UI or config.toml [llm]; applies live'
+2026-11-28 10:42:09,477 [INFO] opensquilla.tools.builtin.session_search: session_search_tool.registered
+2026-11-28 10:42:09,478 [INFO] opensquilla.gateway.boot: build_services.session_search_tool_registered
+2026-11-28 10:42:09,480 [INFO] opensquilla.gateway.boot: build_services.memory_started agents=1
+2026-11-28 10:42:09,486 [INFO] opensquilla.memory.manager: build_services.embedding_provider requested='auto' provider='none' model='fts-only' reason='local_unavailable'
+2026-11-28 10:42:09,517 [INFO] opensquilla.memory.store: sqlite_vec_loaded
+2026-11-28 10:42:09,527 [INFO] opensquilla.memory.sync_manager: sync_manager.indexed path='MEMORY.md' chunks=1
+2026-11-28 10:42:09,528 [INFO] opensquilla.memory.sync_manager: sync_manager.started
+2026-11-28 10:42:09,528 [INFO] opensquilla.memory.manager: build_services.memory_agent_ready agent_id='main' db='D:\\Downloads\\Marguerite\\artifacts\\android-qa\\joint-0399d5c1b1\\sidecar\\state\\state\\agents\\main\\memory.db'
+2026-11-28 10:42:09,531 [INFO] opensquilla.tools.builtin.memory_tools: memory_tools_registered tools=['memory_search', 'memory_save', 'memory_get', 'memory_delete']
+2026-11-28 10:42:09,531 [INFO] opensquilla.gateway.boot: build_services.memory_tools_registered agents=['main']
+2026-11-28 10:42:09,531 [INFO] opensquilla.gateway.boot: build_services.memory_ready agents=1 degraded=False duration_ms=62
+2026-11-28 10:42:09,532 [INFO] opensquilla.gateway.boot: build_services.skill_loader_initialized bundled_dir='D:\\cargo-target\\desktop-native-1128\\debug\\resources\\pyengine\\src\\opensquilla\\skills\\bundled'
+2026-11-28 10:42:09,535 [INFO] opensquilla.tools.builtin.skill_tools: skill_tools.registered
+2026-11-28 10:42:09,535 [INFO] opensquilla.gateway.boot: build_services.skill_tools_registered
+2026-11-28 10:42:09,566 [INFO] opensquilla.gateway.boot: build_services.cron_scheduler_initialized
+2026-11-28 10:42:09,907 [INFO] opensquilla.gateway.boot: build_services.search_provider_initialized provider='duckduckgo'
+2026-11-28 10:42:09,908 [INFO] opensquilla.gateway.boot: build_services.session_flush_service_disabled
+2026-11-28 10:42:09,919 [INFO] opensquilla.gateway.boot: build_services.ready duration_ms=1437
+2026-11-28 10:42:09,919 [INFO] opensquilla.gateway.boot: gateway.startup_phase phase='services' status='ready' duration_ms=1452 startup_elapsed_ms=1515
+2026-11-28 10:42:09,964 [INFO] opensquilla.gateway.boot: gateway.startup_phase phase='profile_recovery' status='ready' duration_ms=47 startup_elapsed_ms=1562
+2026-11-28 10:42:09,964 [INFO] opensquilla.gateway.boot: gateway.starting host='127.0.0.1' port=49741 auth_mode='none'
+2026-11-28 10:42:10,244 [INFO] opensquilla.gateway.boot: gateway.cron_handler_registered handler_key='agent_run'
+2026-11-28 10:42:10,244 [INFO] opensquilla.gateway.boot: gateway.cron_handler_registered handler_key='static_message'
+2026-11-28 10:42:10,244 [INFO] opensquilla.gateway.boot: gateway.cron_handler_registered handler_key='system_event'
+2026-11-28 10:42:10,244 [INFO] opensquilla.gateway.boot: gateway.cron_handler_registered handler_key='memory_dream'
+2026-11-28 10:42:10,244 [INFO] opensquilla.gateway.boot: gateway.cron_handler_registered handler_key='auto_propose'
+2026-11-28 10:42:10,249 [INFO] opensquilla.scheduler.timer: scheduler_timer_started
+2026-11-28 10:42:10,249 [INFO] opensquilla.gateway.boot: build_services.cron_scheduler_started
+2026-11-28 10:42:10,298 [INFO] opensquilla.gateway.boot: gateway.startup_phase phase='app' status='ready' duration_ms=344 startup_elapsed_ms=1906
+2026-11-28 10:42:10,299 [INFO] opensquilla.gateway.boot: gateway.artifact_preview_listener_started host='127.0.0.1' port=50079
+2026-11-28 10:42:10,299 [INFO] opensquilla.gateway.boot: gateway.started host='127.0.0.1' port=49741
+2026-11-28 10:42:10,299 [INFO] opensquilla.gateway.boot: gateway.startup_phase phase='runtime_state' status='ready' duration_ms=0 startup_elapsed_ms=1906
+2026-11-28 10:42:10,337 [INFO] opensquilla.gateway.boot: gateway.squilla_router_preload_started bundle_dir='D:\\cargo-target\\desktop-native-1128\\debug\\resources\\pyengine\\src\\opensquilla\\squilla_router\\models\\v4.2_phase3_inference'
+2026-11-28 10:42:10,340 [INFO] opensquilla.gateway.boot: gateway.startup_phase phase='listener' status='ready' duration_ms=30 startup_elapsed_ms=1937
+2026-11-28 10:42:10,341 [INFO] opensquilla.gateway.boot: gateway.startup_phase phase='gateway_ready' status='ready' duration_ms=30 startup_elapsed_ms=1937
+2026-11-28 10:42:10,549 [WARNING] opensquilla.squilla_router.v4_phase3: v4_phase3.deps_missing bundle_dir='D:\\cargo-target\\desktop-native-1128\\debug\\resources\\pyengine\\src\\opensquilla\\squilla_router\\models\\v4.2_phase3_inference' error="No module named 'numpy'" runtime_error_kind='router_python_dependency_missing' hint='Router Python dependencies are missing; install or reinstall `opensquilla[recommended]`.'
+2026-11-28 10:42:10,549 [WARNING] opensquilla.engine.steps.squilla_router: squilla_router.strategy_unavailable error="failed to initialize V4 Phase 3 router: No module named 'numpy'"
+2026-11-28 10:42:10,549 [WARNING] opensquilla.engine.steps.squilla_router: OpenSquilla router fallback active: local ML router runtime failed to load. OpenSquilla can still run with safe router fallback using default-tier routing, but local ML routing is disabled until the runtime is available. Router Python dependencies are missing; install or reinstall `opensquilla[recommended]`. Error: failed to initialize V4 Phase 3 router: No module named 'numpy'
+2026-11-28 10:42:10,555 [WARNING] opensquilla.gateway.boot: gateway.squilla_router_preload_failed bundle_dir='D:\\cargo-target\\desktop-native-1128\\debug\\resources\\pyengine\\src\\opensquilla\\squilla_router\\models\\v4.2_phase3_inference' error='V4 Phase 3 router did not become available' runtime_error_kind='router_runtime_unavailable'
+2026-11-28 10:42:12,425 [INFO] opensquilla.gateway.websocket: ws.connected conn_id='466e2201-feaf-45d7-bfec-71419ff55580' remote="Address(host='127.0.0.1', port=50083)"
+2026-11-28 10:42:12,428 [INFO] opensquilla.gateway.websocket: ws.authenticated conn_id='466e2201-feaf-45d7-bfec-71419ff55580' role='operator'
+2026-11-28 10:42:16,817 [INFO] opensquilla.skills.loader: skill_catalog.refreshed reason='rpc:commands.list_for_surface' old_generation=0 new_generation=1 added=103 removed=0 modified=0 errors=0 elapsed_ms=469.0 initial=True

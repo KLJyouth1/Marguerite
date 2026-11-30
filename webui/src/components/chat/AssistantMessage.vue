@@ -173,6 +173,13 @@
         />
       </template>
 
+      <SourcesRow
+        v-if="message.sources?.length || message.toolCalls?.length"
+        ref="sourcesRowRef"
+        :calls="message.toolCalls ?? []"
+        :sources="message.sources ?? []"
+      />
+
       <PlanCard
         v-for="part in planParts"
         :key="part.key"
@@ -199,6 +206,7 @@
       <TurnSummaryCard
         v-if="showTurnSummaryCard"
         :metrics="message.turnMetrics"
+        :exceptional="activityLifecycle === 'failed' || activityLifecycle === 'interrupted' || outcomePresentation === 'stalled' || message.truncated"
         :fallback="turnSummaryFallback"
         :session-key="sessionKey || ''"
         :since="turnStartedAt ?? null"
@@ -231,8 +239,6 @@
           @download="$emit('downloadArtifact', $event)"
           @open="$emit('openArtifact', $event)"
         />
-
-        <SourcesRow v-if="message.toolCalls?.length" ref="sourcesRowRef" :calls="message.toolCalls" :sources="message.sources ?? []" />
 
         <!-- 会话里的「已编辑 / 已创建文件」行：点开后内联看 +N/-M 与行级 diff。 -->
         <FileChangeDiffViewer
@@ -695,9 +701,14 @@ const showDoneBlock = computed(() =>
   !!props.message.artifacts?.length && !props.message.isStreaming && !props.message.interrupted,
 )
 
-/** 回执只在「本回合已收尾 + 非分享/流式态」时出现，避免半途中给出结论。 */
+/**
+ * 回执只在「本回合已收尾 + 非分享/流式态」时出现，避免半途中给出结论。
+ * 没有回合结论、但有已成功的真实工具调用（write_file 等已落盘）也要挂：
+ * chat.history 不返回 turn_outcomes，只认 showTurnOutcome 会让真实交付永远没有回执
+ * （audit 2026-11-03-receipt-card-zero）。
+ */
 const showReceipt = computed(() =>
-  !!props.showTurnOutcome
+  (!!props.showTurnOutcome || hasDeliveredToolCall.value)
   && !!props.sessionKey
   && !props.shareMode
   && !props.message.isStreaming
@@ -711,6 +722,11 @@ const turnToolCalls = computed(() => {
   )
   return [...timelineCalls, ...(props.message.toolCalls ?? [])]
 })
+
+/** 本回合是否有已经成功返回的真实工具调用（运行中 / 出错的不算）。 */
+const hasDeliveredToolCall = computed(() => turnToolCalls.value.some(
+  call => !call.isRunning && !call.isError && call.status === 'success',
+))
 
 /** 本回合的 `verify.sh` 戳记路径；没有就返回空串，回执显示「无戳记」。 */
 const verifyStampPath = computed(() => {

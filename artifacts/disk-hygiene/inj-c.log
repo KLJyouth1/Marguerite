@@ -1,0 +1,12 @@
+﻿python : 
+所在位置 行:21 字符: 1
++ python scripts/check-doc-links.py > artifacts/disk-hygiene/inj-c.log  ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+       Links are relative to the file that contains them. A file at the
+       repository root reaches a sibling with `SECURITY.md`, not `../SECURITY.md`.
+SCANNED=390
+[FAIL] 1 relative link(s) in first-party docs do not resolve:
+       docs/_doclinks-inject.md:3  ->  no-such-doc-xyz.md   [does_not_exist]

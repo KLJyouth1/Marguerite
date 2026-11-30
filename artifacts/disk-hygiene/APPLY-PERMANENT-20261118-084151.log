@@ -1,0 +1,56 @@
+== disk-hygiene APPLY-PERMANENT == 2026-11-18 08:41:51
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[PATH] 46,115.89 MB / 39779 files | D:\Downloads\Marguerite\target-verify-ocr
+[PATH] 19,376.93 MB / 38604 files | D:\cargo-target-retention
+[PATH] 14,355.53 MB / 4768 files | D:\Downloads\Marguerite\temp\target-a2
+[PATH] 11,667.84 MB / 6448 files | D:\Downloads\Marguerite\target-wb-1113
+[PATH] 8,595.80 MB / 4216 files | D:\cargo-target-port
+[PATH] 11,680.53 MB / 4364 files | D:\Downloads\Marguerite\target-qa-1116
+[PATH] 2,617.24 MB / 31115 files | D:\cargo-target-skillfix
+[PATH] 2,004.38 MB / 3698 files | C:\Temp\mg-target-core
+[PATH] 957.68 MB / 3380 files | D:\Downloads\Marguerite\target-t2
+[PHASE] dedupe 9 -> 9 candidates in 0s
+[TEMP] -Paths 模式：跳过 TEMP 扫描（只处理点名路径，不删除任何未点名的文件）
+
+== TOP 50 占用（路径 | 大小 | 占用 | 归属 | 判定）==
+
+== 判定汇总 ==
+explicit: 候选 9 项 / 删除 9 项 / 114.62 GB
+temp_expired: 0 个文件 / 0.00 GB（判定 = 写入早于 7 天前 且 最近 1 天未被访问；其中严格「访问也早于 7 天」的 0 项）
+可回收合计: 114.62 GB
+
+== 保留清单（不删及原因）==
+plan=D:\Downloads\Marguerite\artifacts\disk-hygiene\APPLY-PERMANENT-20261118-084151-plan.tsv
+
+== 即将删除（确认清单，模式：permanent）==
+[DEL]   2,004.38 MB |     3698 files | C:\Temp\mg-target-core
+[DEL]   8,595.80 MB |     4216 files | D:\cargo-target-port
+[DEL]  19,376.93 MB |    38604 files | D:\cargo-target-retention
+[DEL]   2,617.24 MB |    31115 files | D:\cargo-target-skillfix
+[DEL]  11,680.53 MB |     4364 files | D:\Downloads\Marguerite\target-qa-1116
+[DEL]     957.68 MB |     3380 files | D:\Downloads\Marguerite\target-t2
+[DEL]  46,115.89 MB |    39779 files | D:\Downloads\Marguerite\target-verify-ocr
+[DEL]  11,667.84 MB |     6448 files | D:\Downloads\Marguerite\target-wb-1113
+[DEL]  14,355.53 MB |     4768 files | D:\Downloads\Marguerite\temp\target-a2
+合计 9 个目录 / 0 个文件 / 114.62 GB（计划值，来自删除前测量）
+[CONFIRM] 永久删除已由 -ConfirmPermanent 显式授权
+
+== APPLY 开始（模式：permanent）==
+[OK]   C:\Temp\mg-target-core | 计划 1.96 GB / 实删 1.96 GB
+[OK]   D:\cargo-target-port | 计划 8.39 GB / 实删 8.39 GB
+[OK]   D:\cargo-target-retention | 计划 18.92 GB / 实删 18.92 GB
+[OK]   D:\cargo-target-skillfix | 计划 2.56 GB / 实删 2.56 GB
+[OK]   D:\Downloads\Marguerite\target-qa-1116 | 计划 11.41 GB / 实删 11.41 GB
+[OK]   D:\Downloads\Marguerite\target-t2 | 计划 0.94 GB / 实删 0.94 GB
+[OK]   D:\Downloads\Marguerite\target-verify-ocr | 计划 45.04 GB / 实删 45.03 GB
+[OK]   D:\Downloads\Marguerite\target-wb-1113 | 计划 11.39 GB / 实删 11.39 GB
+[OK]   D:\Downloads\Marguerite\temp\target-a2 | 计划 14.02 GB / 实删 14.02 GB
+
+== 四个数 ==
+C: 总计 453.06 GB / 已用 443.24 GB / 可用 9.82 GB（前 8.09 GB）
+D: 总计 476.93 GB / 已用 369.02 GB / 可用 107.91 GB（前 7.54 GB）
+扫描: 114.62 GB / 136372 个文件
+可回收: 114.62 GB
+实际删除（永久）: 114.62 GB（删除 9 个目录 / 136349 个文件；磁盘可用空间增量 102.10 GB）
+保留: 0 个目录 / 0.00 GB（删除阶段跳过 0 项，逐条原因见日志，0 项失败）
+log=D:\Downloads\Marguerite\artifacts\disk-hygiene\APPLY-PERMANENT-20261118-084151.log

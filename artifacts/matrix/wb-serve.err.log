@@ -1,0 +1,10 @@
+2026-11-16 10:09:22,170 INFO marguerite.compat: backfilled starlette>=1.0 app attributes: max_body_size=None
+2026-11-16 10:09:22,231 INFO marguerite.api: SPA hosting enabled: D:\Downloads\Marguerite\workbench\frontend\dist
+INFO:     Started server process [17188]
+INFO:     Waiting for application startup.
+2026-11-16 10:09:22,376 INFO marguerite.memory: memory bridge ready: backend=CoreSqlite native=True store=C:\Users\Administrator\.marguerite\sessions.db
+2026-11-16 10:09:22,378 INFO marguerite.api: Workbench ready: workspace=D:\Downloads\Marguerite\workbench data=D:\Downloads\Marguerite\workbench\backend\marguerite_workbench\data
+INFO:     Application startup complete.
+ERROR:    [Errno 10048] error while attempting to bind on address ('127.0.0.1', 8011): [winerror 10048] 通常每个套接字地址(协议/网络地址/端口)只允许使用一次。
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.

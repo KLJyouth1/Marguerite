@@ -1,0 +1,39 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run --run src/studio/components/StudioWorkflowPanel.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/components/StudioWorkflowPanel.test.ts [2m([22m[2m7 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 114[2mms[22m[39m
+     [32m✓[39m offers a real retry for failed jobs[32m 30[2mms[22m[39m
+     [32m✓[39m offers a real retry for interrupted jobs[32m 6[2mms[22m[39m
+     [32m✓[39m emits the real node target and closes when inspecting without connect mode[32m 19[2mms[22m[39m
+     [32m✓[39m provides separated keyboard-focusable edge removals and restores focus after deletion[32m 20[2mms[22m[39m
+[31m     [31m×[31m separates edge controls whose midpoints collide across different sources[39m[32m 17[2mms[22m[39m
+     [32m✓[39m traps focus and restores the opener when Escape closes the editor[32m 11[2mms[22m[39m
+     [32m✓[39m lets only the topmost dialog consume Escape[32m 11[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioWorkflowPanel.test.ts[2m > [22mStudioWorkflowPanel[2m > [22mseparates edge controls whose midpoints collide across different sources
+[31m[1mAssertionError[22m: expected 0 to be greater than or equal to 20[39m
+[36m [2m❯[22m src/studio/components/StudioWorkflowPanel.test.ts:[2m122:91[22m[39m
+    [90m120|[39m       const shotEdge = buttons.find(button => button.getAttribute('ari…
+    [90m121|[39m       [34mexpect[39m(scriptEdge[33m.[39mstyle[33m.[39mleft)[33m.[39m[34mtoBe[39m(shotEdge[33m.[39mstyle[33m.[39mleft)
+    [90m122|[39m       expect(Math.abs(parseFloat(scriptEdge.style.top) - parseFloat(sh…
+    [90m   |[39m                                                                                           [31m^[39m
+    [90m123|[39m       scriptEdge[33m.[39m[34mfocus[39m()
+    [90m124|[39m       [34mexpect[39m(document[33m.[39mactiveElement)[33m.[39m[34mtoBe[39m(scriptEdge)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m6 passed[39m[22m[90m (7)[39m
+[2m   Start at [22m 22:53:01
+[2m   Duration [22m 950ms[2m (transform 241ms, setup 0ms, import 378ms, tests 114ms, environment 295ms)[22m
+

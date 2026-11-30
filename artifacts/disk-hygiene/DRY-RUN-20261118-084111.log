@@ -1,0 +1,17 @@
+== disk-hygiene DRY-RUN == 2026-11-18 08:41:11
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[PATH] 46,115.89 MB / 39779 files | D:\Downloads\Marguerite\target-verify-ocr
+[PATH] 19,376.93 MB / 38604 files | D:\cargo-target-retention
+[PATH] 14,355.53 MB / 4768 files | D:\Downloads\Marguerite\temp\target-a2
+[PATH] 11,667.84 MB / 6448 files | D:\Downloads\Marguerite\target-wb-1113
+[PATH] 8,595.80 MB / 4216 files | D:\cargo-target-port
+[PATH] 11,680.53 MB / 4364 files | D:\Downloads\Marguerite\target-qa-1116
+[PATH] 2,617.24 MB / 31115 files | D:\cargo-target-skillfix
+[PATH] 2,004.38 MB / 3698 files | C:\Temp\mg-target-core
+[PATH] 957.68 MB / 3380 files | D:\Downloads\Marguerite\target-t2
+[PATH] 5,074.25 MB / 82016 files | C:\Users\Administrator\.marguerite-upgrade-backups
+[PHASE] dedupe 10 -> 10 candidates in 0s
+
+== 硬拦截（保护名单）==
+[BLOCK] 5,074.25 MB / 82016 files | C:\Users\Administrator\.marguerite-upgrade-backups | 硬拦截（显式路径命中保护名单）：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+命中 1 项硬拦截 → 整轮终止，未删除任何文件（dry-run 与 -Apply 一致）。

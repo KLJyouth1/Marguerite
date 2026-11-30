@@ -1,0 +1,9 @@
+MODE=READ-ONLY（只统计，未删除任何文件）  ROOT=D:\temp  MEASURED=2026-11-10T02:24+08:00
+KEEP_DAYS=7  ACCESS_GRACE_DAYS=1
+TOTAL_FILES=175052  TOTAL_MB=8322.3
+W7D_FILES=23531  W7D_MB=463.3  W7D_GB=0.452        # 最后写入早于 7 天前
+W7D_AND_NOTACCESSED_24H_FILES=0                     # 其中最近 24h 未被访问的：0（访问时间已被某次全盘访问刷新）
+DECISION_THRESHOLD_GB=5
+VERDICT=STOP_BELOW_THRESHOLD —— 0.452 GB < 5 GB，按用户口径「到此为止，不动」
+NOTE=未生成删除清单、未执行 -Apply；D:\temp 下 8,322 MB / 175,052 文件全部保留
+DIFF_VS_2026-11-09=当时口径 35,990 个「7 天未修改」；本次 23,531 个（文件被后续会话重写 / 目录项差异），两次都是实测，取本次为准

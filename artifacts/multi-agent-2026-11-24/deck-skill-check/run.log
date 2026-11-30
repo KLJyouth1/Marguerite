@@ -1,0 +1,5 @@
+slides: 2 | tailEnd: 2 | ea font tags: 4
+PASS generate + reopen
+exported: ['幻灯片1.PNG', '幻灯片2.PNG']
+PASS export via WPS
+sha256: ae67e016c73641c6 | bytes: 30209

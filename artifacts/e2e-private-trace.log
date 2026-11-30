@@ -1,0 +1,189 @@
+﻿python : import time: self [us] | cumulative | imported package
+所在位置 行:15 字符: 1620
++ ... LOG='info'; python -B -c "import tempfile,runpy,sys; orig=tempfile.Te ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (import time: se...mported package:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+import time:        79 |         79 | winreg
+import time:       160 |        160 |   _io
+import time:        28 |         28 |   marshal
+import time:       165 |        165 |   nt
+import time:       502 |        854 | _frozen_importlib_external
+import time:        63 |         63 |   time
+import time:       172 |        235 | zipimport
+import time:        52 |         52 |     _codecs
+import time:       461 |        512 |   codecs
+import time:       620 |        620 |   encodings.aliases
+import time:       209 |        209 |   encodings._win_cp_codecs
+import time:      1097 |       2437 | encodings
+import time:       254 |        254 | encodings.utf_8
+import time:        44 |         44 | _signal
+import time:        35 |         35 |       _abc
+import time:       146 |        181 |     abc
+import time:        45 |         45 |       _stat
+import time:       134 |        178 |     stat
+import time:       658 |        658 |     _collections_abc
+import time:        79 |         79 |       genericpath
+import time:        75 |         75 |       _winapi
+import time:       198 |        350 |     ntpath
+import time:       400 |       1765 |   os
+import time:        86 |         86 |   _sitebuiltins
+import time:        47 |         47 |   errno
+import time:       571 |        571 |   encodings.utf_8_sig
+import time:       268 |        268 |     __future__
+import time:       270 |        270 |       importlib
+import time:        70 |        340 |     importlib.machinery
+import time:        41 |         41 |         _contextvars
+import time:       415 |        456 |       _py_warnings
+import time:       242 |        698 |     warnings
+import time:       316 |        316 |       importlib._abc
+import time:        37 |         37 |         _types
+import time:       300 |        336 |       types
+import time:       188 |        839 |     importlib.util
+import time:       107 |        107 |     itertools
+import time:       187 |        187 |       io
+import time:        65 |         65 |         _operator
+import time:       365 |        429 |       operator
+import time:       175 |        175 |         posix
+import time:       139 |        139 |         posix
+import time:       115 |        427 |       posixpath
+import time:       412 |        412 |             keyword
+import time:       278 |        278 |             reprlib
+import time:        70 |         70 |             _collections
+import time:      1103 |       1862 |           collections
+import time:        63 |         63 |             _functools
+import time:       671 |        734 |           functools
+import time:       559 |       3154 |         contextlib
+import time:      1171 |       1171 |           enum
+import time:        75 |         75 |             _sre
+import time:       311 |        311 |               re._constants
+import time:       578 |        889 |             re._parser
+import time:       185 |        185 |             re._casefix
+import time:       491 |       1639 |           re._compiler
+import time:       233 |        233 |           copyreg
+import time:       607 |       3648 |         re
+import time:       298 |        298 |         fnmatch
+import time:       455 |       7553 |       glob
+import time:       176 |        176 |       pwd
+import time:       134 |        134 |       grp
+import time:       168 |        168 |         fcntl
+import time:       133 |        133 |         posix
+import time:       583 |        882 |       pathlib._os
+import time:       745 |      10531 |     pathlib
+import time:      1651 |      14431 |   __editable___btpanel_mcp_0_1_0_finder
+import time:       742 |        742 |   __editable___gwwc_1_0_0_finder
+import time:       378 |        378 |   __editable___hermes_pro_1_0_0_finder
+import time:       328 |        328 |   __editable___wm_girls_0_1_0_finder
+import time:       422 |        422 |   _distutils_hack
+import time:       400 |        400 |     pywin32_system32
+import time:       677 |       1077 |   pywin32_bootstrap
+import time:       238 |        238 |   sitecustomize
+import time:       230 |        230 |   usercustomize
+import time:      2718 |      23028 | site
+import time:       406 |        406 | linecache
+import time:        74 |         74 |     zlib
+import time:       245 |        245 |         compression
+import time:       268 |        512 |       compression._common
+import time:       496 |        496 |       compression._common._streams
+import time:       544 |        544 |       _bz2
+import time:       325 |       1876 |     bz2
+import time:       360 |        360 |       _lzma
+import time:       342 |        701 |     lzma
+import time:       661 |        661 |       _zstd
+import time:       408 |        408 |       compression.zstd._zstdfile
+import time:       920 |       1989 |     compression.zstd
+import time:       687 |       5325 |   shutil
+import time:        61 |         61 |     math
+import time:        31 |         31 |       _bisect
+import time:       232 |        262 |     bisect
+import time:        26 |         26 |     _random
+import time:       507 |        856 |   random
+import time:       261 |        261 |     _weakrefset
+import time:       436 |        697 |   weakref
+import time:       476 |       7353 | tempfile
+import time:       123 |        123 | runpy
+import time:       399 |        399 | pkgutil
+import time:       668 |        668 |   http
+import time:       253 |        253 |     email
+import time:       703 |        703 |       email.errors
+import time:        70 |         70 |           binascii
+import time:        40 |         40 |               _string
+import time:       382 |        422 |             string
+import time:       271 |        693 |           email.quoprimime
+import time:        91 |         91 |                 _struct
+import time:       197 |        288 |               struct
+import time:       309 |        596 |             base64
+import time:       186 |        781 |           email.base64mime
+import time:       229 |        229 |               quopri
+import time:       153 |        382 |             email.encoders
+import time:       229 |        610 |           email.charset
+import time:       651 |       2804 |         email.header
+import time:        40 |         40 |             _datetime
+import time:       228 |        268 |           datetime
+import time:       230 |        230 |             urllib
+import time:      1012 |       1012 |             ipaddress
+import time:       958 |       2198 |           urllib.parse
+import time:       294 |        294 |           email._parseaddr
+import time:       442 |       3201 |         email.utils
+import time:       391 |       6395 |       email._policybase
+import time:       526 |       7623 |     email.feedparser
+import time:       349 |       8224 |   email.parser
+import time:       323 |        323 |     email._encoded_words
+import time:       282 |        282 |     email.iterators
+import time:       764 |       1368 |   email.message
+import time:      1241 |       1241 |     _socket
+import time:      1230 |       2470 |   socket
+import time:      2271 |       2271 |     _ssl
+import time:      2100 |       4370 |   ssl
+import time:       954 |      18052 | http.client
+import time:       100 |        100 |       _json
+import time:       473 |        572 |     json.scanner
+import time:       527 |       1099 |   json.decoder
+import time:       483 |        483 |   json.encoder
+import time:       381 |       1962 | json
+import time:        57 |         57 |     _locale
+import time:       693 |        750 |   locale
+import time:       418 |        418 |   signal
+import time:       588 |        588 |   threading
+import time:       301 |        301 |   fcntl
+import time:       854 |        854 |   msvcrt
+import time:       712 |       3620 | subprocess
+import time:        52 |         52 | atexit
+confirmed port collision
+import time:       428 |        428 |     unicodedata
+import time:       407 |        834 |   stringprep
+import time:       646 |       1479 | encodings.idna
+import time:       720 |        720 |   textwrap
+import time:       301 |        301 |   codeop
+import time:       251 |        251 |     token
+import time:        38 |         38 |     _tokenize
+import time:       762 |       1049 |   tokenize
+import time:       413 |        413 |       copy
+import time:        67 |         67 |             _ast
+import time:       478 |        545 |           ast
+import time:       763 |       1308 |         annotationlib
+import time:        40 |         40 |             _opcode
+import time:       274 |        274 |             _opcode_metadata
+import time:       357 |        670 |           opcode
+import time:       811 |       1481 |         dis
+import time:      1579 |       4367 |       inspect
+import time:       620 |       5399 |     dataclasses
+import time:      4056 |       9454 |   _colorize
+import time:      1086 |      12609 | traceback
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import tempfile,runpy,sys; orig=tempfile.TemporaryDirectory; tempfile.TemporaryDirectory=lambda **kw: orig(delete=F
+alse,**kw); sys.argv=sys.argv[1:]; runpy.run_path(sys.argv[0],run_name='__main__')
+                                                                                                                       
+                                   ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen runpy>", line 287, in run_path
+  File "<frozen runpy>", line 98, in _run_module_code
+  File "<frozen runpy>", line 88, in _run_code
+  File "scripts/webui_e2e_gateway.py", line 108, in <module>
+    sys.exit('foreign listener failed after collision')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "scripts/webui_e2e_gateway.py", line 52, in run
+    else:
+        ^
+RuntimeError: private sidecar not ready in 120 seconds

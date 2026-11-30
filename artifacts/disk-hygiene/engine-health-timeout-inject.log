@@ -1,0 +1,49 @@
+﻿node.exe : [33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned t
+o become the default in a future major version of Vite:
+所在位置 行:1 字符: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Administrator\AppData\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([33m(!) Your V...ersion of Vite::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/views/EngineHealthView.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 423[2mms[22m[39m
+[31m     [31m×[31m health 打开挂住：整页不阻塞，只有该数据源一行标超时[39m[32m 277[2mms[22m[39m
+     [32m✓[39m 打开模型配置 code!=0：展示后端 message，不清空错误[32m 63[2mms[22m[39m
+     [32m✓[39m 新增 MCP ok:false：显示 error 且保留表单输入[32m 51[2mms[22m[39m
+     [32m✓[39m 只读报告：有数据渲染 JSON，空返回明说「后端未返回」[32m 31[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/views/EngineHealthView.test.ts[2m > [22mEngineHealthView business failures[2m > [22mh
+ealth 打开挂住：整页不阻塞，只有该数据源一行标超时
+[31m[1mAssertionError[22m: expected 'Engine health · Models · ModesCapabil…' to contain 'Rust model profiles (models
+.profiles.…'[39m
+
+Expected: [32m"Rust model profiles (models.profiles.list)"[39m
+Received: [31m"Engine health · Models · ModesCapability transparency: capability health / Rust model profiles / heavy 
+runtimes / runtime modesRefreshmodel.deepseek.render / model.deepseek.parsemodel.deepseek.rendermodel.deepseek.parseses
+sion.budget.get / session.budget.setsession.budget.getsession.budget.setregistry.*registry.registerregistry.unregisterr
+egistry.statusprompt.contract.report prompt.contract.report capability.router.report capability.router.report budget.en
+ergy.report budget.energy.report "[39m
+
+[36m [2m❯[22m src/views/EngineHealthView.test.ts:[2m99:28[22m[39m
+    [90m 97|[39m
+    [90m 98|[39m     [90m// 页面主体已可用：另外五个数据源照常渲染（它们与 health 并行，不等它）。[39m
+    [90m 99|[39m     expect(el.textContent).toContain(i18n.global.t('engineHealth.profi…
+    [90m   |[39m                            [31m^[39m
+    [90m100|[39m     [90m// 该行显示失败态：标出是哪个数据源、为什么没拿到。[39m
+    [90m101|[39m     const row = el.querySelector('[data-testid="engine-load-failure-he…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m3 passed[39m[22m[90m (4)[39m
+[2m   Start at [22m 05:22:15
+[2m   Duration [22m 3.63s[2m (transform 1.56s, setup 0ms, import 1.77s, tests 423ms, environment 811ms)[22m
+

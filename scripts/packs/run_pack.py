@@ -19,7 +19,9 @@
 
 from __future__ import annotations
 
+import html
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -446,6 +448,71 @@ def three_d_plan(params: dict, output_dir: Path, action: str) -> dict:
     }
 
 
+def text_field(params, key, limit):
+    value = params.get(key)
+    if not isinstance(value, str) or not 0 < len(value.strip()) <= limit:
+        raise ValueError(f"{key} 必须为 1–{limit} 字符的文本")
+    value = value.strip()
+    if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", value):
+        raise ValueError(f"{key} 含无效字符")
+    return value
+
+
+def title_card(params):
+    title = html.escape(text_field(params, 'title', 48))
+    size = params.get('size', '1024x1024')
+    if size not in ('1024x1024', '1536x1024', '1024x1536'):
+        raise ValueError('不支持的画布尺寸')
+    w, h = size.split('x')
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">'
+           f'<title>{title}</title><rect width="100%" height="100%" fill="midnightblue"/>'
+           f'<text x="50%" y="52%" text-anchor="middle" font-family="sans-serif" '
+           f'font-size="{min(84, int(w) // (len(params["title"].strip()) + 2))}" fill="white">{title}</text></svg>')
+    return 'cover.svg', 'image/svg+xml', svg
+
+
+def sqlite_schema(params):
+    table = text_field(params, 'table', 64)
+    columns = text_field(params, 'columns', 2048).splitlines()
+    identifier = r'[A-Za-z_][A-Za-z0-9_]{0,63}'
+    if not re.fullmatch(identifier, table) or table.lower().startswith('sqlite_'):
+        raise ValueError('无效的 SQLite 表名')
+    fields = []
+    seen = set()
+    for line in columns:
+        match = re.fullmatch(fr'({identifier})\s+(INTEGER|TEXT|REAL|BLOB|NUMERIC)', line.strip(), re.I | re.ASCII)
+        if not match or match[1].lower() in seen:
+            raise ValueError('每行填写唯一列名和 SQLite 类型，例如 name TEXT')
+        seen.add(match[1].lower())
+        fields.append(f'  "{match[1]}" {match[2].upper()}')
+    return 'schema.sql', 'application/sql', f'CREATE TABLE "{table}" (\n' + ',\n'.join(fields) + '\n);\n'
+
+
+def api_contract(params):
+    path = text_field(params, 'path', 256)
+    if not re.fullmatch(r'/(?:[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*)?', path):
+        raise ValueError('请输入静态端点路径，例如 /items')
+    title = text_field(params, 'title', 128)
+    contract = {'openapi': '3.1.0', 'info': {'title': title, 'version': '1.0.0'},
+                'paths': {path: {'get': {'responses': {'200': {'description': 'OK'}}}}}}
+    return 'openapi.json', 'application/json', json.dumps(contract, ensure_ascii=False, indent=2)
+
+
+def static_page(params):
+    title = html.escape(text_field(params, 'title', 128))
+    paragraphs = ''.join(f'<p>{html.escape(line)}</p>' for line in text_field(params, 'content', 8192).splitlines() if line.strip())
+    page = (f'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" '
+            f'content="width=device-width,initial-scale=1"><title>{title}</title></head>'
+            f'<body><main><h1>{title}</h1>{paragraphs}</main></body></html>')
+    return 'index.html', 'text/html', page
+
+
+OFFLINE_ACTIONS = {
+    'image-design': ('design', title_card), 'database-design': ('schema', sqlite_schema),
+    'backend-dev': ('openapi', api_contract), 'frontend-dev': ('page', static_page),
+}
+
+
 # ── 入口 ────────────────────────────────────────────────────────────────────
 
 
@@ -496,7 +563,17 @@ def main() -> int:
     started = time.time()
 
     try:
-        if pack_id == "audio-editing":
+        if pack_id in OFFLINE_ACTIONS:
+            expected, generate = OFFLINE_ACTIONS[pack_id]
+            if action != expected:
+                raise ValueError(f"未知动作 {action}，可选 {expected}")
+            name, mime, content = generate(params)
+            out = output_dir / name
+            with out.open('x', encoding='utf-8', newline='\n') as stream:
+                stream.write(content)
+            result = {'ok': True, 'files': [{'name': name, 'path': str(out), 'mime': mime}],
+                      'preview': {'kind': 'none'}, 'summary': f'已生成 {name}'}
+        elif pack_id == "audio-editing":
             handler = {
                 "trim": audio_trim,
                 "concat": audio_concat,

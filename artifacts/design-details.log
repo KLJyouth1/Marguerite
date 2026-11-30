@@ -1,0 +1,3 @@
+usage: check-design-authority.py [-h] [--write-baseline] [--strict] [--list]
+                                 [--json] [--self-check]
+check-design-authority.py: error: unrecognized arguments: --details

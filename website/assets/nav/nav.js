@@ -17,6 +17,8 @@
       desc: '桌面工作台、推理入口与能力边界。先知道它是什么，再决定怎么用。',
       links: [
         { title: '产品总览', note: '桌面端、核心能力与适用场景', href: 'pro.html' },
+        { title: '动画项目实录', note: '《鹈鹕送鱼》的需求、分镜与成片', href: 'pro.html#case' },
+        { title: '下载与校验', note: 'Windows x64 安装包与 SHA256', href: 'download.html' },
         { title: '模型与方案', note: '模型目录、Token 包与订阅权益', href: 'pro.html#plans' },
         { title: '能力边界', note: '一个核心、四种入口，明确不做什么', href: 'index.html#capabilities' },
         { title: '技术文档', note: 'API、架构、部署与可验证证据', href: 'docs.html' }
@@ -61,7 +63,6 @@
       desc: '协议、下载校验与更新记录。规则写在前面，证据留在后面。',
       links: [
         { title: '协议中心', note: '用户、隐私、买家与卖家协议', href: 'legal.html' },
-        { title: '下载与校验', note: '安装包、哈希与离线 WebView2', href: 'download.html' },
         { title: '更新日志', note: '版本变化与已知问题', href: 'changelog.html' },
         { title: '开发记录', note: '设计取舍与实现证据', href: 'field-notes.html' }
       ]
@@ -274,10 +275,11 @@
 
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') {
+      if (mobileHost && !mobileHost.hidden && existingToggle) existingToggle.focus();
       closeMega(true);
       closeMobileMenu();
     }
-  });
+  }, true);
 
   document.addEventListener('click', function (event) {
     if (!mega.classList.contains('is-open')) return;
@@ -292,6 +294,7 @@
 
   window.addEventListener('resize', function () {
     if (window.innerWidth <= 1024) closeMega(false);
+    else if (mobileHost && !mobileHost.hidden) closeMobileMenu();
   });
 
   /* ---- 移动端：复用原菜单容器，注入分组折叠 ------------------------- */
@@ -420,7 +423,7 @@
     var map = {
       'index.html': 'product',
       'pro.html': 'product',
-      'product.html': 'product',
+      'product.html': 'market',
       'omnipilot.html': 'product',
       'docs.html': 'product',
       'ecosystem.html': 'market',
@@ -434,7 +437,7 @@
       'checkout.html': 'console',
       'account': 'console',
       'admin': 'console',
-      'download.html': 'trust',
+      'download.html': 'product',
       'legal.html': 'trust',
       'changelog.html': 'trust',
       'field-notes.html': 'trust'

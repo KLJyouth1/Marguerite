@@ -1,0 +1,556 @@
+
+Running 10 tests using 1 worker
+
+  x   1 [chromium] › e2e\pet.spec.ts:26:3 › Pet 3D 页面握手（/control/pet） › pet.list RPC → 6 款皮肤卡片（1 猫 + 4 精灵 + 公主） (1.4s)
+  x   2 [chromium] › e2e\pet.spec.ts:26:3 › Pet 3D 页面握手（/control/pet） › pet.list RPC → 6 款皮肤卡片（1 猫 + 4 精灵 + 公主） (retry #1) (1.3s)
+  x   3 [chromium] › e2e\pet.spec.ts:44:3 › Pet 3D 页面握手（/control/pet） › 舞台挂载真实渲染器：3D canvas 或 2.5D SVG（二选一，不得并存/空白） (1.2s)
+  x   4 [chromium] › e2e\pet.spec.ts:44:3 › Pet 3D 页面握手（/control/pet） › 舞台挂载真实渲染器：3D canvas 或 2.5D SVG（二选一，不得并存/空白） (retry #1) (1.3s)
+  x   5 [chromium] › e2e\pet.spec.ts:81:3 › Pet 3D 页面握手（/control/pet） › 情绪与数值来自 pet.status（观察口真实接线，不是死代码） (1.4s)
+  x   6 [chromium] › e2e\pet.spec.ts:81:3 › Pet 3D 页面握手（/control/pet） › 情绪与数值来自 pet.status（观察口真实接线，不是死代码） (retry #1) (1.3s)
+  x   7 [chromium] › e2e\pet.spec.ts:99:3 › Pet 3D 页面握手（/control/pet） › 视口缩放后渲染器仍完整成形 (1.2s)
+  x   8 [chromium] › e2e\pet.spec.ts:99:3 › Pet 3D 页面握手（/control/pet） › 视口缩放后渲染器仍完整成形 (retry #1) (1.3s)
+  x   9 [chromium] › e2e\pet.spec.ts:120:3 › Pet 3D 页面握手（/control/pet） › 悬停 → 聚焦态进出（局部注视已接线，不是死代码） (1.2s)
+  x  10 [chromium] › e2e\pet.spec.ts:120:3 › Pet 3D 页面握手（/control/pet） › 悬停 → 聚焦态进出（局部注视已接线，不是死代码） (retry #1) (1.3s)
+  x  11 [chromium] › e2e\pet.spec.ts:136:3 › Pet 3D 页面握手（/control/pet） › 顺毛抚摸 → pet.triggerAction 往返后状态更新且无错误横幅 (1.2s)
+  x  12 [chromium] › e2e\pet.spec.ts:136:3 › Pet 3D 页面握手（/control/pet） › 顺毛抚摸 → pet.triggerAction 往返后状态更新且无错误横幅 (retry #1) (1.3s)
+  x  13 [chromium] › e2e\pet.spec.ts:168:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 透明舞台 + 独立渲染器挂载（3D 或 2.5D，二选一） (1.3s)
+  x  14 [chromium] › e2e\pet.spec.ts:168:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 透明舞台 + 独立渲染器挂载（3D 或 2.5D，二选一） (retry #1) (1.3s)
+  x  15 [chromium] › e2e\pet.spec.ts:190:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 右键菜单 → 互动/隐藏/设置三项（设置如实禁用） (1.5s)
+  x  16 [chromium] › e2e\pet.spec.ts:190:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 右键菜单 → 互动/隐藏/设置三项（设置如实禁用） (retry #1) (1.3s)
+  x  17 [chromium] › e2e\pet.spec.ts:201:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 双击舞台 → 抚摸 RPC 往返（好感度递增） (1.8s)
+  x  18 [chromium] › e2e\pet.spec.ts:201:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 双击舞台 → 抚摸 RPC 往返（好感度递增） (retry #1) (1.3s)
+  x  19 [chromium] › e2e\pet.spec.ts:213:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 心情胶囊随 pet.status 渲染（左下有真实数值） (1.2s)
+  x  20 [chromium] › e2e\pet.spec.ts:213:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 心情胶囊随 pet.status 渲染（左下有真实数值） (retry #1) (1.3s)
+
+
+  1) [chromium] › e2e\pet.spec.ts:26:3 › Pet 3D 页面握手（/control/pet） › pet.list RPC → 6 款皮肤卡片（1 猫 + 4 精灵 + 公主） 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet", waiting until "load"[22m
+
+
+      17 | test.describe('Pet 3D 页面握手（/control/pet）', () => {
+      18 |   test.beforeEach(async ({ page }) => {
+    > 19 |     await page.goto(CONTROL_URL + 'pet')
+         |                ^
+      20 |     // 等待 WebSocket 就绪（RPC 通道）
+      21 |     await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
+      22 |     await expect(page.locator('.pet3d-stage')).toBeVisible()
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:19:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-p-5c41f--RPC-→-6-款皮肤卡片（1-猫-4-精灵-公主）-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-3D-页面握手（-control-p-5c41f--RPC-→-6-款皮肤卡片（1-猫-4-精灵-公主）-chromium\error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet", waiting until "load"[22m
+
+
+      17 | test.describe('Pet 3D 页面握手（/control/pet）', () => {
+      18 |   test.beforeEach(async ({ page }) => {
+    > 19 |     await page.goto(CONTROL_URL + 'pet')
+         |                ^
+      20 |     // 等待 WebSocket 就绪（RPC 通道）
+      21 |     await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
+      22 |     await expect(page.locator('.pet3d-stage')).toBeVisible()
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:19:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-p-5c41f--RPC-→-6-款皮肤卡片（1-猫-4-精灵-公主）-chromium-retry1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-3D-页面握手（-control-p-5c41f--RPC-→-6-款皮肤卡片（1-猫-4-精灵-公主）-chromium-retry1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-p-5c41f--RPC-→-6-款皮肤卡片（1-猫-4-精灵-公主）-chromium-retry1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\pet-Pet-3D-页面握手（-control-p-5c41f--RPC-→-6-款皮肤卡片（1-猫-4-精灵-公主）-chromium-retry1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e\pet.spec.ts:44:3 › Pet 3D 页面握手（/control/pet） › 舞台挂载真实渲染器：3D canvas 或 2.5D SVG（二选一，不得并存/空白） 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet", waiting until "load"[22m
+
+
+      17 | test.describe('Pet 3D 页面握手（/control/pet）', () => {
+      18 |   test.beforeEach(async ({ page }) => {
+    > 19 |     await page.goto(CONTROL_URL + 'pet')
+         |                ^
+      20 |     // 等待 WebSocket 就绪（RPC 通道）
+      21 |     await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
+      22 |     await expect(page.locator('.pet3d-stage')).toBeVisible()
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:19:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-p-ae447-vas-或-2-5D-SVG（二选一，不得并存-空白）-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-3D-页面握手（-control-p-ae447-vas-或-2-5D-SVG（二选一，不得并存-空白）-chromium\error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet", waiting until "load"[22m
+
+
+      17 | test.describe('Pet 3D 页面握手（/control/pet）', () => {
+      18 |   test.beforeEach(async ({ page }) => {
+    > 19 |     await page.goto(CONTROL_URL + 'pet')
+         |                ^
+      20 |     // 等待 WebSocket 就绪（RPC 通道）
+      21 |     await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
+      22 |     await expect(page.locator('.pet3d-stage')).toBeVisible()
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:19:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-p-ae447-vas-或-2-5D-SVG（二选一，不得并存-空白）-chromium-retry1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-3D-页面握手（-control-p-ae447-vas-或-2-5D-SVG（二选一，不得并存-空白）-chromium-retry1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-p-ae447-vas-或-2-5D-SVG（二选一，不得并存-空白）-chromium-retry1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\pet-Pet-3D-页面握手（-control-p-ae447-vas-或-2-5D-SVG（二选一，不得并存-空白）-chromium-retry1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › e2e\pet.spec.ts:81:3 › Pet 3D 页面握手（/control/pet） › 情绪与数值来自 pet.status（观察口真实接线，不是死代码） 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet", waiting until "load"[22m
+
+
+      17 | test.describe('Pet 3D 页面握手（/control/pet）', () => {
+      18 |   test.beforeEach(async ({ page }) => {
+    > 19 |     await page.goto(CONTROL_URL + 'pet')
+         |                ^
+      20 |     // 等待 WebSocket 就绪（RPC 通道）
+      21 |     await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
+      22 |     await expect(page.locator('.pet3d-stage')).toBeVisible()
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:19:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-p-4a5dd-自-pet-status（观察口真实接线，不是死代码）-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-3D-页面握手（-control-p-4a5dd-自-pet-status（观察口真实接线，不是死代码）-chromium\error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet", waiting until "load"[22m
+
+
+      17 | test.describe('Pet 3D 页面握手（/control/pet）', () => {
+      18 |   test.beforeEach(async ({ page }) => {
+    > 19 |     await page.goto(CONTROL_URL + 'pet')
+         |                ^
+      20 |     // 等待 WebSocket 就绪（RPC 通道）
+      21 |     await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
+      22 |     await expect(page.locator('.pet3d-stage')).toBeVisible()
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:19:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-p-4a5dd-自-pet-status（观察口真实接线，不是死代码）-chromium-retry1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-3D-页面握手（-control-p-4a5dd-自-pet-status（观察口真实接线，不是死代码）-chromium-retry1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-p-4a5dd-自-pet-status（观察口真实接线，不是死代码）-chromium-retry1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\pet-Pet-3D-页面握手（-control-p-4a5dd-自-pet-status（观察口真实接线，不是死代码）-chromium-retry1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › e2e\pet.spec.ts:99:3 › Pet 3D 页面握手（/control/pet） › 视口缩放后渲染器仍完整成形 ─────────────────
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet", waiting until "load"[22m
+
+
+      17 | test.describe('Pet 3D 页面握手（/control/pet）', () => {
+      18 |   test.beforeEach(async ({ page }) => {
+    > 19 |     await page.goto(CONTROL_URL + 'pet')
+         |                ^
+      20 |     // 等待 WebSocket 就绪（RPC 通道）
+      21 |     await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
+      22 |     await expect(page.locator('.pet3d-stage')).toBeVisible()
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:19:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-pet）-视口缩放后渲染器仍完整成形-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-3D-页面握手（-control-pet）-视口缩放后渲染器仍完整成形-chromium\error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet", waiting until "load"[22m
+
+
+      17 | test.describe('Pet 3D 页面握手（/control/pet）', () => {
+      18 |   test.beforeEach(async ({ page }) => {
+    > 19 |     await page.goto(CONTROL_URL + 'pet')
+         |                ^
+      20 |     // 等待 WebSocket 就绪（RPC 通道）
+      21 |     await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
+      22 |     await expect(page.locator('.pet3d-stage')).toBeVisible()
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:19:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-pet）-视口缩放后渲染器仍完整成形-chromium-retry1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-3D-页面握手（-control-pet）-视口缩放后渲染器仍完整成形-chromium-retry1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-pet）-视口缩放后渲染器仍完整成形-chromium-retry1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\pet-Pet-3D-页面握手（-control-pet）-视口缩放后渲染器仍完整成形-chromium-retry1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [chromium] › e2e\pet.spec.ts:120:3 › Pet 3D 页面握手（/control/pet） › 悬停 → 聚焦态进出（局部注视已接线，不是死代码） ────
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet", waiting until "load"[22m
+
+
+      17 | test.describe('Pet 3D 页面握手（/control/pet）', () => {
+      18 |   test.beforeEach(async ({ page }) => {
+    > 19 |     await page.goto(CONTROL_URL + 'pet')
+         |                ^
+      20 |     // 等待 WebSocket 就绪（RPC 通道）
+      21 |     await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
+      22 |     await expect(page.locator('.pet3d-stage')).toBeVisible()
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:19:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-pet）-悬停-→-聚焦态进出（局部注视已接线，不是死代码）-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-3D-页面握手（-control-pet）-悬停-→-聚焦态进出（局部注视已接线，不是死代码）-chromium\error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet", waiting until "load"[22m
+
+
+      17 | test.describe('Pet 3D 页面握手（/control/pet）', () => {
+      18 |   test.beforeEach(async ({ page }) => {
+    > 19 |     await page.goto(CONTROL_URL + 'pet')
+         |                ^
+      20 |     // 等待 WebSocket 就绪（RPC 通道）
+      21 |     await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
+      22 |     await expect(page.locator('.pet3d-stage')).toBeVisible()
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:19:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-pet）-悬停-→-聚焦态进出（局部注视已接线，不是死代码）-chromium-retry1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-3D-页面握手（-control-pet）-悬停-→-聚焦态进出（局部注视已接线，不是死代码）-chromium-retry1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-pet）-悬停-→-聚焦态进出（局部注视已接线，不是死代码）-chromium-retry1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\pet-Pet-3D-页面握手（-control-pet）-悬停-→-聚焦态进出（局部注视已接线，不是死代码）-chromium-retry1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) [chromium] › e2e\pet.spec.ts:136:3 › Pet 3D 页面握手（/control/pet） › 顺毛抚摸 → pet.triggerAction 往返后状态更新且无错误横幅 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet", waiting until "load"[22m
+
+
+      17 | test.describe('Pet 3D 页面握手（/control/pet）', () => {
+      18 |   test.beforeEach(async ({ page }) => {
+    > 19 |     await page.goto(CONTROL_URL + 'pet')
+         |                ^
+      20 |     // 等待 WebSocket 就绪（RPC 通道）
+      21 |     await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
+      22 |     await expect(page.locator('.pet3d-stage')).toBeVisible()
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:19:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-p-83a67-triggerAction-往返后状态更新且无错误横幅-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-3D-页面握手（-control-p-83a67-triggerAction-往返后状态更新且无错误横幅-chromium\error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet", waiting until "load"[22m
+
+
+      17 | test.describe('Pet 3D 页面握手（/control/pet）', () => {
+      18 |   test.beforeEach(async ({ page }) => {
+    > 19 |     await page.goto(CONTROL_URL + 'pet')
+         |                ^
+      20 |     // 等待 WebSocket 就绪（RPC 通道）
+      21 |     await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
+      22 |     await expect(page.locator('.pet3d-stage')).toBeVisible()
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:19:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-p-83a67-triggerAction-往返后状态更新且无错误横幅-chromium-retry1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-3D-页面握手（-control-p-83a67-triggerAction-往返后状态更新且无错误横幅-chromium-retry1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\pet-Pet-3D-页面握手（-control-p-83a67-triggerAction-往返后状态更新且无错误横幅-chromium-retry1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\pet-Pet-3D-页面握手（-control-p-83a67-triggerAction-往返后状态更新且无错误横幅-chromium-retry1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7) [chromium] › e2e\pet.spec.ts:168:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 透明舞台 + 独立渲染器挂载（3D 或 2.5D，二选一） 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet-overlay
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet-overlay", waiting until "load"[22m
+
+
+      157 |       ;(window as unknown as Record<string, unknown>).MargueriteDesktop = true
+      158 |     })
+    > 159 |     await page.goto(CONTROL_URL + 'pet-overlay')
+          |                ^
+      160 |     // 悬浮窗刻意隐藏整个应用外壳：状态带可能不可见、也可能随外壳一起不挂载，
+      161 |     // 因此握手判据取「由 pet.status RPC 驱动的心情胶囊已出现」——它比连接芯片
+      162 |     // 更贴近这条路由的真实前置（胶囊有真实数值即证明 WS/RPC 已通）。
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:159:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-Overlay-悬浮窗握手（-pet-bf5c2-透明舞台-独立渲染器挂载（3D-或-2-5D，二选一）-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-Overlay-悬浮窗握手（-pet-bf5c2-透明舞台-独立渲染器挂载（3D-或-2-5D，二选一）-chromium\error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet-overlay
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet-overlay", waiting until "load"[22m
+
+
+      157 |       ;(window as unknown as Record<string, unknown>).MargueriteDesktop = true
+      158 |     })
+    > 159 |     await page.goto(CONTROL_URL + 'pet-overlay')
+          |                ^
+      160 |     // 悬浮窗刻意隐藏整个应用外壳：状态带可能不可见、也可能随外壳一起不挂载，
+      161 |     // 因此握手判据取「由 pet.status RPC 驱动的心情胶囊已出现」——它比连接芯片
+      162 |     // 更贴近这条路由的真实前置（胶囊有真实数值即证明 WS/RPC 已通）。
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:159:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-Overlay-悬浮窗握手（-pet-bf5c2-透明舞台-独立渲染器挂载（3D-或-2-5D，二选一）-chromium-retry1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-Overlay-悬浮窗握手（-pet-bf5c2-透明舞台-独立渲染器挂载（3D-或-2-5D，二选一）-chromium-retry1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\pet-Pet-Overlay-悬浮窗握手（-pet-bf5c2-透明舞台-独立渲染器挂载（3D-或-2-5D，二选一）-chromium-retry1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\pet-Pet-Overlay-悬浮窗握手（-pet-bf5c2-透明舞台-独立渲染器挂载（3D-或-2-5D，二选一）-chromium-retry1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  8) [chromium] › e2e\pet.spec.ts:190:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 右键菜单 → 互动/隐藏/设置三项（设置如实禁用） 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet-overlay
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet-overlay", waiting until "load"[22m
+
+
+      157 |       ;(window as unknown as Record<string, unknown>).MargueriteDesktop = true
+      158 |     })
+    > 159 |     await page.goto(CONTROL_URL + 'pet-overlay')
+          |                ^
+      160 |     // 悬浮窗刻意隐藏整个应用外壳：状态带可能不可见、也可能随外壳一起不挂载，
+      161 |     // 因此握手判据取「由 pet.status RPC 驱动的心情胶囊已出现」——它比连接芯片
+      162 |     // 更贴近这条路由的真实前置（胶囊有真实数值即证明 WS/RPC 已通）。
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:159:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-Overlay-悬浮窗握手（-pet-f9647-）-右键菜单-→-互动-隐藏-设置三项（设置如实禁用）-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-Overlay-悬浮窗握手（-pet-f9647-）-右键菜单-→-互动-隐藏-设置三项（设置如实禁用）-chromium\error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet-overlay
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet-overlay", waiting until "load"[22m
+
+
+      157 |       ;(window as unknown as Record<string, unknown>).MargueriteDesktop = true
+      158 |     })
+    > 159 |     await page.goto(CONTROL_URL + 'pet-overlay')
+          |                ^
+      160 |     // 悬浮窗刻意隐藏整个应用外壳：状态带可能不可见、也可能随外壳一起不挂载，
+      161 |     // 因此握手判据取「由 pet.status RPC 驱动的心情胶囊已出现」——它比连接芯片
+      162 |     // 更贴近这条路由的真实前置（胶囊有真实数值即证明 WS/RPC 已通）。
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:159:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-Overlay-悬浮窗握手（-pet-f9647-）-右键菜单-→-互动-隐藏-设置三项（设置如实禁用）-chromium-retry1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-Overlay-悬浮窗握手（-pet-f9647-）-右键菜单-→-互动-隐藏-设置三项（设置如实禁用）-chromium-retry1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\pet-Pet-Overlay-悬浮窗握手（-pet-f9647-）-右键菜单-→-互动-隐藏-设置三项（设置如实禁用）-chromium-retry1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\pet-Pet-Overlay-悬浮窗握手（-pet-f9647-）-右键菜单-→-互动-隐藏-设置三项（设置如实禁用）-chromium-retry1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  9) [chromium] › e2e\pet.spec.ts:201:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 双击舞台 → 抚摸 RPC 往返（好感度递增） 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet-overlay
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet-overlay", waiting until "load"[22m
+
+
+      157 |       ;(window as unknown as Record<string, unknown>).MargueriteDesktop = true
+      158 |     })
+    > 159 |     await page.goto(CONTROL_URL + 'pet-overlay')
+          |                ^
+      160 |     // 悬浮窗刻意隐藏整个应用外壳：状态带可能不可见、也可能随外壳一起不挂载，
+      161 |     // 因此握手判据取「由 pet.status RPC 驱动的心情胶囊已出现」——它比连接芯片
+      162 |     // 更贴近这条路由的真实前置（胶囊有真实数值即证明 WS/RPC 已通）。
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:159:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-Overlay-悬浮窗握手（-pet-overlay）-双击舞台-→-抚摸-RPC-往返（好感度递增）-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-Overlay-悬浮窗握手（-pet-overlay）-双击舞台-→-抚摸-RPC-往返（好感度递增）-chromium\error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet-overlay
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet-overlay", waiting until "load"[22m
+
+
+      157 |       ;(window as unknown as Record<string, unknown>).MargueriteDesktop = true
+      158 |     })
+    > 159 |     await page.goto(CONTROL_URL + 'pet-overlay')
+          |                ^
+      160 |     // 悬浮窗刻意隐藏整个应用外壳：状态带可能不可见、也可能随外壳一起不挂载，
+      161 |     // 因此握手判据取「由 pet.status RPC 驱动的心情胶囊已出现」——它比连接芯片
+      162 |     // 更贴近这条路由的真实前置（胶囊有真实数值即证明 WS/RPC 已通）。
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:159:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-Overlay-悬浮窗握手（-pet-overlay）-双击舞台-→-抚摸-RPC-往返（好感度递增）-chromium-retry1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-Overlay-悬浮窗握手（-pet-overlay）-双击舞台-→-抚摸-RPC-往返（好感度递增）-chromium-retry1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\pet-Pet-Overlay-悬浮窗握手（-pet-overlay）-双击舞台-→-抚摸-RPC-往返（好感度递增）-chromium-retry1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\pet-Pet-Overlay-悬浮窗握手（-pet-overlay）-双击舞台-→-抚摸-RPC-往返（好感度递增）-chromium-retry1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  10) [chromium] › e2e\pet.spec.ts:213:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 心情胶囊随 pet.status 渲染（左下有真实数值） 
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet-overlay
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet-overlay", waiting until "load"[22m
+
+
+      157 |       ;(window as unknown as Record<string, unknown>).MargueriteDesktop = true
+      158 |     })
+    > 159 |     await page.goto(CONTROL_URL + 'pet-overlay')
+          |                ^
+      160 |     // 悬浮窗刻意隐藏整个应用外壳：状态带可能不可见、也可能随外壳一起不挂载，
+      161 |     // 因此握手判据取「由 pet.status RPC 驱动的心情胶囊已出现」——它比连接芯片
+      162 |     // 更贴近这条路由的真实前置（胶囊有真实数值即证明 WS/RPC 已通）。
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:159:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-Overlay-悬浮窗握手（-pet-82f15-情胶囊随-pet-status-渲染（左下有真实数值）-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-Overlay-悬浮窗握手（-pet-82f15-情胶囊随-pet-status-渲染（左下有真实数值）-chromium\error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/pet-overlay
+    Call log:
+    [2m  - navigating to "http://127.0.0.1:18791/control/pet-overlay", waiting until "load"[22m
+
+
+      157 |       ;(window as unknown as Record<string, unknown>).MargueriteDesktop = true
+      158 |     })
+    > 159 |     await page.goto(CONTROL_URL + 'pet-overlay')
+          |                ^
+      160 |     // 悬浮窗刻意隐藏整个应用外壳：状态带可能不可见、也可能随外壳一起不挂载，
+      161 |     // 因此握手判据取「由 pet.status RPC 驱动的心情胶囊已出现」——它比连接芯片
+      162 |     // 更贴近这条路由的真实前置（胶囊有真实数值即证明 WS/RPC 已通）。
+        at D:\Downloads\Marguerite\webui\e2e\pet.spec.ts:159:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\pet-Pet-Overlay-悬浮窗握手（-pet-82f15-情胶囊随-pet-status-渲染（左下有真实数值）-chromium-retry1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\pet-Pet-Overlay-悬浮窗握手（-pet-82f15-情胶囊随-pet-status-渲染（左下有真实数值）-chromium-retry1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\pet-Pet-Overlay-悬浮窗握手（-pet-82f15-情胶囊随-pet-status-渲染（左下有真实数值）-chromium-retry1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\pet-Pet-Overlay-悬浮窗握手（-pet-82f15-情胶囊随-pet-status-渲染（左下有真实数值）-chromium-retry1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  10 failed
+    [chromium] › e2e\pet.spec.ts:26:3 › Pet 3D 页面握手（/control/pet） › pet.list RPC → 6 款皮肤卡片（1 猫 + 4 精灵 + 公主） 
+    [chromium] › e2e\pet.spec.ts:44:3 › Pet 3D 页面握手（/control/pet） › 舞台挂载真实渲染器：3D canvas 或 2.5D SVG（二选一，不得并存/空白） 
+    [chromium] › e2e\pet.spec.ts:81:3 › Pet 3D 页面握手（/control/pet） › 情绪与数值来自 pet.status（观察口真实接线，不是死代码） 
+    [chromium] › e2e\pet.spec.ts:99:3 › Pet 3D 页面握手（/control/pet） › 视口缩放后渲染器仍完整成形 ──────────────────
+    [chromium] › e2e\pet.spec.ts:120:3 › Pet 3D 页面握手（/control/pet） › 悬停 → 聚焦态进出（局部注视已接线，不是死代码） ─────
+    [chromium] › e2e\pet.spec.ts:136:3 › Pet 3D 页面握手（/control/pet） › 顺毛抚摸 → pet.triggerAction 往返后状态更新且无错误横幅 
+    [chromium] › e2e\pet.spec.ts:168:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 透明舞台 + 独立渲染器挂载（3D 或 2.5D，二选一） 
+    [chromium] › e2e\pet.spec.ts:190:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 右键菜单 → 互动/隐藏/设置三项（设置如实禁用） 
+    [chromium] › e2e\pet.spec.ts:201:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 双击舞台 → 抚摸 RPC 往返（好感度递增） ─
+    [chromium] › e2e\pet.spec.ts:213:3 › Pet Overlay 悬浮窗握手（/pet-overlay） › 心情胶囊随 pet.status 渲染（左下有真实数值） 

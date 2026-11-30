@@ -561,21 +561,24 @@ pub fn item_view(i: &QueueItem) -> serde_json::Value {
 mod tests {
     use super::*;
 
-    /// SQLite 测试依赖进程级环境变量 + 全局态，串行执行。
-    static QUEUE_TESTS_LOCK: Mutex<()> = Mutex::new(());
+    use crate::tests::test_serialization::{lock_blocking, unique_temp_path, EnvVarGuard};
 
-    fn with_temp_db(tag: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("marguerite_queue_t_{}_{}", tag, std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+    /// SQLite 测试依赖进程级环境变量 + 全局态，全部经统一闸串行执行。
+    fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+        lock_blocking()
+    }
+
+    fn with_temp_db(tag: &str) -> (std::path::PathBuf, EnvVarGuard) {
+        let dir = unique_temp_path(tag);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("queue.db");
-        std::env::set_var("MARGUERITE_QUEUE_DB", path.as_os_str());
-        path
+        let guard = EnvVarGuard::set("MARGUERITE_QUEUE_DB", path.as_os_str());
+        (path, guard)
     }
 
     #[test]
     fn enqueue_lists_backlog() {
-        let _g = QUEUE_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut q = TaskQueue::new();
         let a = q.enqueue("整理文档", "t1", "agent", "s1", 5);
         let b = q.enqueue("生成报告", "t2", "executor", "s1", 1);
@@ -588,7 +591,7 @@ mod tests {
 
     #[test]
     fn lifecycle_start_pause_resume_cancel() {
-        let _g = QUEUE_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut q = TaskQueue::new();
         let id = q.enqueue("x", "g", "agent", "s", 1);
         assert!(q.start(&id));
@@ -609,7 +612,7 @@ mod tests {
 
     #[test]
     fn complete_and_fail() {
-        let _g = QUEUE_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut q = TaskQueue::new();
         let ok = q.enqueue("ok", "g", "agent", "s", 0);
         assert!(q.start(&ok));
@@ -625,7 +628,7 @@ mod tests {
 
     #[test]
     fn unknown_id_operations_fail() {
-        let _g = QUEUE_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut q = TaskQueue::new();
         assert!(!q.start("q_zzz"));
         assert!(!q.pause("q_zzz"));
@@ -638,7 +641,7 @@ mod tests {
 
     #[test]
     fn next_pending_prefers_priority_then_oldest() {
-        let _g = QUEUE_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut q = TaskQueue::new();
         q.enqueue("low", "g", "agent", "s", 9);
         q.enqueue("high", "g", "agent", "s", 1);
@@ -653,7 +656,7 @@ mod tests {
 
     #[test]
     fn move_step_reorders_queued_priority() {
-        let _g = QUEUE_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut q = TaskQueue::new();
         let a = q.enqueue("a", "g", "agent", "s", 3);
         let b = q.enqueue("b", "g", "agent", "s", 2);
@@ -802,8 +805,8 @@ mod tests {
 
     #[test]
     fn persists_and_restores_across_sessions() {
-        let _g = QUEUE_TESTS_LOCK.lock().unwrap();
-        let path = with_temp_db("p1");
+        let _g = lock_tests();
+        let (path, _db_env) = with_temp_db("p1");
         {
             let mut q = TaskQueue::new();
             let id = q.enqueue("跨会话任务", "goal1", "bloom", "sess_a", 3);
@@ -846,8 +849,8 @@ mod tests {
 
     #[test]
     fn persists_running_and_completed() {
-        let _g = QUEUE_TESTS_LOCK.lock().unwrap();
-        let path = with_temp_db("p2");
+        let _g = lock_tests();
+        let (path, _db_env) = with_temp_db("p2");
         {
             let mut q = TaskQueue::new();
             let a = q.enqueue("run", "g", "agent", "s", 0);

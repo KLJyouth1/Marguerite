@@ -1,0 +1,8 @@
+== disk-hygiene APPLY == 2026-11-11 08:56:15
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[PATH] 249.51 MB / 5850 files | D:\Downloads\Marguerite\.git\objects
+[PHASE] dedupe 1 -> 1 candidates in 0s
+
+== 硬拦截（保护名单）==
+[BLOCK] 249.51 MB / 5850 files | D:\Downloads\Marguerite\.git\objects | 硬拦截（显式路径命中保护名单）：git 对象库
+命中 1 项硬拦截 → 整轮终止，未删除任何文件（dry-run 与 -Apply 一致）。

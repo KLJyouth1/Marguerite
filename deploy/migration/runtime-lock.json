@@ -1,0 +1,10 @@
+{
+  "linux-x86_64": [
+    {"file":"python.tar.gz","url":"https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.11.18%2B20261124-x86_64-unknown-linux-gnu-install_only.tar.gz","sha256":"ef0764e884b5e123692281b91bf388f8ebfd0afb41d6a212bb4f2779e51abf0e"},
+    {"file":"caddy.tar.gz","url":"https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.tar.gz","sha256":"5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb"}
+  ],
+  "windows-x64": [
+    {"file":"python.tar.gz","url":"https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.11.18%2B20261124-x86_64-pc-windows-msvc-install_only.tar.gz","sha256":"3e4a35e3c238e5090d36bf95c041d9052bc82d6e298cb912ba7f70f6c66cf81a"},
+    {"file":"caddy.zip","url":"https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_windows_amd64.zip","sha256":"ad93112d335ee687100c4c9f11bced16ca590377976b7fe7883882b9e797e472"}
+  ]
+}

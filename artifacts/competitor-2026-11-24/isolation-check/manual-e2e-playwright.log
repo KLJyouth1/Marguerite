@@ -1,0 +1,126 @@
+PASS e2e\approval-card.spec.ts:74:3 exec approval renders the command in a mono block with the allow-once and deny actions
+PASS e2e\approval-card.spec.ts:90:3 generic approval uses a safe label and never renders tool names or raw args
+PASS e2e\approval-card.spec.ts:103:3 destructive approval shows the exact target and backup guarantee without internals
+PASS e2e\approval-card.spec.ts:133:3 disabled backup warns about recovery and points to the file-safety setting
+PASS e2e\approval-card.spec.ts:117:3 unavailable backup requires an explicit irreversible confirmation
+PASS e2e\approval-card.spec.ts:149:3 Allow once resolves and collapses into an approved outcome row
+PASS e2e\approval-card.spec.ts:233:3 Deny sends approved=false exactly once and does not create another agent turn
+PASS e2e\approval-card.spec.ts:255:3 topbar pill deep-links to the blocked session chat, not the retired approvals destination
+SKIPPED e2e\approval-card.spec.ts:284:3 blocked shell command surfaces a card; Allow once resumes the run
+SKIPPED e2e\approval-card.spec.ts:305:3 Deny terminates the command without scheduling another agent turn
+PASS e2e\approval-card.spec.ts:174:3 a late authoritative idle snapshot keeps the approved outcome row
+PASS e2e\artifact-preview.spec.ts:133:3 thumbnail loads lazily and resolves to a media image
+PASS e2e\artifact-preview.spec.ts:147:3 a slow link shows a loading state before the image
+PASS e2e\artifact-preview.spec.ts:169:3 a failed preview shows Retry + Download and recovers on retry
+PASS e2e\artifact-preview.spec.ts:194:3 clicking the media image opens an in-app lightbox, not a download or new tab
+PASS e2e\artifact-preview.spec.ts:236:3 the lightbox frame stays the same size when navigating between images
+PASS e2e\artifact-preview.spec.ts:299:3 the legacy Workbench kill switch still keeps image preview in the Lightbox
+PASS e2e\brand-keys.guard.spec.ts:91:1 e2e specs reference no retired OpenSquilla brand keys
+PASS e2e\brand-keys.guard.spec.ts:121:1 e2e specs assert the session header src actually sends
+PASS e2e\artifact-preview.spec.ts:310:3 the caption Download control works regardless of preview state
+PASS e2e\chat-markdown-images.spec.ts:76:1 assistant markdown keeps safe images and drops script-bearing ones
+PASS e2e\chat-theme.spec.ts:29:3 chat surface is dark in dark theme
+PASS e2e\chat-theme.spec.ts:36:3 chat surface stays light in light theme
+PASS e2e\computer-use.spec.ts:18:3 动作表覆盖三层能力，且视觉定位入口存在
+PASS e2e\computer-use.spec.ts:24:3 选 locate 才出现描述/视觉开关/采集参数；切到 click 则收起
+PASS e2e\computer-use.spec.ts:56:3 视觉定位请求真的携带 vision（否则只回「截图已就绪」的降级文案）
+PASS e2e\computer-use.spec.ts:86:3 清空按钮同时清掉定位结果与视觉提示
+PASS e2e\computer-use.spec.ts:38:3 只读动作 cursor_pos 真实往返（不产生输入副作用）
+PASS e2e\deliverables.spec.ts:175:3 trigger is hidden when the session has no artifacts
+PASS e2e\deliverables.spec.ts:183:3 trigger opens the drawer with dialog a11y and lists every deliverable
+PASS e2e\deliverables.spec.ts:212:3 Escape closes the drawer and returns focus to the trigger
+PASS e2e\deliverables.spec.ts:228:3 non-image deliverable opens a metadata preview with a download action
+PASS e2e\deliverables.spec.ts:247:3 mobile renders the drawer full-screen
+PASS e2e\deliverables.spec.ts:262:3 unsupported indexed deliverables remain discoverable outside history
+PASS e2e\floating-composer.spec.ts:247:5 sits in the document flow and retracts to a single row on scroll
+PASS e2e\floating-composer.spec.ts:247:5 sits in the document flow and retracts to a single row on scroll
+PASS e2e\floating-composer.spec.ts:247:5 sits in the document flow and retracts to a single row on scroll
+PASS e2e\floating-composer.spec.ts:318:1 floating composer reacts only to user scroll and resets across sessions
+PASS e2e\floating-composer.spec.ts:393:3 keeps the mobile dock legible, bounded, and motion-reduced
+PASS e2e\floating-composer.spec.ts:365:1 disabled retraction preference still renders the same in-flow dock
+PASS e2e\island-quality.spec.ts:76:3 渲染器实际生效的开关必须落在档位表内（不是散落硬编码）
+PASS e2e\island-quality.spec.ts:87:3 页头胶囊档位与渲染器实际生效档位一致（视图不得把检测结果压档）
+PASS e2e\logs-detail.spec.ts:43:3 flag off by default: log lines stay plain divs with no detail drawer
+PASS e2e\logs-detail.spec.ts:58:3 flag on: clicking a line opens a detail drawer that Escape closes
+PASS e2e\logs-detail.spec.ts:92:3 flag on: a non-run line shows the raw payload fallback
+PASS e2e\meta-ribbon.spec.ts:130:3 preflight card renders with interpreted request + actions
+PASS e2e\meta-ribbon.spec.ts:178:3 collapse toggle hides chips via data-collapsed
+PASS e2e\meta-ribbon.spec.ts:140:3 ribbon lifecycle: announce → step progress → completed renders state + progress
+PASS e2e\meta-ribbon.spec.ts:209:3 preflight confirm sends meta.runs.confirm_preflight carrying interpretedRequest
+PASS e2e\meta-ribbon.spec.ts:188:3 failed run shows fail summary + rescue actions
+PASS e2e\meta-ribbon.spec.ts:250:3 replayed meta_run_announced (stale stream_seq) does not reset ribbon progress
+PASS e2e\meta-ribbon.spec.ts:289:3 reload restores a persisted 30-of-36 paper run with two skipped steps
+PASS e2e\pet.spec.ts:26:3 pet.list RPC → 6 款皮肤卡片（1 猫 + 4 精灵 + 公主）
+PASS e2e\meta-ribbon.spec.ts:340:3 rescue actions replay failed-step, suppress duplicate partial-context, and show guidance
+PASS e2e\pet.spec.ts:81:3 情绪与数值来自 pet.status（观察口真实接线，不是死代码）
+PASS e2e\pet.spec.ts:44:3 舞台挂载真实渲染器：3D canvas 或 2.5D SVG（二选一，不得并存/空白）
+PASS e2e\pet.spec.ts:120:3 悬停 → 聚焦态进出（局部注视已接线，不是死代码）
+PASS e2e\pet.spec.ts:99:3 视口缩放后渲染器仍完整成形
+PASS e2e\pet.spec.ts:136:3 顺毛抚摸 → pet.triggerAction 往返后状态更新且无错误横幅
+PASS e2e\pet.spec.ts:168:3 透明舞台 + 独立渲染器挂载（3D 或 2.5D，二选一）
+PASS e2e\pet.spec.ts:190:3 右键菜单 → 互动/隐藏/设置三项（设置如实禁用）
+PASS e2e\pet.spec.ts:201:3 双击舞台 → 抚摸 RPC 往返（好感度递增）
+PASS e2e\pet.spec.ts:213:3 心情胶囊随 pet.status 渲染（左下有真实数值）
+PASS e2e\preview-origin-csp.spec.ts:75:1 Control UI CSP admits the isolated localhost preview and cleanup transport
+PASS e2e\silent-failures.spec.ts:53:3 miniapp scaffold backend 500 raises a readable danger toast
+PASS e2e\silent-failures.spec.ts:72:3 session delete failure is surfaced instead of silently swallowed
+PASS e2e\settings-modal.spec.ts:42:3 opens from the sidebar with the curated section rail and per-section readiness
+PASS e2e\studio-selection.spec.ts:230:3 grid renders every asset with clip/verdict badges and a reachable clip action
+PASS e2e\studio-selection.spec.ts:273:3 search no-match is distinct from an empty library; clearing restores the grid
+PASS e2e\studio-selection.spec.ts:297:3 empty library offers guidance with a reachable acceptance-case action
+PASS e2e\settings-modal.spec.ts:78:3 no YAML editor, raw key search, or guided-setup wording anywhere
+PASS e2e\studio-selection.spec.ts:311:3 duration mismatch exposes reachable disposition actions and records the verdict
+PASS e2e\studio-selection.spec.ts:338:3 workflow dialog restores focus and opens the prompt inspector
+PASS e2e\settings-modal.spec.ts:114:3 rail switches sections, marks the active tab, and syncs the URL with replace
+PASS e2e\settings-modal.spec.ts:150:3 opens Memory & Profile as a first-level action route without global save state
+FAILED e2e\studio-selection.spec.ts:362:3 Copilot discovers a skill and inserts its instruction without sending chat
+  Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+  
+  Locator: getByTestId('studio-skill-storyboard')
+  Expected: visible
+  Timeout: 10000ms
+PASS e2e\settings-modal.spec.ts:163:3 keeps the SettingsDialog mounted when routing from default settings to a section
+PASS e2e\settings-modal.spec.ts:217:3 opens Settings without applying the app route fade to the overlay
+PASS e2e\settings-modal.spec.ts:267:3 Model Routing section edits routing config through the dirty bar
+FAILED e2e\studio-selection.spec.ts:383:3 Copilot shows a recoverable error when skill discovery fails
+  Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+  
+  Locator: getByTestId('studio-skills-error')
+  Expected: visible
+  Timeout: 10000ms
+PASS e2e\settings-modal.spec.ts:331:3 Escape closes the overlay, leaves /settings, and never drops focus
+PASS e2e\settings-modal.spec.ts:358:3 closing Settings restores the previous route view without blanking the outlet
+PASS e2e\studio-selection.spec.ts:399:3 stage blocking edits update the 2D projection and submit real parameters
+PASS e2e\settings-modal.spec.ts:372:3 cold deep link to /settings/connection closes home and moves focus to the sidebar
+PASS e2e\studio-selection.spec.ts:418:3 Studio image opens as one authenticated persistent Design reference
+PASS e2e\settings-modal.spec.ts:388:3 /config deep link redirects into the settings overlay
+PASS e2e\settings-modal.spec.ts:398:3 /setup deep link redirects into the overlay on the first not-ready section
+PASS e2e\theme.spec.ts:118:3 appearance menu applies each value theme and persists across reload
+PASS e2e\theme.spec.ts:140:3 system mode follows the OS colour-scheme, live
+PASS e2e\theme.spec.ts:151:3 a persisted value-theme id is honoured over the OS preference
+PASS e2e\settings-modal.spec.ts:422:3 dirty edits raise the bar, guard close, and Discard restores values
+PASS e2e\theme.spec.ts:159:3 an unknown persisted theme falls back to system (registry validation)
+PASS e2e\theme.spec.ts:167:3 the ink/fill token pairs resolve and alias their ink (P0 contract)
+PASS e2e\theme.spec.ts:182:3 L0 foundation tokens stay invariant across themes
+PASS e2e\theme.spec.ts:203:3 the topbar menu lists only the basic modes plus "More themes…"
+PASS e2e\settings-modal.spec.ts:492:3 history Back with dirty edits raises the discard confirm instead of silently closing
+PASS e2e\theme.spec.ts:218:3 a custom value theme (Arctic) applies when selected and is visually distinct
+PASS e2e\theme.spec.ts:242:3 a legacy persisted theme id ("nord") migrates to its renamed theme ("arctic")
+PASS e2e\settings-modal.spec.ts:531:3 viewport opts out of horizontal overscroll so a trackpad swipe cannot pop history
+PASS e2e\theme.spec.ts:262:3 selecting Terminal applies its palette globally and lazy-loads the world layer
+PASS e2e\theme.spec.ts:276:3 a new world theme (Vapor) applies and lazy-loads its world
+PASS e2e\theme.spec.ts:291:3 applies to a skinned route, scoped to the content area only
+PASS e2e\theme.spec.ts:305:3 does NOT apply to operational routes
+PASS e2e\theme.spec.ts:315:3 lazily loads its serif face on the skinned route
+PASS e2e\user-message-newlines.spec.ts:79:1 user message bubbles preserve authored line breaks
+PASS e2e\settings-modal.spec.ts:544:3 live save round-trip persists a harmless Privacy toggle
+PASS e2e\user-message-newlines.spec.ts:94:1 system and error message text preserve authored line breaks
+PASS e2e\settings-modal.spec.ts:581:3 mobile: full-screen dialog with horizontal section chips
+PASS e2e\settings-modal.spec.ts:600:3 boolean settings render as the canonical control-switch and keep checkbox semantics
+PASS e2e\settings-modal.spec.ts:632:3 every boolean control in Capabilities uses the switch primitive (no raw checkboxes)
+PASS e2e\settings-modal.spec.ts:656:3 Appearance section applies theme instantly without a dirty bar
+PASS e2e\settings-modal.spec.ts:690:3 Appearance persists the tool-detail default without a save step
+PASS e2e\settings-modal.spec.ts:713:3 Advanced section surfaces homeless flags, applies instantly without a dirty bar
+SUMMARY PASS=109 FAILED=2 UNVERIFIED=0 SKIPPED=2
+PASS_RATE=109/(109+2)=98.20% (UNVERIFIED/SKIPPED excluded)
+UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.

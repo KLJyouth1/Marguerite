@@ -1,0 +1,23 @@
+﻿APK SHA256 48d9c0b4fc8110984cc2f4ada68b211a1d3b40a9d1e46ea2a73bb65beb7e5ae2
+python : * daemon not running; starting now at tcp:5037
+所在位置 行:15 字符: 1673
++ ... NG='utf-8'; python -u artifacts/android-qa/device-run.py *> artifacts ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (* daemon not ru...now at tcp:5037:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+* daemon started successfully
+Traceback (most recent call last):
+  File "D:\Downloads\Marguerite\artifacts\android-qa\device-run.py", line 32, in <module>
+    while shell('getprop','sys.boot_completed')!='1':
+          ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Downloads\Marguerite\artifacts\android-qa\device-run.py", line 10, in shell
+    def shell(*args): return adb('shell',*args).decode('utf8','replace').strip()
+                             ~~~^^^^^^^^^^^^^^^
+  File "D:\Downloads\Marguerite\artifacts\android-qa\device-run.py", line 7, in adb
+    r=sp.run([sdk/'platform-tools/adb.exe','-s',serial,*args],capture_output=True,timeout=timeout,check=check)
+  File "C:\Python314\Lib\subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '[WindowsPath('C:/Users/Administrator/AppData/Local/Android/Sdk/platform-tools/a
+db.exe'), '-s', 'emulator-5584', 'shell', 'getprop', 'sys.boot_completed']' returned non-zero exit status 1.

@@ -157,6 +157,8 @@ export type ChatPart = Part & { key: string }
  * frames exist outside the live stream yet.
  */
 export interface SourcePart {
+  excerpt?: string
+  kbMarker?: string
   sourceId: number
   url: string
   title: string

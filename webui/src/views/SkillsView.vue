@@ -29,6 +29,18 @@
       </div>
     </header>
 
+    <details class="sk-create">
+      <summary>{{ t('plugins.officialPackage') }}</summary>
+      <label>{{ t('plugins.officialPackage') }} <input type="file" accept=".zip" :disabled="packageBusy" @change="selectPackage" /></label>
+      <div v-if="packagePreview">
+        <strong>{{ packagePreview.name }}</strong><p>{{ packagePreview.description }}</p>
+        <p>{{ t('plugins.packagePermissions') }}</p>
+        <p>SHA-256 <code>{{ packagePreview.sha256 }}</code></p>
+        <button type="button" class="btn btn--primary" :disabled="packageBusy" @click="confirmPackage">{{ t('plugins.packageConfirm') }}</button>
+      </div>
+      <p v-if="packageMessage" role="status">{{ packageMessage }}</p>
+    </details>
+
     <!-- 技能覆盖统计（skills.coverage）：总数 / 唯一 / 跳过 / 插件引用合并数 -->
     <section class="sk-coverage" data-testid="skills-coverage">
       <span class="sk-coverage__label">{{ t('skills.hub.coverageTitle') }}</span>
@@ -427,6 +439,8 @@
           icon="skills"
           :icon-size="36"
           test-id="skills-empty"
+          :action-label="filterText ? t('settings.dialog.searchClear') : undefined"
+          @action="filterText = ''"
         >
           <p class="empty-panel__hint">
             <i18n-t v-if="filterText" keypath="cronSkills.skillsView.noMatchFilter">
@@ -439,6 +453,14 @@
     </div>
 
     <div v-show="activeTab === 'community'" class="sk-panel" role="tabpanel" id="sk-panel-community" aria-labelledby="sk-tab-community">
+      <details class="sk-create">
+        <summary>{{ t('providerGuides.skills') }}</summary>
+        <p>{{ t('providerGuides.skillSteps') }}</p>
+        <ul>
+          <li><a :href="guideLinks.tencent" target="_blank" rel="noopener noreferrer">Tencent SkillHub</a></li>
+          <li><a :href="guideLinks.aliyun" target="_blank" rel="noopener noreferrer">Alibaba Cloud Agent Skills</a></li>
+        </ul>
+      </details>
       <SkillsRegistryPanel
         v-model:registry-query="registryQuery"
         v-model:github-url="githubUrl"
@@ -511,6 +533,7 @@
 </template>
 
 <script setup lang="ts">
+import guideLinks from '@/platform/provider-guide-links.json'
 import { computed, nextTick, onActivated, onDeactivated, onUnmounted, reactive, ref } from 'vue'
 import { vRovingTabs } from '@/directives/rovingTabs'
 import { useI18n } from 'vue-i18n'
@@ -601,6 +624,50 @@ const creating = ref(false)
 const createResult = ref('')
 const createOk = ref(false)
 const createForm = reactive({ name: '', description: '', prompt_template: '', triggers: '' })
+
+interface PackageResult { success: boolean; message: string; name: string; description: string; sha256: string }
+const packagePreview = ref<PackageResult | null>(null)
+const packageBusy = ref(false)
+const packageMessage = ref('')
+let selectedPackage = ''
+
+async function selectPackage(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  packagePreview.value = null
+  packageMessage.value = ''
+  selectedPackage = ''
+  if (!file) return
+  packageBusy.value = true
+  try {
+    if (!file.name.toLowerCase().endsWith('.zip') || file.size > 6144) throw new Error(t('plugins.packageInvalid'))
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const encoded = btoa(String.fromCharCode(...bytes))
+    const result = await rpc.call<PackageResult>('skills.install', { source: 'official-package', action: 'preview', package: encoded })
+    if (!result.success) throw new Error(result.message)
+    selectedPackage = encoded
+    packagePreview.value = result
+  } catch (error) {
+    packageMessage.value = error instanceof Error ? error.message : String(error)
+  } finally { packageBusy.value = false }
+}
+
+async function confirmPackage() {
+  if (!packagePreview.value || packageBusy.value) return
+  packageBusy.value = true
+  try {
+    const result = await rpc.call<PackageResult>('skills.install', { source: 'official-package', action: 'install', package: selectedPackage })
+    packageMessage.value = result.message
+    if (result.success) {
+      packagePreview.value = null
+      selectedPackage = ''
+      await loadData()
+    }
+  } catch (error) {
+    packageMessage.value = error instanceof Error ? error.message : String(error)
+  } finally { packageBusy.value = false }
+}
 
 async function createSkill() {
   if (!createForm.name.trim() || !createForm.description.trim() || !createForm.prompt_template.trim()) {

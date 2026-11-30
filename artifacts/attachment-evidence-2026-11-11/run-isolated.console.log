@@ -1,0 +1,13 @@
+﻿[run] start capture proxy on 127.0.0.1:18799
+[run] start gateway exe: E:\cargo-target\debug\marguerite-core.exe
+[run] gateway healthy: {"status":"ok","engine":"rust","version":"0.2.24","uptime_ms":356}
+[run] run chat-send-attachment.mjs
+node : [client] FAILED: Error: 等待助手回复超时（120000ms）；历史页: []
+At D:\Downloads\Marguerite\artifacts\attachment-evidence-2026-11-11\run-real-machine-isolated.ps1:155 char:5
++     node (Join-Path $here 'chat-send-attachment.mjs') *>&1 |
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([client] FAILED...0000ms）；历史页: []:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+[run] exit=1

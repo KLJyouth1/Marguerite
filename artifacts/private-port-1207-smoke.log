@@ -1,0 +1,4 @@
+PASS e2e\chat-markdown-images.spec.ts:76:1 assistant markdown keeps safe images and drops script-bearing ones
+SUMMARY PASS=1 FAILED=0 UNVERIFIED=0 SKIPPED=0
+PASS_RATE=1/(1+0)=100.00% (UNVERIFIED/SKIPPED excluded)
+UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.

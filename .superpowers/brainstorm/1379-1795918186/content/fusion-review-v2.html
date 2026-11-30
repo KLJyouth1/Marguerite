@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marguerite 融合设计评审 v2 · 真实盘点后</title>
+<style>
+:root{
+  --ink:#111521;--ink2:#1b2130;--paper:#f3f4f8;--card:#ffffff;--line:#e3e6ee;--line2:#eef0f5;
+  --acc:#3d63f5;--acc-soft:#eaefFe;--violet:#7c5cff;--ok:#0eaa76;--ok-soft:#e5f7f0;
+  --warn:#e8930c;--warn-soft:#fdf3e2;--bad:#e5484d;--bad-soft:#fdebec;--mut:#8a92a6;--mut2:#b7bdcc;
+  --night:linear-gradient(135deg,#141728 0%,#262b4d 55%,#4a3f7a 100%);
+  --sh:0 1px 2px rgba(17,21,33,.05),0 8px 24px rgba(17,21,33,.07);
+  --sh-lg:0 12px 48px rgba(17,21,33,.22);
+  --r:14px;--r-sm:9px;--r-lg:20px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0f1118;color:var(--ink);font:14px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+kbd{font:11px/1 "Consolas","JetBrains Mono",monospace;background:#eef0f5;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;color:#5a6376}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;border-radius:99px;padding:2.5px 9px;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:#0b7d58}.pill.warn{background:var(--warn-soft);color:#a36708}
+.pill.bad{background:var(--bad-soft);color:#bb3a3e}.pill.mut{background:#eef0f5;color:var(--mut)}
+.pill.acc{background:#e8edfe;color:#2f4fd0}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+
+/* ---------- review chrome ---------- */
+.reviewbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:14px;padding:12px 26px;background:rgba(15,17,24,.9);backdrop-filter:blur(10px);border-bottom:1px solid #232735}
+.reviewbar h1{font-size:15px;color:#fff;font-weight:700;letter-spacing:.3px}
+.reviewbar .ver{font-size:11px;color:#8f97ad}
+.stagebtn{padding:7px 18px;border-radius:99px;font-size:13px;font-weight:600;color:#aab1c5;border:1px solid #2b3042}
+.stagebtn.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.stagebtn:hover{color:#fff}
+.stage{display:none;padding:34px 26px 80px;max-width:1720px;margin:0 auto}
+.stage.on{display:block}
+.fixbar{display:flex;gap:10px;align-items:center;margin-bottom:22px;flex-wrap:wrap}
+.fixbar .tag{font-size:12px;color:#9aa2b8;background:#1a1e2c;border:1px solid #262c3e;border-radius:99px;padding:6px 13px}
+.fixbar .tag b{color:#dfe4f2;font-weight:600}
+.fixtoggle{margin-left:auto;font-size:12px;color:#8f97ad;border:1px dashed #323950;border-radius:99px;padding:6px 14px}
+.fixlist{display:none;background:#151927;border:1px solid #262c3e;border-radius:var(--r-lg);padding:20px 26px;margin-bottom:26px;color:#c4cadb;font-size:13px}
+.fixlist.on{display:block}
+.fixlist li{margin:7px 0 7px 18px}
+.fixlist b{color:#fff;font-weight:600}
+.fixlist .why{color:#7fd3ae}
+
+/* ---------- desktop shell ---------- */
+.desk{background:var(--paper);border-radius:18px;overflow:hidden;box-shadow:var(--sh-lg);display:grid;grid-template-columns:64px 238px 1fr 296px;grid-template-rows:52px 1fr;height:880px}
+.rail{background:var(--ink);display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:4px}
+.rail .logo{width:34px;height:34px;border-radius:10px;background:var(--night);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;margin-bottom:10px;letter-spacing:.5px}
+.railbtn{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#6b7386;font-size:10px;font-weight:600;flex-direction:column;gap:2px}
+.railbtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.railbtn.on{background:#252b3d;color:#fff}
+.railbtn:hover{color:#aeb6c9}
+.rail .sp{flex:1}
+.rail .zen{color:#6b7386}
+.sidenav{background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.sidehead{display:flex;align-items:center;gap:8px;padding:14px 16px 10px}
+.sidehead .crumb{font-size:13px;font-weight:700}
+.searchbtn{margin:0 12px 10px;display:flex;align-items:center;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:7px 11px;color:var(--mut);font-size:12.5px}
+.searchbtn kbd{margin-left:auto}
+.navscroll{flex:1;overflow:auto;padding:2px 8px 12px}
+.navgroup{margin-top:9px}
+.navgroup .gt{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--mut);letter-spacing:.6px;padding:5px 9px;text-transform:uppercase}
+.navgroup .gt .n{margin-left:auto;font-weight:600;color:var(--mut2)}
+.navitem{display:flex;align-items:center;gap:9px;padding:6.5px 9px;border-radius:9px;color:#454d61;font-size:13px;font-weight:500}
+.navitem svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.navitem:hover{background:var(--paper)}
+.navitem.on{background:#e9eeff;color:#2c4bcc;font-weight:600}
+.navitem .cnt{margin-left:auto;font-size:11px;color:var(--mut2);font-weight:600}
+.navitem .live{margin-left:auto}
+.main{display:flex;flex-direction:column;overflow:hidden;position:relative}
+.topbar{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid var(--line);background:#fff}
+.topbar .crumb{font-size:14px;font-weight:700}
+.sysstate{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--mut);background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:4px 12px}
+.sysstate .dot{background:var(--ok)}
+.sysstate .sw{color:var(--warn)}
+.tbtn{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#5d6579}
+.tbtn:hover{background:var(--paper)}
+.tbtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.acct{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 5px;border-radius:99px;border:1px solid var(--line);background:#fff}
+.acct:hover{background:var(--paper)}
+.acct .av{width:24px;height:24px;border-radius:50%;background:var(--night);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center}
+.acct .nm{font-size:12.5px;font-weight:600}
+.content{flex:1;overflow:auto;padding:22px 24px}
+.ctx{background:#fbfcfe;border-left:1px solid var(--line);padding:16px 14px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.ctxcard{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;box-shadow:0 1px 2px rgba(17,21,33,.04)}
+.ctxcard h4{font-size:12px;font-weight:700;color:var(--mut);letter-spacing:.4px;margin-bottom:9px;display:flex;align-items:center}
+.ctxcard h4 .lnk{margin-left:auto;font-size:11px;color:var(--acc);font-weight:600;cursor:pointer}
+
+/* generic bits */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px rgba(17,21,33,.04)}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:10px;font-size:13px;font-weight:600;background:var(--paper);color:#3c4457;border:1px solid var(--line)}
+.btn:hover{background:#e9ebf1}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri:hover{background:#3154e0}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{padding:5px 11px;font-size:12px;border-radius:8px}
+.seg{display:inline-flex;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{padding:5px 13px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--mut)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(17,21,33,.08)}
+.input{width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 13px;font:inherit;font-size:13.5px;color:var(--ink)}
+.input:focus{outline:2px solid #b9c6ff;border-color:var(--acc)}
+textarea.input{resize:none;min-height:74px}
+label.fl{display:block;font-size:12px;font-weight:600;color:#5a6376;margin:14px 0 6px}
+.switch{width:36px;height:21px;border-radius:99px;background:#d4d9e4;position:relative;flex:none;cursor:pointer;transition:.15s}
+.switch::after{content:"";position:absolute;top:2.5px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:.15s}
+.switch.on{background:var(--ok)}.switch.on::after{left:17px}
+.prog{height:6px;border-radius:99px;background:var(--line2);overflow:hidden}
+.prog i{display:block;height:100%;border-radius:99px;background:var(--acc)}
+.empty{display:grid;place-items:center;text-align:center;color:var(--mut);padding:34px 10px}
+.empty .mascot{width:64px;height:64px;border-radius:50%;background:var(--night);margin-bottom:12px;position:relative}
+.empty .mascot::after{content:"🐰";font-size:30px;position:absolute;inset:0;display:grid;place-items:center;filter:grayscale(.2)}
+
+/* ---------- desktop pages ---------- */
+.page{display:none}.page.on{display:block}
+.hero{display:grid;grid-template-columns:1fr 236px;gap:0;background:var(--night);border-radius:var(--r-lg);color:#fff;overflow:hidden;position:relative}
+.hero .hl{padding:26px 30px 24px}
+.hero .hi{font-size:24px;font-weight:800;letter-spacing:.2px}
+.hero .sub{color:#b9bfe0;font-size:13.5px;margin-top:5px}
+.askcap{margin-top:18px;display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:99px;padding:11px 18px;color:#cdd3ef;font-size:13.5px;max-width:520px}
+.askcap .go{margin-left:auto;width:30px;height:30px;border-radius:50%;background:var(--acc);display:grid;place-items:center;color:#fff;font-size:14px}
+.qchips{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.qchips button{font-size:12px;font-weight:600;color:#cdd3ef;border:1px solid rgba(255,255,255,.24);border-radius:99px;padding:5px 13px}
+.qchips button:hover{background:rgba(255,255,255,.12);color:#fff}
+.hero .isle{position:relative;background:rgba(255,255,255,.06);border-left:1px solid rgba(255,255,255,.1);display:grid;place-items:center;padding:18px}
+.isle-art{width:170px;height:130px;position:relative}
+.isle-art .base{position:absolute;bottom:8px;left:10px;width:150px;height:70px;border-radius:50% 50% 46% 46%;background:linear-gradient(160deg,#57c98e,#2f9d68)}
+.isle-art .cap{position:absolute;top:26px;left:58px;width:46px;height:34px;border-radius:8px 8px 3px 3px;background:#3b4666;box-shadow:0 4px 0 #2c3550}
+.isle-art .cap::before{content:"";position:absolute;top:-12px;left:-4px;width:54px;height:16px;border-radius:10px;background:#8f7bff}
+.isle-art .flag{position:absolute;top:2px;left:78px;width:2px;height:22px;background:#dfe4f2}
+.isle-art .flag::after{content:"";position:absolute;top:0;left:2px;border:7px solid transparent;border-left-color:#ff7ba9;border-top-color:#ff7ba9}
+.isle-art .peta{position:absolute;bottom:26px;right:2px;width:34px;height:44px;border-radius:14px;background:#f4f6ff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.isle-art .peta::before{content:"";position:absolute;top:-10px;left:6px;width:22px;height:22px;border-radius:50%;background:#ffe3ec}
+.isle-art .peta::after{content:"✿";position:absolute;top:-16px;left:10px;font-size:12px;color:#ff9dbd}
+.hero .petasay{position:absolute;bottom:14px;right:16px;font-size:11.5px;color:#c9cff0;background:rgba(20,23,40,.7);border-radius:99px;padding:4px 11px}
+.statrow{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
+.statcard{padding:16px 18px;display:flex;align-items:center;gap:14px}
+.statcard .big{font-size:26px;font-weight:800;letter-spacing:-.5px}
+.statcard .lab{font-size:12px;color:var(--mut);margin-top:1px}
+.statcard .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:17px;flex:none}
+.ic.run{background:#e8edfe;color:var(--acc)}.ic.tk{background:var(--warn-soft);color:var(--warn)}.ic.bk{background:var(--ok-soft);color:var(--ok)}
+.statcard .btn{margin-left:auto}
+.h2t{font-size:15px;font-weight:700;margin:24px 0 12px;display:flex;align-items:center;gap:10px}
+.h2t .lnk{margin-left:auto;font-size:12px;color:var(--acc);font-weight:600;cursor:pointer}
+.wgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.wcard{padding:15px 16px;cursor:pointer}
+.wcard:hover{border-color:#c3cdf3;box-shadow:var(--sh)}
+.wcard .wt{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
+.wcard .wd{font-size:12px;color:var(--mut);margin-top:5px;line-height:1.5}
+.wcard .wi{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:14px;margin-bottom:9px}
+.secl{display:flex;flex-direction:column;gap:8px}
+.sessrow{display:flex;align-items:center;gap:12px;padding:11px 14px}
+.sessrow .ti{font-size:13px;font-weight:600}
+.sessrow .de{font-size:11.5px;color:var(--mut);margin-top:1px}
+.sessrow .tm{margin-left:auto;font-size:11.5px;color:var(--mut2);flex:none}
+
+/* chat */
+.chatgrid{display:grid;grid-template-columns:1fr 296px;gap:16px;height:100%}
+.thread{display:flex;flex-direction:column;gap:16px;min-width:0}
+.msg{max-width:760px}
+.msg .who{font-size:11.5px;font-weight:700;color:var(--mut);margin-bottom:6px;display:flex;align-items:center;gap:7px}
+.msg .who .av{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:10px;color:#fff;background:var(--acc)}
+.msg.user .who .av{background:#64748b}
+.bubble{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 16px;box-shadow:0 1px 2px rgba(17,21,33,.04);font-size:13.5px}
+.msg.user .bubble{background:#e9eeff;border-color:#d5defc}
+.cite{display:inline-grid;place-items:center;min-width:16px;height:16px;border-radius:5px;background:#e8edfe;color:#2f4fd0;font-size:10px;font-weight:700;padding:0 4px;vertical-align:2px;cursor:pointer}
+.toolcard{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.toolhead{display:flex;align-items:center;gap:9px;padding:9px 13px;font-size:12.5px;font-weight:600;color:#3c4457}
+.toolhead .ic{width:22px;height:22px;border-radius:7px;background:#e8edfe;color:var(--acc);display:grid;place-items:center;font-size:11px}
+.toolhead .meta{margin-left:auto;font-size:11px;color:var(--mut);font-weight:500;display:flex;gap:8px;align-items:center}
+.toolhead .chev{color:var(--mut2);transition:.15s}
+.toolcard.open .chev{transform:rotate(90deg)}
+.toolsteps{display:none;border-top:1px dashed var(--line);padding:6px 13px 9px}
+.toolcard.open .toolsteps{display:block}
+.step{display:flex;align-items:center;gap:9px;font-size:12.5px;padding:5.5px 0;color:#454d61}
+.step .sd{width:7px;height:7px;border-radius:50%;flex:none}
+.step .st{color:var(--mut2);font-size:11px;margin-left:auto;font-family:Consolas,monospace}
+.step .ev{font-size:10.5px;font-weight:700;color:#0b7d58;background:var(--ok-soft);border-radius:5px;padding:1.5px 6px}
+.composer{margin-top:6px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:var(--sh)}
+.composer .caps{display:flex;gap:7px;margin-bottom:9px;flex-wrap:wrap}
+.composer .cap{font-size:11.5px;font-weight:600;color:#5a6376;background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:3.5px 11px}
+.composer .cap.on{background:#e8edfe;color:#2f4fd0;border-color:#c3d0fb}
+.composer .inrow{display:flex;align-items:center;gap:10px}
+.send{width:34px;height:34px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:15px;flex:none}
+.evpanel{background:#fff;border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;overflow:hidden;height:fit-content}
+.evpanel .ph{padding:12px 14px;border-bottom:1px solid var(--line);font-size:13px;font-weight:700;display:flex;align-items:center}
+.evpanel .ph .pill{margin-left:auto}
+.evtabs{display:flex;gap:4px;padding:8px 10px 0}
+.evtabs button{font-size:12px;font-weight:600;color:var(--mut);padding:5px 11px;border-radius:8px}
+.evtabs button.on{background:#e8edfe;color:#2f4fd0}
+.evlist{padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.srcrow{border:1px solid var(--line);border-radius:11px;padding:10px 12px}
+.srcrow .st1{font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:8px}
+.srcrow .st2{font-size:11px;color:var(--mut);margin-top:3px}
+.srcrow .sn{width:18px;height:18px;border-radius:6px;background:#e8edfe;color:#2f4fd0;font-size:10px;font-weight:700;display:grid;place-items:center;flex:none}
+
+/* tasks */
+.sitban{display:flex;align-items:center;gap:12px;background:linear-gradient(90deg,#141728,#262b4d);color:#fff;border-radius:var(--r);padding:13px 18px}
+.sitban .b1{font-size:14px;font-weight:700}
+.sitban .b2{font-size:12px;color:#b9bfe0}
+.sitban .btn{margin-left:auto}
+.sitban .btn.pri{background:#ff7ba9;border-color:#ff7ba9;color:#1b0f1d}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+.bcol .bt{font-size:12px;font-weight:700;color:var(--mut);margin-bottom:9px;display:flex;align-items:center;gap:7px}
+.bcol .bt .cnt{background:var(--paper);border-radius:6px;padding:1px 7px;font-size:11px}
+.tcard{padding:13px 14px;margin-bottom:9px}
+.tcard .tt{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
+.tcard .td{font-size:11.5px;color:var(--mut);margin:5px 0 9px}
+.tcard .meta{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--mut)}
+.tcard .meta .gap{margin-left:auto}
+.tcard .prog{margin:8px 0 9px}
+
+/* evidence page */
+.chain{display:flex;gap:10px;align-items:stretch;margin-bottom:18px;flex-wrap:wrap}
+.chainnode{flex:1;min-width:150px;background:#fff;border:1px solid var(--line);border-radius:13px;padding:12px 14px;position:relative}
+.chainnode .cn1{font-size:11px;font-weight:700;color:var(--mut);letter-spacing:.4px}
+.chainnode .cn2{font-size:14px;font-weight:700;margin-top:3px}
+.chainnode .cn3{font-size:11.5px;color:var(--mut);margin-top:3px}
+.chainnode .arrow{position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--mut2);font-size:14px;z-index:2}
+.chainnode.hl{border-color:#bfe6d4;background:#f2fbf7}
+.filtbar{display:flex;gap:9px;align-items:center;margin-bottom:12px}
+.evtable{width:100%;border-collapse:collapse;font-size:12.5px}
+.evtable th{text-align:left;font-size:11px;color:var(--mut);font-weight:700;padding:8px 12px;border-bottom:1px solid var(--line);letter-spacing:.3px}
+.evtable td{padding:10px 12px;border-bottom:1px solid var(--line2);vertical-align:middle}
+.evtable tr:hover td{background:#fafbfe}
+
+/* skills */
+.skillgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+.skcard{padding:14px 15px}
+.skcard .sk1{display:flex;align-items:center;gap:10px}
+.skcard .ski{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:15px;flex:none}
+.skcard .skn{font-size:13.5px;font-weight:700}
+.skcard .skv{font-size:10.5px;color:var(--mut);font-family:Consolas,monospace}
+.skcard .skd{font-size:12px;color:var(--mut);margin:8px 0 10px;line-height:1.5}
+.skcard .skf{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--mut)}
+.skcard .skf .sw2{margin-left:auto}
+
+/* ops */
+.kpistrip{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
+.kpi{padding:13px 15px}
+.kpi .k1{font-size:11px;color:var(--mut);font-weight:600}
+.kpi .k2{font-size:20px;font-weight:800;margin-top:3px;letter-spacing:-.3px}
+.kpi .k3{font-size:10.5px;margin-top:3px;font-weight:600}
+.tl{position:relative;padding-left:18px}
+.tl::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.tlrow{position:relative;padding:7px 0 7px 4px;font-size:12.5px;display:flex;gap:10px;align-items:baseline}
+.tlrow::before{content:"";position:absolute;left:-17px;top:13px;width:9px;height:9px;border-radius:50%;background:var(--acc);border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.tlrow .t{color:var(--mut2);font-size:11px;font-family:Consolas,monospace;flex:none}
+
+/* ---------- modals ---------- */
+.mask{position:absolute;inset:0;background:rgba(15,18,28,.42);display:none;align-items:flex-start;justify-content:center;z-index:40;backdrop-filter:blur(2px)}
+.mask.on{display:flex}
+.modal{background:#fff;border-radius:16px;box-shadow:var(--sh-lg);width:560px;max-width:92%;margin-top:56px;overflow:hidden;animation:pop .16s ease}
+.modal.w7{width:700px}.modal.w8{width:820px}
+@keyframes pop{from{transform:translateY(8px) scale(.985);opacity:0}to{transform:none;opacity:1}}
+.mhead{display:flex;align-items:center;gap:10px;padding:15px 20px;border-bottom:1px solid var(--line2)}
+.mhead .mt{font-size:15px;font-weight:700}
+.mhead .ms{font-size:11.5px;color:var(--mut)}
+.mhead .x{margin-left:auto;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--mut);font-size:16px}
+.mhead .x:hover{background:var(--paper)}
+.mbody{padding:16px 20px 20px;max-height:520px;overflow:auto}
+.mfoot{display:flex;gap:9px;justify-content:flex-end;padding:13px 20px;border-top:1px solid var(--line2);background:#fbfcfe}
+/* palette */
+.pal .input{margin:0 16px;width:calc(100% - 32px);margin-top:14px;font-size:14.5px;padding:11px 14px}
+.palgroups{padding:10px 10px 14px}
+.palgt{font-size:10.5px;font-weight:700;color:var(--mut2);letter-spacing:.6px;padding:8px 10px 4px}
+.palrow{display:flex;align-items:center;gap:11px;padding:8.5px 11px;border-radius:9px;font-size:13px}
+.palrow .pi{width:26px;height:26px;border-radius:8px;background:var(--paper);display:grid;place-items:center;font-size:12px}
+.palrow.on,.palrow:hover{background:#e9eeff}
+.palrow kbd{margin-left:auto}
+/* settings */
+.setgrid{display:grid;grid-template-columns:196px 1fr;height:520px}
+.setnav{border-right:1px solid var(--line2);padding:12px 8px;overflow:auto;background:#fbfcfe}
+.setnav .si{display:flex;align-items:center;gap:9px;padding:7.5px 11px;border-radius:9px;font-size:13px;color:#454d61}
+.setnav .si.on{background:#e9eeff;color:#2c4bcc;font-weight:600}
+.setnav .sg{font-size:10.5px;font-weight:700;color:var(--mut2);letter-spacing:.5px;padding:12px 11px 4px}
+.setbody{padding:18px 22px;overflow:auto}
+.setbody h3{font-size:15px;font-weight:700}
+.setbody .sd{font-size:12px;color:var(--mut);margin:4px 0 14px}
+.setrow{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line2)}
+.setrow .sr1{font-size:13px;font-weight:600}
+.setrow .sr2{font-size:11.5px;color:var(--mut);margin-top:2px}
+.setrow .sw2{margin-left:auto}
+.themegrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:6px}
+.themecard{border:2px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer}
+.themecard.on{border-color:var(--acc)}
+.themecard .sw3{height:44px}
+.themecard .tn{font-size:11px;padding:6px 9px;font-weight:600}
+/* account */
+.accrow{display:flex;align-items:center;gap:13px;padding:13px 0;border-bottom:1px solid var(--line2)}
+.accrow .ai{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:15px;flex:none}
+.accrow .a1{font-size:13px;font-weight:600}
+.accrow .a2{font-size:11.5px;color:var(--mut);margin-top:2px}
+.accrow .right{margin-left:auto;text-align:right}
+.quota{margin-top:10px}
+.quota .qt{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut);margin-bottom:5px}
+
+/* toast */
+.toast{position:absolute;left:50%;bottom:26px;transform:translateX(-50%) translateY(8px);background:var(--ink);color:#fff;font-size:12.5px;border-radius:99px;padding:9px 18px;opacity:0;transition:.2s;z-index:60;box-shadow:var(--sh-lg);pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%)}
+
+/* ---------- mobile stage ---------- */
+.mwrap{display:flex;flex-wrap:wrap;gap:30px;justify-content:center}
+.frame-wrap{display:flex;flex-direction:column;gap:10px}
+.flabel{color:#dfe4f2;font-size:13px;font-weight:700;display:flex;align-items:center;gap:9px}
+.flabel .ref{font-size:10.5px;font-weight:600;color:#8f97ad;background:#1a1e2c;border:1px solid #262c3e;border-radius:99px;padding:2px 9px}
+.fnote{color:#79819a;font-size:11.5px;max-width:330px;line-height:1.55}
+.phone{width:320px;height:672px;background:#0b0c10;border-radius:42px;padding:9px;box-shadow:var(--sh-lg)}
+.phone .scr{width:100%;height:100%;border-radius:34px;overflow:hidden;background:var(--paper);position:relative;display:flex;flex-direction:column}
+.pad{width:980px;height:672px;background:#0b0c10;border-radius:34px;padding:11px;box-shadow:var(--sh-lg)}
+.pad .scr{width:100%;height:100%;border-radius:24px;overflow:hidden;background:var(--paper);position:relative;display:flex}
+.sbar{height:30px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:10.5px;font-weight:700;color:#3c4457;background:transparent}
+.sbar .notch{width:74px;height:20px;background:#0b0c10;border-radius:99px;position:absolute;top:5px;left:50%;transform:translateX(-50%)}
+.mbody2{flex:1;overflow:hidden;display:flex;flex-direction:column;padding:0 13px}
+.bnav{flex:none;height:58px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-top:1px solid var(--line);display:flex;padding:0 8px}
+.bnav .bn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9.5px;font-weight:600;color:var(--mut)}
+.bnav .bn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bnav .bn.on{color:var(--acc)}
+.mh1{font-size:21px;font-weight:800;letter-spacing:-.2px;margin-top:4px}
+.msub{font-size:11.5px;color:var(--mut);margin-top:3px}
+.mcard{background:#fff;border:1px solid var(--line);border-radius:15px;padding:12px 13px;box-shadow:0 1px 2px rgba(17,21,33,.04)}
+.mgrid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.msec{font-size:11px;font-weight:700;color:var(--mut);letter-spacing:.4px;margin:13px 2px 8px}
+.ring{width:44px;height:44px;border-radius:50%;background:conic-gradient(var(--acc) 0 66%,var(--line2) 66% 100%);display:grid;place-items:center;flex:none}
+.ring i{width:33px;height:33px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:10px;font-weight:800;font-style:normal}
+.glance{background:var(--night);color:#fff;flex:1;display:flex;flex-direction:column;padding:14px 16px}
+.glance .gtime{font-size:34px;font-weight:800;letter-spacing:-1px}
+.glance .gdate{font-size:11px;color:#a9b0d1}
+.gcard{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:11px 13px;margin-top:10px}
+.gcard .g1{font-size:11px;color:#c0c6e6;font-weight:600}
+.gcard .g2{font-size:17px;font-weight:800;margin-top:3px}
+.gcard .g3{font-size:10.5px;color:#a9b0d1;margin-top:3px}
+.dual{flex:1;display:grid;grid-template-columns:300px 1fr;min-height:0}
+.dual .dl{border-right:1.5px solid var(--line);background:#fbfcfe;padding:10px;display:flex;flex-direction:column;gap:7px;overflow:hidden}
+.dual .dr{padding:12px 14px;display:flex;flex-direction:column;gap:9px;overflow:hidden}
+.hingechip{position:absolute;left:50%;top:9px;transform:translateX(-50%);font-size:9.5px;font-weight:700;color:#6a5cff;background:#ecebff;border:1px solid #d5d2fb;border-radius:99px;padding:2px 10px;z-index:5}
+.minirobot{width:44px;height:44px;border-radius:14px;background:var(--night);position:relative;flex:none}
+.minirobot::after{content:"🐰";font-size:20px;position:absolute;inset:0;display:grid;place-items:center}
+</style>
+</head>
+<body>
+
+<div class="reviewbar">
+  <h1>Marguerite 融合设计评审 <span style="color:#7fd3ae">v2</span></h1>
+  <span class="ver">基于真实盘点：54 页面 + 10 弹层 + 5 窄屏截图 · 参考 iPhone Duo / Today / 鸿蒙</span>
+  <button class="stagebtn on" id="btnDesk" onclick="setStage('desk')">桌面端</button>
+  <button class="stagebtn" id="btnMob" onclick="setStage('mob')">手机端 · 折叠适配</button>
+  <button class="fixtoggle" onclick="document.getElementById('fixlist').classList.toggle('on')">本次改进清单 (9)</button>
+</div>
+
+<div class="stage on" id="stage-desk">
+  <div class="fixbar">
+    <span class="tag"><b>修复</b> 导航 30+ 平铺 → 分组 + 真命令面板</span>
+    <span class="tag"><b>修复</b> 调试文案裸奔 → 系统态势条</span>
+    <span class="tag"><b>修复</b> 无账户入口 → 顶栏账户 + 授权弹窗</span>
+    <span class="tag"><b>修复</b> 工具时间线不可展开 → 内联步骤卡</span>
+    <span class="tag"><b>修复</b> 设置 25 平铺 → 6 组 + 搜索</span>
+  </div>
+  <ul class="fixlist" id="fixlist">
+    <li><b>1 · 导航重组</b>：真实侧栏是 30+ 项平铺（时间线一长串）。v2 按路由族分 7 组（工作/研究/能力/执行/观测/模型/休闲），40+ 长尾收敛进真命令面板。<span class="why">→ 可扫读、可键盘直达</span></li>
+    <li><b>2 · 系统态势条</b>：截图中横幅混入英文调试文案（workspace &amp; fleet 列出 / switching_in_window）。v2 统一为「系统态势」胶囊组件，状态机器可读文案 + 详情悬浮。<span class="why">→ 不再裸奔</span></li>
+    <li><b>3 · 账户与授权</b>：实测顶栏与设置里都没有账户入口。v2 顶栏新增账户 chip（设备授权态来自官网），配套「账户与授权」弹窗。<span class="why">→ 官网管控闭环的桌面锚点</span></li>
+    <li><b>4 · 工具时间线</b>：实测对话里工具 chip 点不开。v2 内联步骤卡默认收起、点击展开（步骤/状态/耗时/证据 chip）。<span class="why">→ 溯源在主线程内完成</span></li>
+    <li><b>5 · 设置重组</b>：25 个标签平铺。v2 归为 6 组 + 顶部搜索。<span class="why">→ 找得到</span></li>
+    <li><b>6 · 命令面板</b>：实测 Ctrl+K 只是任务搜索。v2 改为真命令面板（任务/页面/命令三组，fuzzy + 快捷键提示）。<span class="why">→ 长尾页面有了家</span></li>
+    <li><b>7 · 品牌时刻</b>：更新日志页的红黑 glitch 与岛/公主/吉祥物被埋在 Extras。v2 将品牌能量收束到首页英雄卡与空态，常规页保持克制。<span class="why">→ 品牌有家，工具不吵</span></li>
+    <li><b>8 · 空态规范</b>：多处空态按钮无样式。v2 统一空态 = 吉祥物 + 一句话 + 主按钮 + 文档链接。<span class="why">→ 不再是坏掉的页面</span></li>
+    <li><b>9 · 证据台</b>：把散落的来源/引用/工件收敛为独立「证据」页 + 对话右侧证据栏，链路五节点可视化。<span class="why">→ 证据优先 IA 落地</span></li>
+  </ul>
+
+  <!-- ================= DESKTOP SHELL ================= -->
+  <div class="desk" id="deskShell">
+    <!-- rail -->
+    <div class="rail">
+      <div class="logo">M</div>
+      <button class="railbtn on" title="MegVideo"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4-2.5z"/></svg>Meg</button>
+      <button class="railbtn" title="Work"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Work</button>
+      <button class="railbtn" title="Code"><svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/></svg>Code</button>
+      <div class="sp"></div>
+      <button class="railbtn zen" title="禅模式"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8.5 12h7"/></svg></button>
+      <button class="railbtn" title="设置" onclick="openModal('settings')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M5 12H3m18 0h-2M12 5V3m0 18v-2M7 7 5.5 5.5m13 13L17 17M7 17l-1.5 1.5m13-13L17 7"/></svg></button>
+    </div>
+    <!-- sidenav -->
+    <div class="sidenav">
+      <div class="sidehead"><span class="crumb">Marguerite 工作台</span><span class="pill ok"><span class="dot"></span>v0.2.25</span></div>
+      <button class="searchbtn" onclick="openModal('palette')">搜索或跳转… <kbd>Ctrl K</kbd></button>
+      <div class="navscroll">
+        <div class="navgroup">
+          <div class="gt">工作</div>
+          <button class="navitem on" data-pg="home" onclick="showPage('home')"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>首页</button>
+          <button class="navitem" data-pg="chat" onclick="showPage('chat')"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l2.4-2.4A8 8 0 1 1 21 12z"/></svg>对话<span class="cnt">12</span></button>
+          <button class="navitem" data-pg="tasks" onclick="showPage('tasks')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>任务<span class="cnt">3</span><span class="live pill warn">1 待接管</span></button>
+          <button class="navitem" onclick="showPage('tasks')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>会话</button>
+          <button class="navitem" data-pg="evidence" onclick="showPage('evidence')"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8V6z"/><path d="m9 12 2 2 4-4"/></svg>证据台</button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>产物</button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><path d="M9 12h6M9 16h6M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/></svg>评审</button>
+        </div>
+        <div class="navgroup">
+          <div class="gt">研究</div>
+          <button class="navitem"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>知识</button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><path d="M12 4a4 4 0 0 1 4 4c2.5.5 4 2.5 4 5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4c0-2.5 1.5-4.5 4-5a4 4 0 0 1 4-4z"/></svg>记忆</button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 7.7 8 9 4.6-1.3 8-4.5 8-9V6z"/></svg>规则</button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="11" cy="17" r="2.5"/><path d="M8 7l7.5.8M7.5 8.2 10 15M16 10l-3.5 5"/></svg>图谱</button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>智能体<span class="cnt">13</span></button>
+        </div>
+        <div class="navgroup">
+          <div class="gt">能力</div>
+          <button class="navitem" data-pg="skills" onclick="showPage('skills')"><svg viewBox="0 0 24 24"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg>技能<span class="cnt">46</span></button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L4 17l3 3 4.7-4.7a4.5 4.5 0 0 0 6-6L15 12l-3-3z"/></svg>工具<span class="cnt">203</span></button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg>MCP</button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M13 7h4a2 2 0 0 1 2 2v2M11 17H7a2 2 0 0 1-2-2v-2"/></svg>插件</button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>能力中心</button>
+        </div>
+        <div class="navgroup">
+          <div class="gt">执行 · 观测</div>
+          <button class="navitem"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 12h4M7 9h2"/></svg>电脑操控</button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M12 17h7"/></svg>终端</button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a12 12 0 0 1 0 16 12 12 0 0 1 0-16"/></svg>浏览器驾驶舱</button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>运行观测</button>
+        </div>
+        <div class="navgroup">
+          <div class="gt">休闲 · 品牌</div>
+          <button class="navitem"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>玛格丽特岛</button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="10" rx="5"/><path d="M8 11v2M12 12h.01M16 11v2"/></svg>游戏手柄</button>
+          <button class="navitem"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="5"/><path d="M12 8V5m-2 0h4"/></svg>宠物</button>
+        </div>
+      </div>
+    </div>
+    <!-- main -->
+    <div class="main">
+      <div class="topbar">
+        <span class="crumb" id="crumb">首页</span>
+        <span class="sysstate" title="点击查看详情：网关 ws://127.0.0.1:18790/ws · 已连接 31 分钟"><span class="dot"></span>已连接<span style="color:#c3c9d8">·</span><span class="sw">工作区切换中…</span></span>
+        <div style="flex:1"></div>
+        <button class="tbtn" title="搜索" onclick="openModal('palette')"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
+        <button class="tbtn" title="通知" onclick="openModal('notify')"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span style="position:absolute;margin:-26px 0 0 18px;width:7px;height:7px;background:var(--bad);border-radius:50%;border:1.5px solid #fff"></span></button>
+        <button class="acct" onclick="openModal('account')"><span class="av">严</span><span class="nm">严工</span><span class="pill ok" style="font-size:10px">已授权</span></button>
+      </div>
+      <div class="content">
+
+        <!-- ===== HOME ===== -->
+        <div class="page on" id="pg-home">
+          <div class="hero">
+            <div class="hl">
+              <div class="hi">早安，严工。</div>
+              <div class="sub">2 项研究进行中，1 项在手机端等待接管 —— 今天也从证据开始。</div>
+              <div class="askcap" onclick="openModal('newtask')">向玛格丽特提出目标，或描述要验证的问题… <span class="go">↑</span></div>
+              <div class="qchips">
+                <button onclick="openModal('newtask')">🔬 深度研究</button>
+                <button onclick="openModal('newtask')">⚡ 快速问答</button>
+                <button>🧪 代码巡检</button>
+                <button>📄 论文证据链校验</button>
+              </div>
+            </div>
+            <div class="isle">
+              <div class="isle-art"><div class="base"></div><div class="cap"></div><div class="flag"></div><div class="peta"></div></div>
+              <div class="petasay">公主：今天也乖乖引用来源哦 ✿</div>
+            </div>
+          </div>
+          <div class="statrow">
+            <div class="card statcard"><div class="ic run">▶</div><div><div class="big">2</div><div class="lab">运行中任务</div></div><button class="btn sm" onclick="showPage('tasks')">查看</button></div>
+            <div class="card statcard"><div class="ic tk">⌁</div><div><div class="big">1</div><div class="lab">等待接管 · 手机端发起</div></div><button class="btn sm pri" onclick="openModal('takeover')">接管</button></div>
+            <div class="card statcard"><div class="ic bk">✓</div><div><div class="big">9/12</div><div class="lab">来源已核验 · 3 待核验</div></div><button class="btn sm" onclick="showPage('evidence')">证据台</button></div>
+          </div>
+          <div class="h2t">服务卡片 <span class="lnk">全部 8 张 →</span></div>
+          <div class="wgrid">
+            <div class="card wcard"><div class="wi" style="background:#e8edfe">🔎</div><div class="wt">继续上次研究</div><div class="wd">「证据链校验在审稿场景的落地」 · 进行到第 3/5 步</div></div>
+            <div class="card wcard" onclick="openModal('account')"><div class="wi" style="background:var(--ok-soft)">🛡</div><div class="wt">设备授权 · 本机</div><div class="wd">已授权 · 由官网统一管理 · 上次同步 2 分钟前</div></div>
+            <div class="card wcard"><div class="wi" style="background:var(--warn-soft)">📊</div><div class="wt">本月用量</div><div class="wd">21.1M / 200M tokens · 预算余 78%</div></div>
+            <div class="card wcard"><div class="wi" style="background:#ecebff">📦</div><div class="wt">最近产物</div><div class="wd">审稿报告 v3.docx · 来源清单.xlsx · 2 小时前</div></div>
+          </div>
+          <div class="h2t">最近会话 <span class="lnk">全部 →</span></div>
+          <div class="card secl" style="padding:4px 6px">
+            <div class="sessrow" onclick="showPage('chat')"><span class="sn" style="width:18px;height:18px;border-radius:6px;background:#e8edfe;color:#2f4fd0;font-size:10px;font-weight:700;display:grid;place-items:center">1</span><div><div class="ti">RAG 与证据链的交叉核验策略</div><div class="de">9 来源 · 3 已引用 · 14:32</div></div><span class="pill ok">已核验</span><span class="tm">14:32</span></div>
+            <div class="sessrow"><span class="sn" style="width:18px;height:18px;border-radius:6px;background:#e8edfe;color:#2f4fd0;font-size:10px;font-weight:700;display:grid;place-items:center">2</span><div><div class="ti">折叠屏适型化调研</div><div class="de">6 来源 · 2 待核验 · 11:08</div></div><span class="pill warn">2 待核验</span><span class="tm">11:08</span></div>
+            <div class="sessrow"><span class="sn" style="width:18px;height:18px;border-radius:6px;background:#e8edfe;color:#2f4fd0;font-size:10px;font-weight:700;display:grid;place-items:center">3</span><div><div class="ti">代码质检员 Skill 调优</div><div class="de">已归档 · 昨天</div></div><span class="pill mut">已归档</span><span class="tm">昨天</span></div>
+          </div>
+        </div>
+
+        <!-- ===== CHAT ===== -->
+        <div class="page" id="pg-chat">
+          <div class="chatgrid">
+            <div class="thread">
+              <div class="msg user"><div class="who"><span class="av">严</span>严工 · 14:28</div><div class="bubble">帮我把这两篇论文的方法部分做交叉核验，输出差异表。</div></div>
+              <div class="msg"><div class="who"><span class="av">M</span>玛格丽特 · 正在执行</div>
+                <div class="bubble">已完成交叉核验，共比对 12 处方法声明，差异集中在采样策略与评测口径 <span class="cite" onclick="openModal('source')">1</span><span class="cite" onclick="openModal('source')">2</span>。结论：两者在「负采样比例」上不可直接比较 —— 一篇按 batch，一篇按 epoch。</div>
+                <div class="toolcard open" style="margin-top:9px" onclick="this.classList.toggle('open')">
+                  <div class="toolhead"><span class="ic">⚙</span>分层检索 · evidence.search <span class="meta"><span>4 步 · 8.2s</span><span class="pill ok">证据 3</span><span class="chev">›</span></span></div>
+                  <div class="toolsteps">
+                    <div class="step"><span class="sd" style="background:var(--ok)"></span>本地知识库召回（top-k 24）<span class="ev">证据</span><span class="st">1.1s</span></div>
+                    <div class="step"><span class="sd" style="background:var(--ok)"></span>Web 分层检索：学术论文层优先<span class="ev">证据</span><span class="st">3.4s</span></div>
+                    <div class="step"><span class="sd" style="background:var(--warn)"></span>质量过滤：剔除 3 个低质转载源<span class="st">0.8s</span></div>
+                    <div class="step"><span class="sd" style="background:var(--ok)"></span>交叉核验：方法段落两两比对<span class="ev">差异表</span><span class="st">2.9s</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="msg user"><div class="who"><span class="av">严</span>严工 · 14:31</div><div class="bubble">把差异表导出成产物，并附引用页。</div></div>
+              <div class="msg"><div class="who"><span class="av">M</span>玛格丽特 · 已完成</div><div class="bubble">已生成 <b>差异表 v1.xlsx</b>（附引用页，GB/T 7714 格式），可在右侧「工件」查看。<span class="cite">3</span></div></div>
+              <div class="composer">
+                <div class="caps"><span class="cap on">标准</span><span class="cap">深度研究</span><span class="cap">网页</span><span class="cap">代码</span><span class="cap">+ 技能</span></div>
+                <div class="inrow"><span style="color:var(--mut2)">⌘</span><span style="flex:1;color:var(--mut2);font-size:13px">继续追问，或用 Ctrl+K 跳转…</span><span class="pill mut">DeepSeek-v4</span><button class="send">↑</button></div>
+              </div>
+            </div>
+            <div class="evpanel">
+              <div class="ph">证据与来源 <span class="pill ok"><span class="dot"></span>9 已核验</span></div>
+              <div class="evtabs"><button class="on">来源 3</button><button>引用 5</button><button>工件 2</button></div>
+              <div class="evlist">
+                <div class="srcrow" onclick="openModal('source')" style="cursor:pointer"><div class="st1"><span class="sn">1</span>Efficient RAG via Layered Retrieval<span class="pill ok" style="margin-left:auto">已核验</span></div><div class="st2">arxiv.org · 2025-11 · 引用于：采样策略差异</div></div>
+                <div class="srcrow" onclick="openModal('source')" style="cursor:pointer"><div class="st1"><span class="sn">2</span>负采样口径对比综述<span class="pill warn" style="margin-left:auto">待核验</span></div><div class="st2">zhihu.com · 2026-08 · 转载源 · 原始出处未回溯</div></div>
+                <div class="srcrow" onclick="openModal('source')" style="cursor:pointer"><div class="st1"><span class="sn">3</span>差异表 v1.xlsx<span class="pill acc" style="margin-left:auto">工件</span></div><div class="st2">本机产物 · 14:31 · 含引用页</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== TASKS ===== -->
+        <div class="page" id="pg-tasks">
+          <div class="sitban">
+            <div><div class="b1">3 项运行中 · 1 项等待接管</div><div class="b2">「折叠屏适型化调研」由手机端发起，上下文与证据链可随行接管</div></div>
+            <button class="btn pri" onclick="openModal('takeover')">⌁ 接管到桌面</button>
+          </div>
+          <div class="h2t" style="margin-top:18px">任务看板 <span style="margin-left:auto;display:flex;gap:8px"><button class="btn sm" onclick="openModal('newtask')">+ 新建</button></span></div>
+          <div class="board">
+            <div class="bcol"><div class="bt"><span class="dot" style="background:var(--acc)"></span>进行中 <span class="cnt">2</span></div>
+              <div class="card tcard"><div class="tt">证据链校验在审稿场景的落地 <span class="pill acc">深度</span></div><div class="td">进行到第 3/5 步 · 交叉核验中 · 9/12 来源已核验</div><div class="prog"><i style="width:60%"></i></div><div class="meta">⏱ 18m<span class="gap"></span><button class="btn sm ghost" onclick="showPage('chat')">查看</button><button class="btn sm danger" onclick="openModal('stop')">停止</button></div></div>
+              <div class="card tcard"><div class="tt">周报自动汇总 <span class="pill mut">标准</span></div><div class="td">等待调度 · 下次 16:00（定时任务）</div><div class="meta">cron<span class="gap"></span><button class="btn sm ghost">详情</button></div></div>
+            </div>
+            <div class="bcol"><div class="bt"><span class="dot" style="background:var(--warn)"></span>等待接管 <span class="cnt">1</span></div>
+              <div class="card tcard" style="border-color:#f2d9a0"><div class="tt">折叠屏适型化调研 <span class="pill warn">手机端</span></div><div class="td">外屏速览暂停 · 上下文 6.4k tokens · 证据 6 条随行</div><div class="prog"><i style="width:42%;background:var(--warn)"></i></div><div class="meta">来自 Pixel · 11:08<span class="gap"></span><button class="btn sm pri" onclick="openModal('takeover')">接管</button></div></div>
+            </div>
+            <div class="bcol"><div class="bt"><span class="dot" style="background:var(--ok)"></span>已完成 <span class="cnt">239</span></div>
+              <div class="card tcard"><div class="tt">RAG 与证据链的交叉核验策略</div><div class="td">报告 + 来源清单已归档 · 9 来源全部核验</div><div class="meta">✓ 14:32<span class="gap"></span><button class="btn sm ghost" onclick="showPage('evidence')">证据</button></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== EVIDENCE ===== -->
+        <div class="page" id="pg-evidence">
+          <div class="chain">
+            <div class="chainnode"><div class="cn1">① 查询</div><div class="cn2">交叉核验</div><div class="cn3">问题 → 分解为 3 个可验证声明</div><span class="arrow">›</span></div>
+            <div class="chainnode"><div class="cn1">② 分层检索</div><div class="cn2">12 来源</div><div class="cn3">学术层 → 官方层 → 社区层</div><span class="arrow">›</span></div>
+            <div class="chainnode"><div class="cn1">③ 质量过滤</div><div class="cn2">剔除 3 低质</div><div class="cn3">转载/无出处/AI 拼贴标记</div><span class="arrow">›</span></div>
+            <div class="chainnode hl"><div class="cn1">④ 交叉核验</div><div class="cn2">9 通过</div><div class="cn3">多源一致 · 时间新鲜 · 原文可回溯</div><span class="arrow">›</span></div>
+            <div class="chainnode"><div class="cn1">⑤ 引用装配</div><div class="cn2">5 处引用</div><div class="cn3">GB/T 7714 · APA · BibTeX</div></div>
+          </div>
+          <div class="filtbar">
+            <div class="seg"><button class="on">全部 12</button><button>已核验 9</button><button>待核验 3</button><button>冲突 0</button></div>
+            <input class="input" style="max-width:240px;margin-left:auto" placeholder="搜索来源…">
+            <button class="btn sm">导出来源清单</button>
+          </div>
+          <div class="card" style="overflow:hidden">
+            <table class="evtable">
+              <tr><th style="width:36px">#</th><th>来源</th><th style="width:120px">层级</th><th style="width:96px">状态</th><th style="width:150px">核验依据</th><th style="width:90px"></th></tr>
+              <tr><td>1</td><td><b>Efficient RAG via Layered Retrieval</b><br><span style="color:var(--mut);font-size:11px">arxiv.org · 2025-11 · 被引 2 处</span></td><td><span class="pill acc">学术</span></td><td><span class="pill ok">已核验</span></td><td>多源一致 · DOI 可解析</td><td><button class="btn sm ghost" onclick="openModal('source')">详情</button></td></tr>
+              <tr><td>2</td><td><b>负采样口径对比综述</b><br><span style="color:var(--mut);font-size:11px">zhihu.com · 2026-08 · 转载</span></td><td><span class="pill mut">社区</span></td><td><span class="pill warn">待核验</span></td><td>原始出处未回溯</td><td><button class="btn sm ghost" onclick="openModal('source')">详情</button></td></tr>
+              <tr><td>3</td><td><b>Apple Newsroom：iPhone Duo</b><br><span style="color:var(--mut);font-size:11px">apple.com.cn · 2026-10 · 官方</span></td><td><span class="pill ok" style="background:var(--ok-soft)">官方</span></td><td><span class="pill ok">已核验</span></td><td>一手信源 · 时间新鲜</td><td><button class="btn sm ghost" onclick="openModal('source')">详情</button></td></tr>
+            </table>
+          </div>
+        </div>
+
+        <!-- ===== SKILLS ===== -->
+        <div class="page" id="pg-skills">
+          <div class="filtbar">
+            <div class="seg"><button class="on">全部 46</button><button>研究领域 12</button><button>代码质检 8</button><button>文档摘要 6</button><button>已启用 23</button><button>市场 17</button></div>
+            <input class="input" style="max-width:220px;margin-left:auto" placeholder="搜索技能…">
+            <button class="btn sm pri">+ 新建技能</button>
+          </div>
+          <div class="skillgrid">
+            <div class="card skcard"><div class="sk1"><span class="ski" style="background:#e8edfe">🔬</span><div><div class="skn">论文证据链校验员</div><div class="skv">v2.3.1 · 领域：科研</div></div><span class="switch on sw2" onclick="this.classList.toggle('on')"></span></div><div class="skd">逐声明拆解 → 原文回溯 → 多源交叉核验 → 输出核验报告与差异表。</div><div class="skf">本月调用 128 次 · 平均 42s<span class="sw2 pill ok">已启用</span></div></div>
+            <div class="card skcard"><div class="sk1"><span class="ski" style="background:var(--ok-soft)">🧪</span><div><div class="skn">代码质检员</div><div class="skv">v1.9.0 · 领域：代码</div></div><span class="switch on sw2" onclick="this.classList.toggle('on')"></span></div><div class="skd">克隆检测 · 复杂度 · 依赖风险 · 安全反模式四维打分，低质代码进不了主分支。</div><div class="skf">本月调用 96 次 · 平均 31s<span class="sw2 pill ok">已启用</span></div></div>
+            <div class="card skcard"><div class="sk1"><span class="ski" style="background:var(--warn-soft)">📄</span><div><div class="skn">轻量大纲摘要</div><div class="skv">v1.2.4 · 领域：文档</div></div><span class="switch sw2" onclick="this.classList.toggle('on')"></span></div><div class="skd">先骨架后细节的两段式摘要，保留引用锚点，超长文档自动分段续读。</div><div class="skf">本月调用 54 次<span class="sw2 pill mut">未启用</span></div></div>
+          </div>
+          <div class="h2t">技能详情预览（点击卡片 → 右侧抽屉）</div>
+          <div class="card" style="padding:16px 18px;display:flex;gap:16px;align-items:center">
+            <span class="minirobot"></span>
+            <div style="flex:1"><b style="font-size:14px">论文证据链校验员</b><div style="font-size:12px;color:var(--mut);margin-top:3px">触发词：核验 / 交叉验证 / 引用检查 · 权限：只读检索 + 写产物</div></div>
+            <button class="btn sm" onclick="toast('技能详情抽屉：版本/触发词/权限/调用记录')">打开抽屉</button>
+          </div>
+        </div>
+
+        <!-- ===== OPS ===== -->
+        <div class="page" id="pg-ops">
+          <div class="kpistrip">
+            <div class="card kpi"><div class="k1">任务成功率</div><div class="k2">98.2%</div><div class="k3" style="color:var(--ok)">+0.6 较上周</div></div>
+            <div class="card kpi"><div class="k1">平均执行时长</div><div class="k2">8m12s</div><div class="k3" style="color:var(--ok)">-14%</div></div>
+            <div class="card kpi"><div class="k1">本月 Token</div><div class="k2">21.1M</div><div class="k3" style="color:var(--mut)">预算 200M</div></div>
+            <div class="card kpi"><div class="k1">网关在线</div><div class="k2">31m</div><div class="k3" style="color:var(--ok)">ws://127.0.0.1:18790</div></div>
+            <div class="card kpi"><div class="k1">引擎健康</div><div class="k2" style="color:var(--ok)">正常</div><div class="k3" style="color:var(--mut)">7/7 模块在线</div></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:14px">
+            <div class="card" style="padding:14px 16px"><h4 style="font-size:13px;font-weight:700;margin-bottom:10px">执行时间线</h4>
+              <div class="tl">
+                <div class="tlrow"><span class="t">14:32:05</span>任务 task_9f2 交叉核验完成 · 9 来源通过</div>
+                <div class="tlrow"><span class="t">14:31:58</span>产物写入 差异表 v1.xlsx（含引用页）</div>
+                <div class="tlrow"><span class="t">14:28:11</span>质量过滤剔除 3 个低质转载源</div>
+                <div class="tlrow"><span class="t">11:08:44</span>手机端发起「折叠屏适型化调研」并暂停</div>
+              </div>
+            </div>
+            <div class="card" style="overflow:hidden"><table class="evtable">
+              <tr><th>最近任务</th><th style="width:90px">状态</th><th style="width:80px">来源</th><th style="width:90px">时长</th></tr>
+              <tr><td>RAG 与证据链的交叉核验策略</td><td><span class="pill ok">已完成</span></td><td>9/9</td><td>6m 40s</td></tr>
+              <tr><td>折叠屏适型化调研</td><td><span class="pill warn">待接管</span></td><td>6</td><td>暂停</td></tr>
+              <tr><td>代码质检员 Skill 调优</td><td><span class="pill mut">已归档</span></td><td>—</td><td>12m 3s</td></tr>
+            </table></div>
+          </div>
+        </div>
+
+      </div><!-- /content -->
+
+      <!-- right ctx panel -->
+      <div class="ctx">
+        <div class="ctxcard"><h4>任务态势 <span class="lnk" onclick="showPage('tasks')">全部 →</span></h4>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center;gap:8px;font-size:12.5px"><span class="dot" style="background:var(--acc)"></span>证据链校验 · 60%<span class="pill ok" style="margin-left:auto">运行中</span></div>
+            <div style="display:flex;align-items:center;gap:8px;font-size:12.5px"><span class="dot" style="background:var(--warn)"></span>折叠屏调研 · 42%<span class="pill warn" style="margin-left:auto">待接管</span></div>
+          </div>
+        </div>
+        <div class="ctxcard"><h4>证据快照 <span class="lnk" onclick="showPage('evidence')">证据台 →</span></h4>
+          <div class="prog" style="margin:6px 0 8px"><i style="width:75%;background:var(--ok)"></i></div>
+          <div style="font-size:11.5px;color:var(--mut)">12 来源 · 9 已核验 · 3 待核验<br>最近核验 2 分钟前</div>
+        </div>
+        <div class="ctxcard"><h4>设备与授权 <span class="lnk" onclick="openModal('account')">管理 →</span></h4>
+          <div style="font-size:11.5px;color:var(--mut);line-height:1.7">本机 <span class="pill ok" style="font-size:10px">已授权</span> · 由官网统一管理<br>组织 Marguerite Studio · Pro 权益<br>手机 Pixel 7 · <span style="color:var(--warn);font-weight:600">1 任务待接管</span></div>
+        </div>
+        <div class="ctxcard"><h4>玛格丽特岛 <span class="lnk">进入 →</span></h4>
+          <div style="display:flex;gap:10px;align-items:center"><div class="isle-art" style="transform:scale(.52);transform-origin:left center;width:88px;height:70px"><div class="base"></div><div class="cap"></div><div class="flag"></div><div class="peta"></div></div><div style="font-size:11px;color:var(--mut)">2 位访客<br>公主在线 ✿</div></div>
+        </div>
+      </div>
+
+      <!-- ===== MODALS ===== -->
+      <div class="mask" id="mx" onclick="if(event.target===this)closeModal()">
+        <!-- newtask -->
+        <div class="modal w7" data-m="newtask">
+          <div class="mhead"><div><div class="mt">发起研究任务</div><div class="ms">目标 · 范围 · 深度 · 产出 —— 质量过滤默认开启</div></div><button class="x" onclick="closeModal()">✕</button></div>
+          <div class="mbody">
+            <label class="fl">研究目标</label>
+            <textarea class="input" placeholder="描述要验证的问题或要产出的目标…">折叠屏设备上证据阅读的最佳实践</textarea>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 18px">
+              <div><label class="fl">范围</label><select class="input"><option>公开网络 + 本地知识库</option><option>仅本地知识库</option><option>仅指定来源清单</option></select></div>
+              <div><label class="fl">深度</label><div class="seg" style="margin-top:5px"><button>快速</button><button class="on">标准</button><button>深度</button></div></div>
+            </div>
+            <label class="fl">产出</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="cap" style="font-size:12px;font-weight:600;color:#5a6376;background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:4px 12px">✓ 研究报告</span><span class="cap" style="font-size:12px;font-weight:600;color:#5a6376;background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:4px 12px">✓ 来源清单</span><span class="cap" style="font-size:12px;font-weight:600;color:#5a6376;background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:4px 12px">轻量大纲</span></div>
+            <div class="setrow" style="margin-top:14px"><div><div class="sr1">质量过滤 <span class="pill acc">推荐</span></div><div class="sr2">剔除转载/无出处/AI 拼贴来源，低质材料不进入证据链</div></div><span class="switch on sw2"></span></div>
+          </div>
+          <div class="mfoot"><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="closeModal();showPage('tasks');toast('任务已创建 → 任务看板')">创建任务</button></div>
+        </div>
+        <!-- palette -->
+        <div class="modal pal" data-m="palette" style="margin-top:110px;width:600px">
+          <div class="mhead" style="border:0;padding-bottom:0"><div><div class="mt">命令面板</div><div class="ms">任务 · 页面 · 命令，统一直达</div></div><button class="x" onclick="closeModal()">✕</button></div>
+          <input class="input" placeholder="搜索任务、页面或命令…" style="margin-top:12px">
+          <div class="palgroups">
+            <div class="palgt">任务</div>
+            <div class="palrow on"><span class="pi">▶</span>继续「证据链校验在审稿场景的落地」<kbd>↵</kbd></div>
+            <div class="palrow"><span class="pi">⌁</span>接管手机端任务「折叠屏适型化调研」</div>
+            <div class="palgt">页面</div>
+            <div class="palrow"><span class="pi">▣</span>证据台 <kbd>G E</kbd></div>
+            <div class="palrow"><span class="pi">◐</span>运行观测 <kbd>G O</kbd></div>
+            <div class="palrow"><span class="pi">✦</span>玛格丽特岛 <kbd>G I</kbd></div>
+            <div class="palgt">命令</div>
+            <div class="palrow"><span class="pi">＋</span>新建研究任务 <kbd>N</kbd></div>
+            <div class="palrow"><span class="pi">◐</span>切换主题（14 套）<kbd>T</kbd></div>
+          </div>
+        </div>
+        <!-- settings -->
+        <div class="modal w8" data-m="settings" style="padding:0">
+          <div class="mhead"><div><div class="mt">设置</div><div class="ms">6 组归档 · 顶部搜索直达任意开关</div></div><button class="x" onclick="closeModal()">✕</button></div>
+          <div class="setgrid" style="height:480px">
+            <div class="setnav">
+              <input class="input" placeholder="搜索设置…" style="margin:2px 6px 10px;width:calc(100% - 12px);font-size:12.5px">
+              <div class="sg">连接</div>
+              <div class="si on">◈ 连接与网关</div>
+              <div class="si">✚ 体检（医生）</div>
+              <div class="sg">模型</div>
+              <div class="si">✦ 模型服务</div>
+              <div class="si">⇄ 模型路由</div>
+              <div class="si">◆ 本地模型</div>
+              <div class="sg">外观与语言</div>
+              <div class="si">◐ 外观（当前）</div>
+              <div class="si">⌨ 键盘</div>
+              <div class="sg">行为与隐私</div>
+              <div class="si">✓ 行为</div>
+              <div class="si">🛡 隐私</div>
+              <div class="si">🧠 记忆与画像</div>
+              <div class="sg">执行与沙箱</div>
+              <div class="si">▣ 沙箱</div>
+              <div class="si">⚙ 高级</div>
+              <div class="sg">扩展</div>
+              <div class="si">◈ 插件 · 市场 · 皮肤</div>
+            </div>
+            <div class="setbody">
+              <h3>外观</h3><div class="sd">主题即时生效；14 套皮肤共享同一套 token 契约，品牌色不可覆盖。</div>
+              <div class="themegrid">
+                <div class="themecard on"><div class="sw3" style="background:linear-gradient(135deg,#141728,#262b4d,#4a3f7a)"></div><div class="tn">星夜 · 默认</div></div>
+                <div class="themecard"><div class="sw3" style="background:linear-gradient(135deg,#f6f7fb,#dfe5f2)"></div><div class="tn">晨雾 · 浅色</div></div>
+                <div class="themecard"><div class="sw3" style="background:linear-gradient(135deg,#05241c,#0eaa76)"></div><div class="tn">终端绿</div></div>
+                <div class="themecard"><div class="sw3" style="background:linear-gradient(135deg,#2b0f1e,#ff7ba9)"></div><div class="tn">霓虹粉</div></div>
+              </div>
+              <div class="setrow"><div><div class="sr1">界面语言</div><div class="sr2">中文（简体） · English</div></div><button class="btn sm sw2">中文 ▾</button></div>
+              <div class="setrow"><div><div class="sr1">信息密度</div><div class="sr2">紧凑模式提高表格与列表密度</div></div><span class="switch sw2" onclick="this.classList.toggle('on')"></span></div>
+              <div class="setrow"><div><div class="sr1">禅模式</div><div class="sr2">隐藏侧栏与右栏，仅保留对话流</div></div><span class="switch sw2" onclick="this.classList.toggle('on')"></span></div>
+            </div>
+          </div>
+        </div>
+        <!-- account -->
+        <div class="modal" data-m="account">
+          <div class="mhead"><div><div class="mt">账户与授权</div><div class="ms">权威源是官网 —— 桌面端只展示同步态，不可在本地改权益</div></div><button class="x" onclick="closeModal()">✕</button></div>
+          <div class="mbody">
+            <div class="accrow"><span class="ai" style="background:var(--night);color:#fff;font-weight:700">严</span><div><div class="a1">严工 · yanshan@example.com</div><div class="a2"> Marguerite Studio · 角色：管理员</div></div><span class="pill ok right">已同步</span></div>
+            <div class="accrow"><span class="ai" style="background:#e8edfe">🖥</span><div><div class="a1">本机设备授权</div><div class="a2">DESKTOP-A7F3 · 绑定于 2026-11-12 · 上次心跳 2 分钟前</div></div><div class="right"><span class="pill ok">已授权</span><br><button class="btn sm ghost" style="margin-top:4px" onclick="openModal('revoke')">撤销…</button></div></div>
+            <div class="accrow"><span class="ai" style="background:var(--ok-soft)">📱</span><div><div class="a1">手机 Pixel 7</div><div class="a2">1 项任务等待接管 · 上下文与证据链随行</div></div><div class="right"><button class="btn sm pri" onclick="openModal('takeover')">接管</button></div></div>
+            <div class="accrow" style="border-bottom:0"><span class="ai" style="background:var(--warn-soft)">💎</span><div style="flex:1"><div class="a1">Pro 权益 · 至 2026-12-31</div><div class="quota"><div class="qt"><span>本月 Token 21.1M / 200M</span><span>11%</span></div><div class="prog"><i style="width:11%"></i></div></div></div><span class="pill acc right">官网管理</span></div>
+          </div>
+          <div class="mfoot"><button class="btn" onclick="toast('已打开官网 · 账户中心')">在官网管理 ⇗</button><button class="btn pri" onclick="closeModal();toast('已刷新授权同步')">刷新同步</button></div>
+        </div>
+        <!-- source -->
+        <div class="modal" data-m="source">
+          <div class="mhead"><div><div class="mt">来源详情 · #1</div><div class="ms">Efficient RAG via Layered Retrieval</div></div><button class="x" onclick="closeModal()">✕</button></div>
+          <div class="mbody">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><span class="pill ok">已核验</span><span class="pill acc">学术层</span><span class="pill mut">arxiv.org</span><span class="pill mut">2025-11</span><span class="pill mut">被引 2 处</span></div>
+            <label class="fl">原文摘录（可回溯）</label>
+            <div style="background:var(--paper);border-radius:11px;padding:12px 14px;font-size:12.5px;line-height:1.7">「We introduce a layered retrieval scheme that prioritizes academic sources before community sources, achieving +12.4% answer faithfulness.」 <span style="color:var(--mut)">— §3.2, p.4</span></div>
+            <div class="setrow" style="border:0"><div><div class="sr1">核验依据</div><div class="sr2">多源一致（3 独立来源） · DOI 可解析 · 时间新鲜 · 非转载</div></div><span class="pill ok sw2">3/3 通过</span></div>
+            <label class="fl">引用格式</label>
+            <div style="display:flex;gap:8px"><button class="btn sm">GB/T 7714</button><button class="btn sm">APA</button><button class="btn sm">BibTeX</button><button class="btn sm ghost" style="margin-left:auto" onclick="toast('原文已在新窗口打开')">打开原文 ⇗</button></div>
+          </div>
+        </div>
+        <!-- takeover -->
+        <div class="modal" data-m="takeover">
+          <div class="mhead"><div><div class="mt">接管任务</div><div class="ms">跨设备接续 · 上下文与证据链随行</div></div><button class="x" onclick="closeModal()">✕</button></div>
+          <div class="mbody">
+            <div class="card" style="padding:14px 16px;background:#fbfcfe"><b style="font-size:13.5px">折叠屏适型化调研</b><div style="font-size:12px;color:var(--mut);margin-top:4px">来自 Pixel 7（外屏速览暂停） · 进行到 42% · 上下文 6.4k tokens · 证据 6 条 · 2 待核验</div></div>
+            <div class="setrow" style="border:0"><div><div class="sr1">接管到桌面端</div><div class="sr2">手机端转为观察态，可随时推回；全程留痕于执行时间线</div></div></div>
+          </div>
+          <div class="mfoot"><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="closeModal();showPage('tasks');toast('已接管 → 任务进行中')">确认接管</button></div>
+        </div>
+        <!-- stop -->
+        <div class="modal" data-m="stop">
+          <div class="mhead"><div><div class="mt" style="color:var(--bad)">停止任务？</div><div class="ms">破坏性操作 · 需确认</div></div><button class="x" onclick="closeModal()">✕</button></div>
+          <div class="mbody"><div style="font-size:13px;line-height:1.7">正在停止 <b>证据链校验在审稿场景的落地</b>（第 3/5 步）。<br>已产生的证据与产物会保留；未完成步骤标记为中止，可从断点恢复。</div></div>
+          <div class="mfoot"><button class="btn" onclick="closeModal()">取消</button><button class="btn" onclick="closeModal();toast('任务已停止，断点已保存 · 可恢复')">停止并保存断点</button><button class="btn danger" onclick="closeModal();toast('任务已终止')">直接终止</button></div>
+        </div>
+        <!-- notify -->
+        <div class="modal" data-m="notify">
+          <div class="mhead"><div><div class="mt">通知与状态</div><div class="ms">3 条未读</div></div><button class="x" onclick="closeModal()">✕</button></div>
+          <div class="mbody" style="display:flex;flex-direction:column;gap:9px">
+            <div class="srcrow"><div class="st1"><span class="pill warn">待接管</span>折叠屏适型化调研 · 来自手机</div><div class="st2">11:08 · 上下文与证据链已就绪，一键接管</div></div>
+            <div class="srcrow"><div class="st1"><span class="pill ok">已完成</span>RAG 交叉核验 · 报告已归档</div><div class="st2">14:32 · 9 来源全部核验通过</div></div>
+            <div class="srcrow"><div class="st1"><span class="pill acc">系统</span>工作区 MegVideo → Work 切换完成</div><div class="st2">09:41 · 所有面板已重排</div></div>
+          </div>
+        </div>
+        <!-- revoke -->
+        <div class="modal" data-m="revoke">
+          <div class="mhead"><div><div class="mt" style="color:var(--bad)">撤销本机授权？</div><div class="ms">破坏性操作 · 需官网确认</div></div><button class="x" onclick="closeModal()">✕</button></div>
+          <div class="mbody"><div style="font-size:13px;line-height:1.7">撤销后本机立即失去同步与任务执行资格，本地缓存将在下次启动清空。<br>该操作会跳转官网进行二次确认 —— 撤销权始终在官网。</div></div>
+          <div class="mfoot"><button class="btn" onclick="closeModal()">取消</button><button class="btn danger" onclick="closeModal();toast('已跳转官网确认页 ⇗')">去官网确认</button></div>
+        </div>
+      </div>
+      <div class="toast" id="toastEl"></div>
+    </div><!-- /main -->
+  </div><!-- /desk -->
+
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
+    <button class="btn sm" style="background:#1a1e2c;color:#cdd3ef;border-color:#262c3e" onclick="showPage('home')">首页</button>
+    <button class="btn sm" style="background:#1a1e2c;color:#cdd3ef;border-color:#262c3e" onclick="showPage('chat')">对话（可展开时间线）</button>
+    <button class="btn sm" style="background:#1a1e2c;color:#cdd3ef;border-color:#262c3e" onclick="showPage('tasks')">任务与接管</button>
+    <button class="btn sm" style="background:#1a1e2c;color:#cdd3ef;border-color:#262c3e" onclick="showPage('evidence')">证据台</button>
+    <button class="btn sm" style="background:#1a1e2c;color:#cdd3ef;border-color:#262c3e" onclick="showPage('skills')">技能</button>
+    <button class="btn sm" style="background:#1a1e2c;color:#cdd3ef;border-color:#262c3e" onclick="showPage('ops')">运行观测</button>
+    <button class="btn sm" style="background:#1a1e2c;color:#cdd3ef;border-color:#262c3e" onclick="openModal('newtask')">弹层 · 新建任务</button>
+    <button class="btn sm" style="background:#1a1e2c;color:#cdd3ef;border-color:#262c3e" onclick="openModal('palette')">弹层 · 命令面板</button>
+    <button class="btn sm" style="background:#1a1e2c;color:#cdd3ef;border-color:#262c3e" onclick="openModal('settings')">弹层 · 设置</button>
+    <button class="btn sm" style="background:#1a1e2c;color:#cdd3ef;border-color:#262c3e" onclick="openModal('account')">弹层 · 账户与授权</button>
+    <button class="btn sm" style="background:#1a1e2c;color:#cdd3ef;border-color:#262c3e" onclick="openModal('source')">弹层 · 来源详情</button>
+  </div>
+</div><!-- /stage-desk -->
+
+<!-- ================= MOBILE STAGE ================= -->
+<div class="stage" id="stage-mob">
+  <div class="fixbar">
+    <span class="tag"><b>参考</b> iPhone Duo：外屏一手速览 / 内屏双栏 / 展开接续</span>
+    <span class="tag"><b>参考</b> Today：证据卡 + 溯源面板</span>
+    <span class="tag"><b>参考</b> 鸿蒙：万能卡片 / 大圆角分层 / 底栏四键</span>
+  </div>
+  <div class="mwrap">
+
+    <!-- cover glance -->
+    <div class="frame-wrap">
+      <div class="flabel">① 外屏速览（闭合 5.4″）<span class="ref">iPhone Duo</span></div>
+      <div class="phone"><div class="scr" style="background:var(--night)">
+        <div class="sbar" style="color:#c9cfe8"><span>09:41</span><span>▮▮▮ ⌁ ▰</span></div>
+        <div class="glance">
+          <div class="gtime">09:41</div><div class="gdate">11 月 29 日 · 周六</div>
+          <div class="gcard"><div class="g1">运行中 · 证据链校验</div><div class="g2">第 3/5 步 · 交叉核验</div><div class="g3"><span class="prog" style="background:rgba(255,255,255,.15)"><i style="width:60%;background:#ff7ba9"></i></span></div></div>
+          <div class="gcard"><div class="g1">等待接管</div><div class="g2">折叠屏适型化调研</div><div class="g3">在桌面端继续 →</div></div>
+          <div class="gcard" style="border-style:dashed"><div class="g1">通知</div><div class="g2" style="font-size:14px">2 条 · 9 来源已核验</div></div>
+          <div style="flex:1"></div>
+          <div style="font-size:10px;color:#8b92b8;text-align:center;padding-bottom:6px">长按任意卡片 · 在手机上继续</div>
+        </div>
+      </div></div>
+      <div class="fnote">闭合态只做三件事：看进度、看通知、一键把任务推给自己。外屏不塞完整 UI —— 信息密度让给「一眼可读」。</div>
+    </div>
+
+    <!-- inner dual -->
+    <div class="frame-wrap">
+      <div class="flabel">② 内屏双栏（展开 7.6″）<span class="ref">iPhone Duo</span></div>
+      <div class="pad"><div class="scr">
+        <span class="hingechip">已从外屏接续 · 上下文 6.4k tokens</span>
+        <div class="sbar" style="grid-column:1/3"><span style="padding-left:16px">09:43</span><span style="padding-right:16px">▮▮▮ ⌁ ▰</span></div>
+        <div class="dual" style="margin-top:6px">
+          <div class="dl">
+            <div style="font-size:13px;font-weight:800;padding:2px 6px 6px">会话</div>
+            <div class="mcard" style="border-color:#c3d0fb;background:#f2f5ff"><b style="font-size:12px">证据链校验在审稿场景</b><div style="font-size:10.5px;color:var(--mut);margin-top:2px">进行中 · 60%</div></div>
+            <div class="mcard"><b style="font-size:12px">折叠屏适型化调研</b><div style="font-size:10.5px;color:var(--mut);margin-top:2px">已接管 · 42%</div></div>
+            <div class="mcard"><b style="font-size:12px">RAG 交叉核验策略</b><div style="font-size:10.5px;color:var(--mut);margin-top:2px">已完成 · 9 来源</div></div>
+            <div style="flex:1"></div>
+            <div class="mcard" style="display:flex;gap:9px;align-items:center"><span class="minirobot" style="width:34px;height:34px;border-radius:11px"></span><span style="font-size:11px;color:var(--mut)">公主在线<br>今天也乖乖引用哦 ✿</span></div>
+          </div>
+          <div class="dr">
+            <div style="display:flex;align-items:center;gap:9px"><b style="font-size:14px">证据链校验在审稿场景</b><span class="pill acc">深度</span><span style="margin-left:auto" class="pill ok"><span class="dot"></span>9 已核验</span></div>
+            <div style="display:flex;gap:6px"><span class="pill ok">对话</span><span class="pill mut">证据 12</span><span class="pill mut">工件 2</span><span class="pill mut">时间线</span></div>
+            <div class="mcard" style="font-size:12px;line-height:1.7">已完成交叉核验，共比对 12 处方法声明 <span class="cite">1</span><span class="cite">2</span>。结论：负采样口径不可直接比较 —— 一篇按 batch，一篇按 epoch。</div>
+            <div class="mcard"><div style="display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700"><span>⚙ 分层检索 · 4 步 · 8.2s</span><span class="pill ok" style="margin-left:auto">证据 3</span></div></div>
+            <div class="mcard" style="display:flex;gap:9px;align-items:center;padding:10px 13px"><span style="flex:1;color:var(--mut2);font-size:11.5px">继续追问…</span><span class="send" style="width:30px;height:30px;font-size:13px">↑</span></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="fnote">展开即工作台：左栏会话 + 右栏线程/证据双状态。铰链区放「接续 chip」，合上再打开不丢上下文 —— 这是对折叠屏最诚实的用法。</div>
+    </div>
+
+    <!-- phone home -->
+    <div class="frame-wrap">
+      <div class="flabel">③ 首页 · 万能卡片<span class="ref">鸿蒙 × Today</span></div>
+      <div class="phone"><div class="scr">
+        <div class="sbar"><span>09:41</span><span class="notch"></span><span>▮▮▮ ⌁ ▰</span></div>
+        <div class="mbody2">
+          <div class="mh1">早安，严工</div>
+          <div class="msub">1 项待接管 · 9/12 来源已核验</div>
+          <div class="msec">服务卡片</div>
+          <div class="mgrid2">
+            <div class="mcard"><div style="display:flex;gap:10px;align-items:center"><span class="ring"><i>60%</i></span><div><b style="font-size:12px">证据链校验</b><div style="font-size:10px;color:var(--mut)">第 3/5 步 · 运行中</div></div></div></div>
+            <div class="mcard" style="background:linear-gradient(135deg,#141728,#3a3660);border:0;color:#fff"><div style="font-size:10.5px;color:#c0c6e6;font-weight:600">设备授权</div><b style="font-size:12.5px">已授权 · 官网管控</b><div style="font-size:10px;color:#a9b0d1;margin-top:2px">本机 + Pixel 7 在册</div></div>
+            <div class="mcard" style="border-style:dashed;display:grid;place-items:center;color:var(--acc);font-weight:700;font-size:12.5px">＋ 发起研究</div>
+            <div class="mcard"><b style="font-size:12px">用量 11%</b><div style="font-size:10px;color:var(--mut);margin-top:2px">21.1M / 200M tokens</div><div class="prog" style="margin-top:6px"><i style="width:11%"></i></div></div>
+          </div>
+          <div class="msec">证据快照</div>
+          <div class="mcard" style="display:flex;gap:8px;align-items:center"><span class="pill ok">9 已核验</span><span class="pill warn">3 待核验</span><span style="margin-left:auto;font-size:11px;color:var(--acc);font-weight:600" onclick="mobGo(4)">证据台 →</span></div>
+        </div>
+        <div class="bnav">
+          <div class="bn" id="bn1" onclick="mobGo(3)"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l2.4-2.4A8 8 0 1 1 21 12z"/></svg>对话</div>
+          <div class="bn" id="bn2" onclick="mobGo(3)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>任务</div>
+          <div class="bn" id="bn3" onclick="mobGo(4)"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8V6z"/><path d="m9 12 2 2 4-4"/></svg>证据</div>
+          <div class="bn" id="bn4" onclick="mobGo(5)"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>我的</div>
+        </div>
+      </div></div>
+      <div class="fnote">首页 = 卡片栅格：任务进度、设备授权（官网管控态）、快捷发起、用量。每张卡都是鸿蒙「万能卡片」粒度 —— 可点、可长按固定到外屏。</div>
+    </div>
+
+    <!-- phone tasks -->
+    <div class="frame-wrap">
+      <div class="flabel">④ 任务 · 指挥与接管<span class="ref">Today × 桌面同构</span></div>
+      <div class="phone"><div class="scr">
+        <div class="sbar"><span>09:41</span><span class="notch"></span><span>▮▮▮ ⌁ ▰</span></div>
+        <div class="mbody2">
+          <div class="mh1">任务</div>
+          <div style="display:flex;gap:6px;margin-top:9px"><span class="pill acc">运行 2</span><span class="pill warn">待接管 1</span><span class="pill mut">今日完成 4</span></div>
+          <div class="mcard" style="margin-top:12px;border-left:3px solid var(--acc)"><b style="font-size:12.5px">证据链校验在审稿场景</b><div class="prog" style="margin:8px 0"><i style="width:60%"></i></div><div style="display:flex;font-size:10.5px;color:var(--mut)"><span>第 3/5 步</span><span class="pill ok" style="margin-left:auto">运行中</span></div></div>
+          <div class="mcard" style="margin-top:9px;border-left:3px solid var(--warn)"><b style="font-size:12.5px">折叠屏适型化调研</b><div style="font-size:10.5px;color:var(--mut);margin:5px 0 8px">外屏暂停 · 证据 6 条随行</div><div style="display:flex;gap:7px"><button class="btn sm pri" style="flex:1;justify-content:center">接管继续</button><button class="btn sm">推送回桌面</button></div></div>
+          <div class="mcard" style="margin-top:9px;opacity:.75"><b style="font-size:12.5px">周报自动汇总</b><div style="font-size:10.5px;color:var(--mut);margin-top:4px">定时 16:00 · cron</div></div>
+        </div>
+        <div class="bnav"><div class="bn" onclick="mobGo(2)"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l2.4-2.4A8 8 0 1 1 21 12z"/></svg>对话</div><div class="bn on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>任务</div><div class="bn" onclick="mobGo(4)"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8V6z"/><path d="m9 12 2 2 4-4"/></svg>证据</div><div class="bn" onclick="mobGo(5)"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>我的</div></div>
+      </div></div>
+      <div class="fnote">任务卡 = 桌面看板卡的移动同构：进度、证据计数、接管/推回两个方向的动作。接管语义两端一致（上下文与证据链随行）。</div>
+    </div>
+
+    <!-- phone evidence -->
+    <div class="frame-wrap">
+      <div class="flabel">⑤ 证据链<span class="ref">Today 溯源面板</span></div>
+      <div class="phone"><div class="scr">
+        <div class="sbar"><span>09:41</span><span class="notch"></span><span>▮▮▮ ⌁ ▰</span></div>
+        <div class="mbody2">
+          <div class="mh1">证据</div>
+          <div class="msub">「证据链校验在审稿场景」</div>
+          <div class="msec">链路</div>
+          <div class="mcard" style="display:flex;gap:8px;align-items:center;font-size:11.5px"><span class="pill acc">检索</span>12 来源<span style="margin-left:auto;color:var(--mut2)">›</span></div>
+          <div class="mcard" style="margin-top:7px;display:flex;gap:8px;align-items:center;font-size:11.5px"><span class="pill warn">过滤</span>剔除 3 低质<span style="margin-left:auto;color:var(--mut2)">›</span></div>
+          <div class="mcard" style="margin-top:7px;display:flex;gap:8px;align-items:center;font-size:11.5px;border-color:#bfe6d4;background:#f2fbf7"><span class="pill ok">核验</span>9 通过<span style="margin-left:auto;color:var(--mut2)">›</span></div>
+          <div class="mcard" style="margin-top:7px;display:flex;gap:8px;align-items:center;font-size:11.5px"><span class="pill mut">引用</span>5 处 · GB/T 7714<span style="margin-left:auto;color:var(--mut2)">›</span></div>
+          <div class="msec">来源</div>
+          <div class="mcard"><div style="display:flex;gap:7px;align-items:center"><span class="sn" style="width:16px;height:16px;border-radius:5px;background:#e8edfe;color:#2f4fd0;font-size:9px;font-weight:700;display:grid;place-items:center">1</span><b style="font-size:11.5px">Efficient RAG via Layered Retrieval</b><span class="pill ok" style="margin-left:auto;font-size:9px">已核验</span></div><div style="font-size:10px;color:var(--mut);margin-top:4px">arxiv.org · 2025-11 · 原文可回溯</div></div>
+          <div class="mcard" style="margin-top:7px"><div style="display:flex;gap:7px;align-items:center"><span class="sn" style="width:16px;height:16px;border-radius:5px;background:#e8edfe;color:#2f4fd0;font-size:9px;font-weight:700;display:grid;place-items:center">2</span><b style="font-size:11.5px">负采样口径对比综述</b><span class="pill warn" style="margin-left:auto;font-size:9px">待核验</span></div><div style="font-size:10px;color:var(--mut);margin-top:4px">转载源 · 原始出处未回溯</div></div>
+        </div>
+        <div class="bnav"><div class="bn" onclick="mobGo(2)"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l2.4-2.4A8 8 0 1 1 21 12z"/></svg>对话</div><div class="bn" onclick="mobGo(3)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>任务</div><div class="bn on"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8V6z"/><path d="m9 12 2 2 4-4"/></svg>证据</div><div class="bn" onclick="mobGo(5)"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>我的</div></div>
+      </div></div>
+      <div class="fnote">证据链五节点在手机上纵向排列，与桌面端同一条链 —— 状态徽章、来源编号与桌面完全一致，跨端不换语言。</div>
+    </div>
+
+    <!-- phone account -->
+    <div class="frame-wrap">
+      <div class="flabel">⑥ 我的 · 授权与权益<span class="ref">官网管控锚点</span></div>
+      <div class="phone"><div class="scr">
+        <div class="sbar"><span>09:41</span><span class="notch"></span><span>▮▮▮ ⌁ ▰</span></div>
+        <div class="mbody2">
+          <div class="mh1">我的</div>
+          <div class="mcard" style="margin-top:12px;display:flex;gap:11px;align-items:center"><span class="minirobot"></span><div><b style="font-size:13px">严工</b><div style="font-size:10.5px;color:var(--mut)">Marguerite Studio · 管理员</div></div><span class="pill ok" style="margin-left:auto">已同步</span></div>
+          <div class="msec">设备授权</div>
+          <div class="mcard"><div style="display:flex;font-size:12px"><b>本机 Pixel 7</b><span class="pill ok" style="margin-left:auto">已授权</span></div><div style="font-size:10px;color:var(--mut);margin-top:3px">绑定 2026-11-12 · 心跳 2 分钟前</div></div>
+          <div class="mcard" style="margin-top:7px"><div style="display:flex;font-size:12px"><b>桌面 DESKTOP-A7F3</b><span class="pill ok" style="margin-left:auto">已授权</span></div><div style="font-size:10px;color:var(--mut);margin-top:3px">1 项任务可推送到本机</div></div>
+          <div class="msec">权益</div>
+          <div class="mcard" style="background:linear-gradient(135deg,#141728,#3a3660);border:0;color:#fff"><div style="display:flex;font-size:12px"><b>Pro · 至 2026-12-31</b><span class="pill acc" style="margin-left:auto">官网管理</span></div><div class="prog" style="margin-top:9px;background:rgba(255,255,255,.15)"><i style="width:11%;background:#ff7ba9"></i></div><div style="font-size:10px;color:#a9b0d1;margin-top:4px">21.1M / 200M tokens</div></div>
+          <button class="btn pri" style="width:100%;justify-content:center;margin-top:14px">在官网管理设备与权益 ⇗</button>
+        </div>
+        <div class="bnav"><div class="bn" onclick="mobGo(2)"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l2.4-2.4A8 8 0 1 1 21 12z"/></svg>对话</div><div class="bn" onclick="mobGo(3)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>任务</div><div class="bn" onclick="mobGo(4)"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8V6z"/><path d="m9 12 2 2 4-4"/></svg>证据</div><div class="bn on"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>我的</div></div>
+      </div></div>
+      <div class="fnote">撤销/授权动作全部落到官网二次确认 —— 手机端只读展示同步态。这是「APP 不脱离官网管控」的界面化承诺。</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+function setStage(k){
+  $('#stage-desk').classList.toggle('on',k==='desk');
+  $('#stage-mob').classList.toggle('on',k==='mob');
+  $('#btnDesk').classList.toggle('on',k==='desk');
+  $('#btnMob').classList.toggle('on',k==='mob');
+  try{fetch('/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:'stage',k})})}catch(e){}
+}
+const CRUMB={home:'首页',chat:'对话',tasks:'任务',evidence:'证据台',skills:'技能',ops:'运行观测'};
+function showPage(id){
+  $$('.page').forEach(p=>p.classList.remove('on'));
+  const pg=$('#pg-'+id); if(pg)pg.classList.add('on');
+  $('#crumb').textContent=CRUMB[id]||id;
+  $$('.navitem').forEach(n=>n.classList.toggle('on',n.dataset.pg===id));
+  try{fetch('/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:'page',id})})}catch(e){}
+}
+let curModal=null;
+function openModal(key){
+  closeModal();
+  const m=document.querySelector('.modal[data-m="'+key+'"]'); if(!m)return;
+  $('#mx').classList.add('on'); m.style.display='block'; curModal=m;
+  try{fetch('/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:'modal',key})})}catch(e){}
+}
+function closeModal(){
+  $('#mx').classList.remove('on');
+  if(curModal){curModal.style.display='';curModal=null;}
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+function mobGo(n){
+  setStage('mob');
+  const el=document.querySelectorAll('#stage-mob .frame-wrap')[n-1];
+  if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
+}
+let toastTimer=null;
+function toast(t){
+  const el=$('#toastEl'); el.textContent=t; el.classList.add('on');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('on'),2200);
+}
+$$('.toolcard').forEach(c=>c.addEventListener('click',e=>{if(e.target.closest('.cite'))return;c.classList.toggle('open');}));
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+db copied via sqlite online backup
+prepared: 23 files under /d/temp/marguerite-evidence-backend
+WARNING:root:邮件未真实投递：沙箱邮件模式：验证链接只在响应中返回，不会真实投递；生产请设 MT_MAIL_MODE=smtp
+INFO:     Started server process [11952]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:18899 (Press CTRL+C to quit)
+INFO:     127.0.0.1:56622 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61586 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65136 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61936 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58505 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51040 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59600 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/eco/games/maps HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52188 - "GET /api/eco/catalog?page_size=60 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52187 - "GET /api/eco/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52187 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52188 - "GET /api/eco/catalog?page_size=60 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/eco/games/maps HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52187 - "GET /api/eco/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52187 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52187 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52187 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52187 - "GET /api/assets?page_size=50 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/campaigns?page=%2Fassets.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52187 - "GET /api/campaigns?page=%2Fassets.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/assets?page_size=50 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/market/catalog?page_size=50 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/market/catalog?page_size=50 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /api/health HTTP/1.1" 200 OK

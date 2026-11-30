@@ -10,6 +10,9 @@ import time
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
+import sys
+sys.path.insert(0, str(ROOT.parent))
+from public_payload import include_payload
 REPO = ROOT.parents[1]
 SITE = REPO / "website"
 SETTLE_SECONDS = float(os.environ.get("MARGUERITE_BUILD_SETTLE_SECONDS", "5"))
@@ -41,7 +44,10 @@ def add_tree(entries: dict[str, bytes], source: Path, prefix: str) -> None:
     for path in source.rglob("*"):
         if not path.is_file() or "__pycache__" in path.parts or path.suffix == ".pyc":
             continue
-        entries[f"{prefix}/{path.relative_to(source).as_posix()}"] = path.read_bytes()
+        name = f"{prefix}/{path.relative_to(source).as_posix()}"
+        data = path.read_bytes()
+        if include_payload(name, data):
+            entries[name] = data
 
 
 def website_snapshot() -> dict[str, tuple[int, int]]:

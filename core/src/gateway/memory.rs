@@ -576,6 +576,10 @@ mod tests {
     /// （同一份源码两次全量跑一绿一红，单跑该用例反而稳定通过）。
     #[test]
     fn open_ledger_stays_inside_injected_config_dir() {
+        // `MARGUERITE_DATA_DIR` 是进程级环境变量：gateway::chat 的迁移用例会并发改它，
+        // 不持串行闸时 `open_ledger` 会被隔壁用例的 env 带到别的目录（2026-11-29 全量跑偶发红）。
+        // EnvVarGuard 的契约是「持闸使用」，这里同样持闸。
+        let _singleton = crate::tests::test_serialization::lock_blocking();
         let dir = crate::tests::test_serialization::unique_temp_path("gateway-memory-dir");
         std::fs::create_dir_all(&dir).expect("建临时配置目录");
         Config::set_config_dir_override(dir.clone());

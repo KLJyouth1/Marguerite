@@ -1,0 +1,6 @@
+width=1440 overflowX=false (1440 > 1440) consoleErrors=0
+width=1024 overflowX=false (1024 > 1024) consoleErrors=0
+width=768 overflowX=false (768 > 768) consoleErrors=0
+width=390 overflowX=false (390 > 390) consoleErrors=0
+copy button: aria-label="复制这段地址" state="已复制" live="地址已复制到剪贴板" url="https://github.com/KLJyouth1/Marguerite-Releases/releases/latest"
+SUMMARY overflowFailures=0

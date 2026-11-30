@@ -1,0 +1,26 @@
+== disk-hygiene DRY-RUN == 2026-11-18 08:41:34
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[PATH] 46,115.89 MB / 39779 files | D:\Downloads\Marguerite\target-verify-ocr
+[PATH] 19,376.93 MB / 38604 files | D:\cargo-target-retention
+[PATH] 14,355.53 MB / 4768 files | D:\Downloads\Marguerite\temp\target-a2
+[PATH] 11,667.84 MB / 6448 files | D:\Downloads\Marguerite\target-wb-1113
+[PATH] 8,595.80 MB / 4216 files | D:\cargo-target-port
+[PATH] 11,680.53 MB / 4364 files | D:\Downloads\Marguerite\target-qa-1116
+[PATH] 2,617.24 MB / 31115 files | D:\cargo-target-skillfix
+[PATH] 2,004.38 MB / 3698 files | C:\Temp\mg-target-core
+[PATH] 957.68 MB / 3380 files | D:\Downloads\Marguerite\target-t2
+[PHASE] dedupe 9 -> 9 candidates in 0s
+[TEMP] -Paths 模式：跳过 TEMP 扫描（只处理点名路径，不删除任何未点名的文件）
+
+== TOP 50 占用（路径 | 大小 | 占用 | 归属 | 判定）==
+
+== 判定汇总 ==
+explicit: 候选 9 项 / 删除 9 项 / 114.62 GB
+temp_expired: 0 个文件 / 0.00 GB（判定 = 写入早于 7 天前 且 最近 1 天未被访问；其中严格「访问也早于 7 天」的 0 项）
+可回收合计: 114.62 GB
+
+== 保留清单（不删及原因）==
+plan=D:\Downloads\Marguerite\artifacts\disk-hygiene\DRY-RUN-20261118-084134-plan.tsv
+
+DRY-RUN 结束（未删除任何文件）。可回收 114.62 GB。确认后加 -Apply 执行（默认移入回收站）；永久删除需 -Apply -Permanent -ConfirmPermanent。
+log=D:\Downloads\Marguerite\artifacts\disk-hygiene\DRY-RUN-20261118-084134.log

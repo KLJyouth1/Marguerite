@@ -1,0 +1,88 @@
+﻿bash.exe : curl: (7) Failed to connect to 127.0.0.1 port 18800 after 1001 ms: Could not connect to server
+所在位置 行:16 字符: 1
++ & 'C:\Program Files\Git\bin\bash.exe' -c "cd /d/temp/mg-site-audit-20 ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (curl: (7) Faile...nnect to server:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[FAIL] health curl_exit=7 expected=200 actual=000 body=
+curl: (7) Failed to connect to 127.0.0.1 port 18800 after 1267 ms: Could not connect to server
+[FAIL] campaigns curl_exit=7 expected=200 actual=000 body=
+curl: (7) Failed to connect to 127.0.0.1 port 18800 after 1023 ms: Could not connect to server
+[FAIL] license-tiers curl_exit=7 expected=200 actual=000 body=
+curl: (7) Failed to connect to 127.0.0.1 port 18800 after 1265 ms: Could not connect to server
+[FAIL] assets-empty curl_exit=7 expected=200 actual=000 body=
+curl: (7) Failed to connect to 127.0.0.1 port 18800 after 1277 ms: Could not connect to server
+[FAIL] stats curl_exit=7 expected=200 actual=000 body=
+curl: (7) Failed to connect to 127.0.0.1 port 18800 after 1024 ms: Could not connect to server
+[FAIL] payment-unconfigured curl_exit=7 expected=503 actual=000 body=
+Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py", line 
+1348, in do_open
+    h.request(req.get_method(), req.selector, req.data, headers,
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\http\client.py", line 135
+1, in request
+    self._send_request(method, url, body, headers, encode_chunked)
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\http\client.py", line 139
+7, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\http\client.py", line 134
+6, in endheaders
+    self._send_output(message_body, encode_chunked=encode_chunked)
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\http\client.py", line 110
+6, in _send_output
+    self.send(msg)
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\http\client.py", line 104
+4, in send
+    self.connect()
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\http\client.py", line 101
+0, in connect
+    self.sock = self._create_connection(
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\socket.py", line 863, in 
+create_connection
+    raise exceptions[0]
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\socket.py", line 848, in 
+create_connection
+    sock.connect(sa)
+ConnectionRefusedError: [WinError 10061] 由于目标计算机积极拒绝，无法连接。
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\temp\mg-site-audit-20261113\run\scripts\smoke_license.py", line 59, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "D:\temp\mg-site-audit-20261113\run\scripts\smoke_license.py", line 40, in main
+    created, _ = call("POST", "/api/admin/users", {"email": email, "password": "smoke-only-password", "tier_id": "perso
+nal_commercial"}, env.get("ADMIN_TOKEN", ""))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\temp\mg-site-audit-20261113\run\scripts\smoke_license.py", line 25, in call
+    with urllib.request.urlopen(request, timeout=10) as response:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py", line 
+216, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py", line 
+519, in open
+    response = self._open(req, data)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py", line 
+536, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py", line 
+496, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py", line 
+1377, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py", line 
+1351, in do_open
+    raise URLError(err)
+urllib.error.URLError: <urlopen error [WinError 10061] 由于目标计算机积极拒绝，无法连接。>
+SMOKE_SUMMARY pass=0 fail=7 total=7

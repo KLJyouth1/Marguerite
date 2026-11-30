@@ -553,6 +553,52 @@ mod tests {
             .any(|p| p.ends_with("scripts/packs/run_pack.py")));
     }
 
+    #[test]
+    #[ignore = "需要本机 Python；用 --ignored 显式运行"]
+    fn offline_domain_files_end_to_end() {
+        let workspace =
+            std::env::temp_dir().join(format!("offline-packs-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&workspace).unwrap();
+        for (pack, action, params, name) in [
+            (
+                "image-design",
+                "design",
+                json!({"title":"Cover"}),
+                "cover.svg",
+            ),
+            (
+                "database-design",
+                "schema",
+                json!({"table":"books","columns":"id INTEGER"}),
+                "schema.sql",
+            ),
+            (
+                "backend-dev",
+                "openapi",
+                json!({"title":"Books","path":"/books"}),
+                "openapi.json",
+            ),
+            (
+                "frontend-dev",
+                "page",
+                json!({"title":"Books","content":"Index"}),
+                "index.html",
+            ),
+        ] {
+            let result = packs_execute(&json!({"packId":pack,"action":action,"params":params,
+                "projectPath":workspace.as_path(),"sessionKey":""}));
+            assert_eq!(result["ok"], json!(true), "{result}");
+            let file = &result["files"][0];
+            assert_eq!(file["name"], json!(name));
+            let path = Path::new(file["path"].as_str().unwrap());
+            assert!(path.starts_with(workspace.as_path().canonicalize().unwrap()));
+            let bytes = std::fs::read(path).unwrap();
+            assert!(!bytes.is_empty());
+            assert_eq!(file["bytes"], json!(bytes.len()));
+        }
+        std::fs::remove_dir_all(workspace).unwrap();
+    }
+
     /// 端到端：真起 ffmpeg + runner，产出可被 ffprobe 读出的音频。
     ///
     /// 默认忽略（需要本机 ffmpeg / python）。显式执行：

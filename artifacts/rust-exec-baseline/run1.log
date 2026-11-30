@@ -1,0 +1,37 @@
+﻿cargo : [1m[92m   Compiling[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 4135
++ ... -std.json"; cargo test -p marguerite-core --lib security::exec::tests ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m   Com...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[93mwarning[0m[1m[97m: unused doc comment[0m
+    [1m[96m--> [0mcore\src\persistence\upgrade_guard.rs:1669:1
+     [1m[96m|[0m
+[1m[96m1669[0m [1m[96m|[0m   /// 备份根所在卷的可用字节数；拿不到时返回 None（策略退化为按份数/天数/总量）。
+     [1m[96m|[0m   [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96m...[0m
+[1m[96m1672[0m [1m[96m|[0m [1m[96m/[0m extern "system" {
+[1m[96m1673[0m [1m[96m|[0m [1m[96m|[0m     fn GetDiskFreeSpaceExW(
+[1m[96m1674[0m [1m[96m|[0m [1m[96m|[0m         directory: *const u16,
+[1m[96m1675[0m [1m[96m|[0m [1m[96m|[0m         free_to_caller: *mut u64,
+[1m[96m...[0m    [1m[96m|[0m
+[1m[96m1678[0m [1m[96m|[0m [1m[96m|[0m     ) -> i32;
+[1m[96m1679[0m [1m[96m|[0m [1m[96m|[0m }
+     [1m[96m|[0m [1m[96m|_-[0m [1m[96mrustdoc does not generate documentation for extern blocks[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: use `//` for a plain comment
+     [1m[96m= [0m[1m[97mnote[0m: `#[warn(unused_doc_comments)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m: `marguerite-core` (lib test) generated 1 warning
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test` profile
+ [unoptimized + debuginfo]]8;;\ target(s) in 10m 38s
+[1m[92m     Running[0m unittests src\lib.rs (D:\cargo-target-sandbox\debug\deps\marguerite_core-7c84ac0795f7ca13.exe
+)
+
+running 1 test
+BASELINE_WRITTEN path=d:\Downloads\Marguerite\artifacts\rust-exec-baseline\baseline-std.json digest=0fe21429f8ab5279984a91038d8b1a7091d2153d25ef92d68bac4d3a4f1a8e02 cases=13
+test security::exec::tests::baseline_snapshot ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6168 filtered out; finished in 13.57s
+

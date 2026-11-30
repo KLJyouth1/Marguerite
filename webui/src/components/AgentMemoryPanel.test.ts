@@ -142,6 +142,23 @@ describe('AgentMemoryPanel', () => {
     expect(el.textContent).toContain('首次写入')
   })
 
+  it('retries the selected record without refreshing the list', async () => {
+    memoryApi.getMemory.mockRejectedValueOnce(new Error('detail unavailable'))
+    const el = await mount()
+    el.querySelector<HTMLButtonElement>('.agent-memory__row')!.click()
+    await nextTick()
+    await nextTick()
+    const alert = el.querySelector('[role="alert"]')!
+    expect(alert.textContent).toContain('detail unavailable')
+    alert.querySelector('button')!.click()
+    await nextTick()
+    await nextTick()
+    expect(memoryApi.getMemory.mock.calls).toEqual([[ITEM.id], [ITEM.id]])
+    expect(memoryApi.listMemory).toHaveBeenCalledTimes(1)
+    expect(el.querySelector('[role="alert"]')).toBeNull()
+    expect(el.textContent).toContain('首次写入')
+  })
+
   it('builds task context and reports cache hit plus char count', async () => {
     const el = await mount()
     const input = el.querySelector<HTMLInputElement>('[data-testid="agent-memory-task"]')

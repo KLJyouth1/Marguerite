@@ -1,0 +1,66 @@
+﻿cargo : [1m[93mwarning[0m[1m[97m: unused doc comment[0m
+所在位置 行:15 字符: 4027
++ ... t-sandbox"; cargo test -p marguerite-core --lib security::exec 2>&1 | ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[93mwarnin...doc comment[0m:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    [1m[96m--> [0mcore\src\persistence\upgrade_guard.rs:1669:1
+     [1m[96m|[0m
+[1m[96m1669[0m [1m[96m|[0m   /// 备份根所在卷的可用字节数；拿不到时返回 None（策略退化为按份数/天数/总量）。
+     [1m[96m|[0m   [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96m...[0m
+[1m[96m1672[0m [1m[96m|[0m [1m[96m/[0m extern "system" {
+[1m[96m1673[0m [1m[96m|[0m [1m[96m|[0m     fn GetDiskFreeSpaceExW(
+[1m[96m1674[0m [1m[96m|[0m [1m[96m|[0m         directory: *const u16,
+[1m[96m1675[0m [1m[96m|[0m [1m[96m|[0m         free_to_caller: *mut u64,
+[1m[96m...[0m    [1m[96m|[0m
+[1m[96m1678[0m [1m[96m|[0m [1m[96m|[0m     ) -> i32;
+[1m[96m1679[0m [1m[96m|[0m [1m[96m|[0m }
+     [1m[96m|[0m [1m[96m|_-[0m [1m[96mrustdoc does not generate documentation for extern blocks[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: use `//` for a plain comment
+     [1m[96m= [0m[1m[97mnote[0m: `#[warn(unused_doc_comments)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m[1m[97m: unused import: `std::path::Path`[0m
+  [1m[96m--> [0mcore\src\security\win_spawn.rs:41:5
+   [1m[96m|[0m
+[1m[96m41[0m [1m[96m|[0m use std::path::Path;
+   [1m[96m|[0m     [1m[93m^^^^^^^^^^^^^^^[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m[1m[97m: unused import: `FILE_ATTRIBUTE_NORMAL`[0m
+  [1m[96m--> [0mcore\src\security\win_spawn.rs:47:18
+   [1m[96m|[0m
+[1m[96m47[0m [1m[96m|[0m     CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_CREATION_DISPOSITION, FILE_FLAGS_AND_ATTRIB
+UTES,
+   [1m[96m|[0m                  [1m[93m^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[93mwarning[0m: `marguerite-core` (lib test) generated 3 warnings (run `cargo fix --lib -p marguerite-core --test
+s` to apply 2 suggestions)
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test` profile
+ [unoptimized + debuginfo]]8;;\ target(s) in 0.53s
+[1m[92m     Running[0m unittests src\lib.rs (D:\cargo-target-sandbox\debug\deps\marguerite_core-f931fc55d0483642.exe
+)
+
+running 16 tests
+test security::exec::tests::baseline_snapshot ... ignored, 人工取证：需要 MARGUERITE_EXEC_BASELINE_OUT 绝对路径
+test security::exec::tests::compound_commands_stay_on_cmd ... ok
+test security::exec::tests::shell_ids_parse_strictly ... ok
+test security::exec::tests::spawn_mode_is_std_without_env ... ok
+test security::exec::tests::read_capped_propagates_read_failures ... ok
+test security::exec::tests::blocks_dangerous_command ... ok
+test security::exec::tests::respects_requested_cwd ... ok
+test security::exec::tests::runs_benign_command ... ok
+test security::exec::tests::times_out_long_running ... ok
+test security::exec::tests::truncates_oversized_output_but_keeps_exit_code ... ok
+test security::exec::tests::provider_switch_off_is_identical_and_on_tightens ... ok
+test security::exec::tests::powershell_shell_executes_cmdlet ... ok
+test security::exec::tests::powershell_file_invocation_survives_quoting ... ok
+test security::exec::tests::command_line_bytes_match_std ... ok
+test security::exec::tests::aborting_exec_kills_the_whole_process_tree ... ok
+test security::exec::tests::new_spawner_matches_std_on_baseline_matrix ... ok
+
+test result: ok. 15 passed; 0 failed; 1 ignored; 0 measured; 6161 filtered out; finished in 20.30s
+

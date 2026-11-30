@@ -34,6 +34,7 @@ pub mod tiered;
 pub mod tiered_store;
 pub mod writeback;
 pub mod inject;
+mod injection_evidence;
 pub mod layers;
 
 /// 记忆检索质量的常驻离线回归（夹具 + 棘轮基线，只在 `cargo test` 里编译）。

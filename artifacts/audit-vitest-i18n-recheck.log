@@ -1,0 +1,53 @@
+﻿node.exe : [33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned t
+o become the default in a future major version of Vite:
+所在位置 行:1 字符: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Administrator\AppData\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([33m(!) Your V...ersion of Vite::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [32m✓[39m src/components/sessions/AgentWindowSummary.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 48[2mms[22m[39m
+[90mstderr[2m | src/i18n/i18n.test.ts[2m > [22m[2mappStore locale state[2m > [22m[2mretains a failed locale syn
+c without rolling back the local interface
+[22m[39m[App] locale synchronization failed: Error: disk full
+    at D:/Downloads/Marguerite/webui/src/i18n/i18n.test.ts:201:58
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:302:
+11
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:1903
+:26
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2326
+:20
+    at new Promise (<anonymous>)
+    at runWithCancel [90m(file:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-a
+rtifact.js:2323:10[90m)[39m
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2305
+:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-
+artifact.js:2272:10[90m)[39m
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2956
+:64
+
+[90mstderr[2m | src/i18n/i18n.test.ts[2m > [22m[2mappStore locale state[2m > [22m[2mretains a pending locale sy
+nc when the gateway reports ok:false
+[22m[39m[App] locale synchronization failed: Error: disk full
+    at D:/Downloads/Marguerite/webui/src/stores/app.ts:318:19
+
+[90mstderr[2m | src/i18n/i18n.test.ts[2m > [22m[2mmissing-key fallback[2m > [22m[2mreturns the en string for a 
+key absent from the active locale
+[22m[39m[intlify] Not found 'totally.unknown.key' key in 'zh' locale messages.
+[intlify] Fall back to translate 'totally.unknown.key' key with 'en' locale.
+[intlify] Not found 'totally.unknown.key' key in 'en' locale messages.
+
+ [32m✓[39m src/i18n/i18n.test.ts [2m([22m[2m28 tests[22m[2m)[22m[32m 184[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m35 passed[39m[22m[90m (35)[39m
+[2m   Start at [22m 10:46:03
+[2m   Duration [22m 1.96s[2m (transform 1.03s, setup 0ms, import 1.43s, tests 232ms, environment 956ms)[22m
+

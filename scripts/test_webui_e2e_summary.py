@@ -7,11 +7,12 @@ The e2e gate is only trustworthy if the three reporter states stay distinct all
 the way down to an exit code. This file checks that, and it checks it twice:
 
   --self-test        judge fixed reporter transcripts (deterministic, no browser)
-  --with-playwright  run three REAL Playwright scenarios and read what the
+  --with-playwright  run four REAL Playwright scenarios and read what the
                      reporter actually printed:
                        all green        -> PASS       -> gate exit 0
                        failed assert     -> FAILED     -> gate exit 1
-                       setup threw       -> UNVERIFIED -> gate exit 1
+                       setup threw       -> FAILED     -> gate exit 1
+                       no assertion      -> UNVERIFIED -> gate exit 1
 
 Each scenario is additionally re-judged with `--playwright-rc 0`, i.e. as if the
 runner's exit code had been lost on the way to the gate. A lost rc must never
@@ -84,10 +85,10 @@ def fixture_checks(score: Score) -> None:
          mod.FIXTURE_ASSERTION_FAILED, 1, 1, 1, "PLAYWRIGHT_FAILED"),
         ("failed assertion stays red if the runner rc is lost",
          mod.FIXTURE_ASSERTION_FAILED, 0, 1, 1, "ASSERTION_FAILED"),
-        ("setup throw reaches the gate as UNVERIFIED",
-         mod.FIXTURE_SETUP_FAILED, 1, 0, 1, "PLAYWRIGHT_FAILED"),
-        ("setup throw stays red if the runner rc is lost",
-         mod.FIXTURE_SETUP_FAILED, 0, 0, 1, "UNVERIFIED_PRESENT"),
+        ("passing without an assertion reaches the gate as UNVERIFIED",
+         mod.FIXTURE_NO_ASSERTION, 1, 0, 1, "PLAYWRIGHT_FAILED"),
+        ("missing assertions stay red if the runner rc is lost",
+         mod.FIXTURE_NO_ASSERTION, 0, 0, 1, "UNVERIFIED_PRESENT"),
         ("no SUMMARY line is unreadable, not green",
          mod.FIXTURE_NO_SUMMARY, 0, 0, 2, "NO_SUMMARY"),
         ("stock `N passed` line is not the contract",
@@ -185,14 +186,17 @@ def playwright_checks(score: Score) -> bool:
         CONFIG.replace("{REPORTER_PATH}", REPORTER.as_posix()), encoding="utf-8")
     for name, body in (("contract-pass.spec.ts", SPEC_PASS),
                        ("contract-assert.spec.ts", SPEC_ASSERTION),
-                       ("contract-setup.spec.ts", SPEC_SETUP)):
+                       ("contract-setup.spec.ts", SPEC_SETUP),
+                       ("contract-no-expect.spec.ts", "import { test } from '@playwright/test'\ntest('no assertion', () => {})\n")):
         (SANDBOX / name).write_text(body, encoding="utf-8")
 
     scenarios = [
         ("contract-pass.spec.ts", "PASS", "GREEN", 0, None, None),
         ("contract-assert.spec.ts", "FAILED", "PLAYWRIGHT_FAILED", 1,
          "ASSERTION_FAILED", 1),
-        ("contract-setup.spec.ts", "UNVERIFIED", "PLAYWRIGHT_FAILED", 1,
+        ("contract-setup.spec.ts", "FAILED", "PLAYWRIGHT_FAILED", 1,
+         "ASSERTION_FAILED", 1),
+        ("contract-no-expect.spec.ts", "UNVERIFIED", "PLAYWRIGHT_FAILED", 1,
          "UNVERIFIED_PRESENT", 1),
     ]
     for spec, want_state, want_status, want_code, alt_status, alt_code in scenarios:
@@ -228,7 +232,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--self-test", action="store_true",
                         help="transcript fixtures only (no browser)")
     parser.add_argument("--with-playwright", action="store_true",
-                        help="also run three real Playwright scenarios")
+                        help="also run four real Playwright scenarios")
     args = parser.parse_args(argv)
 
     score = Score()

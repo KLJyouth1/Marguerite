@@ -1,0 +1,58 @@
+HERO PASS width=1440 reducedMotion=no-preference pause/scroll/visibility-event/ended/resume/cancel-swap/three-clips/preference-change sound=absent
+HERO PASS width=1440 reducedMotion=reduce pause/scroll/visibility-event/ended/resume/cancel-swap/three-clips/preference-change sound=absent
+HERO PASS width=375 reducedMotion=no-preference pause/scroll/visibility-event/ended/resume/cancel-swap/three-clips/preference-change sound=absent
+HERO PASS width=375 reducedMotion=reduce pause/scroll/visibility-event/ended/resume/cancel-swap/three-clips/preference-change sound=absent
+--- mobile-375 (375px) ---
+  标语精确    : PASS
+  横向溢出    : PASS (scrollW 375 / vw 375)
+  排版可读    : PASS（导航单行）
+  事实条目    : 4 OK
+  首页结构    : PASS（公告/滚动条/下载条 · 导航 4 组 + 移动 4 组 · 六节各一句结论 · 三段轮播默认静音）
+  社交卡片    : PASS（og + twitter + canonical）
+--- tablet-768 (768px) ---
+  标语精确    : PASS
+  横向溢出    : PASS (scrollW 768 / vw 768)
+  排版可读    : PASS（导航单行）
+  事实条目    : 4 OK
+  首页结构    : PASS（公告/滚动条/下载条 · 导航 4 组 + 移动 4 组 · 六节各一句结论 · 三段轮播默认静音）
+  社交卡片    : PASS（og + twitter + canonical）
+--- desktop-1440 (1440px) ---
+  标语精确    : PASS
+  横向溢出    : PASS (scrollW 1440 / vw 1440)
+  排版可读    : PASS（导航单行）
+  事实条目    : 4 OK
+  首页结构    : PASS（公告/滚动条/下载条 · 导航 4 组 + 移动 4 组 · 六节各一句结论 · 三段轮播默认静音）
+  社交卡片    : PASS（og + twitter + canonical）
+--- docs.html (375px) ---
+  长内容结构  : PASS（7 幕 · 56 BPM · 四入口 4/4/1 · FAQ 9 · 每节结论 13/13 · 卡 9+4 · 规格 4/3/6 · 一页纸 3/3/3 · 推演 5/7 · 5-Why 5 · 台账 9 键/10 处）
+  横向溢出    : PASS (scrollW 375 / vw 375)
+--- docs.html (768px) ---
+  长内容结构  : PASS（7 幕 · 56 BPM · 四入口 4/4/1 · FAQ 9 · 每节结论 13/13 · 卡 9+4 · 规格 4/3/6 · 一页纸 3/3/3 · 推演 5/7 · 5-Why 5 · 台账 9 键/10 处）
+  横向溢出    : PASS (scrollW 768 / vw 768)
+--- docs.html (1440px) ---
+  长内容结构  : PASS（7 幕 · 56 BPM · 四入口 4/4/1 · FAQ 9 · 每节结论 13/13 · 卡 9+4 · 规格 4/3/6 · 一页纸 3/3/3 · 推演 5/7 · 5-Why 5 · 台账 9 键/10 处）
+  横向溢出    : PASS (scrollW 1440 / vw 1440)
+--- 窄带巡检 1024px（不截图）---  PASS
+--- 窄带巡检 1100px（不截图）---  PASS
+--- 窄带巡检 1180px（不截图）---  PASS
+--- 窄带巡检 1220px（不截图）---  PASS
+--- 窄带巡检 1280px（不截图）---  PASS
+--- 窄带巡检 1360px（不截图）---  PASS
+--- 证据模式 ---
+  无台账标记时控件隐藏: PASS（markers=0 · 开关与证据条均不可见）
+--- 首屏三段轮播 ---
+  切段与交叉淡入: PASS（clip-promo-bg.mp4 → hero.mp4 · 可见 1 段 · 仍静音 · 已释放旧段 1）
+  切换拓扑 + 跑一次: PASS（蜂群 8 节点 / 12 条边 · 日志 1 行 · 状态：第 648 次 · 节点 分 失败，被闸门拦下）
+--- prefers-reduced-motion: reduce ---
+  标题/事实可见: PASS（降级后内容完整）
+--- index.en.html redirect --- PASS（canonical + meta refresh + noindex + JS replace）
+--- 访问开屏 ---
+  进站覆盖 + 不锁滚动 + 默认静音: PASS（z=200 · 未锁滚动 · muted）
+  圆形收缩 + 淡墨: PASS（clip=circle(1574.81px at 50% 50%) · edge=0.85）
+  收尾移除 + 首屏接播: PASS（已移除 · 未锁滚动 · 首屏视频 已接播）
+--- ?splash=0 --- PASS（不显示也不锁滚动）
+
+=== 控制台错误 / 失败请求 ===
+零错误、零外部请求（证明无外部依赖、无 emoji CDN）
+
+总判定: PASS

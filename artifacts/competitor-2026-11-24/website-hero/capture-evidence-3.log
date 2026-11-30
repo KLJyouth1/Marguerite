@@ -1,0 +1,26 @@
+[VIEWPORT] 390 lcp=636ms cls=0 overflowX=false consoleErrors=0 pass=true
+[VIEWPORT] 768 lcp=704ms cls=0 overflowX=false consoleErrors=0 pass=true
+[VIEWPORT] 1024x550 lcp=700ms cls=0 overflowX=false consoleErrors=0 pass=true
+[VIEWPORT] 1440 lcp=740ms cls=0.001 overflowX=false consoleErrors=0 pass=true
+[VIEWPORT] 1920 lcp=832ms cls=0.001 overflowX=false consoleErrors=0 pass=true
+[MOBILE] probe=2835ms dismissedBy=auto-clock (tap did not dismiss within 250ms) scrollDelta=225px splashAtRest=false pass=true
+[OFFLINE] onLine=false requests=22 externalAfterOffline=0 externalSucceeded=0 splashExit=true pass=true
+[MARKET_PAGE] market-1440 pass=false cards=0 items=- overflowX=false consoleErrors=0
+[MARKET_PAGE] market-390 pass=false cards=0 items=- overflowX=false consoleErrors=0
+[MARKET_PAGE] ecosystem-1440 pass=true cards=0 items=4 overflowX=false consoleErrors=0
+[MARKET_PAGE] ecosystem-390 pass=true cards=0 items=4 overflowX=false consoleErrors=0
+[MARKET_PAGE] assets-1440 pass=true cards=5 items=- overflowX=false consoleErrors=0
+[MARKET_PAGE] assets-390 pass=true cards=5 items=- overflowX=false consoleErrors=0
+[PRODUCT_PAGE] product-1440 pass=true catalog=true error=false overflowX=false consoleErrors=0
+[PRODUCT_PAGE] product-390 pass=true catalog=true error=false overflowX=false consoleErrors=0
+[PRODUCT_STATE] not_purchased pass=true primary=立即购买 files=false compare=false
+[PRODUCT_STATE] purchased_inactive pass=true primary=查看激活指引 files=true compare=false
+[PRODUCT_STATE] active pass=true primary=下载 / 打开桌面端 files=true compare=false
+[PRODUCT_STATE] update_available pass=true primary=获取新版本 files=true compare=true
+[PRODUCT_STATE] refund_pending pass=true primary=退款处理中 files=false compare=false
+[PRODUCT_STATE] revoked pass=true primary=许可已吊销 files=false compare=false
+[PRODUCT_STATE] unavailable pass=true unavailable=true tiers=1
+[KEYBOARD] reached=30 first=a pass=true
+[REDUCED_MOTION] animation=none scrollBehavior=auto pass=true
+EVIDENCE_CAPTURE FAIL failures=1 out=docs\design\assets\website
+  - market pages: market-1440,market-390

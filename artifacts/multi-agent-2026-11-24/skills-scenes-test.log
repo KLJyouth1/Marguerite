@@ -1,0 +1,86 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/composables/skills/skillScenes.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[32m 26[2mms[22m[39m
+     [32m✓[39m exposes eight scenes with a label key for every filter value[32m 2[2mms[22m[39m
+     [32m✓[39m returns null for a skill that was never registered[32m 0[2mms[22m[39m
+[31m     [31m×[31m assigns every bundled YAML skill and directory skill to a declared scene[39m[32m 13[2mms[22m[39m
+     [32m✓[39m has no stale mapping entries for skills that no longer exist[32m 4[2mms[22m[39m
+[31m     [31m×[31m derives the recommended list from the documented rule, nothing hand-picked[39m[32m 5[2mms[22m[39m
+     [32m✓[39m does not recommend a one-line skill, nor one whose description merely contains the word 触发[32m 0[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/composables/skills/skillScenes.test.ts[2m > [22mskillScenes[2m > [22massigns every bundled YAML skill and directory skill to a declared scene
+[31m[1mAssertionError[22m: 这些技能还没登记场景：competition-pitch-deck, vertical-film-pipeline: expected [ 'competition-pitch-deck', …(1) ] to deeply equal [][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [][39m
+[31m+ [[39m
+[31m+   "competition-pitch-deck",[39m
+[31m+   "vertical-film-pipeline",[39m
+[31m+ ][39m
+
+[36m [2m❯[22m src/composables/skills/skillScenes.test.ts:[2m93:59[22m[39m
+    [90m 91|[39m     [35mconst[39m unmapped [33m=[39m names[33m.[39m[34mfilter[39m(name [33m=>[39m [33m![39m[33mSKILL_SCENE_BY_NAME[39m[name])
+    [90m 92|[39m     [90m// 失败时把技能名直接印出来：去 skillScenes.ts 的 SKILL_SCENE_BY_NAME 登记一个场景。[39m
+    [90m 93|[39m     [34mexpect[39m(unmapped[33m,[39m [32m`这些技能还没登记场景：[39m[36m${[39munmapped[33m.[39m[34mjoin[39m([32m', '[39m)[36m}[39m[32m`[39m)[33m.[39m[34mtoEqual[39m([])
+    [90m   |[39m                                                           [31m^[39m
+    [90m 94|[39m
+    [90m 95|[39m     [35mconst[39m unknownScenes [33m=[39m [33mObject[39m[33m.[39m[34mvalues[39m([33mSKILL_SCENE_BY_NAME[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/composables/skills/skillScenes.test.ts[2m > [22mskillScenes[2m > [22mderives the recommended list from the documented rule, nothing hand-picked
+[31m[1mAssertionError[22m: 推荐名单与规则算出来的不一致（多出的或漏掉的见差异）: expected [ 'agent-team-debug', …(33) ] to deeply equal [ 'agent-team-debug', …(35) ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[33m@@ -5,11 +5,10 @@[39m
+[2m    "blender-swarm-modeling",[22m
+[2m    "browser-ops",[22m
+[2m    "bug-hunt-brain",[22m
+[2m    "code-style-review",[22m
+[2m    "comfyui-pipeline",[22m
+[32m-   "competition-pitch-deck",[39m
+[2m    "db-schema-review",[22m
+[2m    "engineering-reliability-discipline",[22m
+[2m    "film-continuity-supervisor",[22m
+[2m    "frontend-aesthetics",[22m
+[2m    "local-ffmpeg-edit",[22m
+[33m@@ -28,11 +27,10 @@[39m
+[2m    "superpowers-test-driven-development",[22m
+[2m    "superpowers-using-git-worktrees",[22m
+[2m    "superpowers-verification-before-completion",[22m
+[2m    "superpowers-writing-plans",[22m
+[2m    "superpowers-writing-skills",[22m
+[32m-   "vertical-film-pipeline",[39m
+[2m    "video-edit-pipeline",[22m
+[2m    "video-superresolution",[22m
+[2m    "workflow-canvas",[22m
+[2m    "wps-office-ops",[22m
+[2m  ][22m
+
+[36m [2m❯[22m src/composables/skills/skillScenes.test.ts:[2m110:50[22m[39m
+    [90m108|[39m     const expected = skills.filter(qualifiesAsRecommended).map(skill =…
+    [90m109|[39m     [35mconst[39m listed [33m=[39m [[33m...[39m[33mRECOMMENDED_SKILLS[39m][33m.[39m[34msort[39m()
+    [90m110|[39m     [34mexpect[39m(listed[33m,[39m [32m'推荐名单与规则算出来的不一致（多出的或漏掉的见差异）'[39m)[33m.[39m[34mtoEqual[39m(expected)
+    [90m   |[39m                                                  [31m^[39m
+    [90m111|[39m
+    [90m112|[39m     [90m// 每个被推荐的技能都必须真实存在[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m4 passed[39m[22m[90m (6)[39m
+[2m   Start at [22m 23:17:07
+[2m   Duration [22m 430ms[2m (transform 32ms, setup 0ms, import 47ms, tests 26ms, environment 0ms)[22m
+
+VITEST_EXIT=1

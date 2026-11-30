@@ -1,0 +1,1665 @@
+﻿[package] gate: mode=all +clean checks=65 pass=52 fail=13 skip=0 not_run=0 -> red
+[package][WARN] gate is NOT green; the manifest will record the red state verbatim.
+[package] updater pubkey matches C:\Users\Administrator\.marguerite\keys\marguerite-updater.key.pub
+[package][WARN] SkipUpdater set: no updater artifacts (.sig) and no latest.json for this build.
+[package][WARN] no Authenticode certificate (MARGUERITE_WINDOWS_CERT_THUMBPRINT or -CertThumbprint).
+[package][WARN]   impact: installers are UNSIGNED (-unsigned suffix), Windows SmartScreen will warn users.
+[package] overlay written: D:\Downloads\Marguerite\artifacts\package\public\overlay-0.2.25.json
+[package] channel=public canonical=0.2.25 version=0.2.25 commit=406e4e4b dirty=True
+[package] calling scripts\package_full.cmd public
+构建目标: D:\cargo-target\candidate-1128-public-locked
+目标盘: D:  可用 64.38 GB / 总计 476.93 GB  阈值 30.00 GB
+BUILD-DISK: PASS  D: 可用 64.38 GB >= 30.00 GB
+构建目标: D:\cargo-target
+目标盘: D:  可用 64.38 GB / 总计 476.93 GB  阈值 30.00 GB
+BUILD-DISK: PASS  D: 可用 64.38 GB >= 30.00 GB
+[build-env] UV_CACHE_DIR: E:\caches\uv -> D:\cargo-target\guard-uv-cache
+[build-env]   reason: drive E is on the check_drive_policy denied list (E) --
+[build-env]   that drive does not return at the hardware level, so building with the old value hangs on a lock; redirected to a fixed subdirectory on an allowed drive.
+构建目标: D:\cargo-target\candidate-1128-public-locked
+目标盘: D:  可用 64.38 GB / 总计 476.93 GB  阈值 30.00 GB
+BUILD-DISK: PASS  D: 可用 64.38 GB >= 30.00 GB
+构建目标: D:\cargo-target
+目标盘: D:  可用 64.38 GB / 总计 476.93 GB  阈值 30.00 GB
+BUILD-DISK: PASS  D: 可用 64.38 GB >= 30.00 GB
+============================================================
+ Marguerite full packaging (Release v0.1.4)
+ Repo  : D:\Downloads\Marguerite
+ Tauri: D:\Downloads\Marguerite\gui\src-tauri
+ Build : D:\cargo-target\candidate-1128-public-locked
+============================================================
+[PASS] self-test: 12 条判据全部成立（裸 LF/BOM/裸 CR 会红，纯 CRLF 放行，vendor 不误伤）
+SCANNED=12
+EXCLUDED=84（第三方/归档/包体运行时，不归本仓管；--list-excluded 看全量）
+  - artifacts/gate-probe/python.cmd
+  - artifacts/gate-probe/t.cmd
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/docs/known-issues/win-orphan-descendants-repro/plan-probes/build-pipe.bat
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/docs/known-issues/win-orphan-descendants-repro/plan-probes/build.bat
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/native/build-windows.bat
+  ... 其余 79 个略
+[PASS] 12 个受检批处理全为 CRLF、无 BOM、无裸 CR
+[0d] worktree debt ratchet (scripts\check-worktree-debt.py)...
+WORKTREES copies=2 dirty=1 repo=D:/Downloads/Marguerite
+MAIN D:/Downloads/Marguerite branch=master
+DEBT criteria=merged-into-master && uncommitted && oldest>14d total=0 pinned=0 new=0 fixed=0
+[OK] 无欠账，台账为空
+[1/7] cleaning build directory: D:\cargo-target\candidate-1128-public-locked
+[2/7] cleaning old webui/dist.old* dirs ...
+[2/7] embed Web UI (webui/dist -> gui/src-tauri/webui/dist)
+      frontend artifact entry check passed (index.html present).
+      done.
+[3/7] syncing all skills to gui/src-tauri/skills
+      done.
+[4/7] collecting all resources into gui/src-tauri/resources/
+[4c-bis] copy webui/dist -> resources/pyengine/src/opensquilla/gateway/static/dist
+      desktop console in place (index.html + assets + pets/).
+      done.
+[5/7] verifying bundle overlay (resources = webui/dist + skills + resources/*, targets = [msi,nsis])
+[PASS] 暂存 LICENSE -> D:\Downloads\Marguerite\gui\src-tauri\resources\LICENSE
+[PASS] 暂存 THIRD_PARTY_NOTICES.md -> D:\Downloads\Marguerite\gui\src-tauri\resources\THIRD_PARTY_NOTICES.md
+[PASS] 暂存 pyengine/THIRD_PARTY_NOTICES.md -> D:\Downloads\Marguerite\gui\src-tauri\resources\pyengine\THIRD_PARTY_NOTICES.md
+[PASS] 暂存 licenses/rust.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\rust.json
+[PASS] 暂存 licenses/webui.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\webui.json
+[PASS] 暂存 licenses/pyengine.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\pyengine.json
+      overlay: D:\Downloads\Marguerite\artifacts\package\public\overlay-0.2.25.json
+      done.
+[5b] Git LFS pointer guard (model resources must be real binaries)...
+[router-guard] bundle root: pyengine\src\opensquilla\squilla_router\models\v4.2_phase3_inference
+[router-guard]   manifest: artifact_manifest.json (18 verified)
+[router-guard]   OK — artifacts are real and match the manifest
+
+[router-guard] OK — bundle is complete and verified.
+[5b-2] Wallclock assertion gate (scripts\check-wallclock-assertions.py)...
+SCANNED_FILES=2668 TOTAL_FILES=2668
+[STOCK] 10 处真墙钟断言未处置（已登记为存量，不计入通过）：core/src/automation/audit.rs:1007, core/src/cli/pipe_input.rs:237, core/src/desktop_automation/uia_driver.rs:1410, core/src/desktop_automation/uia_driver.rs:1414, core/src/desktop_automation/uia_driver.rs:1439, core/src/gateway/chat.rs:7521, core/src/gateway/chat.rs:7787, core/src/harness/dsh_plugin_host.rs:442, core/src/pyengine/client.rs:739, core/src/sandbox/provider.rs:501
+[PASS] 墙钟断言：126 处已登记，无新增（基线 42 个文件）
+[5b-3] MCP readiness honesty gate (scripts\check-mcp-honesty.py)...
+[NOTE] 证据目录不存在（C:\Users\Administrator\.marguerite\mcp\evidence）：本次未验证任何真实 server，只跑夹具自证。
+POSITIVE_CASES=2 PASS=2 NEGATIVE_CASES=4 RED=4
+check-mcp-honesty: PASS (0 servers, 0 evidence；判据已自证)
+[5c] compiling the Python sidecar to native code (scripts\compile_pyengine_native.py)...
+reuse refused: NATIVE.json missing or unreadable; compiling from source
+bundled interpreter : 3.12 (python312.lib)
+cython              : Cython version 3.3.2
+compiler            : E:\VSCode\VC\Auxiliary\Build\vcvars64.bat
+modules to compile  : 942
+declared exclusions : 149
+  - _build_edition: build-channel marker: packaging rewrites EDITION per channel; must stay plaintext
+  - cli/main: runpy -m entry point (core/src/pyengine/sidecar.rs)
+  - sandbox/backend/bubblewrap: reads sibling source linux_exec_wrapper.py via with_name()
+  - sandbox/backend/linux_proxy_bridge: reads its own __file__ as text at runtime; reads sibling source linux_exec_wrapper.py via with_name()
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/media_assets_collect: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/media_bind_validate: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/media_slots_normalize: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/webpage_source: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/webpage_source_validate: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/webpage_write: bundled skill script, executed as a file
+  - skills/bundled/audio-cog/scripts/openrouter_audio: bundled skill script, executed as a file
+  - skills/bundled/awesome-webpage-image-download/scripts/image_download: bundled skill script, executed as a file
+  - skills/bundled/deep-research/scripts/compile: bundled skill script, executed as a file
+  - skills/bundled/deep-research/scripts/iterate: bundled skill script, executed as a file
+  - skills/bundled/deep-research/scripts/plan: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/create_docx: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/edit_docx: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/export_markdown_docx: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/inspect_docx: bundled skill script, executed as a file
+  - skills/bundled/git-diff/scripts/git_diff: bundled skill script, executed as a file
+  - skills/bundled/history-explorer/scripts/explore: bundled skill script, executed as a file
+  - skills/bundled/html-to-pdf/scripts/render: bundled skill script, executed as a file
+  - skills/bundled/http-fetch/scripts/http_fetch: bundled skill script, executed as a file
+  - skills/bundled/latex-compile/scripts/compile: bundled skill script, executed as a file
+  - skills/bundled/multi-search-engine/scripts/search: bundled skill script, executed as a file
+  - skills/bundled/nano-banana-pro-openrouter/scripts/openrouter_image: bundled skill script, executed as a file
+  - skills/bundled/nano-banana-pro/scripts/generate_image: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/com_provider: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/errors: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/excel_provider: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/office_cli: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/office_worker: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/ooxml_common: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/ppt_provider: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/schemas: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/word_provider: bundled skill script, executed as a file
+  - skills/bundled/openrouter-video-generator/scripts/openrouter_video: bundled skill script, executed as a file
+  - skills/bundled/paper-artifact-runtime/scripts/run: bundled skill script, executed as a file
+  - skills/bundled/paper-citation-integrity-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/paper-delivery-summary/scripts/render: bundled skill script, executed as a file
+  - skills/bundled/paper-experiment-stub/scripts/gen_results: bundled skill script, executed as a file
+  - skills/bundled/paper-latex-sanitizer/scripts/sanitize: bundled skill script, executed as a file
+  - skills/bundled/paper-length-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/paper-plot-stub/scripts/plot: bundled skill script, executed as a file
+  - skills/bundled/paper-quality-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/paper-refbib-stub/scripts/json_to_bib: bundled skill script, executed as a file
+  - skills/bundled/paper-source-readiness-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/extract: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/form_fill: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/merge: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/split: bundled skill script, executed as a file
+  - skills/bundled/pptx/scripts/extract_text: bundled skill script, executed as a file
+  - skills/bundled/seedance-2-prompt/scripts/generate_video: bundled skill script, executed as a file
+  - skills/bundled/short-drama-delivery-audit/scripts/audit_delivery: bundled skill script, executed as a file
+  - skills/bundled/short-drama-review-normalizer/scripts/normalize: bundled skill script, executed as a file
+  - skills/bundled/skill-creator-linter/scripts/lint: bundled skill script, executed as a file
+  - skills/bundled/skill-creator-proposals/scripts/proposals: bundled skill script, executed as a file
+  - skills/bundled/skill-creator/scripts/init_skill: bundled skill script, executed as a file
+  - skills/bundled/skill-creator/scripts/package_skill: bundled skill script, executed as a file
+  - skills/bundled/skill-creator/scripts/quick_validate: bundled skill script, executed as a file
+  - skills/bundled/sqlite-memory/scripts/memory_store: bundled skill script, executed as a file
+  - skills/bundled/srt-from-script/scripts/build_srt: bundled skill script, executed as a file
+  - skills/bundled/subtitle-burner/scripts/burn: bundled skill script, executed as a file
+  - skills/bundled/text-file-read/scripts/read: bundled skill script, executed as a file
+  - skills/bundled/title-card-image/scripts/render: bundled skill script, executed as a file
+  - skills/bundled/video-merger/scripts/merge: bundled skill script, executed as a file
+  - skills/bundled/video-still-animator/scripts/animate: bundled skill script, executed as a file
+  - skills/bundled/weather/scripts/weather_fetch: bundled skill script, executed as a file
+  - skills/bundled/web-search/scripts/search: bundled skill script, executed as a file
+  - skills/bundled/xlsx/scripts/create_xlsx: bundled skill script, executed as a file
+  - skills/bundled/xlsx/scripts/edit_xlsx: bundled skill script, executed as a file
+  - skills/bundled/xlsx/scripts/inspect_xlsx: bundled skill script, executed as a file
+  - skills/dependency_summary: enumerates rglob('*.py') on disk
+  + migration/opensquilla_home: compiled despite globbing .py — globs pyengine/migrations (parents[3]), outside this tree
+  + persistence/migrator: compiled despite globbing .py — globs pyengine/migrations (parents[3]), outside this tree
+  + recovery/engine: compiled despite globbing .py — globs pyengine/migrations (parents[3]), outside this tree
+  built 100/942 (88s)
+  built 200/942 (159s)
+  built 300/942 (256s)
+  built 400/942 (394s)
+  built 500/942 (522s)
+  built 600/942 (659s)
+  built 700/942 (774s)
+  built 800/942 (865s)
+  built 900/942 (957s)
+  built 942/942 (1103s)
+[note] retrying 5 failed module(s) one at a time
+[note] retry recovered 5; 0 still failing
+
+compiled 942 native module(s); 149 .py still staged (850,509 plaintext bytes remain)
+[note] 46 module(s) already unimportable as source (not caused here)
+  - opensquilla.cli.test_manual_audit_regressions: ModuleNotFoundError: No module named 'pytest'
+  - opensquilla.contrib.swebench.dataset: ModuleNotFoundError: No module named 'datasets'
+  - opensquilla.skills.bundled.office-automation.scripts.ppt_quality.academic_deck: ModuleNotFoundError: No module named 'ppt_quality'
+  - opensquilla.skills.bundled.office-automation.scripts.ppt_quality.audit: ModuleNotFoundError: No module named 'cv2'
+  - opensquilla.skills.bundled.office-automation.scripts.ppt_quality.corrections: ModuleNotFoundError: No module named 'ppt_quality'
+[OK] manifest -> gui/src-tauri/resources/pyengine/NATIVE.json
+[5d] staging resource hygiene guard (source maps / internal docs / machine state)...
+check-shipped-resources: staged bundle resources carry no shipped source (3 tree(s) checked)
+  native: 942 compiled, 149 declared, 0 build failure(s); 149 .py still staged (850,509 bytes)
+[5e] stamping the pyengine build-edition marker (public)...
+build_edition=public channel=public match=true sha256=0c5dd60f4f57b1889a83f4f41358808fe714c55d60f7ae905ebe71a5abca9649 path=D:\Downloads\Marguerite\gui\src-tauri\resources\pyengine\src\opensquilla\_build_edition.py
+[stamp] EDITION 已是 public，无需改写：D:\Downloads\Marguerite\gui\src-tauri\resources\pyengine\src\opensquilla\_build_edition.py
+[6/7] running cargo tauri build (MSI + NSIS, WebView2 offlineInstaller embedded silently)
+package_channel.cmd :        Debug [tauri_cli::helpers::app_paths] Found Tauri project inside D:\Downloads\Marguerite\g
+ui\src-tauri on early lookup
+所在位置 行:15 字符: 1591
++ ... ic-locked'; & .\scripts\package_channel.cmd public -SkipUpdater -Site ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (       Debug [t...on early lookup:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+       Debug [tauri_cli::helpers::app_paths] resolving frontend directory from D:\Downloads\Marguerite\gui\src-tauri
+       Debug [ignore::gitignore] opened gitignore file: D:\temp\.gitignore
+       Debug [globset] built glob set; 0 literals, 3 basenames, 0 extensions, 0 prefixes, 0 suffixes, 0 required extens
+ions, 0 regexes
+       Debug [ignore::gitignore] opened gitignore file: \\?\D:\Downloads\Marguerite\.gitignore
+       Debug [globset] glob `Glob("**/mgt_*")` converted to regex: `"(?-u)^(?:/?|.*/)mgt_[^/]*$"`
+       Debug [globset] glob `Glob("**/marguerite-verify*")` converted to regex: `"(?-u)^(?:/?|.*/)marguerite\\-verify[^
+/]*$"`
+       Debug [globset] glob `Glob("gui/src-tauri/webui/dist*")` converted to regex: `"(?-u)^gui/src\\-tauri/webui/dist[
+^/]*$"`
+       Debug [globset] glob `Glob("pyengine/src/opensquilla/dist/**/*")` converted to regex: `"(?-u)^pyengine/src/opens
+quilla/dist(?:/|/.*/)[^/]*$"`
+       Debug [globset] glob `Glob("**/dist.*")` converted to regex: `"(?-u)^(?:/?|.*/)dist\\.[^/]*$"`
+       Debug [globset] glob `Glob("**/_tak*")` converted to regex: `"(?-u)^(?:/?|.*/)_tak[^/]*$"`
+       Debug [globset] glob `Glob("scripts/*.bak*")` converted to regex: `"(?-u)^scripts/[^/]*\\.bak[^/]*$"`
+       Debug [globset] glob `Glob("scripts/*-bak*")` converted to regex: `"(?-u)^scripts/[^/]*\\-bak[^/]*$"`
+       Debug [globset] glob `Glob("**/marguerite_build_target*")` converted to regex: `"(?-u)^(?:/?|.*/)marguerite_buil
+d_target[^/]*$"`
+       Debug [globset] glob `Glob("marguerite_build_target*")` converted to regex: `"(?-u)^marguerite_build_target[^/]*
+$"`
+       Debug [globset] glob `Glob("**/_tmp_[0-9]*_[0-9a-f][0-9a-f]*")` converted to regex: `"(?-u)^(?:/?|.*/)_tmp_[0-9]
+[^/]*_[0-9a-f][0-9a-f][^/]*$"`
+       Debug [globset] glob `Glob("draft_*")` converted to regex: `"(?-u)^draft_[^/]*$"`
+       Debug [globset] glob `Glob("webui/stale-tr-*")` converted to regex: `"(?-u)^webui/stale\\-tr\\-[^/]*$"`
+       Debug [globset] glob `Glob("webui/route-audit*")` converted to regex: `"(?-u)^webui/route\\-audit[^/]*$"`
+       Debug [globset] glob `Glob("webui/scripts/__tmp_*")` converted to regex: `"(?-u)^webui/scripts/__tmp_[^/]*$"`
+       Debug [globset] glob `Glob("webui/scripts/_tmp_*")` converted to regex: `"(?-u)^webui/scripts/_tmp_[^/]*$"`
+       Debug [globset] glob `Glob("webui/scripts/.tmp*")` converted to regex: `"(?-u)^webui/scripts/\\.tmp[^/]*$"`
+       Debug [globset] glob `Glob("docs/legacy/*/dist-built-artifact")` converted to regex: `"(?-u)^docs/legacy/[^/]*/d
+ist\\-built\\-artifact$"`
+       Debug [globset] glob `Glob("installer/**/bin")` converted to regex: `"(?-u)^installer(?:/|/.*/)bin$"`
+       Debug [globset] glob `Glob("installer/**/obj")` converted to regex: `"(?-u)^installer(?:/|/.*/)obj$"`
+       Debug [globset] glob `Glob("skills/**/dotnet/**/obj")` converted to regex: `"(?-u)^skills(?:/|/.*/)dotnet(?:/|/.
+*/)obj$"`
+       Debug [globset] glob `Glob("skills/**/dotnet/**/bin")` converted to regex: `"(?-u)^skills(?:/|/.*/)dotnet(?:/|/.
+*/)bin$"`
+       Debug [globset] glob `Glob("artifacts/**/*")` converted to regex: `"(?-u)^artifacts(?:/|/.*/)[^/]*$"`
+       Debug [globset] glob `Glob("artifacts/**/*")` converted to regex: `"(?-u)^artifacts(?:/|/.*/)[^/]*$"`
+       Debug [globset] glob `Glob("target-*")` converted to regex: `"(?-u)^target\\-[^/]*$"`
+       Debug [globset] glob `Glob(".tmp-*")` converted to regex: `"(?-u)^\\.tmp\\-[^/]*$"`
+       Debug [globset] glob `Glob(".tmp_*")` converted to regex: `"(?-u)^\\.tmp_[^/]*$"`
+       Debug [globset] glob `Glob("scripts/.tmp_*")` converted to regex: `"(?-u)^scripts/\\.tmp_[^/]*$"`
+       Debug [globset] glob `Glob("webui/tmp-*")` converted to regex: `"(?-u)^webui/tmp\\-[^/]*$"`
+       Debug [globset] built glob set; 52 literals, 25 basenames, 9 extensions, 0 prefixes, 0 suffixes, 11 required ext
+ensions, 29 regexes
+       Debug [ignore::gitignore] opened gitignore file: \\?\D:\Downloads\Marguerite\.git\info\exclude
+       Debug [globset] glob `Glob("**/qa-*")` converted to regex: `"(?-u)^(?:/?|.*/)qa\\-[^/]*$"`
+       Debug [globset] glob `Glob("**/SCNet-Marguerite-*")` converted to regex: `"(?-u)^(?:/?|.*/)SCNet\\-Marguerite\\-
+[^/]*$"`
+       Debug [globset] built glob set; 0 literals, 27 basenames, 1 extensions, 0 prefixes, 0 suffixes, 2 required exten
+sions, 2 regexes
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\resources\modes\.plan.yaml.23544.11359dcb-32
+b9-4086-8961-84fc7227438e.tmpdir: Ignore(IgnoreMatch(Hidden))
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\resources\modes\.bloom.yaml.23544.e6829d44-c
+f7e-479b-9517-10a3338c952d.tmpdir: Ignore(IgnoreMatch(Hidden))
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\resources\pyengine\.python-version: Ignore(I
+gnoreMatch(Hidden))
+       Debug [ignore::gitignore] opened gitignore file: D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\.gi
+tignore
+       Debug [globset] glob `Glob("**/*~")` converted to regex: `"(?-u)^(?:/?|.*/)[^/]*\\~$"`
+       Debug [globset] glob `Glob("**/*.py[cod]")` converted to regex: `"(?-u)^(?:/?|.*/)[^/]*\\.py[cod]$"`
+       Debug [globset] built glob set; 0 literals, 12 basenames, 10 extensions, 0 prefixes, 0 suffixes, 0 required exte
+nsions, 2 regexes
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\.mcp.json: Ignore(Igno
+reMatch(Hidden))
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\.claude: Ignore(Ignore
+Match(Hidden))
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\.claude-plugin: Ignore
+(IgnoreMatch(Hidden))
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\.cursor: Ignore(Ignore
+Match(Hidden))
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\.gitignore: Ignore(Ign
+oreMatch(Hidden))
+       Debug [ignore::gitignore] opened gitignore file: D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\sit
+e\.gitignore
+       Debug [globset] glob `Glob("**/npm-debug.log*")` converted to regex: `"(?-u)^(?:/?|.*/)npm\\-debug\\.log[^/]*$"`
+       Debug [globset] glob `Glob("**/yarn-debug.log*")` converted to regex: `"(?-u)^(?:/?|.*/)yarn\\-debug\\.log[^/]*$
+"`
+       Debug [globset] glob `Glob("**/yarn-error.log*")` converted to regex: `"(?-u)^(?:/?|.*/)yarn\\-error\\.log[^/]*$
+"`
+       Debug [globset] built glob set; 4 literals, 9 basenames, 1 extensions, 0 prefixes, 0 suffixes, 0 required extens
+ions, 3 regexes
+        Info [tauri_cli::build] Looking up installed tauri packages to check mismatched versions...
+     Running [tauri_cli::helpers] beforeBuildCommand `echo front-end is prebuilt into webui/dist by scripts/package_app
+.cmd`
+       Debug [tauri_cli::helpers] Setting environment for hook {"TAURI_ENV_PLATFORM_VERSION": "10.0.22631", "TAURI_ENV_
+TARGET_TRIPLE": "x86_64-pc-windows-msvc", "TAURI_ENV_ARCH": "x86_64", "TAURI_ENV_FAMILY": "windows", "TAURI_ENV_PLATFOR
+M": "windows"}
+     Running [tauri_cli] Command `cmd /S /C echo front-end is prebuilt into webui/dist by scripts/package_app.cmd`
+front-end is prebuilt into webui/dist by scripts/package_app.cmd
+     Running [tauri_cli] Command `cargo build --no-default-features --features public --bins --features tauri/custom-pr
+otocol --release`
+[1m[92m   Compiling[0m proc-macro2 v1.0.107
+[1m[92m   Compiling[0m unicode-ident v1.0.24
+[1m[92m   Compiling[0m quote v1.0.47
+[1m[92m   Compiling[0m cfg-if v1.0.4
+[1m[92m   Compiling[0m serde_core v1.0.229
+[1m[92m   Compiling[0m windows-link v0.2.1
+[1m[92m   Compiling[0m shlex v2.0.1
+[1m[92m   Compiling[0m find-msvc-tools v0.1.11
+[1m[92m   Compiling[0m parking_lot_core v0.9.12
+[1m[92m   Compiling[0m zmij v1.0.23
+[1m[92m   Compiling[0m version_check v0.9.5
+[1m[92m   Compiling[0m thiserror v2.0.20
+[1m[92m   Compiling[0m icu_properties_data v2.3.0
+[1m[92m   Compiling[0m icu_normalizer_data v2.3.0
+[1m[92m   Compiling[0m serde v1.0.229
+[1m[92m   Compiling[0m windows-sys v0.61.2
+[1m[92m   Compiling[0m ident_case v1.0.1
+[1m[92m   Compiling[0m strsim v0.11.1
+[1m[92m   Compiling[0m smallvec v1.15.2
+[1m[92m   Compiling[0m once_cell v1.21.4
+[1m[92m   Compiling[0m siphasher v1.0.3
+[1m[92m   Compiling[0m autocfg v1.5.1
+[1m[92m   Compiling[0m itoa v1.0.18
+[1m[92m   Compiling[0m fastrand v2.5.0
+[1m[92m   Compiling[0m log v0.4.33
+[1m[92m   Compiling[0m stable_deref_trait v1.2.1
+[1m[92m   Compiling[0m getrandom v0.4.3
+[1m[92m   Compiling[0m memchr v2.8.3
+[1m[92m   Compiling[0m cc v1.4.3
+[1m[92m   Compiling[0m phf_shared v0.13.1
+[1m[92m   Compiling[0m allocator-api2 v0.2.21
+[1m[92m   Compiling[0m equivalent v1.0.2
+[1m[92m   Compiling[0m phf_generator v0.13.1
+[1m[92m   Compiling[0m num-conv v0.2.2
+[1m[92m   Compiling[0m time-core v0.1.9
+[1m[92m   Compiling[0m pin-project-lite v0.2.17
+[1m[92m   Compiling[0m fnv v1.0.7
+[1m[92m   Compiling[0m generic-array v0.14.7
+[1m[92m   Compiling[0m bytes v1.12.1
+[1m[92m   Compiling[0m hashbrown v0.17.1
+[1m[92m   Compiling[0m typeid v1.0.3
+[1m[92m   Compiling[0m windows_x86_64_msvc v0.52.6
+[1m[92m   Compiling[0m serde_json v1.0.151
+[1m[92m   Compiling[0m foldhash v0.2.0
+[1m[92m   Compiling[0m phf_codegen v0.13.1
+[1m[92m   Compiling[0m erased-serde v0.4.10
+[1m[92m   Compiling[0m anyhow v1.0.104
+[1m[92m   Compiling[0m syn v2.0.119
+[1m[92m   Compiling[0m syn v3.0.3
+[1m[92m   Compiling[0m litemap v0.8.3
+[1m[92m   Compiling[0m writeable v0.6.4
+[1m[92m   Compiling[0m indexmap v2.14.2
+[1m[92m   Compiling[0m utf8_iter v1.0.4
+[1m[92m   Compiling[0m scopeguard v1.2.0
+[1m[92m   Compiling[0m lock_api v0.4.14
+[1m[92m   Compiling[0m getrandom v0.2.17
+[1m[92m   Compiling[0m new_debug_unreachable v1.0.6
+[1m[92m   Compiling[0m string_cache_codegen v0.6.1
+[1m[92m   Compiling[0m precomputed-hash v0.1.1
+[1m[92m   Compiling[0m parking_lot v0.12.5
+[1m[92m   Compiling[0m winnow v1.0.4
+[1m[92m   Compiling[0m http v1.5.0
+[1m[92m   Compiling[0m string_cache v0.9.0
+[1m[92m   Compiling[0m libc v0.2.189
+[1m[92m   Compiling[0m dtoa v1.0.11
+[1m[92m   Compiling[0m toml_parser v1.1.3+spec-1.1.0
+[1m[92m   Compiling[0m bitflags v2.13.1
+[1m[92m   Compiling[0m toml_writer v1.1.2+spec-1.1.0
+[1m[92m   Compiling[0m web_atoms v0.2.6
+[1m[92m   Compiling[0m percent-encoding v2.3.2
+[1m[92m   Compiling[0m dtoa-short v0.3.5
+[1m[92m   Compiling[0m tendril v0.5.1
+[1m[92m   Compiling[0m form_urlencoded v1.2.2
+[1m[92m   Compiling[0m semver v1.0.28
+[1m[92m   Compiling[0m toml_datetime v1.1.1+spec-1.1.0
+[1m[92m   Compiling[0m serde_spanned v1.1.1
+[1m[92m   Compiling[0m uuid v1.24.1
+[1m[92m   Compiling[0m selectors v0.38.0
+[1m[92m   Compiling[0m aho-corasick v1.1.5
+[1m[92m   Compiling[0m toml v1.1.4+spec-1.1.0
+[1m[92m   Compiling[0m indexmap v1.9.3
+[1m[92m   Compiling[0m camino v1.2.5
+[1m[92m   Compiling[0m alloc-no-stdlib v3.0.0
+[1m[92m   Compiling[0m regex-syntax v0.8.11
+[1m[92m   Compiling[0m alloc-stdlib v0.3.0
+[1m[92m   Compiling[0m servo_arc v0.4.3
+[1m[92m   Compiling[0m deranged v0.5.8
+[1m[92m   Compiling[0m schemars v0.8.22
+[1m[92m   Compiling[0m hashbrown v0.12.3
+[1m[92m   Compiling[0m rustc-hash v2.1.3
+[1m[92m   Compiling[0m bit-vec v0.8.0
+[1m[92m   Compiling[0m web-time v1.1.0
+[1m[92m   Compiling[0m winapi-util v0.1.11
+[1m[92m   Compiling[0m powerfmt v0.2.0
+[1m[92m   Compiling[0m bit-set v0.8.0
+[1m[92m   Compiling[0m same-file v1.0.6
+[1m[92m   Compiling[0m cfb v0.14.0
+[1m[92m   Compiling[0m brotli-decompressor v6.0.1
+[1m[92m   Compiling[0m quick-xml v0.41.0
+[1m[92m   Compiling[0m dyn-clone v1.0.20
+[1m[92m   Compiling[0m dunce v1.0.5
+[1m[92m   Compiling[0m base64 v0.22.1
+[1m[92m   Compiling[0m tauri-utils v2.10.2
+[1m[92m   Compiling[0m getrandom v0.3.4
+[1m[92m   Compiling[0m time v0.3.55
+[1m[92m   Compiling[0m synstructure v0.13.2
+[1m[92m   Compiling[0m darling_core v0.23.0
+[1m[92m   Compiling[0m serde_derive_internals v0.29.1
+[1m[92m   Compiling[0m regex-automata v0.4.18
+[1m[92m   Compiling[0m brotli v9.0.0
+[1m[92m   Compiling[0m infer v0.22.0
+[1m[92m   Compiling[0m serde-untagged v0.1.9
+[1m[92m   Compiling[0m walkdir v2.5.0
+[1m[92m   Compiling[0m windows-result v0.4.1
+[1m[92m   Compiling[0m windows-strings v0.5.1
+[1m[92m   Compiling[0m crossbeam-utils v0.8.22
+[1m[92m   Compiling[0m glob v0.3.4
+[1m[92m   Compiling[0m ctor v1.0.13
+[1m[92m   Compiling[0m heck v0.5.0
+[1m[92m   Compiling[0m crc32fast v1.5.0
+[1m[92m   Compiling[0m tracing-core v0.1.36
+[1m[92m   Compiling[0m zerocopy v0.8.56
+[1m[92m   Compiling[0m subtle v2.6.1
+[1m[92m   Compiling[0m vswhom-sys v0.1.3
+[1m[92m   Compiling[0m serde_derive v1.0.229
+[1m[92m   Compiling[0m zerovec-derive v0.11.5
+[1m[92m   Compiling[0m displaydoc v0.2.7
+[1m[92m   Compiling[0m thiserror-impl v2.0.20
+[1m[92m   Compiling[0m cssparser-macros v0.7.1
+[1m[92m   Compiling[0m zerofrom-derive v0.1.7
+[1m[92m   Compiling[0m yoke-derive v0.8.2
+[1m[92m   Compiling[0m phf_macros v0.13.1
+[1m[92m   Compiling[0m derive_more-impl v2.1.1
+[1m[92m   Compiling[0m regex v1.13.1
+[1m[92m   Compiling[0m schemars_derive v0.8.22
+[1m[92m   Compiling[0m windows-implement v0.60.2
+[1m[92m   Compiling[0m darling_macro v0.23.0
+[1m[92m   Compiling[0m windows-interface v0.59.3
+[1m[92m   Compiling[0m phf v0.13.1
+[1m[92m   Compiling[0m tokio-macros v2.7.2
+[1m[92m   Compiling[0m darling v0.23.0
+[1m[92m   Compiling[0m cssparser v0.37.0
+[1m[92m   Compiling[0m serde_with_macros v3.22.0
+[1m[92m   Compiling[0m tracing-attributes v0.1.31
+[1m[92m   Compiling[0m derive_more v2.1.1
+[1m[92m   Compiling[0m zerofrom v0.1.8
+[1m[92m   Compiling[0m yoke v0.8.3
+[1m[92m   Compiling[0m num-traits v0.2.19
+[1m[92m   Compiling[0m zerovec v0.11.8
+[1m[92m   Compiling[0m zerotrie v0.2.5
+[1m[92m   Compiling[0m markup5ever v0.39.0
+[1m[92m   Compiling[0m html5ever v0.39.0
+[1m[92m   Compiling[0m windows-targets v0.52.6
+[1m[92m   Compiling[0m tinystr v0.8.4
+[1m[92m   Compiling[0m potential_utf v0.1.6
+[1m[92m   Compiling[0m futures-core v0.3.34
+[1m[92m   Compiling[0m icu_locale_core v2.3.0
+[1m[92m   Compiling[0m icu_collections v2.3.0
+[1m[92m   Compiling[0m serde_with v3.22.0
+[1m[92m   Compiling[0m typenum v1.20.1
+[1m[92m   Compiling[0m dom_query v0.28.0
+[1m[92m   Compiling[0m tracing v0.1.44
+[1m[92m   Compiling[0m windows-sys v0.59.0
+[1m[92m   Compiling[0m icu_provider v2.3.0
+[1m[92m   Compiling[0m mio v1.2.2
+[1m[92m   Compiling[0m socket2 v0.6.5
+[1m[92m   Compiling[0m cargo-platform v0.1.9
+[1m[92m   Compiling[0m icu_normalizer v2.3.0
+[1m[92m   Compiling[0m icu_properties v2.3.0
+[1m[92m   Compiling[0m jsonptr v0.7.1
+[1m[92m   Compiling[0m cargo_metadata v0.19.2
+[1m[92m   Compiling[0m plist v1.10.0
+[1m[92m   Compiling[0m tokio v1.53.1
+[1m[92m   Compiling[0m json-patch v4.2.0
+[1m[92m   Compiling[0m rand_core v0.6.4
+[1m[92m   Compiling[0m vswhom v0.1.0
+[1m[92m   Compiling[0m idna_adapter v1.2.2
+[1m[92m   Compiling[0m idna v1.1.0
+[1m[92m   Compiling[0m windows-core v0.62.2
+[1m[92m   Compiling[0m rustc_version v0.4.1
+[1m[92m   Compiling[0m simd-adler32 v0.3.10
+[1m[92m   Compiling[0m option-ext v0.2.0
+[1m[92m   Compiling[0m dirs-sys v0.5.0
+[1m[92m   Compiling[0m url v2.5.8
+[1m[92m   Compiling[0m dirs v7.0.0
+[1m[92m   Compiling[0m crypto-common v0.1.7
+[1m[92m   Compiling[0m cargo_toml v1.0.1
+[1m[92m   Compiling[0m winreg v0.55.0
+[1m[92m   Compiling[0m windows-threading v0.2.1
+[1m[92m   Compiling[0m unicode-segmentation v1.13.3
+[1m[92m   Compiling[0m static_vcruntime v3.0.0
+[1m[92m   Compiling[0m adler2 v2.0.1
+[1m[92m   Compiling[0m windows-future v0.3.2
+[1m[92m   Compiling[0m embed-resource v3.0.11
+[1m[92m   Compiling[0m urlpattern v0.6.0
+[1m[92m   Compiling[0m miniz_oxide v0.8.9
+[1m[92m   Compiling[0m tauri-winres v0.3.6
+[1m[92m   Compiling[0m windows-numerics v0.3.1
+[1m[92m   Compiling[0m windows-collections v0.3.2
+[1m[92m   Compiling[0m zlib-rs v0.6.8
+[1m[92m   Compiling[0m ring v0.17.14
+[1m[92m   Compiling[0m windows v0.62.2
+[1m[92m   Compiling[0m time-macros v0.2.32
+[1m[92m   Compiling[0m zeroize v1.9.0
+[1m[92m   Compiling[0m crossbeam-channel v0.5.16
+[1m[92m   Compiling[0m rustls-pki-types v1.15.1
+[1m[92m   Compiling[0m futures-sink v0.3.34
+[1m[92m   Compiling[0m ppv-lite86 v0.2.21
+[1m[92m   Compiling[0m flate2 v1.1.9
+[1m[92m   Compiling[0m winapi v0.3.9
+[1m[92m   Compiling[0m raw-window-handle v0.6.2
+[1m[92m   Compiling[0m slab v0.4.12
+[1m[92m   Compiling[0m httparse v1.10.1
+[1m[92m   Compiling[0m tree-sitter-language v0.1.7
+[1m[92m   Compiling[0m dpi v0.1.2
+[1m[92m   Compiling[0m webview2-com-sys v0.39.1
+[1m[92m   Compiling[0m ahash v0.8.12
+[1m[92m   Compiling[0m windows-version v0.1.7
+[1m[92m   Compiling[0m rustversion v1.0.23
+[1m[92m   Compiling[0m untrusted v0.9.0
+[1m[92m   Compiling[0m futures-macro v0.3.34
+[1m[92m   Compiling[0m cookie v0.18.2
+[1m[92m   Compiling[0m rustls v0.23.43
+[1m[92m   Compiling[0m futures-task v0.3.34
+[1m[92m   Compiling[0m block-buffer v0.10.4
+[1m[92m   Compiling[0m futures-util v0.3.34
+[1m[92m   Compiling[0m fdeflate v0.3.7
+[1m[92m   Compiling[0m rustls-webpki v0.103.14
+[1m[92m   Compiling[0m webview2-com-macros v0.8.1
+[1m[92m   Compiling[0m http-body v1.1.0
+[1m[92m   Compiling[0m cpufeatures v0.2.17
+[1m[92m   Compiling[0m pkg-config v0.3.34
+[1m[92m   Compiling[0m mime v0.3.17
+[1m[92m   Compiling[0m windows_x86_64_msvc v0.53.1
+[1m[92m   Compiling[0m png v0.18.1
+[1m[92m   Compiling[0m tauri-plugin v2.7.2
+[1m[92m   Compiling[0m tauri-build v2.7.4
+[1m[92m   Compiling[0m digest v0.10.7
+[1m[92m   Compiling[0m rand_core v0.9.5
+[1m[92m   Compiling[0m byteorder v1.5.0
+[1m[92m   Compiling[0m ryu v1.0.23
+[1m[92m   Compiling[0m muda v0.20.0
+[1m[92m   Compiling[0m tauri-runtime v2.12.2
+[1m[92m   Compiling[0m wry v0.57.0
+[1m[92m   Compiling[0m tower-service v0.3.3
+[1m[92m   Compiling[0m sha2 v0.10.9
+[1m[92m   Compiling[0m ico v0.6.0
+[1m[92m   Compiling[0m rand_chacha v0.9.0
+[1m[92m   Compiling[0m tokio-util v0.7.19
+[1m[92m   Compiling[0m keyboard-types v0.8.3
+[1m[92m   Compiling[0m either v1.17.0
+[1m[92m   Compiling[0m tauri-runtime-wry v2.12.3
+[1m[92m   Compiling[0m crossbeam-epoch v0.9.20
+[1m[92m   Compiling[0m base64 v0.23.1
+[1m[92m   Compiling[0m try-lock v0.2.5
+[1m[92m   Compiling[0m atomic-waker v1.1.2
+[1m[92m   Compiling[0m tray-icon v0.25.1
+[1m[92m   Compiling[0m pxfm v0.1.30
+[1m[92m   Compiling[0m tauri-codegen v2.7.4
+[1m[92m   Compiling[0m h2 v0.4.17
+[1m[92m   Compiling[0m want v0.3.1
+[1m[92m   Compiling[0m windows-targets v0.53.5
+[1m[92m   Compiling[0m rand v0.9.5
+[1m[92m   Compiling[0m softbuffer v0.4.8
+[1m[92m   Compiling[0m num-integer v0.1.47
+[1m[92m   Compiling[0m futures-channel v0.3.34
+[1m[92m   Compiling[0m serialize-to-javascript-impl v0.1.2
+[1m[92m   Compiling[0m darling_core v0.20.11
+[1m[92m   Compiling[0m httpdate v1.0.3
+[1m[92m   Compiling[0m encode_unicode v1.0.0
+[1m[92m   Compiling[0m moxcms v0.8.1
+[1m[92m   Compiling[0m bytemuck v1.25.2
+[1m[92m   Compiling[0m portable-atomic v1.15.0
+[1m[92m   Compiling[0m crossbeam-deque v0.8.7
+[1m[92m   Compiling[0m unicode-width v0.2.2
+[1m[92m   Compiling[0m windows-link v0.1.3
+[1m[92m   Compiling[0m byteorder-lite v0.1.0
+[1m[92m   Compiling[0m serialize-to-javascript v0.1.2
+[1m[92m   Compiling[0m windows-sys v0.60.2
+[1m[92m   Compiling[0m window-vibrancy v0.8.1
+[1m[92m   Compiling[0m sync_wrapper v1.0.2
+[1m[92m   Compiling[0m serde_repr v0.1.21
+[1m[92m   Compiling[0m windows-registry v0.6.1
+[1m[92m   Compiling[0m ipnet v2.12.1
+[1m[92m   Compiling[0m tower-layer v0.3.3
+[1m[92m   Compiling[0m hyper v1.11.0
+[1m[92m   Compiling[0m darling_macro v0.20.11
+[1m[92m   Compiling[0m data-encoding v2.11.1
+[1m[92m   Compiling[0m rayon-core v1.13.0
+[1m[92m   Compiling[0m windows_x86_64_msvc v0.48.5
+[1m[92m   Compiling[0m tauri v2.12.5
+[1m[92m   Compiling[0m tauri-macros v2.7.4
+[1m[92m   Compiling[0m darling v0.20.11
+[1m[92m   Compiling[0m image v0.25.10
+[1m[92m   Compiling[0m num-bigint v0.4.8
+[1m[92m   Compiling[0m onig_sys v69.9.3
+[1m[92m   Compiling[0m hyper-util v0.1.20
+[1m[92m   Compiling[0m castaway v0.2.4
+[1m[92m   Compiling[0m http-body-util v0.1.5
+[1m[92m   Compiling[0m webpki-roots v1.0.9
+[1m[92m   Compiling[0m thiserror v1.0.69
+[1m[92m   Compiling[0m paste v1.0.15
+[1m[92m   Compiling[0m static_assertions v1.1.0
+[1m[92m   Compiling[0m ref-cast v1.0.27
+[1m[92m   Compiling[0m webpki-roots v0.26.11
+[1m[92m   Compiling[0m derive_builder_core v0.20.2
+[1m[92m   Compiling[0m num-rational v0.4.2
+[1m[92m   Compiling[0m tower v0.5.3
+[1m[92m   Compiling[0m windows-strings v0.4.2
+[1m[92m   Compiling[0m windows-result v0.3.4
+[1m[92m   Compiling[0m console v0.15.11
+[1m[92m   Compiling[0m socks v0.3.4
+[1m[92m   Compiling[0m num-iter v0.1.46
+[1m[92m   Compiling[0m sha1 v0.10.7
+[1m[92m   Compiling[0m num-complex v0.4.6
+[1m[92m   Compiling[0m thiserror-impl v1.0.69
+[1m[92m   Compiling[0m ref-cast-impl v1.0.27
+[1m[92m   Compiling[0m esaxx-rs v0.1.10
+[1m[92m   Compiling[0m number_prefix v0.4.0
+[1m[92m   Compiling[0m lazy_static v1.5.0
+[1m[92m   Compiling[0m native-tls v0.2.18
+[1m[92m   Compiling[0m minimal-lexical v0.2.1
+[1m[92m   Compiling[0m nom v7.1.3
+[1m[92m   Compiling[0m indicatif v0.17.11
+[1m[92m   Compiling[0m num v0.4.3
+[1m[92m   Compiling[0m ureq v2.12.1
+[1m[92m   Compiling[0m windows-core v0.61.2
+[1m[92m   Compiling[0m derive_builder_macro v0.20.2
+[1m[92m   Compiling[0m rayon v1.12.0
+[1m[92m   Compiling[0m windows-targets v0.48.5
+[1m[92m   Compiling[0m tauri-plugin-fs v2.5.1
+[1m[92m   Compiling[0m console v0.16.6
+[1m[92m   Compiling[0m itertools v0.14.0
+[1m[92m   Compiling[0m hashbrown v0.14.5
+[1m[92m   Compiling[0m dirs v6.0.0
+[1m[92m   Compiling[0m inout v0.1.4
+[1m[92m   Compiling[0m schannel v0.1.29
+[1m[92m   Compiling[0m monostate-impl v0.1.18
+[1m[92m   Compiling[0m darling_core v0.24.0
+[1m[92m   Compiling[0m parking v2.2.1
+[1m[92m   Compiling[0m macro_rules_attribute-proc_macro v0.2.3
+[1m[92m   Compiling[0m borrow-or-share v0.2.4
+[1m[92m   Compiling[0m vcpkg v0.2.15
+[1m[92m   Compiling[0m cfg_aliases v0.1.1
+[1m[92m   Compiling[0m pastey v0.2.3
+[1m[92m   Compiling[0m jsonschema-value v0.58.6
+[1m[92m   Compiling[0m base64 v0.13.1
+[1m[92m   Compiling[0m unicode-general-category v1.1.0
+[1m[92m   Compiling[0m unit-prefix v0.5.2
+[1m[92m   Compiling[0m onig v6.5.3
+[1m[92m   Compiling[0m spm_precompiled v0.1.4
+[1m[92m   Compiling[0m libsqlite3-sys v0.28.0
+[1m[92m   Compiling[0m indicatif v0.18.6
+[1m[92m   Compiling[0m monostate v0.1.18
+[1m[92m   Compiling[0m macro_rules_attribute v0.2.3
+[1m[92m   Compiling[0m nix v0.28.0
+[1m[92m   Compiling[0m fluent-uri v0.4.1
+[1m[92m   Compiling[0m rayon-cond v0.4.0
+[1m[92m   Compiling[0m event-listener v5.4.2
+[1m[92m   Compiling[0m cipher v0.4.4
+[1m[92m   Compiling[0m hf-hub v0.4.3
+[1m[92m   Compiling[0m windows-sys v0.48.0
+[1m[92m   Compiling[0m derive_builder v0.20.2
+[1m[92m   Compiling[0m fraction v0.17.0
+[1m[92m   Compiling[0m tower-http v0.6.11
+[1m[92m   Compiling[0m compact_str v0.9.1
+[1m[92m   Compiling[0m rand_chacha v0.3.1
+[1m[92m   Compiling[0m universal-hash v0.5.1
+[1m[92m   Compiling[0m dary_heap v0.3.9
+[1m[92m   Compiling[0m darling_macro v0.24.0
+[1m[92m   Compiling[0m deepseek-recipe-macros v0.2.0
+[1m[92m   Compiling[0m strum_macros v0.28.0
+[1m[92m   Compiling[0m unicode-normalization-alignments v0.1.12
+[1m[92m   Compiling[0m opaque-debug v0.3.1
+[1m[92m   Compiling[0m winreg v0.10.1
+[1m[92m   Compiling[0m bumpalo v3.20.3
+[1m[92m   Compiling[0m bytecount v0.6.9
+[1m[92m   Compiling[0m unicode_categories v0.1.1
+[1m[92m   Compiling[0m vsimd v0.8.0
+[1m[92m   Compiling[0m daachorse v3.0.3
+[1m[92m   Compiling[0m instability v0.3.13
+[1m[92m   Compiling[0m micromap v0.3.0
+[1m[92m   Compiling[0m outref v0.5.2
+[1m[92m   Compiling[0m num-cmp v0.1.0
+[1m[92m   Compiling[0m foldhash v0.1.5
+[1m[92m   Compiling[0m referencing v0.58.6
+[1m[92m   Compiling[0m uuid-simd v0.8.0
+[1m[92m   Compiling[0m hashbrown v0.15.5
+[1m[92m   Compiling[0m tokenizers v0.23.2
+[1m[92m   Compiling[0m deepseek-recipe-core v0.2.0
+[1m[92m   Compiling[0m zopfli v0.8.3
+[1m[92m   Compiling[0m darling v0.24.0
+[1m[92m   Compiling[0m polyval v0.6.2
+[1m[92m   Compiling[0m rand v0.8.7
+[1m[92m   Compiling[0m event-listener-strategy v0.5.4
+[1m[92m   Compiling[0m strum v0.28.0
+[1m[92m   Compiling[0m tokio-native-tls v0.3.1
+[1m[92m   Compiling[0m fancy-regex v0.19.2
+[1m[92m   Compiling[0m sharded-slab v0.1.7
+[1m[92m   Compiling[0m tungstenite v0.29.0
+[1m[92m   Compiling[0m tauri-plugin-updater v2.14.1
+[1m[92m   Compiling[0m tauri-plugin-dialog v2.7.2
+[1m[92m   Compiling[0m tauri-plugin-notification v2.7.0
+[1m[92m   Compiling[0m tauri-plugin-opener v2.5.4
+[1m[92m   Compiling[0m tauri-plugin-global-shortcut v2.3.2
+[1m[92m   Compiling[0m windows-threading v0.1.0
+[1m[92m   Compiling[0m itertools v0.13.0
+[1m[92m   Compiling[0m tokio-rustls v0.26.4
+[1m[92m   Compiling[0m serde_urlencoded v0.7.1
+[1m[92m   Compiling[0m strum_macros v0.26.4
+[1m[92m   Compiling[0m crossterm_winapi v0.9.1
+[1m[92m   Compiling[0m matchers v0.2.0
+[1m[92m   Compiling[0m email_address v0.2.9
+[1m[92m   Compiling[0m nu-ansi-term v0.50.3
+[1m[92m   Compiling[0m jsonschema-regex v0.58.6
+[1m[92m   Compiling[0m async-stream-impl v0.3.6
+[1m[92m   Compiling[0m tracing-log v0.2.0
+[1m[92m   Compiling[0m tree-sitter v0.25.10
+[1m[92m   Compiling[0m tree-sitter-javascript v0.25.0
+[1m[92m   Compiling[0m tree-sitter-rust v0.24.2
+[1m[92m   Compiling[0m tree-sitter-go v0.25.0
+[1m[92m   Compiling[0m tree-sitter-typescript v0.23.2
+[1m[92m   Compiling[0m tree-sitter-python v0.25.0
+[1m[92m   Compiling[0m filetime v0.2.29
+[1m[92m   Compiling[0m thread_local v1.1.10
+[1m[92m   Compiling[0m utf-8 v0.7.6
+[1m[92m   Compiling[0m typed-path v0.13.0
+[1m[92m   Compiling[0m ttf-parser v0.25.1
+[1m[92m   Compiling[0m unicode-width v0.1.14
+[1m[92m   Compiling[0m indoc v2.0.7
+[1m[92m   Compiling[0m rfd v0.16.0
+[1m[92m   Compiling[0m unicode-truncate v1.1.0
+[1m[92m   Compiling[0m tracing-subscriber v0.3.23
+[1m[92m   Compiling[0m strum v0.26.3
+[1m[92m   Compiling[0m zip v9.1.3
+[1m[92m   Compiling[0m tungstenite v0.24.0
+[1m[92m   Compiling[0m async-stream v0.3.6
+[1m[92m   Compiling[0m tao v0.37.1
+[1m[92m   Compiling[0m tauri-winrt-notification v0.8.1
+[1m[92m   Compiling[0m owned_ttf_parser v0.25.1
+[1m[92m   Compiling[0m jsonschema v0.58.6
+[1m[92m   Compiling[0m crossterm v0.28.1
+[1m[92m   Compiling[0m hyper-rustls v0.27.9
+[1m[92m   Compiling[0m windows-future v0.2.1
+[1m[92m   Compiling[0m webview2-com v0.39.1
+[1m[92m   Compiling[0m tokio-tungstenite v0.29.0
+[1m[92m   Compiling[0m hyper-tls v0.6.0
+[1m[92m   Compiling[0m async-lock v3.4.2
+[1m[92m   Compiling[0m ghash v0.5.1
+[1m[92m   Compiling[0m lru v0.12.5
+[1m[92m   Compiling[0m dirs-sys v0.4.1
+[1m[92m   Compiling[0m ctr v0.9.2
+[1m[92m   Compiling[0m aes v0.8.4
+[1m[92m   Compiling[0m dashmap v6.2.1
+[1m[92m   Compiling[0m hashlink v0.9.1
+[1m[92m   Compiling[0m windows-collections v0.2.0
+[1m[92m   Compiling[0m windows-numerics v0.2.0
+[1m[92m   Compiling[0m filedescriptor v0.8.3
+[1m[92m   Compiling[0m shared_library v0.1.9
+[1m[92m   Compiling[0m compact_str v0.8.2
+[1m[92m   Compiling[0m axum-core v0.5.6
+[1m[92m   Compiling[0m hmac v0.12.1
+[1m[92m   Compiling[0m rustls-platform-verifier v0.7.1
+[1m[92m   Compiling[0m arc-swap v1.9.2
+[1m[92m   Compiling[0m tokio-stream v0.1.19
+[1m[92m   Compiling[0m keyboard-types v0.7.0
+[1m[92m   Compiling[0m aead v0.5.2
+[1m[92m   Compiling[0m serial2 v0.2.38
+[1m[92m   Compiling[0m async-trait v0.1.92
+[1m[92m   Compiling[0m serde_path_to_error v0.1.20
+[1m[92m   Compiling[0m smallstr v0.3.1
+[1m[92m   Compiling[0m encoding_rs v0.8.35
+[1m[92m   Compiling[0m xxhash-rust v0.8.19
+[1m[92m   Compiling[0m symlink v0.1.0
+[1m[92m   Compiling[0m twox-hash v2.1.3
+[1m[92m   Compiling[0m bitflags v1.3.2
+[1m[92m   Compiling[0m streaming-iterator v0.1.9
+[1m[92m   Compiling[0m data-url v0.3.2
+[1m[92m   Compiling[0m ab_glyph_rasterizer v0.1.10
+[1m[92m   Compiling[0m fallible-iterator v0.3.0
+[1m[92m   Compiling[0m fallible-streaming-iterator v0.1.9
+[1m[92m   Compiling[0m downcast-rs v1.2.1
+[1m[92m   Compiling[0m matchit v0.8.4
+[1m[92m   Compiling[0m cassowary v0.3.0
+[1m[92m   Compiling[0m unsafe-libyaml v0.2.11
+[1m[92m   Compiling[0m shell-words v1.1.1
+[1m[92m   Compiling[0m portable-pty v0.9.0
+[1m[92m   Compiling[0m ratatui v0.28.1
+[1m[92m   Compiling[0m axum v0.8.9
+[1m[92m   Compiling[0m reqwest v0.12.28
+[1m[92m   Compiling[0m deepseek-recipe v0.2.0
+[1m[92m   Compiling[0m serde_yaml v0.9.34+deprecated
+[1m[92m   Compiling[0m yrs v0.27.3
+[1m[92m   Compiling[0m rusqlite v0.31.0
+[1m[92m   Compiling[0m ab_glyph v0.2.32
+[1m[92m   Compiling[0m ruzstd v0.9.0
+[1m[92m   Compiling[0m tracing-appender v0.2.5
+[1m[92m   Compiling[0m global-hotkey v0.8.0
+[1m[92m   Compiling[0m aes-gcm v0.10.3
+[1m[92m   Compiling[0m reqwest v0.13.4
+[1m[92m   Compiling[0m pbkdf2 v0.12.2
+[1m[92m   Compiling[0m windows v0.61.3
+[1m[92m   Compiling[0m dirs v5.0.1
+[1m[92m   Compiling[0m notify-rust v4.18.2
+[1m[92m   Compiling[0m tokio-tungstenite v0.24.0
+[1m[92m   Compiling[0m tar v0.4.46
+[1m[92m   Compiling[0m notify v6.1.1
+[1m[92m   Compiling[0m deepseek-recipe-encoding v0.2.0
+[1m[92m   Compiling[0m tempfile v3.27.0
+[1m[92m   Compiling[0m marguerite-gui v0.2.25 (D:\Downloads\Marguerite\gui\src-tauri)
+[1m[92m   Compiling[0m open v5.4.1
+[1m[92m   Compiling[0m chrono v0.4.45
+[1m[92m   Compiling[0m md5 v0.8.1
+[1m[92m   Compiling[0m minisign-verify v0.3.0
+[1m[92m   Compiling[0m marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+[1m[92m   Compiling[0m tauri-plugin-single-instance v2.4.3
+[1m[93mwarning[0m: marguerite-gui@0.2.25: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在
+）—— 跳过 pyengine 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources
+.py 已在其后校验
+[1m[93mwarning[0m: marguerite-gui@0.2.25: STATIC_VCRUNTIME is deprecated; use build.windows.staticVCRuntime in tauri
+.conf.json or tauri_build::WindowsAttributes::static_vc_runtime instead.
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`release` prof
+ile [optimized]]8;;\ target(s) in 10m 01s
+       Built [tauri_cli::build] application at: D:\cargo-target\candidate-1128-public-locked\release\marguerite-gui.exe
+        Info [tauri_bundler::bundle] Patching D:\cargo-target\candidate-1128-public-locked\release\marguerite-gui.exe w
+ith bundle type information: msi
+        Info [tauri_bundler::bundle::windows::msi] Target: x64
+       Debug [ureq_proto::client] Call<Prepare>
+       Debug [ureq::run] HEAD https://go.microsoft.com/******
+       Debug [ureq::unversioned::resolver] Resolved: ArrayVec { len: 1, arr: [23.56.26.7:443] }
+       Debug [ureq::unversioned::transport::tcp] Connected TcpStream to 23.56.26.7:443
+       Debug [rustls::client::hs] No cached session for DnsName("go.microsoft.com")
+       Debug [rustls::client::hs] Not resuming any session
+       Debug [ureq::tls::rustls] Wrapped TLS
+       Debug [ureq_proto::client] Call<SendRequest>
+       Debug [ureq::run] Request { method: HEAD, uri: https://go.microsoft.com/******, version: HTTP/1.1, headers: {"ac
+cept-encoding": "gzip", "user-agent": "tauri-bundler/2.9.0", "accept": "*/*", "host": "go.microsoft.com"} }
+       Debug [rustls::client::hs] Using ciphersuite TLS13_AES_256_GCM_SHA384
+       Debug [rustls::client::tls13] Not resuming
+       Debug [rustls::client::tls13] TLS1.3 encrypted extensions: ServerExtensions { server_name_ack: (), unknown_exten
+sions: {10}, .. }
+       Debug [rustls::client::hs] ALPN protocol is None
+       Debug [ureq_proto::client] Call<RecvResponse>
+       Debug [ureq_proto::client] Call<Redirect>
+       Debug [ureq::run] Response { status: 302, version: HTTP/1.1, headers: {"server": "Kestrel", "content-length": "0
+", "date": "Sat, 28 Nov 2026 15:35:49 GMT", "connection": "keep-alive", "location": "******", "<NOTICE>": "6 HEADERS AR
+E REDACTED"} }
+       Debug [ureq::pool] Return to pool: PoolKey { scheme: "https", authority: go.microsoft.com, proxy: None }
+       Debug [ureq_proto::client] Call<Prepare>
+       Debug [ureq::run] Redirect (302 Found): HEAD https://msedge.sf.dl.delivery.mp.microsoft.com/******
+       Debug [ureq::run] HEAD https://msedge.sf.dl.delivery.mp.microsoft.com/******
+       Debug [ureq::unversioned::resolver] Resolved: ArrayVec { len: 1, arr: [61.176.202.119:443] }
+       Debug [ureq::unversioned::transport::tcp] Connected TcpStream to 61.176.202.119:443
+       Debug [rustls::client::hs] No cached session for DnsName("msedge.sf.dl.delivery.mp.microsoft.com")
+       Debug [rustls::client::hs] Not resuming any session
+       Debug [ureq::tls::rustls] Wrapped TLS
+       Debug [ureq_proto::client] Call<SendRequest>
+       Debug [ureq::run] Request { method: HEAD, uri: https://msedge.sf.dl.delivery.mp.microsoft.com/******, version: H
+TTP/1.1, headers: {"accept-encoding": "gzip", "user-agent": "tauri-bundler/2.9.0", "accept": "*/*", "host": "msedge.sf.
+dl.delivery.mp.microsoft.com"} }
+       Debug [rustls::client::hs] ALPN protocol is None
+       Debug [rustls::client::hs] Using ciphersuite TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+       Debug [rustls::client::tls12::server_hello] Server supports tickets
+       Debug [rustls::client::tls12] ECDHE curve is EcParameters { curve_type: NamedCurve, named_group: X25519 }
+       Debug [rustls::client::tls12] Server DNS name is DnsName("msedge.sf.dl.delivery.mp.microsoft.com")
+       Debug [ureq_proto::client] Call<RecvResponse>
+       Debug [ureq_proto::client] Call<Cleanup>
+       Debug [ureq::run] Response { status: 200, version: HTTP/1.1, headers: {"content-type": "application/octet-stream
+", "date": "Wed, 25 Nov 2026 21:21:54 GMT", "server": "Lego Server", "content-length": "294302984", "connection": "keep
+-alive", "<NOTICE>": "12 HEADERS ARE REDACTED"} }
+       Debug [ureq::pool] Return to pool: PoolKey { scheme: "https", authority: msedge.sf.dl.delivery.mp.microsoft.com,
+ proxy: None }
+ Downloading [tauri_bundler::utils::http_utils] https://go.microsoft.com/fwlink/?linkid=2124701
+       Debug [ureq_proto::client] Call<Prepare>
+       Debug [ureq::run] GET https://go.microsoft.com/******
+       Debug [ureq::unversioned::resolver] Resolved: ArrayVec { len: 1, arr: [23.56.26.7:443] }
+       Debug [ureq::unversioned::transport::tcp] Connected TcpStream to 23.56.26.7:443
+       Debug [rustls::client::hs] No cached session for DnsName("go.microsoft.com")
+       Debug [rustls::client::hs] Not resuming any session
+       Debug [ureq::tls::rustls] Wrapped TLS
+       Debug [ureq_proto::client] Call<SendRequest>
+       Debug [ureq::run] Request { method: GET, uri: https://go.microsoft.com/******, version: HTTP/1.1, headers: {"acc
+ept-encoding": "gzip", "user-agent": "tauri-bundler/2.9.0", "accept": "*/*", "host": "go.microsoft.com"} }
+       Debug [rustls::client::hs] Using ciphersuite TLS13_AES_256_GCM_SHA384
+       Debug [rustls::client::tls13] Not resuming
+       Debug [rustls::client::tls13] TLS1.3 encrypted extensions: ServerExtensions { server_name_ack: (), unknown_exten
+sions: {10}, .. }
+       Debug [rustls::client::hs] ALPN protocol is None
+       Debug [ureq_proto::client] Call<RecvResponse>
+       Debug [ureq_proto::client] Call<Redirect>
+       Debug [ureq::run] Response { status: 302, version: HTTP/1.1, headers: {"content-length": "0", "server": "Kestrel
+", "date": "Sat, 28 Nov 2026 15:35:52 GMT", "connection": "keep-alive", "location": "******", "<NOTICE>": "6 HEADERS AR
+E REDACTED"} }
+       Debug [ureq::pool] Return to pool: PoolKey { scheme: "https", authority: go.microsoft.com, proxy: None }
+       Debug [ureq_proto::client] Call<Prepare>
+       Debug [ureq::run] Redirect (302 Found): GET https://msedge.sf.dl.delivery.mp.microsoft.com/******
+       Debug [ureq::run] GET https://msedge.sf.dl.delivery.mp.microsoft.com/******
+       Debug [ureq::unversioned::resolver] Resolved: ArrayVec { len: 1, arr: [175.12.110.43:443] }
+       Debug [ureq::unversioned::transport::tcp] Connected TcpStream to 175.12.110.43:443
+       Debug [rustls::client::hs] No cached session for DnsName("msedge.sf.dl.delivery.mp.microsoft.com")
+       Debug [rustls::client::hs] Not resuming any session
+       Debug [ureq::tls::rustls] Wrapped TLS
+       Debug [ureq_proto::client] Call<SendRequest>
+       Debug [ureq::run] Request { method: GET, uri: https://msedge.sf.dl.delivery.mp.microsoft.com/******, version: HT
+TP/1.1, headers: {"accept-encoding": "gzip", "user-agent": "tauri-bundler/2.9.0", "accept": "*/*", "host": "msedge.sf.d
+l.delivery.mp.microsoft.com"} }
+       Debug [rustls::client::hs] Using ciphersuite TLS13_AES_128_GCM_SHA256
+       Debug [rustls::client::tls13] Not resuming
+       Debug [rustls::client::tls13] TLS1.3 encrypted extensions: ServerExtensions { server_name_ack: (), unknown_exten
+sions: {}, .. }
+       Debug [rustls::client::hs] ALPN protocol is None
+       Debug [ureq_proto::client] Call<RecvResponse>
+       Debug [ureq_proto::client] Call<RecvBody>
+       Debug [ureq::run] Response { status: 200, version: HTTP/1.1, headers: {"server": "nginx", "date": "Sat, 28 Nov 2
+026 15:35:52 GMT", "content-type": "application/octet-stream", "content-length": "294302984", "connection": "keep-alive
+", "<NOTICE>": "14 HEADERS ARE REDACTED"} }
+       Debug [ureq_proto::client] Call<Cleanup>
+       Debug [ureq::pool] Return to pool: PoolKey { scheme: "https", authority: msedge.sf.dl.delivery.mp.microsoft.com,
+ proxy: None }
+     Running [tauri_bundler::bundle::windows::msi] candle for "D:\\cargo-target\\candidate-1128-public-locked\\release\
+\wix\\x64\\main.wxs"
+     Running [tauri_bundler::utils] Command `C:\Users\Administrator\AppData\Local\tauri\WixTools314\candle.exe  -arch x
+64 D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs -dSourceDir=D:\cargo-target\candidate-1128-pub
+lic-locked\release\marguerite-gui.exe`
+Windows Installer XML Toolset Compiler version 3.14.1.8722
+Copyright (c) .NET Foundation and contributors. All rights reserved.
+
+main.wxs
+     Running [tauri_bundler::bundle::windows::msi] candle for "D:\\Downloads\\Marguerite\\gui\\src-tauri\\wix/fragments
+/shortcuts.wxs"
+     Running [tauri_bundler::utils] Command `C:\Users\Administrator\AppData\Local\tauri\WixTools314\candle.exe  -arch x
+64 D:\Downloads\Marguerite\gui\src-tauri\wix/fragments/shortcuts.wxs -dSourceDir=D:\cargo-target\candidate-1128-public-
+locked\release\marguerite-gui.exe`
+Windows Installer XML Toolset Compiler version 3.14.1.8722
+Copyright (c) .NET Foundation and contributors. All rights reserved.
+
+shortcuts.wxs
+     Running [tauri_bundler::bundle::windows::msi] light to produce D:\cargo-target\candidate-1128-public-locked\releas
+e\bundle\msi\Marguerite_0.2.25_x64_en-US.msi
+     Running [tauri_bundler::utils] Command `C:\Users\Administrator\AppData\Local\tauri\WixTools314\light.exe  -ext C:\
+Users\Administrator\AppData\Local\tauri\WixTools314\WixUIExtension.dll -ext C:\Users\Administrator\AppData\Local\tauri\
+WixTools314\WixUtilExtension.dll -o D:\cargo-target\candidate-1128-public-locked\release\wix\x64\output.msi -cultures:e
+n-us -loc D:\cargo-target\candidate-1128-public-locked\release\wix\x64\locale.wxl *.wixobj`
+Windows Installer XML Toolset Linker version 3.14.1.8722
+Copyright (c) .NET Foundation and contributors. All rights reserved.
+
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(33) : warning LGHT1076 : ICE40: REINSTALLMODE is 
+defined in the Property table. This may cause difficulties.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(120) : warning LGHT1076 : ICE57: Component 'CMP_U
+ninstallShortcut' has both per-user and per-machine data with an HKCU Registry KeyPath.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I18e44fe5299646eb86ddadc677fc5e31 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I63e1fea3208d4944a329ce1be4738f93 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ia7524052820c480284c6eb61c6b02896 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I9b48f7439e3e48aaa14d016f6162b873 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ie00b0435042f4221a420876baa5b5718 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ib9f417162df34851944b21c9f4cfcae8 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Iee51447c4d8a48bc8eaf04752b9fb81a is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I58d9655eb3de48ec95a676117d805bad is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ia7bcbf9912dd4a6eae19edce5f8a9fdc is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I51d1b60ce946497888a561e9f9f3ccd0 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I2d0056c0760a4991ad9d100b19e74ea3 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ic2052229495f402cbd2c05b0d5c3ef09 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_If730a49a4bab4c27abf04f002844ac9c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I19fafc8efd86443dbd282f73ccf9ce3a is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I6c63aa5bbd8e4515a38418ede305608f is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I03b7da3f224e4dd6afc3a2e829e76e3c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I614375cabcd04751b5a5c538bcbf82f0 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I985f5c3a08644aa599f825ce0b9e6497 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Id5b66bbf380c47328f64ccd7cd9cbe40 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ib10adf3708554e57a02f07cbbd4a741c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ic5af9313cfe44071a2d1d952701472f9 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ib422478f62604dbf90575f7e8af05850 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_If5759725ea4644d7b4c3601a568fb075 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I47da8047855a43fa816e90d9e0391a5a is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I92ed9b435701447081a4098702273694 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I2618449a80594bdeb478e3780cf4f256 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ice445ed8dfe94b8f964fe116af6c159b is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Iab2ee8ed1e7549d5807efd7cf24bc92d is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Icab5aaa89c11488997cfa69ca09feab4 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I86c866c84b134fafb570f4b3c9ab1063 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I23532a3f148746ea8aa607506e352412 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I1455588bc26649aab7e4698da39c1f12 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ia4b39ccc48664a7ea6a81ca6afacf769 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Icaee6d33f5c64fcca5255a0ee9dc7e4c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I1c0dc9083c164e598de62d76b4a82839 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I07aede92f5b04579bf64301378d57d18 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I99cd54f4d49746b593068a3a02e27fab is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Iaaf78a3c13744c01879d7da44e1b3087 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I4565896b075f48b4849715514480bde3 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ief210301701c483f859f5d49f89333df is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Iac68446051c94c22941402bd0271fd9e is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I0af1acfd081641a8874112089af7f53c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Icc5a5f1aa50649f9aead8830c0063dce is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I373b44b584db4b20b98c226e13227ef5 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I984761b6e95642748b725d15725700a8 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Id61834af7d8d4dde898ca1b9977c0e1e is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ife360896732d4464a15c2761f751ea08 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I1885e3792d1040d8af3c4ea4d649f087 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ib4067ba666bd42eba08d6a4999cbc83c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ic7f5c7a5ae764562a2eaf2b745d2d3f4 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I2327d3045ff344e4953a49b637062688 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I587fabd0ea234cd7836066e8db6d348b is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Idf2cffca4bde4c568401c9e429f0c420 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Iae8c0560fc144fbe986921d319c68e1c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Iac47b2ecb11d4a6ea8b9f2fb65688193 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I2c31e7af3bac421187c1c8d21e7ff013 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Id505a3515b3e4682a48bb34d52d25346 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ice79211111174ebe849266c361cf6b46 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ifa8ce03f8cd94e3197931a70d57b73ea is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I329df0796e7a479fb977a8e0de69c0ea is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I047dff690d6f49b4b4718c47c6bf18a2 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ic728cc083bf84509869ebbfccae8743d is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ic997caf212c542a99ddbf791a421fc6b is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ia610f86482ca4613bb9fafb4873d105a is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I37a8183c8c5f45aca181bf0d03dfc313 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I7b432622a2524d1190c0acb00e124df0 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I6113611d30464bd294c3c4358c83185a is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ia52525a3ab354bf390f497fb49aa1b3d is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ic05a3b2ddc674c6c84e0067fccf88ea9 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Iba0467b5a22b4edea1c76a8874a7de99 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I399148229b7c4a22b9946271709e7a39 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ib64b3379c36f496a832fa6036110068a is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I0a79271e380d478abe156b509384166c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Id84b8435a0b341e7a4a058c58987aa7b is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ibcad2dcc56914258a79e4d7639f53837 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I4ff2a34303e74c0297171d594b28516f is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I094ee639d75e476982fa9007df86437c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ia2379378176c4ddd82047b7eaee1f5b0 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I8d74bdd1c5aa4a19b9c751ece8feb7e5 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I31736c0bab31412b8946591a3c59072e is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I3167724d726c44af85dc841ac9d06927 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ia61dde6fc0934a449dfe5f70386c1940 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Id8abd3a63935405ab8133462bd35614f is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_If400d289293340ec9502a509602d216c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I48990503c6554096810606996daf8898 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I0e01b14da6f7405e939be63886b10e3a is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I3e7c540cff9a47009695576aa03f6a39 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ibafa7e09f0ee4936b5784b7e5f348412 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_If567b45203d0469eb61847efe7ac1a4b is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I3dc62cfb741546c1b8da0cc7e5579aeb is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Id1c0e3aadd2a4d119dcbdb73676cb060 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I17987e9699a94033bd0dc9048717b378 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ie9b9cac66f854adf82da42eff36e44bc is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I9d251d6007e14b419305c062e6e21526 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ida5cf5b5317346ca92cbebd8c2dc2c15 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Idab71249ce214cd8bc21e8542b719eed is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I243b34f81cb1454381299c522912d06e is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Iec7bc915aded4ce9ab39ee15b987a5f0 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I28066fd9c30849d3b33b411eaeac8af1 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I38ccb55d2cf74e20903a3ac2e631d205 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ieb8fd4d5204f481f9fa4f2142347e787 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Idc7b3ac5ee1d475f870043ce0f109b2e is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ia981c61348494cb5b5f5f960b020a7e8 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I43e1215bb59947308f1fd6cba1a1bf22 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I213bc54361104583bf0b12910b95155d is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Idba49c0178894989b1e25406e3bf5886 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ib9050f9cb17e4ff5a5b2c8c465049752 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I5f75567e1f674fbe813d6eb2bdb0a905 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I25f152bdc271492ab2f0e855a4cf7843 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I7d5244dfc271483aa2614489db55c983 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I83957a46a60e42eabb2c77a941539160 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_If08a13a5dc404d83b487bcb5639b4ec8 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I8b700510114d469b8ad7fd45b622503f is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Icd2b190f32194646b6827a67bc265b70 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ie4ad3e2e46fd4c799231a8f44bc96b6d is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I6be5ec4f1cf64f48ac1a1e81699969b8 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I764b70ff4a354aba8c2feeae37eccd52 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ib43ff297f97f4345a41d3e1a529620ff is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ic725f9d2b6404770a13c4516d7c85796 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I3c126bfba4774fcabd1f309000b15fad is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I619f2d665c3843f0b81e266b502f08f4 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ia708d133a2b34bc1a02d1bdd0938172d is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I68719b2847824ab1ae6fa6f5b72205f3 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I83a82a2491984ac8a5143e1718d44c5e is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ic03fb6f81a5f4c4d9772d4c5b498b6ef is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ie4e4d0732f0b4748bc66a9dc2955c16e is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I415990cc19874a0ebb35746dd99c4533 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I3c6caef0a0a24a5999b2bae1a4e8fa4e is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ib377a57d95a64f84a148facd553f3584 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I90ce8b0389884ca1b7c28413f6823ad4 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ibfa62fa8e5434644b46a5c40df09e528 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I377da22c57754c69b8f153bae3b2a2a0 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I42ae52d3a65342afbb4ef2c7b509b953 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I1cc196f9b3b54537a36cd63fa9e3ef51 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ic453cb7a446542dcae8edd6646f00324 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ic9ef227440be44019762ebd2d6e0818f is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I5a91c716ccb047c0a1273f47c0863db7 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I01956bfd0bd74d528bc4a2036f3f771d is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I44e06490ace6441291f081c002eddae7 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ieda67d597eb54285882342bea872c052 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I884006e344b7454a80b42e831c46972e is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ie3979d90885d4234bbb0267831bac318 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I9937f16b287b4f5b85935bb1ae1753a0 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Iaf3bce6b1647448bb7f5f062577c618f is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I00a889a0bd5a4f72a34d6d3e786e4ce9 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I274e9b7314c140459fe3a944a8f94fe1 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I1f6a8fc5fef04bc39b62f01340f4bf2a is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Iab61565edb1d4f4ba4a5091c9b9fa9b7 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I8eae5e5f0db343b3ab6b685f2a9f4eca is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I7421719dd07549039df26baa330b695c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I219b6c9ae7f64110ac31e62f47fe4301 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ibadc4de3907a4f5e9ce86070e08b435e is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I7e12bb101f23494dbd513a22b80a2118 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I92830bfb9a554e4786628d37c6bfae99 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I3a2c756d6fb148879b5bd8809c6e618d is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I2f01abd990644b9689e8255b920f7dcd is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ia6cbc8e2002e4b618ddbc51d275d1c89 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I04ff622a681d48498a832019b7ffacc3 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I0d2426c79ca745188bec49f7eb5ef4a6 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I320ac0a346c5476d9af8bae184c17e42 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I49bc46ea16a340b9912a7eec4239e252 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I908cdd9d151445c68710ac5df4fa652d is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I1462c5e9221f40a19ce729127ee4d1c8 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I421246042d56494eb07a96f85ddb2e0a is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I540df9f7279643d18f9e531ea0f65992 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I48b3ab73539c4f64a82dbe5fb9faf68a is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I997ddf0d344e4d4c8d11cc10f5bb4d1c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I75295889b43c415fa4ba5609ac38792b is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I918a01a2db0748d5a68c29a7e9e46955 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I1a73ce11e85546bcad1b37027e0a6b37 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_If78dfe338cf7487b8b2ceeb06c5b5696 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I10da9c5bd29c46f8bdf91fe2bce2bfef is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Iddcd1a2a17264757be66d6ab4a05a239 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ic78c1385cf8847ff915aa1501174e033 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I67d02093740b4330a79dcde485211ff6 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I6376a3bed0984c32bc74968eeee5534a is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I42c68a1b16394772b24888686190a863 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I2f07e431032740ccae0cebb656d83341 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Iecb5b0ad63164f5288509d0de10626c5 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I73ec3eb9f0ae462fa01c5c3974365592 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_If0dac0f979c345618a16b3463de6e90c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ib4ae5f06551e47a98ef7fc9173d204fc is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I29e8b6df40934f9187edf13a44188441 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I052fbb34c3c04c3da422385a7648c4ed is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Iff56f34d88b84ae2a56d88b2d82a4ec6 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I25789b5158994b948951c5790c09d13f is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ia6c2463d90e8404f94500e2f93972ece is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I3c521a98bcf44f5b827df2099cb43f27 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I3b529d614d4d447d9fd1892b8626f018 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I51557635f3b5488da8814d0692a61b91 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Id27897c1156d44f5b6f3b9cbe9a10a82 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I9160edbdcf354beeb3a9a92e42df480a is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Idede332104ee4d778f0d6f7e76a4be22 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I56c51197ddbe4b17b4bab5a12ee23451 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I7f4299848b1f45ccb14d4af145125afa is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I043c32848ff949999baac4846bf193a6 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I61edcdcc2e464870b3fb49cc974c6c95 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I828828df14184fa299763a13ad16659c is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I394749775ecf492e91925283650a093b is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I1f72560f3c574fa691241b0e96390c13 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ib214855b34a8409c8192572c94a725a3 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I8ca320097463424c813aa0678d68ccd5 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I0e255027def3499690ca204ac00212ab is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ib998095c20764020ab1215c54b1fe104 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I52a101e638bb4bb6a27d1b75aefd298d is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_I33120b1faf82414fa29ff0e64d1acdcf is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(119) : warning LGHT1076 : ICE60: The file PathFil
+e_Ib99d4f6ef4d6413a948c495c81092229 is not a Font, and its version is not a companion file reference. It should have a 
+language specified in the Language column.
+D:\cargo-target\candidate-1128-public-locked\release\wix\x64\main.wxs(40) : warning LGHT1076 : ICE61: This product shou
+ld remove only older versions of itself. No Maximum version was detected for the current product. (WIX_UPGRADE_DETECTED
+)
+        Info [tauri_bundler::bundle] Patching D:\cargo-target\candidate-1128-public-locked\release\marguerite-gui.exe w
+ith bundle type information: nsis
+        Info [tauri_bundler::bundle::windows::nsis] Target: x64
+       Debug [ureq_proto::client] Call<Prepare>
+       Debug [ureq::run] HEAD https://go.microsoft.com/******
+       Debug [ureq::unversioned::resolver] Resolved: ArrayVec { len: 1, arr: [23.56.26.7:443] }
+       Debug [ureq::unversioned::transport::tcp] Connected TcpStream to 23.56.26.7:443
+       Debug [rustls::client::hs] No cached session for DnsName("go.microsoft.com")
+       Debug [rustls::client::hs] Not resuming any session
+       Debug [ureq::tls::rustls] Wrapped TLS
+       Debug [ureq_proto::client] Call<SendRequest>
+       Debug [ureq::run] Request { method: HEAD, uri: https://go.microsoft.com/******, version: HTTP/1.1, headers: {"ac
+cept-encoding": "gzip", "user-agent": "tauri-bundler/2.9.0", "accept": "*/*", "host": "go.microsoft.com"} }
+       Debug [rustls::client::hs] Using ciphersuite TLS13_AES_256_GCM_SHA384
+       Debug [rustls::client::tls13] Not resuming
+       Debug [rustls::client::tls13] TLS1.3 encrypted extensions: ServerExtensions { server_name_ack: (), unknown_exten
+sions: {10}, .. }
+       Debug [rustls::client::hs] ALPN protocol is None
+       Debug [ureq_proto::client] Call<RecvResponse>
+       Debug [ureq_proto::client] Call<Redirect>
+       Debug [ureq::run] Response { status: 302, version: HTTP/1.1, headers: {"server": "Kestrel", "content-length": "0
+", "date": "Sat, 28 Nov 2026 15:41:20 GMT", "connection": "keep-alive", "location": "******", "<NOTICE>": "6 HEADERS AR
+E REDACTED"} }
+       Debug [ureq::pool] Return to pool: PoolKey { scheme: "https", authority: go.microsoft.com, proxy: None }
+       Debug [ureq_proto::client] Call<Prepare>
+       Debug [ureq::run] Redirect (302 Found): HEAD https://msedge.sf.dl.delivery.mp.microsoft.com/******
+       Debug [ureq::run] HEAD https://msedge.sf.dl.delivery.mp.microsoft.com/******
+       Debug [ureq::unversioned::resolver] Resolved: ArrayVec { len: 1, arr: [61.176.202.119:443] }
+       Debug [ureq::unversioned::transport::tcp] Connected TcpStream to 61.176.202.119:443
+       Debug [rustls::client::hs] No cached session for DnsName("msedge.sf.dl.delivery.mp.microsoft.com")
+       Debug [rustls::client::hs] Not resuming any session
+       Debug [ureq::tls::rustls] Wrapped TLS
+       Debug [ureq_proto::client] Call<SendRequest>
+       Debug [ureq::run] Request { method: HEAD, uri: https://msedge.sf.dl.delivery.mp.microsoft.com/******, version: H
+TTP/1.1, headers: {"accept-encoding": "gzip", "user-agent": "tauri-bundler/2.9.0", "accept": "*/*", "host": "msedge.sf.
+dl.delivery.mp.microsoft.com"} }
+       Debug [rustls::client::hs] ALPN protocol is None
+       Debug [rustls::client::hs] Using ciphersuite TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+       Debug [rustls::client::tls12::server_hello] Server supports tickets
+       Debug [rustls::client::tls12] ECDHE curve is EcParameters { curve_type: NamedCurve, named_group: X25519 }
+       Debug [rustls::client::tls12] Server DNS name is DnsName("msedge.sf.dl.delivery.mp.microsoft.com")
+       Debug [ureq_proto::client] Call<RecvResponse>
+       Debug [ureq_proto::client] Call<Cleanup>
+       Debug [ureq::run] Response { status: 200, version: HTTP/1.1, headers: {"content-type": "application/octet-stream
+", "date": "Wed, 25 Nov 2026 21:21:54 GMT", "server": "Lego Server", "content-length": "294302984", "connection": "keep
+-alive", "<NOTICE>": "12 HEADERS ARE REDACTED"} }
+       Debug [ureq::pool] Return to pool: PoolKey { scheme: "https", authority: msedge.sf.dl.delivery.mp.microsoft.com,
+ proxy: None }
+     Running [tauri_bundler::bundle::windows::nsis] makensis to produce D:\cargo-target\candidate-1128-public-locked\re
+lease\bundle\nsis\Marguerite_0.2.25_x64-setup.exe
+     Running [tauri_bundler::utils] Command `C:\Users\Administrator\AppData\Local\tauri\NSIS\makensis.exe  -INPUTCHARSE
+T UTF8 -OUTPUTCHARSET UTF8 -V3 D:\cargo-target\candidate-1128-public-locked\release\nsis\x64\installer.nsi`
+MakeNSIS v3.13 - Copyright 1999-2026 Contributors
+See the file COPYING for license details.
+Credits can be found in the Users Manual.
+
+Processing config: C:\Users\Administrator\AppData\Local\tauri\NSIS\nsisconf.nsh
+Processing script file: "D:\cargo-target\candidate-1128-public-locked\release\nsis\x64\installer.nsi" (UTF8)
+
+Processed 1 file, writing output (x86-unicode):
+
+Output: "D:\cargo-target\candidate-1128-public-locked\release\nsis\x64\nsis-output.exe"
+Install: 6 pages (384 bytes), 3 sections (6216 bytes), 54775 instructions (1533700 bytes), 28007 strings (4125728 bytes), 1 language table (402 bytes).
+Uninstall: 2 pages (192 bytes), 1 section (2072 bytes), 28325 instructions (793100 bytes), 27905 strings (4279976 bytes), 1 language table (274 bytes).
+Datablock optimizer saved 111153 KiB (~10.1%).
+
+Using lzma (compress whole) compression.
+
+EXE header size:               52736 / 38912 bytes
+Install code:                          (5666894 bytes)
+Install data:                          (1010328605 bytes)
+Uninstall code+data:                   (5142214 bytes)
+Compressed data:           522783426 / 1021137713 bytes
+CRC (0x8CEC1CED):                  4 / 4 bytes
+
+Total size:                522836166 / 1021176629 bytes (51.1%)
+    Finished [tauri_bundler::bundle] 2 bundles at:
+        D:\cargo-target\candidate-1128-public-locked\release\bundle\msi\Marguerite_0.2.25_x64_en-US.msi
+        D:\cargo-target\candidate-1128-public-locked\release\bundle\nsis\Marguerite_0.2.25_x64-setup.exe
+
+[6b] rescanning the resource tree the build actually carries ...
+check-shipped-resources: staged bundle resources carry no shipped source (4 tree(s) checked)
+  native: 942 compiled, 149 declared, 0 build failure(s); 149 .py still staged (850,509 bytes)
+  native: 942 compiled, 149 declared, 0 build failure(s); 149 .py still staged (850,509 bytes)
+build_edition=public channel=public match=true sha256=0c5dd60f4f57b1889a83f4f41358808fe714c55d60f7ae905ebe71a5abca9649 path=D:\cargo-target\candidate-1128-public-locked\release\resources\pyengine\src\opensquilla\_build_edition.py
+
+============================================================
+ [7/7] packaging complete
+ Artifact dir: D:\cargo-target\candidate-1128-public-locked\release\bundle\
+============================================================
+D:\cargo-target\candidate-1128-public-locked\release\bundle\msi\Marguerite_0.2.25_x64_en-US.msi
+D:\cargo-target\candidate-1128-public-locked\release\bundle\nsis\Marguerite_0.2.25_x64-setup.exe
+[package-lock] acquired workspace lock for target: d:\cargo-target\candidate-1128-public-locked
+
+[package] done: public 0.2.25
+[package] output: D:\Downloads\Marguerite\artifacts\package\public
+  - Marguerite_0.2.25_x64_en-US-unsigned.msi
+  - Marguerite_0.2.25_x64-setup-unsigned.exe
+  - Marguerite_0.2.25_x64_en-US-unsigned.msi.sig
+  - Marguerite_0.2.25_x64-setup-unsigned.exe.sig
+[package] manifest: build-manifest.json (stamped=False, signed=False, updater=False)

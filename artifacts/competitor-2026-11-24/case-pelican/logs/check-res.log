@@ -1,0 +1,6 @@
+BAD REQUESTS 2
+  404 /api/store/catalog
+  404 /api/v1/auth/session
+CONSOLE ERRORS 2
+  Failed to load resource: the server responded with a status of 404 (Not Found)
+  Failed to load resource: the server responded with a status of 404 (Not Found)

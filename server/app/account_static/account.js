@@ -507,21 +507,18 @@
     var list = $('desktop-device-list');
     var badge = $('desktop-badge');
     if (!list) return;
-    var active = state.desktopDevices.filter(function (item) {
-      return !item.revoked_at_ms;
-    });
     var org = currentOrg();
+    var active = state.desktopDevices.filter(function (item) {
+      return org && item.org_id === org.org_id && !item.revoked_at_ms;
+    });
     var quota = org && org.desktop_devices ? org.desktop_devices : null;
     var quotaNode = $('desktop-quota');
     if (quotaNode) {
       quotaNode.textContent = quota
-        ? '设备名额：' + active.length + ' / ' + quota.limit + ' 台已绑定'
-          + (active.length >= quota.limit ? ' · 已达档位上限，先吊销旧设备才能授权新设备' : '')
+        ? '组织已绑定 ' + quota.bound + ' 台 · 名额 ' + (quota.limit > 0 ? quota.limit : '不限')
         : '设备名额：—';
     }
-    if (badge) badge.textContent = quota
-      ? active.length + '/' + quota.limit + ' 台'
-      : (active.length ? active.length + ' 台' : (state.desktopPendingApproval ? '待桌面端兑换' : '未连接'));
+    if (badge) badge.textContent = active.length ? '本人 ' + active.length + ' 台' : (state.desktopPendingApproval ? '待设备兑换' : '未连接');
     if (state.desktopError) {
       list.innerHTML = '<p class="empty">读取失败：' + esc(state.desktopError) + '</p>';
       return;
@@ -1811,7 +1808,7 @@
         try {
           await api('/desktop/devices/' + encodeURIComponent(id), { method: 'DELETE', csrf: true, noRefresh: true });
           toast('桌面设备已吊销');
-          await loadDesktopDevices();
+          await refreshOverview();
         } catch (error) {
           setDeviceMessage('吊销失败：' + error.message, true);
           button.disabled = false;

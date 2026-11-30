@@ -1,0 +1,34 @@
+== disk-hygiene APPLY == 2026-11-28 19:59:29
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[PATH] 674.77 MB / 25290 files | D:\Downloads\Marguerite\target-phone-assistant
+[PHASE] dedupe 1 -> 1 candidates in 0.1s
+[TEMP] -Paths 模式：跳过 TEMP 扫描（只处理点名路径，不删除任何未点名的文件）
+
+== TOP 50 占用（路径 | 大小 | 占用 | 归属 | 判定）==
+
+== 判定汇总 ==
+explicit: 候选 1 项 / 删除 1 项 / 0.66 GB
+temp_expired: 0 个文件 / 0.00 GB（判定 = 写入早于 7 天前 且 最近 1 天未被访问；其中严格「访问也早于 7 天」的 0 项）
+可回收合计: 0.66 GB
+
+== 保留清单（不删及原因）==
+plan=D:\Downloads\Marguerite\artifacts\disk-hygiene\APPLY-20261128-195929-plan.tsv
+
+== 即将删除（确认清单，模式：recycle）==
+[DEL]     674.77 MB |    25290 files | D:\Downloads\Marguerite\target-phone-assistant
+合计 1 个目录 / 0 个文件 / 0.66 GB（计划值，来自删除前测量）
+[POLICY] D: 回收站：注册表 MaxCapacity=26466 MB；单次配额 25.85 GB
+[CONFIRM] 移入回收站已由 -Yes 显式授权
+
+== APPLY 开始（模式：recycle）==
+[OK]   D:\Downloads\Marguerite\target-phone-assistant | 已移入回收站 | 计划 0.66 GB / 25290 文件（删除前测量值）
+
+== 四个数 ==
+C: 总计 453.06 GB / 已用 421.11 GB / 可用 31.95 GB（前 31.96 GB）
+D: 总计 476.93 GB / 已用 422.70 GB / 可用 54.23 GB（前 57.23 GB）
+扫描: 0.66 GB / 25290 个文件
+可回收: 0.66 GB
+移入回收站: 0.66 GB / 1 个目录 / 25290 个文件（体积为删除前测量值）
+磁盘可用空间增量: -3.01 GB —— 移入回收站不释放空间，清空回收站后才释放（这是与永久删除的关键区别）。
+保留: 0 个目录 / 0.00 GB（删除阶段跳过 0 项，逐条原因见日志，0 项失败）
+log=D:\Downloads\Marguerite\artifacts\disk-hygiene\APPLY-20261128-195929.log

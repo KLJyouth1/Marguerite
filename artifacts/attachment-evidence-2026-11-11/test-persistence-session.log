@@ -1,0 +1,46 @@
+﻿cargo : [1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test`
+ profile [unoptimized + debuginfo]]8;;\ target(s) in 0.37s
+所在位置 行:15 字符: 3979
++ ... M = 'dumb'; cargo test -p marguerite-core --lib persistence::session  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Fi...get(s) in 0.37s:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m     Running[0m unittests src\lib.rs (E:\cargo-target\debug\deps\marguerite_core-b4b27698ef9e481a.exe)
+
+running 32 tests
+test persistence::session::append_only_tests::search_snippet_is_char_safe_and_marks_the_match ... ok
+test persistence::session::append_only_tests::bind_project_keeps_messages_and_count ... ok
+test persistence::session::append_only_tests::search_messages_scans_tool_output_columns ... ok
+test persistence::session::bot_ownership_tests::save_snapshot_preserves_agent_ownership ... ok
+test persistence::session::bot_ownership_tests::bind_agent_rejects_session_key_owner_mismatch_without_writing ... ok
+test persistence::session::bot_ownership_tests::bind_agent_conflict_and_reopen_counts ... ok
+test persistence::session::append_only_tests::summary_seed_applies_only_on_first_creation ... ok
+test persistence::session::bot_ownership_tests::ensure_agent_session_creates_or_rejects ... ok
+test persistence::session::tests::save_snapshots_preserve_workspace_and_reasoning_settings ... ok
+test persistence::session::append_only_tests::client_message_id_makes_append_idempotent ... ok
+test persistence::session::append_only_tests::oversized_tool_fields_are_truncated_by_chars ... ok
+test persistence::session::append_only_tests::append_never_deletes_and_preserves_order ... ok
+test persistence::session::append_only_tests::unanswered_user_detection_is_last_row_only ... ok
+test persistence::session::append_only_tests::search_messages_finds_content_and_marks_the_hit ... ok
+test persistence::session::append_only_tests::thinking_and_tool_rows_are_persisted ... ok
+test persistence::session::tests::init_repairs_legacy_placeholder_titles_but_not_renames ... ok
+test persistence::session::tests::test_append_message_backfills_placeholder_summary_from_assistant ... ok
+test persistence::session::bot_ownership_tests::legacy_sessions_migrate_without_assignment ... ok
+test persistence::session::tests::test_append_message_backfills_placeholder_summary_with_seed ... ok
+test persistence::session::tests::test_session_delete_session ... ok
+test persistence::session::tests::test_append_message_keeps_renamed_summary ... ok
+test persistence::session::tests::test_session_empty_snapshot ... ok
+test persistence::session::tests::test_session_get_session ... ok
+test persistence::session::tests::test_session_save_and_load_snapshot ... ok
+test persistence::session::tests::test_session_project_scoped_apis ... ok
+test persistence::session::tests::test_project_paths_multivalue_roundtrip_and_legacy_fallback ... ok
+test persistence::session::tests::test_session_list_sessions ... ok
+test persistence::session::tests::test_save_snapshot_preserves_project_path ... ok
+test persistence::session::tests::test_session_restore_session ... ok
+test persistence::session::tests::test_update_summary_reports_zero_row_update ... ok
+test persistence::session::tests::test_session_migration_adds_project_column ... ok
+test persistence::session::tests::test_session_summary_generation ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 6058 filtered out; finished in 0.31s
+

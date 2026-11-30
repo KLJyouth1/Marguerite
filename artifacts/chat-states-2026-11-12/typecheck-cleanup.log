@@ -1,0 +1,45 @@
+﻿
+> marguerite-webui@0.2.24 typecheck
+> npm run check:architecture && vue-tsc --noEmit
+
+
+> marguerite-webui@0.2.24 check:architecture
+> node scripts/check-architecture.mjs && node scripts/check-chat-security.mjs && node scripts/check-webui-colors.mjs && node scripts/check-webui-motion.mjs && node scripts/check-webui-radius.mjs && node scripts/check-theme-contract.mjs && node scripts/check-theme-differentiation.mjs && node scripts/check-theme-scope.mjs && node scripts/check-cross-surface-tokens.mjs && node scripts/check-i18n.mjs && node scripts/check-channel-catalog-i18n.mjs && node scripts/check-rpc-contract.mjs && node scripts/check-index-injection-contract.mjs && node scripts/check-splash-media.mjs && node scripts/check-status-event-kinds.mjs
+
+Architecture guard passed.
+Chat security guard passed.
+WebUI color guard passed (12 theme(s) contrast-checked).
+WebUI motion guard passed.
+WebUI radius guard passed.
+Theme contract check passed (12 value theme(s) satisfy 29 required roles).
+Theme differentiation check passed (12 themes, 12 distinct signatures).
+
+theme             radius c/card/panel/modal   density       edge    motion   accent-max
+arctic            6/10/14/18                  -1 tight      line    steady   4%
+crt-green         3/6/9/12                    -2 compact    line    snap     5%
+dark              10/14/18/24                 0 standard    line    steady   4%
+ember             0/0/0/0                     +1 roomy      shadow  spring   6%
+ink               2/4/6/8                     +1 roomy      line    glide    3%
+light             8/12/16/20                  -1 tight      line    crisp    4%
+liquid-glass      14/22/24/30                 +2 airy       shadow  soft     4%
+marguerite-night  12/16/22/28                 +1 roomy      shadow  glide    5%
+miami             2/6/10/14                   0 standard    line    crisp    8%
+synthwave         0/0/0/0                     0 standard    shadow  spring   9%
+terminal          0/0/0/0                     -2 compact    line    snap     5%
+vapor             16/20/26/32                 +2 airy       shadow  soft     8%
+Theme scope guard passed.
+Cross-surface accent guard passed.
+[check-i18n] source scan: 6469 literal key(s) referenced, 0 undefined, 2047 en key(s) reached dynamically (informational)
+[check-i18n] hardcoded CJK in <template>: 43 line(s) in 5 file(s), baseline 46 — below baseline (PASS); run `node scripts/check-i18n.mjs --update-baseline` to lock it in
+  src/components/chat/ComposerMentionPopover.vue: baseline 3 -> current 0 (-3)
+[check-i18n] OK — zh-Hans, ja, fr, de, es at full key parity with en, no English leakage
+[check-channel-catalog-i18n] OK — 8 channel types covered in 6 locales
+[check-rpc-contract] OK — 64 个 supportsMethod 门控方法全部已在 SUPPORTED_METHODS 声明
+[check-rpc-contract] OK — SUPPORTED_METHODS 523 条声明全部有实现（幽灵声明 0 条）
+[check-rpc-contract] OK — 双实现守卫：12 个在册（基线 44），其中 32 个已消除：artifacts.edit_inline, artifacts.get, artifacts.list, artifacts.open_in_system, artifacts.register, models.gate.check, models.list, models.local.catalog, models.local.deploy, models.local.download, models.local.finetune, models.local.finetune.cancel, models.local.finetune.list, models.local.recommend, models.local.remove, models.local.start, models.local.status, models.local.stop, models.local.system, models.profiles.add, models.profiles.list, models.profiles.remove, models.profiles.set_active, models.profiles.set_copilot, onboarding.catalog, onboarding.ensemble.configure, onboarding.provider.configure, onboarding.router.configure, onboarding.status, providers.status, router.decision, router.selflearning.status
+WebUI index injection contract passed.
+=== 启动动画素材编解码守卫 ===
+  扫描 2 个视频，H.264 存在=true
+  背景 MV：1 个（music/*.mp4）
+[PASS] 无 HEVC 视频；H.264 保底存在；首选源为 H.264。
+Status kind guard passed: 34 backend kinds == 34 frontend consumers.

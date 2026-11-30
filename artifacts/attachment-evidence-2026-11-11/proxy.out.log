@@ -1,0 +1,5 @@
+[proxy] listening http://127.0.0.1:18799 -> https://api.deepseek.com/
+[proxy] dumps -> D:\Downloads\Marguerite\artifacts\attachment-evidence-2026-11-11\provider-requests
+[proxy] 0001 POST /v1/chat/completions -> 402 (175 bytes)
+[proxy] 0002 POST /v1/chat/completions -> 402 (175 bytes)
+[proxy] 0003 POST /v1/chat/completions -> 402 (175 bytes)

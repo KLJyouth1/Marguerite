@@ -1,0 +1,490 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/components/chat/ChatComposer.affordance.test.ts src/components/chat/ChatComposer.delivery-squad.test.ts src/components/chat/ChatComposer.disclaimer.test.ts src/components/chat/ChatComposer.effort.test.ts src/components/chat/ChatComposer.focus.test.ts src/components/chat/ChatComposer.imageGuard.test.ts src/components/chat/ChatComposer.orchestration.test.ts src/components/chat/ChatComposer.popovers.test.ts src/components/chat/ChatComposer.references.test.ts src/components/chat/ChatComposer.voice.test.ts src/components/chat/ChatComposer.workspace.test.ts src/components/chat/ChatComposerAddMenu.test.ts src/components/chat/ChatComposerContextBar.test.ts src/components/chat/ChatComposerControls.test.ts src/components/chat/ChatComposerModelRouting.test.ts src/components/chat/ChatComposerPlanMode.test.ts src/components/chat/ChatComposerPresets.test.ts src/components/chat/ChatComposerRunMode.test.ts src/composables/useDialogA11y.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [32m✓[39m src/components/chat/ChatComposerContextBar.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 57[2mms[22m[39m
+ [32m✓[39m src/components/chat/ChatComposerModelRouting.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 52[2mms[22m[39m
+ [32m✓[39m src/components/chat/ChatComposerAddMenu.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 69[2mms[22m[39m
+ [32m✓[39m src/components/chat/ChatComposerPresets.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 326[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[2m > [22m[2mrenders the effort slider in the composer footer
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.focus.test.ts[2m > [22m[2mChatComposer focus contract[2m > [22m[2mfocuses the textarea while the page is visible and active
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.workspace.test.ts[2m > [22m[2mChatComposer project draft[2m > [22m[2muses a folder-styled project chooser in the context bar
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.imageGuard.test.ts[2m > [22m[2mChatComposer image-send guard[2m > [22m[2mannounces the block accessibly and prevents the send control from firing
+[22m[39m[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="describe this image" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="describe this image" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="describe this image" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+ [32m✓[39m src/components/chat/ChatComposerRunMode.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 68[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.disclaimer.test.ts[2m > [22m[2mChatComposer AI disclaimer[2m > [22m[2mkeeps the localized provenance and accuracy note next to the composer
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[2m > [22m[2mshows the level passed by the parent
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mstays in the document flow with no floating variant
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.voice.test.ts[2m > [22m[2mChatComposer voice-input gate[2m > [22m[2mdisables drafting and sending while a Plan questionnaire owns the input area
+[22m[39m[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+ [32m✓[39m src/components/chat/ChatComposer.disclaimer.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 123[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.affordance.test.ts[2m > [22m[2mChatComposer affordance chips[2m > [22m[2mteaches the four entry points while the input is empty
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.workspace.test.ts[2m > [22m[2mChatComposer project draft[2m > [22m[2mhides the project chooser when the principal cannot create projects
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.focus.test.ts[2m > [22m[2mChatComposer focus contract[2m > [22m[2mdoes not focus when visibility is hidden and window focus is true
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.imageGuard.test.ts[2m > [22m[2mChatComposer image-send guard[2m > [22m[2mkeeps the send control enabled when no guard message is present
+[22m[39m[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="describe this image" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="describe this image" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="describe this image" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mrenders the four orchestration buttons
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[2m > [22m[2mkeeps the wire hint outside the input panel and offers an action when unsupported
+[22m[39m[RPC] No client for event subscription: models.changed
+
+ [32m✓[39m src/components/chat/ChatComposer.imageGuard.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 147[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.voice.test.ts[2m > [22m[2mChatComposer voice-input gate[2m > [22m[2mkeeps Stop available while a background subagent group is active
+[22m[39m[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.workspace.test.ts[2m > [22m[2mChatComposer project draft[2m > [22m[2mshows a new project draft in the context bar and lets it close
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mrequests expansion before pointer, focus, and input interactions
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.focus.test.ts[2m > [22m[2mChatComposer focus contract[2m > [22m[2mdoes not focus when visibility is visible and window focus is false
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[2m > [22m[2mkeeps injected wire details out of the composer copy
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.affordance.test.ts[2m > [22m[2mChatComposer affordance chips[2m > [22m[2mdisappears as soon as the user starts typing
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.references.test.ts[2m > [22m[2mChatComposer inline capability references[2m > [22m[2mopens skills beside the composer, selects with the keyboard, and removes the entity chip
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mdismisses the team picker from trigger on Escape and restores focus
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.voice.test.ts[2m > [22m[2mChatComposer voice-input gate[2m > [22m[2mshows Send instead of Stop when no response can be stopped
+[22m[39m[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mprevents collapse while a composer control owns focus or a popover is open
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+DOMException [NotSupportedError]: Failed to load iframe page "about:blank". Iframe page loading is disabled.
+    at #loadPage (file:///D:/Downloads/Marguerite/webui/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:334:27)
+    at [connectedToDocument] (file:///D:/Downloads/Marguerite/webui/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:230:23)
+    at [connectedToNode] (file:///D:/Downloads/Marguerite/webui/node_modules/happy-dom/lib/nodes/node/Node.js:801:53)
+    at [connectedToNode] (file:///D:/Downloads/Marguerite/webui/node_modules/happy-dom/lib/nodes/node/Node.js:793:58)
+    at [appendChild] (file:///D:/Downloads/Marguerite/webui/node_modules/happy-dom/lib/nodes/node/Node.js:421:45)
+    at [appendChild] (file:///D:/Downloads/Marguerite/webui/node_modules/happy-dom/lib/nodes/element/Element.js:1102:62)
+    at [insertBefore] (file:///D:/Downloads/Marguerite/webui/node_modules/happy-dom/lib/nodes/node/Node.js:522:45)
+    at [insertBefore] (file:///D:/Downloads/Marguerite/webui/node_modules/happy-dom/lib/nodes/element/Element.js:1118:63)
+    at HTMLDivElement.insertBefore (file:///D:/Downloads/Marguerite/webui/node_modules/happy-dom/lib/nodes/node/Node.js:339:49)
+    at insert (D:\Downloads\Marguerite\webui\node_modules\@vue\runtime-dom\dist\runtime-dom.cjs.js:31:12)
+ [32m✓[39m src/composables/useDialogA11y.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 60[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.workspace.test.ts[2m > [22m[2mChatComposer project draft[2m > [22m[2mkeeps project context visible in the context bar inside a durable project task
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.focus.test.ts[2m > [22m[2mChatComposer focus contract[2m > [22m[2mrechecks page activity before the deferred focus runs
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.affordance.test.ts[2m > [22m[2mChatComposer affordance chips[2m > [22m[2mstays hidden while streaming or when the input is disabled
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[2m > [22m[2memits setEffort when a level is picked
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.voice.test.ts[2m > [22m[2mChatComposer voice-input gate[2m > [22m[2mnames Stop as ending the durable plan execution when it targets a PlanRun
+[22m[39m[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+ [32m✓[39m src/components/chat/ChatComposer.focus.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 208[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.workspace.test.ts[2m > [22m[2mChatComposer project draft[2m > [22m[2mshows additional project chips and opens the multi-select dialog
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mretains attachment DOM while the visual region retracts
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= [
+  {
+    kind: [32m'inline'[39m,
+    local_id: [33m1[39m,
+    name: [32m'synthetic.txt'[39m,
+    mime: [32m'text/plain'[39m,
+    size: [33m12[39m,
+    data: [32m'c3ludGhldGlj'[39m
+  }
+]  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.affordance.test.ts[2m > [22m[2mChatComposer affordance chips[2m > [22m[2mstays hidden while streaming or when the input is disabled
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mdismisses the team picker from option on Escape and restores focus
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.voice.test.ts[2m > [22m[2mChatComposer voice-input gate[2m > [22m[2mrecords when ready: enabled, normal label, emits voiceInput
+[22m[39m[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mshows an accessible Coding ON chip that requests disabling the global mode
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.affordance.test.ts[2m > [22m[2mChatComposer affordance chips[2m > [22m[2mopens the command list without blurring the textarea
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[2m > [22m[2mdisables the slider while the run mode is locked
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.affordance.test.ts[2m > [22m[2mChatComposer affordance chips[2m > [22m[2mopens the shared reference picker for the @ context entry
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.workspace.test.ts[2m > [22m[2mChatComposer project draft[2m > [22m[2mannounces an unavailable active project and disables sending
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.voice.test.ts[2m > [22m[2mChatComposer voice-input gate[2m > [22m[2mwhen not ready: stays clickable, is dimmed, explains why, and routes to setup instead of recording
+[22m[39m[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mhides the Coding mode chip while off and disables it during a pending update
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[2m > [22m[2mdefaults to normal instead of off
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mkeeps the team picker open for composing Escape and unrelated keys
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.workspace.test.ts[2m > [22m[2mChatComposer project draft[2m > [22m[2mkeeps raw unavailable-reference reasons in the tooltip, not in the sentence
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.references.test.ts[2m > [22m[2mChatComposer inline capability references[2m > [22m[2moffers MCP services inline instead of requiring a management-page detour
+[22m[39m[RPC] No client for event subscription: models.changed
+
+ [32m✓[39m src/components/chat/ChatComposerPlanMode.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 41[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mhides the Coding mode chip while off and disables it during a pending update
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[2m > [22m[2mdisables levels not declared by the active model
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.affordance.test.ts[2m > [22m[2mChatComposer affordance chips[2m > [22m[2mopens skills and plugins inline instead of routing away
+[22m[39m[RPC] No client for event subscription: models.changed
+
+ [32m✓[39m src/components/chat/ChatComposer.workspace.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 325[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.voice.test.ts[2m > [22m[2mChatComposer voice-input gate[2m > [22m[2mdisables the mic button while a transcription is in flight
+[22m[39m[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mshows the agent count badge when agents are selected
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mpreserves the original single stop control while streaming
+[22m[39m[RPC] No client for event subscription: models.changed
+
+ [32m✓[39m src/components/chat/ChatComposer.voice.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 360[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[2m > [22m[2mshows when the model cannot disable thinking and blocks the off level
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mpicking an agent emits updateOrchestration with the subagent form
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses the more-actions menu on outside pointerdown
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[2m > [22m[2mexplains why auto upgrade is off when the user turned it off
+[22m[39m[RPC] No client for event subscription: models.changed
+
+ [32m✓[39m src/components/chat/ChatComposer.affordance.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 367[2mms[22m[39m
+ [32m✓[39m src/components/chat/ChatComposer.delivery-squad.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 409[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mpicking an expert team emits updateOrchestration with the expert form
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses Run mode & routing on outside pointerdown
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[2m > [22m[2mtells the user that a migrated legacy origin no longer suppresses auto upgrade
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.references.test.ts[2m > [22m[2mChatComposer inline capability references[2m > [22m[2mdoes not open or confirm @ candidates while IME composition owns the input
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[2m > [22m[2mstates that a manually picked level wins while auto upgrade stays on
+[22m[39m[RPC] No client for event subscription: models.changed
+
+ [32m✓[39m src/components/chat/ChatComposer.references.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 434[2mms[22m[39m
+ [32m✓[39m src/components/chat/ChatComposerControls.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mclicking a selected team again removes it (back to single)
+[22m[39m[RPC] No client for event subscription: models.changed
+
+ [32m✓[39m src/components/chat/ChatComposer.effort.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 484[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mkeeps the more-actions menu open when clicking inside it
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2msupports selecting multiple expert teams at once
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mkeeps only one composer popover open at a time
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mopens orchestration panels mutually exclusively
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mswarm toggle emits updateOrchestration with the swarm form
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mswarm toggle emits updateOrchestration with the swarm form
+[22m[39m[RPC] No client for event subscription: session.event.step_start
+[RPC] No client for event subscription: session.event.step_finish
+[RPC] No client for event subscription: session.event.task_group.waiting
+[RPC] No client for event subscription: session.event.task_group.synthesizing
+[RPC] No client for event subscription: session.event.task_group.done
+[RPC] No client for event subscription: session.event.task_group.failed
+[RPC] No client for event subscription: session.event.subagent_completion
+[RPC] No client for event subscription: session.event.done
+[RPC] No client for event subscription: *
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mkeeps orchestration panels mutually exclusive with run-mode and with each other
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mcapability panel toggles capabilities and no longer duplicates the mode matrix
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mcloses open popovers before submitting on send
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mcloses open popovers before submitting on send
+[22m[39m[RPC] No client for event subscription: session.event.step_start
+[RPC] No client for event subscription: session.event.step_finish
+[RPC] No client for event subscription: session.event.task_group.waiting
+[RPC] No client for event subscription: session.event.task_group.synthesizing
+[RPC] No client for event subscription: session.event.task_group.done
+[RPC] No client for event subscription: session.event.task_group.failed
+[RPC] No client for event subscription: session.event.subagent_completion
+[RPC] No client for event subscription: session.event.done
+[RPC] No client for event subscription: *
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+
+ [32m✓[39m src/components/chat/ChatComposer.orchestration.test.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 631[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mshows a custom lock tooltip while the sandbox is locked (chip stays enabled for routing/plan)
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mexports from the more-actions menu and closes the menu
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mshows keepalive only when supported and enables it after the session is materialized
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mshows keepalive only when supported and enables it after the session is materialized
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mshows keepalive only when supported and enables it after the session is materialized
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mrefreshes and shows the current keepalive state inside the existing menu
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+ [32m✓[39m src/components/chat/ChatComposer.popovers.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 771[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m19 passed[39m[22m[90m (19)[39m
+[2m      Tests [22m [1m[32m128 passed[39m[22m[90m (128)[39m
+[2m   Start at [22m 10:36:42
+[2m   Duration [22m 3.87s[2m (transform 13.59s, setup 0ms, import 23.40s, tests 4.94s, environment 15.99s)[22m
+
+COMPOSER_DIALOG_REGRESSION_EXIT=0

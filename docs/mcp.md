@@ -34,6 +34,28 @@ mcp:
       url: "http://127.0.0.1:3000/mcp"
 ```
 
+### 本机 Stock Agent（stdio）
+
+将 Stock Agent 发行资源放入当前用户的 `~/.marguerite/mcp/stock-agent/`，保留 `backend/` 和 `config/` 的相对布局。使用源码安装时，复制 `backend/{app,mcp_server,scan}.py`、`backend/{adapters,agent,engine}/` 中的 Python 模块、`backend/requirements.txt`、`backend/storage/schema.sql` 和 `config/` 中的发行 YAML。`backend/storage/` 是此实例自己的可写数据目录：不要从桌面实例复制数据库、WAL 或 `desktop_settings.json`。上游 MCP 和扫描器按自身文件位置选库，仅设置 `STOCK_AGENT_DB` 或切换工作目录不能隔离它们。
+
+用将要启动服务的 Python 按 `backend/requirements.txt` 安装依赖。将下列条目追加到现有 `mcp.servers`（保留其他条目）。`python` 必须在 Marguerite 进程的 PATH 上；使用专用虚拟环境时可在用户配置中指定其解释器。
+
+```yaml
+mcp:
+  servers:
+    - name: stock-agent
+      command: python
+      args:
+        - -X
+        - utf8
+        - -c
+        - "from pathlib import Path; import runpy; runpy.run_path(str(Path.home() / '.marguerite/mcp/stock-agent/backend/mcp_server.py'), run_name='__main__')"
+```
+
+上游 `engine/enhanced.py` 还从宿主侧资源导入 `factor_multi`、`volatility` 和 `basic_indicators`。这些模块不在该版发行清单或 requirements 中，影响 `multi_factor_rank` 和 `stress_test`；工具列表可见不能证明这两项可调用。
+
+重新加载配置后，可用 `tools/call` 调 `trade_links`，例如传入 `{"ticker":"600519.SH"}`。该调用仅生成行情页链接。`scan_watchlist` 会联网并更新本地库，不适合作为无副作用探针。
+
 ## 工具注册表（`core/src/mcp/registry.rs`）
 
 统一封装工具执行入口，`ToolExecutor` trait：

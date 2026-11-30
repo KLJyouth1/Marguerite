@@ -1,0 +1,64 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run --run src/studio/components/StudioCopilotPanel.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/components/StudioCopilotPanel.test.ts [2m([22m[2m16 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[33m 473[2mms[22m[39m
+     [32m✓[39m keeps the skill search and empty state visible after a successful empty result[32m 28[2mms[22m[39m
+     [32m✓[39m discovers real skills, filters them, and inserts an instruction into the draft[32m 11[2mms[22m[39m
+     [32m✓[39m shows skills and history load failures as visible alerts[32m 6[2mms[22m[39m
+     [32m✓[39m shows a degraded skills catalog as a visible retryable failure[32m 4[2mms[22m[39m
+     [32m✓[39m retries failed skills and history requests without hiding the errors first[32m 108[2mms[22m[39m
+     [32m✓[39m ignores a history response from a previously selected project[32m 3[2mms[22m[39m
+     [32m✓[39m ignores stale history even after returning to the original project[32m 5[2mms[22m[39m
+     [32m✓[39m does not restore a failed message into another project[32m 57[2mms[22m[39m
+     [32m✓[39m shows only enabled named skills and explains that insertion does not execute[32m 5[2mms[22m[39m
+     [32m✓[39m loads the global skill catalog only on first expansion and keeps it across projects[32m 7[2mms[22m[39m
+     [32m✓[39m isolates current stream frames from an older turn in the same project[32m 110[2mms[22m[39m
+     [32m✓[39m reconciles streamed text with the authoritative done snapshot[32m 5[2mms[22m[39m
+[31m     [31m×[31m keeps the assistant message when the authoritative done snapshot is empty[39m[32m 7[2mms[22m[39m
+     [32m✓[39m accepts a matching task identity without inventing a conflicting turn identity[32m 3[2mms[22m[39m
+[31m     [31m×[31m keeps a confirmed terminal receipt when the send response is lost[39m[32m 58[2mms[22m[39m
+     [32m✓[39m does not let a history retry overwrite or strand the current send[32m 56[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mkeeps the assistant message when the authoritative done snapshot is empty
+[31m[1mAssertionError[22m: expected null not to be null[39m
+[36m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m396:27[22m[39m
+    [90m394|[39m
+    [90m395|[39m     const assistant = host.querySelector('.copilot__message.is-assista…
+    [90m396|[39m     [34mexpect[39m(assistant)[33m.[39mnot[33m.[39m[34mtoBeNull[39m()
+    [90m   |[39m                           [31m^[39m
+    [90m397|[39m     expect(assistant?.querySelector('.copilot__text')?.textContent).to…
+    [90m398|[39m     [34mexpect[39m(host[33m.[39m[34mquerySelector[39m([32m'.copilot__typing'[39m))[33m.[39m[34mtoBeNull[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mkeeps a confirmed terminal receipt when the send response is lost
+[31m[1mAssertionError[22m: expected 'SkillsYoudo not resend this completed…' to contain 'completed despite lost response'[39m
+
+Expected: [32m"completed despite lost response"[39m
+Received: [31m"SkillsYoudo not resend this completed requestSend failed: response connection lost"[39m
+
+[36m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m447:65[22m[39m
+    [90m445|[39m     [35mawait[39m [34mflush[39m()
+    [90m446|[39m
+    [90m447|[39m     expect(host.querySelector('.copilot__thread')?.textContent).toCont…
+    [90m   |[39m                                                                 [31m^[39m
+    [90m448|[39m     expect(host.querySelector<HTMLTextAreaElement>('.copilot__input')!…
+    [90m449|[39m     [34mexpect[39m(host[33m.[39m[34mquerySelector[39m([32m'.copilot__error'[39m))[33m.[39m[34mtoBeNull[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m14 passed[39m[22m[90m (16)[39m
+[2m   Start at [22m 22:10:59
+[2m   Duration [22m 1.31s[2m (transform 269ms, setup 0ms, import 399ms, tests 473ms, environment 265ms)[22m
+

@@ -31,6 +31,14 @@ function message(toolCalls: ChatToolCall[]): ChatRenderedMessage {
 }
 
 describe('toSources', () => {
+  it.each(['kb_search', 'research'])('reads the cited passage from %s', name => {
+    const prefix = name === 'research' ? '结论 [S1]\n\n### 参考原文\n' : '知识库检索结果:\n'
+    const result = `${prefix}[S1] [手册] (相关度:98) 第一行\n第二行\n  引用: kb://doc_3/chunk/2\n---\n[S2] [坏地址] 内容\n  引用: javascript:void(0)`
+    expect(toSources(message([baseCall({ name, result })]))).toEqual([
+      { sourceId: 1, kbMarker: 'S1', title: '手册', domain: 'KB', excerpt: '第一行\n第二行', url: 'kb://doc_3/chunk/2' },
+    ])
+  })
+
   it('preserves source trust metadata and merges duplicate URLs', () => {
     const sources = toSources(message([
       baseCall({

@@ -1,0 +1,15 @@
+﻿python : confirmed port collision
+所在位置 行:15 字符: 1621
++ ... LOG='info'; python -B scripts/webui_e2e_gateway.py artifacts/private- ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (confirmed port collision:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Traceback (most recent call last):
+  File "D:\Downloads\Marguerite\scripts\webui_e2e_gateway.py", line 108, in <module>
+    sentinel.settimeout(3)
+         ~~~~~~~~~~~~~~^^^
+  File "D:\Downloads\Marguerite\scripts\webui_e2e_gateway.py", line 52, in run
+    print(f'private readiness probe: {error}', file=sys.stderr)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: private sidecar not ready in 120 seconds

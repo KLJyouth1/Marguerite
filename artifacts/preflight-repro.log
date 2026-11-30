@@ -1,0 +1,41 @@
+﻿marguerite-core.exe : [2m2026-11-10T12:54:43.358837Z[0m [32m INFO[0m [2mmarguerite_core::cli::program[0m[2m:[0m
+ Marguerite 启动 (mode: Subcommand("doctor"))
+所在位置 行:16 字符: 1
++ & $exe doctor > d:\Downloads\Marguerite\artifacts\preflight-repro.log ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([2m2026-11-10T...mand("doctor")):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[2m2026-11-10T12:54:43.358913Z[0m [32m INFO[0m [2mmarguerite_core::cli::program[0m[2m:[0m 执行子命令: doctor
+[2m2026-11-10T12:54:43.388402Z[0m [32m INFO[0m [2mmarguerite_core::orchestration[0m[2m:[0m 档位治理已接线：候选链将按该档准入线过滤
+ [3mtier[0m[2m=[0m"balanced" [3mwhy[0m[2m=[0m["模式 agent → Balanced"]
+[2m2026-11-10T12:54:43.490145Z[0m [32m INFO[0m [2mmarguerite_core::skills::loader[0m[2m:[0m 加载技能: qa-weekly-rep
+ort (\\?\C:\Users\Administrator\AppData\Local\Marguerite\skills\qa-weekly-report.yaml)
+[2m2026-11-10T12:54:43.490468Z[0m [32m INFO[0m [2mmarguerite_core::skills::loader[0m[2m:[0m 加载技能: sum-helper (\
+\?\C:\Users\Administrator\AppData\Local\Marguerite\skills\sum-helper.yaml)
+Marguerite 系统诊断
+  Rust: x86_64 | OS: windows
+  配置目录: C:\Users\Administrator\.marguerite
+  模型: deepseek-v4-flash (deepseek)
+  MCP 服务器: 0
+
+自检项:
+  [OK] config_dir     C:\Users\Administrator\.marguerite
+  [OK] config_schema  schema 合法
+  [OK] api_key        已配置（仅存在性检查，未校验有效性）
+        提示: 本项不校验密钥真伪：运行 'marguerite doctor --probe' 联网校验（默认离线不联网）
+  [SKIP] auth           未探测（默认离线，不发起联网鉴权请求）
+        提示: 运行 'marguerite doctor --probe' 联网校验密钥有效性
+  [OK] network        TCP 可达 api.deepseek.com:443（仅端口连通，不代表鉴权有效）
+  [OK] sandbox        当前平台只读降级（Unsupported，符合安全约束）
+  [OK] engine         tools=89 research_docs=0 automations=10
+  [OK] skills         dir=\\?\C:\Users\Administrator\AppData\Local\Marguerite\skills skills=2
+  [OK] capabilities   real=78 partial=14 implemented=92 narrative=3 total=95
+  [OK] audio_runtime  asr=not_installed engine=whisper.cpp / faster-whisper
+        提示: 下载源：https://github.com/ggml-org/whisper.cpp | https://github.com/SYSTRAN/faster-whisper | https://huggingface.co/openai/whisper-{tiny,base,small,medium,large-v3}
+  选型：CPU 内存 4GB→tiny；8GB→base/small；16GB→medium；GPU 显存 8GB→large-v3（CUDA/Metal）。 用户下载后放 ~/.marguerite/models/whisper/，配置 runtime.asr.engine 启用。
+  [OK] local_model_runtime local_llm=not_installed engine=llama.cpp（GGUF）/ Ollama
+        提示: 下载源：https://github.com/ggml-org/llama.cpp | https://ollama.com/library | https://huggingface.co/TheBloke（Q4_K_M GGUF）
+  选型：Q4_K_M 起步：CPU 8GB→7B；16GB→13B；GPU 显存 8GB→13B/30B。 用户自行下载/安装后：marguerite model add --id local-llama --base-url http://localhost:11434/v1 --provider ollama --kind local。
+
+结果: 10/10 通过（1 项未探测）-> ok

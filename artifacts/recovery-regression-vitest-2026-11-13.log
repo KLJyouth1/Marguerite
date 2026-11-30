@@ -1,0 +1,464 @@
+﻿node.exe : [33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned t
+o become the default in a future major version of Vite:
+所在位置 行:1 字符: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Administrator\AppData\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([33m(!) Your V...ersion of Vite::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [32m✓[39m src/styles/layers.contract.test.ts [2m([22m[2m34 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m src/components/pet/detectPetRuntime.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m src/styles/chat-reading-column.contract.test.ts [2m([22m[2m25 tests[22m[2m)[22m[32m 30[2mms[22m[39m
+ [32m✓[39m src/utils/computerUse.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/components/pet/petOcclusion.test.ts [2m([22m[2m25 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m src/components/chat/chatSurfaces.contract.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m src/views/ChatView.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/utils/pluginPresentation.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/components/AppContextMenu.suppression.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 41[2mms[22m[39m
+ [32m✓[39m src/components/chat/RouterFxStrip.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 136[2mms[22m[39m
+ [32m✓[39m src/components/chat/ChatEffortSlider.capability.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 124[2mms[22m[39m
+ [32m✓[39m src/components/chat/ChatEffortSlider.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 323[2mms[22m[39m
+ [32m✓[39m src/views/PluginsView.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 114[2mms[22m[39m
+[90mstderr[2m | src/components/chat/OrchestrationRunCard.test.ts
+[22m[39mWarning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+ [32m✓[39m src/components/chat/DeliveryReceiptCard.changes.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 50[2mms[22m[39m
+ [32m✓[39m src/router/sharedRoutes.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 40[2mms[22m[39m
+ [32m✓[39m src/components/chat/OrchestrationRunCard.test.ts [2m([22m[2m29 tests[22m[2m)[22m[32m 279[2mms[22m[39m
+[90mstderr[2m | src/components/chat/AssistantMessage.receipt.test.ts
+[22m[39mWarning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[
+2m > [22m[2mrenders the effort slider in the composer footer
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiri
+ng[2m > [22m[2mrenders the four orchestration buttons
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[
+2m > [22m[2mshows the level passed by the parent
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiri
+ng[2m > [22m[2mshows the agent count badge when agents are selected
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[
+2m > [22m[2mkeeps the wire hint outside the input panel and offers an action when unsupported
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiri
+ng[2m > [22m[2mpicking an agent emits updateOrchestration with the subagent form
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[
+2m > [22m[2mkeeps injected wire details out of the composer copy
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[
+2m > [22m[2memits setEffort when a level is picked
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiri
+ng[2m > [22m[2mpicking an expert team emits updateOrchestration with the expert form
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[
+2m > [22m[2mdisables the slider while the run mode is locked
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiri
+ng[2m > [22m[2mclicking a selected team again removes it (back to single)
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[
+2m > [22m[2mdefaults to normal instead of off
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiri
+ng[2m > [22m[2msupports selecting multiple expert teams at once
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[
+2m > [22m[2mdisables levels not declared by the active model
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiri
+ng[2m > [22m[2mopens orchestration panels mutually exclusively
+[22m[39m[RPC] No client for event subscription: models.changed
+
+ [31m❯[39m src/components/chat/AssistantMessage.receipt.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 145[2mms[22m[39m
+     [32m✓[39m 没有 turnOutcome 但有真实工具记录时，任务完成后必须渲染回执[32m 97[2mms[22m[39m
+     [32m✓[39m RPC 有响应但缺少交付证据时显示未生成回执，不静默空白[32m 8[2mms[22m[39m
+[31m     [31m×[31m 验证通过但产物对账失败时，顶栏必须显示未交付[39m[32m 27[2mms[22m[39m
+     [32m✓[39m 三方证据齐全时才显示已交付[32m 6[2mms[22m[39m
+     [32m✓[39m 旧回执缺少统一裁决字段时必须失败可见，不能沿用已验证冒充已交付[32m 5[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[
+2m > [22m[2mshows when the model cannot disable thinking and blocks the off level
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiri
+ng[2m > [22m[2mswarm toggle emits updateOrchestration with the swarm form
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiri
+ng[2m > [22m[2mswarm toggle emits updateOrchestration with the swarm form
+[22m[39m[RPC] No client for event subscription: session.event.step_start
+[RPC] No client for event subscription: session.event.step_finish
+[RPC] No client for event subscription: session.event.task_group.waiting
+[RPC] No client for event subscription: session.event.task_group.synthesizing
+[RPC] No client for event subscription: session.event.task_group.done
+[RPC] No client for event subscription: session.event.task_group.failed
+[RPC] No client for event subscription: session.event.subagent_completion
+[RPC] No client for event subscription: session.event.done
+[RPC] No client for event subscription: *
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[
+2m > [22m[2mexplains why auto upgrade is off when the user turned it off
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[
+2m > [22m[2mtells the user that a migrated legacy origin no longer suppresses auto upgrade
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiri
+ng[2m > [22m[2mcapability panel toggles capabilities and no longer duplicates the mode matrix
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.effort.test.ts[2m > [22m[2mChatComposer reasoning effort wiring[
+2m > [22m[2mstates that a manually picked level wins while auto upgrade stays on
+[22m[39m[RPC] No client for event subscription: models.changed
+
+ [31m❯[39m src/components/chat/ChatComposer.effort.test.ts [2m([22m[2m12 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[33m 424[2mms[22m[39m
+     [32m✓[39m renders the effort slider in the composer footer[32m 81[2mms[22m[39m
+     [32m✓[39m shows the level passed by the parent[32m 28[2mms[22m[39m
+[31m     [31m×[31m keeps the wire hint outside the input panel and offers an action when unsupported[39m[32m 31[2mms[22m[39m
+[31m     [31m×[31m keeps injected wire details out of the composer copy[39m[32m 27[2mms[22m[39m
+     [32m✓[39m emits setEffort when a level is picked[32m 39[2mms[22m[39m
+     [32m✓[39m disables the slider while the run mode is locked[32m 46[2mms[22m[39m
+     [32m✓[39m defaults to normal instead of off[32m 24[2mms[22m[39m
+     [32m✓[39m disables levels not declared by the active model[32m 45[2mms[22m[39m
+     [32m✓[39m shows when the model cannot disable thinking and blocks the off level[32m 28[2mms[22m[39m
+     [32m✓[39m explains why auto upgrade is off when the user turned it off[32m 23[2mms[22m[39m
+     [32m✓[39m tells the user that a migrated legacy origin no longer suppresses auto upgrade[32m 22[2mms[22m[39m
+     [32m✓[39m states that a manually picked level wins while auto upgrade stays on[32m 28[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiri
+ng[2m > [22m[2mcloses open popovers before submitting on send
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiri
+ng[2m > [22m[2mcloses open popovers before submitting on send
+[22m[39m[RPC] No client for event subscription: session.event.step_start
+[RPC] No client for event subscription: session.event.step_finish
+[RPC] No client for event subscription: session.event.task_group.waiting
+[RPC] No client for event subscription: session.event.task_group.synthesizing
+[RPC] No client for event subscription: session.event.task_group.done
+[RPC] No client for event subscription: session.event.task_group.failed
+[RPC] No client for event subscription: session.event.subagent_completion
+[RPC] No client for event subscription: session.event.done
+[RPC] No client for event subscription: *
+
+ [32m✓[39m src/components/chat/ChatComposer.orchestration.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 444[2mms[22m[39m
+ [32m✓[39m src/views/ChannelsView.test.ts [2m([22m[2m62 tests[22m[2m)[22m[33m 5763[2mms[22m[39m
+     [33m[2m✓[22m[39m renders configured channels as cards with real member facts [33m 1598[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 3 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/components/chat/AssistantMessage.receipt.test.ts[2m > [22m交付回执真实渲染边界[2m > [22m验证通过但产物
+对账失败时，顶栏必须显示未交付
+[31m[1mAssertionError[22m: expected <div data-v-d496685a …(1)>…(6)</div> to be null[39m
+
+[32m- Expected:[39m
+null
+
+[31m+ Received:[39m
+<div
+  class="receipt__body"
+  data-v-d496685a=""
+>
+  <!-- 人工终态（Q2）：可见、不可折叠、永远写明"不等于完成"。 -->
+  <!--v-if-->
+  <!-- 验证 -->
+  <div
+    class="receipt__section"
+    data-v-d496685a=""
+  >
+    <h4
+      class="receipt__label"
+      data-v-d496685a=""
+    >
+      What was verified
+    </h4>
+    <p
+      class="receipt__criteria"
+      data-testid="receipt-criteria"
+      data-v-d496685a=""
+    >
+      <span
+        data-v-d496685a=""
+      >
+        Criteria: 1 (from receipt commands)
+      </span>
+      <span
+        class="receipt__meta"
+        data-v-d496685a=""
+      >
+        · Reverse evidence not declared
+      </span>
+    </p>
+    <p
+      class="receipt__criteria receipt__criteria--version"
+      data-testid="receipt-criteria-version"
+      data-v-d496685a=""
+    >
+      <span
+        class="receipt__meta"
+        data-v-d496685a=""
+      >
+        Criteria version unknown
+      </span>
+    </p>
+    <ul
+      class="receipt__list"
+      data-v-d496685a=""
+    >
+      
+      <li
+        class="receipt__row"
+        data-v-d496685a=""
+      >
+        <span
+          class="receipt__dot is-ok"
+          data-v-d496685a=""
+        />
+        <code
+          class="receipt__cmd"
+          data-v-d496685a=""
+        >
+          cargo test
+        </code>
+        <span
+          class="receipt__meta"
+          data-v-d496685a=""
+        >
+          passed 
+          
+           · 5 ms
+          
+        </span>
+      </li>
+      
+    </ul>
+  </div>
+  <!-- 降级：凡是跳过 / 未执行 / 兜底的检查，必须在这里点名，不能只留在日志里。 -->
+  <!--v-if-->
+  <!-- 改动：每一行都可点开内联 diff（+绿 / -红 / hunk 中性 / 黄色 gutter）。 -->
+  <!--v-if-->
+  <!-- 产物 -->
+  <div
+    class="receipt__section"
+    data-v-d496685a=""
+  >
+    <h4
+      class="receipt__label"
+      data-v-d496685a=""
+    >
+      What was produced (1)
+    </h4>
+    <ul
+      class="receipt__list"
+      data-v-d496685a=""
+    >
+      
+      <li
+        class="receipt__row"
+        data-v-d496685a=""
+      >
+        <span
+          class="receipt__dot is-fail"
+          data-v-d496685a=""
+        />
+        <code
+          class="receipt__path"
+          data-v-d496685a=""
+        >
+          deleted.txt
+        </code>
+        <span
+          class="receipt__meta"
+          data-v-d496685a=""
+        >
+          7 B 
+          
+           · no longer on disk
+          
+        </span>
+      </li>
+      
+    </ul>
+  </div>
+  <!-- 产物验收：检查了哪些项、哪些没覆盖、每条问题的证据与回炉轮次 -->
+  <div
+    class="receipt__section"
+    data-v-d496685a=""
+  >
+    <div
+      class="aa"
+      data-testid="artifact-acceptance"
+      data-v-134f1c58=""
+      data-v-d496685a=""
+    >
+      <h4
+        class="aa__label"
+        data-v-134f1c58=""
+      >
+        Artifact acceptance
+      </h4>
+      <p
+        class="aa__summary"
+        data-testid="aa-summary"
+        data-v-134f1c58=""
+      />
+      <p
+        class="aa__note"
+        data-v-134f1c58=""
+      >
+        No artifact in this turn has gone through acceptance checks.
+      </p>
+    </div>
+  </div>
+  <!-- 用量 -->
+  <div
+    class="receipt__section receipt__section--budget"
+    data-v-d496685a=""
+  >
+    <h4
+      class="receipt__label"
+      data-v-d496685a=""
+    >
+      What it cost
+    </h4>
+    <p
+      class="receipt__note"
+      data-v-d496685a=""
+    >
+      The usage ledger is unavailable, so token usage for this turn cannot be attributed.
+    </p>
+  </div>
+  <!-- 人工接受（Q2）：只在「未通过」且未接受时出现；动作与完成严格分开。 -->
+  <div
+    class="receipt__section receipt__section--accept-action"
+    data-v-d496685a=""
+  >
+    <p
+      class="receipt__note"
+      data-v-d496685a=""
+    >
+      Accepting records your decision. It never becomes a pass and never counts toward the completion rate.
+    </p>
+    <button
+      class="receipt__accept-btn"
+      data-testid="receipt-accept-unverified"
+      data-v-d496685a=""
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m18 passed[39m[22m[90m (20)[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m282 passed[39m[22m[90m (285)[39m
+[2m   Start at [22m 20:09:58
+[2m   Duration [22m 7.77s[2m (transform 13.34s, setup 0ms, import 17.91s, tests 7.99s, environment 11.15s)[22m
+
+      type="button"
+    >
+      Accept as unverified
+    </button>
+    <!--v-if-->
+  </div>
+  <!-- 未证实项 -->
+  <div
+    class="receipt__section"
+    data-v-d496685a=""
+  >
+    <h4
+      class="receipt__label"
+      data-v-d496685a=""
+    >
+      What is not verified
+    </h4>
+    <ul
+      class="receipt__list"
+      data-v-d496685a=""
+    >
+      
+      <li
+        class="receipt__row receipt__row--gap"
+        data-v-d496685a=""
+      >
+        <span
+          class="receipt__dot is-warn"
+          data-v-d496685a=""
+        />
+        <span
+          class="receipt__gap"
+          data-v-d496685a=""
+        >
+          1 registered artifacts are no longer on disk.
+        </span>
+      </li>
+      
+    </ul>
+  </div>
+</div>
+
+[36m [2m❯[22m src/components/chat/AssistantMessage.receipt.test.ts:[2m188:50[22m[39m
+    [90m186|[39m     expect(host.querySelector('.receipt__verdict')?.textContent).toBe(…
+    [90m187|[39m     [90m// 系统状态默认折叠：打开历史会话时首屏必须留给真正的对话。[39m
+    [90m188|[39m     [34mexpect[39m(host[33m.[39m[34mquerySelector[39m([32m'.receipt__body'[39m))[33m.[39m
+[34mtoBeNull[39m()
+    [90m   |[39m                                                  [31m^[39m
+    [90m189|[39m     [90m// 点开折叠头才展开明细（证据仍然可查）。[39m
+    [90m190|[39m     ;(host.querySelector('.receipt__head') as HTMLElement | null)?.cli…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/components/chat/ChatComposer.effort.test.ts[2m > [22mChatComposer reasoning effort wiri
+ng[2m > [22mkeeps the wire hint outside the input panel and offers an action when unsupported
+[31m[1mAssertionError[22m: expected null not to be null[39m
+[36m [2m❯[22m src/components/chat/ChatComposer.effort.test.ts:[2m87:22[22m[39m
+    [90m 85|[39m     })
+    [90m 86|[39m     [35mconst[39m hint [33m=[39m el[33m.[39m[34mquerySelector[39m([32m'.chat-composer-wire-
+hint'[39m)
+    [90m 87|[39m     [34mexpect[39m(hint)[33m.[39mnot[33m.[39m[34mtoBeNull[39m()
+    [90m   |[39m                      [31m^[39m
+    [90m 88|[39m     [90m// 白名单提示不属于输入行为，不能占输入面板的预算。[39m
+    [90m 89|[39m     [34mexpect[39m(hint[33m?.[39m[34mclosest[39m([32m'.chat-input-panel'[39m))[33m.[39m[3
+4mtoBeNull[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/components/chat/ChatComposer.effort.test.ts[2m > [22mChatComposer reasoning effort wiri
+ng[2m > [22mkeeps injected wire details out of the composer copy
+[31m[1mAssertionError[22m: expected 'Cache metrics1M auto · waiting for tu…' not to contain 'reasoning_effort'[39m
+
+Expected: [32m"reasoning_effort"[39m
+Received: [31m"Cache metrics1M auto · waiting for turn estimateChoose workspaceSafeLocalCloudNot connectedRemote/ Comm
+ands@ ContextSkillsPlugins@·NEWSafe · Default collaboration · Routing off—NormalInjected reasoning_effort=low into deep
+seek-v4-proEnter to send · Shift+Enter for a new line · Esc clears the draftContent generated by AI may be inaccurate. 
+For reference only; verify important information."[39m
+
+[36m [2m❯[22m src/components/chat/ChatComposer.effort.test.ts:[2m103:30[22m[39m
+    [90m101|[39m     [34mexpect[39m(el[33m.[39m[34mquerySelector[39m([32m'.chat-composer-wire-hint'[39m))[33
+m.[39m[34mtoBeNull[39m()
+    [90m102|[39m     const composerText = el.querySelector('.chat-composer')?.textConte…
+    [90m103|[39m     [34mexpect[39m(composerText)[33m.[39mnot[33m.[39m[34mtoContain[39m([32m'reasoning_effor
+t'[39m)
+    [90m   |[39m                              [31m^[39m
+    [90m104|[39m     [34mexpect[39m(composerText)[33m.[39mnot[33m.[39m[34mtoContain[39m([32m'Injected'[39m)
+    [90m105|[39m   })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯[22m[39m
+

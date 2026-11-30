@@ -1,0 +1,6 @@
+SCANNED_FILES=527 TOTAL_FILES=527
+[FAIL] 全称断言缺边界说明：
+  docs/prd/2026-11-22-memory-kb-context-research.md: 1 处（基线 0）
+      L181: `tests/test_gateway` 实测 **105 failed / 3015 passed**（比门禁可见的 43 更宽），横跨 origin_guard/artifact_preview/bundle_routes/artifa
+修复方向：写清不覆盖什么，或把「已覆盖/已受控」降级为「部分验证/未验证」。
+不得删掉证据句、用同义词绕开或重写 scripts/universal-claims-baseline.json。

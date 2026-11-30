@@ -1,0 +1,20 @@
+SCANNED=3926
+[FAIL] spacing_token_coverage_pct: 35.8% (baseline 36.0%, target >= 70.0%) — regressed
+[PASS] font_size_levels: 8 (baseline 9, target <= 8) — contract 7 UI + 13 table = 8; actual 11/12/13/14/16/19/26/32
+[PASS] sub_11px_font_declarations: 0 (baseline 0, target <= 0) — ok
+[PASS] font_unresolved_declarations: 27 (baseline 27, baseline-only) — ok
+[PASS] font_scale_families: 1 (baseline 1, target <= 1) — ok
+[PASS] undefined_font_token_usages: 0 (baseline 0, target <= 0) — ok
+[PASS] motion_over_limit: 0 (baseline 0, target <= 0) — ok
+[TARGET] important_count: 84 (baseline 84, target <= 0) — target not met
+[PASS] breakpoint_distinct: 4 (baseline 4, target <= 4) — ok
+[PASS] modal_overlay_files: 1 (baseline 1, target <= 1) — ok
+[FAIL] patch_history_comments: 572 (baseline 570, baseline-only) — regressed
+[PASS] rust_non_test_let_discard: 483 (baseline 483, baseline-only) — ok
+[PASS] rust_non_test_unwrap: 76 (baseline 76, baseline-only) — ok
+[PASS] python_silent_catch: 548 (baseline 548, baseline-only) — ok
+[PASS] gateway_hardcoded_timeout_consts: 14 (baseline 14, baseline-only) — ok
+[PASS] glass_threshold_consistency: docs ↔ tokens.css 一致
+
+RESULT: FAIL — 12 pass, 2 regression(s), 1 target(s) unmet, glass-thresholds ok
+NOTE: target misses are not regressions; rerun with --strict to gate them.

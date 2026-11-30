@@ -42,6 +42,31 @@ describe('LandingHero', () => {
     expect(host.querySelector('.slot-model')).not.toBeNull()
   })
 
+  it('保存两个称呼、重新打开后回读并可再次修改', async () => {
+    const key = 'marguerite.conversationNames.v1'
+    localStorage.removeItem(key)
+    try {
+      for (const [previous, name] of [['', '测试甲'], ['测试甲', '测试乙']]) {
+        const host = await mountHero()
+        const section = host.querySelector('.conversation-names')!
+        section.querySelector('button')!.click()
+        await nextTick()
+        const [user, assistant] = section.querySelectorAll('input')
+        expect(user.value).toBe(previous)
+        expect(assistant.value).toBe(previous ? `助手${previous}` : 'Marguerite')
+        user.value = ` ${name} `
+        assistant.value = `助手${name}`
+        for (const field of [user, assistant]) field.dispatchEvent(new Event('input'))
+        section.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+        await nextTick()
+        expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ user: name, assistant: `助手${name}` })
+        expect(section.querySelector('p')?.textContent).toContain(`助手${name}`)
+        apps.pop()!.unmount()
+      }
+      expect((await mountHero()).textContent).toContain('助手测试乙')
+    } finally { localStorage.removeItem(key) }
+  })
+
   it('未绑定项目时如实说明，而不是留空或猜一个目录', async () => {
     const host = await mountHero()
 

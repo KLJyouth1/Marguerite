@@ -1,10 +1,10 @@
-"""生态市场核心逻辑：协议同意、外部链接商品、订单/权益、积分经济与反作弊结算。
+"""生态市场核心逻辑：协议同意、数字商品、订单/权益、积分经济与反作弊结算。
 
 不变量：
 * 余额支付统一扣站点组织余额（mt_accounts），不再维护第二套可消费余额；
 * 积分账本只记录积分增减，兑换金额由 `amount_minor` 留痕；
 * 购买必须先通过 `accept_agreements` 留下当前版协议证据；
-* 外部链接是唯一交付源，平台不保存作品/游戏文件；
+* 免费内容使用外部链接；收费应用、设计稿与作品使用权益保护的私有包；
 * 所有金额为分，积分为整数，兑换比例读取 eco_settings 单一真源。
 """
 from __future__ import annotations
@@ -13,8 +13,10 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import sqlite3
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
@@ -31,15 +33,17 @@ AGREEMENT_CONTEXTS: dict[str, tuple[str, ...]] = {
 }
 LISTING_KINDS = (
     "skill", "tool", "plugin", "prompt", "theme", "agent",
-    "workflow", "design", "game", "work",
+    "workflow", "design", "game", "work", "app",
 )
+APP_REPOSITORY_HOSTS = frozenset({"github.com", "gitee.com", "gitlab.com"})
 PRICING_MODELS = ("free", "one_time", "subscription", "iap")
 KIND_LABELS = {
     "skill": "技能", "tool": "工具", "plugin": "插件", "prompt": "提示词",
     "theme": "桌面主题", "agent": "智能体", "workflow": "工作流",
-    "design": "设计稿", "game": "游戏", "work": "作品",
+    "design": "设计稿", "game": "游戏", "work": "作品", "app": "应用",
 }
 INSTALLABLE_KINDS = {"skill", "tool", "plugin", "prompt", "theme", "agent", "workflow", "design"}
+PRIVATE_PACKAGE_KINDS = {"app", "design", "work"}
 MAX_PAGE_SIZE = 60
 
 
@@ -650,12 +654,14 @@ def listing_detail(connection: sqlite3.Connection, settings: Settings, listing_i
     row = connection.execute(
         f"""SELECT l.*, c.display_name AS creator_name
         FROM eco_listings l LEFT JOIN eco_creators c ON c.id=l.creator_id
-        WHERE l.id=? AND l.status IN ('active','pending_review','rejected'){extra}""",
+        WHERE l.id=? AND l.status='active'{extra}""",
         (listing_id, *params),
     ).fetchone()
     if row is None:
         raise ApiError(404, "ECO_LISTING_NOT_FOUND", "商品不存在或已下架")
     data = _listing_view(row, detail=True)
+    if data["pricing_model"] != "free":
+        data["external_url"] = ""
     data["versions"] = [
         {
             "id": item["id"], "version": item["version"], "changelog": item["changelog"],
@@ -740,7 +746,7 @@ def bootstrap(connection: sqlite3.Connection, settings: Settings) -> dict:
             "refund_usage_seconds": economy["refund_usage_seconds"],
             "settlement_days": economy["settlement_days"],
             "default_devices": 3,
-            "storage_policy": "平台不存储、不转存作品与游戏文件；交付链接由作者自行托管。",
+        "storage_policy": "免费内容由作者外部托管；收费应用、设计稿与作品使用权益保护的私有包交付。",
         },
         "agreements": {
             context: [
@@ -872,7 +878,21 @@ def create_listing(
         raise ApiError(422, "ECO_PRICE_INVALID", "价格超出允许范围")
     if pricing == "free" and price != 0:
         raise ApiError(422, "ECO_PRICE_INVALID", "免费商品的定价必须为 0")
-    url = _validate_external_url(str(payload.get("external_url") or ""))
+    if kind in PRIVATE_PACKAGE_KINDS and pricing != "free":
+        if pricing != "one_time" or not price:
+            raise ApiError(422, "ECO_PRIVATE_PACKAGE_PRICE", "收费应用、设计稿与作品须使用正数买断价")
+        url = ""
+    else:
+        url = _validate_external_url(str(payload.get("external_url") or ""))
+        if kind == "app":
+            repo = urlparse(url)
+            if not (
+                repo.scheme == "https"
+                and repo.netloc in APP_REPOSITORY_HOSTS
+                and re.fullmatch(r"/[\w.-]+/[\w.-]+/?", repo.path, re.ASCII)
+                and url == f"{repo.scheme}://{repo.netloc}{repo.path}"
+            ):
+                raise ApiError(422, "ECO_APP_REPOSITORY", "请填写 HTTPS 开源仓库主页")
     title = str(payload.get("title") or "").strip()
     if not (1 <= len(title) <= 160):
         raise ApiError(422, "ECO_TITLE_INVALID", "标题长度为 1-160 字")
@@ -997,7 +1017,17 @@ def _install_plan(listing: sqlite3.Row, entitlement_id: str, license_key: str, o
         "target": {"scope": "user", "channel": kind},
         "actions": [],
     }
-    if kind in INSTALLABLE_KINDS:
+    if kind in PRIVATE_PACKAGE_KINDS and listing["pricing_model"] != "free":
+        plan.update(mode="download", auto_enable=False, desktop_command="")
+        plan["source"].update(
+            url=f"/api/eco/listings/{listing['id']}/download",
+            hosted_by="marketplace",
+        )
+    elif kind == "app":
+        url = listing["external_url"] if listing["pricing_model"] == "free" else f"/api/eco/listings/{listing['id']}/download"
+        plan.update(mode="repository" if listing["pricing_model"] == "free" else "download", auto_enable=False, desktop_command="")
+        plan["source"].update(url=url, hosted_by="repository" if listing["pricing_model"] == "free" else "marketplace")
+    elif kind in INSTALLABLE_KINDS:
         plan["mode"] = "install"
         plan["desktop_command"] = "market.install_url"
         plan["actions"] = [
@@ -1013,6 +1043,19 @@ def _install_plan(listing: sqlite3.Row, entitlement_id: str, license_key: str, o
             {"step": "activate", "license_key": license_key},
         ]
     return plan
+
+
+def private_package_path(settings: Settings, filename: str) -> Path:
+    """私有交付包的唯一路径规则：`<market_upload_dir>/eco-apps/<filename>`。
+
+    `filename` 只能来自后台配置（见 PackageConfig 的文件名正则），这里再做一次
+    resolve + 父目录相等校验，防止 `..`、符号链接或绝对路径穿越出私有目录。
+    """
+    root = (settings.market_upload_dir / "eco-apps").resolve()
+    path = (root / (filename or "")).resolve()
+    if path.parent != root or not path.is_file():
+        raise ApiError(404, "ECO_PACKAGE_MISSING", "私有存储中没有应用包")
+    return path
 
 
 def _order_view(row: sqlite3.Row) -> dict:
@@ -1048,6 +1091,11 @@ def create_order(
         "SELECT 1 FROM eco_creators WHERE id=? AND email=?", (listing["creator_id"], email)
     ).fetchone():
         raise ApiError(403, "ECO_SELF_PURCHASE_FORBIDDEN", "不能购买自己发布的商品")
+    if listing["kind"] in PRIVATE_PACKAGE_KINDS:
+        if listing["kind"] == "app" and listing["pricing_model"] == "free":
+            raise ApiError(409, "ECO_APP_REPOSITORY_ONLY", "请直接访问开源仓库")
+        if listing["pricing_model"] != "free" and not listing["package_name"]:
+            raise ApiError(409, "ECO_PACKAGE_UNCONFIGURED", "管理员尚未配置私有交付包")
     quantity = max(1, min(10, int(payload.get("quantity") or 1)))
     idempotency = str(payload.get("idempotency_key") or "")[:120]
     if idempotency:
@@ -1113,9 +1161,13 @@ def _finalize_order(
             listing["license_terms"], 1, 3, _dumps(plan), at,
         ),
     )
+    commission = connection.execute('SELECT commission_bps FROM eco_creators WHERE id=?', (listing['creator_id'],)).fetchone()[0]
+    if commission is None:
+        commission = economy_settings(connection)['platform_commission_bps']
+    share = order['amount_cents'] * (10000 - commission) // 10000
     connection.execute(
-        "UPDATE eco_orders SET status='paid', payment_provider=?, paid_at=? WHERE id=?",
-        (provider, at, order["id"]),
+        "UPDATE eco_orders SET status='paid', payment_provider=?, paid_at=?, author_share_cents=? WHERE id=?",
+        (provider, at, share, order["id"]),
     )
     connection.execute(
         "UPDATE eco_listings SET sales_count=sales_count+1, updated_at=? WHERE id=?",
@@ -1149,6 +1201,11 @@ def pay_order(
         return _finalize_order(connection, settings, identity, order, order["payment_provider"])
     if order["status"] != "created":
         raise ApiError(409, "ECO_ORDER_STATE_INVALID", "订单当前状态不可支付")
+    listing = connection.execute(
+        "SELECT status FROM eco_listings WHERE id=?", (order["listing_id"],)
+    ).fetchone()
+    if listing is None or listing["status"] != "active":
+        raise ApiError(409, "ECO_LISTING_UNAVAILABLE", "商品已停止销售，订单无法继续支付")
     if provider == "wallet":
         org_id = _org_id(connection, identity)
         amount = int(order["amount_cents"])
@@ -1183,22 +1240,26 @@ def pay_order(
 def my_entitlements(connection: sqlite3.Connection, settings: Settings, identity: dict) -> dict:
     user_id, _, _ = _actor(identity)
     rows = connection.execute(
-        """SELECT e.*, l.title, l.kind, l.cover_style, l.external_url, l.version
+        """SELECT e.*, l.title, l.kind, l.cover_style, l.external_url, l.version,
+        l.status AS listing_status
         FROM eco_entitlements e JOIN eco_listings l ON l.id=e.listing_id
         WHERE e.buyer_user_id=? ORDER BY e.issued_at DESC""",
         (user_id,),
     ).fetchall()
-    return {
-        "items": [
-            {
-                **_entitlement_view(row),
-                "title": row["title"], "kind": row["kind"], "cover_style": row["cover_style"],
-                "external_url": row["external_url"], "version": row["version"],
-            }
-            for row in rows
-        ],
-        "source": "entitlement-ledger",
-    }
+    items = []
+    for row in rows:
+        withdrawn = row["listing_status"] == "withdrawn"
+        entitlement = _entitlement_view(row)
+        if withdrawn:
+            entitlement["install_plan"] = {}
+        items.append({
+            **entitlement,
+            "title": row["title"], "kind": row["kind"], "cover_style": row["cover_style"],
+            "external_url": "" if withdrawn else row["external_url"],
+            "version": row["version"], "listing_status": row["listing_status"],
+            "delivery_available": not withdrawn,
+        })
+    return {"items": items, "source": "entitlement-ledger"}
 
 
 def desktop_sync(connection: sqlite3.Connection, settings: Settings, identity: dict) -> dict:
@@ -1206,7 +1267,7 @@ def desktop_sync(connection: sqlite3.Connection, settings: Settings, identity: d
     wallet = wallet_view(connection, identity)
     queue = []
     for item in data["items"]:
-        if item["status"] != "active":
+        if item["status"] != "active" or not item["delivery_available"]:
             continue
         plan = item.get("install_plan") or {}
         queue.append({
@@ -1545,12 +1606,28 @@ def create_review(connection: sqlite3.Connection, identity: dict, payload: dict)
     connection.execute(
         """INSERT INTO eco_reviews
         (id, listing_id, order_id, user_id, display_name, rating, body, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?)""",
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)""",
         (
             review_id, listing_id, order_id, user_id,
             display[:80] or "匿名用户", rating, str(payload.get("body") or "")[:2000], at,
         ),
     )
+    return {"id": review_id, "status": "pending", "created_at": at}
+
+
+def moderate_review(connection: sqlite3.Connection, review_id: str, decision: str) -> dict:
+    transitions = {"approve": ("pending", "published"), "reject": ("pending", "rejected"),
+                   "withdraw": ("published", "withdrawn")}
+    previous, status = transitions[decision]
+    changed = connection.execute(
+        "UPDATE eco_reviews SET status=? WHERE id=? AND status=?", (status, review_id, previous)
+    ).rowcount
+    row = connection.execute("SELECT listing_id FROM eco_reviews WHERE id=?", (review_id,)).fetchone()
+    if row is None:
+        raise ApiError(404, "ECO_REVIEW_NOT_FOUND", "评价不存在")
+    if not changed:
+        raise ApiError(409, "ECO_REVIEW_STATE_CONFLICT", "评价当前状态不允许此操作")
+    listing_id = row["listing_id"]
     aggregate = connection.execute(
         "SELECT AVG(rating), COUNT(*) FROM eco_reviews WHERE listing_id=? AND status='published'",
         (listing_id,),
@@ -1559,7 +1636,7 @@ def create_review(connection: sqlite3.Connection, identity: dict, payload: dict)
         "UPDATE eco_listings SET rating=?, rating_count=? WHERE id=?",
         (round(float(aggregate[0] or 0), 2), int(aggregate[1] or 0), listing_id),
     )
-    return {"id": review_id, "status": "published", "created_at": at}
+    return {"id": review_id, "listing_id": listing_id, "previous_status": previous, "status": status}
 
 
 def admin_summary(connection: sqlite3.Connection) -> dict:
@@ -1600,21 +1677,47 @@ def admin_queue(connection: sqlite3.Connection, status: str = "pending_review") 
     return {"items": [_listing_view(row, detail=True) for row in rows], "status": status}
 
 
-def admin_review(connection: sqlite3.Connection, actor: str, listing_id: str, decision: str, reason: str) -> dict:
-    if decision not in {"approve", "reject", "delist"}:
+def admin_review(connection: sqlite3.Connection, actor: str, listing_id: str, decision: str, reason: str,
+                 *, settings: Settings, license_id: str = "", license_url: str = "") -> dict:
+    if decision not in {"approve", "reject", "delist", "withdraw"}:
         raise ApiError(422, "ECO_REVIEW_DECISION_INVALID", "未知的审核动作")
     row = connection.execute("SELECT * FROM eco_listings WHERE id=?", (listing_id,)).fetchone()
     if row is None:
         raise ApiError(404, "ECO_LISTING_NOT_FOUND", "商品不存在")
     at = now_iso()
     if decision == "approve":
+        if row['kind'] == 'app' and row['pricing_model'] == 'free':
+            repo = row['external_url'].rstrip('/')
+            if (license_id not in {'MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'GPL-2.0-only', 'GPL-3.0-only', 'MPL-2.0', 'ISC'}
+                    or not re.fullmatch(re.escape(repo) + r'/(?:-/)?blob/[0-9a-f]{40}/(?:LICENSE|COPYING)(?:\.(?:md|txt))?', license_url)):
+                raise ApiError(422, 'ECO_LICENSE_EVIDENCE', '须人工核对开源许可，并提供同仓库固定提交的许可文件链接')
+            reason = f'{license_id} {license_url} {reason}'
+            connection.execute('UPDATE eco_listings SET license_terms=? WHERE id=?', (license_id, listing_id))
+        if row['kind'] in PRIVATE_PACKAGE_KINDS and row['pricing_model'] != 'free':
+            if not row['package_name']:
+                raise ApiError(409, 'ECO_PACKAGE_REQUIRED', '请先配置私有交付包')
+            if row['delivery_mode'] != 'local':
+                raise ApiError(409, 'ECO_DELIVERY_MODE_UNSUPPORTED', '该商品使用已停用的交付模式，请重新配置本地私有包')
+            # 本机直发必须在审批前确认包已落盘且非空，否则上架后买家付款也拿不到文件。
+            try:
+                package = private_package_path(settings, row['package_name'])
+            except ApiError as exc:
+                raise ApiError(409, 'ECO_PACKAGE_MISSING',
+                               '本地交付包缺失，请先在后台配置包文件再上架') from exc
+            if package.stat().st_size <= 0:
+                raise ApiError(409, 'ECO_PACKAGE_EMPTY', '本地交付包为空，请重新上传后再上架')
         status = "active"
         published = row["published_at"] or at
     elif decision == "reject":
         status = "rejected"
         published = row["published_at"]
-    else:
+    elif decision == "delist":
         status = "delisted"
+        published = row["published_at"]
+    else:
+        if not reason.strip():
+            raise ApiError(422, "ECO_WITHDRAW_REASON_REQUIRED", "紧急撤回必须填写原因")
+        status = "withdrawn"
         published = row["published_at"]
     connection.execute(
         "UPDATE eco_listings SET status=?, published_at=?, updated_at=? WHERE id=?",
@@ -1654,18 +1757,19 @@ def admin_payouts(connection: sqlite3.Connection) -> dict:
     rows = connection.execute(
         """SELECT c.id, c.display_name, c.commission_bps,
         COALESCE(SUM(o.amount_cents), 0) AS gross,
+        SUM(COALESCE(o.author_share_cents, o.amount_cents * (10000 - COALESCE(c.commission_bps, ?)) / 10000, 0)) AS net,
         COUNT(o.id) AS orders
         FROM eco_creators c
         LEFT JOIN eco_listings l ON l.creator_id=c.id
         LEFT JOIN eco_orders o ON o.listing_id=l.id AND o.status='paid'
             AND o.buyer_email<>c.email
-        GROUP BY c.id ORDER BY gross DESC"""
+        GROUP BY c.id ORDER BY gross DESC""", (economy['platform_commission_bps'],)
     ).fetchall()
     items = []
     for row in rows:
         gross = int(row["gross"] or 0)
-        commission = int(row["commission_bps"] or economy["platform_commission_bps"])
-        net = gross * (10000 - commission) // 10000
+        commission = row['commission_bps'] if row['commission_bps'] is not None else economy['platform_commission_bps']
+        net = int(row['net'])
         items.append({
             "creator_id": row["id"], "display_name": row["display_name"],
             "orders": int(row["orders"] or 0), "gross_cents": gross,

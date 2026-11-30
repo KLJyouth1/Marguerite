@@ -1,0 +1,60 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run --run src/studio/components/StudioCopilotPanel.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/components/StudioCopilotPanel.test.ts [2m([22m[2m15 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 467[2mms[22m[39m
+     [32m✓[39m keeps the skill search and empty state visible after a successful empty result[32m 28[2mms[22m[39m
+     [32m✓[39m discovers real skills, filters them, and inserts an instruction into the draft[32m 11[2mms[22m[39m
+     [32m✓[39m shows skills and history load failures as visible alerts[32m 6[2mms[22m[39m
+[31m     [31m×[31m shows a degraded skills catalog as a visible retryable failure[39m[32m 10[2mms[22m[39m
+     [32m✓[39m retries failed skills and history requests without hiding the errors first[32m 110[2mms[22m[39m
+     [32m✓[39m ignores a history response from a previously selected project[32m 3[2mms[22m[39m
+     [32m✓[39m ignores stale history even after returning to the original project[32m 4[2mms[22m[39m
+     [32m✓[39m does not restore a failed message into another project[32m 58[2mms[22m[39m
+     [32m✓[39m shows only enabled named skills and explains that insertion does not execute[32m 4[2mms[22m[39m
+     [32m✓[39m loads the global skill catalog only on first expansion and keeps it across projects[32m 6[2mms[22m[39m
+     [32m✓[39m isolates current stream frames from an older turn in the same project[32m 109[2mms[22m[39m
+     [32m✓[39m reconciles streamed text with the authoritative done snapshot[32m 4[2mms[22m[39m
+     [32m✓[39m accepts a matching task identity without inventing a conflicting turn identity[32m 3[2mms[22m[39m
+     [32m✓[39m keeps a confirmed terminal receipt when the send response is lost[32m 55[2mms[22m[39m
+     [32m✓[39m does not let a history retry overwrite or strand the current send[32m 56[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mshows a degraded skills catalog as a visible retryable failure
+[31m[1mAssertionError[22m: expected <p data-v-b245198a …(2)></p> to be null[39m
+
+[32m- Expected:[39m
+null
+
+[31m+ Received:[39m
+<p
+  class="copilot__hint"
+  data-testid="studio-skill-insert-hint"
+  data-v-b245198a=""
+>
+  Inserting a skill instruction does not run it
+</p>
+
+[36m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m148:76[22m[39m
+    [90m146|[39m     expect(host.querySelector('[data-testid="studio-skills-error"]')?.…
+    [90m147|[39m     expect(host.querySelector('[data-testid="studio-skills-retry"]')).…
+    [90m148|[39m     expect(host.querySelector('[data-testid="studio-skill-insert-hint"…
+    [90m   |[39m                                                                            [31m^[39m
+    [90m149|[39m     [34mexpect[39m(error)[33m.[39m[34mtoHaveBeenCalled[39m()
+    [90m150|[39m   })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m14 passed[39m[22m[90m (15)[39m
+[2m   Start at [22m 21:48:07
+[2m   Duration [22m 1.30s[2m (transform 274ms, setup 0ms, import 418ms, tests 467ms, environment 270ms)[22m
+

@@ -1,0 +1,25 @@
+   Compiling marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 37s
+     Running unittests src\lib.rs (E:\cargo-target\debug\deps\marguerite_core-d2c5c5835850cda7.exe)
+
+running 16 tests
+test kb::store::tests::delete_removes_document_and_chunks ... ok
+test kb::store::tests::document_count_dedupes_chunks ... ok
+test kb::store::tests::chunking_splits_long_cjk_paragraph_without_whitespace ... ok
+test kb::store::tests::chunking_splits_long_paragraph ... ok
+test kb::store::tests::empty_query_returns_nothing ... ok
+test kb::store::tests::irrelevant_query_ranks_low_or_empty ... ok
+test kb::store::tests::apply_changes_reports_unchanged_when_file_untouched ... ok
+test kb::store::tests::retrieves_relevant_chunk ... ok
+test kb::store::tests::multiple_documents_ranked ... ok
+test kb::store::tests::retrieval_exposes_stable_chunk_provenance ... ok
+test kb::store::tests::load_rejects_store_larger_than_32mb ... ok
+test kb::store::tests::load_missing_or_corrupt_index_reports_error ... ok
+test kb::store::tests::apply_changes_removes_file_and_purges_graph_nodes_and_edges ... ok
+test kb::store::tests::apply_changes_rebuilds_only_the_changed_file ... ok
+test kb::store::tests::index_roundtrip_preserves_documents_and_stats ... ok
+test kb::store::tests::load_after_restart_is_searchable ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 6515 filtered out; finished in 0.01s
+
+STORE_EXIT=0

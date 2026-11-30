@@ -1,0 +1,58 @@
+   Compiling marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4m 27s
+     Running unittests src\lib.rs (E:\cargo-target\debug\deps\marguerite_core-d2c5c5835850cda7.exe)
+
+running 50 tests
+test persistence::upgrade_guard::lock_violation_tests::os_error_33_is_a_lock_violation_not_corruption_and_not_contention ... ok
+test persistence::upgrade_guard::half_isolation_tests::only_warns_when_state_dir_is_left_pointing_at_the_real_home ... ok
+test persistence::upgrade_guard::exclusion_tests::sqlite_shared_memory_index_is_excluded_but_wal_stays_for_now ... ok
+test persistence::upgrade_guard::exclusion_tests::runtime_pid_lock_is_excluded_from_startup_snapshot ... ok
+test persistence::upgrade_guard::exclusion_tests::ipc_socket_endpoints_are_excluded ... ok
+test persistence::upgrade_guard::preflight_retention_policy_tests::preflight_retention_defaults_to_plan_only ... ok
+test persistence::upgrade_guard::exclusion_tests::pycache_is_regenerable_and_excluded_from_startup_snapshot ... ok
+test persistence::upgrade_guard::exclusion_tests::runtime_lock_files_are_excluded_but_dependency_lockfiles_survive ... ok
+test persistence::upgrade_guard::python_state_root_tests::blank_profile_falls_back_to_the_default_profile ... ok
+test persistence::upgrade_guard::python_state_root_tests::home_with_profile_resolves_to_that_profiles_state_directory ... ok
+test persistence::upgrade_guard::python_state_root_tests::without_overrides_the_real_homes_state_directory_is_used ... ok
+test persistence::upgrade_guard::python_state_root_tests::state_dir_is_a_home_so_its_state_lives_one_level_below ... ok
+test persistence::upgrade_guard::skip_preflight_tests::read_only_health_probes_skip_the_startup_snapshot ... ok
+test persistence::upgrade_guard::skip_preflight_tests::only_desktop_only_commands_skip_the_startup_snapshot ... ok
+test persistence::upgrade_guard::python_state_root_tests::without_any_location_it_is_a_preflight_error ... ok
+test persistence::upgrade_guard::skip_preflight_tests::read_only_queries_skip_but_writes_keep_the_startup_snapshot ... ok
+test persistence::upgrade_guard::tests::dry_run_env_values_are_parsed_explicitly ... ok
+test persistence::upgrade_guard::tests::keep_env_values_are_parsed_explicitly ... ok
+test persistence::upgrade_guard::tests::backup_directory_cannot_live_inside_a_source_root ... ok
+test persistence::upgrade_guard::tests::empty_agents_enters_read_only_without_seed_overwrite ... ok
+test persistence::upgrade_guard::tests::fresh_install_gets_verified_empty_backup_and_can_initialize ... ok
+test persistence::upgrade_guard::tests::invalid_plan_snapshot_preserves_source_and_writes_no_marker ... ok
+test persistence::upgrade_guard::tests::backup_manifest_detects_tampering ... ok
+test persistence::upgrade_guard::tests::failed_sqlite_repair_is_explicitly_marked ... ok
+test persistence::upgrade_guard::tests::healthy_legacy_agents_can_backup_and_continue_writing ... ok
+test persistence::upgrade_guard::tests::keep_override_limits_how_many_survive ... ok
+test persistence::upgrade_guard::tests::enospc_during_manifest_write_fails_and_leaves_no_partial_manifest ... ok
+test persistence::upgrade_guard::tests::manifest_reason_explains_cold_backup_writer_policy ... ok
+test persistence::upgrade_guard::tests::old_schema_missing_required_agents_field_never_seeds ... ok
+test persistence::upgrade_guard::tests::default_policy_removal_set_matches_legacy_algorithm ... ok
+test persistence::upgrade_guard::tests::backup_excludes_rebuildable_paths_and_records_stats ... ok
+test persistence::upgrade_guard::tests::preflight_error_exposes_verified_recovery_paths ... ok
+test persistence::upgrade_guard::tests::dry_run_writes_plan_and_deletes_nothing ... ok
+test persistence::upgrade_guard::tests::healthy_external_content_fts_is_not_blocked_by_read_only_false_positive ... ok
+test persistence::upgrade_guard::tests::keep_zero_disables_pruning_instead_of_deleting_everything ... ok
+test persistence::upgrade_guard::tests::unreadable_agents_enters_read_only_without_seed_overwrite ... ok
+test persistence::upgrade_guard::tests::repair_row_decrease_is_rejected_and_cold_bytes_are_restored ... ok
+test persistence::upgrade_guard::tests::symlink_in_data_dir_does_not_block_preflight ... ok
+test persistence::upgrade_guard::tests::truncated_agents_enters_read_only_without_seed_overwrite ... ok
+test persistence::upgrade_guard::tests::python_memory_old_index_version_never_drops_original_tables ... ok
+test persistence::upgrade_guard::tests::wrong_field_type_agents_enters_read_only_without_seed_overwrite ... ok
+test persistence::upgrade_guard::tests::unrepairable_sqlite_keeps_cold_backup_and_fails_closed ... ok
+test persistence::upgrade_guard::tests::fts_drift_is_cold_backed_up_rebuilt_and_preserves_rows ... ok
+test persistence::upgrade_guard::tests::sidecars_may_disappear_after_sqlite_validation ... ok
+test persistence::upgrade_guard::tests::wal_entry_missing_from_backup_is_rejected ... ok
+test persistence::upgrade_guard::tests::low_space_deletions_survive_the_cap ... ok
+test persistence::upgrade_guard::tests::backup_restores_every_file_byte_for_byte_and_sqlite_opens ... ok
+test persistence::upgrade_guard::tests::repaired_preflight_is_idempotent_and_reuses_cold_backup ... ok
+test persistence::upgrade_guard::tests::removal_cap_defers_excess_to_next_launch ... ok
+test persistence::upgrade_guard::tests::p0_default_overwrite_family_all_fail_closed ... ok
+
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 6504 filtered out; finished in 0.19s
+

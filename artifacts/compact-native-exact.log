@@ -1,0 +1,16 @@
+﻿cargo : [1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test`
+ profile [unoptimized + debuginfo]]8;;\ target(s) in 0.48s
+所在位置 行:15 字符: 1751
++ ... 28-config"; cargo test --locked -p marguerite-core --lib agent::runti ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Fi...get(s) in 0.48s:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m     Running[0m unittests src\lib.rs (D:\cargo-target\desktop-native-1128\debug\deps\marguerite_core-d2c5c583
+5850cda7.exe)
+
+running 1 test
+test agent::runtime::tests::compact_rebuilds_once_and_rechecks_the_live_tool_receipt ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6644 filtered out; finished in 0.55s
+

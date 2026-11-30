@@ -1,0 +1,11 @@
+﻿profile D:\Downloads\Marguerite\artifacts\skill-rpc-62ad81dq
+desktop pid 23300
+authenticated
+package sha256 504360af66dae0bb747b32879e9bb49fc116b24732264dace0d4aa91aaad5373
+preview {"type": "res", "id": "preview", "ok": true, "payload": {"success": true, "name": "local-skill-router", "description": "按任务类别在当前技能目录中推荐内置技能或用户选择的本地技能。", "sha256": "504360af66dae0bb747b32879e9bb49fc116b24732264dace0d4aa91aaad5373", "tools": []}}
+tamper {"type": "res", "id": "tamper", "ok": true, "payload": {"success": false, "message": "SHA-256 不匹配，仅接受官网发布的 local-skill-router.zip"}}
+install {"type": "res", "id": "install", "ok": true, "payload": {"success": true, "name": "local-skill-router", "message": "技能 'local-skill-router' 已创建", "path": "\\\\?\\D:\\Downloads\\Marguerite\\artifacts\\skill-rpc-62ad81dq\\skills\\local-skill-router.yaml"}}
+duplicate {"type": "res", "id": "duplicate", "ok": true, "payload": {"success": false, "message": "技能 'local-skill-router' 已存在"}}
+reader pid 24116
+[WindowsPath('D:/Downloads/Marguerite/artifacts/skill-rpc-62ad81dq/skills/local-skill-router.yaml')]
+readback 65b6061e186d80c7a3ea2e3393023d3af95fab66d2d30271dd4cec1fbaecac7a

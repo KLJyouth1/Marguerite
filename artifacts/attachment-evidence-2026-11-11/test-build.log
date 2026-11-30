@@ -1,0 +1,10 @@
+﻿cargo : [1m[92m    Blocking[0m waiting for file lock on artifact directory
+所在位置 行:15 字符: 3979
++ ... M = 'dumb'; cargo test -p marguerite-core --lib --no-run *> d:\Downlo ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Bl...ifact directory:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test` profile
+ [unoptimized + debuginfo]]8;;\ target(s) in 1m 04s
+[1m[92m  Executable[0m unittests src\lib.rs (E:\cargo-target\debug\deps\marguerite_core-b4b27698ef9e481a.exe)

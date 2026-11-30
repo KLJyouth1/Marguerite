@@ -12,7 +12,7 @@
 - [workbench 能力面与资产盘点](./2026-11-09-workbench-capability-surface.md)（命令面、失败码、资产复用）
 - [任务识别与能力召回](./2026-11-09-capability-recall-and-selection.md)、[集群角色化与写域互斥](./2026-11-09-cluster-role-and-write-domain.md)
 - [生成式视频验收回路](./2026-11-09-generative-video-acceptance-loop.md)、[本地推理放置](./2026-11-09-local-inference-placement.md)
-- 更早的两份：[悬停提示层与工作证据条](./2026-11-01-hover-affordance-and-evidence.md)、[治理层门禁接线](./2026-11-07-governance-gate-wiring.md)
+- 更早的两份：悬停提示层与工作证据条（历史标识 `b6ab2b6b:docs/design/2026-11-01-hover-affordance-and-evidence.md`）、[治理层门禁接线](./2026-11-07-governance-gate-wiring.md)
 
 ---
 
@@ -54,7 +54,7 @@
 
 | # | 经验一句话 | 现有接住的位置 | 判定 | 本文条目 |
 |---|---|---|---|---|
-| E1 | 绿测试 ≠ 诚实交付，缺反向用例 | `task_receipt` 的 `verification.status`（需真实命令 + 退出码）；[证据条](../design/2026-11-01-hover-affordance-and-evidence.md) P2「只报可计数事实」 | 半覆盖：**"通过"没有"覆盖了哪些失败路径"这一维** | M2 |
+| E1 | 绿测试 ≠ 诚实交付，缺反向用例 | `task_receipt` 的 `verification.status`（需真实命令 + 退出码）；证据条（历史标识 `b6ab2b6b:docs/design/2026-11-01-hover-affordance-and-evidence.md`） P2「只报可计数事实」 | 半覆盖：**"通过"没有"覆盖了哪些失败路径"这一维** | M2 |
 | E2 | 门禁自己会说谎（SKIP 算过、扫描面 0、intent-to-add 假绿） | 仓库侧已由[治理层门禁接线](../design/2026-11-07-governance-gate-wiring.md)（manifest + self_test + 覆盖审计）接住 | 半覆盖：**产品侧回执只读 `exitCode`，看不见 SKIP 与扫描面** | M1 |
 | E3 | 归属误判（把本线错误判成他人/反之） | 回执的 `file_change` 按**会话键**过滤（本身就是归属事实）；[IA](./2026-11-09-task-workbench-ia.md) §6.3 的"声明→事实→展开"降级 | 半覆盖：**本会话外的改动完全不显示**，用户无从知道工作区被别人动过 | M4 |
 | E4 | 按任务切而非按写域切，红点接力 | [集群](./2026-11-09-cluster-role-and-write-domain.md) §2 并发上限、§3 写域、§4 独立评审 | 已覆盖（设计层）：缺的只是**"在等写域"这个状态在界面上没有词** | M8 |

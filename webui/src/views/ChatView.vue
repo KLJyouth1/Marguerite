@@ -3,7 +3,7 @@
     ref="chatRootRef"
     class="chat chat-surface-v2"
     data-chat-surface="v2"
-    :style="[chatRootStyle, { '--right-panel-w': '0px' }]"
+    :style="chatRootStyle"
     :data-right-panel-placement="rightPanelPlacement"
     :class="{
       'chat--new-landing': isNewChatLanding,
@@ -1034,7 +1034,7 @@
 
     <RightSidebar
       :open="rightSidebarOpen"
-      :modal="true"
+      :modal="rightPanelPlacement === 'overlay'"
       :focus-tab="sidebarFocus.tab"
       :focus-seq="sidebarFocus.seq"
       :focus-subagent-key="sidebarSubagentFocus"
@@ -1317,6 +1317,7 @@ import type {
 // The fork orchestration helpers moved into useChatForkController; ChatView only
 // still owns the generation guard it hands to that controller.
 import { createForkTransitionLifetime } from '@/utils/chat/forkTransition'
+import { pinToLiveEdge } from '@/utils/chat/liveEdgePin'
 import { liveToolElapsedText } from '@/utils/chat/liveToolElapsedText'
 import type {
   ChatDispatchBrief,
@@ -2510,6 +2511,7 @@ const chatHistory = useChatHistory({
   autoScroll,
   stripTimePrefix,
   scrollToBottom,
+  isPinnedToBottom: () => messageListRef.value?.isPinnedToBottom() ?? false,
 })
 const {
   historySessionKey,
@@ -2525,7 +2527,10 @@ const {
   cleanup: cleanupHistory,
 } = chatHistory
 
-const messageListRef = ref<{ scrollToIndex: (index: number) => void } | null>(null)
+const messageListRef = ref<{
+  scrollToIndex: (index: number) => void
+  isPinnedToBottom: () => boolean
+} | null>(null)
 const highlightedMessageId = ref('')
 let messageTargetGeneration = 0
 let messageTargetTimer: ReturnType<typeof setTimeout> | null = null
@@ -5379,7 +5384,7 @@ onMounted(async () => {
         composerDockPinFrame = requestAnimationFrame(() => {
           composerDockPinFrame = null
           const thread = threadRef.value
-          if (thread && autoScroll.value && hasThreadContent()) thread.scrollTop = thread.scrollHeight
+          if (thread && autoScroll.value && hasThreadContent()) pinToLiveEdge(thread)
         })
       }
     }

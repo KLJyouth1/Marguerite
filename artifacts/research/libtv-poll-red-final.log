@@ -1,0 +1,87 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/store.persistence.test.ts [2m([22m[2m24 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[32m 43[2mms[22m[39m
+     [32m✓[39m pan and zoom enter the existing debounced save path with optimistic revisions[32m 9[2mms[22m[39m
+     [32m✓[39m keeps edits made during an in-flight save and saves them against the new revision[32m 2[2mms[22m[39m
+     [32m✓[39m ignores a save response from a project that is no longer selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores an older project response after a newer project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores an older createProject response after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores an older createAcceptanceProject response after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores an older import response after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a prompt save response and failure from a previously selected project[32m 2[2mms[22m[39m
+     [32m✓[39m ignores generation polling results from a previously selected project[32m 1[2mms[22m[39m
+[31m     [31m×[31m does not overlap generation polls for the same project[39m[32m 4[2mms[22m[39m
+[31m     [31m×[31m does not regress a terminal job when an older running response arrives[39m[32m 3[2mms[22m[39m
+[31m     [31m×[31m does not replace unsaved viewport edits when a generation job finishes[39m[32m 2[2mms[22m[39m
+     [32m✓[39m ignores a refresh response from a previously selected project[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a review response from a previously selected project[32m 3[2mms[22m[39m
+     [32m✓[39m stops review polling when the studio view stops all polling[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a stale generate completion after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a stale retry completion after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a stale runReview completion after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m does not refresh or notify for a stale renderAssembly completion[32m 1[2mms[22m[39m
+     [32m✓[39m does not refresh or notify for a stale selectClip completion[32m 1[2mms[22m[39m
+     [32m✓[39m does not refresh or notify for a stale disposeAsset completion[32m 1[2mms[22m[39m
+     [32m✓[39m does not refresh or notify for a stale extractFrame completion[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a stale asset search success after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a stale asset search failure after another project was selected[32m 1[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 3 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mdoes not overlap generation polls for the same project
+[31m[1mAssertionError[22m: expected "vi.fn()" to be called 1 times, but got 2 times[39m
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m249:24[22m[39m
+    [90m247|[39m     [35mconst[39m first [33m=[39m store[33m.[39m[34mpollOnce[39m()
+    [90m248|[39m     [35mawait[39m store[33m.[39m[34mpollOnce[39m()
+    [90m249|[39m     [34mexpect[39m(api[33m.[39mgetJob)[33m.[39m[34mtoHaveBeenCalledTimes[39m([34m1[39m)
+    [90m   |[39m                        [31m^[39m
+    [90m250|[39m
+    [90m251|[39m     [34mresolveFirst[39m({ ok[33m:[39m [35mtrue[39m[33m,[39m job[33m:[39m { [33m...[39mdata[33m.[39mjobs[[34m0[39m][33m,[39m progress[33m:[39m [34m20[39m } })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mdoes not regress a terminal job when an older running response arrives
+[31m[1mAssertionError[22m: expected 'running' to be 'succeeded' // Object.is equality[39m
+
+Expected: [32m"succeeded"[39m
+Received: [31m"running"[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m272:43[22m[39m
+    [90m270|[39m     [35mawait[39m polling
+    [90m271|[39m
+    [90m272|[39m     [34mexpect[39m(store[33m.[39mproject[33m![39m[33m.[39mjobs[[34m0[39m][33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m'succeeded'[39m)
+    [90m   |[39m                                           [31m^[39m
+    [90m273|[39m   })
+    [90m274|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mdoes not replace unsaved viewport edits when a generation job finishes
+[31m[1mAssertionError[22m: expected 1 to be 1.5 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1.5[39m
+[31m+ 1[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m296:49[22m[39m
+    [90m294|[39m     [35mawait[39m polling
+    [90m295|[39m
+    [90m296|[39m     [34mexpect[39m(store[33m.[39mproject[33m![39m[33m.[39mcanvas[33m.[39mviewport[33m.[39mzoom)[33m.[39m[34mtoBe[39m([34m1.5[39m)
+    [90m   |[39m                                                 [31m^[39m
+    [90m297|[39m   })
+    [90m298|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m21 passed[39m[22m[90m (24)[39m
+[2m   Start at [22m 19:49:17
+[2m   Duration [22m 693ms[2m (transform 154ms, setup 0ms, import 272ms, tests 43ms, environment 239ms)[22m
+

@@ -1,0 +1,30 @@
+﻿D:\Downloads\Marguerite\artifacts\android-qa\joint-0399d5c1b1
+desktop PID 19604
+python : * daemon not running; starting now at tcp:5037
+所在位置 行:15 字符: 1595
++ ... NG='utf-8'; python -u artifacts/android-qa/joint-run.py *> artifacts/ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (* daemon not ru...now at tcp:5037:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+* daemon started successfully
+emulator PID 23688
+boot=1
+GET /phone 200
+host-16 tcp:18790 tcp:18790
+
+
+
+
+page visible
+remaining grants closed 0
+Traceback (most recent call last):
+  File "D:\Downloads\Marguerite\artifacts\android-qa\joint-run.py", line 48, in <module>
+    wait(lambda n:text(n)=='撤销本机配对'); print('redeemed',flush=True); tap(wait(lambda n:text(n)=='刷新进度')); progress=wait(
+lambda n:'尚未收到' in text(n) or '%' in text(n) or '步骤' in text(n)); print('progress',text(progress),flush=True); shot('pr
+ogress'); tap(wait(lambda n:text(n)=='撤销本机配对')); wait(lambda n:'本机配对已撤销' in text(n)); shot('revoked'); print('revoked c
+onfirmed',flush=True)
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Downloads\Marguerite\artifacts\android-qa\joint-run.py", line 36, in wait
+    raise RuntimeError('expected UI unavailable')
+RuntimeError: expected UI unavailable

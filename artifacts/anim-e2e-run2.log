@@ -1,0 +1,26 @@
+﻿cargo : [1m[92m    Blocking[0m waiting for file lock on artifact directory
+所在位置 行:15 字符: 3604
++ ... M = 'dumb'; cargo test -p marguerite-core --test animation_pipelines_ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Bl...ifact directory:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m   Compiling[0m marguerite-core v0.2.23 (D:\Downloads\Marguerite\core)
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test` profile
+ [unoptimized + debuginfo]]8;;\ target(s) in 14m 57s
+[1m[92m     Running[0m tests\animation_pipelines_e2e.rs (E:\cargo-target\debug\deps\animation_pipelines_e2e-e6ac932c
+56e7c387.exe)
+
+running 3 tests
+test code_video_produces_real_mp4 ... [E2E] code_video -> code.mp4 size=3891B codec=h264 1280x720 yuv420p frames=8 duration=0.667s
+  运行命令: cargo test -p marguerite-core --test animation_pipelines_e2e -- --ignored --nocapture code_video_produces_real_mp4
+ok
+test manim_video_produces_real_mp4 ... [E2E] manim_video -> manim.mp4 size=3955B codec=h264 854x480 yuv420p frames=9 duration=0.600s
+  运行命令: cargo test -p marguerite-core --test animation_pipelines_e2e -- --ignored --nocapture manim_video_produces_real_mp4
+ok
+test web_video_produces_real_mp4 ... [E2E] web_video -> web.mp4 size=7857B codec=h264 640x360 yuv420p frames=6 duration=0.600s
+  运行命令: cargo test -p marguerite-core --test animation_pipelines_e2e -- --ignored --nocapture web_video_produces_real_mp4
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.54s
+

@@ -850,6 +850,15 @@
     "selectAll": "Alles auswählen",
     "reload": "Oberfläche neu laden"
   },
+  "conversationNames": {
+    "edit": "Namen im Chat ändern",
+    "user": "Wie soll ich dich nennen?",
+    "assistant": "Name des Assistenten",
+    "note": "Die Namen bleiben in diesem Browser gespeichert, auch auf gemeinsam genutzten Geräten.",
+    "save": "Namen speichern",
+    "hello": "Hallo {user}, ich bin {assistant}.",
+    "error": "Der Browserspeicher ist nicht verfügbar."
+  },
   "common": {
     "close": "Schließen",
     "save": "Speichern",
@@ -4186,6 +4195,18 @@
     }
   },
   "sessions": {
+    "phone": {
+      "title": "Mobiler Projektassistent",
+      "task": "Aufgabe zum Freigeben",
+      "select": "Sitzung auswählen",
+      "issue": "Kopplungscode für Lesezugriff erstellen",
+      "close": "Mobilzugriff auf diese Aufgabe widerrufen",
+      "open": "Mobile Leseansicht öffnen",
+      "issued": "Einmaliger Kopplungscode: {code} (5 Minuten gültig).",
+      "closed": "Geräte mit widerrufenem Zugriff: {count}. Ungenutzte Kopplungscodes wurden gelöscht.",
+      "unexpected": "Das Gateway hat ein unerwartetes Ergebnis zurückgegeben.",
+      "failed": "Anfrage fehlgeschlagen: {error}"
+    },
     "title": "Task-Verlauf",
     "subtitle": "Starten Sie eine Aufgabe, geben Sie einen Lauf frei oder machen Sie dort weiter, wo Sie aufgehört haben.",
     "refresh": "Aktualisieren",
@@ -5960,6 +5981,16 @@
       "sessionTokens": "Token dieser Sitzung {n}",
       "rounds": "Runden {n}",
       "cacheHitRate": "Provider-Cache-Treffer {pct} %"
+    },
+    "sourceFetch": {
+      "fetched": "Seite abgerufen",
+      "indexed": "Nur Index",
+      "failed": "Abruf fehlgeschlagen",
+      "hint": "Die Angaben betreffen den Seitenabruf. Aussagen werden separat geprüft."
+    },
+    "daySep": {
+      "today": "Heute",
+      "yesterday": "Gestern"
     },
     "turnSummary": {
       "aria": "Zusammenfassung dieser Runde",
@@ -8558,6 +8589,10 @@
     "subtitle": "Drittanbieter-Plugin-Manifeste, Adaptionsstatus und Live-Schalter. Importieren, bearbeiten, löschen und MCP-Prozesse verwalten.",
     "searchPlaceholder": "Plugins suchen…",
     "refresh": "Aktualisieren",
+    "officialPackage": "Offizielles Skill-Paket importieren",
+    "packageConfirm": "Installation bestätigen",
+    "packagePermissions": "Installation im lokalen Skill-Verzeichnis. Dieses Textpaket benötigt keine Werkzeuge.",
+    "packageInvalid": "Wählen Sie local-skill-router.zip von der offiziellen Website.",
     "createSkill": "Skill erstellen",
     "openInWorkbench": "In der Workbench öffnen",
     "empty": "Keine passenden Plugins",
@@ -9574,6 +9609,16 @@
       "saved": "Gespeichert",
       "saveFailed": "Speichern fehlgeschlagen"
     }
+  },
+  "providerGuides": {
+    "skills": "Skill-Plattformen · Offizielle Anleitungen",
+    "skillSteps": "Im offiziellen Verzeichnis einen Skill wählen, Anbieter, Version und Berechtigungen prüfen und der Installationsanleitung folgen. Die Skill-Liste neu laden und ein lesendes Beispiel ausführen. Das Öffnen des Verzeichnisses installiert nichts.",
+    "mcp": "DiDi und McDonald’s · Offizielle Anleitungen",
+    "didi": "Entwicklerdokumentation von DiDi",
+    "mcd": "Entwicklerdokumentation von McDonald’s China",
+    "didiSteps": "Mit dem DiDi-Konto einen MCP-Schlüssel beantragen und Streamable HTTP gemäß Anleitung konfigurieren. Zuerst eine Ortssuche in der Sandbox testen. Aufträge im Produktivbetrieb sind kostenpflichtig.",
+    "mcdSteps": "Ein MCP-Token im Portal beantragen. In einem Client mit Unterstützung für den Authorization-Header das Bearer-Token setzen und den Aktionskalender abfragen.",
+    "callEvidence": "Diese Links führen zur offiziellen Anleitung. Eine Werkzeugliste bestätigt nur die Erkennung. Zur Prüfung mit dem eigenen Konto in der Zielumgebung einen lesenden tools/call ausführen und das Ergebnis kontrollieren."
   },
   "mcp": {
     "page": {
@@ -10876,62 +10921,34 @@
     },
     "image": {
       "name": "Bilddesign",
-      "desc": "Poster, Logos, Cover. Nur deklariert, bis eine Bild-Provider-Route verdrahtet ist.",
-      "action": {
-        "design": "Design"
-      },
-      "degraded": "Bildgenerierungs-Provider ist nicht verdrahtet.",
-      "blocker": {
-        "provider": "Im Modellprofil muss eine Bildausgabe deklariert sein.",
-        "executor": "packs.execute hat noch keinen Bild-Zweig."
+      "desc": "SVG-Titelkarte erzeugen.",
+      "field": {
+        "title": "Titel",
+        "size": "Größe"
       }
     },
     "database": {
       "name": "Datenbankdesign",
-      "desc": "Schema/DDL/ER-Design. Nur deklariert, bis ein echter DB-Connector verdrahtet ist.",
-      "action": {
-        "schema": "Schema"
-      },
+      "desc": "SQLite-DDL für eine Tabelle exportieren.",
       "field": {
-        "engine": "Engine",
-        "content": "Anforderungen"
-      },
-      "degraded": "Datenbank-Connector ist nicht verdrahtet.",
-      "blocker": {
-        "driver": "Kein echter postgres/mysql/sqlite-Treiber.",
-        "rollback": "Kein Migrations-Rollback oder Shadow-DB-Prüfung."
+        "table": "Tabelle",
+        "columns": "Spalten (Name TYP je Zeile)"
       }
     },
     "backend": {
       "name": "Backend-Entwicklung",
-      "desc": "Service-Gerüst und Endpunkte. Nur deklariert.",
-      "action": {
-        "scaffold": "Gerüst"
-      },
+      "desc": "OpenAPI-Vertrag für einen GET-Endpunkt exportieren.",
       "field": {
-        "stack": "Stack",
-        "content": "Anforderungen"
-      },
-      "degraded": "Backend-Vorlagen sind nicht verdrahtet.",
-      "blocker": {
-        "template": "Kein offline kompilierbares Vorlagen-Set.",
-        "recovery": "Keine Wiederherstellung bei Portkonflikten / Download-Fehlern."
+        "title": "Titel",
+        "path": "GET-Pfad"
       }
     },
     "frontend": {
       "name": "Frontend-Entwicklung",
-      "desc": "Seiten und Komponenten. Nur deklariert.",
-      "action": {
-        "page": "Seite"
-      },
+      "desc": "Statische HTML-Seite aus Titel und Absätzen erzeugen.",
       "field": {
-        "framework": "Framework",
-        "content": "Anforderungen"
-      },
-      "degraded": "Frontend-Vorlagen sind nicht verdrahtet.",
-      "blocker": {
-        "template": "Keine Gerüstvorlagen + Abhängigkeitscache.",
-        "visual": "Visuelle Abnahme (Screenshot-Baselines) nicht verdrahtet."
+        "title": "Titel",
+        "content": "Inhalt"
       }
     }
   },

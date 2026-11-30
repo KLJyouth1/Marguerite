@@ -1,0 +1,47 @@
+
+Running 6 tests using 1 worker
+
+[1A[2K[1/6] [chromium] › e2e\floating-composer.spec.ts:247:5 › in-flow composer at 1440×900 › sits in the document flow and retracts to a single row on scroll
+[1A[2K  1) [chromium] › e2e\floating-composer.spec.ts:247:5 › in-flow composer at 1440×900 › sits in the document flow and retracts to a single row on scroll 
+
+    Error: 1440 收起态 thread 高度
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoBeCloseTo[2m([22m[32mexpected[39m[2m, [22mprecision[2m)[22m
+
+    Expected: [32m647[39m
+    Received: [31m683[39m
+
+    Expected precision:    0
+    Expected difference: < [32m0.5[39m
+    Received difference:   [31m36[39m
+
+      280 |         // 下方「thread 增量必须精确等于输入区让出的高度」会反向校验本推导。
+      281 |         expect(collapsed.composerHeight, '1440 收起态单行高度').toBeCloseTo(96, 0)
+    > 282 |         expect(collapsed.threadHeight, '1440 收起态 thread 高度').toBeCloseTo(647, 0)
+          |                                                              ^
+      283 |       } else {
+      284 |         expect(collapsed.composerHeight, '收起后必须是单行高度').toBeLessThan(100)
+      285 |       }
+        at D:\Downloads\Marguerite\webui\e2e\floating-composer.spec.ts:282:62
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\floating-composer-in-flow--ecdfc-s-to-a-single-row-on-scroll-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\floating-composer-in-flow--ecdfc-s-to-a-single-row-on-scroll-chromium\error-context.md
+
+
+[1A[2K[2/6] [chromium] › e2e\floating-composer.spec.ts:247:5 › in-flow composer at 1280×800 › sits in the document flow and retracts to a single row on scroll
+[1A[2K[3/6] [chromium] › e2e\floating-composer.spec.ts:247:5 › in-flow composer at 1024×768 › sits in the document flow and retracts to a single row on scroll
+[1A[2K[4/6] [chromium] › e2e\floating-composer.spec.ts:308:1 › floating composer reacts only to user scroll and resets across sessions
+[1A[2K[5/6] [chromium] › e2e\floating-composer.spec.ts:355:1 › disabled retraction preference still renders the same in-flow dock
+[1A[2K[6/6] [chromium] › e2e\floating-composer.spec.ts:383:3 › mobile and reduced motion › keeps the mobile dock legible, bounded, and motion-reduced
+[1A[2K  1 failed
+    [chromium] › e2e\floating-composer.spec.ts:247:5 › in-flow composer at 1440×900 › sits in the document flow and retracts to a single row on scroll 
+  5 passed (10.6s)
+npm notice
+npm notice New minor version of npm available! 11.7.0 -> 11.21.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v11.21.3
+npm notice To update run: npm install -g npm@11.21.3
+npm notice
+TARGET_EXIT=1

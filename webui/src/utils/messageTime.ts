@@ -181,3 +181,24 @@ export function sessionListTime(
   }
   return date.toLocaleDateString(String(i18n.global.locale.value))
 }
+
+/** 本地自然日键（YYYY-MM-DD）。与 dayKey 的 UTC 日界不同：这是给人看的分隔线，
+ *  必须按用户所在时区切天，否则 UTC+8 下 00:00–08:00 的消息会归到前一天。 */
+export function chatDayKey(ts: string | number | null | undefined): string {
+  const d = messageDate(ts)
+  if (!d) return ''
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+/** 今天 / 昨天 / 本地格式的「11月29日周日」。 */
+export function chatDayLabel(ts: string | number | null | undefined, now: number = Date.now()): string {
+  const key = chatDayKey(ts)
+  if (!key) return ''
+  const n = new Date(now)
+  const p = (v: number) => String(v).padStart(2, '0')
+  const y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1)
+  if (key === `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}`) return i18n.global.t('chat.daySep.today')
+  if (key === `${y.getFullYear()}-${p(y.getMonth() + 1)}-${y.getDate()}`) return i18n.global.t('chat.daySep.yesterday')
+  return new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric', weekday: 'short' }).format(messageDate(ts) as Date)
+}

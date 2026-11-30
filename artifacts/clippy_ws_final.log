@@ -1,0 +1,37 @@
+﻿cargo : [1m[92m    Checking[0m marguerite-core v0.2.23 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 3608
++ ... M = 'dumb'; cargo clippy --workspace --all-targets -- -D warnings > a ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Ch...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m   Compiling[0m marguerite-gui v0.2.23 (D:\Downloads\Marguerite\gui\src-tauri)
+[1m[93mwarning[0m: marguerite-gui@0.2.23: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在
+）—— 跳过 pyengine 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources
+.py 已在其后校验
+[1m[92m    Checking[0m marguerite-tui v0.2.23 (D:\Downloads\Marguerite\tui)
+[1m[91merror[E0063][0m[1m[97m: missing field `capability` in initializer of `marguerite_core::model::LLMConfig`[0
+m
+  [1m[96m--> [0mcore\examples\verify_wire_live.rs:15:5
+   [1m[96m|[0m
+[1m[96m15[0m [1m[96m|[0m     LLMConfig {
+   [1m[96m|[0m     [1m[91m^^^^^^^^^[0m [1m[91mmissing `capability`[0m
+
+[1m[97mFor more information about this error, try `rustc --explain E0063`.[0m
+[1m[91merror[0m: could not compile `marguerite-core` (example "verify_wire_live") due to 1 previous error
+[1m[93mwarning[0m: build failed, waiting for other jobs to finish...
+[1m[91merror[E0063][0m[1m[97m: missing field `deprecated` in initializer of `marguerite_core::model::ModelProfile`
+[0m
+    [1m[96m--> [0mgui\src-tauri\src\lib.rs:1615:19
+     [1m[96m|[0m
+[1m[96m1615[0m [1m[96m|[0m     let profile = ModelProfile {
+     [1m[96m|[0m                   [1m[91m^^^^^^^^^^^^[0m [1m[91mmissing `deprecated`[0m
+
+[1m[93mwarning[0m: marguerite-gui@0.2.23: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在
+）—— 跳过 pyengine 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources
+.py 已在其后校验
+[1m[91merror[0m: could not compile `marguerite-gui` (lib) due to 1 previous error
+[1m[93mwarning[0m: marguerite-gui@0.2.23: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在
+）—— 跳过 pyengine 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources
+.py 已在其后校验
+[1m[91merror[0m: could not compile `marguerite-gui` (lib test) due to 1 previous error

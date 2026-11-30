@@ -1,0 +1,7 @@
+<view class="page">
+  <view class="hero">
+    <text class="title">{{ motto }}</text>
+    <text class="subtitle">{{ brief }}</text>
+  </view>
+  <button class="cta" onTap="onTapGreeting">打招呼</button>
+</view>

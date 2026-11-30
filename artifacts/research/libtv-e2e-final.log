@@ -1,0 +1,82 @@
+############################################################
+# Marguerite 完成前验证闸门  (2026-11-24 20:21:26)
+# 根: /d/Downloads/Marguerite
+# 模式: e2e
+############################################################
+-- 选中的 Python 解释器: /c/Python314/python
+-- 托管产物: cd webui && npm run build
+-- 预置网关二进制: cargo build -p marguerite-core --bin marguerite-core
+[PASS] 二进制新鲜：E:\cargo-target-e2e\debug\marguerite-core.exe（2026-11-24 20:15:55） 不旧于最新源码 D:\Downloads\Marguerite\core\src\tools\cli_anything.rs（2026-11-24 20:05:26）
+UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.
+PASS e2e\silent-failures.spec.ts:53:3 miniapp scaffold backend 500 raises a readable danger toast
+PASS e2e\silent-failures.spec.ts:72:3 session delete failure is surfaced instead of silently swallowed
+PASS e2e\studio-selection.spec.ts:230:3 grid renders every asset with clip/verdict badges and a reachable clip action
+PASS e2e\studio-selection.spec.ts:273:3 search no-match is distinct from an empty library; clearing restores the grid
+PASS e2e\studio-selection.spec.ts:297:3 empty library offers guidance with a reachable acceptance-case action
+PASS e2e\studio-selection.spec.ts:311:3 duration mismatch exposes reachable disposition actions and records the verdict
+PASS e2e\studio-selection.spec.ts:338:3 workflow dialog restores focus and opens the prompt inspector
+PASS e2e\studio-selection.spec.ts:362:3 Copilot discovers a skill and inserts its instruction without sending chat
+PASS e2e\studio-selection.spec.ts:383:3 Copilot shows a recoverable error when skill discovery fails
+PASS e2e\studio-selection.spec.ts:399:3 stage blocking edits update the 2D projection and submit real parameters
+PASS e2e\studio-selection.spec.ts:418:3 Studio image opens as one authenticated persistent Design reference
+PASS e2e\theme.spec.ts:118:3 appearance menu applies each value theme and persists across reload
+PASS e2e\theme.spec.ts:140:3 system mode follows the OS colour-scheme, live
+PASS e2e\theme.spec.ts:151:3 a persisted value-theme id is honoured over the OS preference
+PASS e2e\theme.spec.ts:159:3 an unknown persisted theme falls back to system (registry validation)
+PASS e2e\theme.spec.ts:167:3 the ink/fill token pairs resolve and alias their ink (P0 contract)
+PASS e2e\theme.spec.ts:182:3 L0 foundation tokens stay invariant across themes
+PASS e2e\theme.spec.ts:203:3 the topbar menu lists only the basic modes plus "More themes…"
+PASS e2e\theme.spec.ts:218:3 a custom value theme (Arctic) applies when selected and is visually distinct
+PASS e2e\theme.spec.ts:242:3 a legacy persisted theme id ("nord") migrates to its renamed theme ("arctic")
+PASS e2e\theme.spec.ts:262:3 selecting Terminal applies its palette globally and lazy-loads the world layer
+PASS e2e\theme.spec.ts:276:3 a new world theme (Vapor) applies and lazy-loads its world
+PASS e2e\theme.spec.ts:291:3 applies to a skinned route, scoped to the content area only
+PASS e2e\theme.spec.ts:305:3 does NOT apply to operational routes
+PASS e2e\theme.spec.ts:315:3 lazily loads its serif face on the skinned route
+PASS e2e\user-message-newlines.spec.ts:79:1 user message bubbles preserve authored line breaks
+PASS e2e\user-message-newlines.spec.ts:94:1 system and error message text preserve authored line breaks
+SUMMARY PASS=111 FAILED=0 UNVERIFIED=0 SKIPPED=2
+PASS_RATE=111/(111+0)=100.00% (UNVERIFIED/SKIPPED excluded)
+UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.
+[PASS] webui e2e (Playwright 确定性子集)  (E2E_SUMMARY status=GREEN pass=111 failed=0 unverified=0 skipped=2 min_pass=111 max_skip=2 playwright_rc=0 exit=0 detail=PASS=111 ≥ baseline 111, FAILED=0, UNVERIFIED=0, SKIPPED=2 ≤ 2；17 个 spec 文件仍在待修复清单)
+
+=== [CHECK] 设计令牌端点同步 (design/tokens.json) ===
+[PASS] WebUI(vapor) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(vapor) --danger == tokens.webuiAdapted.semanticByTheme.vapor.danger
+[PASS] WebUI(vapor) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(vapor) --info == tokens.webuiAdapted.semanticByTheme.vapor.info
+[PASS] WebUI(vapor) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(vapor) --queued == tokens.webuiAdapted.semanticByTheme.vapor.queued
+[PASS] 主题 arctic 已登记于 semanticByTheme
+[PASS] 主题 crt-green 已登记于 semanticByTheme
+[PASS] 主题 dark 已登记于 semanticByTheme
+[PASS] 主题 ember 已登记于 semanticByTheme
+[PASS] 主题 ink 已登记于 semanticByTheme
+[PASS] 主题 light 已登记于 semanticByTheme
+[PASS] 主题 liquid-glass 已登记于 semanticByTheme
+[PASS] 主题 macaron 已登记于 semanticByTheme
+[PASS] 主题 marguerite-night 已登记于 semanticByTheme
+[PASS] 主题 miami 已登记于 semanticByTheme
+[PASS] 主题 synthwave 已登记于 semanticByTheme
+[PASS] 主题 terminal 已登记于 semanticByTheme
+[PASS] 主题 vapor 已登记于 semanticByTheme
+[PASS] TUI theme.rs DEEP_SPACE.brand == tokens.brand.blue
+[PASS] WebUI foundation --font-sans-default == tokens.typography.fontFamily.webuiSans
+[PASS] WebUI foundation --font-display-default == tokens.typography.fontFamily.webuiDisplay
+[PASS] WebUI foundation --font-mono == tokens.typography.fontFamily.mono
+[PASS] guard: gui/src 前端源码不得重现（已归档至 docs/legacy/gui-react-2026-10-21/）
+
+[ARCHIVED] 以下真源字段当前**无运行时消费者**（GUI 归档所致），登记待办而非静默删除：
+  · tokens.typography.fontSize — 原 GUI px 绝对值独有；WebUI 用 rem 相对值，量纲不同
+SCANNED=152
+
+闸门通过：design/tokens.json 与 WebUI/TUI 派生值同步；GUI 段已按归档登记。
+[PASS] 设计令牌端点同步 (design/tokens.json)  (1s)
+
+=== [CHECK] webui lockfile 自洽 (npm ci --dry-run) ===
+
+[PASS] webui lockfile 自洽 (npm ci --dry-run)  (1s)
+
+=== [CHECK] webui 依赖审计 (npm audit --audit-level=moderate) ===
+security-audit: PASS — 0 未登记通告；0 条具名豁免在册
+[PASS] webui 依赖审计 (npm audit --audit-level=moderate)  (2s)

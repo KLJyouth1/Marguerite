@@ -1,0 +1,12 @@
+﻿[pkg] webui/dist.old* ...
+  removed D:\Downloads\Marguerite\scripts\..\gui\src-tauri\webui\dist
+[pkg] pets/ ...
+[pkg][ ] pets/ 404
+[pkg] webui/dist -> D:\Downloads\Marguerite\scripts\..\gui\src-tauri\webui\dist
+[pkg] static/dist index.html + pets/ .
+[PASS] 暂存 LICENSE -> D:\Downloads\Marguerite\gui\src-tauri\resources\LICENSE
+[PASS] 暂存 THIRD_PARTY_NOTICES.md -> D:\Downloads\Marguerite\gui\src-tauri\resources\THIRD_PARTY_NOTICES.md
+[PASS] 暂存 pyengine/THIRD_PARTY_NOTICES.md -> D:\Downloads\Marguerite\gui\src-tauri\resources\pyengine\THIRD_PARTY_NOTICES.md
+[PASS] 暂存 licenses/rust.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\rust.json
+[PASS] 暂存 licenses/webui.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\webui.json
+[PASS] 暂存 licenses/pyengine.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\pyengine.json

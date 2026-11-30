@@ -251,7 +251,10 @@
       }
       fetch(apiBase() + path, options).then(function (response) {
         if (timer) clearTimeout(timer);
-        if (response.status === 404) { reject({ kind: 'not_found', status: 404 }); return; }
+        if (response.status === 404 && /json/i.test(response.headers.get('content-type') || '')) {
+          reject({ kind: 'not_found', status: 404 });
+          return;
+        }
         if (!response.ok) { reject({ kind: 'http', status: response.status }); return; }
         response.json().then(function (body) {
           resolve(body);
@@ -270,7 +273,7 @@
     if (kind === 'unsupported') return '当前浏览器不支持 fetch，无法读取市场接口。';
     if (kind === 'file') return '当前以 file:// 直接打开，浏览器不允许请求市场接口；请通过本地静态服务或后台域名访问。';
     if (kind === 'timeout') return '请求超时：市场接口在限定时间内没有返回。';
-    if (kind === 'not_found') return '市场接口返回 404：本站没有部署市场后台。';
+    if (kind === 'not_found') return '市场接口返回 HTTP 404，未取得记录。';
     if (kind === 'http') return '市场接口返回 HTTP ' + (error.status || '未知') + '。';
     if (kind === 'invalid') return '市场接口返回的不是可解析的 JSON。';
     if (kind === 'shape') return '市场接口返回的数据结构不符合预期。';
@@ -531,16 +534,15 @@
     var head = el('p', 'pm-card__k');
     head.appendChild(el('span', 'pm-badge pm-badge--muted', '购买态未接入'));
     body.appendChild(head);
-    body.appendChild(el('h4', 'pm-card__title', '选择档位后购买'));
-    body.appendChild(el('p', 'pm-card__summary', reason + '。下面保留未购态展示：档位、赠品与购买按钮照常显示；本页不显示许可编号或下载。'));
+    body.appendChild(el('h4', 'pm-card__title', '暂时无法确认购买记录'));
+    body.appendChild(el('p', 'pm-card__summary', reason + '。仍可查看公开档位与版本。'));
     var download = product && product.download && typeof product.download === 'object' ? product.download : null;
     if (download && download.reason) {
       body.appendChild(el('p', 'pm-card__summary', '下载原因（接口原文）：' + download.reason));
     }
     var foot = el('div', 'pm-card__foot');
-    var buy = el('button', 'btn btn--ghost', '立即购买（支付未接通）');
-    buy.type = 'button';
-    buy.disabled = true;
+    var buy = el('a', 'btn btn--ghost', '查看档位与授权');
+    buy.href = '#pdTiersTitle';
     foot.appendChild(buy);
     body.appendChild(foot);
   }
@@ -723,22 +725,14 @@
       card.appendChild(perkList);
     }
 
-    var noteId = 'pdBuyNote' + index;
-    var buy = el('button', 'btn btn--solid pd-buy', '购买流程未接入');
-    buy.type = 'button';
-    buy.setAttribute('aria-describedby', noteId);
-    var note = el('p', 'pd-buy__note', '点击不会跳转，也不会生成订单。');
-    note.id = noteId;
-    note.setAttribute('role', 'status');
-    note.setAttribute('aria-live', 'polite');
-
-    buy.addEventListener('click', function () {
-      note.textContent = '购买流程未接入：本页不生成订单，也不跳转结算。';
-      note.setAttribute('data-state', 'on');
-    });
-
-    card.appendChild(buy);
-    card.appendChild(note);
+    var tierId = tier.id || tier.code;
+    if (tierId) {
+      var buy = el('a', 'btn btn--solid pd-buy', '核对档位与金额');
+      buy.href = 'checkout.html?product=' + encodeURIComponent(productId) + '&tier=' + encodeURIComponent(tierId);
+      card.appendChild(buy);
+    } else {
+      card.appendChild(el('p', 'pd-buy__note', '缺少档位编号，暂时无法结算。'));
+    }
     return card;
   }
 
@@ -808,7 +802,7 @@
 
   function showNotFound() {
     var text = q('[data-not-found-text]');
-    if (text) text.textContent = '市场接口返回 404：这件商品不存在、已下架，或从未上架。链接可能已失效。';
+    if (text) text.textContent = '市场接口返回 HTTP 404，当前链接未取得商品记录。';
     document.title = '商品不存在 — Marguerite 市场';
     setStatus('');
     setView('notFound');

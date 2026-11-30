@@ -4,7 +4,7 @@ import type { SourcePart } from '@/types/parts'
 // number sane (and the source list is capped at 12) without any unbounded
 // backtracking. Ranges (`[2-4]`), lists (`[2, 3]`), and footnotes (`[^2]`) are
 // intentionally out of scope.
-const CITATION_RE = /\[(\d{1,3})\]/g
+const CITATION_RE = /\[(S?)(\d{1,3})\]/g
 
 // Never pill a `[n]` that lives inside code samples, an existing link, or an
 // already-built pill. CODE covers inline code and `<pre><code>` blocks.
@@ -87,14 +87,17 @@ function decorateTextNode(
   let changed = false
 
   while (match) {
-    const n = Number(match[1])
+    const n = Number(match[2])
+    const matches = match[1]
+      ? sources.filter(source => source.kbMarker === `S${n}`)
+      : sources.filter(source => !source.kbMarker && source.sourceId === n)
     const start = match.index
     const end = start + match[0].length
-    if (n >= 1 && n <= sources.length) {
+    if (matches.length === 1) {
       if (start > lastIndex) {
         frag.appendChild(document.createTextNode(text.slice(lastIndex, start)))
       }
-      frag.appendChild(buildPill(n, opts))
+      frag.appendChild(buildPill(matches[0].sourceId, match[0], opts))
       lastIndex = end
       created += 1
       changed = true
@@ -112,11 +115,11 @@ function decorateTextNode(
   return created
 }
 
-function buildPill(n: number, opts: CitationDecorateOptions): HTMLButtonElement {
+function buildPill(n: number, marker: string, opts: CitationDecorateOptions): HTMLButtonElement {
   const pill = document.createElement('button')
   pill.type = 'button'
   pill.className = 'citation-pill'
-  pill.textContent = `[${n}]`
+  pill.textContent = marker
   pill.setAttribute('data-citation', String(n))
   pill.setAttribute('aria-label', `Jump to source ${n}: ${opts.labelFor(n)}`)
   pill.addEventListener('click', () => opts.onActivate(n))

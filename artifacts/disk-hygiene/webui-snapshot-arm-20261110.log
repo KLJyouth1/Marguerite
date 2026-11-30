@@ -1,0 +1,46 @@
+﻿node.exe : [33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned t
+o become the default in a future major version of Vite:
+所在位置 行:1 字符: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Administrator\AppData\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([33m(!) Your V...ersion of Vite::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/views/WorkspaceEditorView.test.ts [2m([22m[2m3 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 106[2mms[22m[39m
+     [32m✓[39m 确认期间改了目标路径：不执行旧路径，要求重新确认[32m 63[2mms[22m[39m
+     [32m✓[39m 同一路径连点两次才执行，且执行参数就是该路径[32m 20[2mms[22m[39m
+[31m     [31m×[31m 确认态 60s 后失效：过期再点不会直接执行[39m[32m 22[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/views/WorkspaceEditorView.test.ts[2m > [22mWorkspaceEditorView 快照恢复二次确认[2m > [22m确认态 
+60s 后失效：过期再点不会直接执行
+[31m[1mAssertionError[22m: expected [ Array(1) ] to have a length of +0 but got 1[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 1[39m
+
+[36m [2m❯[22m src/views/WorkspaceEditorView.test.ts:[2m131:28[22m[39m
+    [90m129|[39m     [34mrestoreButton[39m(el)[33m.[39m[34mclick[39m()
+    [90m130|[39m     [35mawait[39m [34mnextTick[39m()
+    [90m131|[39m     [34mexpect[39m([34mrestoreCalls[39m())[33m.[39m[34mtoHaveLength[39m([34m0[39m)
+    [90m   |[39m                            [31m^[39m
+    [90m132|[39m     [90m// 过期后第一次点击只是重新进入确认态[39m
+    [90m133|[39m     expect(restoreButton(el).textContent?.trim()).toBe(i18n.global.t('…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (3)[39m
+[2m   Start at [22m 04:48:07
+[2m   Duration [22m 1.72s[2m (transform 604ms, setup 0ms, import 762ms, tests 106ms, environment 602ms)[22m
+

@@ -27,6 +27,8 @@ pub enum BuiltinCommand {
     Models,
     /// 压缩上下文
     Compact,
+    /// 搜索会话消息
+    Search,
     /// 新会话
     New,
     /// 会话列表
@@ -70,7 +72,7 @@ pub fn all_commands() -> Vec<BuiltinCommand> {
     use BuiltinCommand::*;
     vec![
         Mode, Plan, Model, Models, Compact, New, Sessions, Restore, Export, Skills, Mcp, Ctx,
-        Memory, Tree, Automation, Status, Doctor, Help, Deploy, Collab, Exit, Quit, Open,
+        Memory, Tree, Search, Automation, Status, Doctor, Help, Deploy, Collab, Exit, Quit, Open,
     ]
 }
 
@@ -93,6 +95,7 @@ impl BuiltinCommand {
             Ctx => "/ctx",
             Memory => "/memory",
             Tree => "/tree",
+            Search => "/search",
             Automation => "/automation",
             Status => "/status",
             Doctor => "/doctor",
@@ -123,6 +126,7 @@ impl BuiltinCommand {
             Ctx => "查看上下文快照",
             Memory => "查看记忆引用",
             Tree => "打开文件树",
+            Search => "搜索本次对话：/search 关键词",
             Automation => "自动化任务",
             Status => "查看状态",
             Doctor => "系统诊断",
@@ -134,6 +138,21 @@ impl BuiltinCommand {
             Open => "侧边栏聚焦并展开指定路径 → /open <path>",
         }
     }
+}
+
+fn notice(state: &mut WorkbenchState, content: String) -> Vec<UiEffect> {
+    state.chat.messages.push(ChatMessage {
+        role: ChatRole::System,
+        content,
+    });
+    state.main_tab = super::state::MainTab::Chat;
+    vec![UiEffect::Render]
+}
+
+fn show_sidebar(state: &mut WorkbenchState) -> Vec<UiEffect> {
+    state.manual_sidebar = Some(false);
+    state.collapse.sidebar = false;
+    vec![UiEffect::SwitchActivity(state.active_activity)]
 }
 
 /// 解析 "/cmd args" → 产生副作用
@@ -166,7 +185,10 @@ pub fn dispatch(state: &mut WorkbenchState, raw: &str) -> Vec<UiEffect> {
         },
         "plan" => vec![UiEffect::SwitchMode(ModeKind::Plan)],
         "model" | "models" => dispatch_model(state, args),
-        "compact" => vec![UiEffect::Render],
+        "compact" => {
+            let result = crate::context::session::context_compact(&state.session, None);
+            notice(state, result.to_string())
+        }
         "new" => vec![UiEffect::NewSession],
         "sessions" => {
             state.active_activity = ActivityKind::Sessions;
@@ -174,9 +196,81 @@ pub fn dispatch(state: &mut WorkbenchState, raw: &str) -> Vec<UiEffect> {
             vec![UiEffect::SwitchActivity(ActivityKind::Sessions)]
         }
         "restore" => vec![UiEffect::RestoreSession],
-        "export" => vec![UiEffect::Render],
-        "skills" => vec![UiEffect::Render],
-        "mcp" => vec![UiEffect::Render],
+        "export" => {
+            if args.is_empty() {
+                return notice(state, "用法：/export <新文件路径>".into());
+            }
+            use std::io::Write;
+            let mut output = Vec::new();
+            for msg in &state.chat.messages {
+                output.extend_from_slice(format!("{:?}: {}\n\n", msg.role, msg.content).as_bytes());
+            }
+            let result = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(args)
+                .and_then(|mut file| file.write_all(&output));
+            notice(
+                state,
+                match result {
+                    Ok(()) => format!("已导出到 {args}"),
+                    Err(e) => format!("导出失败：{e}"),
+                },
+            )
+        }
+        "skills" => {
+            state.active_sidebar = SlotId::LeftSidebarSkills;
+            state.active_activity = ActivityKind::Skills;
+            state.sidebar_result = match crate::persistence::config::Config::load() {
+                Ok(cfg) => {
+                    let dir = crate::tools::skill_tools::resolve_skills_dir(&cfg.skills.skills_dir);
+                    match crate::skills::loader::SkillLoader::new(&dir).load_all() {
+                        Ok(skills) if skills.is_empty() => "无目录技能".into(),
+                        Ok(skills) => skills
+                            .into_iter()
+                            .map(|s| s.name)
+                            .collect::<Vec<_>>()
+                            .join("\n"),
+                        Err(e) => format!("读取技能失败：{e}"),
+                    }
+                }
+                Err(e) => format!("读取配置失败：{e}"),
+            };
+            show_sidebar(state)
+        }
+        "search" => {
+            state.active_sidebar = SlotId::LeftSidebarSearch;
+            state.active_activity = ActivityKind::Search;
+            let matches = state
+                .chat
+                .messages
+                .iter()
+                .filter(|m| !args.is_empty() && m.content.contains(args))
+                .map(|m| m.content.as_str())
+                .collect::<Vec<_>>();
+            state.sidebar_result = if args.is_empty() {
+                "用法：/search 关键词".into()
+            } else if matches.is_empty() {
+                "当前对话无匹配消息".into()
+            } else {
+                matches.join("\n")
+            };
+            show_sidebar(state)
+        }
+        "mcp" => {
+            let text = match crate::persistence::config::Config::load() {
+                Ok(cfg) if cfg.mcp.servers.is_empty() => "无已配置的 MCP 服务".into(),
+                Ok(cfg) => cfg
+                    .mcp
+                    .servers
+                    .into_iter()
+                    .map(|s| s.name)
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+                Err(e) => format!("读取 MCP 配置失败：{e}"),
+            };
+            notice(state, text)
+        }
         "ctx" => vec![UiEffect::SwitchRailTab(RailTab::Context)],
         "memory" => vec![UiEffect::SwitchRailTab(RailTab::Memory)],
         "tree" => {
@@ -195,9 +289,25 @@ pub fn dispatch(state: &mut WorkbenchState, raw: &str) -> Vec<UiEffect> {
             state.sidebar_open_path = Some(PathBuf::from(path));
             vec![UiEffect::SwitchActivity(ActivityKind::Files)]
         }
-        "automation" => vec![UiEffect::Render],
-        "status" => vec![UiEffect::Render],
-        "doctor" => vec![UiEffect::Render],
+        "automation" => vec![UiEffect::SwitchRailTab(RailTab::Tasks)],
+        "status" => {
+            let text = format!(
+                "会话 {} · 模型 {} · {:?} · token {}/{}",
+                state.session,
+                state.model,
+                state.connection,
+                state.token_usage.used,
+                state.token_usage.budget
+            );
+            notice(state, text)
+        }
+        "doctor" => {
+            let report = match crate::persistence::config::Config::load() {
+                Ok(cfg) => crate::doctor::run_doctor_with_config(&cfg),
+                Err(e) => format!("读取诊断配置失败：{e}"),
+            };
+            notice(state, report)
+        }
         "help" => {
             state.help_open = true;
             vec![UiEffect::ShowHelp]
@@ -490,6 +600,44 @@ mod tests {
             "命令数应 >= 17，实际 {}",
             all_commands().len()
         );
+    }
+
+    #[test]
+    fn search_projects_only_matching_messages_and_opens_sidebar() {
+        let mut state = WorkbenchState::new("s1".into(), "m".into());
+        for text in ["before", "needle here", "after"] {
+            state.chat.messages.push(ChatMessage {
+                role: ChatRole::User,
+                content: text.into(),
+            });
+        }
+        dispatch(&mut state, "/search needle");
+        assert_eq!(state.sidebar_result, "needle here");
+        assert_eq!(state.active_sidebar, SlotId::LeftSidebarSearch);
+        assert!(!state.collapse.sidebar);
+    }
+
+    #[test]
+    fn export_writes_transcript_without_overwriting_existing_file() {
+        let path = std::env::temp_dir().join(format!("conversation {}.txt", uuid::Uuid::new_v4()));
+        let mut state = WorkbenchState::new("s1".into(), "m".into());
+        state.chat.messages.push(ChatMessage {
+            role: ChatRole::User,
+            content: "first turn".into(),
+        });
+        let cmd = format!("/export {}", path.display());
+        dispatch(&mut state, &cmd);
+        let first = std::fs::read_to_string(&path).unwrap();
+        assert!(first.contains("first turn"));
+        dispatch(&mut state, &cmd);
+        assert!(state
+            .chat
+            .messages
+            .last()
+            .unwrap()
+            .content
+            .contains("导出失败"));
+        assert_eq!(std::fs::read_to_string(path).unwrap(), first);
     }
 
     #[test]

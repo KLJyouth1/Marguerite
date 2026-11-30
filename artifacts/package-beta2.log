@@ -1,0 +1,889 @@
+﻿[package] gate: mode=governance checks=8 pass=7 fail=1 skip=0 not_run=0 -> red
+[package][WARN] gate is NOT green; the manifest will record the red state verbatim.
+[package] internal channel forces -NoMsi: WiX rejects pre-release version identifiers.
+[package] updater pubkey matches C:\Users\Administrator\.marguerite\keys\marguerite-updater.key.pub
+[package] updater signing key detected (C:\Users\Administrator\.marguerite\keys\marguerite-updater.key): .sig + latest.json will be produced.
+[package][WARN] no Authenticode certificate (MARGUERITE_WINDOWS_CERT_THUMBPRINT or -CertThumbprint).
+[package][WARN]   impact: installers are UNSIGNED (-unsigned suffix), Windows SmartScreen will warn users.
+[package] overlay written: D:\Downloads\Marguerite\artifacts\package\internal\overlay-0.2.24-beta.2.json
+[package] channel=internal canonical=0.2.24 version=0.2.24-beta.2 commit=2101092 dirty=True
+[package] stamped D:\Downloads\Marguerite\gui\src-tauri\Cargo.toml -> 0.2.24-beta.2 (will be restored)
+[package] calling scripts\package_full.cmd internal
+============================================================
+ Marguerite 全量打包（Release v0.1.4）
+ 仓库 : D:\Downloads\Marguerite
+ Tauri: D:\Downloads\Marguerite\gui\src-tauri
+ 构建 : D:\cargo-target\marguerite-full-package-internal
+============================================================
+[1/7] 清理构建目录: D:\cargo-target\marguerite-full-package-internal
+[2/7] 清理 webui/dist.old* 旧目录 ...
+[2/7] 嵌入 Web UI（webui/dist -> gui/src-tauri/webui/dist）
+      前端产物入口检查通过（index.html 存在）。
+      完成。
+[3/7] 同步全量 skills 到 gui/src-tauri/skills
+      完成。
+[4/7] 收集全量资源到 gui/src-tauri/resources/
+[4c-bis] 复制 webui/dist -> resources/pyengine/src/opensquilla/gateway/static/dist
+      桌面控制台就位（index.html + assets + pets/）.
+      完成。
+[5/7] 校验 bundle overlay（resources = webui/dist + skills + resources/*, targets = [msi,nsis]）
+[PASS] 暂存 LICENSE -> D:\Downloads\Marguerite\gui\src-tauri\resources\LICENSE
+[PASS] 暂存 THIRD_PARTY_NOTICES.md -> D:\Downloads\Marguerite\gui\src-tauri\resources\THIRD_PARTY_NOTICES.md
+[PASS] 暂存 pyengine/THIRD_PARTY_NOTICES.md -> D:\Downloads\Marguerite\gui\src-tauri\resources\pyengine\THIRD_PARTY_NOTICES.md
+[PASS] 暂存 licenses/rust.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\rust.json
+[PASS] 暂存 licenses/webui.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\webui.json
+[PASS] 暂存 licenses/pyengine.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\pyengine.json
+      overlay: D:\Downloads\Marguerite\artifacts\package\internal\overlay-0.2.24-beta.2.json
+      完成。
+[5b] Git LFS 指针守卫（模型资源必须是真实二进制）...
+[router-guard] bundle root: pyengine\src\opensquilla\squilla_router\models\v4.2_phase3_inference
+[router-guard]   manifest: artifact_manifest.json (18 verified)
+[router-guard]   OK — artifacts are real and match the manifest
+
+[router-guard] OK — bundle is complete and verified.
+[5b-2] Wallclock assertion gate (scripts\check-wallclock-assertions.py)...
+SCANNED_FILES=2524 TOTAL_FILES=2524
+[STOCK] 10 处真墙钟断言未处置（已登记为存量，不计入通过）：core/src/automation/audit.rs:1007, core/src/cli/pipe_input.rs:237, core/src/desktop_automation/uia_driver.rs:1446, core/src/desktop_automation/uia_driver.rs:1450, core/src/desktop_automation/uia_driver.rs:1475, core/src/gateway/chat.rs:6484, core/src/gateway/chat.rs:6748, core/src/harness/dsh_plugin_host.rs:442, core/src/pyengine/client.rs:739, core/src/sandbox/provider.rs:495
+[PASS] 墙钟断言：126 处已登记，无新增（基线 42 个文件）
+[5b-3] MCP readiness honesty gate (scripts\check-mcp-honesty.py)...
+[NOTE] 证据目录不存在（C:\Users\Administrator\.marguerite\mcp\evidence）：本次未验证任何真实 server，只跑夹具自证。
+[WARN] UV_CACHE_DIR=E:\caches\uv 指向 E 盘（本机读不返回，uvx 会静默卡死），已改用 D:\temp\mcp-honesty-uv-cache
+POSITIVE_CASES=2 PASS=2 NEGATIVE_CASES=3 RED=3
+check-mcp-honesty: PASS (0 servers, 0 evidence；判据已自证)
+[5c] 编译 Python 侧车为原生码（scripts\compile_pyengine_native.py）...
+bundled interpreter : 3.12 (python312.lib)
+cython              : Cython version 3.3.1
+compiler            : E:\VSCode\VC\Auxiliary\Build\vcvars64.bat
+modules to compile  : 915
+declared exclusions : 147
+  - cli/main: runpy -m entry point (core/src/pyengine/sidecar.rs)
+  - sandbox/backend/bubblewrap: reads sibling source linux_exec_wrapper.py via with_name()
+  - sandbox/backend/linux_proxy_bridge: reads its own __file__ as text at runtime; reads sibling source linux_exec_wrapper.py via with_name()
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/media_assets_collect: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/media_bind_validate: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/media_slots_normalize: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/webpage_source: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/webpage_source_validate: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/webpage_write: bundled skill script, executed as a file
+  - skills/bundled/audio-cog/scripts/openrouter_audio: bundled skill script, executed as a file
+  - skills/bundled/awesome-webpage-image-download/scripts/image_download: bundled skill script, executed as a file
+  - skills/bundled/deep-research/scripts/compile: bundled skill script, executed as a file
+  - skills/bundled/deep-research/scripts/iterate: bundled skill script, executed as a file
+  - skills/bundled/deep-research/scripts/plan: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/create_docx: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/edit_docx: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/export_markdown_docx: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/inspect_docx: bundled skill script, executed as a file
+  - skills/bundled/git-diff/scripts/git_diff: bundled skill script, executed as a file
+  - skills/bundled/history-explorer/scripts/explore: bundled skill script, executed as a file
+  - skills/bundled/html-to-pdf/scripts/render: bundled skill script, executed as a file
+  - skills/bundled/http-fetch/scripts/http_fetch: bundled skill script, executed as a file
+  - skills/bundled/latex-compile/scripts/compile: bundled skill script, executed as a file
+  - skills/bundled/multi-search-engine/scripts/search: bundled skill script, executed as a file
+  - skills/bundled/nano-banana-pro-openrouter/scripts/openrouter_image: bundled skill script, executed as a file
+  - skills/bundled/nano-banana-pro/scripts/generate_image: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/com_provider: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/errors: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/excel_provider: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/office_cli: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/office_worker: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/ooxml_common: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/ppt_provider: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/schemas: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/word_provider: bundled skill script, executed as a file
+  - skills/bundled/openrouter-video-generator/scripts/openrouter_video: bundled skill script, executed as a file
+  - skills/bundled/paper-artifact-runtime/scripts/run: bundled skill script, executed as a file
+  - skills/bundled/paper-citation-integrity-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/paper-delivery-summary/scripts/render: bundled skill script, executed as a file
+  - skills/bundled/paper-experiment-stub/scripts/gen_results: bundled skill script, executed as a file
+  - skills/bundled/paper-latex-sanitizer/scripts/sanitize: bundled skill script, executed as a file
+  - skills/bundled/paper-length-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/paper-plot-stub/scripts/plot: bundled skill script, executed as a file
+  - skills/bundled/paper-quality-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/paper-refbib-stub/scripts/json_to_bib: bundled skill script, executed as a file
+  - skills/bundled/paper-source-readiness-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/extract: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/form_fill: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/merge: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/split: bundled skill script, executed as a file
+  - skills/bundled/pptx/scripts/extract_text: bundled skill script, executed as a file
+  - skills/bundled/seedance-2-prompt/scripts/generate_video: bundled skill script, executed as a file
+  - skills/bundled/short-drama-delivery-audit/scripts/audit_delivery: bundled skill script, executed as a file
+  - skills/bundled/short-drama-review-normalizer/scripts/normalize: bundled skill script, executed as a file
+  - skills/bundled/skill-creator-linter/scripts/lint: bundled skill script, executed as a file
+  - skills/bundled/skill-creator-proposals/scripts/proposals: bundled skill script, executed as a file
+  - skills/bundled/skill-creator/scripts/init_skill: bundled skill script, executed as a file
+  - skills/bundled/skill-creator/scripts/package_skill: bundled skill script, executed as a file
+  - skills/bundled/skill-creator/scripts/quick_validate: bundled skill script, executed as a file
+  - skills/bundled/sqlite-memory/scripts/memory_store: bundled skill script, executed as a file
+  - skills/bundled/srt-from-script/scripts/build_srt: bundled skill script, executed as a file
+  - skills/bundled/subtitle-burner/scripts/burn: bundled skill script, executed as a file
+  - skills/bundled/text-file-read/scripts/read: bundled skill script, executed as a file
+  - skills/bundled/title-card-image/scripts/render: bundled skill script, executed as a file
+  - skills/bundled/video-merger/scripts/merge: bundled skill script, executed as a file
+  - skills/bundled/video-still-animator/scripts/animate: bundled skill script, executed as a file
+  - skills/bundled/weather/scripts/weather_fetch: bundled skill script, executed as a file
+  - skills/bundled/web-search/scripts/search: bundled skill script, executed as a file
+  - skills/bundled/xlsx/scripts/create_xlsx: bundled skill script, executed as a file
+  - skills/bundled/xlsx/scripts/edit_xlsx: bundled skill script, executed as a file
+  - skills/bundled/xlsx/scripts/inspect_xlsx: bundled skill script, executed as a file
+  - skills/dependency_summary: enumerates rglob('*.py') on disk
+  + migration/opensquilla_home: compiled despite globbing .py — globs pyengine/migrations (parents[3]), outside this tree
+  + persistence/migrator: compiled despite globbing .py — globs pyengine/migrations (parents[3]), outside this tree
+  + recovery/engine: compiled despite globbing .py — globs pyengine/migrations (parents[3]), outside this tree
+  built 100/915 (82s)
+  built 200/915 (136s)
+  built 300/915 (226s)
+  built 400/915 (352s)
+  built 500/915 (450s)
+  built 600/915 (584s)
+  built 800/915 (752s)
+  built 900/915 (830s)
+  built 915/915 (954s)
+[note] retrying 21 failed module(s) one at a time
+[note] retry recovered 1; 20 still failing
+
+compiled 895 native module(s); 167 .py still staged (1,836,299 plaintext bytes remain)
+[note] 46 module(s) already unimportable as source (not caused here)
+  - opensquilla.cli.test_manual_audit_regressions: ModuleNotFoundError: No module named 'pytest'
+  - opensquilla.contrib.swebench.dataset: ModuleNotFoundError: No module named 'datasets'
+  - opensquilla.skills.bundled.office-automation.scripts.ppt_quality.academic_deck: ModuleNotFoundError: No module named 'ppt_quality'
+  - opensquilla.skills.bundled.office-automation.scripts.ppt_quality.audit: ModuleNotFoundError: No module named 'cv2'
+  - opensquilla.skills.bundled.office-automation.scripts.ppt_quality.corrections: ModuleNotFoundError: No module named 'ppt_quality'
+[WARN] 20 module(s) failed to build and remain plaintext:
+  - cli/chat/frontend: cython: from typing import Any, Protocol | from opensquilla.cli.chat.output import ChatOutputHandle | type ChatSessionRunner = Callable[..., Coroutine[Any, Any, None]] |      ^ | ------------------------------------------------------------ | D:\temp\marguerite-native-qaleep6w\src\cli\chat\frontend.py:10:5: Syntax error in simple statement list
+  - cli/chat/launch: cython: from dataclasses import dataclass | from opensquilla.cli.chat.frontend import ChatCommandLauncher, ChatSessionRunner | type ChatCommandRunner = ChatSessionRunner |      ^ | ------------------------------------------------------------ | D:\temp\marguerite-native-qaleep6w\src\cli\chat\launch.py:9:5: Syntax error in simple statement list
+  - cli/chat_cmd: cython:         module_globals=globals(), |     ) | type _ChatCommandLaunchOverridesType = _ChatCommandLaunchOverrides |      ^ | ------------------------------------------------------------ | D:\temp\marguerite-native-qaleep6w\src\cli\chat_cmd.py:74:5: Syntax error in simple statement list
+  - cli/tui/backend/contracts: cython: def _default_classify_input(_user_input: str) -> TuiInputKind: |     return TuiInputKind.NORMAL | type TuiDispatch = Callable[[str], Awaitable[bool]] |      ^ | ------------------------------------------------------------ | D:\temp\marguerite-native-qaleep6w\src\cli\tui\backend\contracts.py:155:5: Syntax error in simple statement list
+  - cli/tui/backend/events: cython:     message: str | None = None |     metadata: dict[str, Any] = field(default_factory=dict) | type TuiEventSink = Callable[[TuiEvent], None] |      ^ | ------------------------------------------------------------ | D:\temp\marguerite-native-qaleep6w\src\cli\tui\backend\events.py:78:5: Syntax error in simple statement list
+  - cli/tui/backend/transcript: cython: from dataclasses import dataclass, replace | from opensquilla.cli.tui.backend.render_summary import sanitize_terminal_text | type TranscriptRole = str |      ^ | ------------------------------------------------------------ | D:\temp\marguerite-native-qaleep6w\src\cli\tui\backend\transcript.py:11:5: Syntax error in simple statement list
+  - cli/tui/opentui/completion: cython:     scored.sort(key=lambda item: (-item[1], item[0])) |     return scored | def fuzzy_filter[T]( |                 ^ | ------------------------------------------------------------ | D:\temp\marguerite-native-qaleep6w\src\cli\tui\opentui\completion.py:58:16: Expected '(', found '['. Did you use cdef syntax in a Python declaration? Use decorators and Python type annotations instead.
+  - cli/tui/opentui/messages: cython:     """ |     name: str | type HostToPythonMessage = ( |      ^ | ------------------------------------------------------------ | D:\temp\marguerite-native-qaleep6w\src\cli\tui\opentui\messages.py:333:5: Syntax error in simple statement list
+  - engine/turn_runner/outcome: cython:     from opensquilla.engine.types import AgentEvent | @dataclass(frozen=True) | class StageOutcome[StageOutputT]: |                   ^ | ------------------------------------------------------------ | D:\temp\marguerite-native-qaleep6w\src\engine\turn_runner\outcome.py:31:18: Expected ':', found '['
+  - gateway/rpc_workspaces: cython: from opensquilla.session.storage import ProjectSessionSnapshotMismatchError | _d = get_dispatcher() | async def _settle_despite_cancellation[T](awaitable: Awaitable[T]) -> T: |                                       ^ | ------------------------------------------------------------ | D:\temp\marguerite-native-qaleep6w\src\gateway\rpc_workspaces.py:32:38: Expected '(', found '['. Did you use cdef syntax in a Python declaration? Use decorators and Python type annotations instead.
+[OK] manifest -> gui/src-tauri/resources/pyengine/NATIVE.json
+[5d] 暂存资源卫生守卫（源码映射 / 内部文档 / 机器状态）...
+check-shipped-resources: staged bundle resources carry no shipped source (3 tree(s) checked)
+  native: 895 compiled, 147 declared, 20 build failure(s); 167 .py still staged (1,836,299 bytes)
+[6/7] 执行 cargo tauri build（MSI + NSIS，WebView2 offlineInstaller 静默内置）
+package_channel.cmd :        Debug [tauri_cli::helpers::app_paths] Found Tauri project inside D:\Downloads\Marguerite\g
+ui\src-tauri on early lookup
+所在位置 行:17 字符: 1
++ & scripts\package_channel.cmd internal 2 *> artifacts\package-beta2.l ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (       Debug [t...on early lookup:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+       Debug [tauri_cli::helpers::app_paths] resolving frontend directory from D:\Downloads\Marguerite\gui\src-tauri
+       Debug [ignore::gitignore] opened gitignore file: D:\temp\.gitignore
+       Debug [globset] built glob set; 0 literals, 3 basenames, 0 extensions, 0 prefixes, 0 suffixes, 0 required extens
+ions, 0 regexes
+       Debug [ignore::gitignore] opened gitignore file: \\?\D:\Downloads\Marguerite\.gitignore
+       Debug [globset] glob `Glob("**/mgt_*")` converted to regex: `"(?-u)^(?:/?|.*/)mgt_[^/]*$"`
+       Debug [globset] glob `Glob("**/marguerite-verify*")` converted to regex: `"(?-u)^(?:/?|.*/)marguerite\\-verify[^
+/]*$"`
+       Debug [globset] glob `Glob("gui/src-tauri/webui/dist*")` converted to regex: `"(?-u)^gui/src\\-tauri/webui/dist[
+^/]*$"`
+       Debug [globset] glob `Glob("pyengine/src/opensquilla/dist/**/*")` converted to regex: `"(?-u)^pyengine/src/opens
+quilla/dist(?:/|/.*/)[^/]*$"`
+       Debug [globset] glob `Glob("**/dist.*")` converted to regex: `"(?-u)^(?:/?|.*/)dist\\.[^/]*$"`
+       Debug [globset] glob `Glob("**/_tak*")` converted to regex: `"(?-u)^(?:/?|.*/)_tak[^/]*$"`
+       Debug [globset] glob `Glob("scripts/*.bak*")` converted to regex: `"(?-u)^scripts/[^/]*\\.bak[^/]*$"`
+       Debug [globset] glob `Glob("scripts/*-bak*")` converted to regex: `"(?-u)^scripts/[^/]*\\-bak[^/]*$"`
+       Debug [globset] glob `Glob("**/marguerite_build_target*")` converted to regex: `"(?-u)^(?:/?|.*/)marguerite_buil
+d_target[^/]*$"`
+       Debug [globset] glob `Glob("marguerite_build_target*")` converted to regex: `"(?-u)^marguerite_build_target[^/]*
+$"`
+       Debug [globset] glob `Glob("**/_tmp_[0-9]*_[0-9a-f][0-9a-f]*")` converted to regex: `"(?-u)^(?:/?|.*/)_tmp_[0-9]
+[^/]*_[0-9a-f][0-9a-f][^/]*$"`
+       Debug [globset] glob `Glob("draft_*")` converted to regex: `"(?-u)^draft_[^/]*$"`
+       Debug [globset] glob `Glob("webui/stale-tr-*")` converted to regex: `"(?-u)^webui/stale\\-tr\\-[^/]*$"`
+       Debug [globset] glob `Glob("webui/route-audit*")` converted to regex: `"(?-u)^webui/route\\-audit[^/]*$"`
+       Debug [globset] glob `Glob("webui/scripts/__tmp_*")` converted to regex: `"(?-u)^webui/scripts/__tmp_[^/]*$"`
+       Debug [globset] glob `Glob("webui/scripts/_tmp_*")` converted to regex: `"(?-u)^webui/scripts/_tmp_[^/]*$"`
+       Debug [globset] glob `Glob("webui/scripts/.tmp*")` converted to regex: `"(?-u)^webui/scripts/\\.tmp[^/]*$"`
+       Debug [globset] glob `Glob("docs/legacy/*/dist-built-artifact")` converted to regex: `"(?-u)^docs/legacy/[^/]*/d
+ist\\-built\\-artifact$"`
+       Debug [globset] glob `Glob("installer/**/bin")` converted to regex: `"(?-u)^installer(?:/|/.*/)bin$"`
+       Debug [globset] glob `Glob("installer/**/obj")` converted to regex: `"(?-u)^installer(?:/|/.*/)obj$"`
+       Debug [globset] glob `Glob("skills/**/dotnet/**/obj")` converted to regex: `"(?-u)^skills(?:/|/.*/)dotnet(?:/|/.
+*/)obj$"`
+       Debug [globset] glob `Glob("skills/**/dotnet/**/bin")` converted to regex: `"(?-u)^skills(?:/|/.*/)dotnet(?:/|/.
+*/)bin$"`
+       Debug [globset] glob `Glob("artifacts/**/*")` converted to regex: `"(?-u)^artifacts(?:/|/.*/)[^/]*$"`
+       Debug [globset] glob `Glob("artifacts/**/*")` converted to regex: `"(?-u)^artifacts(?:/|/.*/)[^/]*$"`
+       Debug [globset] glob `Glob(".tmp-*")` converted to regex: `"(?-u)^\\.tmp\\-[^/]*$"`
+       Debug [globset] glob `Glob(".tmp_*")` converted to regex: `"(?-u)^\\.tmp_[^/]*$"`
+       Debug [globset] glob `Glob("scripts/.tmp_*")` converted to regex: `"(?-u)^scripts/\\.tmp_[^/]*$"`
+       Debug [globset] glob `Glob("webui/tmp-*")` converted to regex: `"(?-u)^webui/tmp\\-[^/]*$"`
+       Debug [globset] built glob set; 48 literals, 25 basenames, 9 extensions, 0 prefixes, 0 suffixes, 11 required ext
+ensions, 28 regexes
+       Debug [ignore::gitignore] opened gitignore file: \\?\D:\Downloads\Marguerite\.git\info\exclude
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\resources\modes\.plan.yaml.23544.11359dcb-32
+b9-4086-8961-84fc7227438e.tmpdir: Ignore(IgnoreMatch(Hidden))
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\resources\modes\.bloom.yaml.23544.e6829d44-c
+f7e-479b-9517-10a3338c952d.tmpdir: Ignore(IgnoreMatch(Hidden))
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\resources\pyengine\.python-version: Ignore(I
+gnoreMatch(Hidden))
+       Debug [ignore::gitignore] opened gitignore file: D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\.gi
+tignore
+       Debug [globset] glob `Glob("**/*~")` converted to regex: `"(?-u)^(?:/?|.*/)[^/]*\\~$"`
+       Debug [globset] glob `Glob("**/*.py[cod]")` converted to regex: `"(?-u)^(?:/?|.*/)[^/]*\\.py[cod]$"`
+       Debug [globset] built glob set; 0 literals, 12 basenames, 10 extensions, 0 prefixes, 0 suffixes, 0 required exte
+nsions, 2 regexes
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\.mcp.json: Ignore(Igno
+reMatch(Hidden))
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\.claude: Ignore(Ignore
+Match(Hidden))
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\.claude-plugin: Ignore
+(IgnoreMatch(Hidden))
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\.cursor: Ignore(Ignore
+Match(Hidden))
+       Debug [ignore::walk] ignoring D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\.gitignore: Ignore(Ign
+oreMatch(Hidden))
+       Debug [ignore::gitignore] opened gitignore file: D:\Downloads\Marguerite\gui\src-tauri\skills\blender-skills\sit
+e\.gitignore
+       Debug [globset] glob `Glob("**/npm-debug.log*")` converted to regex: `"(?-u)^(?:/?|.*/)npm\\-debug\\.log[^/]*$"`
+       Debug [globset] glob `Glob("**/yarn-debug.log*")` converted to regex: `"(?-u)^(?:/?|.*/)yarn\\-debug\\.log[^/]*$
+"`
+       Debug [globset] glob `Glob("**/yarn-error.log*")` converted to regex: `"(?-u)^(?:/?|.*/)yarn\\-error\\.log[^/]*$
+"`
+       Debug [globset] built glob set; 4 literals, 9 basenames, 1 extensions, 0 prefixes, 0 suffixes, 0 required extens
+ions, 3 regexes
+        Info [tauri_cli::build] Looking up installed tauri packages to check mismatched versions...
+     Running [tauri_cli::helpers] beforeBuildCommand `echo front-end is prebuilt into webui/dist by scripts/package_app
+.cmd`
+       Debug [tauri_cli::helpers] Setting environment for hook {"TAURI_ENV_PLATFORM_VERSION": "10.0.22631", "TAURI_ENV_
+ARCH": "x86_64", "TAURI_ENV_FAMILY": "windows", "TAURI_ENV_TARGET_TRIPLE": "x86_64-pc-windows-msvc", "TAURI_ENV_PLATFOR
+M": "windows"}
+     Running [tauri_cli] Command `cmd /S /C echo front-end is prebuilt into webui/dist by scripts/package_app.cmd`
+front-end is prebuilt into webui/dist by scripts/package_app.cmd
+     Running [tauri_cli] Command `cargo build --no-default-features --features internal --bins --features tauri/custom-
+protocol --release`
+[1m[92m   Compiling[0m proc-macro2 v1.0.107
+[1m[92m   Compiling[0m unicode-ident v1.0.24
+[1m[92m   Compiling[0m quote v1.0.47
+[1m[92m   Compiling[0m cfg-if v1.0.4
+[1m[92m   Compiling[0m serde_core v1.0.229
+[1m[92m   Compiling[0m windows-link v0.2.1
+[1m[92m   Compiling[0m shlex v2.0.1
+[1m[92m   Compiling[0m find-msvc-tools v0.1.11
+[1m[92m   Compiling[0m parking_lot_core v0.9.12
+[1m[92m   Compiling[0m zmij v1.0.23
+[1m[92m   Compiling[0m version_check v0.9.5
+[1m[92m   Compiling[0m thiserror v2.0.20
+[1m[92m   Compiling[0m icu_properties_data v2.3.0
+[1m[92m   Compiling[0m icu_normalizer_data v2.3.0
+[1m[92m   Compiling[0m serde v1.0.229
+[1m[92m   Compiling[0m windows-sys v0.61.2
+[1m[92m   Compiling[0m strsim v0.11.1
+[1m[92m   Compiling[0m ident_case v1.0.1
+[1m[92m   Compiling[0m smallvec v1.15.2
+[1m[92m   Compiling[0m once_cell v1.21.4
+[1m[92m   Compiling[0m autocfg v1.5.1
+[1m[92m   Compiling[0m itoa v1.0.18
+[1m[92m   Compiling[0m siphasher v1.0.3
+[1m[92m   Compiling[0m fastrand v2.5.0
+[1m[92m   Compiling[0m stable_deref_trait v1.2.1
+[1m[92m   Compiling[0m getrandom v0.4.3
+[1m[92m   Compiling[0m log v0.4.33
+[1m[92m   Compiling[0m memchr v2.8.3
+[1m[92m   Compiling[0m phf_shared v0.13.1
+[1m[92m   Compiling[0m cc v1.4.3
+[1m[92m   Compiling[0m allocator-api2 v0.2.21
+[1m[92m   Compiling[0m equivalent v1.0.2
+[1m[92m   Compiling[0m pin-project-lite v0.2.17
+[1m[92m   Compiling[0m phf_generator v0.13.1
+[1m[92m   Compiling[0m time-core v0.1.9
+[1m[92m   Compiling[0m fnv v1.0.7
+[1m[92m   Compiling[0m num-conv v0.2.2
+[1m[92m   Compiling[0m generic-array v0.14.7
+[1m[92m   Compiling[0m hashbrown v0.17.1
+[1m[92m   Compiling[0m bytes v1.12.1
+[1m[92m   Compiling[0m typeid v1.0.3
+[1m[92m   Compiling[0m windows_x86_64_msvc v0.52.6
+[1m[92m   Compiling[0m serde_json v1.0.151
+[1m[92m   Compiling[0m syn v2.0.119
+[1m[92m   Compiling[0m syn v3.0.3
+[1m[92m   Compiling[0m foldhash v0.2.0
+[1m[92m   Compiling[0m phf_codegen v0.13.1
+[1m[92m   Compiling[0m erased-serde v0.4.10
+[1m[92m   Compiling[0m litemap v0.8.3
+[1m[92m   Compiling[0m anyhow v1.0.104
+[1m[92m   Compiling[0m indexmap v2.14.2
+[1m[92m   Compiling[0m writeable v0.6.4
+[1m[92m   Compiling[0m scopeguard v1.2.0
+[1m[92m   Compiling[0m utf8_iter v1.0.4
+[1m[92m   Compiling[0m lock_api v0.4.14
+[1m[92m   Compiling[0m getrandom v0.2.17
+[1m[92m   Compiling[0m new_debug_unreachable v1.0.6
+[1m[92m   Compiling[0m string_cache_codegen v0.6.1
+[1m[92m   Compiling[0m precomputed-hash v0.1.1
+[1m[92m   Compiling[0m parking_lot v0.12.5
+[1m[92m   Compiling[0m winnow v1.0.4
+[1m[92m   Compiling[0m http v1.5.0
+[1m[92m   Compiling[0m bitflags v2.13.1
+[1m[92m   Compiling[0m string_cache v0.9.0
+[1m[92m   Compiling[0m dtoa v1.0.11
+[1m[92m   Compiling[0m toml_parser v1.1.3+spec-1.1.0
+[1m[92m   Compiling[0m toml_writer v1.1.2+spec-1.1.0
+[1m[92m   Compiling[0m web_atoms v0.2.6
+[1m[92m   Compiling[0m libc v0.2.189
+[1m[92m   Compiling[0m percent-encoding v2.3.2
+[1m[92m   Compiling[0m dtoa-short v0.3.5
+[1m[92m   Compiling[0m tendril v0.5.1
+[1m[92m   Compiling[0m selectors v0.38.0
+[1m[92m   Compiling[0m semver v1.0.28
+[1m[92m   Compiling[0m toml_datetime v1.1.1+spec-1.1.0
+[1m[92m   Compiling[0m serde_spanned v1.1.1
+[1m[92m   Compiling[0m form_urlencoded v1.2.2
+[1m[92m   Compiling[0m toml v1.1.4+spec-1.1.0
+[1m[92m   Compiling[0m uuid v1.24.1
+[1m[92m   Compiling[0m aho-corasick v1.1.5
+[1m[92m   Compiling[0m indexmap v1.9.3
+[1m[92m   Compiling[0m alloc-no-stdlib v3.0.0
+[1m[92m   Compiling[0m regex-syntax v0.8.11
+[1m[92m   Compiling[0m camino v1.2.5
+[1m[92m   Compiling[0m alloc-stdlib v0.3.0
+[1m[92m   Compiling[0m servo_arc v0.4.3
+[1m[92m   Compiling[0m deranged v0.5.8
+[1m[92m   Compiling[0m schemars v0.8.22
+[1m[92m   Compiling[0m web-time v1.1.0
+[1m[92m   Compiling[0m rustc-hash v2.1.3
+[1m[92m   Compiling[0m hashbrown v0.12.3
+[1m[92m   Compiling[0m powerfmt v0.2.0
+[1m[92m   Compiling[0m bit-vec v0.8.0
+[1m[92m   Compiling[0m winapi-util v0.1.11
+[1m[92m   Compiling[0m bit-set v0.8.0
+[1m[92m   Compiling[0m cfb v0.14.0
+[1m[92m   Compiling[0m same-file v1.0.6
+[1m[92m   Compiling[0m brotli-decompressor v6.0.1
+[1m[92m   Compiling[0m quick-xml v0.41.0
+[1m[92m   Compiling[0m synstructure v0.13.2
+[1m[92m   Compiling[0m darling_core v0.23.0
+[1m[92m   Compiling[0m serde_derive_internals v0.29.1
+[1m[92m   Compiling[0m regex-automata v0.4.18
+[1m[92m   Compiling[0m time v0.3.55
+[1m[92m   Compiling[0m dyn-clone v1.0.20
+[1m[92m   Compiling[0m base64 v0.22.1
+[1m[92m   Compiling[0m tauri-utils v2.10.2
+[1m[92m   Compiling[0m dunce v1.0.5
+[1m[92m   Compiling[0m getrandom v0.3.4
+[1m[92m   Compiling[0m brotli v9.0.0
+[1m[92m   Compiling[0m serde-untagged v0.1.9
+[1m[92m   Compiling[0m infer v0.22.0
+[1m[92m   Compiling[0m walkdir v2.5.0
+[1m[92m   Compiling[0m windows-strings v0.5.1
+[1m[92m   Compiling[0m windows-result v0.4.1
+[1m[92m   Compiling[0m ctor v1.0.13
+[1m[92m   Compiling[0m glob v0.3.4
+[1m[92m   Compiling[0m crossbeam-utils v0.8.22
+[1m[92m   Compiling[0m heck v0.5.0
+[1m[92m   Compiling[0m tracing-core v0.1.36
+[1m[92m   Compiling[0m zerocopy v0.8.56
+[1m[92m   Compiling[0m crc32fast v1.5.0
+[1m[92m   Compiling[0m subtle v2.6.1
+[1m[92m   Compiling[0m serde_derive v1.0.229
+[1m[92m   Compiling[0m zerovec-derive v0.11.5
+[1m[92m   Compiling[0m displaydoc v0.2.7
+[1m[92m   Compiling[0m thiserror-impl v2.0.20
+[1m[92m   Compiling[0m cssparser-macros v0.7.1
+[1m[92m   Compiling[0m tokio-macros v2.7.2
+[1m[92m   Compiling[0m zerofrom-derive v0.1.7
+[1m[92m   Compiling[0m yoke-derive v0.8.2
+[1m[92m   Compiling[0m phf_macros v0.13.1
+[1m[92m   Compiling[0m derive_more-impl v2.1.1
+[1m[92m   Compiling[0m regex v1.13.1
+[1m[92m   Compiling[0m schemars_derive v0.8.22
+[1m[92m   Compiling[0m windows-interface v0.59.3
+[1m[92m   Compiling[0m darling_macro v0.23.0
+[1m[92m   Compiling[0m windows-implement v0.60.2
+[1m[92m   Compiling[0m tracing-attributes v0.1.31
+[1m[92m   Compiling[0m phf v0.13.1
+[1m[92m   Compiling[0m darling v0.23.0
+[1m[92m   Compiling[0m serde_with_macros v3.22.0
+[1m[92m   Compiling[0m zerofrom v0.1.8
+[1m[92m   Compiling[0m cssparser v0.37.0
+[1m[92m   Compiling[0m yoke v0.8.3
+[1m[92m   Compiling[0m zerovec v0.11.8
+[1m[92m   Compiling[0m zerotrie v0.2.5
+[1m[92m   Compiling[0m derive_more v2.1.1
+[1m[92m   Compiling[0m vswhom-sys v0.1.3
+[1m[92m   Compiling[0m markup5ever v0.39.0
+[1m[92m   Compiling[0m tinystr v0.8.4
+[1m[92m   Compiling[0m potential_utf v0.1.6
+[1m[92m   Compiling[0m html5ever v0.39.0
+[1m[92m   Compiling[0m num-traits v0.2.19
+[1m[92m   Compiling[0m icu_locale_core v2.3.0
+[1m[92m   Compiling[0m icu_collections v2.3.0
+[1m[92m   Compiling[0m serde_with v3.22.0
+[1m[92m   Compiling[0m tracing v0.1.44
+[1m[92m   Compiling[0m windows-targets v0.52.6
+[1m[92m   Compiling[0m dom_query v0.28.0
+[1m[92m   Compiling[0m icu_provider v2.3.0
+[1m[92m   Compiling[0m socket2 v0.6.5
+[1m[92m   Compiling[0m mio v1.2.2
+[1m[92m   Compiling[0m icu_properties v2.3.0
+[1m[92m   Compiling[0m icu_normalizer v2.3.0
+[1m[92m   Compiling[0m jsonptr v0.7.1
+[1m[92m   Compiling[0m cargo-platform v0.1.9
+[1m[92m   Compiling[0m plist v1.10.0
+[1m[92m   Compiling[0m cargo_metadata v0.19.2
+[1m[92m   Compiling[0m json-patch v4.2.0
+[1m[92m   Compiling[0m tokio v1.53.1
+[1m[92m   Compiling[0m idna_adapter v1.2.2
+[1m[92m   Compiling[0m typenum v1.20.1
+[1m[92m   Compiling[0m idna v1.1.0
+[1m[92m   Compiling[0m futures-core v0.3.34
+[1m[92m   Compiling[0m windows-sys v0.59.0
+[1m[92m   Compiling[0m rand_core v0.6.4
+[1m[92m   Compiling[0m url v2.5.8
+[1m[92m   Compiling[0m vswhom v0.1.0
+[1m[92m   Compiling[0m windows-core v0.62.2
+[1m[92m   Compiling[0m rustc_version v0.4.1
+[1m[92m   Compiling[0m urlpattern v0.6.0
+[1m[92m   Compiling[0m option-ext v0.2.0
+[1m[92m   Compiling[0m crypto-common v0.1.7
+[1m[92m   Compiling[0m dirs-sys v0.5.0
+[1m[92m   Compiling[0m cargo_toml v1.0.1
+[1m[92m   Compiling[0m dirs v7.0.0
+[1m[92m   Compiling[0m windows-threading v0.2.1
+[1m[92m   Compiling[0m simd-adler32 v0.3.10
+[1m[92m   Compiling[0m unicode-segmentation v1.13.3
+[1m[92m   Compiling[0m static_vcruntime v3.0.0
+[1m[92m   Compiling[0m windows-future v0.3.2
+[1m[92m   Compiling[0m windows-collections v0.3.2
+[1m[92m   Compiling[0m windows-numerics v0.3.1
+[1m[92m   Compiling[0m adler2 v2.0.1
+[1m[92m   Compiling[0m miniz_oxide v0.8.9
+[1m[92m   Compiling[0m windows v0.62.2
+[1m[92m   Compiling[0m time-macros v0.2.32
+[1m[92m   Compiling[0m zeroize v1.9.0
+[1m[92m   Compiling[0m rustls-pki-types v1.15.1
+[1m[92m   Compiling[0m flate2 v1.1.9
+[1m[92m   Compiling[0m winreg v0.55.0
+[1m[92m   Compiling[0m embed-resource v3.0.11
+[1m[92m   Compiling[0m crossbeam-channel v0.5.16
+[1m[92m   Compiling[0m tauri-winres v0.3.6
+[1m[92m   Compiling[0m ring v0.17.14
+[1m[92m   Compiling[0m futures-sink v0.3.34
+[1m[92m   Compiling[0m ppv-lite86 v0.2.21
+[1m[92m   Compiling[0m slab v0.4.12
+[1m[92m   Compiling[0m raw-window-handle v0.6.2
+[1m[92m   Compiling[0m httparse v1.10.1
+[1m[92m   Compiling[0m winapi v0.3.9
+[1m[92m   Compiling[0m tree-sitter-language v0.1.7
+[1m[92m   Compiling[0m dpi v0.1.2
+[1m[92m   Compiling[0m webview2-com-sys v0.39.1
+[1m[92m   Compiling[0m ahash v0.8.12
+[1m[92m   Compiling[0m windows-version v0.1.7
+[1m[92m   Compiling[0m untrusted v0.9.0
+[1m[92m   Compiling[0m rustversion v1.0.23
+[1m[92m   Compiling[0m futures-macro v0.3.34
+[1m[92m   Compiling[0m cookie v0.18.2
+[1m[92m   Compiling[0m futures-task v0.3.34
+[1m[92m   Compiling[0m rustls v0.23.43
+[1m[92m   Compiling[0m block-buffer v0.10.4
+[1m[92m   Compiling[0m futures-util v0.3.34
+[1m[92m   Compiling[0m fdeflate v0.3.7
+[1m[92m   Compiling[0m webview2-com-macros v0.8.1
+[1m[92m   Compiling[0m http-body v1.1.0
+[1m[92m   Compiling[0m windows_x86_64_msvc v0.53.1
+[1m[92m   Compiling[0m cpufeatures v0.2.17
+[1m[92m   Compiling[0m pkg-config v0.3.34
+[1m[92m   Compiling[0m mime v0.3.17
+[1m[92m   Compiling[0m rustls-webpki v0.103.14
+[1m[92m   Compiling[0m png v0.18.1
+[1m[92m   Compiling[0m tauri-plugin v2.7.2
+[1m[92m   Compiling[0m tauri-build v2.7.4
+[1m[92m   Compiling[0m digest v0.10.7
+[1m[92m   Compiling[0m rand_core v0.9.5
+[1m[92m   Compiling[0m wry v0.57.0
+[1m[92m   Compiling[0m byteorder v1.5.0
+[1m[92m   Compiling[0m tower-service v0.3.3
+[1m[92m   Compiling[0m ryu v1.0.23
+[1m[92m   Compiling[0m tauri-runtime v2.12.2
+[1m[92m   Compiling[0m muda v0.20.0
+[1m[92m   Compiling[0m sha2 v0.10.9
+[1m[92m   Compiling[0m ico v0.6.0
+[1m[92m   Compiling[0m rand_chacha v0.9.0
+[1m[92m   Compiling[0m tokio-util v0.7.19
+[1m[92m   Compiling[0m keyboard-types v0.8.3
+[1m[92m   Compiling[0m atomic-waker v1.1.2
+[1m[92m   Compiling[0m tauri-runtime-wry v2.12.3
+[1m[92m   Compiling[0m base64 v0.23.1
+[1m[92m   Compiling[0m crossbeam-epoch v0.9.20
+[1m[92m   Compiling[0m tray-icon v0.25.1
+[1m[92m   Compiling[0m try-lock v0.2.5
+[1m[92m   Compiling[0m either v1.17.0
+[1m[92m   Compiling[0m pxfm v0.1.30
+[1m[92m   Compiling[0m want v0.3.1
+[1m[92m   Compiling[0m h2 v0.4.17
+[1m[92m   Compiling[0m tauri-codegen v2.7.4
+[1m[92m   Compiling[0m windows-targets v0.53.5
+[1m[92m   Compiling[0m rand v0.9.5
+[1m[92m   Compiling[0m softbuffer v0.4.8
+[1m[92m   Compiling[0m num-integer v0.1.47
+[1m[92m   Compiling[0m futures-channel v0.3.34
+[1m[92m   Compiling[0m serialize-to-javascript-impl v0.1.2
+[1m[92m   Compiling[0m darling_core v0.20.11
+[1m[92m   Compiling[0m crossbeam-deque v0.8.7
+[1m[92m   Compiling[0m encode_unicode v1.0.0
+[1m[92m   Compiling[0m moxcms v0.8.1
+[1m[92m   Compiling[0m unicode-width v0.2.2
+[1m[92m   Compiling[0m portable-atomic v1.15.0
+[1m[92m   Compiling[0m httpdate v1.0.3
+[1m[92m   Compiling[0m bytemuck v1.25.2
+[1m[92m   Compiling[0m windows-link v0.1.3
+[1m[92m   Compiling[0m byteorder-lite v0.1.0
+[1m[92m   Compiling[0m serialize-to-javascript v0.1.2
+[1m[92m   Compiling[0m windows-sys v0.60.2
+[1m[92m   Compiling[0m window-vibrancy v0.8.1
+[1m[92m   Compiling[0m sync_wrapper v1.0.2
+[1m[92m   Compiling[0m serde_repr v0.1.21
+[1m[92m   Compiling[0m windows-registry v0.6.1
+[1m[92m   Compiling[0m ipnet v2.12.1
+[1m[92m   Compiling[0m tower-layer v0.3.3
+[1m[92m   Compiling[0m tauri v2.12.5
+[1m[92m   Compiling[0m hyper v1.11.0
+[1m[92m   Compiling[0m darling_macro v0.20.11
+[1m[92m   Compiling[0m tauri-macros v2.7.4
+[1m[92m   Compiling[0m windows_x86_64_msvc v0.48.5
+[1m[92m   Compiling[0m rayon-core v1.13.0
+[1m[92m   Compiling[0m data-encoding v2.11.1
+[1m[92m   Compiling[0m darling v0.20.11
+[1m[92m   Compiling[0m image v0.25.10
+[1m[92m   Compiling[0m hyper-util v0.1.20
+[1m[92m   Compiling[0m num-bigint v0.4.8
+[1m[92m   Compiling[0m onig_sys v69.9.3
+[1m[92m   Compiling[0m castaway v0.2.4
+[1m[92m   Compiling[0m http-body-util v0.1.5
+[1m[92m   Compiling[0m webpki-roots v1.0.9
+[1m[92m   Compiling[0m paste v1.0.15
+[1m[92m   Compiling[0m thiserror v1.0.69
+[1m[92m   Compiling[0m ref-cast v1.0.27
+[1m[92m   Compiling[0m static_assertions v1.1.0
+[1m[92m   Compiling[0m webpki-roots v0.26.11
+[1m[92m   Compiling[0m derive_builder_core v0.20.2
+[1m[92m   Compiling[0m num-rational v0.4.2
+[1m[92m   Compiling[0m tower v0.5.3
+[1m[92m   Compiling[0m windows-strings v0.4.2
+[1m[92m   Compiling[0m windows-result v0.3.4
+[1m[92m   Compiling[0m console v0.15.11
+[1m[92m   Compiling[0m socks v0.3.4
+[1m[92m   Compiling[0m num-iter v0.1.46
+[1m[92m   Compiling[0m sha1 v0.10.7
+[1m[92m   Compiling[0m num-complex v0.4.6
+[1m[92m   Compiling[0m thiserror-impl v1.0.69
+[1m[92m   Compiling[0m ref-cast-impl v1.0.27
+[1m[92m   Compiling[0m esaxx-rs v0.1.10
+[1m[92m   Compiling[0m native-tls v0.2.18
+[1m[92m   Compiling[0m minimal-lexical v0.2.1
+[1m[92m   Compiling[0m lazy_static v1.5.0
+[1m[92m   Compiling[0m number_prefix v0.4.0
+[1m[92m   Compiling[0m nom v7.1.3
+[1m[92m   Compiling[0m indicatif v0.17.11
+[1m[92m   Compiling[0m num v0.4.3
+[1m[92m   Compiling[0m ureq v2.12.1
+[1m[92m   Compiling[0m windows-core v0.61.2
+[1m[92m   Compiling[0m derive_builder_macro v0.20.2
+[1m[92m   Compiling[0m rayon v1.12.0
+[1m[92m   Compiling[0m windows-targets v0.48.5
+[1m[92m   Compiling[0m tauri-plugin-fs v2.5.1
+[1m[92m   Compiling[0m console v0.16.6
+[1m[92m   Compiling[0m itertools v0.14.0
+[1m[92m   Compiling[0m hashbrown v0.14.5
+[1m[92m   Compiling[0m dirs v6.0.0
+[1m[92m   Compiling[0m inout v0.1.4
+[1m[92m   Compiling[0m schannel v0.1.29
+[1m[92m   Compiling[0m monostate-impl v0.1.18
+[1m[92m   Compiling[0m darling_core v0.24.0
+[1m[92m   Compiling[0m parking v2.2.1
+[1m[92m   Compiling[0m unit-prefix v0.5.2
+[1m[92m   Compiling[0m macro_rules_attribute-proc_macro v0.2.3
+[1m[92m   Compiling[0m base64 v0.13.1
+[1m[92m   Compiling[0m pastey v0.2.3
+[1m[92m   Compiling[0m vcpkg v0.2.15
+[1m[92m   Compiling[0m unicode-general-category v1.1.0
+[1m[92m   Compiling[0m cfg_aliases v0.1.1
+[1m[92m   Compiling[0m jsonschema-value v0.58.6
+[1m[92m   Compiling[0m borrow-or-share v0.2.4
+[1m[92m   Compiling[0m macro_rules_attribute v0.2.3
+[1m[92m   Compiling[0m fluent-uri v0.4.1
+[1m[92m   Compiling[0m nix v0.28.0
+[1m[92m   Compiling[0m spm_precompiled v0.1.4
+[1m[92m   Compiling[0m rayon-cond v0.4.0
+[1m[92m   Compiling[0m onig v6.5.3
+[1m[92m   Compiling[0m indicatif v0.18.6
+[1m[92m   Compiling[0m libsqlite3-sys v0.28.0
+[1m[92m   Compiling[0m monostate v0.1.18
+[1m[92m   Compiling[0m event-listener v5.4.2
+[1m[92m   Compiling[0m cipher v0.4.4
+[1m[92m   Compiling[0m hf-hub v0.4.3
+[1m[92m   Compiling[0m derive_builder v0.20.2
+[1m[92m   Compiling[0m windows-sys v0.48.0
+[1m[92m   Compiling[0m fraction v0.17.0
+[1m[92m   Compiling[0m tower-http v0.6.11
+[1m[92m   Compiling[0m compact_str v0.9.1
+[1m[92m   Compiling[0m rand_chacha v0.3.1
+[1m[92m   Compiling[0m darling_macro v0.24.0
+[1m[92m   Compiling[0m universal-hash v0.5.1
+[1m[92m   Compiling[0m dary_heap v0.3.9
+[1m[92m   Compiling[0m strum_macros v0.28.0
+[1m[92m   Compiling[0m deepseek-recipe-macros v0.2.0
+[1m[92m   Compiling[0m unicode-normalization-alignments v0.1.12
+[1m[92m   Compiling[0m daachorse v3.0.3
+[1m[92m   Compiling[0m num-cmp v0.1.0
+[1m[92m   Compiling[0m foldhash v0.1.5
+[1m[92m   Compiling[0m unicode_categories v0.1.1
+[1m[92m   Compiling[0m opaque-debug v0.3.1
+[1m[92m   Compiling[0m outref v0.5.2
+[1m[92m   Compiling[0m vsimd v0.8.0
+[1m[92m   Compiling[0m winreg v0.10.1
+[1m[92m   Compiling[0m instability v0.3.13
+[1m[92m   Compiling[0m bytecount v0.6.9
+[1m[92m   Compiling[0m micromap v0.3.0
+[1m[92m   Compiling[0m referencing v0.58.6
+[1m[92m   Compiling[0m tokenizers v0.23.2
+[1m[92m   Compiling[0m uuid-simd v0.8.0
+[1m[92m   Compiling[0m polyval v0.6.2
+[1m[92m   Compiling[0m hashbrown v0.15.5
+[1m[92m   Compiling[0m deepseek-recipe-core v0.2.0
+[1m[92m   Compiling[0m darling v0.24.0
+[1m[92m   Compiling[0m rand v0.8.7
+[1m[92m   Compiling[0m event-listener-strategy v0.5.4
+[1m[92m   Compiling[0m tokio-native-tls v0.3.1
+[1m[92m   Compiling[0m strum v0.28.0
+[1m[92m   Compiling[0m fancy-regex v0.19.2
+[1m[92m   Compiling[0m sharded-slab v0.1.7
+[1m[92m   Compiling[0m tungstenite v0.29.0
+[1m[92m   Compiling[0m tauri-plugin-updater v2.14.1
+[1m[92m   Compiling[0m tauri-plugin-dialog v2.7.2
+[1m[92m   Compiling[0m tauri-plugin-notification v2.7.0
+[1m[92m   Compiling[0m tauri-plugin-opener v2.5.4
+[1m[92m   Compiling[0m tauri-plugin-global-shortcut v2.3.2
+[1m[92m   Compiling[0m tao v0.37.1
+[1m[92m   Compiling[0m windows-threading v0.1.0
+[1m[92m   Compiling[0m itertools v0.13.0
+[1m[92m   Compiling[0m tokio-rustls v0.26.4
+[1m[92m   Compiling[0m serde_urlencoded v0.7.1
+[1m[92m   Compiling[0m strum_macros v0.26.4
+[1m[92m   Compiling[0m crossterm_winapi v0.9.1
+[1m[92m   Compiling[0m matchers v0.2.0
+[1m[92m   Compiling[0m email_address v0.2.9
+[1m[92m   Compiling[0m jsonschema-regex v0.58.6
+[1m[92m   Compiling[0m nu-ansi-term v0.50.3
+[1m[92m   Compiling[0m tracing-log v0.2.0
+[1m[92m   Compiling[0m async-stream-impl v0.3.6
+[1m[92m   Compiling[0m tree-sitter v0.25.10
+[1m[92m   Compiling[0m tree-sitter-rust v0.24.2
+[1m[92m   Compiling[0m tree-sitter-python v0.25.0
+[1m[92m   Compiling[0m tree-sitter-javascript v0.25.0
+[1m[92m   Compiling[0m tree-sitter-typescript v0.23.2
+[1m[92m   Compiling[0m tree-sitter-go v0.25.0
+[1m[92m   Compiling[0m thread_local v1.1.10
+[1m[92m   Compiling[0m webview2-com v0.39.1
+[1m[92m   Compiling[0m filetime v0.2.29
+[1m[92m   Compiling[0m ttf-parser v0.25.1
+[1m[92m   Compiling[0m utf-8 v0.7.6
+[1m[92m   Compiling[0m rfd v0.16.0
+[1m[92m   Compiling[0m unicode-width v0.1.14
+[1m[92m   Compiling[0m indoc v2.0.7
+[1m[92m   Compiling[0m unicode-truncate v1.1.0
+[1m[92m   Compiling[0m tungstenite v0.24.0
+[1m[92m   Compiling[0m tracing-subscriber v0.3.23
+[1m[92m   Compiling[0m strum v0.26.3
+[1m[92m   Compiling[0m owned_ttf_parser v0.25.1
+[1m[92m   Compiling[0m async-stream v0.3.6
+[1m[92m   Compiling[0m jsonschema v0.58.6
+[1m[92m   Compiling[0m hyper-rustls v0.27.9
+[1m[92m   Compiling[0m crossterm v0.28.1
+[1m[92m   Compiling[0m windows-future v0.2.1
+[1m[92m   Compiling[0m tauri-winrt-notification v0.8.1
+[1m[92m   Compiling[0m tokio-tungstenite v0.29.0
+[1m[92m   Compiling[0m hyper-tls v0.6.0
+[1m[92m   Compiling[0m async-lock v3.4.2
+[1m[92m   Compiling[0m lru v0.12.5
+[1m[92m   Compiling[0m ghash v0.5.1
+[1m[92m   Compiling[0m dirs-sys v0.4.1
+[1m[92m   Compiling[0m ctr v0.9.2
+[1m[92m   Compiling[0m aes v0.8.4
+[1m[92m   Compiling[0m hashlink v0.9.1
+[1m[92m   Compiling[0m dashmap v6.2.1
+[1m[92m   Compiling[0m filedescriptor v0.8.3
+[1m[92m   Compiling[0m windows-numerics v0.2.0
+[1m[92m   Compiling[0m windows-collections v0.2.0
+[1m[92m   Compiling[0m shared_library v0.1.9
+[1m[92m   Compiling[0m compact_str v0.8.2
+[1m[92m   Compiling[0m axum-core v0.5.6
+[1m[92m   Compiling[0m hmac v0.12.1
+[1m[92m   Compiling[0m rustls-platform-verifier v0.7.1
+[1m[92m   Compiling[0m arc-swap v1.9.2
+[1m[92m   Compiling[0m tokio-stream v0.1.19
+[1m[92m   Compiling[0m keyboard-types v0.7.0
+[1m[92m   Compiling[0m aead v0.5.2
+[1m[92m   Compiling[0m serial2 v0.2.38
+[1m[92m   Compiling[0m async-trait v0.1.92
+[1m[92m   Compiling[0m serde_path_to_error v0.1.20
+[1m[92m   Compiling[0m smallstr v0.3.1
+[1m[92m   Compiling[0m encoding_rs v0.8.35
+[1m[92m   Compiling[0m downcast-rs v1.2.1
+[1m[92m   Compiling[0m matchit v0.8.4
+[1m[92m   Compiling[0m ab_glyph_rasterizer v0.1.10
+[1m[92m   Compiling[0m data-url v0.3.2
+[1m[92m   Compiling[0m fallible-streaming-iterator v0.1.9
+[1m[92m   Compiling[0m shell-words v1.1.1
+[1m[92m   Compiling[0m twox-hash v2.1.3
+[1m[92m   Compiling[0m cassowary v0.3.0
+[1m[92m   Compiling[0m fallible-iterator v0.3.0
+[1m[92m   Compiling[0m bitflags v1.3.2
+[1m[92m   Compiling[0m unsafe-libyaml v0.2.11
+[1m[92m   Compiling[0m streaming-iterator v0.1.9
+[1m[92m   Compiling[0m symlink v0.1.0
+[1m[92m   Compiling[0m xxhash-rust v0.8.19
+[1m[92m   Compiling[0m typed-path v0.13.0
+[1m[92m   Compiling[0m tracing-appender v0.2.5
+[1m[92m   Compiling[0m rusqlite v0.31.0
+[1m[92m   Compiling[0m serde_yaml v0.9.34+deprecated
+[1m[92m   Compiling[0m ratatui v0.28.1
+[1m[92m   Compiling[0m reqwest v0.12.28
+[1m[92m   Compiling[0m deepseek-recipe v0.2.0
+[1m[92m   Compiling[0m zip v9.1.3
+[1m[92m   Compiling[0m portable-pty v0.9.0
+[1m[92m   Compiling[0m yrs v0.27.3
+[1m[92m   Compiling[0m ruzstd v0.9.0
+[1m[92m   Compiling[0m axum v0.8.9
+[1m[92m   Compiling[0m ab_glyph v0.2.32
+[1m[92m   Compiling[0m global-hotkey v0.8.0
+[1m[92m   Compiling[0m aes-gcm v0.10.3
+[1m[92m   Compiling[0m reqwest v0.13.4
+[1m[92m   Compiling[0m pbkdf2 v0.12.2
+[1m[92m   Compiling[0m windows v0.61.3
+[1m[92m   Compiling[0m dirs v5.0.1
+[1m[92m   Compiling[0m notify-rust v4.18.2
+[1m[92m   Compiling[0m tokio-tungstenite v0.24.0
+[1m[92m   Compiling[0m tar v0.4.46
+[1m[92m   Compiling[0m notify v6.1.1
+[1m[92m   Compiling[0m deepseek-recipe-encoding v0.2.0
+[1m[92m   Compiling[0m tempfile v3.27.0
+[1m[92m   Compiling[0m marguerite-gui v0.2.24-beta.2 (D:\Downloads\Marguerite\gui\src-tauri)
+[1m[92m   Compiling[0m open v5.4.1
+[1m[92m   Compiling[0m chrono v0.4.45
+[1m[92m   Compiling[0m minisign-verify v0.3.0
+[1m[92m   Compiling[0m md5 v0.8.1
+[1m[92m   Compiling[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+[1m[92m   Compiling[0m tauri-plugin-single-instance v2.4.3
+[1m[93mwarning[0m: marguerite-gui@0.2.24-beta.2: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.
+json 存在）—— 跳过 pyengine 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-re
+sources.py 已在其后校验
+[1m[93mwarning[0m: marguerite-gui@0.2.24-beta.2: STATIC_VCRUNTIME is deprecated; use build.windows.staticVCRuntime i
+n tauri.conf.json or tauri_build::WindowsAttributes::static_vc_runtime instead.
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`release` prof
+ile [optimized]]8;;\ target(s) in 9m 58s
+       Built [tauri_cli::build] application at: D:\cargo-target\marguerite-full-package-internal\release\marguerite-gui
+.exe
+        Info [tauri_bundler::bundle] Patching D:\cargo-target\marguerite-full-package-internal\release\marguerite-gui.e
+xe with bundle type information: nsis
+        Info [tauri_bundler::bundle::windows::nsis] Target: x64
+       Debug [ureq_proto::client] Call<Prepare>
+       Debug [ureq::run] HEAD https://go.microsoft.com/******
+       Debug [ureq::unversioned::resolver] Resolved: ArrayVec { len: 1, arr: [184.27.209.155:443] }
+       Debug [ureq::unversioned::transport::tcp] Connected TcpStream to 184.27.209.155:443
+       Debug [rustls::client::hs] No cached session for DnsName("go.microsoft.com")
+       Debug [rustls::client::hs] Not resuming any session
+       Debug [ureq::tls::rustls] Wrapped TLS
+       Debug [ureq_proto::client] Call<SendRequest>
+       Debug [ureq::run] Request { method: HEAD, uri: https://go.microsoft.com/******, version: HTTP/1.1, headers: {"ac
+cept-encoding": "gzip", "user-agent": "tauri-bundler/2.9.0", "accept": "*/*", "host": "go.microsoft.com"} }
+       Debug [rustls::client::hs] Using ciphersuite TLS13_AES_256_GCM_SHA384
+       Debug [rustls::client::tls13] Not resuming
+       Debug [rustls::client::tls13] TLS1.3 encrypted extensions: ServerExtensions { server_name_ack: (), unknown_exten
+sions: {10}, .. }
+       Debug [rustls::client::hs] ALPN protocol is None
+       Debug [ureq_proto::client] Call<RecvResponse>
+       Debug [ureq_proto::client] Call<Redirect>
+       Debug [ureq::run] Response { status: 302, version: HTTP/1.1, headers: {"server": "Kestrel", "content-length": "0
+", "date": "Tue, 10 Nov 2026 15:12:56 GMT", "connection": "keep-alive", "location": "******", "<NOTICE>": "6 HEADERS AR
+E REDACTED"} }
+       Debug [ureq::pool] Return to pool: PoolKey { scheme: "https", authority: go.microsoft.com, proxy: None }
+       Debug [ureq_proto::client] Call<Prepare>
+       Debug [ureq::run] Redirect (302 Found): HEAD https://msedge.sf.dl.delivery.mp.microsoft.com/******
+       Debug [ureq::run] HEAD https://msedge.sf.dl.delivery.mp.microsoft.com/******
+       Debug [ureq::unversioned::resolver] Resolved: ArrayVec { len: 1, arr: [27.44.132.62:443] }
+       Debug [ureq::unversioned::transport::tcp] Connected TcpStream to 27.44.132.62:443
+       Debug [rustls::client::hs] No cached session for DnsName("msedge.sf.dl.delivery.mp.microsoft.com")
+       Debug [rustls::client::hs] Not resuming any session
+       Debug [ureq::tls::rustls] Wrapped TLS
+       Debug [ureq_proto::client] Call<SendRequest>
+       Debug [ureq::run] Request { method: HEAD, uri: https://msedge.sf.dl.delivery.mp.microsoft.com/******, version: H
+TTP/1.1, headers: {"accept-encoding": "gzip", "user-agent": "tauri-bundler/2.9.0", "accept": "*/*", "host": "msedge.sf.
+dl.delivery.mp.microsoft.com"} }
+       Debug [rustls::client::hs] ALPN protocol is None
+       Debug [rustls::client::hs] Using ciphersuite TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+       Debug [rustls::client::tls12::server_hello] Server supports tickets
+       Debug [rustls::client::tls12] ECDHE curve is EcParameters { curve_type: NamedCurve, named_group: X25519 }
+       Debug [rustls::client::tls12] Server DNS name is DnsName("msedge.sf.dl.delivery.mp.microsoft.com")
+       Debug [ureq_proto::client] Call<RecvResponse>
+       Debug [ureq_proto::client] Call<Cleanup>
+       Debug [ureq::run] Response { status: 200, version: HTTP/1.1, headers: {"content-type": "application/octet-stream
+", "date": "Tue, 10 Nov 2026 01:20:16 GMT", "server": "Lego Server", "content-length": "214990032", "connection": "keep
+-alive", "<NOTICE>": "12 HEADERS ARE REDACTED"} }
+       Debug [ureq::pool] Return to pool: PoolKey { scheme: "https", authority: msedge.sf.dl.delivery.mp.microsoft.com,
+ proxy: None }
+     Running [tauri_bundler::bundle::windows::nsis] makensis to produce D:\cargo-target\marguerite-full-package-interna
+l\release\bundle\nsis\Marguerite Internal_0.2.24-beta.2_x64-setup.exe
+     Running [tauri_bundler::utils] Command `C:\Users\Administrator\AppData\Local\tauri\NSIS\makensis.exe  -INPUTCHARSE
+T UTF8 -OUTPUTCHARSET UTF8 -V3 D:\cargo-target\marguerite-full-package-internal\release\nsis\x64\installer.nsi`
+MakeNSIS v3.11 - Copyright 1999-2025 Contributors
+See the file COPYING for license details.
+Credits can be found in the Users Manual.
+
+Processing config: C:\Users\Administrator\AppData\Local\tauri\NSIS\nsisconf.nsh
+Processing script file: "D:\cargo-target\marguerite-full-package-internal\release\nsis\x64\installer.nsi" (UTF8)
+
+Processed 1 file, writing output (x86-unicode):
+
+Output: "D:\cargo-target\marguerite-full-package-internal\release\nsis\x64\nsis-output.exe"
+Install: 6 pages (384 bytes), 3 sections (6216 bytes), 53812 instructions (1506736 bytes), 27503 strings (4062266 bytes), 1 language table (402 bytes).
+Uninstall: 2 pages (192 bytes), 1 section (2072 bytes), 27817 instructions (778876 bytes), 27397 strings (4213332 bytes), 1 language table (274 bytes).
+Datablock optimizer saved 53058 KiB (~6.0%).
+
+Using lzma (compress whole) compression.
+
+EXE header size:               52736 / 38912 bytes
+Install code:                          (5576468 bytes)
+Install data:                          (837000015 bytes)
+Uninstall code+data:                   (5061346 bytes)
+Compressed data:           426993581 / 847637829 bytes
+CRC (0xCC557835):                  4 / 4 bytes
+
+Total size:                427046321 / 847676745 bytes (50.3%)
+    Finished [tauri_bundler::bundle] 1 bundle at:
+        D:\cargo-target\marguerite-full-package-internal\release\bundle\nsis\Marguerite Internal_0.2.24-beta.2_x64-setu
+p.exe
+
+    Finished [tauri_cli::bundle] 1 updater signature at:
+        D:\cargo-target\marguerite-full-package-internal\release\bundle\nsis\Marguerite Internal_0.2.24-beta.2_x64-setu
+p.exe.sig
+
+[6b] 复扫构建实际携带的资源树 ...
+check-shipped-resources: staged bundle resources carry no shipped source (4 tree(s) checked)
+  native: 895 compiled, 147 declared, 20 build failure(s); 167 .py still staged (1,836,299 bytes)
+  native: 895 compiled, 147 declared, 20 build failure(s); 167 .py still staged (1,836,299 bytes)
+
+[WARN] 本次未产出 MSI（WiX 工具链不可用，仅出 NSIS）；manifest 会如实记录 installers.msi=false。
+============================================================
+ [7/7] 打包完成！
+ 产物目录: D:\cargo-target\marguerite-full-package-internal\release\bundle\
+============================================================
+D:\cargo-target\marguerite-full-package-internal\release\bundle\nsis\Marguerite Internal_0.2.24-beta.2_x64-setup.exe
+[package] restored D:\Downloads\Marguerite\gui\src-tauri\Cargo.toml (canonical version)
+[package] restored Cargo.lock (no prerelease version left behind)
+[package][WARN] no MSI under D:\cargo-target\marguerite-full-package-internal\release\bundle\msi (no MSI: WiX rejects pre-release version identifiers): this build ships NSIS only.
+[package] latest.json written (platform: windows-x86_64, NSIS updater path).
+
+[package] done: internal 0.2.24-beta.2
+[package] output: D:\Downloads\Marguerite\artifacts\package\internal
+  - Marguerite-Internal_0.2.24-beta.2_x64-setup-unsigned.exe
+  - Marguerite-Internal_0.2.24-beta.2_x64-setup-unsigned.exe.sig
+[package] manifest: build-manifest.json (stamped=True, signed=False, updater=True)

@@ -1,0 +1,21 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+[2m08:22:34[22m [31m[1m[vite][22m[39m [31mws proxy error:[39m
+Error: connect ECONNREFUSED 127.0.0.1:18790
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+[2m08:22:34[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/health[39m
+Error: connect ECONNREFUSED 127.0.0.1:18790
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+[2m08:22:35[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/system/update[39m
+Error: connect ECONNREFUSED 127.0.0.1:18790
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+[2m08:22:35[22m [31m[1m[vite][22m[39m [31mws proxy error:[39m
+Error: connect ECONNREFUSED 127.0.0.1:18790
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+[2m08:22:35[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/health[39m
+Error: connect ECONNREFUSED 127.0.0.1:18790
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+[2m08:22:37[22m [31m[1m[vite][22m[39m [31mws proxy error:[39m
+Error: connect ECONNREFUSED 127.0.0.1:18790
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)

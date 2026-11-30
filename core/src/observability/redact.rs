@@ -222,7 +222,30 @@ fn home_dir_string() -> Option<String> {
     }
 }
 
-/// 脱敏任意文本：五类敏感形态 + 家目录归一。
+/// 只替换私钥边界内的内容；若输入在 END 前截断，则从 BEGIN 隐藏到末尾。
+fn scrub_private_keys(mut text: &str) -> std::borrow::Cow<'_, str> {
+    static BEGIN: OnceLock<Regex> = OnceLock::new();
+    let begin = BEGIN.get_or_init(|| {
+        Regex::new(r"-----BEGIN ((?:[A-Z0-9]+ )*PRIVATE KEY)-----").expect("固定 PEM 边界")
+    });
+    let mut output = String::new();
+    while let Some(captures) = begin.captures(text) {
+        let header = captures.get(0).expect("完整匹配");
+        output.push_str(&text[..header.start()]);
+        output.push_str(REDACTED);
+        let footer = format!("-----END {}-----", &captures[1]);
+        text = text[header.end()..]
+            .split_once(footer.as_str())
+            .map_or("", |(_, tail)| tail);
+    }
+    if output.is_empty() {
+        return text.into();
+    }
+    output.push_str(text);
+    output.into()
+}
+
+/// 脱敏任意文本：PEM 私钥、以下五类形态。
 ///
 /// # 五类覆盖
 ///
@@ -251,7 +274,7 @@ fn home_dir_string() -> Option<String> {
 pub fn scrub_text(text: &str) -> String {
     let mut out = authorization_re()
         .replace_all(
-            text,
+            &scrub_private_keys(text),
             format!("${{pre}}${{scheme}}{REDACTED}").as_str(),
         )
         .into_owned();

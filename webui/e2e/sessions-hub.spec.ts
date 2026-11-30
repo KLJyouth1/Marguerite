@@ -22,6 +22,37 @@ test.describe('Sessions Hub', () => {
     await expect(page.locator('.hub-task__input')).toBeVisible()
   })
 
+  for (const width of [1280, 390]) {
+    test(`phone panel keyboard and layout at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(CONTROL_URL + 'sessions')
+      const panel = page.locator('.phone-panel')
+      const summary = panel.locator('summary')
+      await summary.focus()
+      await page.keyboard.press('Enter')
+      await expect(panel).toHaveJSProperty('open', true)
+      await page.keyboard.press('Tab')
+      await expect(panel.getByRole('combobox')).toBeFocused()
+      await expect(panel.getByRole('button').first()).toBeDisabled()
+      await page.keyboard.press('Tab')
+      await expect(panel.getByRole('link')).toBeFocused()
+      const field = await panel.getByRole('combobox').boundingBox()
+      const action = await panel.getByRole('button').first().boundingBox()
+      expect(field).toBeTruthy()
+      expect(action).toBeTruthy()
+      if (width < 768) expect(action!.y).toBeGreaterThanOrEqual(field!.y + field!.height)
+      else expect(action!.x).toBeGreaterThanOrEqual(field!.x + field!.width)
+      for (const control of await panel.locator('select,button,a').all()) {
+        const box = (await control.boundingBox())!
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(width)
+      }
+      await page.screenshot({ path: testInfo.outputPath(`sessions-${width}.png`), mask: [panel.getByRole('status')] })
+      await summary.press('Space')
+      await expect(panel.getByRole('combobox')).toBeHidden()
+    })
+  }
+
   test('mobile / still lands on chat', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await page.goto(CONTROL_URL)

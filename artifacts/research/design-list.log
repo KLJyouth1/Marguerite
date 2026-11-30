@@ -1,0 +1,134 @@
+SCANNED=3933
+[FAIL] spacing_token_coverage_pct: 35.5% (baseline 36.0%, target >= 70.0%) — regressed
+[FAIL] font_size_levels: 11 (baseline 9, target <= 8) — font scale contract failed; expected 11/12/13/14/16/19/26/32; actual 8/9/10/11/12/13/14/16/19/26/32
+[FAIL] sub_11px_font_declarations: 17 (baseline 0, target <= 0) — regressed
+[PASS] font_unresolved_declarations: 27 (baseline 27, baseline-only) — ok
+[PASS] font_scale_families: 1 (baseline 1, target <= 1) — ok
+[PASS] undefined_font_token_usages: 0 (baseline 0, target <= 0) — ok
+[PASS] motion_over_limit: 0 (baseline 0, target <= 0) — ok
+[TARGET] important_count: 84 (baseline 84, target <= 0) — target not met
+[FAIL] breakpoint_distinct: 5 (baseline 4, target <= 4) — regressed
+[PASS] modal_overlay_files: 1 (baseline 1, target <= 1) — ok
+[FAIL] patch_history_comments: 573 (baseline 570, baseline-only) — regressed
+[PASS] rust_non_test_let_discard: 483 (baseline 483, baseline-only) — ok
+[PASS] rust_non_test_unwrap: 76 (baseline 76, baseline-only) — ok
+[PASS] python_silent_catch: 548 (baseline 548, baseline-only) — ok
+[PASS] gateway_hardcoded_timeout_consts: 14 (baseline 14, baseline-only) — ok
+
+=== HOTSPOTS ===
+
+-- raw spacing values --
+  {'value': '6px', 'count': 360, 'examples': ['webui/src/assets/base.css:140', 'webui/src/assets/base.css:1179', 'webui/src/assets/base.css:1200', 'webui/src/assets/base.css:2393', 'webui/src/assets/base.css:2408', 'webui/src/assets/base.css:2422']}
+  {'value': '8px', 'count': 357, 'examples': ['webui/src/assets/base.css:2394', 'webui/src/assets/base.css:2480', 'webui/src/assets/base.css:2530', 'webui/src/styles/apple-modern.css:873', 'webui/src/styles/control-visual-system.css:189', 'webui/src/themes/liquid-glass/world.css:111']}
+  {'value': '4px', 'count': 257, 'examples': ['webui/src/assets/base.css:1177', 'webui/src/assets/base.css:1681', 'webui/src/assets/base.css:2465', 'webui/src/assets/boot.css:114', 'webui/src/assets/boot.css:250', 'webui/src/styles/apple-modern.css:921']}
+  {'value': '2px', 'count': 199, 'examples': ['webui/src/assets/base.css:413', 'webui/src/assets/base.css:1255', 'webui/src/assets/base.css:1347', 'webui/src/assets/base.css:1718', 'webui/src/assets/base.css:2340', 'webui/src/assets/base.css:2481']}
+  {'value': '10px', 'count': 188, 'examples': ['webui/src/assets/base.css:2508', 'webui/src/themes/liquid-glass/world.css:118', 'webui/src/themes/macaron/world.css:165', 'webui/src/components/channels/ChannelMembersPanel.vue:228', 'webui/src/components/channels/FeishuSetupAids.vue:101', 'webui/src/components/chat/ApprovalCard.vue:485']}
+  {'value': '12px', 'count': 107, 'examples': ['webui/src/themes/marguerite-night/world.css:90', 'webui/src/components/chat/FileExplorerPanel.vue:737', 'webui/src/components/chat/line/CriteriaSheet.vue:306', 'webui/src/components/chat/MetaPreflightCard.vue:311', 'webui/src/components/chat/MetaPreflightCard.vue:475', 'webui/src/components/chat/OrchestrationRunCard.vue:999']}
+  {'value': '5px', 'count': 99, 'examples': ['webui/src/assets/base.css:1494', 'webui/src/assets/base.css:2398', 'webui/src/components/channels/ChannelAlerts.vue:149', 'webui/src/components/channels/ChannelComposeSurface.vue:225', 'webui/src/components/channels/ChannelMembersPanel.vue:242', 'webui/src/components/chat/AgentPersonaBadge.vue:58']}
+  {'value': '14px', 'count': 79, 'examples': ['webui/src/themes/marguerite-night/world.css:36', 'webui/src/capabilities/packs/OfficeWorkbench.vue:770', 'webui/src/components/chat/EscalationCard.vue:180', 'webui/src/components/chat/FileExplorerPanel.vue:796', 'webui/src/components/chat/line/FiveWhyCard.vue:467', 'webui/src/components/chat/line/ShapeRail.vue:584']}
+  {'value': '16px', 'count': 77, 'examples': ['webui/src/themes/liquid-glass/world.css:65', 'webui/src/themes/macaron/world.css:111', 'webui/src/capabilities/packs/OfficeWorkbench.vue:917', 'webui/src/components/chat/ApprovalCard.vue:571', 'webui/src/components/chat/ArtifactInlineEditor.vue:412', 'webui/src/components/chat/ChatComposerContextBar.vue:640']}
+  {'value': '3px', 'count': 69, 'examples': ['webui/src/assets/base.css:2407', 'webui/src/styles/apple-modern.css:264', 'webui/src/styles/apple-modern.css:431', 'webui/src/styles/apple-modern.css:604', 'webui/src/styles/apple-modern.css:618', 'webui/src/capabilities/packs/OfficeWorkbench.vue:776']}
+
+-- font sizes (most frequent) --
+  {'px': 12.0, 'count': 2228}
+  {'px': 14.0, 'count': 570}
+  {'px': 11.0, 'count': 168}
+  {'px': 16.0, 'count': 98}
+  {'px': 19.0, 'count': 68}
+  {'px': 26.0, 'count': 33}
+  {'px': 10.0, 'count': 9}
+  {'px': 9.0, 'count': 7}
+  {'px': 13.0, 'count': 3}
+  {'px': 32.0, 'count': 2}
+
+-- font-size < 11px --
+  (9.0, 'webui/src/studio/components/StudioCanvas.vue:987', '9px')
+  (10.0, 'webui/src/studio/components/StudioCanvas.vue:996', '10px')
+  (10.0, 'webui/src/studio/components/StudioCanvas.vue:1005', '10px')
+  (10.0, 'webui/src/studio/components/StudioCanvas.vue:1033', '10px')
+  (9.0, 'webui/src/studio/components/StudioCanvas.vue:1177', '9px')
+  (10.0, 'webui/src/studio/components/StudioCanvas.vue:1204', '10px')
+  (10.0, 'webui/src/studio/components/StudioCanvas.vue:1231', '10px')
+  (9.0, 'webui/src/studio/components/StudioCanvas.vue:1249', '9px')
+  (8.0, 'webui/src/studio/components/StudioCanvas.vue:1304', '8px')
+  (9.0, 'webui/src/studio/components/StudioCanvas.vue:1310', '9px')
+
+-- font-size unresolved --
+  ('inherit', 'webui/src/assets/base.css:784')
+  ('clamp(1.75rem, 1.2rem + 2vw, 2.4rem)', 'webui/src/assets/boot.css:188')
+  ('0.9375em', 'webui/src/styles/chat-markdown.css:24')
+  ('1.4em', 'webui/src/styles/chat-markdown.css:65')
+  ('1.25em', 'webui/src/styles/chat-markdown.css:67')
+  ('1.1em', 'webui/src/styles/chat-markdown.css:69')
+  ('1em', 'webui/src/styles/chat-markdown.css:71')
+  ('0.9em', 'webui/src/styles/chat-markdown.css:75')
+  ('1.1em', 'webui/src/styles/chat-markdown.css:85')
+  ('0.8em', 'webui/src/styles/control-visual-system.css:588')
+
+-- undefined font tokens --
+  (none)
+
+-- motion > 400ms --
+  (none)
+
+-- breakpoints --
+  {'px': 768, 'count': 87, 'files': ['webui/src/assets/base.css:2430', 'webui/src/styles/apple-modern.css:851', 'webui/src/styles/apple-modern.css:996', 'webui/src/styles/attention-system.css:44', 'webui/src/styles/chat-shared.css:416', 'webui/src/styles/chat-surface-v2.css:582']}
+  {'px': 640, 'count': 62, 'files': ['webui/src/assets/boot.css:355', 'webui/src/styles/chat-view.css:795', 'webui/src/styles/chat-view.css:868', 'webui/src/styles/control-visual-system.css:46', 'webui/src/styles/control-visual-system.css:991', 'webui/src/App.vue:2635']}
+  {'px': 1100, 'count': 26, 'files': ['webui/src/assets/base.css:2443', 'webui/src/styles/control-visual-system.css:70', 'webui/src/styles/shell-a11y.css:133', 'webui/src/components/AppStatusBar.vue:137', 'webui/src/components/channels/ChannelConfigEditor.vue:333', 'webui/src/components/chat/ConversationMinimap.vue:922']}
+  {'px': 480, 'count': 25, 'files': ['webui/src/assets/base.css:2163', 'webui/src/assets/base.css:2535', 'webui/src/styles/chat-view.css:1346', 'webui/src/components/channels/ChannelConfigEditor.vue:436', 'webui/src/components/channels/ChannelTypeGallery.vue:116', 'webui/src/components/channels/ChannelTypeGallery.vue:119']}
+  {'px': 680, 'count': 1, 'files': ['webui/src/components/settings/LicensePurchasePanel.vue:249']}
+
+-- modal overlay files --
+  webui/src/components/ModalShell.vue
+
+-- patch archaeology files --
+  ('core/src/gateway/config.rs', 12)
+  ('core/src/plan/runner.rs', 12)
+  ('webui/src/views/ChatView.vue', 12)
+  ('core/src/gateway/sessions.rs', 11)
+  ('core/src/agent/subagent.rs', 10)
+  ('core/src/gateway/onboarding.rs', 10)
+  ('core/src/pyengine/sidecar.rs', 9)
+  ('core/src/gateway/llm_profile.rs', 8)
+  ('core/src/gateway/server.rs', 8)
+  ('webui/src/components/pet/petSpec.ts', 8)
+
+-- let _ = hotspots --
+  ('core/src/model/llm.rs', 25)
+  ('core/src/agent/stream_loop.rs', 22)
+  ('core/src/pyengine/client.rs', 17)
+  ('core/src/gateway/chat.rs', 14)
+  ('core/src/gateway/market_install.rs', 12)
+  ('core/src/plan/runner.rs', 12)
+  ('core/src/mcp/server.rs', 11)
+  ('core/src/terminal/pty.rs', 10)
+  ('core/src/pyengine/sidecar.rs', 9)
+  ('core/src/tools/trash.rs', 9)
+
+-- unwrap hotspots --
+  ('core/src/guard/escalation_registry.rs', 8)
+  ('core/src/intent/classifier.rs', 7)
+  ('core/src/vision/mod.rs', 7)
+  ('core/src/guard/approval_registry.rs', 6)
+  ('core/src/automation/mod.rs', 4)
+  ('core/src/orchestration/mod.rs', 4)
+  ('core/src/research/mod.rs', 4)
+  ('core/src/automation/task_queue.rs', 2)
+  ('core/src/chain/executor.rs', 2)
+  ('core/src/gateway/memory_import.rs', 2)
+
+-- silent catch hotspots --
+  ('pyengine/src/opensquilla/artifacts.py', 16)
+  ('pyengine/src/opensquilla/engine/runtime.py', 16)
+  ('pyengine/src/opensquilla/gateway/websocket.py', 13)
+  ('pyengine/src/opensquilla/engine/agent.py', 12)
+  ('pyengine/src/opensquilla/memory/profile_import/store.py', 12)
+  ('pyengine/src/opensquilla/tools/builtin/shell.py', 11)
+  ('pyengine/src/opensquilla/recovery/consolidate.py', 10)
+  ('pyengine/src/opensquilla/session/manager.py', 10)
+  ('pyengine/src/opensquilla/tools/builtin/filesystem.py', 10)
+  ('pyengine/src/opensquilla/gateway/content_index.py', 9)
+[PASS] glass_threshold_consistency: docs ↔ tokens.css 一致
+
+RESULT: FAIL — 9 pass, 5 regression(s), 1 target(s) unmet, glass-thresholds ok
+NOTE: target misses are not regressions; rerun with --strict to gate them.

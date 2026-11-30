@@ -1,0 +1,37 @@
+[PASS] volume-size docs/agents/02-build-and-test.md bytes=30215 limit=32768
+[PASS] volume-size docs/agents/02b-build-and-disk.md bytes=16264 limit=32768
+[PASS] volume-size docs/agents/03-invariants.md bytes=14600 limit=32768
+[PASS] volume-size docs/agents/04-gotchas.md bytes=5728 limit=32768
+[PASS] volume-size docs/agents/05-contributing-workflow.md bytes=2798 limit=32768
+[PASS] volume-size docs/agents/06-doc-cli-drift.md bytes=15149 limit=32768
+[PASS] volume-size docs/agents/07-third-party.md bytes=7822 limit=32768
+[PASS] volume-size docs/agents/08-kickoff-contract.md bytes=31902 limit=32768
+[PASS] volume-size docs/agents/gotchas/01-toolchain-and-environment.md bytes=16228 limit=32768
+[PASS] volume-size docs/agents/gotchas/02-test-isolation-and-gate-coverage.md bytes=26836 limit=32768
+[PASS] volume-size docs/agents/gotchas/03-dual-engine-and-approval.md bytes=20482 limit=32768
+[PASS] volume-size docs/agents/gotchas/04-gateway-sidecar-and-engine-semantics.md bytes=25704 limit=32768
+[PASS] volume-size docs/agents/gotchas/05-release-hygiene-and-delivery.md bytes=26999 limit=32768
+[PASS] volume-size docs/agents/gotchas/06-frontend-and-doc-claims.md bytes=22788 limit=32768
+[PASS] volume-size docs/agents/gotchas/07-two-day-failure-modes.md bytes=12698 limit=32768
+[PASS] volume-size docs/agents/skills/failure-attribution/SKILL.md bytes=5086 limit=32768
+[PASS] volume-size docs/agents/skills/fixture-authenticity/SKILL.md bytes=4559 limit=32768
+[PASS] volume-size docs/agents/skills/gate-credibility-audit/SKILL.md bytes=5818 limit=32768
+[PASS] volume-size docs/agents/skills/hidden-bug-hunt/SKILL.md bytes=9626 limit=32768
+[PASS] volume-size docs/agents/skills/legacy-sdk-adaptation/SKILL.md bytes=5911 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-kickoff-contract/README.md bytes=1435 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-kickoff-contract/SKILL.md bytes=11066 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-ppt-craft/acceptance-loop.md bytes=2892 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-ppt-craft/anti-patterns.md bytes=1879 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-ppt-craft/checklist.md bytes=1338 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-ppt-craft/README.md bytes=2087 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-ppt-craft/SKILL.md bytes=3966 limit=32768
+[PASS] volume-size docs/agents/skills/README.md bytes=4464 limit=32768
+[PASS] volume-size docs/agents/skills/review-agent/SKILL.md bytes=8771 limit=32768
+[PASS] volume-size docs/agents/skills/universal-claim-boundary/SKILL.md bytes=4970 limit=32768
+[INFO] volume-scope files=30 root=docs/agents/**/*.md cap=32768 bytes (recursive, so gotchas/*.md is covered)
+[INFO] entry-doc AGENTS.md bytes=17166 scope=excluded-by-design (owned by the nav doc, not a volume)
+[PASS] volume-size ALL 30 agent handbook files within 32 KiB
+SCANNED=2228
+[PASS] path-substitution scanned 2228 tracked .md, no $1 glued to a path word (marguerite|home|workspace...)
+
+RESULT DOC_SIZE_GATE_OK

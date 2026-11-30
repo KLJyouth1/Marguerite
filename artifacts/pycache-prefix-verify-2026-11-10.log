@@ -1,0 +1,63 @@
+# PYTHONPYCACHEPREFIX 生效性验证（2026-11-10，真机、真载荷布局）
+
+## 目的
+验证 `core/src/pyengine/sidecar.rs::spawn_once` 注入的 `PYTHONPYCACHEPREFIX`
+在「打包载荷 + 安装目录布局」下真的把字节码缓存挪走，而不是只写了环境变量。
+
+## 载荷来源（与安装包同源，不是另找的解释器）
+- 解释器：`gui/src-tauri/resources/python/python.exe` = 便携 CPython **3.12.13**
+- 源码：`gui/src-tauri/resources/pyengine/src`（含 `opensquilla/cli/main.py`）
+- 复制到 `D:\pycache-verify\install\resources\{python,pyengine}` 后测量，避免污染仓内 staging
+
+## 命令（与 Rust 侧完全一致，逐字）
+```
+<install>\resources\python\python.exe -m opensquilla.cli.main gateway run --bind 127.0.0.1 --port 1899x
+PYTHONPATH=<install>\resources\pyengine\src
+OPENSQUILLA_HOME=<tmp>\home
+OPENSQUILLA_GATEWAY_TOKEN=verify-token
+```
+Rust 侧只多一件事：`cmd.env("PYTHONPYCACHEPREFIX", pycache_prefix_dir())`。
+无 `-E` / `-I`（两者会让 CPython 忽略该变量），已核 args 构造（sidecar.rs:1626-1633）。
+
+## 基线（复制完、任何 python 启动之前）
+BASELINE_PYCACHE_DIRS=1
+BASELINE_PYC_FILES=3
+位置：`<install>\resources\python\Lib\encodings\__pycache__`（随载荷自带，会随安装包落地）
+
+## A. 设 PYTHONPYCACHEPREFIX（= 修复后的行为）
+ALIVE_AT_45S=True（侧车真起来了，不是启动即崩）
+INSTALL_PYCACHE_DIRS=1     ← 与基线相同
+INSTALL_PYC_FILES=3        ← 与基线相同（运行时新增 0）
+PREFIX_PYC_FILES=1305      ← 缓存确实迁移，不是被禁用
+PREFIX_PYCACHE_DIRS=0      ← 前缀镜像布局里没有 `__pycache__` 这一层，正常
+
+镜像路径样例（驱动盘符未作为独立段出现）：
+`<prefix>\pycache-verify\install\resources\pyengine\migrations\V001__initial_schema.cpython-312.pyc`
+
+## B. 对照组：同一条命令，去掉 PYTHONPYCACHEPREFIX（= 修复前的行为）
+ENV_PRESENT=False
+ALIVE_AT_45S=True
+CONTROL_INSTALL_PYCACHE_DIRS=205   ← 1 → 205（+204）
+CONTROL_INSTALL_PYC_FILES=1251     ← 3 → 1251（+1248）
+CONTROL_PREFIX_PYC_FILES=1305      ← 未变，证明 B 组没走前缀
+
+结论：量具是灵敏的（同一动作，有变量=0 新增，无变量=+1248），不是「怎么跑都 0」的假通过。
+两轮都覆盖了 `resources\python\Lib`（stdlib 导入）与 `resources\pyengine\src`（pyengine 导入）。
+
+## 关键发现：beta.1 那 1269 个 .pyc 的构成（推翻旧口径）
+真机残留实测（`%LOCALAPPDATA%\Marguerite Internal\resources`，卸载后）：
+- `python\Lib`   **1197** 个 .pyc   ← 随包 CPython stdlib 的字节码，占 94%
+- `pyengine\src`   **72** 个 .pyc
+- 剩余 .py 文件 0 个（卸载器删了清单内文件，只留下不在清单里的 `__pycache__`）
+→ 旧口径「pyengine 写了 1269 个」不准确；但修复方式（进程级变量）对两者同时生效，
+  所以「只数 resources\pyengine」的验收会漏掉 94% 的残留。清单已改为量整个安装目录。
+
+## 边界（未覆盖，不声称全能）
+1. `core/src/gateway/packs.rs:227` 另有一处 python 启动，用 `python`（PATH）或
+   `MARGUERITE_PACK_PYTHON`，**未注入**该变量。默认路径无风险：`run_pack.py` 是单文件脚本
+   （`__main__` 不做字节码缓存）且只 import stdlib。但若有人把 `MARGUERITE_PACK_PYTHON`
+   指到随包解释器，`resources\python\Lib\__pycache__` 会重新长出来。
+2. 随载荷自带的 3 个 `.pyc`（`Lib\encodings`）仍会随安装包发出；它们在安装清单里，
+   卸载时会被删，不构成残留，但属可清理的包体垃圾（未处理，等拍板）。
+3. 本验证是「载荷 + 布局 + 命令」级，不是「跑安装器」级；安装器/启动器是否额外清空环境变量
+   仍需 beta.2 真机按清单 4.1/4.2 复核。

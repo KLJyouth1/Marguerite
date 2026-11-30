@@ -1,0 +1,11 @@
+############################################################
+# Marguerite 完成前验证闸门  (2026-11-23 19:19:42)
+# 根: /d/Downloads/Marguerite
+# 模式: webui
+############################################################
+[FAIL] 已有 verify.sh 在跑（workspace 单例锁，拒绝并发）
+        持锁 PID  : 427
+        起始时间  : 2026-11-23T19:04:50+0800
+        模式      :  all +clean
+        锁目录    : D:/Downloads/Marguerite/.git/marguerite-verify.lock
+        等它跑完再跑；强行并发会让两份 e2e 互相 taskkill /T，红的是先跑那次。

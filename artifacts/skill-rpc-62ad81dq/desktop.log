@@ -1,0 +1,13 @@
+[upgrade-guard] GUI_APPSTATE_CONSTRUCTING
+[upgrade-guard] GUI_APPSTATE_READY
+[upgrade-guard] GUI_RETENTION kept=0 removed=0 failed=0 orphans=0 freed_bytes=0
+[upgrade-guard] GUI_NORMAL_START files=1 backup=D:\Downloads\Marguerite\artifacts\skill-rpc-62ad81dq\.marguerite-upgrade-backups\upgrade-20261128T022544.444Z-23300-0 attempts=1
+[upgrade-guard] GUI_GATEWAY_SETUP
+[phase-c] 全局快捷键已注册: CmdOrCtrl+Shift+Space
+[agent-layer] 热键已注册: CmdOrCtrl+Shift+X
+[webui] 使用 \\?\D:\Downloads\Marguerite\artifacts\skill-rpc-62ad81dq\webui\dist（fingerprint=ad4626f2d70e248884837877affa1cefc97ad8189a71705e56a8695374b1b0b9, built_at=unix:1795795783）
+[patch] 未找到 plugins/manifests 目录，patch 校验将全部报 orphan_target
+[patch] 未找到 patch 目录（MARGUERITE_PATCHES_DIR / plugins/patches）
+[gateway] 内嵌网关已在 127.0.0.1:18790 就绪（GET /control/ → HTTP 200，真实控制台入口）
+[splash] 就绪即退场：已展示 504ms，人工停留 0ms（品牌停留上限 1200ms）
+[gateway] 已把主窗口从启动动画导航到控制台

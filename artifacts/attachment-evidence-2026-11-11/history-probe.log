@@ -1,0 +1,60 @@
+﻿{
+  "sessionKey": "agent:main:webchat:attach-evidence-1794363655351",
+  "messageCount": 2,
+  "roles": [
+    "user",
+    "assistant"
+  ],
+  "userAttachments": [
+    [
+      {
+        "name": "probe-secret.txt",
+        "mime": "text/plain",
+        "size": 562,
+        "sha256_ref": "9db7d1d13f92"
+      }
+    ]
+  ],
+  "raw": {
+    "messages": [
+      {
+        "role": "user",
+        "text": "请阅读附件 probe-secret.txt，原样复述文件里的独有字符串（形如 MARGUERITE-PROBE-...）。",
+        "timestamp": 1794363655470,
+        "ts": 1794363655470,
+        "id": "hist-0",
+        "message_id": "hist-0",
+        "attachments": [
+          {
+            "name": "probe-secret.txt",
+            "mime": "text/plain",
+            "size": 562,
+            "sha256_ref": "9db7d1d13f92"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "text": "计划执行结束：计划执行失败：没有可交付的完成步骤。",
+        "timestamp": 1794363725700,
+        "ts": 1794363725700,
+        "id": "hist-1",
+        "message_id": "hist-1"
+      }
+    ],
+    "has_more": false,
+    "hasMore": false,
+    "oldest_cursor": "idx:0",
+    "oldestCursor": "idx:0",
+    "newest_cursor": "idx:1",
+    "newestCursor": "idx:1",
+    "canonical_available": true,
+    "canonicalAvailable": true,
+    "canonical_complete": true,
+    "canonicalComplete": true,
+    "session_exists": true,
+    "sessionExists": true,
+    "returned": 2,
+    "total": 2
+  }
+}

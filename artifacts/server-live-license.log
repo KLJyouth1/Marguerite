@@ -1,0 +1,339 @@
+INFO:     127.0.0.1:56365 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57237 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59108 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54551 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62647 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63099 - "GET /changelog.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63099 - "GET /styles.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62647 - "GET /assets/nav/nav.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63099 - "GET /main.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62647 - "GET /assets/nav/nav.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63714 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63099 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62647 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62647 - "GET /api/campaigns?page=%2Fchangelog.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62647 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49673 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49674 - "GET /assets/nav/nav.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49673 - "GET /styles.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55884 - "GET /assets/brand/svg/marguerite-logo-horizontal-dark.svg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50329 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55884 - "GET /main.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49673 - "GET /assets/brand/quantum/quantum-mark.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63361 - "GET /assets/nav/nav.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49674 - "GET /assets/brand-bloom.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49674 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49674 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49674 - "GET /assets/brand/svg/marguerite-mark-dark.svg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50329 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49674 - "GET /assets/brand/favicon.svg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62037 - "GET /ecosystem.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62037 - "GET /assets/ecosystem/ecosystem.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62257 - "GET /assets/ecosystem/ecosystem.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58844 - "GET /assets/atlas/atlas.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57447 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:62037 - "GET /api/eco/games/maps HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62257 - "GET /api/eco/catalog?page_size=60 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58844 - "GET /api/eco/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58844 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57447 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:64078 - "GET /account/?mode=login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64078 - "GET /account/account.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55926 - "GET /admin/console-atlas.css HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:50293 - "GET /admin/console-nav.css HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:49673 - "GET /account/brand/marguerite-logo-horizontal-dark.svg HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:57269 - "GET /account/brand/marguerite-logo-horizontal-light.svg HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:55189 - "GET /account/account.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64078 - "GET /admin/console-nav.js HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:50293 - "GET /account/brand/marguerite-mark-dark.svg HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:55926 - "GET /account/brand/marguerite-mark.svg HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:55189 - "GET /api/admin/login/status HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:55926 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55926 - "GET /account/brand/favicon.svg HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:55926 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55926 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55926 - "GET /api/v1/me/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55926 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55189 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/features HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55189 - "GET /api/v1/desktop/devices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55189 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/rewards HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55926 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/recharge HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55189 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/checkin HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50293 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/referral-code HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64078 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/quota/balances?unit=token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64078 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/metering/token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64078 - "GET /api/eco/wallet HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64078 - "GET /api/eco/purchases HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63363 - "GET /license.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60927 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:63363 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63363 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63363 - "GET /api/license-tiers HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59570 - "GET /api/campaigns?page=%2Flicense.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59570 - "GET /api/plans HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60927 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50575 - "GET /api/eco/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61542 - "GET /api/eco/games/maps HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57237 - "GET /api/eco/catalog?page_size=60 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62977 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57237 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62977 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57237 - "GET /api/eco/wallet HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56201 - "POST /api/v1/auth/refresh HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56201 - "POST /api/eco/orders HTTP/1.1" 201 Created
+INFO:     127.0.0.1:56201 - "GET /api/eco/desktop/sync HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63909 - "GET /legal.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63909 - "GET /api/eco/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58167 - "GET /api/eco/games/maps HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58461 - "GET /api/eco/catalog?page_size=60 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52117 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58461 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52117 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:54710 - "GET /works.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54710 - "GET /assets/three/wall.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63813 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:62615 - "GET /api/eco/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52124 - "GET /api/eco/catalog?page_size=60 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61776 - "GET /api/eco/games/maps HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61776 - "GET /assets/three/three.module.min.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52124 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61776 - "GET /assets/three/three.core.min.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52124 - "GET /api/eco/wallet HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61776 - "GET /api/eco/catalog?kind=work&page_size=60 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63813 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:61776 - "GET /api/eco/listings/eitem_curated_quartz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56153 - "POST /api/eco/reviews HTTP/1.1" 403 Forbidden
+INFO:     127.0.0.1:52314 - "POST /api/eco/reviews HTTP/1.1" 403 Forbidden
+INFO:     127.0.0.1:52314 - "POST /api/eco/reviews HTTP/1.1" 403 Forbidden
+INFO:     127.0.0.1:50864 - "GET /api/eco/games/maps HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57748 - "GET /api/eco/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55763 - "GET /api/eco/catalog?page_size=60 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50950 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55763 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55763 - "GET /api/eco/wallet HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57748 - "GET /api/eco/catalog?kind=work&page_size=60 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50950 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:51461 - "GET /games.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51461 - "GET /api/eco/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53729 - "GET /api/eco/games/maps HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53895 - "GET /api/eco/catalog?page_size=60 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63225 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53895 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63225 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53895 - "GET /api/eco/wallet HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53895 - "GET /download.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63225 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53895 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53895 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53895 - "GET /api/campaigns?page=%2Fdownload.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63225 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60627 - "GET /control.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59322 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59322 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52811 - "GET /pro.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52811 - "GET /pro.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65149 - "GET /pro.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53041 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52811 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65149 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53041 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56277 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62585 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52998 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:62585 - "GET /api/license-tiers HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56277 - "GET /api/campaigns?page=%2Flicense.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52998 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56277 - "GET /api/plans HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49256 - "GET /account/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49256 - "GET /api/admin/login/status HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:49256 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49256 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49256 - "GET /api/v1/me/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49256 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58520 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/features HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58520 - "GET /api/v1/desktop/devices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58520 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/rewards HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58520 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/checkin HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64059 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/quota/balances?unit=token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50840 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/referral-code HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49256 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/recharge HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64059 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/metering/token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64059 - "GET /api/eco/wallet HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64059 - "GET /api/eco/purchases HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54774 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54774 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62001 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:62001 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50239 - "GET /api/admin/login/status HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:51130 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51130 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51130 - "GET /api/v1/me/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51130 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50239 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/features HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50239 - "GET /api/v1/desktop/devices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50239 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/rewards HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50239 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/checkin HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51246 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/quota/balances?unit=token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50087 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/referral-code HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51130 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/recharge HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51246 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/metering/token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51246 - "GET /api/eco/wallet HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51246 - "GET /api/eco/purchases HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61353 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49672 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64135 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:64135 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:62184 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53632 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64822 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:64822 - "GET /site.webmanifest HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:62641 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62641 - "POST /api/v1/auth/refresh HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62641 - "POST /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/orders HTTP/1.1" 201 Created
+INFO:     127.0.0.1:62641 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58033 - "POST /api/license/activate HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:60107 - "GET /api/admin/login/status HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:60107 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60107 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60107 - "GET /api/v1/me/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60107 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64160 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/features HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64160 - "GET /api/v1/desktop/devices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64160 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/rewards HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59418 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/referral-code HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60107 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/recharge HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57229 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/quota/balances?unit=token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64160 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/checkin HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57229 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/metering/token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57229 - "GET /api/eco/wallet HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57229 - "GET /api/eco/purchases HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65234 - "GET /assets/brand/favicon.ico HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63626 - "GET /assets/brand/svg/marguerite-logo-horizontal-dark.svg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63626 - "GET /assets/brand/quantum/quantum-mark.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54874 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49672 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63626 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59688 - "GET /assets/brand/svg/marguerite-mark-dark.svg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59688 - "GET /api/campaigns?page=%2Fchangelog.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59688 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62695 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60046 - "POST /api/license/device/start HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50214 - "POST /api/license/device/start HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62757 - "POST /api/license/device/start HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62767 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:62773 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:62775 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:62779 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:57443 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:52050 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:52200 - "GET /api/eco/purchases HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:59188 - "GET /api/eco/wallet HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:59188 - "GET /account/ HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:59188 - "GET /account/account.css HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:59188 - "GET /account/account.js HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:52200 - "GET /admin/console-nav.js HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:52200 - "GET /api/admin/login/status HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:52200 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52200 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52200 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52200 - "GET /api/v1/me/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52200 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59188 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/features HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64324 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:59188 - "GET /api/v1/desktop/devices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59188 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/rewards HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59188 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/checkin HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52200 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/recharge HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64064 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/referral-code HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57345 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/quota/balances?unit=token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57345 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/metering/token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57345 - "GET /api/eco/wallet HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57345 - "GET /api/eco/purchases HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63373 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:54109 - "POST /api/v1/desktop/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54109 - "GET /api/v1/desktop/devices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54188 - "POST /api/license/device/poll HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:49811 - "POST /api/license/device/poll HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:50165 - "POST /api/license/device/poll HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:65422 - "POST /api/license/device/poll HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:53672 - "GET /changelog.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53989 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53989 - "GET /styles.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53672 - "GET /assets/nav/nav.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51592 - "GET /assets/video/splash-poster.jpg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53989 - "GET /main.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51592 - "GET /assets/nav/nav.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51592 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53672 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51592 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51592 - "GET /api/campaigns?page=%2Fchangelog.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51592 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65242 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65242 - "GET /styles.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52469 - "GET /assets/atlas/atlas.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56350 - "GET /assets/video/hero-poster.jpg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65242 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56350 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52469 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52469 - "GET /api/campaigns?page=%2Fchangelog.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52469 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59408 - "POST /api/license/device/start HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59417 - "POST /api/license/device/start HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51718 - "POST /api/license/device/start HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52147 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:65527 - "GET /account/ HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:65527 - "GET /account/account.css HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:62932 - "GET /admin/console-nav.css HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:65061 - "GET /account/account.js HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:65061 - "GET /api/admin/login/status HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:65061 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65061 - "GET /account/brand/favicon.ico HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:65061 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65061 - "GET /api/v1/auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65061 - "GET /api/v1/me/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65061 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62932 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/features HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62932 - "GET /api/v1/desktop/devices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62932 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/rewards HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65061 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/recharge HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62932 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/checkin HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65527 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/referral-code HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51732 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/quota/balances?unit=token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51732 - "GET /api/v1/orgs/e32734764b0646e2a692ade4c7bbac65/metering/token HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51732 - "GET /api/eco/wallet HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51732 - "GET /api/eco/purchases HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62668 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:51732 - "POST /api/v1/desktop/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51732 - "GET /api/v1/desktop/devices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49840 - "POST /api/license/device/start HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55532 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:50863 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:50864 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:50428 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:50435 - "POST /api/license/device/poll HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:58314 - "POST /api/v1/desktop/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58314 - "GET /api/v1/desktop/devices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58322 - "POST /api/license/device/poll HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:58334 - "POST /api/license/device/poll HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:54662 - "POST /api/license/device/poll HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:59582 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57682 - "GET /assets/nav/nav.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57682 - "GET /main.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62579 - "GET /assets/nav/nav.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62579 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63378 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56817 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56817 - "GET /api/campaigns?page=%2Fchangelog.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56817 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59998 - "GET /changelog.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59998 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50224 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50224 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50224 - "GET /api/campaigns?page=%2Fchangelog.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50224 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56685 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56045 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56045 - "GET /api/campaigns?page=%2Fchangelog.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56045 - "GET /assets/brand/quantum/quantum-mark.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56045 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56045 - "GET /api/v1/auth/session HTTP/1.1" 200 OK

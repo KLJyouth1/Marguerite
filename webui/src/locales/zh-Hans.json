@@ -849,6 +849,15 @@
     "selectAll": "全选",
     "reload": "重新加载界面"
   },
+  "conversationNames": {
+    "edit": "设置对话称呼",
+    "user": "怎么称呼你？",
+    "assistant": "助手名",
+    "note": "称呼保存在此浏览器，共用设备时也会显示。",
+    "save": "保存称呼",
+    "hello": "{user}，你好，我是{assistant}。",
+    "error": "无法访问浏览器存储。"
+  },
   "common": {
     "close": "关闭",
     "save": "保存",
@@ -4185,6 +4194,18 @@
     }
   },
   "sessions": {
+    "phone": {
+      "title": "手机项目助理",
+      "task": "共享任务",
+      "select": "选择会话",
+      "issue": "生成只读配对码",
+      "close": "撤销此任务的手机访问",
+      "open": "打开手机只读视图",
+      "issued": "一次性配对码 {code}（5 分钟有效）",
+      "closed": "已撤销 {count} 台设备的访问权限，待用配对码已清除。",
+      "unexpected": "网关返回了未知结果",
+      "failed": "请求失败：{error}"
+    },
     "title": "任务记录",
     "subtitle": "开始一项任务、解除运行阻塞，或继续之前的工作。",
     "refresh": "刷新",
@@ -5959,6 +5980,16 @@
       "sessionTokens": "本会话令牌 {n}",
       "rounds": "轮次 {n}",
       "cacheHitRate": "服务商缓存命中 {pct}%"
+    },
+    "sourceFetch": {
+      "fetched": "已抓取原文",
+      "indexed": "仅索引",
+      "failed": "抓取失败",
+      "hint": "标签仅说明原文获取情况，论断需单独核验。"
+    },
+    "daySep": {
+      "today": "今天",
+      "yesterday": "昨天"
     },
     "turnSummary": {
       "aria": "本轮小结",
@@ -8557,6 +8588,10 @@
     "subtitle": "第三方插件清单、本工作台适配状态与实时启停；支持清单导入、编辑、删除与 MCP 进程管理。",
     "searchPlaceholder": "搜索插件…",
     "refresh": "刷新",
+    "officialPackage": "导入官网技能包",
+    "packageConfirm": "确认安装",
+    "packagePermissions": "安装将写入本地技能目录。此包仅含提示词，不请求工具权限。",
+    "packageInvalid": "请选择官网发布的 local-skill-router.zip。",
     "createSkill": "创建技能",
     "openInWorkbench": "在工作台打开",
     "empty": "无匹配插件",
@@ -9573,6 +9608,16 @@
       "saved": "已保存",
       "saveFailed": "保存失败"
     }
+  },
+  "providerGuides": {
+    "skills": "技能平台 · 官方接入指南",
+    "skillSteps": "在官方目录选择技能，核对发布者、版本与权限，再按详情页说明安装。回到技能列表重新加载，运行一个只读示例核验结果。打开目录不会安装技能。",
+    "mcp": "滴滴与麦当劳 · 官方接入指南",
+    "didi": "滴滴开发者文档",
+    "mcd": "麦当劳中国开发者文档",
+    "didiSteps": "用滴滴账号申请 MCP Key，按文档配置 Streamable HTTP。先在调试环境查询地点，生产环境下单会产生真实费用。",
+    "mcdSteps": "在开放平台申请 MCP Token，在支持 Authorization 请求头的客户端配置 Bearer 凭据，调用活动日历查询进行核验。",
+    "callEvidence": "这些入口仅提供官方引导。列出工具只能确认发现成功；实调可用需要当前账号在目标环境成功执行一次只读 tools/call 并核对结果。"
   },
   "mcp": {
     "page": {
@@ -10875,62 +10920,34 @@
     },
     "image": {
       "name": "图像设计",
-      "desc": "海报、logo、封面。图像 provider 路由接通前仅声明。",
-      "action": {
-        "design": "设计"
-      },
-      "degraded": "图像生成 provider 未接线。",
-      "blocker": {
-        "provider": "模型档案需声明图像输出能力。",
-        "executor": "packs.execute 尚无图像分支。"
+      "desc": "从标题生成 SVG 封面卡。",
+      "field": {
+        "title": "标题",
+        "size": "尺寸"
       }
     },
     "database": {
       "name": "数据库设计与开发",
-      "desc": "Schema/DDL/ER 设计。真实数据库连接器接通前仅声明。",
-      "action": {
-        "schema": "表结构"
-      },
+      "desc": "每行输入列名和类型，导出 SQLite 单表 DDL。",
       "field": {
-        "engine": "引擎",
-        "content": "需求"
-      },
-      "degraded": "数据库连接器未接线。",
-      "blocker": {
-        "driver": "未接 postgres/mysql/sqlite 真实驱动。",
-        "rollback": "缺迁移回滚与影子库校验。"
+        "table": "表名",
+        "columns": "列（每行：列名 类型）"
       }
     },
     "backend": {
       "name": "后端开发",
-      "desc": "服务脚手架与接口。仅声明。",
-      "action": {
-        "scaffold": "脚手架"
-      },
+      "desc": "导出单个 GET 端点的 OpenAPI 契约。",
       "field": {
-        "stack": "技术栈",
-        "content": "需求"
-      },
-      "degraded": "后端脚手架模板未接线。",
-      "blocker": {
-        "template": "缺可离线编译的项目模板集。",
-        "recovery": "缺端口占用/依赖下载失败的恢复策略。"
+        "title": "标题",
+        "path": "GET 路径"
       }
     },
     "frontend": {
       "name": "前端开发",
-      "desc": "页面与组件。仅声明。",
-      "action": {
-        "page": "页面"
-      },
+      "desc": "从标题与纯文本段落生成静态 HTML。",
       "field": {
-        "framework": "框架",
-        "content": "需求"
-      },
-      "degraded": "前端脚手架模板未接线。",
-      "blocker": {
-        "template": "缺脚手架模板与依赖缓存。",
-        "visual": "视觉验收（截图基线）未接入。"
+        "title": "标题",
+        "content": "正文"
       }
     }
   },

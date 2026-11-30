@@ -1,0 +1,76 @@
+﻿py-spy : [2026-11-28T04:41:14.900389400Z INFO  py_spy::config] config Config {
+所在位置 行:15 字符: 1564
++ ... M = 'dumb'; py-spy dump --native --pid 26796 *> artifacts/e2e-private ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([2026-11-28T04:...config Config {:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+        blocking: Lock,
+        native: true,
+        command: "dump",
+        pid: Some(
+            26796,
+        ),
+        python_program: None,
+        sampling_rate: 100,
+        filename: None,
+        format: None,
+        show_line_numbers: false,
+        duration: Unlimited,
+        include_idle: false,
+        include_thread_ids: false,
+        subprocesses: false,
+        gil_only: false,
+        hide_progress: false,
+        capture_output: true,
+        dump_json: false,
+        dump_locals: 0,
+        full_filenames: false,
+        lineno: LastInstruction,
+        refresh_seconds: 1.0,
+        core_filename: None,
+    }
+[2026-11-28T04:41:14.900977800Z INFO  py_spy::python_process_info] Got virtual memory maps from pid 26796:
+[2026-11-28T04:41:14.902190000Z INFO  py_spy::python_process_info] Found libpython binary @ C:\Python314\python314.dll
+[2026-11-28T04:41:14.905954900Z INFO  py_spy::python_process_info] got symbol Py_Version (0x00007ffc21213130) from libp
+ython binary
+[2026-11-28T04:41:14.905979500Z INFO  py_spy::python_process_info] Got version 3.14.0 from Py_Version symbol
+[2026-11-28T04:41:14.905984800Z INFO  py_spy::python_spy] python version 3.14.0 detected
+[2026-11-28T04:41:14.905987200Z INFO  py_spy::python_process_info] got symbol _PyRuntime (0x00007ffc21387000) from libp
+ython binary
+[2026-11-28T04:41:14.906010300Z INFO  py_spy::python_spy] Found interpreter at 0x00007ffc2139cf48
+Process 26796: "C:\Python314\python.exe" -m opensquilla.cli.main gateway run --bind 127.0.0.1 --port 51570
+Python v3.14.0 (C:\Python314\python.exe)
+
+Thread 12472 (idle)
+    ZwQueryInformationFile (ntdll.dll)
+    SetFilePointerEx (KERNELBASE.dll)
+    fputc (ucrtbase.dll)
+    fseeki64 (ucrtbase.dll)
+    lseeki64 (ucrtbase.dll)
+    PyNumber_Invert (python314.dll)
+    PyNumber_Invert (python314.dll)
+    PyCMethod_New (python314.dll)
+    PyObject_VectorcallMethod (python314.dll)
+    PyStructSequence_New (python314.dll)
+    PyStructSequence_New (python314.dll)
+    PyStructSequence_New (python314.dll)
+    PyStructSequence_New (python314.dll)
+    PyObject_Vectorcall (python314.dll)
+    PyObject_CallFunction (python314.dll)
+    PyFile_OpenCodeObject (python314.dll)
+    PyFile_OpenCodeObject (python314.dll)
+    PyUnicode_RichCompare (python314.dll)
+    PyObject_Vectorcall (python314.dll)
+    PyObject_CallMethod (python314.dll)
+    PyObject_CallMethod (python314.dll)
+    PyObject_CallMethod (python314.dll)
+    PySys_SetObject (python314.dll)
+    PySys_SetObject (python314.dll)
+    PyErr_NewException (python314.dll)
+    Py_InitializeFromConfig (python314.dll)
+    Py_InitializeFromConfig (python314.dll)
+    PyConfig_InitCompatConfig (python314.dll)
+    PyThread_tss_create (python314.dll)
+    Py_Main (python314.dll)
+    0x7ff7be2e1230 (python.exe)

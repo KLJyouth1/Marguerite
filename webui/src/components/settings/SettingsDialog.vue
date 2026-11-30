@@ -452,7 +452,7 @@ const railRef = ref<HTMLElement | null>(null)
 const railSearchRef = ref<HTMLInputElement | null>(null)
 const railQuery = ref('')
 const filteredSections = computed(() => filterSettingsSections(
-  visibleSections.value.map(s => ({ ...s, label: t('settings.rail.' + s.id) })),
+  visibleSections.value.map(s => ({ ...s, label: t('settings.rail.' + s.id), groupLabel: t('settings.rail.groups.' + s.group) })),
   railQuery.value,
 ))
 

@@ -1,0 +1,98 @@
+﻿bundled interpreter : 3.12 (python312.lib)
+cython              : Cython version 3.3.2
+compiler            : E:\VSCode\VC\Auxiliary\Build\vcvars64.bat
+modules to compile  : 256
+reused from staging : 686
+declared exclusions : 149
+  - _build_edition: build-channel marker: packaging rewrites EDITION per channel; must stay plaintext
+  - cli/main: runpy -m entry point (core/src/pyengine/sidecar.rs)
+  - sandbox/backend/bubblewrap: reads sibling source linux_exec_wrapper.py via with_name()
+  - sandbox/backend/linux_proxy_bridge: reads its own __file__ as text at runtime; reads sibling source linux_exec_wrapper.py via with_name()
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/media_assets_collect: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/media_bind_validate: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/media_slots_normalize: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/webpage_source: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/webpage_source_validate: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/webpage_write: bundled skill script, executed as a file
+  - skills/bundled/audio-cog/scripts/openrouter_audio: bundled skill script, executed as a file
+  - skills/bundled/awesome-webpage-image-download/scripts/image_download: bundled skill script, executed as a file
+  - skills/bundled/deep-research/scripts/compile: bundled skill script, executed as a file
+  - skills/bundled/deep-research/scripts/iterate: bundled skill script, executed as a file
+  - skills/bundled/deep-research/scripts/plan: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/create_docx: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/edit_docx: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/export_markdown_docx: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/inspect_docx: bundled skill script, executed as a file
+  - skills/bundled/git-diff/scripts/git_diff: bundled skill script, executed as a file
+  - skills/bundled/history-explorer/scripts/explore: bundled skill script, executed as a file
+  - skills/bundled/html-to-pdf/scripts/render: bundled skill script, executed as a file
+  - skills/bundled/http-fetch/scripts/http_fetch: bundled skill script, executed as a file
+  - skills/bundled/latex-compile/scripts/compile: bundled skill script, executed as a file
+  - skills/bundled/multi-search-engine/scripts/search: bundled skill script, executed as a file
+  - skills/bundled/nano-banana-pro-openrouter/scripts/openrouter_image: bundled skill script, executed as a file
+  - skills/bundled/nano-banana-pro/scripts/generate_image: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/com_provider: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/errors: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/excel_provider: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/office_cli: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/office_worker: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/ooxml_common: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/ppt_provider: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/schemas: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/word_provider: bundled skill script, executed as a file
+  - skills/bundled/openrouter-video-generator/scripts/openrouter_video: bundled skill script, executed as a file
+  - skills/bundled/paper-artifact-runtime/scripts/run: bundled skill script, executed as a file
+  - skills/bundled/paper-citation-integrity-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/paper-delivery-summary/scripts/render: bundled skill script, executed as a file
+  - skills/bundled/paper-experiment-stub/scripts/gen_results: bundled skill script, executed as a file
+  - skills/bundled/paper-latex-sanitizer/scripts/sanitize: bundled skill script, executed as a file
+  - skills/bundled/paper-length-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/paper-plot-stub/scripts/plot: bundled skill script, executed as a file
+  - skills/bundled/paper-quality-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/paper-refbib-stub/scripts/json_to_bib: bundled skill script, executed as a file
+  - skills/bundled/paper-source-readiness-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/extract: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/form_fill: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/merge: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/split: bundled skill script, executed as a file
+  - skills/bundled/pptx/scripts/extract_text: bundled skill script, executed as a file
+  - skills/bundled/seedance-2-prompt/scripts/generate_video: bundled skill script, executed as a file
+  - skills/bundled/short-drama-delivery-audit/scripts/audit_delivery: bundled skill script, executed as a file
+  - skills/bundled/short-drama-review-normalizer/scripts/normalize: bundled skill script, executed as a file
+  - skills/bundled/skill-creator-linter/scripts/lint: bundled skill script, executed as a file
+  - skills/bundled/skill-creator-proposals/scripts/proposals: bundled skill script, executed as a file
+  - skills/bundled/skill-creator/scripts/init_skill: bundled skill script, executed as a file
+  - skills/bundled/skill-creator/scripts/package_skill: bundled skill script, executed as a file
+  - skills/bundled/skill-creator/scripts/quick_validate: bundled skill script, executed as a file
+  - skills/bundled/sqlite-memory/scripts/memory_store: bundled skill script, executed as a file
+  - skills/bundled/srt-from-script/scripts/build_srt: bundled skill script, executed as a file
+  - skills/bundled/subtitle-burner/scripts/burn: bundled skill script, executed as a file
+  - skills/bundled/text-file-read/scripts/read: bundled skill script, executed as a file
+  - skills/bundled/title-card-image/scripts/render: bundled skill script, executed as a file
+  - skills/bundled/video-merger/scripts/merge: bundled skill script, executed as a file
+  - skills/bundled/video-still-animator/scripts/animate: bundled skill script, executed as a file
+  - skills/bundled/weather/scripts/weather_fetch: bundled skill script, executed as a file
+  - skills/bundled/web-search/scripts/search: bundled skill script, executed as a file
+  - skills/bundled/xlsx/scripts/create_xlsx: bundled skill script, executed as a file
+  - skills/bundled/xlsx/scripts/edit_xlsx: bundled skill script, executed as a file
+  - skills/bundled/xlsx/scripts/inspect_xlsx: bundled skill script, executed as a file
+  - skills/dependency_summary: enumerates rglob('*.py') on disk
+  + migration/opensquilla_home: compiled despite globbing .py — globs pyengine/migrations (parents[3]), outside this tree
+  + persistence/migrator: compiled despite globbing .py — globs pyengine/migrations (parents[3]), outside this tree
+  + recovery/engine: compiled despite globbing .py — globs pyengine/migrations (parents[3]), outside this tree
+[note] a previous compile claimed this tree and never finished; this run replaces the claim
+  built 100/256 (160s)
+  built 200/256 (260s)
+  built 256/256 (485s)
+[note] retrying 1 failed module(s) one at a time
+[note] retry recovered 1; 0 still failing
+
+compiled 942 native module(s); 149 .py still staged (850,509 plaintext bytes remain)
+[note] 46 module(s) already unimportable as source (not caused here)
+  - opensquilla.cli.test_manual_audit_regressions: ModuleNotFoundError: No module named 'pytest'
+  - opensquilla.contrib.swebench.dataset: ModuleNotFoundError: No module named 'datasets'
+  - opensquilla.skills.bundled.office-automation.scripts.ppt_quality.academic_deck: ModuleNotFoundError: No module named 'ppt_quality'
+  - opensquilla.skills.bundled.office-automation.scripts.ppt_quality.audit: ModuleNotFoundError: No module named 'cv2'
+  - opensquilla.skills.bundled.office-automation.scripts.ppt_quality.corrections: ModuleNotFoundError: No module named 'ppt_quality'
+[OK] manifest -> gui/src-tauri/resources/pyengine/NATIVE.json
+COMPILE_EXIT=0

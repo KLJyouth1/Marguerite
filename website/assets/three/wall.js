@@ -403,7 +403,7 @@ if (host && canvas && panel && panelBody) {
       + [1, 2, 3, 4, 5].map((n) => '<label><input type="radio" name="wall-rating" value="' + n + '"' + (n === 5 ? ' checked' : '') + '><span>' + '★'.repeat(n) + '</span></label>').join('')
       + '</div>'
       + '<textarea name="body" maxlength="2000" rows="2" placeholder="写清楚哪里好用、哪里不适合，给后来的人一个判断。"></textarea>'
-      + '<button class="eco-btn eco-btn--ghost eco-btn--sm" type="submit">发布评价</button>'
+      + '<button class="eco-btn eco-btn--ghost eco-btn--sm" type="submit">提交审核</button>'
       + '</form>';
 
     panelBody.querySelector('[data-wall-close]')?.addEventListener('click', closePanel);
@@ -462,7 +462,7 @@ if (host && canvas && panel && panelBody) {
   function loadReviews(id) {
     const target = panelBody.querySelector('[data-wall-reviews]');
     if (!target) return;
-    fetch('/api/eco/listings/' + encodeURIComponent(id), { headers: { accept: 'application/json' }, credentials: 'same-origin' })
+    fetch('/api/eco/reviews?listing_id=' + encodeURIComponent(id), { headers: { accept: 'application/json' }, credentials: 'same-origin' })
       .then((response) => {
         if (!response.ok) throw new Error('HTTP ' + response.status);
         return response.json();
@@ -482,31 +482,21 @@ if (host && canvas && panel && panelBody) {
     const rating = Number(form.querySelector('input[name="wall-rating"]:checked')?.value || 0);
     if (!rating) { toast('先选一个评分'); return; }
     const button = form.querySelector('button[type="submit"]');
-    if (button) { button.disabled = true; button.textContent = '发布中…'; }
-    fetch('/api/eco/reviews', {
+    if (!window.MargueriteEco?.api) { toast('投稿服务未加载，请刷新后重试'); return; }
+    if (button) { button.disabled = true; button.textContent = '提交中…'; }
+    window.MargueriteEco.api('/api/eco/reviews', {
       method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ listing_id: item.id, rating, body })
-    }).then(async (response) => {
-      if (!response.ok) {
-        const text = await response.text();
-        let message = text;
-        try { message = JSON.parse(text).detail || message; } catch (e) {}
-        throw new Error(message || ('HTTP ' + response.status));
-      }
-      return response.json();
     }).then(() => {
       form.reset();
-      toast('评价已发布');
-      loadReviews(item.id);
+      toast('评价已提交，审核通过后公开');
     }).catch((error) => {
       const message = String(error.message || '');
       if (message.includes('购买') || message.includes('PURCHASE')) toast('先购买这件作品，再留下评价');
       else if (message.includes('登录') || message.includes('401')) toast('请先登录账户中心');
-      else toast('评价未发布：' + message);
+      else toast('评价提交失败：' + message);
     }).finally(() => {
-      if (button) { button.disabled = false; button.textContent = '发布评价'; }
+      if (button) { button.disabled = false; button.textContent = '提交审核'; }
     });
   }
 

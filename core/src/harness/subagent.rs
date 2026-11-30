@@ -792,6 +792,13 @@ mod tests {
     }
 
     fn manager(max_concurrent: usize, timeout: Duration) -> Arc<SubAgentManager> {
+        // 密闭：本模块的端到端用例只验隔离设施，不验模型。`Config::default()` 指向真实云端，
+        // 开发机带 BYOK 密钥时子代理会真的发请求（2026-11-29 实测：同一用例一次 401、
+        // 一次超时，「关闭态与读类成员输出一致」偶发红）。端点指到本机不可达端口，
+        // 两次运行都立即失败，输出可复现，也不再往真实云端打请求。
+        let mut config = Config::default();
+        config.model.base_url = "http://127.0.0.1:9".to_string();
+        config.model.api_key = String::new();
         Arc::new(SubAgentManager::new(
             SubAgentConfig {
                 max_concurrent,
@@ -799,7 +806,7 @@ mod tests {
                 model: None,
             },
             Arc::new(ToolRegistry::new()),
-            Arc::new(ModelRouter::new(&Config::default())),
+            Arc::new(ModelRouter::new(&config)),
         ))
     }
 
@@ -1141,7 +1148,11 @@ mod tests {
             .worktree
             .as_ref()
             .expect("写类成员必须建树");
-        assert!(worktree.path.starts_with(repo.join(".marguerite").join("worktrees")));
+        // 工作树已回收。只规范化仍存在的仓库祖先，再逐组件核对相对路径。
+        let root = worktree.path.ancestors().nth(4).expect("工作树应位于会话子目录");
+        assert_eq!(std::fs::canonicalize(root).unwrap(), repo);
+        let relative = worktree.path.strip_prefix(root).unwrap();
+        assert!(relative.starts_with(std::path::Path::new(".marguerite/worktrees/sess")));
         assert!(worktree.merge.conflicts.is_empty());
         assert!(
             write_outcome.worktree_skipped_reason.is_none(),

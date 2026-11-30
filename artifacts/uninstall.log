@@ -1,0 +1,39 @@
+﻿=== UNINSTALL 2026-11-10T21:00:18.2810146+08:00 ===
+DIR_BEFORE=True UNINSTALLER=True
+
+DisplayName         DisplayVersion PSChildName                           
+-----------         -------------- -----------                           
+Marguerite          0.2.23         {2CCC2FAD-97F3-4518-932A-6B2303505E63}
+Marguerite          0.2.21         Marguerite                            
+Marguerite Internal 0.2.24-beta.1  Marguerite Internal                   
+
+
+
+UNINSTALL_EXIT=0
+DIR_AFTER=True
+
+FullName                                                                                                               
+--------                                                                                                               
+C:\Users\Administrator\AppData\Local\Marguerite Internal\resources\pyengine\src\opensquilla\agents\__pycache__\__ini...
+C:\Users\Administrator\AppData\Local\Marguerite Internal\resources\pyengine\src\opensquilla\application\__pycache__\...
+C:\Users\Administrator\AppData\Local\Marguerite Internal\resources\pyengine\src\opensquilla\artifact_acceptance\chec...
+C:\Users\Administrator\AppData\Local\Marguerite Internal\resources\pyengine\src\opensquilla\artifact_acceptance\__py...
+C:\Users\Administrator\AppData\Local\Marguerite Internal\resources\pyengine\src\opensquilla\channels\__pycache__\__i...
+C:\Users\Administrator\AppData\Local\Marguerite Internal\resources\pyengine\src\opensquilla\chat\__pycache__\__init_...
+C:\Users\Administrator\AppData\Local\Marguerite Internal\resources\pyengine\src\opensquilla\cli\chat\__pycache__\__i...
+C:\Users\Administrator\AppData\Local\Marguerite Internal\resources\pyengine\src\opensquilla\cli\__pycache__\main.cpy...
+C:\Users\Administrator\AppData\Local\Marguerite Internal\resources\pyengine\src\opensquilla\cli\__pycache__\__init__...
+C:\Users\Administrator\AppData\Local\Marguerite Internal\resources\pyengine\src\opensquilla\compat\__pycache__\__ini...
+
+
+
+--- registry after ---
+
+DisplayName DisplayVersion PSChildName                           
+----------- -------------- -----------                           
+Marguerite  0.2.23         {2CCC2FAD-97F3-4518-932A-6B2303505E63}
+Marguerite  0.2.21         Marguerite                            
+
+
+
+PROCS=0

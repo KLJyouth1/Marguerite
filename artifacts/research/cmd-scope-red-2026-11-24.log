@@ -1,0 +1,14 @@
+[FAIL] self-test: 2 条判据未成立：['unzip staging dir not scanned', 'scanned count equals in-scope files']
+  [PASS] mixed fixture: bare LF caught
+  [PASS] mixed fixture: violation names the line (bare-lf.cmd:2)
+  [PASS] LF-only fixture caught
+  [PASS] BOM fixture caught (R3)
+  [PASS] lone CR fixture caught (R2)
+  [PASS] good CRLF fixture passes
+  [PASS] vendor dir not scanned
+  [FAIL] unzip staging dir not scanned
+  [FAIL] scanned count equals in-scope files
+  [PASS] inventory reports the good file as CRLF
+  [PASS] --fix normalizes every bare LF / lone CR
+  [PASS] empty surface cannot pass (exit 2 semantics)
+CMD_SCOPE_RED_EXIT=1

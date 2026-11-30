@@ -4,7 +4,7 @@
 >
 > 证据标记沿用 [HarnessMM 整合方案](./2026-11-06-harnessmm-integration-plan.md) §0：`[obs]` 本轮读码核对 ｜ `[run]` 本轮实跑并取得退出码 ｜ `[web]` 公开资料转述 ｜ `[hyp]` 待验证假设 ｜ `[plan]` 打算做。
 >
-> 关联：[Harness 演进架构](./harness-evolution-architecture.md)（本文的演化面不另起炉灶）｜[治理层门禁接线](./2026-11-07-governance-gate-wiring.md)（本文 P0 沿用其「可达性 × 可见度」判据）｜[记忆系统](../memory.md)｜[回合预算](../turn-budget.md)。
+> 关联：Harness 演进架构（历史标识 `b6ab2b6b:docs/design/harness-evolution-architecture.md`）（本文沿用该提案；当前实现见 [Harness² 提案与隔离探针](../../core/src/harness_evo/mod.rs)）｜[治理层门禁接线](./2026-11-07-governance-gate-wiring.md)（本文 P0 沿用其「可达性 × 可见度」判据）｜[记忆系统](../memory.md)｜[回合预算](../turn-budget.md)。
 
 ## 0. 一段话结论
 
@@ -139,7 +139,7 @@ J-Space 值得借的**不是跑分，是拆法**：它把「防走神」拆成�
 
 ### 3.5 演化面：先能消融，再谈学习
 
-- **复用**：[Harness 演进架构](./harness-evolution-architecture.md)已经定了「不另造第三套自进化系统」，本节的演化落在它的提案 → 探针 → 评审 → 灰度链路上。
+- **复用**：Harness 演进架构（历史标识 `b6ab2b6b:docs/design/harness-evolution-architecture.md`）已经定了「不另造第三套自进化系统」，本节的演化落在它的提案 → 探针 → 评审 → 灰度链路上。
 - **新增（部分实现 `[run]`）**：具名的 `harness.profile` 机制档位（`fast / full / loop` 与该档实际开启的机制），账本快照带同一份机制标签，A/B 可按标签分组。仍未做：门面接线的运行台账级打标（生产上还没有经 `Harness` 的 run，见 §5 P0 行）。
 
 ## 4. 指标与基线合同（预登记，本轮未测量）

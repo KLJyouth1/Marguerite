@@ -5,6 +5,8 @@ import { toolOperationKey } from '@/utils/chat/toolDisplay'
 const MAX_SOURCES = 12
 
 interface SourceLink {
+  excerpt?: string
+  kbMarker?: string
   url: string
   title: string
   domain: string
@@ -15,6 +17,7 @@ interface SourceLink {
 }
 
 interface SourceMeta {
+  excerpt?: string
   canonicalUrl?: string
   provider?: string
   fetched?: boolean
@@ -50,6 +53,7 @@ function sourceText(value: unknown): string | undefined {
 
 function sourceMeta(entry: Record<string, unknown>): SourceMeta {
   const meta: SourceMeta = {}
+  if (typeof entry.excerpt === 'string' && entry.excerpt.trim()) meta.excerpt = entry.excerpt
   const canonicalUrl = sourceText(entry.canonical_url) || sourceText(entry.canonicalUrl)
   const provider = sourceText(entry.provider)
   const fetchStatus = sourceText(entry.fetch_status) || sourceText(entry.fetchStatus)
@@ -61,6 +65,7 @@ function sourceMeta(entry: Record<string, unknown>): SourceMeta {
 }
 
 function mergeMeta(source: SourceLink, meta: SourceMeta) {
+  if (!source.excerpt && meta.excerpt) source.excerpt = meta.excerpt
   if (!source.canonicalUrl && meta.canonicalUrl) source.canonicalUrl = meta.canonicalUrl
   if (!source.provider && meta.provider) source.provider = meta.provider
   if (source.fetched !== true && meta.fetched === true) source.fetched = true
@@ -147,13 +152,30 @@ function scanSourceFields(raw: string, out: SourceLink[], seen: Map<string, Sour
  * the component renders. AssistantMessage passes this list to SourcesRow and to
  * TextPart for citation resolution, so the two must stay in sync.
  */
+function collectKbPassages(text: string, out: SourceLink[]) {
+  for (const block of text.split(/(?=^\[S\d+\] \[)/m)) {
+    const hit = /^\[(S\d+)\] \[(.*?)\] (?:\(相关度:\d+\) )?([\s\S]+?)\r?\n  引用: (kb:\/\/doc_\d+\/chunk\/\d+)(?: · [^\r\n]*)?(?:\r?\n---)?\s*$/.exec(block)
+    if (!hit) continue
+    const [, kbMarker, title, excerpt, url] = hit
+    if (!out.some(source => source.url === url && source.kbMarker === kbMarker)) {
+      out.push({ url, domain: 'KB', title, excerpt, kbMarker })
+    }
+  }
+}
+
 export function toSources(msg: ChatRenderedMessage): SourcePart[] {
   const out: SourceLink[] = []
+  const passages: SourceLink[] = []
   const seen = new Map<string, SourceLink>()
   for (const call of msg.toolCalls || []) {
     const operation = toolOperationKey(call.name)
-    if (operation !== 'web.search' && operation !== 'web.read') continue
     if (call.isError || call.status === 'error') continue
+    if (call.name === 'kb_search' || call.name === 'research') {
+      const text = call.name === 'research' ? call.result.split(/\r?\n### 参考原文\r?\n/)[1] : call.result
+      if (text) collectKbPassages(text, passages)
+      continue
+    }
+    if (operation !== 'web.search' && operation !== 'web.read') continue
     const record = parseJsonRecord(call.result)
     if (operation === 'web.search') {
       const directSources = extractSources(call.sources, out, seen)
@@ -180,14 +202,10 @@ export function toSources(msg: ChatRenderedMessage): SourcePart[] {
       addSource(out, seen, input?.url, '')
     }
   }
-  return out.slice(0, MAX_SOURCES).map((source, index) => ({
+  const appendix = msg.text?.split(/(?:^|\r?\n)### 参考原文\r?\n/)[1]
+  if (msg.displayRole === 'assistant' && appendix) collectKbPassages(appendix, passages)
+  return out.slice(0, MAX_SOURCES).concat(passages).map((source, index) => ({
     sourceId: index + 1,
-    url: source.url,
-    title: source.title,
-    domain: source.domain,
-    canonicalUrl: source.canonicalUrl,
-    provider: source.provider,
-    fetched: source.fetched,
-    fetchStatus: source.fetchStatus,
+    ...source,
   }))
 }

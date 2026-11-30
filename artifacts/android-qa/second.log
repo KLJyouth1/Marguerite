@@ -1,0 +1,77 @@
+INFO         | Android emulator version 36.3.10.0 (build_id 14472402) (CL:N/A)
+INFO         | Graphics backend: gfxstream
+DEBUG   | Current emulator version 36.3.10 is the same as the required version 36.3.10.
+INFO         | Found AVD name 'PhoneTest'
+INFO         | Found AVD target architecture: x86_64
+INFO         | argv[0]: 'C:\Users\Administrator\AppData\Local\Android\Sdk\emulator\emulator.exe'; program directory: 'C:\Users\Administrator\AppData\Local\Android\Sdk\emulator'
+INFO         | Found systemPath C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/
+DEBUG   | autoconfig: -skin 720x1280
+DEBUG   | autoconfig: -skindir (null)
+INFO         | Changing default hw.initialOrientation to portrait
+
+DEBUG   | init, loading C:\Users\Administrator\AppData\Local\Android\Sdk\emulator\lib\advancedFeatures.ini
+WARNING      | Please update the emulator to one that supports the feature(s): VulkanVirtualQueue
+DEBUG   | autoconfig: -kernel C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\kernel-ranchu
+DEBUG   | Target arch = 'x86_64'
+DEBUG   | Auto-detect: Kernel image requires new device naming scheme.
+DEBUG   | Auto-detect: Kernel does not support YAFFS2 partitions.
+DEBUG   | autoconfig: -ramdisk C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\ramdisk.img
+DEBUG   | Using initial system image: C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\system.img
+DEBUG   | Using initial vendor image: C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\vendor.img
+DEBUG   | autoconfig: -initdata (null)
+DEBUG   | autoconfig: -cache D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\cache.img
+DEBUG   | Physical RAM size: 3072MB
+DEBUG   | VM heap size 0MB is below hardware specified minimum of 576MB,setting it to that value
+DEBUG   | System image is read only
+INFO         | IPv4 server found: 119.29.29.29
+INFO         | Ignore IPv6 address: 587f:65d9:3402:0:d077:65d9:3402:0
+INFO         | Ignore IPv6 address: 587f:65d9:3402:0:d077:65d9:3402:0
+INFO         | Ignore IPv6 address: 587f:65d9:3402:0:d077:65d9:3402:0
+INFO         | Ignore IPv6 address: 4885:65d9:3402:0:d077:65d9:3402:0
+INFO         | Ignore IPv6 address: 4885:65d9:3402:0:d077:65d9:3402:0
+INFO         | Ignore IPv6 address: 4885:65d9:3402:0:d077:65d9:3402:0
+INFO         | Ignore IPv6 address: d894:65d9:3402:0:d077:65d9:3402:0
+INFO         | Ignore IPv6 address: d894:65d9:3402:0:d077:65d9:3402:0
+INFO         | Ignore IPv6 address: d894:65d9:3402:0:d077:65d9:3402:0
+DEBUG   | Found 1 DNS servers:
+DEBUG   | 	119.29.29.29
+INFO         | Guest GLES Driver: Auto (ext controls)
+DEBUG   | emuglConfig_init: denylisted=0 has_guest_renderer=0, mode: auto, option: swiftshader_indirect
+
+library_mode swiftshader_indirect gpu mode swiftshader_indirect
+DEBUG   | setCurrentRenderer: swiftshader_indirect Swiftshader Indirect
+DEBUG   | emuglConfig_init: GPU emulation enabled using 'swiftshader_indirect' mode
+
+DEBUG   | GPU emulation enabled using 'swiftshader_indirect' mode
+DEBUG   | Adding to the library search path: C:\Users\Administrator\AppData\Local\Android\Sdk\emulator\lib64\gles_swiftshader
+
+INFO         | Checking system compatibility:
+INFO         |   Checking: hasCompatibleHypervisor
+DEBUG   | Checking whether Windows Hypervisor Platform (WHPX) is available.
+DEBUG   | WinHvPlatform.dll found. Looking for WHvGetCapability...
+DEBUG   | WHvGetCapability found. Querying WHPX capabilities...
+DEBUG   | WHPX (10.0.22631) is installed and usable.
+INFO         |      Ok: Hypervisor compatibility to run avd: `PhoneTest` are met
+INFO         |   Checking: hasSufficientSystem
+INFO         |      Ok: System requirements to run avd: `PhoneTest` are met
+INFO         |   Checking: hasSufficientHwGpu
+INFO         |      Ok: Hardware GPU compatibility checks are not required
+INFO         |   Checking: hasSufficientDiskSpace
+INFO         |      Ok: Disk space requirements to run avd: `PhoneTest` are met
+DEBUG   | Starting hostapd main loop.
+DEBUG   | found magic skin width=720 height=1280 bpp=16
+
+DEBUG   | Requested console port 5584: Inferring adb port 5585.
+DEBUG   | Creating ext4 userdata partition: D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\data
+Creating filesystem with parameters:
+    Size: 6442450944
+    Block size: 4096
+    Blocks per group: 32768
+    Inodes per group: 8192
+    Inode size: 256
+    Journal blocks: 24576
+    Label: 
+    Blocks: 1572864
+    Block groups: 48
+    Reserved block group size: 383
+Crea

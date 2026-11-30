@@ -28,7 +28,12 @@
     },
     {
       name: "licenses", path: "/api/v1/account/licenses", empty: "暂无许可记录。",
-      columns: ["许可 ID", "档位", "状态", "激活时间", "撤销时间", "来源"],
+      columns: ["许可 ID / 市场订单号", "档位", "状态", "激活时间", "撤销时间", "来源"],
+      items: function (data) {
+        return data.licenses.concat(data.market_licenses.map(function (item) {
+          return { id: item.order_id, status: item.status, source: "市场许可" };
+        }));
+      },
       row: function (item) {
         return [
           item.id,
@@ -41,15 +46,16 @@
       }
     },
     {
-      name: "devices", path: "/api/v1/account/devices", empty: "暂无授权设备。",
-      columns: ["用户码", "客户端", "状态", "创建时间", "过期时间"],
+      name: "devices", path: "/api/v1/desktop/devices", empty: "暂无绑定设备。",
+      items: function (data) { return data; },
+      columns: ["设备", "组织 ID", "状态", "绑定时间", "最近活动"],
       row: function (item) {
         return [
-          item.user_code,
-          item.client_name,
-          deviceStatus(item.status),
+          item.device_name,
+          item.org_id,
+          deviceStatus(item.revoked_at_ms == null ? "active" : "revoked"),
           timeText(item.created_at_ms),
-          timeText(item.expires_at_ms)
+          timeText(item.last_seen_at_ms)
         ];
       }
     }
@@ -167,8 +173,8 @@
     note.textContent = "正在读取" + sectionLabel(section) + "…";
     note.setAttribute("data-state", "loading");
     return fetchJSON(section.path).then(function (payload) {
-      var items = payload && Array.isArray(payload.items) ? payload.items : null;
-      if (items === null) throw new Error("响应没有 items 数组");
+      var items = section.items ? section.items(payload) : payload.items;
+      if (!Array.isArray(items)) throw new Error("响应没有记录列表");
       host.innerHTML = items.length ? renderTable(section, items) : "";
       note.textContent = items.length
         ? "共 " + items.length + " 条，数据来自 " + section.path + "。"
@@ -191,7 +197,19 @@
       });
       return;
     }
-    SECTIONS.forEach(loadSection);
+    SECTIONS.forEach(function (section) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn--ghost';
+      button.textContent = '刷新' + sectionLabel(section);
+      document.getElementById(section.name).appendChild(button);
+      function refresh() {
+        button.disabled = true;
+        loadSection(section).finally(function () { button.disabled = false; });
+      }
+      button.addEventListener('click', refresh);
+      refresh();
+    });
   }
 
   if (document.readyState === "loading") {

@@ -167,6 +167,10 @@ impl GatewayState {
     }
 }
 
+fn parent_pipe_enabled() -> bool {
+    std::env::var("MARGUERITE_GATEWAY_PARENT_PIPE").as_deref() == Ok("1")
+}
+
 /// 启动 Python 侧车并建立 WS 客户端连接；失败降级为纯 Rust 模式（能力子集，UI 按 NOT_IMPLEMENTED 优雅提示）
 pub async fn maybe_bootstrap_pyengine(state: Arc<GatewayState>) {
     use crate::pyengine::event_bridge;
@@ -192,7 +196,12 @@ pub async fn maybe_bootstrap_pyengine(state: Arc<GatewayState>) {
     // 32484 同时听 54069 与 61750，54069 对 /health 回 404），而 `check_health`
     // 把 404 也算「活着」——用探活挑端口会挑错。
     let mut reused: Option<(Arc<PyEngineSidecar>, Arc<PyGatewayClient>)> = None;
-    for cand in crate::pyengine::sidecar::candidate_sidecars(&cfg) {
+    let candidates = if parent_pipe_enabled() {
+        Vec::new() // A supervised test gateway may only stop a sidecar it launched.
+    } else {
+        crate::pyengine::sidecar::candidate_sidecars(&cfg)
+    };
+    for cand in candidates {
         // P1-7 修复（实测双侧车根因）：先做**轻量可达性探测**（只握手，不建
         // 监督任务），**只有**真实可连的候选才 `attach`（attach 会立刻 spawn
         // `run_sidecar_supervisor`）。旧写法对每个候选先 `attach` 再 connect，
@@ -242,6 +251,9 @@ pub async fn maybe_bootstrap_pyengine(state: Arc<GatewayState>) {
                 Ok(c) => (s, Arc::new(c)),
                 Err(e) => {
                     tracing::error!(err = %e, "Python WS 握手失败：已降级纯 Rust 模式");
+                    if parent_pipe_enabled() {
+                        s.stop().await;
+                    }
                     set_sidecar_phase(SidecarPhase::Failed);
                     return;
                 }
@@ -278,6 +290,7 @@ fn detect_webui_dir() -> Option<PathBuf> {
 /// 构建 axum Router（仅回环监听，由调用方绑定）
 pub fn build_router(state: Arc<GatewayState>) -> Router {
     Router::new()
+        .merge(super::phone::routes(state.clone()))
         .route("/ws", get(ws_handler))
         .route("/api/health", get(api_health))
         // 审批 REST 面：WebUI 的审批卡片**只走 REST** 做快照与裁决
@@ -392,7 +405,12 @@ pub async fn run(state: Arc<GatewayState>, port: u16) -> anyhow::Result<()> {
     // 侧车在后台异步启动（不阻塞网关 HTTP/WS 服务；失败自动降级纯 Rust 模式）。
     // 之前用 timeout(3s) 在 detect 阶段就被取消导致 channels.* 恒不可用，现改为
     // 常驻后台任务，Python 3.12+ 探测与启动完成后自动注册 py_client() 供方法代理。
-    tokio::spawn(maybe_bootstrap_pyengine(state.clone()));
+    // Reserve the requested port before launching a sidecar. Port 0 lets the OS
+    // allocate an exclusive listener without a probe/rebind race.
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+        .await
+        .map_err(|err| anyhow::anyhow!("gateway bind {port}: {:?}: {err}", err.kind()))?;
+    let bootstrap = tokio::spawn(maybe_bootstrap_pyengine(state.clone()));
 
     // P0 S4b：启动即装配插件（patch → PluginSlot），结果经 OnceLock 复用，重启生效。
     let asm = crate::gateway::plugin_status::warm_assembly();
@@ -459,7 +477,6 @@ pub async fn run(state: Arc<GatewayState>, port: u16) -> anyhow::Result<()> {
         }
     });
 
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     let addr = listener.local_addr()?;
     // 实例指针：按**实际端口**写一份「数据目录 / token 路径」定位文件。
     // 数据目录被 `MARGUERITE_DATA_DIR` 改到别处时，旧路径的 gateway-token 是另一份
@@ -479,7 +496,28 @@ pub async fn run(state: Arc<GatewayState>, port: u16) -> anyhow::Result<()> {
         py_engine = py_sidecar().is_some(),
         "Marguerite 网关已启动（仅回环 127.0.0.1，绝不暴露公网）"
     );
-    let serve_result = axum::serve(listener, build_router(state)).await;
+    let server = axum::serve(listener, build_router(state));
+    let serve_result = if parent_pipe_enabled() {
+        // Test supervisor exclusively owns the write end. EOF also covers parent exit.
+        let result = server
+            .with_graceful_shutdown(async {
+                use tokio::io::AsyncReadExt;
+                if let Err(err) = tokio::io::stdin().read_u8().await {
+                    if err.kind() != std::io::ErrorKind::UnexpectedEof {
+                        tracing::warn!(%err, "gateway parent pipe read failed");
+                    }
+                }
+            })
+            .await;
+        bootstrap.await?;
+        if let Some(sidecar) = py_sidecar() {
+            sidecar.stop().await;
+        }
+        auth::remove_instance_pointer(addr.port());
+        result
+    } else {
+        server.await
+    };
     // 退出兜底：回收插件 MCP 子进程（`PROCS` 是 OnceLock，进程退出时不会自然 drop）。
     // 最多等 2s：清理只是兜底，绝不允许拖住网关关闭。
     match tokio::time::timeout(
@@ -3021,7 +3059,44 @@ mod tests {
         format!("http://{addr}")
     }
 
-    /// 启动真实回环网关（OS 分配随机端口），返回 ws 地址与 http 地址
+    #[tokio::test]
+    async fn phone_pairing_progress_and_revocation() {
+        let (addr, gateway) = spawn_gateway().await;
+        let session = r#"{"session":"phone-test-unique"}"#;
+        for path in ["issue", "redeem", "progress", "revoke", "close"] {
+            let response = http_request(addr, "POST", &format!("/api/phone/{path}"), Some(session)).await;
+            assert!(response.starts_with("HTTP/1.1 401"), "{path}");
+        }
+        let post = |path, token| http_request_auth(addr, "POST", path, Some(session), token);
+        fn value(response: &str) -> serde_json::Value {
+            assert!(response.starts_with("HTTP/1.1 200"));
+            serde_json::from_str(response.split_once("\r\n\r\n").unwrap().1).unwrap()
+        }
+        let issued = value(&post("/api/phone/issue", &gateway.token).await);
+        let code = issued["code"].as_str().unwrap();
+        let redeemed = value(&post("/api/phone/redeem", code).await);
+        let token = redeemed["token"].as_str().unwrap();
+        assert!(post("/api/phone/redeem", code).await.starts_with("HTTP/1.1 401"));
+        assert!(post("/api/phone/issue", token).await.starts_with("HTTP/1.1 401"));
+        assert!(post("/api/phone/close", token).await.starts_with("HTTP/1.1 401"));
+        assert_eq!(value(&post("/api/phone/progress", token).await), serde_json::json!({"progress": null}));
+        crate::gateway::run_registry::observe(&crate::events::envelope::Envelope::new(
+            crate::events::envelope::EventType::Progress,
+            serde_json::json!({"step":2,"stepsTotal":4,"detail":"private"}),
+            "phone-test-unique",
+        ));
+        let progress = value(&post("/api/phone/progress", token).await);
+        assert_eq!(progress["progress"]["step"], 2);
+        assert!(progress["progress"].get("detail").is_none());
+        crate::gateway::run_registry::forget("phone-test-unique");
+        assert_eq!(value(&post("/api/phone/revoke", token).await)["revoked"], true);
+        assert!(post("/api/phone/progress", token).await.starts_with("HTTP/1.1 401"));
+        let pending = value(&post("/api/phone/issue", &gateway.token).await);
+        value(&post("/api/phone/close", &gateway.token).await);
+        assert!(post("/api/phone/redeem", pending["code"].as_str().unwrap()).await.starts_with("HTTP/1.1 401"));
+    }
+
+    /// 启动真实回环网关（OS 分配随机端口），返回地址与网关状态。
     async fn spawn_gateway() -> (SocketAddr, Arc<GatewayState>) {
         spawn_gateway_with(|_| {}).await
     }

@@ -315,6 +315,7 @@
         class="topbar-right"
         :class="{ 'topbar-right--attention': appStore.approvalCount > 0 }"
       >
+        <FormationDock v-if="isChatRoute" />
         <TopbarStatusBand
           :connection="gatewayReadiness"
           :model="topbarModelLabel"
@@ -636,6 +637,7 @@ import AmbienceLayer from './components/AmbienceLayer.vue'
 import ArtifactImageLightbox from './components/chat/ArtifactImageLightbox.vue'
 import AppWorkbench from './components/workbench/AppWorkbench.vue'
 import AgentDock from './components/shell/AgentDock.vue'
+const FormationDock = defineAsyncComponent(() => import('@/features/formation/FormationDock.vue'))
 import WorkbenchAddMenu from './components/workbench/WorkbenchAddMenu.vue'
 import { requestTerminalWorkbenchOpen } from '@/workbench/terminalItems'
 import { requestBrowserWorkbenchOpen } from '@/workbench/browserItems'

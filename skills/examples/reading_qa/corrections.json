@@ -1,0 +1,17 @@
+[
+  {
+    "slide": "cover-01",
+    "type": "grid_snap",
+    "changed_elements": 7
+  },
+  {
+    "slide": "data-02",
+    "type": "grid_snap",
+    "changed_elements": 11
+  },
+  {
+    "slide": "closing-03",
+    "type": "grid_snap",
+    "changed_elements": 4
+  }
+]

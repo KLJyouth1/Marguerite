@@ -2,6 +2,7 @@ export interface SettingsSearchEntry {
   id: string
   /** Localized rail label for the current UI language. */
   label: string
+  groupLabel?: string
 }
 
 // Technical synonyms stay language-neutral on purpose: users search for
@@ -45,7 +46,7 @@ export function settingsSectionKeywords(id: string): string[] {
 export function matchesSettingsSection(entry: SettingsSearchEntry, query: string): boolean {
   const normalized = normalizeSettingsQuery(query)
   if (!normalized) return true
-  const haystack = [entry.id, entry.label, ...settingsSectionKeywords(entry.id)]
+  const haystack = [entry.id, entry.label, entry.groupLabel, ...settingsSectionKeywords(entry.id)]
     .join(' ')
     .toLowerCase()
   return haystack.includes(normalized)

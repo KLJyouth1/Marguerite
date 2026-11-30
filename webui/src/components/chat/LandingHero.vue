@@ -2,6 +2,7 @@
   <div class="landing-hero">
     <h1 class="landing-hero__title">{{ t('chat.landingHero.title') }}</h1>
     <p class="landing-hero__subtitle">{{ t('chat.landingHero.subtitle') }}</p>
+    <ConversationNames />
     <div class="landing-hero__context">
       <span
         class="landing-hero__chip"
@@ -24,6 +25,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ConversationNames from '../ConversationNames.vue'
 import Icon from '@/components/Icon.vue'
 
 const props = withDefaults(defineProps<{

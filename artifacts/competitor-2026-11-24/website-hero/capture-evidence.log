@@ -1,0 +1,32 @@
+[VIEWPORT] 390 lcp=444ms cls=0 overflowX=false consoleErrors=2 pass=false
+[VIEWPORT] 768 lcp=264ms cls=0 overflowX=false consoleErrors=2 pass=false
+[VIEWPORT] 1024x550 lcp=788ms cls=0 overflowX=false consoleErrors=2 pass=false
+[VIEWPORT] 1440 lcp=760ms cls=0.001 overflowX=false consoleErrors=2 pass=false
+[VIEWPORT] 1920 lcp=864ms cls=0.001 overflowX=false consoleErrors=2 pass=false
+[MOBILE] probe=2917ms dismissedBy=auto-clock (tap did not dismiss within 250ms) scrollDelta=225px splashAtRest=false pass=true
+[OFFLINE] onLine=false requests=22 externalAfterOffline=0 externalSucceeded=0 splashExit=true pass=false
+[MARKET_PAGE] market-1440 pass=false catalogCards=0 assetCards=0 states=0 overflowX=false consoleErrors=0
+[MARKET_PAGE] market-390 pass=false catalogCards=0 assetCards=0 states=0 overflowX=false consoleErrors=0
+[MARKET_PAGE] assets-1440 pass=false catalogCards=0 assetCards=0 states=0 overflowX=false consoleErrors=2
+[MARKET_PAGE] assets-390 pass=false catalogCards=0 assetCards=0 states=0 overflowX=false consoleErrors=2
+[PRODUCT_PAGE] product-1440 pass=false catalog=false error=true overflowX=false consoleErrors=2
+[PRODUCT_PAGE] product-390 pass=false catalog=false error=true overflowX=false consoleErrors=2
+[PRODUCT_STATE] not_purchased pass=false primary=立即购买 files=false compare=false
+[PRODUCT_STATE] purchased_inactive pass=false primary=查看激活指引 files=true compare=false
+[PRODUCT_STATE] active pass=false primary=下载 / 打开桌面端 files=true compare=false
+[PRODUCT_STATE] update_available pass=false primary=获取新版本 files=true compare=true
+[PRODUCT_STATE] refund_pending pass=false primary=退款处理中 files=false compare=false
+[PRODUCT_STATE] revoked pass=false primary=许可已吊销 files=false compare=false
+[PRODUCT_STATE] unavailable pass=false unavailable=true tiers=1
+[KEYBOARD] reached=30 first=a pass=true
+[REDUCED_MOTION] animation=none scrollBehavior=auto pass=true
+EVIDENCE_CAPTURE FAIL failures=9 out=docs\design\assets\website
+  - viewport 390: overflowX=false lcp=444 cls=0 console=2
+  - viewport 768: overflowX=false lcp=264 cls=0 console=2
+  - viewport 1024x550: overflowX=false lcp=788 cls=0 console=2
+  - viewport 1440: overflowX=false lcp=760 cls=0.001 console=2
+  - viewport 1920: overflowX=false lcp=864 cls=0.001 console=2
+  - offline: onLine=false externalSucceeded=0 splash=true/true
+  - market pages: market-1440,market-390,assets-1440,assets-390
+  - product pages: product-1440,product-390
+  - product states: not_purchased,purchased_inactive,active,update_available,refund_pending,revoked,unavailable

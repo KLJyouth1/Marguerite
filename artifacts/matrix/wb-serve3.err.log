@@ -1,0 +1,8 @@
+2026-11-16 10:10:30,153 INFO marguerite.compat: backfilled starlette>=1.0 app attributes: max_body_size=None
+2026-11-16 10:10:30,217 INFO marguerite.api: SPA hosting enabled: D:\Downloads\Marguerite\workbench\frontend\dist
+INFO:     Started server process [29736]
+INFO:     Waiting for application startup.
+2026-11-16 10:10:30,264 INFO marguerite.memory: memory bridge ready: backend=CoreSqlite native=True store=C:\Users\Administrator\.marguerite\sessions.db
+2026-11-16 10:10:30,265 INFO marguerite.api: Workbench ready: workspace=D:\Downloads\Marguerite\workbench data=D:\Downloads\Marguerite\workbench\backend\marguerite_workbench\data
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8011 (Press CTRL+C to quit)

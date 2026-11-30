@@ -1,0 +1,4 @@
+== disk-hygiene DRY-RUN == 2026-11-10 01:00:50
+drives=C:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30
+[ENGINE] C:\ NTFS-MFT（397.68 GB vs 已用 426.32 GB）
+[SCAN] C:\ 397.68 GB / 3922451 files / 673529 dirs / 11.7s

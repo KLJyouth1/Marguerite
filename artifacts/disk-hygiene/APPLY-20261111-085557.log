@@ -1,0 +1,24 @@
+== disk-hygiene APPLY == 2026-11-11 08:55:57
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[PATH] 0.00 MB / 2 files | D:\temp\dh-negctl\fake-cache
+[PHASE] dedupe 1 -> 1 candidates in 0s
+[TEMP] D:\temp 命中 958 个文件
+[TEMP] C:\windows\Temp 命中 0 个文件
+[TEMP] 受保护路径下剔除 947 个候选文件（.git / third_party\external / 证据链 / 敏感目录等）
+[PHASE] temp scan 0 files in 3.3s
+
+== TOP 50 占用（路径 | 大小 | 占用 | 归属 | 判定）==
+
+== 判定汇总 ==
+explicit: 候选 1 项 / 删除 1 项 / 0.00 GB
+temp_expired: 0 个文件 / 0.00 GB（判定 = 写入早于 7 天前 且 最近 1 天未被访问；其中严格「访问也早于 7 天」的 0 项）
+可回收合计: 0.00 GB
+
+== 保留清单（不删及原因）==
+plan=D:\Downloads\Marguerite\artifacts\disk-hygiene\APPLY-20261111-085557-plan.tsv
+
+== 即将删除（确认清单，模式：recycle）==
+[DEL]       0.00 MB |        2 files | D:\temp\dh-negctl\fake-cache
+合计 1 个目录 / 0 个文件 / 0.00 GB（计划值，来自删除前测量）
+[POLICY] D: 回收站：注册表 MaxCapacity=26466 MB；单次配额 25.85 GB
+[ABORT] 非交互模式缺少确认：recycle 模式必须显式传 -Yes。未删除任何文件。

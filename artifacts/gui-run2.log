@@ -1,0 +1,4 @@
+[upgrade-guard] retention_cap planned=26 executing=20 deferred=6
+[upgrade-guard] retention_dry_run planned=20（未删除任何目录）
+[upgrade-guard] GUI_RECOVERY_WINDOW backup=未取得 verified=false
+[upgrade-guard] GUI_RECOVERY_VISIBLE

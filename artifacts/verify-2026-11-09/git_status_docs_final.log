@@ -1,0 +1,71 @@
+﻿ M docs/PRODUCT.md
+ M docs/agent/2026-11-06-main-agent-capability-upgrade.md
+ M docs/agents/02-build-and-test.md
+ M docs/agents/04-gotchas.md
+ M docs/architecture.md
+ M docs/audit/2026-11-04-task-ledger.md
+AM docs/audit/2026-11-07-interaction-detail-sweep.md
+ M docs/cli-reference.md
+ M docs/decisions/DSH-capability-fusion-2026-11-01.md
+ M docs/decisions/OPEN-DECISIONS.md
+ M docs/design/2026-11-04-license-channel-contract.md
+ M docs/design/session-asset-architecture.md
+ M docs/development.md
+ M docs/memory.md
+D  "docs/\346\211\247\350\241\214\347\250\263\345\256\232\345\220\216\344\273\273\345\212\241.md"
+D  "docs/\346\211\247\350\241\214\347\250\263\345\256\232\345\220\216\344\273\273\345\212\2411.md"
+?? docs/architecture/
+?? docs/audit/2026-11-06-backlog-triage.md
+?? docs/audit/2026-11-06-doc-claims-reconciliation.md
+?? docs/audit/2026-11-06-manual-sweep-buildchain.md
+?? docs/audit/2026-11-06-manual-sweep-core.md
+?? docs/audit/2026-11-06-manual-sweep-gateway-tui.md
+?? docs/audit/2026-11-06-manual-sweep-gui.md
+?? docs/audit/2026-11-06-measurement-gap-register.md
+?? docs/audit/2026-11-06-multitenant-design-convergence.md
+?? docs/audit/2026-11-06-planrun-terminal-state-diagnosis.md
+?? docs/audit/2026-11-06-supervisor-report.md
+?? docs/audit/2026-11-07-agent-orchestration-and-memory.md
+?? docs/audit/2026-11-07-capability-gap-register.md
+?? docs/audit/2026-11-07-chinese-engineering-practice-scan.md
+?? docs/audit/2026-11-07-external-sweep-reconciliation.md
+?? docs/audit/2026-11-07-frontier-model-readiness.md
+?? docs/audit/2026-11-07-full-problem-sweep.md
+?? docs/audit/2026-11-07-full-product-audit.md
+?? docs/audit/2026-11-07-generation-capability-inventory.md
+?? docs/audit/2026-11-07-master-issue-ledger.md
+?? docs/audit/2026-11-07-memory-layer-effectiveness.md
+?? docs/audit/2026-11-07-office-automation.md
+?? docs/audit/2026-11-07-ppt-quality.md
+?? docs/audit/2026-11-07-skill-coverage.md
+?? docs/demo/engine-exploded/document.docx
+?? docs/demo/engine-exploded/index.html
+?? docs/demo/engine-exploded/output.html
+?? docs/demo/engine-exploded/shots/
+?? docs/design/2026-11-06-decision-reuse-refactor.md
+?? docs/design/2026-11-06-harnessmm-integration-plan.md
+?? docs/design/2026-11-06-multitenant-quality-harness.md
+?? docs/design/2026-11-06-wiring-and-calibration-increment.md
+?? docs/design/2026-11-07-governance-gate-wiring.md
+?? docs/design/2026-11-09-capability-recall-and-selection.md
+?? docs/design/2026-11-09-cluster-role-and-write-domain.md
+?? docs/design/2026-11-09-conversation-page-audit.md
+?? docs/design/2026-11-09-generative-video-acceptance-loop.md
+?? docs/design/2026-11-09-generative-video-acceptance-loop.schema.json
+?? docs/design/2026-11-09-local-inference-placement.md
+?? docs/design/2026-11-09-task-workbench-ia.md
+?? docs/design/2026-11-09-workbench-capability-surface.md
+?? docs/design/assets/
+?? docs/design/guard-contract-v1.schema.json
+?? docs/design/guard-contract-v1.sql
+?? docs/design/harnessmm/
+?? docs/design/multitenant-v1.sql
+?? docs/design/multitenant/
+?? docs/design/quality-receipt-v1.schema.json
+?? docs/knowledge/
+?? docs/research/2026-11-07-agent-reliability-memory-evaluation-methods.md
+?? docs/research/2026-11-07-competitor-landscape/
+?? docs/research/2026-11-07-harness-capability-matrix.md
+?? docs/research/2026-11-07-harness-mechanism-plan.md
+?? docs/research/2026-11-07-model-capability-manifest/
+?? docs/research/2026-11-07-multimedia-workbench/

@@ -61,8 +61,8 @@
   <section class="band" id="checkout" aria-labelledby="checkoutTitle">
     <div class="wrap">
       <header class="sec-head">
-        <h1 class="sec-title" id="checkoutTitle">结算：金额只认接口，页面不写价格</h1>
-        <p class="sec-take">商品名、档位名与金额全部取自 <code>/api/market/products/{id}</code> 的 <code>tiers[]</code>；源码里没有价格字面量。支付渠道取自同一响应的 <code>payments.methods</code>，页面不写死 provider。</p>
+        <h1 class="sec-title" id="checkoutTitle">核对订单</h1>
+        <p class="sec-take">先确认商品、授权档位和金额，再填写绑定许可的邮箱。提交订单后可查看支付渠道。</p>
       </header>
 
       <p class="backend-status" data-checkout-status data-state="loading" role="status" aria-live="polite">正在读取商品详情…</p>
@@ -272,8 +272,8 @@
     try { node.focus({ preventScroll: true }); } catch (error) { try { node.focus(); } catch (inner) { /* 焦点失败不算错误 */ } }
   }
   function formatAmount(cents, currency) {
-    var value = typeof cents === 'number' ? cents : Number(cents);
-    if (!isFinite(value) || value < 0) return '未提供（接口缺少 price_cents）';
+    var value = cents;
+    if (!Number.isSafeInteger(value) || value < 0) return '金额未提供';
     var unit = currency ? String(currency) : '币种未说明';
     var text = (value / 100).toFixed(2) + ' ' + unit;
     return value === 0 ? text + '（接口返回的金额就是零）' : text;
@@ -402,11 +402,16 @@
         );
         return;
       }
+      if (!Number.isSafeInteger(tier.price_cents) || tier.price_cents < 0 || !tier.currency) {
+        showMissing('暂时无法确认金额', '此档位的价格或币种不完整。请返回商品页重新选择。', '');
+        setStatus('未提交订单', 'error');
+        return;
+      }
       var methods = detail && detail.payments && Array.isArray(detail.payments.methods)
         ? detail.payments.methods.filter(function (item) { return item && item.provider; })
         : [];
       if (!methods.length) {
-        showUnavailable('接口 /api/market/products/{id} 的 payments.methods 为空或缺失：当前环境没有可用支付渠道（生产未接入微信支付，沙箱仅在非生产环境提供）。本页不会发起支付，也不会显示「支付成功」。');
+        showUnavailable(textOr(detail.title, '所选商品') + ' · ' + textOr(tier.name, tierId) + ' · ' + formatAmount(tier.price_cents, tier.currency) + '。当前没有可用支付渠道。');
         return;
       }
       state.detail = detail;
@@ -431,6 +436,11 @@
   }
 
   function renderCreated(order) {
+    if (!order || !order.id) {
+      setResult('[data-order-result]', '未收到订单编号，无法确认创建结果。请核对账户订单。', 'fail');
+      setOrderBusy(false);
+      return;
+    }
     state.order = order;
     /* 市场契约 §10：buyer_token 只在新建订单时返回一次；存到详情页读取的同一个键，刷新后仍能读到购买态。 */
     if (order && typeof order.buyer_token === 'string' && order.buyer_token) {
@@ -463,7 +473,7 @@
 
   function submitOrder(event) {
     event.preventDefault();
-    if (state.submitting || !state.tier) return;
+    if (state.submitting || state.order || !state.tier) return;
     var emailNode = $('#buyerEmail');
     var email = emailNode ? emailNode.value.trim() : '';
     if (!email) {
@@ -530,7 +540,8 @@
     var license = data && data.license ? data.license : null;
     if (!license || !license.id) {
       /* 微信等需要回调的渠道：支付单已创建、权益尚未发放，不能显示「支付成功」。 */
-      renderPending(data);
+      if (data && data.payment && data.payment.code_url) renderPending(data);
+      else setResult('[data-pay-result]', '未收到许可或渠道支付链接，暂时无法确认结果。请核对购买记录。', 'fail');
       return;
     }
     var licenseId = String(license.id);

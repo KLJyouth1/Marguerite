@@ -1,0 +1,3 @@
+[check-i18n] source scan: 7348 literal key(s) referenced, 0 undefined, 2238 en key(s) reached dynamically (informational)
+[check-i18n] hardcoded CJK in <template>: 43 line(s) in 5 file(s), baseline 43 — no growth
+[check-i18n] OK — zh-Hans, ja, fr, de, es at full key parity with en, no English leakage

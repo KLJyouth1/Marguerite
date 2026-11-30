@@ -1,0 +1,567 @@
+############################################################
+# Marguerite 完成前验证闸门  (2026-11-10 03:54:29)
+# 根: /d/Downloads/Marguerite
+# 模式: core
+############################################################
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 提交一致性审计 (check-commit-consistency.py) ===
+[FAIL] tracked source is not self-consistent for a fresh checkout
+[referenced_untracked] scripts/verify.sh:636 automation-script 'scripts/check-gate-facts.py' -> scripts/check-gate-facts.py
+[referenced_untracked] scripts/verify.sh:636 automation-script 'scripts/gate-facts.json' -> scripts/gate-facts.json
+[referenced_untracked] scripts/verify.sh:638 automation-script 'scripts/check-gate-facts.py' -> scripts/check-gate-facts.py
+[referenced_untracked] scripts/verify.sh:638 automation-script 'scripts/gate-facts.json' -> scripts/gate-facts.json
+[referenced_untracked] scripts/verify.sh:641 automation-script 'scripts/check-gate-facts.py' -> scripts/check-gate-facts.py
+[referenced_untracked] scripts/verify.sh:643 automation-script 'scripts/check-gate-facts.py' -> scripts/check-gate-facts.py
+[referenced_untracked] scripts/verify.sh:647 automation-script 'scripts/check-gate-facts.py' -> scripts/check-gate-facts.py
+[referenced_untracked] scripts/verify.sh:1772 automation-script 'scripts/check-drive-policy.py' -> scripts/check-drive-policy.py
+[referenced_untracked] scripts/verify.sh:1774 automation-script 'scripts/check-drive-policy.py' -> scripts/check-drive-policy.py
+[referenced_untracked] scripts/verify.sh:1778 automation-script 'scripts/check-drive-policy.py' -> scripts/check-drive-policy.py
+[referenced_untracked] scripts/verify.sh:1780 automation-script 'scripts/check-drive-policy.py' -> scripts/check-drive-policy.py
+[referenced_untracked] scripts/verify.sh:1784 automation-script 'scripts/check-drive-policy.py' -> scripts/check-drive-policy.py
+SUMMARY SCANNED=2374 references=5025 referenced_untracked=12 tracked_reference_missing=0 staged_empty=0 unique_untracked_targets=3
+[FAIL] 提交一致性审计 (check-commit-consistency.py)  (rc=1, 18s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 门禁覆盖审计 (check-gate-coverage.py) ===
+check-simple-task-latency.mjs / no / - / orphan
+check-skill-manifest.py / yes / 707,708 / reachable
+check-test-baselines.py / yes / 654,655 / reachable
+check-tokens-sync.mjs / yes / 834,836,847 / reachable
+check-universal-claims.py / yes / 1696,1697,1698,1699,1702,1703,1704,1705 / reachable
+check-version-sync.py / yes / 584,585 / reachable
+check-wallclock-assertions.py / yes / 1681,1682,1683,1684,1687,1688,1689,1690 / reachable
+check-website-authority.py / yes / 777,778,779,780,783,784,785,786 / reachable
+check-website-claims.py / no / - / orphan
+check-website-links.py / yes / 804,805 / reachable
+check-website-prices.py / yes / 809,810 / reachable
+check-website-publish-surface.py / yes / 790,791,792,793 / reachable
+check-website-runtime.cjs / no / - / orphan
+--- named guards (gate-guard-manifest.json) ---
+check_quality_gate.py / exec=yes / lines=1726 / all_dispatch=yes / reachable
+check_wiring_claims.py / exec=yes / lines=1737 / all_dispatch=yes / reachable
+calibrate_quality_gate.py / exec=yes / lines=1750 / all_dispatch=yes / reachable
+verify_multitenant_ddl.py / exec=yes / lines=1761 / all_dispatch=yes / reachable
+check-change-ownership.py / exec=yes / lines=824 / all_dispatch=yes / reachable
+audit_rpc_surface2.py / exec=yes / lines=571 / all_dispatch=yes / reachable
+audit-wiring.py / exec=yes / lines=580 / all_dispatch=yes / reachable
+audit-gate-strength.py / exec=yes / lines=686 / all_dispatch=yes / reachable
+check_gui_shell_config.py / exec=yes / lines=1211 / all_dispatch=yes / reachable
+check-wallclock-assertions.py / exec=yes / lines=1688,1690 / all_dispatch=yes / reachable
+check-universal-claims.py / exec=yes / lines=1703,1705 / all_dispatch=yes / reachable
+check-drive-policy.py / exec=yes / lines=1784 / all_dispatch=yes / reachable
+check-gate-facts.py / exec=yes / lines=647 / all_dispatch=yes / reachable
+UNREGISTERED_CANDIDATES total=8 (INFO only — a new guard must still be added to the manifest by a human)
+SUMMARY SCANNED=46 checkers=46 referenced=37 unreferenced=9
+NAMED_GUARDS total=13 reachable=13
+[PASS] 门禁覆盖审计 (check-gate-coverage.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 质量守恒静态守卫 (check_quality_gate.py) ===
+[PASS] I1 provisioning never skippable :: is_skippable 恒 false + 复用企图有专门拒绝分支
+[PASS] I1 deployment + smoke are hard prerequisites :: 缺失即拒，且 require_smoke 参与判定
+[PASS] I1 enforced in storage :: DDL CHECK 禁止把部署标记为复用
+[PASS] I2 quality regression is a hard rejection :: 质量降 1bp 也拒绝，不与 token 节省交易
+[PASS] I2 verifier cannot be removed :: 独立裁判 + 置信度下限 + 断网禁止自动 bypass 三重在环
+[PASS] I2 storage rejects forged VerifiedReuse :: VerifiedReuse 四要件由 CHECK 强制
+[PASS] I3 verification budget is capped :: 验证实耗不得超预算，净节省仍为正
+[PASS] I3 append-only ledgers :: 账本与回执 UPDATE/DELETE 均被触发器阻断
+[PASS] no saving-only shortcut :: 加权求和被显式标为负例，不得作为生产目标函数
+[PASS] hard-constraint counterexample is tested :: 反例有单测覆盖，不是文档口号
+[PASS] schema requires all 15 fields :: required=15（含离线基线三元组）/ additionalProperties=false
+[PASS] schema mirrors DDL VerifiedReuse rule :: Schema allOf 与 DDL CHECK 同条件
+[PASS] module wired into harness :: harness/mod.rs 已声明模块
+[PASS] uncalibrated deployment blocks auto-reuse :: ρ 未实测标定前一律 RecommendOnly，杜绝假闭环上线
+[PASS] I4 baseline table is real and hard :: 基线快照表含评估者分离、样本下限、报告引用三重 CHECK
+[PASS] I4 synthetic data can never calibrate :: 合成基准只用于演示判定，永不获准切换自动复用
+[PASS] I4 VerifiedReuse requires a calibrated baseline :: DDL CHECK + Schema allOf + Rust 判定三层同时要求标定
+[PASS] I4 triple is present on all three sides :: Rust 判定层 / JSON Schema / DDL 任一缺列即漂移
+=== PASS: 18/18 项守卫通过 ===
+[PASS] 质量守恒静态守卫 (check_quality_gate.py)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 接线声明对账 (check_wiring_claims.py) ===
+WIRING_CLAIMS_SELFTEST: PASS
+SCANNED=675
+[PASS] prompt_cache_audit: 文件与声明标记存在 :: core/src/model/prompt_cache_audit.rs 需含 '//! WIRING_STATE: wired|unwired' 头标记
+[PASS] prompt_cache_audit: 声明状态与契约表一致 :: 契约表 expect=wired / 实际 WIRING_STATE=wired
+[PASS] prompt_cache_audit: 生产引用与声明一致 :: expect=wired / 实际引用点 1 处: core/src/model/prompt_contract.rs
+[PASS] prompt_cache_audit: 锚点 core/src/model/prompt_contract.rs 仍引用 :: 登记的消费点被删除或改名，闸门会被看瞎
+[PASS] prompt_contract: 文件与声明标记存在 :: core/src/model/prompt_contract.rs 需含 '//! WIRING_STATE: wired|unwired' 头标记
+[PASS] prompt_contract: 声明状态与契约表一致 :: 契约表 expect=wired / 实际 WIRING_STATE=wired
+[PASS] prompt_contract: 生产引用与声明一致 :: expect=wired / 实际引用点 2 处: core/src/gateway/chat.rs, core/src/gateway/prompt_experiment.rs
+[PASS] prompt_contract: 锚点 core/src/gateway/chat.rs 仍引用 :: 登记的消费点被删除或改名，闸门会被看瞎
+=== PASS: 8/8 项接线声明对账通过 ===
+[PASS] 接线声明对账 (check_wiring_claims.py)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 标定协议判据自检 (calibrate_quality_gate.py --selftest) ===
+CALIBRATION_SELFTEST: PASS  (构造数据仅验证判据，不代表真实测量)
+[PASS] 标定协议判据自检 (calibrate_quality_gate.py --selftest)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 多租户 DDL 可执行验收 (verify_multitenant_ddl.py) ===
+[PASS] I4 拒绝：无标定报告 
+[PASS] I4 拒绝：确定性规则裁判 
+[PASS] I4 拒绝：Actor 自评基线 
+[PASS] 合法 VerifiedReuse 可写入 delta_q=250bp / 部署真 / 冒烟真 / 独立裁判 / 已标定基线 b1
+[PASS] I2 拒绝：质量下降 
+[PASS] I2 拒绝：delta 与分量不一致 
+[PASS] I2 拒绝：部署未执行 
+[PASS] I2 拒绝：冒烟失败 
+[PASS] I2 拒绝：确定性规则裁判 
+[PASS] I2 拒绝：无 token 节省 
+[PASS] I4 拒绝：未标定却签发 
+[PASS] I4 拒绝：无基线回执 ID 
+[PASS] I4 拒绝：观测质量低于下界 
+[PASS] 拒绝路径可留证 RejectToActor 不受 VerifiedReuse 四要件与 I4 限制
+[PASS] I1 合法：部署真实执行且冒烟通过 
+[PASS] I1 拒绝：部署被标记复用 
+[PASS] I1 拒绝：部署冒烟失败 
+[PASS] I3 合法：验证实耗在预算内 
+[PASS] I3 拒绝：验证实耗超预算 
+[PASS] I3 拒绝：验证预算超过节省额 
+[PASS] append-only 覆盖质量三表 mtq_quality_receipts,mtq_calibration_baselines,mtq_quality_budget_ledger
+[PASS] append-only 拒绝：账本 UPDATE 
+[PASS] append-only 拒绝：账本 DELETE 
+[PASS] append-only 拒绝：回执 UPDATE 
+[PASS] append-only 拒绝：回执 DELETE 
+[PASS] append-only 拒绝：基线 UPDATE 
+[PASS] append-only 拒绝：基线 DELETE 
+[PASS] mt_metering_report 可查询 rows=1
+SCANNED=1
+=== PASS: 33/33 项 DDL 验收通过 ===
+[PASS] 多租户 DDL 可执行验收 (verify_multitenant_ddl.py)  (3s)
+-- 选中的 Python 解释器: /c/Python314/python
+  [PASS] bad fixture: target env on E is caught
+  [PASS] bad fixture: Drives default containing E is caught
+  [PASS] bad fixture: agent-work path on E is caught
+  [PASS] good fixture: D-drive guidance passes
+  [PASS] scope: historical docs/audit is not scanned
+  [PASS] scope: session record with Workspace banner is skipped
+  [PASS] scope: that record is not reported as a violation
+  [PASS] all three rules fire (R1/R2/R3)
+  [PASS] scanned surface is non-empty
+  [PASS] empty surface cannot pass (violations empty + count 0)
+[PASS] self-test: 10 条判据全部成立（坏 fixture 红、好 fixture 绿、历史快照不误伤）
+
+=== [CHECK] E 盘构建盘弃用 (check-drive-policy.py) ===
+SCANNED=318
+SKIPPED_RECORDS=11（会话记录，历史证据不扫）：
+  - docs/3D WebGL Agent Workspace.md
+  - docs/Fix Nav Routing and Plugin UI.md
+  - docs/修复并执行学校信息采集与展示.md
+  - docs/修复项目模型问题并运行.md
+  - docs/全面增强终端沙箱与CLI.md
+  - docs/分析智能体能力缺陷问题.md
+  - docs/多模态模型训练改进与优化.md
+  - docs/实现全功能AI Agent并打包.md
+  - docs/工作台启动界面设计与实现.md
+  - docs/继续未完成的任务.md
+  - docs/继续未完成的任务2.md
+[PASS] 318 个生效文件均未把 CARGO_TARGET_DIR / 产物 / 缓存默认指向 E 盘，disk-hygiene 的 -Drives 默认集合也不含 E
+[PASS] E 盘构建盘弃用 (check-drive-policy.py)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+ledger: verify_all_dispatch_items = 55 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 55 dispatched checks
+  ok DOC.md: states 55
+RESULT PASS dispatched=55 declarations=1 ledger == verify.sh == every document
+ledger: verify_all_dispatch_items = 55 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 55 dispatched checks
+RESULT FAIL problems=1
+  ! DOC.md: says 53, ledger says 55
+ledger: verify_all_dispatch_items = 56 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 55 dispatched checks
+RESULT FAIL problems=2
+  ! ledger says 56 but scripts/verify.sh dispatches 55 (update scripts/gate-facts.json and every claim site together)
+  ! DOC.md: says 55, ledger says 56
+ledger: verify_all_dispatch_items = 55 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 56 dispatched checks
+  ok DOC.md: states 55
+RESULT FAIL problems=1
+  ! ledger says 55 but scripts/verify.sh dispatches 56 (update scripts/gate-facts.json and every claim site together)
+ledger: verify_all_dispatch_items = 55 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 55 dispatched checks
+RESULT FAIL problems=1
+  ! DOC.md: claim sentence not found (pattern `\*\*(\d+) checks\*\*`) -- a removed claim is a lost fact, not a passing one
+ledger: verify_all_dispatch_items = 55 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 54 dispatched checks
+  ok DOC.md: states 55
+RESULT FAIL problems=2
+  ! ledger says 55 but scripts/verify.sh dispatches 54 (update scripts/gate-facts.json and every claim site together)
+  ! `check_gate_facts` is not dispatched in verify.sh's `--all` block -- the guard would be checking a number nobody enforces
+  [PASS] aligned fixtures: exit=0 expected=0
+  [PASS] document renumbered alone: exit=1 expected=1
+  [PASS] ledger renumbered alone: exit=1 expected=1
+  [PASS] verify.sh gained a dispatch alone: exit=1 expected=1
+  [PASS] claim sentence removed: exit=1 expected=1
+  [PASS] self dispatch removed: exit=1 expected=1
+SELFTEST PASS cases=6 mismatched=0
+
+=== [CHECK] 闸门调度项数台账 (check-gate-facts.py) ===
+ledger: verify_all_dispatch_items = 55 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 55 dispatched checks
+  ok README.md: states 55
+  ok README.zh-Hans.md: states 55
+  ok AGENTS.md: states 55
+  ok docs/agents/02-build-and-test.md: states 55
+  ok docs/agents/08-kickoff-contract.md: states 55
+  ok docs/agents/skills/marguerite-kickoff-contract/SKILL.md: states 55
+RESULT PASS dispatched=55 declarations=6 ledger == verify.sh == every document
+[PASS] 闸门调度项数台账 (check-gate-facts.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 硬编码门禁自检 (check-hardcoded-values.py --self-test) ===
+SELFTEST capacity_addend_is_narrow observed=['magic:3'] expected=['magic:3']
+SELFTEST test_fixture_is_separate_kind observed=['test-fixture:https://example.com/api'] expected=['test-fixture:https://example.com/api']
+SELFTEST lifetime_does_not_swallow_the_rest observed=['magic:15'] expected=['magic:15']
+SELFTEST lifetime_in_signature_then_body_is_scanned observed=['magic:9'] expected=['magic:9']
+SELFTEST char_literal_digit_is_not_magic observed=[] expected=[]
+SELFTEST escaped_quote_literal_closes_cleanly observed=['magic:15'] expected=['magic:15']
+SELFTEST string_after_lifetime_is_still_string observed=[] expected=[]
+SELFTEST loop_label_does_not_swallow observed=['magic:7'] expected=['magic:7']
+SELFTEST raw_string_payload_is_not_code observed=['magic:7'] expected=['magic:7']
+SELFTEST raw_string_hash_count_is_respected observed=['magic:42'] expected=['magic:42']
+SELFTEST byte_raw_string_is_recognised observed=['magic:42'] expected=['magic:42']
+SELFTEST raw_string_namespace_is_not_domain observed=[] expected=[]
+SELFTEST raw_string_real_domain_is_kept observed=['url:https://api.example.com/v1'] expected=['url:https://api.example.com/v1']
+SELFTEST lifetime_span_stays_on_one_line=PASS
+SELFTEST multiline_raw_string_is_not_flagged=PASS
+SELFTEST lifetime_opened_span_crossing_lines_is_red=PASS
+SELFTEST buggy_lifetime_lexer_trips_span_guard=PASS
+SELFTEST buggy_lifetime_lexer_loses_measured_coverage=PASS
+SELFTEST coverage_drop_is_red=PASS
+SELFTEST coverage_within_floor_is_ok=PASS
+SELFTEST coverage_missing_baseline_is_red=PASS
+SELFTEST valid_add_has_change_log=PASS
+SELFTEST add_without_change_log_is_red=PASS
+SELFTEST prune_without_change_log_is_red=PASS
+SELFTEST valid_prune_has_change_log=PASS
+SELFTEST extra_change_log_is_red=PASS
+SELFTEST valid_update_has_change_log=PASS
+SELFTEST history_is_preserved=PASS
+SELFTEST deleted_history_is_red=PASS
+[SELFTEST OK] semantic exemptions preserve real hardcoded detection
+[PASS] 硬编码门禁自检 (check-hardcoded-values.py --self-test)  (0s)
+
+=== [CHECK] 硬编码门禁 (check-hardcoded-values.py) ===
+webui/src/views/SessionsView.vue:232 / domain / sessions.io / baseline
+webui/src/views/SplashView.vue:137 / magic / 50 / baseline
+webui/src/views/SplashView.vue:139 / magic / 600 / baseline
+webui/src/views/SplashView.vue:185 / magic / 1000 / baseline
+webui/src/views/SplashView.vue:190 / magic / 200 / baseline
+webui/src/views/SplashView.vue:205 / magic / 60 / baseline
+webui/src/views/SplashView.vue:225 / magic / 800 / baseline
+webui/src/views/TerminalView.vue:205 / magic / 250 / baseline
+webui/src/views/ToolsView.vue:281 / magic / 100 / baseline
+webui/src/views/ToolsView.vue:285 / magic / 100 / baseline
+webui/src/views/UsageView.vue:112 / magic / 30ms / baseline
+webui/src/views/UsageView.vue:457 / magic / 30ms / baseline
+webui/src/views/harness/insightsViewModel.ts:110 / magic / 8 / baseline
+webui/src/views/harness/insightsViewModel.ts:117 / magic / 0 / baseline
+webui/src/views/harness/insightsViewModel.ts:117 / magic / 1 / baseline
+webui/src/views/harness/insightsViewModel.ts:121 / magic / 10 / baseline
+webui/src/views/harness/insightsViewModel.ts:128 / magic / 0 / baseline
+webui/src/views/harness/insightsViewModel.ts:128 / magic / 1 / baseline
+webui/src/views/sandbox/textures.ts:22 / magic / 7 / baseline
+webui/src/views/sandbox/textures.ts:23 / magic / 512 / baseline
+webui/src/views/sandbox/textures.ts:56 / magic / 11 / baseline
+webui/src/views/sandbox/textures.ts:57 / magic / 384 / baseline
+webui/src/views/sandbox/textures.ts:57 / magic / 512 / baseline
+webui/src/views/sandbox/textures.ts:97 / magic / 13 / baseline
+webui/src/views/sandbox/textures.ts:98 / magic / 256 / baseline
+BASELINE_CAP entries=1069 cap=1069
+COVERAGE files=1624 chars=13843235 rust_files=665 rust_chars=6681416 floor=99%
+KIND url=121 domain=127 ip=58 port=26 magic=1037
+DIRECTORY core=761 server=11 website=132 webui=465
+SUMMARY hits=1369 baseline=1369 new=0 fixture=154
+[PASS] 硬编码门禁 (check-hardcoded-values.py)  (22s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 墙钟断言自检 (check-wallclock-assertions.py --self-test) ===
+[PASS] self-test: 墙钟断言被识别
+[PASS] self-test: pause() 放行
+[PASS] self-test: 非测试代码不误报
+[PASS] self-test: Python 墙钟断言被识别
+[PASS] self-test: WALLCLOCK-OK 放行
+[PASS] self-test: helper 内联超时被识别
+[PASS] self-test: 两跳 helper + 具名 Duration 被识别
+[PASS] self-test: 可读报错放行
+[PASS] self-test: 非测试可达 helper 不误报
+SELF_TEST=PASS
+[PASS] 墙钟断言自检 (check-wallclock-assertions.py --self-test)  (0s)
+
+=== [CHECK] 墙钟断言门禁 (check-wallclock-assertions.py) ===
+SCANNED_FILES=2514 TOTAL_FILES=2514
+[PASS] 墙钟断言：132 处已登记，无新增（基线 42 个文件）
+[PASS] 墙钟断言门禁 (check-wallclock-assertions.py)  (30s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 全称断言自检 (check-universal-claims.py --self-test) ===
+[PASS] self-test: 无边界 → 违规
+[PASS] self-test: 有边界 → 放行
+[PASS] self-test: 围栏代码不扫
+[PASS] self-test: 显式豁免放行
+SELF_TEST=PASS
+[PASS] 全称断言自检 (check-universal-claims.py --self-test)  (0s)
+
+=== [CHECK] 全称断言门禁 (check-universal-claims.py) ===
+SCANNED_FILES=435 TOTAL_FILES=435
+[PASS] 全称断言：600 处已登记，无新增（基线 167 个文件）
+[PASS] 全称断言门禁 (check-universal-claims.py)  (2s)
+
+=== [NOT_RUN] check_core_tests ===
+原因: 阶段A来源可信/调度完整性检查失败；为避免在不可信源上构建而阻断
+
+=== [NOT_RUN] check_core_integration_tests ===
+原因: 阶段A来源可信/调度完整性检查失败；为避免在不可信源上构建而阻断
+
+=== [NOT_RUN] check_core_build ===
+原因: 阶段A来源可信/调度完整性检查失败；为避免在不可信源上构建而阻断
+
+=== [NOT_RUN] check_clippy_core ===
+原因: 阶段A来源可信/调度完整性检查失败；为避免在不可信源上构建而阻断
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 文档/代码 CLI 漂移 (check-doc-cli-drift.py) ===
+SCANNED=33
+OK: 21 routes consistent across argv.rs, program.rs and the authoritative tables.
+16 top-level + 25 nested documented CLI tokens all resolve to real CLI code (33 docs scanned).
+registered routes = ['browser', 'cache', 'capabilities', 'chat', 'deploy', 'dispatch', 'doctor', 'exec', 'export-diagnostics', 'games', 'gateway', 'goal', 'ledger', 'mcp', 'model', 'sandbox', 'serve', 'session', 'skills', 'subagent', 'team']
+verb-dispatchers = ['browser', 'cache', 'capabilities', 'chat', 'dispatch', 'exec', 'export-diagnostics', 'games', 'goal', 'ledger', 'mcp', 'model', 'sandbox', 'session', 'skills', 'subagent', 'team']
+[PASS] 文档/代码 CLI 漂移 (check-doc-cli-drift.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] RPC/事件契约对账 (audit_rpc_surface2.py) ===
+声明 519 个方法，分派面命中 461 个
+SCANNED=519
+
+[A] 有实现未声明（反向漂移，前端永远不调）: 0
+
+[B] 声明但无实现（孤儿声明，一调就失败）: 0
+
+[E] 侧车实现但未声明（控制台不可达，侧车/CLI 可达）: 97
+   - agent.identity.get
+   - agent.wait
+   - agents.files.get
+   - agents.files.list
+   - agents.files.set
+   - channels.get
+   - channels.logout
+   - chat.inject
+   - config.apply
+   - config.reload
+   - config.schema
+   - config.schema.lookup
+   ... 另有 85 个（按前缀分组，非缺陷清单）
+
+[C] 前端动态方法名（静态不可判定，需人工确认）: 0
+
+[D] 事件面：前端订阅 72 个名字，其中 3 个在 core/src 里找不到任何发射点
+    （事件没有单一权威声明表，这一节只是「有人听、没人喊」的反向对账）
+   - artifact.progress  ← webui/src/composables/chat/useChatPlans.ts:466
+   - chat.done  ← webui/src/composables/task/useTaskWorkspace.ts:416
+   - session.event.plan_delta  ← webui/src/components/pet/DesktopPet.vue:1378
+[PASS] RPC/事件契约对账 (audit_rpc_surface2.py)  (5s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 接线审计 (audit-wiring.py) ===
+        + session.acceptance.get
+        + session.acceptance.stats
+        [3] sandbox: sandbox.provider.capabilities sandbox.snapshot.create sandbox.snapshot.restore
+        [2] session: session.acceptance.get session.acceptance.stats
+        [1] code: code.reuse.decisions
+        [1] context: context.handoff
+        [1] guard: guard.approval.policy
+[PASS] C_implemented_test_only_consumer: 0（与基线一致）
+[PASS] D_orphan_rust_modules: 3（与基线一致）
+        [1] dev: dev
+        [1] recovery: recovery
+        [1] workflow: workflow
+[PASS] E1_adapter_never_registered: 0（与基线一致）
+[PASS] E2_entry_model_without_module: 0（与基线一致）
+[PASS] E3_registered_but_not_in_ui_order: 0（与基线一致）
+[PASS] E4_markdown_hint_without_module: 0（与基线一致）
+[PASS] E5_adapter_zero_references: 2（与基线一致）
+        [1] terminal: terminal
+        [1] websocket: websocket
+[PASS] F1_tui_rail_rendered_unreachable: 4（与基线一致）
+        [4] rail: rail.Context rail.Memory rail.Tasks rail.Tools
+[PASS] F2_tui_sidebar_rendered_unreachable: 3 -> 0（债务减少，请同步基线）
+[PASS] F3_cli_subcommand_without_help_arm: 1（与基线一致）
+        [1] cli: cli.browser
+[PASS] F4_tui_slash_stub_advertised: 7 -> 0（债务减少，请同步基线）
+[PASS] F5_tui_overlay_never_opened: 1 -> 0（债务减少，请同步基线）
+[PASS] G1_event_never_published: 0（与基线一致）
+[PASS] G2_event_published_unconsumed: 0（与基线一致）
+[INFO] 1-2 处引用（可疑装饰接通）: research(1) serve(2) vault(2)
+AUDIT_NAME=wiring FAIL
+[FAIL] 接线审计 (audit-wiring.py)  (rc=1, 83s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 四端版本号一致 (check-version-sync.py) ===
+SCANNED=15
+[check-version-sync] OK — 15 处版本号与 core/Cargo.toml 一致（0.2.23），含 2 个 npm lockfile 的包自身条目与 README 正文声明
+[PASS] 四端版本号一致 (check-version-sync.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 仓库密钥扫描 (check-secrets.py) ===
+SCANNED=12614
+[PASS] no real-looking API key in 12614 shipping files (12614 files scanned)
+[PASS] 仓库密钥扫描 (check-secrets.py)  (5s)
+-- 选中的 Python 解释器: /c/Python314/python
+  PASS annotated gitignored + ok link: exit=0 want=0
+  PASS missing, not ignored: exit=1 want=1
+  PASS gitignored without annotation: exit=1 want=1
+  PASS annotation cannot launder a dead link: exit=1 want=1
+  PASS tracked-but-missing stays red: exit=1 want=1
+  PASS annotation cannot launder a tracked-but-missing file: exit=1 want=1
+SELFTEST PASS cases=6 mismatched=0
+
+=== [CHECK] 文档相对链接 (check-doc-links.py) ===
+SCANNED=388
+[PASS] 1664 relative links across 388 first-party docs all resolve
+[PASS] 文档相对链接 (check-doc-links.py)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 能力声明·机制宣称·台账对账 (check-capability-claims.py) ===
+  [PASS] one manifest row without a matching section is caught
+  [PASS] a dsh row that sits above every ··· section is caught
+  [PASS] no ledger block at all reports unmeasurable, never green
+[PASS] ledger arithmetic self-test (6 fixtures)
+  [PASS] a hook claim that names no symbol is caught
+  [PASS] the same claim passes once it names the function on its real chain
+  [PASS] 「供渲染消费」with a field nobody reads is caught
+  [PASS] a negated mechanism clause is the honest shape and passes
+  [PASS] an external version pin of a directory that is not shipped is caught
+  [PASS] 二次校验 without a named checker is caught
+[PASS] mechanism-claim self-test (6 fixtures)
+  [PASS] unknown external symbol is rejected
+  [PASS] countable RPC symbol is accepted
+  [PASS] explained allowlist entry is accepted
+  [PASS] allowlist entry without a reason is rejected
+  [PASS] command name is a countable claim
+  [PASS] natural-language feature prose is not a symbol claim
+[PASS] F9 external-claim self-test (6 fixtures)
+  [PASS] matching routing contract passes
+  [PASS] core list drift is rejected
+  [PASS] top-k drift is rejected
+  [PASS] stale human explanation is rejected
+[PASS] P11 routing-contract self-test (4 fixtures)
+SCANNED=680
+registry: 95 capabilities across 680 sources; 10462 in-tree symbols; 126 named by prose
+[PASS] [P11] CORE_TOOL_NAMES / TOP_K_SKILLS / TOP_K_TOOLS 与宪章清单及说明同步
+[PASS] [F9] 对外符号宣称均有生产符号；claims=0, explained_allowlist=0
+[PASS] every in-tree symbol named by the registry has a production reference
+[PASS] every mechanism claim in the registry names a symbol that can be counted
+[PASS] DSH ledger: 34 dsh rows, and the table, 合计 and every `···` section agree
+[PASS] 能力声明·机制宣称·台账对账 (check-capability-claims.py)  (6s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 设置页开关读取点 (check-setting-readpoints.py) ===
+  [wired       ] guard.contract                                readpoints=2 ui=config.yaml / config.patch.safe（无 WebUI 控件）
+  [wired       ] guard.fact                                    readpoints=2 ui=config.yaml / config.patch.safe（无 WebUI 控件）
+  [wired       ] guard.semantic                                readpoints=2 ui=config.yaml / config.patch.safe（无 WebUI 控件）
+  [wired       ] guard.syntax                                  readpoints=2 ui=config.yaml / config.patch.safe（无 WebUI 控件）
+  [wired       ] memory.auto_capture_enabled                   readpoints=1 ui=webui/src/composables/setup/useSettingsPromotedForm.ts
+  [wired       ] memory.dream.auto_schedule                    readpoints=1 ui=webui/src/composables/setup/useMemoryLearningSettings.ts
+  [wired       ] memory.dream.enabled                          readpoints=1 ui=webui/src/composables/setup/useMemoryLearningSettings.ts
+  [wired       ] memory.layers.behavior                        readpoints=2 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.layers.cross_project                   readpoints=2 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.layers.experience                      readpoints=1 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.layers.long_term                       readpoints=1 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.layers.recall                          readpoints=1 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.layers.sensory                         readpoints=1 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.layers.short_term                      readpoints=1 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.tiered_enabled                         readpoints=1 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [mirror      ] model_routing.cross_provider_tiers            readpoints=0 ui=
+  [wired       ] naming.enabled                                readpoints=1 ui=webui/src/composables/setup/useSetupBehaviorForm.ts
+  [wired       ] plan.auto_decompose                           readpoints=1 ui=webui/src/components/settings/SettingsPlanPanel.vue
+  [wired       ] plan.require_approval                         readpoints=1 ui=webui/src/components/settings/SettingsPlanPanel.vue
+  [wired       ] privacy.disable_network_observability         readpoints=1 ui=webui/src/composables/setup/useSetupCatalog.ts
+  [wired       ] prompt.contract.enabled                       readpoints=1 ui=env MARGUERITE_FEATURE_PROMPT_CONTRACT（无 WebUI 控件）
+  [wired       ] prompt.contract.tailBudget                    readpoints=2 ui=env MARGUERITE_PROMPT_CONTRACT_TAIL_MAX_TOKENS*（无 WebUI 控件）
+  [ui_only     ] skills.coding_mode                            readpoints=1 ui=webui/src/composables/chat/useChatFeatureToggles.ts
+  [wired       ] squilla_router.cross_provider_tiers           readpoints=1 ui=webui/src/composables/setup/useSetupRouterForm.ts
+  [wired       ] squilla_router.self_learning.enabled          readpoints=1 ui=webui/src/composables/setup/useMemoryLearningSettings.ts
+  [ui_only     ] squilla_router.visual_mode                    readpoints=1 ui=webui/src/composables/setup/useSetupRouterForm.ts
+  [wired       ] team.debate.enabled                           readpoints=1 ui=env MARGUERITE_TEAM_DEBATE（无 WebUI 控件）
+  [wired       ] tui.legacy_ui.enabled                         readpoints=3 ui=env MARGUERITE_LEGACY_UI（无 WebUI 控件，仅排障）
+DELETED SYMBOL AUDIT symbols=22 dangling=0
+AUDIT_NAME=setting-readpoints OK
+[PASS] 设置页开关读取点 (check-setting-readpoints.py)  (93s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 技能清单自检 (check-skill-manifest.py) ===
+  [PASS] self-check: 干净样本放行
+  [PASS] self-check: 缺 description 判红
+  [PASS] self-check: 空 description 判红
+  [PASS] self-check: 无触发词判红
+  [PASS] self-check: 近重复描述判红
+  [PASS] self-check: 目录名与 name 不一致判红
+  [PASS] self-check: 幽灵技能引用判红
+  [PASS] self-check: 阈值可调（1.01 时 A3 不触发）
+SELF_CHECK=PASS (8/8)
+SKILL failure-attribution / name=failure-attribution / desc_words=291 / trigger=失败
+SKILL fixture-authenticity / name=fixture-authenticity / desc_words=329 / trigger=验证
+SKILL gate-credibility-audit / name=gate-credibility-audit / desc_words=412 / trigger=门禁
+SKILL hidden-bug-hunt / name=hidden-bug-hunt / desc_words=304 / trigger=排查
+SKILL marguerite-kickoff-contract / name=marguerite-kickoff-contract / desc_words=473 / trigger=门禁
+SKILL universal-claim-boundary / name=universal-claim-boundary / desc_words=276 / trigger=审计
+SCANNED skills=6 docs=435 refs=41 violations=0 max_similarity=0.069 (docs/agents/skills/failure-attribution/SKILL.md ~ docs/agents/skills/hidden-bug-hunt/SKILL.md)
+[PASS] 技能清单 6 个：frontmatter 完整、触发词命中、描述两两相似度 < 0.50、目录名一致、文档引用可达
+[PASS] 技能清单自检 (check-skill-manifest.py)  (2s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] README 事实与实测记录 (check-readme-claims.py) ===
+SCANNED=2
+  note: neither README states an N/N gate claim — there is no all-green claim to police (an N/N without a dated exit-0 record would still fail)
+comparing README.md vs README.zh-Hans.md
+GATE_SCANNED=3
+[PASS] both READMEs agree on every hard fact; N/N gate claims have dated exit-0 records; verify.sh --all dispatches 55 checks and all 3 documents state it with the same dated measurement record; capability self-audit matches the registry (95 total / 92 implemented)
+[PASS] README 事实与实测记录 (check-readme-claims.py)  (1s)
+运行戳记: /d/Downloads/Marguerite/artifacts/verify-stamp.json
+
+==================== 验证汇总 ====================
+MODE= core
+STARTED=2026-11-10T03:54:29+0800
+HEAD=2101092
+WORKTREE_DIRTY=73
+STAMP=/d/Downloads/Marguerite/artifacts/verify-stamp.json
+EVIDENCE: 交付与汇报只能引用上面这份戳记（含模式 / clean / HEAD / 逐项 exit code）；单看退出码分不清 --fast 与 --all。
+NOTE: 工作树有 73 处未提交改动 —— 本次结果对应「工作树状态」，不对应任何提交（HEAD=2101092 只是基线）。
+通过 (22):
+  ✓ 门禁覆盖审计 (check-gate-coverage.py)
+  ✓ 质量守恒静态守卫 (check_quality_gate.py)
+  ✓ 接线声明对账 (check_wiring_claims.py)
+  ✓ 标定协议判据自检 (calibrate_quality_gate.py --selftest)
+  ✓ 多租户 DDL 可执行验收 (verify_multitenant_ddl.py)
+  ✓ E 盘构建盘弃用 (check-drive-policy.py)
+  ✓ 闸门调度项数台账 (check-gate-facts.py)
+  ✓ 硬编码门禁自检 (check-hardcoded-values.py --self-test)
+  ✓ 硬编码门禁 (check-hardcoded-values.py)
+  ✓ 墙钟断言自检 (check-wallclock-assertions.py --self-test)
+  ✓ 墙钟断言门禁 (check-wallclock-assertions.py)
+  ✓ 全称断言自检 (check-universal-claims.py --self-test)
+  ✓ 全称断言门禁 (check-universal-claims.py)
+  ✓ 文档/代码 CLI 漂移 (check-doc-cli-drift.py)
+  ✓ RPC/事件契约对账 (audit_rpc_surface2.py)
+  ✓ 四端版本号一致 (check-version-sync.py)
+  ✓ 仓库密钥扫描 (check-secrets.py)
+  ✓ 文档相对链接 (check-doc-links.py)
+  ✓ 能力声明·机制宣称·台账对账 (check-capability-claims.py)
+  ✓ 设置页开关读取点 (check-setting-readpoints.py)
+  ✓ 技能清单自检 (check-skill-manifest.py)
+  ✓ README 事实与实测记录 (check-readme-claims.py)
+未执行 NOT_RUN (4) —— 因真实阶段依赖而阻断，不是 SKIP:
+  - check_core_tests — 阶段A来源可信/调度完整性检查失败；为避免在不可信源上构建而阻断
+  - check_core_integration_tests — 阶段A来源可信/调度完整性检查失败；为避免在不可信源上构建而阻断
+  - check_core_build — 阶段A来源可信/调度完整性检查失败；为避免在不可信源上构建而阻断
+  - check_clippy_core — 阶段A来源可信/调度完整性检查失败；为避免在不可信源上构建而阻断
+失败 (2):
+  ✗ 提交一致性审计 (check-commit-consistency.py)
+  ✗ 接线审计 (audit-wiring.py)
+
+SUMMARY PASS=22 FAILED=2 UNVERIFIED=0 NOT_RUN=4
+闸门结果: 未通过 —— 禁止声称「完成/通过/已修复」。先修复上述失败项。
+CORE_EXIT=1

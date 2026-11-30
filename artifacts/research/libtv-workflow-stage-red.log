@@ -1,0 +1,167 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/studio/model.spec.ts src/studio/stageMap.spec.ts src/studio/components/StudioStagePanel.test.ts src/views/StudioView.degraded.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/model.spec.ts [2m([22m[2m15 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 14[2mms[22m[39m
+     [32m✓[39m 把场务数值写成可执行的英文指令，并保留 16:9/1280x720 交付规格[32m 3[2mms[22m[39m
+     [32m✓[39m 无口型要求写进禁止项，而不是编造对白[32m 0[2mms[22m[39m
+     [32m✓[39m 后期项不进生成指令，只进禁止项说明，并给出警告[32m 0[2mms[22m[39m
+     [32m✓[39m 超过 10s 给出时长不可信提醒[32m 0[2mms[22m[39m
+     [32m✓[39m 补齐历史项目缺失的场务字段，compilePrompt 不再抛错[32m 2[2mms[22m[39m
+     [32m✓[39m 枚举越界回落默认值，数值夹到面板量程[32m 0[2mms[22m[39m
+     [32m✓[39m blocking distanceM 同量程纪律：越界夹值、缺省回落、合法值保留[32m 0[2mms[22m[39m
+     [32m✓[39m 缺数组时给出可渲染的空结构，并保留后端附带的未知字段[32m 0[2mms[22m[39m
+[31m     [31m×[31m preserves every supported workflow node kind when reloading persisted projects[39m[32m 5[2mms[22m[39m
+     [32m✓[39m 提示词版本缺 compiledAt 时不再让模板崩溃[32m 0[2mms[22m[39m
+     [32m✓[39m 保留 assembly 资产来源和 interrupted 任务终态[32m 0[2mms[22m[39m
+     [32m✓[39m 把面板改动回写到规格 shot_plan 的锁契约字段[32m 0[2mms[22m[39m
+     [32m✓[39m 没有 plan 的普通项目返回 undefined（不凭空造锁）[32m 0[2mms[22m[39m
+     [32m✓[39m 镜头自动排布不覆盖已有坐标[32m 0[2mms[22m[39m
+     [32m✓[39m activePrompt 取 active 版本，缺失时退回最后一版[32m 0[2mms[22m[39m
+ [31m❯[39m src/studio/stageMap.spec.ts [2m([22m[2m5 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[32m 11[2mms[22m[39m
+[31m     [31m×[31m maps framing thirds and facing directions to normalized coordinates[39m[32m 7[2mms[22m[39m
+     [32m✓[39m moves the camera with distance and applies yaw around the subject[32m 1[2mms[22m[39m
+     [32m✓[39m places the key light from azimuth and elevation[32m 0[2mms[22m[39m
+     [32m✓[39m keeps projected points bounded and blocking distance ordered[32m 1[2mms[22m[39m
+[31m     [31m×[31m uses stable blocking ids and labels the real camera and light parameters[39m[32m 2[2mms[22m[39m
+ [31m❯[39m src/studio/components/StudioStagePanel.test.ts [2m([22m[2m2 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 66[2mms[22m[39m
+[31m     [31m×[31m keeps real parameter controls and states the 2D projection boundary[39m[32m 44[2mms[22m[39m
+     [32m✓[39m updates the projected blocking node when the real position control changes[32m 21[2mms[22m[39m
+ [31m❯[39m src/views/StudioView.degraded.test.ts [2m([22m[2m14 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[33m 308[2mms[22m[39m
+     [32m✓[39m says an identical failure once, in the empty state, not in a top banner[32m 41[2mms[22m[39m
+     [32m✓[39m disables backend-dependent actions and points to the engine page[32m 18[2mms[22m[39m
+     [32m✓[39m lists two different failures side by side, each once[32m 18[2mms[22m[39m
+     [32m✓[39m keeps a single alert banner when a project is open[32m 18[2mms[22m[39m
+[31m     [31m×[31m opens the prompt inspector for generate[39m[32m 30[2mms[22m[39m
+[31m     [31m×[31m opens the prompt inspector for asset[39m[32m 24[2mms[22m[39m
+[31m     [31m×[31m opens the prompt inspector for canvas[39m[32m 21[2mms[22m[39m
+     [32m✓[39m opens the stage inspector for continuity[32m 21[2mms[22m[39m
+     [32m✓[39m opens the stage inspector for sound[32m 25[2mms[22m[39m
+     [32m✓[39m opens on a wide screen once a project is open and the API answers[32m 12[2mms[22m[39m
+     [32m✓[39m stays closed on a narrow screen[32m 13[2mms[22m[39m
+     [32m✓[39m stays closed while the project API is failing[32m 14[2mms[22m[39m
+     [32m✓[39m still opens when the user asks for it despite the failing API[32m 18[2mms[22m[39m
+     [32m✓[39m remembers a manual close for the rest of the session[32m 33[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 7 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/model.spec.ts[2m > [22mnormalizeProject[2m > [22mpreserves every supported workflow node kind when reloading persisted projects
+[31m[1mAssertionError[22m: expected [ 'script', 'shot', 'prompt', …(6) ] to deeply equal [ 'script', 'shot', 'prompt', …(6) ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  [[22m
+[2m    "script",[22m
+[2m    "shot",[22m
+[2m    "prompt",[22m
+[32m-   "continuity",[39m
+[32m-   "sound",[39m
+[31m+   "shot",[39m
+[31m+   "shot",[39m
+[2m    "generate",[22m
+[2m    "asset",[22m
+[32m-   "review",[39m
+[31m+   "shot",[39m
+[2m    "canvas",[22m
+[2m  ][22m
+
+[36m [2m❯[22m src/studio/model.spec.ts:[2m157:59[22m[39m
+    [90m155|[39m     })
+    [90m156|[39m
+    [90m157|[39m     expect(project.workflow.nodes.map(node => node.kind)).toEqual(kind…
+    [90m   |[39m                                                           [31m^[39m
+    [90m158|[39m   })
+    [90m159|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/stageMap.spec.ts[2m > [22mprojectStageMap[2m > [22mmaps framing thirds and facing directions to normalized coordinates
+[31m[1mAssertionError[22m: expected { x: 0.5, y: 0.5, facingAngle: +0 } to match object { x: 0.28, y: 0.5, facingAngle: 180 }[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "facingAngle": 180,[39m
+[32m-   "x": 0.28,[39m
+[31m+   "facingAngle": 0,[39m
+[31m+   "x": 0.5,[39m
+[2m    "y": 0.5,[22m
+[2m  }[22m
+
+[36m [2m❯[22m src/studio/stageMap.spec.ts:[2m16:25[22m[39m
+    [90m 14|[39m     [35mconst[39m map [33m=[39m [34mprojectStageMap[39m(stage)
+    [90m 15|[39m
+    [90m 16|[39m     expect(map.subject).toMatchObject({ x: 0.28, y: 0.5, facingAngle: …
+    [90m   |[39m                         [31m^[39m
+    [90m 17|[39m     [34mexpect[39m(map[33m.[39mblocking[33m.[39m[34mmap[39m(item [33m=>[39m item[33m.[39mx))[33m.[39m[34mtoEqual[39m([[34m0.28[39m[33m,[39m [34m0.5[39m[33m,[39m [34m0.72[39m])
+    [90m 18|[39m     expect(map.blocking.map(item => item.facingAngle)).toEqual([180, -…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/stageMap.spec.ts[2m > [22mprojectStageMap[2m > [22muses stable blocking ids and labels the real camera and light parameters
+[31m[1mAssertionError[22m: expected '1.5m · 2.2m · 50mm · f2.8 · medium · …' to contain 'f/2.8'[39m
+
+Expected: [32m"f/2.8"[39m
+Received: [31m"1.5m · 2.2m · 50mm · f2.8 · medium · orbit"[39m
+
+[36m [2m❯[22m src/studio/stageMap.spec.ts:[2m79:32[22m[39m
+    [90m 77|[39m     [34mexpect[39m(first[33m.[39mcamera[33m.[39mlabel)[33m.[39m[34mtoContain[39m([32m'2.2m'[39m)
+    [90m 78|[39m     [34mexpect[39m(first[33m.[39mcamera[33m.[39mlabel)[33m.[39m[34mtoContain[39m([32m'50mm'[39m)
+    [90m 79|[39m     [34mexpect[39m(first[33m.[39mcamera[33m.[39mlabel)[33m.[39m[34mtoContain[39m([32m'f/2.8'[39m)
+    [90m   |[39m                                [31m^[39m
+    [90m 80|[39m     [34mexpect[39m(first[33m.[39mcamera[33m.[39mlabel)[33m.[39mnot[33m.[39m[34mtoContain[39m([32m'medium'[39m)
+    [90m 81|[39m     [34mexpect[39m(first[33m.[39mcamera[33m.[39mlabel)[33m.[39mnot[33m.[39m[34mtoContain[39m([32m'orbit'[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/views/StudioView.degraded.test.ts[2m > [22mStudioView inspector routing[2m > [22mopens the prompt inspector for generate
+[41m[1m FAIL [22m[49m src/views/StudioView.degraded.test.ts[2m > [22mStudioView inspector routing[2m > [22mopens the prompt inspector for asset
+[41m[1m FAIL [22m[49m src/views/StudioView.degraded.test.ts[2m > [22mStudioView inspector routing[2m > [22mopens the prompt inspector for canvas
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m src/views/StudioView.degraded.test.ts:[2m189:100[22m[39m
+    [90m187|[39m     [35mawait[39m [34mflush[39m()
+    [90m188|[39m
+    [90m189|[39m     expect(el.querySelector('[data-testid="studio-tab-prompt"]')?.clas…
+    [90m   |[39m                                                                                                    [31m^[39m
+    [90m190|[39m   })
+    [90m191|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioStagePanel.test.ts[2m > [22mStudioStagePanel stage map[2m > [22mkeeps real parameter controls and states the 2D projection boundary
+[31m[1mAssertionError[22m: expected 'Camera · 1.5m · 2.2m · 50mm · f2.8 · …' to contain 'Medium'[39m
+
+Expected: [32m"Medium"[39m
+Received: [31m"Camera · 1.5m · 2.2m · 50mm · f2.8 · medium · static"[39m
+
+[36m [2m❯[22m src/studio/components/StudioStagePanel.test.ts:[2m47:72[22m[39m
+    [90m 45|[39m     )
+    [90m 46|[39m     expect(host.querySelector('[data-stage-map-camera]')?.textContent)…
+    [90m 47|[39m     expect(host.querySelector('[data-stage-map-camera]')?.textContent)…
+    [90m   |[39m                                                                        [31m^[39m
+    [90m 48|[39m     expect(host.querySelector('[data-stage-map-camera]')?.textContent)…
+    [90m 49|[39m     app[33m.[39m[34munmount[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m4 failed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[31m7 failed[39m[22m[2m | [22m[1m[32m29 passed[39m[22m[90m (36)[39m
+[2m   Start at [22m 19:01:18
+[2m   Duration [22m 1.29s[2m (transform 923ms, setup 0ms, import 1.24s, tests 399ms, environment 530ms)[22m
+

@@ -1,0 +1,172 @@
+........................................................................ [  2%]
+........................................................................ [  4%]
+........................................................................ [  6%]
+........................................................................ [  9%]
+........................................................................ [ 11%]
+........................................................................ [ 13%]
+........................................................................ [ 16%]
+........................................................................ [ 18%]
+........................................................................ [ 20%]
+........s............................................................... [ 22%]
+........................................................................ [ 25%]
+........................................................................ [ 27%]
+........................................................................ [ 29%]
+...............................................s........................ [ 32%]
+........................................................................ [ 34%]
+.....................s.......s.................s.s.........s............ [ 36%]
+........................................................................ [ 39%]
+........................................................................ [ 41%]
+........................................................................ [ 43%]
+........................................................................ [ 45%]
+........................................................................ [ 48%]
+........................................................................ [ 50%]
+........................................................................ [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 57%]
+........................................................................ [ 59%]
+........................................................................ [ 62%]
+........................................................................ [ 64%]
+........................................................................ [ 66%]
+........................................................................ [ 68%]
+........................................................................ [ 71%]
+........................................................................ [ 73%]
+........................................................................ [ 75%]
+........................................................................ [ 78%]
+........................................................................ [ 80%]
+...................sss.................................................. [ 82%]
+..................................s..................................... [ 85%]
+........................................................................ [ 87%]
+........................................................................ [ 89%]
+........................................................................ [ 91%]
+........................................................................ [ 94%]
+........................................................................ [ 96%]
+........................................................................ [ 98%]
+...................................                                      [100%]
+============================== warnings summary ===============================
+tests/test_gateway/test_bundle_routes.py::test_bundle_route_returns_zip_for_loopback_owner
+  C:\Python314\Lib\site-packages\typer\__init__.py:24: DeprecationWarning: 'click.utils.get_binary_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_binary_stream as get_binary_stream
+
+tests/test_gateway/test_bundle_routes.py::test_bundle_route_returns_zip_for_loopback_owner
+  C:\Python314\Lib\site-packages\typer\__init__.py:25: DeprecationWarning: 'click.utils.get_text_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_text_stream as get_text_stream
+
+tests/test_gateway/test_channel_dispatch_realtime.py::test_direct_channel_revalidates_post_accept_retarget_before_tool_context
+  C:\Python314\Lib\site-packages\_pytest\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-140 (_readerthread)
+  
+  Traceback (most recent call last):
+    File "C:\Python314\Lib\threading.py", line 1081, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "C:\Python314\Lib\threading.py", line 1023, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Python314\Lib\subprocess.py", line 1613, in _readerthread
+      buffer.append(fh.read())
+                    ~~~~~~~^^
+    File "<frozen codecs>", line 325, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb4 in position 177: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_gateway/test_config_version.py::test_migrate_twice_equals_migrate_once[memory-deprecated]
+  C:\Python314\Lib\site-packages\pluggy\_callers.py:121: DeprecationWarning: OpenSquilla: 2 legacy memory.* config field(s) ignored (e.g. memory.cost.embedding_cache, memory.prefetch_enabled); see D:\temp\pytest-of-Administrator\pytest-1\test_migrate_twice_equals_migr3\logs for details. These fields will be removed in 0.2.0.
+    res = hook_impl.function(*args)
+
+tests/test_gateway/test_config_version.py::test_migrate_twice_equals_migrate_once[token-saving]
+  C:\Python314\Lib\site-packages\pluggy\_callers.py:121: DeprecationWarning: OpenSquilla: 2 legacy agent_token_saving.tool_result_compression_* config field(s) migrated or ignored (e.g. agent_token_saving.tool_result_compression_enabled, agent_token_saving.tool_result_compression_summary_input_max_chars); see D:\temp\pytest-of-Administrator\pytest-1\test_migrate_twice_equals_migr4\logs for details. Tokenjuice projection is now the built-in tool-result path.
+    res = hook_impl.function(*args)
+
+tests/test_gateway/test_project_workspace_execution.py::test_queued_turn_revalidates_windows_junction_before_tool_context
+  C:\Python314\Lib\site-packages\_pytest\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-391 (_readerthread)
+  
+  Traceback (most recent call last):
+    File "C:\Python314\Lib\threading.py", line 1081, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "C:\Python314\Lib\threading.py", line 1023, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Python314\Lib\subprocess.py", line 1613, in _readerthread
+      buffer.append(fh.read())
+                    ~~~~~~~^^
+    File "<frozen codecs>", line 325, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb4 in position 177: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_gateway/test_project_workspace_execution.py::test_direct_web_turn_revalidates_windows_junction_after_acceptance
+  C:\Python314\Lib\site-packages\_pytest\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-395 (_readerthread)
+  
+  Traceback (most recent call last):
+    File "C:\Python314\Lib\threading.py", line 1081, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "C:\Python314\Lib\threading.py", line 1023, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Python314\Lib\subprocess.py", line 1613, in _readerthread
+      buffer.append(fh.read())
+                    ~~~~~~~^^
+    File "<frozen codecs>", line 325, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb4 in position 177: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_gateway/test_router_boot.py::test_uvicorn_listener_callback_observes_a_real_bound_socket
+  C:\Python314\Lib\site-packages\websockets\legacy\__init__.py:6: DeprecationWarning: websockets.legacy is deprecated; see https://websockets.readthedocs.io/en/stable/howto/upgrade.html for upgrade instructions
+    warnings.warn(  # deprecated in 14.0 - 2024-11-09
+
+tests/test_gateway/test_router_boot.py::test_uvicorn_listener_callback_observes_a_real_bound_socket
+  C:\Python314\Lib\site-packages\uvicorn\protocols\websockets\websockets_impl.py:16: DeprecationWarning: websockets.server.WebSocketServerProtocol is deprecated
+    from websockets.server import WebSocketServerProtocol
+
+tests/test_gateway/test_router_boot.py::test_uvicorn_listener_callback_observes_a_real_bound_socket
+  C:\Python314\Lib\site-packages\uvicorn\config.py:455: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    use_asgi_3 = asyncio.iscoroutinefunction(self.loaded_app)
+
+tests/test_gateway/test_router_tier_presets.py::test_mixed_tiers_without_profile_round_trip_untouched
+  C:\Python314\Lib\site-packages\_pytest\python.py:167: DeprecationWarning: OpenSquilla: 1 legacy memory.* config field(s) ignored (e.g. memory.auto_recall_enabled); see D:\temp\opensquilla-pytest-988\state\logs for details. These fields will be removed in 0.2.0.
+    result = testfunction(**testargs)
+
+tests/test_gateway/test_rpc_workspaces.py::test_validated_workspace_rejects_windows_junction_retarget
+  C:\Python314\Lib\site-packages\_pytest\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-710 (_readerthread)
+  
+  Traceback (most recent call last):
+    File "C:\Python314\Lib\threading.py", line 1081, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "C:\Python314\Lib\threading.py", line 1023, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Python314\Lib\subprocess.py", line 1613, in _readerthread
+      buffer.append(fh.read())
+                    ~~~~~~~^^
+    File "<frozen codecs>", line 325, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb4 in position 177: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_gateway\test_config_secret_inheritance.py:298: Windows st_mode does not represent DACLs
+SKIPPED [1] tests\test_gateway\test_model_catalog_refresh.py:1442: symlink setup differs on Windows
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:485: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:787: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:1861: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:1999: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:2538: native project sandbox proof is POSIX-only
+SKIPPED [1] tests\test_gateway\test_rpc_workspaces.py:266: requires POSIX directory permissions
+SKIPPED [1] tests\test_gateway\test_rpc_workspaces.py:290: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_rpc_workspaces.py:317: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_static_cache_header.py:259: 断言上游项目 docs/troubleshooting.md 的「Control UI Assets Are Unavailable」一节；该文档从未迁移到本仓，且其恢复说明（pip 从 VCS 安装 / official release wheel）与本仓分发方式不符。与 tests/conftest.py 的 _INHERITED_GROUPS 同类：列出来是为了给出具名原因，而不是让套件看起来是绿的。
+3120 passed, 11 skipped, 12 warnings in 201.81s (0:03:21)
+PYGW2_EXIT=0

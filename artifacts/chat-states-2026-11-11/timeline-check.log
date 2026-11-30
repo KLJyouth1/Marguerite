@@ -1,0 +1,16 @@
+﻿
+node.exe : [WebServer] (!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is pl
+anned to become the default in a future major version of Vite:
+所在位置 行:1 字符: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Administrator\AppData\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([WebServer] (!)...ersion of Vite::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[WebServer]   - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+[WebServer] Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+Running 1 test using 1 worker
+
+[1/1] [chromium] › e2e\_timeline-check.tmp.spec.ts:54:1 › timeline strip check
+  1 passed (43.9s)

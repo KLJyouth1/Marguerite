@@ -1,0 +1,12 @@
+   Compiling marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 46s
+     Running unittests src\lib.rs (E:\cargo-target\debug\deps\marguerite_core-d2c5c5835850cda7.exe)
+
+running 3 tests
+test gateway::methods::r5_ledger_guard_tests::r5_guard_covers_all_new_methods ... ok
+test mcp::activation::tests::r5_postgres_dsn_hits_database_tools_and_marks_unmeasured ... ok
+test gateway::methods::r5_ledger_guard_tests::r5_methods_declared_rust_first_and_reachable ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 6529 filtered out; finished in 0.01s
+
+R5_EXIT=0

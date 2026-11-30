@@ -1,0 +1,25 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+_________________ test_first_frame_data_uri_honors_none_mode __________________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-106/test_first_frame_data_uri_hono0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001EE59762D70>
+
+    def test_first_frame_data_uri_honors_none_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        store = StudioStore(tmp_path)
+        project = _project(store)
+        frame_path = tmp_path / "projects" / "frame.png"
+        frame_path.parent.mkdir(parents=True, exist_ok=True)
+        frame_path.write_bytes(b"\x89PNG\r\n\x1a\n")
+        monkeypatch.setattr(studio_mod, "studio_root", lambda: tmp_path)
+        shot = project["shots"][1]
+>       assert studio_mod._first_frame_data_uri(project, shot) is not None
+E       AssertionError: assert None is not None
+E        +  where None = <function _first_frame_data_uri at 0x000001EE59792A30>({'schemaVersion': 1, 'id': 'st_2cfbd667d1', 'title': '连续性契约用例', 'revision': 1, ...}, {'id': 'sh_2', 'sceneId': 'sc_1', 'index': 2, 'title': '镜头 2', ...})
+E        +    where <function _first_frame_data_uri at 0x000001EE59792A30> = studio_mod._first_frame_data_uri
+
+tests\test_gateway\test_studio_continuity.py:362: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_gateway/test_studio_continuity.py::test_first_frame_data_uri_honors_none_mode
+1 failed in 1.72s
+PYTEST_EXIT=1

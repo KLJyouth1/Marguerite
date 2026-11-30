@@ -5,6 +5,8 @@
     csrf: '',
     tab: 'overview',
     queueStatus: 'pending_review',
+    reviewOffset: 0,
+    reviewRequest: 0,
     runStatus: 'flagged'
   };
   var KIND = {
@@ -12,7 +14,8 @@
     agent: '智能体', workflow: '工作流', design: '设计稿', game: '游戏', work: '作品'
   };
   var STATUS = {
-    draft: '草稿', pending_review: '待审核', active: '已上架', rejected: '已驳回', delisted: '已下架'
+    draft: '草稿', pending_review: '待审核', active: '已上架', rejected: '已驳回',
+    delisted: '已停售', withdrawn: '紧急撤回'
   };
   var $ = function (sel) { return document.querySelector(sel); };
 
@@ -82,6 +85,7 @@
     setStatus(true);
     if (state.tab === 'overview') return loadOverview();
     if (state.tab === 'queue') return loadQueue();
+    if (state.tab === 'reviews') return loadReviews();
     if (state.tab === 'payouts') return loadPayouts();
     if (state.tab === 'runs') return loadRuns();
   }
@@ -116,16 +120,36 @@
       var items = data.items || [];
       $('#queue-count').textContent = items.length + ' 件';
       $('#queue-list').innerHTML = items.length ? items.map(queueItem).join('') : '<div class="empty">该状态下没有作品。</div>';
+      Array.prototype.forEach.call(document.querySelectorAll('[data-package]'), function (button) {
+        button.onclick = function () {
+          var filename = prompt('私有存储 eco-apps 中的 ZIP 文件名');
+          if (!filename) return;
+          api('/api/eco/admin/listings/' + encodeURIComponent(button.dataset.package) + '/package', {
+            method: 'PUT', body: {filename: filename, delivery_mode: 'local'}
+          }).then(function () { toast('交付包已配置'); loadQueue(); }).catch(function (error) { toast(error.message, true); });
+        };
+      });
       Array.prototype.forEach.call(document.querySelectorAll('[data-review]'), function (button) {
         button.addEventListener('click', function () {
           var id = button.getAttribute('data-id');
           var decision = button.getAttribute('data-review');
           var reason = decision === 'reject' ? (prompt('驳回原因（会写入审核记录）') || '不符合上架规则') : '';
+          if (decision === 'withdraw') {
+            reason = prompt('紧急撤回原因（必填，将写入审核记录）') || '';
+            if (!reason) return;
+          }
+          var body = {decision: decision, reason: reason};
+          if (decision === 'approve' && button.dataset.freeApp === 'true') {
+            body.license_id = prompt('人工核对仓库许可后，填写 SPDX 标识');
+            if (!body.license_id) return;
+            body.license_url = prompt('该仓库固定提交的 LICENSE 或 COPYING 文件链接');
+            if (!body.license_url) return;
+          }
           button.disabled = true;
           api('/api/eco/admin/listings/' + encodeURIComponent(id) + '/review', {
-            method: 'POST', body: { decision: decision, reason: reason }
+            method: 'POST', body: body
           }).then(function () {
-            toast('已' + ({ approve: '通过', reject: '驳回', delist: '下架' })[decision]);
+            toast('已' + ({ approve: '通过', reject: '驳回', delist: '停售', withdraw: '紧急撤回' })[decision]);
             loadQueue();
           }).catch(function (error) { button.disabled = false; toast(error.message, true); });
         });
@@ -145,9 +169,11 @@
       + '<div class="item__meta"><a href="' + esc(item.external_url) + '" target="_blank" rel="noopener noreferrer nofollow">外部链接</a>'
       + (item.sha256 ? ' · SHA-256 ' + esc(item.sha256.slice(0, 16)) + '…' : ' · 未提供哈希') + '</div>'
       + '</div><div class="item__actions">'
-      + (item.status === 'pending_review' ? '<button class="btn btn--sm btn--ok" type="button" data-review="approve" data-id="' + esc(item.id) + '">通过</button>'
+      + (['app', 'design', 'work'].indexOf(item.kind) >= 0 && item.pricing_model !== 'free' ? '<button class="btn btn--sm" data-package="' + esc(item.id) + '">配置交付包</button>' : '')
+      + (item.status === 'pending_review' ? '<button class="btn btn--sm btn--ok" type="button" data-free-app="' + (item.kind === 'app' && item.pricing_model === 'free') + '" data-review="approve" data-id="' + esc(item.id) + '">通过</button>'
         + '<button class="btn btn--sm btn--bad" type="button" data-review="reject" data-id="' + esc(item.id) + '">驳回</button>' : '')
-      + (item.status === 'active' ? '<button class="btn btn--sm btn--bad" type="button" data-review="delist" data-id="' + esc(item.id) + '">下架</button>' : '')
+      + (item.status === 'active' ? '<button class="btn btn--sm" type="button" data-review="delist" data-id="' + esc(item.id) + '">停售</button>'
+        + '<button class="btn btn--sm btn--bad" type="button" data-review="withdraw" data-id="' + esc(item.id) + '">紧急撤回</button>' : '')
       + '<span class="pill">' + esc(STATUS[item.status] || item.status) + '</span></div></div></div>';
   }
 
@@ -180,6 +206,28 @@
     }).catch(function (error) { setStatus(false); $('#run-list').innerHTML = '<div class="empty">' + esc(error.message) + '</div>'; });
   }
 
+  function loadReviews() {
+    var request = ++state.reviewRequest;
+    var status = $('#review-status').value;
+    var list = $('#review-list');
+    list.textContent = '正在读取评价…';
+    $('#reviews-prev').disabled = !state.reviewOffset;
+    $('#reviews-next').disabled = true;
+    api('/api/eco/admin/reviews?status=' + status + '&offset=' + state.reviewOffset).then(function (data) {
+      if (request !== state.reviewRequest) return;
+      $('#reviews-next').disabled = !data.has_more;
+      list.innerHTML = data.items.map(function (item) {
+        var actions = item.status === 'pending' ? [['approve', '批准'], ['reject', '拒绝']]
+          : item.status === 'published' ? [['withdraw', '撤回']] : [];
+        return '<article class="item"><b>' + esc(item.title) + '</b><p>' + esc(item.display_name) + ' · '
+          + esc(item.rating) + ' 星</p><p>' + esc(item.body) + '</p>' + actions.map(function (action) {
+            return '<button class="btn" type="button" data-id="' + esc(item.id) + '" data-decision="'
+              + action[0] + '">' + action[1] + '</button>';
+          }).join('') + '</article>';
+      }).join('') || '暂无评价';
+    }).catch(function (error) { if (request === state.reviewRequest) list.textContent = error.message; });
+  }
+
   function bind() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (button) {
       button.addEventListener('click', function () {
@@ -187,15 +235,30 @@
         Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (node) {
           node.classList.toggle('is-on', node === button);
         });
-        var titles = { overview: '运营概览', queue: '审核队列', payouts: '结算', runs: '异常对局' };
+        var titles = { overview: '运营概览', queue: '审核队列', reviews: '评价审核', payouts: '结算', runs: '异常对局' };
         $('#title').textContent = titles[state.tab] || '运营';
-        ['overview', 'queue', 'payouts', 'runs'].forEach(function (name) {
+        Object.keys(titles).forEach(function (name) {
           $('#view-' + name).hidden = name !== state.tab;
         });
         loadTab();
       });
     });
     $('#queue-status').addEventListener('change', function () { state.queueStatus = this.value; loadQueue(); });
+    $('#review-status').addEventListener('change', function () { state.reviewOffset = 0; loadReviews(); });
+    $('#reviews-prev').addEventListener('click', function () { state.reviewOffset -= 50; loadReviews(); });
+    $('#reviews-next').addEventListener('click', function () { state.reviewOffset += 50; loadReviews(); });
+    $('#review-list').addEventListener('click', function (event) {
+      var button = event.target.closest('[data-decision]');
+      if (!button) return;
+      var reason = window.prompt(button.textContent + '评价的原因（可选）', '');
+      if (reason === null) return;
+      button.disabled = true;
+      api('/api/eco/admin/reviews/' + encodeURIComponent(button.dataset.id) + '/moderate', {
+        method: 'POST', body: { decision: button.dataset.decision, reason: reason }
+      }).then(function () { toast('审核决定已保存'); }).catch(function (error) {
+        toast(error.message, true);
+      }).finally(loadReviews);
+    });
     $('#run-status').addEventListener('change', function () { state.runStatus = this.value; loadRuns(); });
     $('#refresh').addEventListener('click', loadTab);
     $('#logout').addEventListener('click', function () {

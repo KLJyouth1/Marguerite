@@ -1,0 +1,2141 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/components/chat/ChatComposer.delivery-squad.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/components/chat/ChatComposer.delivery-squad.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[32m 193[2mms[22m[39m
+     [32m✓[39m summons the delivery squad in one click[32m 68[2mms[22m[39m
+     [32m✓[39m removes only the delivery squad when already active[32m 18[2mms[22m[39m
+[31m     [31m×[31m loads the delivery contract and exposes its acceptance details[39m[32m 54[2mms[22m[39m
+[31m     [31m×[31m closes only the contract drawer on Escape and restores its trigger focus[39m[32m 33[2mms[22m[39m
+     [32m✓[39m keeps team selection usable when contract loading fails[32m 19[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/components/chat/ChatComposer.delivery-squad.test.ts[2m > [22mChatComposer delivery squad shortcut[2m > [22mloads the delivery contract and exposes its acceptance details
+[31m[1mAssertionError[22m: expected <body>…(2)</body> to be <button data-v-1aa187ce …(5)>…(1)</button> // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[33m@@ -1,6 +1,1341 @@[39m
+[31m+ <body>[39m
+[31m+   <div[39m
+[31m+     data-v-app=""[39m
+[31m+   >[39m
+[31m+     <div[39m
+[31m+       class="chat-composer"[39m
+[31m+       data-v-0620e9aa=""[39m
+[31m+     >[39m
+[31m+       <div[39m
+[31m+         class="chat-composer-inner"[39m
+[31m+         data-v-0620e9aa=""[39m
+[31m+       >[39m
+[31m+         <div[39m
+[31m+           class="chat-input-panel"[39m
+[31m+           data-v-0620e9aa=""[39m
+[31m+         >[39m
+[31m+           <!--v-if-->[39m
+[31m+           <div[39m
+[31m+             class="chat-context-status-row"[39m
+[31m+             data-v-0620e9aa=""[39m
+[31m+           >[39m
+[31m+             <!--v-if-->[39m
+[31m+             <!-- 缓存指标复用上下文条：不新增页面/入口，展开即见三量纲。 -->[39m
+[31m+             <button[39m
+[31m+               aria-expanded="false"[39m
+[31m+               class="chat-context-cache-toggle"[39m
+[31m+               data-v-0620e9aa=""[39m
+[31m+               type="button"[39m
+[31m+             >[39m
+[31m+               Cache metrics[39m
+[31m+             </button>[39m
+[31m+           </div>[39m
+[31m+           <!--v-if-->[39m
+[31m+           <div[39m
+[31m+             aria-label="Reference capabilities and context"[39m
+[31m+             class="composer-chip-zone chat-collapse-region is-empty"[39m
+[31m+             data-testid="composer-chip-zone"[39m
+[31m+             data-v-0620e9aa=""[39m
+[31m+             data-v-9297cc4f=""[39m
+[31m+           >[39m
+[31m+             <!--v-if-->[39m
+[31m+             <!--v-if-->[39m
+[31m+           </div>[39m
+[31m+           <!-- 新会话落地页还没有本轮估算，这一行只会显示「… · 等待本轮估算」的开发期占位，[39m
+[31m+              对用户没有信息量；有会话且有真实状态（`auto_1m`）之后再显示。 -->[39m
+[31m+           <!--v-if-->[39m
+[31m+           <!-- 输入框上方上下文条：工作区 / 分支 / 工作位置（Codex 式胶囊） -->[39m
+[31m+           <div[39m
+[31m+             class="ccc"[39m
+[31m+             data-v-0620e9aa=""[39m
+[31m+             data-v-a63f6e38=""[39m
+[31m+           >[39m
+[31m+             <!-- 模型：由 ChatView 传入同一枚 ChatModelIndicator（全应用只有一处模型真源），[39m
+[31m+          放在最前，让「这条消息发给谁」先于「文件写到哪」被看到。 -->[39m
+[31m+             [39m
+[31m+             [39m
+[31m+             <!-- 工作区 -->[39m
+[31m+             <button[39m
+[31m+               class="ccc-chip ccc-chip--button"[39m
+[31m+               data-status="none"[39m
+[31m+               data-v-a63f6e38=""[39m
+[31m+               title="Choose workspace"[39m
+[31m+               type="button"[39m
+[31m+             >[39m
+[31m+               <span[39m
+[31m+                 aria-hidden="true"[39m
+[31m+                 class="icon"[39m
+[31m+                 data-v-26446d8e=""[39m
+[31m+                 data-v-a63f6e38=""[39m
+[31m+               >[39m
+[31m+                 <svg[39m
+[31m+                   fill="none"[39m
+[31m+                   height="13"[39m
+[31m+                   stroke="currentColor"[39m
+[31m+                   stroke-linecap="round"[39m
+[31m+                   stroke-linejoin="round"[39m
+[31m+                   stroke-width="1.7"[39m
+[31m+                   viewBox="0 0 24 24"[39m
+[31m+                   width="13"[39m
+[31m+                   xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                 >[39m
+[31m+                   <path[39m
+[31m+                     d="M3 6.5A2.5 2.5 0 0 1 5.5 4H9l2 2h7.5A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"[39m
+[31m+                   />[39m
+[31m+                 </svg>[39m
+[31m+               </span>[39m
+[31m+               <span[39m
+[31m+                 class="ccc-chip__text"[39m
+[31m+                 data-v-a63f6e38=""[39m
+[31m+               >[39m
+[31m+                 Choose workspace[39m
+[31m+               </span>[39m
+[31m+               <!--v-if-->[39m
+[31m+               <span[39m
+[31m+                 aria-hidden="true"[39m
+[31m+                 class="icon"[39m
+[31m+                 data-v-26446d8e=""[39m
+[31m+                 data-v-a63f6e38=""[39m
+[31m+               >[39m
+[31m+                 <svg[39m
+[31m+                   fill="none"[39m
+[31m+                   height="11"[39m
+[31m+                   stroke="currentColor"[39m
+[31m+                   stroke-linecap="round"[39m
+[31m+                   stroke-linejoin="round"[39m
+[31m+                   stroke-width="1.5"[39m
+[31m+                   viewBox="0 0 24 24"[39m
+[31m+                   width="11"[39m
+[31m+                   xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                 >[39m
+[31m+                   <polyline[39m
+[31m+                     points="6 9 12 15 18 9"[39m
+[31m+                   />[39m
+[31m+                 </svg>[39m
+[31m+               </span>[39m
+[31m+             </button>[39m
+[31m+             <!--v-if-->[39m
+[31m+             <!-- 附加项目（P2-9 多根）：只在会话已绑定主项目时出现。[39m
+[31m+          chip 显示项目名，title 给出完整路径；x 单独移除，不影响主项目。 -->[39m
+[31m+             [39m
+[31m+             [39m
+[31m+             <!--v-if-->[39m
+[31m+             <!-- 分支：只在真实 Git 仓库里出现，绝不猜测 -->[39m
+[31m+             <!--v-if-->[39m
+[31m+             <!-- 运行模式：安全 / 完整。点击在两种允许模式间切换，旁边的工作位置回答[39m
+[31m+          「在哪执行」，这枚胶囊回答「以什么权限执行」——两者都是发送前的前提。 -->[39m
+[31m+             <button[39m
+[31m+               aria-label="Switch run mode"[39m
+[31m+               class="ccc-chip ccc-chip--button ccc-chip--run-mode"[39m
+[31m+               data-v-a63f6e38=""[39m
+[31m+               title="Switch run mode"[39m
+[31m+               type="button"[39m
+[31m+             >[39m
+[31m+               <span[39m
+[31m+                 aria-hidden="true"[39m
+[31m+                 class="icon"[39m
+[31m+                 data-v-26446d8e=""[39m
+[31m+                 data-v-a63f6e38=""[39m
+[31m+               >[39m
+[31m+                 <svg[39m
+[31m+                   fill="none"[39m
+[31m+                   height="13"[39m
+[31m+                   stroke="currentColor"[39m
+[31m+                   stroke-linecap="round"[39m
+[31m+                   stroke-linejoin="round"[39m
+[31m+                   stroke-width="1.7"[39m
+[31m+                   viewBox="0 0 24 24"[39m
+[31m+                   width="13"[39m
+[31m+                   xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                 >[39m
+[31m+                   <path[39m
+[31m+                     d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5l8-3 8 3v8z"[39m
+[31m+                   />[39m
+[31m+                 </svg>[39m
+[31m+               </span>[39m
+[31m+               <span[39m
+[31m+                 class="ccc-chip__text"[39m
+[31m+                 data-v-a63f6e38=""[39m
+[31m+               >[39m
+[31m+                 Safe[39m
+[31m+               </span>[39m
+[31m+             </button>[39m
+[31m+             <!-- 工作位置：本地 / 云端 / 远程（远程 = 直连远程网关，不需要第三方 VPN） -->[39m
+[31m+             <div[39m
+[31m+               aria-label="Work location"[39m
+[31m+               class="ccc-location"[39m
+[31m+               data-v-a63f6e38=""[39m
+[31m+               role="group"[39m
+[31m+             >[39m
+[31m+               [39m
+[31m+               <button[39m
+[31m+                 aria-disabled="false"[39m
+[31m+                 aria-label="Local：Read and write workspace files on this device"[39m
+[31m+                 aria-pressed="true"[39m
+[31m+                 class="ccc-location__item is-active"[39m
+[31m+                 data-v-a63f6e38=""[39m
+[31m+                 title="Read and write workspace files on this device"[39m
+[31m+                 type="button"[39m
+[31m+               >[39m
+[31m+                 <span[39m
+[31m+                   aria-hidden="true"[39m
+[31m+                   class="icon"[39m
+[31m+                   data-v-26446d8e=""[39m
+[31m+                   data-v-a63f6e38=""[39m
+[31m+                 >[39m
+[31m+                   <svg[39m
+[31m+                     fill="none"[39m
+[31m+                     height="12"[39m
+[31m+                     stroke="currentColor"[39m
+[31m+                     stroke-linecap="round"[39m
+[31m+                     stroke-linejoin="round"[39m
+[31m+                     stroke-width="2"[39m
+[31m+                     viewBox="0 0 24 24"[39m
+[31m+                     width="12"[39m
+[31m+                     xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                   >[39m
+[31m+                     <rect[39m
+[31m+                       height="14"[39m
+[31m+                       rx="2"[39m
+[31m+                       ry="2"[39m
+[31m+                       width="20"[39m
+[31m+                       x="2"[39m
+[31m+                       y="3"[39m
+[31m+                     />[39m
+[31m+                     <line[39m
+[31m+                       x1="8"[39m
+[31m+                       x2="16"[39m
+[31m+                       y1="21"[39m
+[31m+                       y2="21"[39m
+[31m+                     />[39m
+[31m+                     <line[39m
+[31m+                       x1="12"[39m
+[31m+                       x2="12"[39m
+[31m+                       y1="17"[39m
+[31m+                       y2="21"[39m
+[31m+                     />[39m
+[31m+                   </svg>[39m
+[31m+                 </span>[39m
+[31m+                 <span[39m
+[31m+                   data-v-a63f6e38=""[39m
+[31m+                 >[39m
+[31m+                   Local[39m
+[31m+                 </span>[39m
+[31m+                 <!--v-if-->[39m
+[31m+               </button>[39m
+[31m+               <button[39m
+[31m+                 aria-disabled="true"[39m
+[31m+                 aria-label="Cloud：Cloud runtimes are not available yet; use Remote to connect directly to another Marguerite gateway"[39m
+[31m+                 aria-pressed="false"[39m
+[31m+                 class="ccc-location__item is-disabled"[39m
+[31m+                 data-v-a63f6e38=""[39m
+[31m+                 disabled=""[39m
+[31m+                 title="Cloud runtimes are not available yet; use Remote to connect directly to another Marguerite gateway"[39m
+[31m+                 type="button"[39m
+[31m+               >[39m
+[31m+                 <span[39m
+[31m+                   aria-hidden="true"[39m
+[31m+                   class="icon"[39m
+[31m+                   data-v-26446d8e=""[39m
+[31m+                   data-v-a63f6e38=""[39m
+[31m+                 >[39m
+[31m+                   <svg[39m
+[31m+                     fill="none"[39m
+[31m+                     height="12"[39m
+[31m+                     stroke="currentColor"[39m
+[31m+                     stroke-linecap="round"[39m
+[31m+                     stroke-linejoin="round"[39m
+[31m+                     stroke-width="1.5"[39m
+[31m+                     viewBox="0 0 24 24"[39m
+[31m+                     width="12"[39m
+[31m+                     xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                   >[39m
+[31m+                     <path[39m
+[31m+                       d="M17.5 19H8a6 6 0 1 1 1.03-11.91A7 7 0 0 1 22 12.5 4.5 4.5 0 0 1 17.5 19z"[39m
+[31m+                     />[39m
+[31m+                   </svg>[39m
+[31m+                 </span>[39m
+[31m+                 <span[39m
+[31m+                   data-v-a63f6e38=""[39m
+[31m+                 >[39m
+[31m+                   Cloud[39m
+[31m+                 </span>[39m
+[31m+                 <span[39m
+[31m+                   class="ccc-location__na"[39m
+[31m+                   data-v-a63f6e38=""[39m
+[31m+                 >[39m
+[31m+                   Not connected[39m
+[31m+                 </span>[39m
+[31m+               </button>[39m
+[31m+               <button[39m
+[31m+                 aria-disabled="false"[39m
+[31m+                 aria-label="Remote：Connect directly to another Marguerite gateway (no VPN needed)"[39m
+[31m+                 aria-pressed="false"[39m
+[31m+                 class="ccc-location__item"[39m
+[31m+                 data-v-a63f6e38=""[39m
+[31m+                 title="Connect directly to another Marguerite gateway (no VPN needed)"[39m
+[31m+                 type="button"[39m
+[31m+               >[39m
+[31m+                 <span[39m
+[31m+                   aria-hidden="true"[39m
+[31m+                   class="icon"[39m
+[31m+                   data-v-26446d8e=""[39m
+[31m+                   data-v-a63f6e38=""[39m
+[31m+                 >[39m
+[31m+                   <svg[39m
+[31m+                     fill="none"[39m
+[31m+                     height="12"[39m
+[31m+                     stroke="currentColor"[39m
+[31m+                     stroke-linecap="round"[39m
+[31m+                     stroke-linejoin="round"[39m
+[31m+                     stroke-width="1.7"[39m
+[31m+                     viewBox="0 0 24 24"[39m
+[31m+                     width="12"[39m
+[31m+                     xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                   >[39m
+[31m+                     <rect[39m
+[31m+                       height="7"[39m
+[31m+                       rx="1"[39m
+[31m+                       width="7"[39m
+[31m+                       x="8.5"[39m
+[31m+                       y="3"[39m
+[31m+                     />[39m
+[31m+                     <rect[39m
+[31m+                       height="7"[39m
+[31m+                       rx="1"[39m
+[31m+                       width="7"[39m
+[31m+                       x="3"[39m
+[31m+                       y="13.5"[39m
+[31m+                     />[39m
+[31m+                     <rect[39m
+[31m+                       height="7"[39m
+[31m+                       rx="1"[39m
+[31m+                       width="7"[39m
+[31m+                       x="14"[39m
+[31m+                       y="13.5"[39m
+[31m+                     />[39m
+[31m+                   </svg>[39m
+[31m+                 </span>[39m
+[31m+                 <span[39m
+[31m+                   data-v-a63f6e38=""[39m
+[31m+                 >[39m
+[31m+                   Remote[39m
+[31m+                 </span>[39m
+[31m+                 <!--v-if-->[39m
+[31m+               </button>[39m
+[31m+               [39m
+[31m+             </div>[39m
+[31m+             <!-- 远程网关配置：直连 ws(s)://host/ws，不依赖任何第三方组网工具 -->[39m
+[31m+             <!--teleport start-->[39m
+[31m+             <!--teleport end-->[39m
+[31m+           </div>[39m
+[31m+           <!-- 空输入时的可发现性教学 chip：/ 命令、@ 上下文、技能、插件。 -->[39m
+[31m+           <div[39m
+[31m+             class="chat-collapse-region"[39m
+[31m+             data-v-0620e9aa=""[39m
+[31m+           >[39m
+[31m+             <div[39m
+[31m+               class="chat-composer-affordance"[39m
+[31m+               data-v-0620e9aa=""[39m
+[31m+             >[39m
+[31m+               <button[39m
+[31m+                 class="chat-affordance-chip"[39m
+[31m+                 data-testid="composer-affordance-commands"[39m
+[31m+                 data-v-0620e9aa=""[39m
+[31m+                 type="button"[39m
+[31m+               >[39m
+[31m+                 / Commands[39m
+[31m+               </button>[39m
+[31m+               <button[39m
+[31m+                 class="chat-affordance-chip"[39m
+[31m+                 data-testid="composer-affordance-context"[39m
+[31m+                 data-v-0620e9aa=""[39m
+[31m+                 type="button"[39m
+[31m+               >[39m
+[31m+                 @ Context[39m
+[31m+               </button>[39m
+[31m+               <button[39m
+[31m+                 class="chat-affordance-chip"[39m
+[31m+                 data-testid="composer-affordance-skills"[39m
+[31m+                 data-v-0620e9aa=""[39m
+[31m+                 type="button"[39m
+[31m+               >[39m
+[31m+                 Skills[39m
+[31m+               </button>[39m
+[31m+               <button[39m
+[31m+                 class="chat-affordance-chip"[39m
+[31m+                 data-testid="composer-affordance-plugins"[39m
+[31m+                 data-v-0620e9aa=""[39m
+[31m+                 type="button"[39m
+[31m+               >[39m
+[31m+                 Plugins[39m
+[31m+               </button>[39m
+[31m+             </div>[39m
+[31m+           </div>[39m
+[31m+           <div[39m
+[31m+             class="chat-input-wrap"[39m
+[31m+             data-v-0620e9aa=""[39m
+[31m+           >[39m
+[31m+             <textarea[39m
+[31m+               aria-label="Message to send"[39m
+[31m+               class="chat-textarea"[39m
+[31m+               data-v-0620e9aa=""[39m
+[31m+               maxlength="100000"[39m
+[31m+               placeholder="Send a message"[39m
+[31m+               rows="1"[39m
+[31m+             />[39m
+[31m+             <!--v-if-->[39m
+[31m+           </div>[39m
+[31m+           <div[39m
+[31m+             class="chat-collapse-region chat-collapse-region--footer"[39m
+[31m+             data-v-0620e9aa=""[39m
+[31m+           >[39m
+[31m+             <div[39m
+[31m+               class="chat-input-footer"[39m
+[31m+               data-v-0620e9aa=""[39m
+[31m+             >[39m
+[31m+               <div[39m
+[31m+                 class="chat-input-actions chat-input-actions--left"[39m
+[31m+                 data-v-0620e9aa=""[39m
+[31m+               >[39m
+[31m+                 <!-- &lt;480px 抽屉：默认只留输入框 + 发送键，附件 / @上下文 / 语音收进「更多」。 -->[39m
+[31m+                 <button[39m
+[31m+                   aria-describedby="app-tip"[39m
+[31m+                   aria-label="Attach files"[39m
+[31m+                   class="btn btn--icon btn--ghost chat-mobile-quick"[39m
+[31m+                   data-testid="composer-mobile-attach"[39m
+[31m+                   data-tip="Attach files"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                   type="button"[39m
+[31m+                 >[39m
+[31m+                   <span[39m
+[31m+                     class="icon"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                     data-v-26446d8e=""[39m
+[31m+                   >[39m
+[31m+                     <svg[39m
+[31m+                       fill="none"[39m
+[31m+                       height="17"[39m
+[31m+                       stroke="currentColor"[39m
+[31m+                       stroke-linecap="round"[39m
+[31m+                       stroke-linejoin="round"[39m
+[31m+                       stroke-width="2"[39m
+[31m+                       viewBox="0 0 24 24"[39m
+[31m+                       width="17"[39m
+[31m+                       xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                     >[39m
+[31m+                       <path[39m
+[31m+                         d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"[39m
+[31m+                       />[39m
+[31m+                     </svg>[39m
+[31m+                   </span>[39m
+[31m+                 </button>[39m
+[31m+                 <button[39m
+[31m+                   aria-describedby="app-tip"[39m
+[31m+                   aria-label="@ Context"[39m
+[31m+                   class="btn btn--icon btn--ghost chat-mobile-quick"[39m
+[31m+                   data-testid="composer-mobile-context"[39m
+[31m+                   data-tip="@ Context"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                   type="button"[39m
+[31m+                 >[39m
+[31m+                   <span[39m
+[31m+                     aria-hidden="true"[39m
+[31m+                     class="chat-mobile-quick__at"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                   >[39m
+[31m+                     @[39m
+[31m+                   </span>[39m
+[31m+                 </button>[39m
+[31m+                 <button[39m
+[31m+                   aria-describedby="app-tip"[39m
+[31m+                   aria-label="Skills"[39m
+[31m+                   class="btn btn--icon btn--ghost chat-mobile-quick"[39m
+[31m+                   data-testid="composer-skill-quick"[39m
+[31m+                   data-tip="Skills"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                   type="button"[39m
+[31m+                 >[39m
+[31m+                   <span[39m
+[31m+                     class="icon"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                     data-v-26446d8e=""[39m
+[31m+                   >[39m
+[31m+                     <svg[39m
+[31m+                       fill="none"[39m
+[31m+                       height="17"[39m
+[31m+                       stroke="currentColor"[39m
+[31m+                       stroke-linecap="round"[39m
+[31m+                       stroke-linejoin="round"[39m
+[31m+                       stroke-width="2"[39m
+[31m+                       viewBox="0 0 24 24"[39m
+[31m+                       width="17"[39m
+[31m+                       xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                     >[39m
+[31m+                       <polygon[39m
+[31m+                         points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"[39m
+[31m+                       />[39m
+[31m+                     </svg>[39m
+[31m+                   </span>[39m
+[31m+                 </button>[39m
+[31m+                 <button[39m
+[31m+                   aria-describedby="app-tip"[39m
+[31m+                   aria-label="Record voice input"[39m
+[31m+                   class="btn btn--icon btn--ghost chat-mobile-quick"[39m
+[31m+                   data-testid="composer-mobile-voice"[39m
+[31m+                   data-tip="Record voice input"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                   type="button"[39m
+[31m+                 >[39m
+[31m+                   <span[39m
+[31m+                     class="icon"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                     data-v-26446d8e=""[39m
+[31m+                   >[39m
+[31m+                     <svg[39m
+[31m+                       fill="none"[39m
+[31m+                       height="17"[39m
+[31m+                       stroke="currentColor"[39m
+[31m+                       stroke-linecap="round"[39m
+[31m+                       stroke-linejoin="round"[39m
+[31m+                       stroke-width="1.7"[39m
+[31m+                       viewBox="0 0 24 24"[39m
+[31m+                       width="17"[39m
+[31m+                       xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                     >[39m
+[31m+                       <path[39m
+[31m+                         d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"[39m
+[31m+                       />[39m
+[31m+                       <path[39m
+[31m+                         d="M19 10v2a7 7 0 0 1-14 0v-2"[39m
+[31m+                       />[39m
+[31m+                       <path[39m
+[31m+                         d="M12 19v3"[39m
+[31m+                       />[39m
+[31m+                       <path[39m
+[31m+                         d="M8 22h8"[39m
+[31m+                       />[39m
+[31m+                     </svg>[39m
+[31m+                   </span>[39m
+[31m+                 </button>[39m
+[31m+                 <button[39m
+[31m+                   aria-describedby="app-tip"[39m
+[31m+                   aria-label="Workbench"[39m
+[31m+                   class="btn btn--icon btn--ghost chat-mobile-quick"[39m
+[31m+                   data-testid="composer-mobile-workbench"[39m
+[31m+                   data-tip="Workbench"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                   type="button"[39m
+[31m+                 >[39m
+[31m+                   <span[39m
+[31m+                     class="icon"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                     data-v-26446d8e=""[39m
+[31m+                   >[39m
+[31m+                     <svg[39m
+[31m+                       fill="none"[39m
+[31m+                       height="17"[39m
+[31m+                       stroke="currentColor"[39m
+[31m+                       stroke-linecap="round"[39m
+[31m+                       stroke-linejoin="round"[39m
+[31m+                       stroke-width="1.5"[39m
+[31m+                       viewBox="0 0 24 24"[39m
+[31m+                       width="17"[39m
+[31m+                       xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                     >[39m
+[31m+                       <path[39m
+[31m+                         d="M21 6h-8"[39m
+[31m+                       />[39m
+[31m+                       <path[39m
+[31m+                         d="M21 12h-8"[39m
+[31m+                       />[39m
+[31m+                       <path[39m
+[31m+                         d="M21 18h-8"[39m
+[31m+                       />[39m
+[31m+                       <path[39m
+[31m+                         d="M4 4v13a2 2 0 0 0 2 2h2"[39m
+[31m+                       />[39m
+[31m+                       <path[39m
+[31m+                         d="M4 10h5"[39m
+[31m+                       />[39m
+[31m+                     </svg>[39m
+[31m+                   </span>[39m
+[31m+                 </button>[39m
+[31m+                 <!--v-if-->[39m
+[31m+                 <!-- 记忆楼层：8 层（7 层记忆 + 经验）可逐层开关，关掉的层不参与检索也不注入 -->[39m
+[31m+                 <div[39m
+[31m+                   class="mfloors"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                   data-v-da714312=""[39m
+[31m+                 >[39m
+[31m+                   <button[39m
+[31m+                     aria-expanded="false"[39m
+[31m+                     aria-haspopup="dialog"[39m
+[31m+                     aria-label="Memory floors: loading"[39m
+[31m+                     class="btn btn--icon btn--ghost mfloors__chip"[39m
+[31m+                     data-testid="memory-floors-trigger"[39m
+[31m+                     data-v-da714312=""[39m
+[31m+                     title="Memory floors: loading"[39m
+[31m+                     type="button"[39m
+[31m+                   >[39m
+[31m+                     <span[39m
+[31m+                       class="icon"[39m
+[31m+                       data-v-26446d8e=""[39m
+[31m+                       data-v-da714312=""[39m
+[31m+                     >[39m
+[31m+                       <svg[39m
+[31m+                         fill="none"[39m
+[31m+                         height="17"[39m
+[31m+                         stroke="currentColor"[39m
+[31m+                         stroke-linecap="round"[39m
+[31m+                         stroke-linejoin="round"[39m
+[31m+                         stroke-width="1.7"[39m
+[31m+                         viewBox="0 0 24 24"[39m
+[31m+                         width="17"[39m
+[31m+                         xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                       >[39m
+[31m+                         <rect[39m
+[31m+                           height="7"[39m
+[31m+                           rx="1"[39m
+[31m+                           width="7"[39m
+[31m+                           x="8.5"[39m
+[31m+                           y="3"[39m
+[31m+                         />[39m
+[31m+                         <rect[39m
+[31m+                           height="7"[39m
+[31m+                           rx="1"[39m
+[31m+                           width="7"[39m
+[31m+                           x="3"[39m
+[31m+                           y="13.5"[39m
+[31m+                         />[39m
+[31m+                         <rect[39m
+[31m+                           height="7"[39m
+[31m+                           rx="1"[39m
+[31m+                           width="7"[39m
+[31m+                           x="14"[39m
+[31m+                           y="13.5"[39m
+[31m+                         />[39m
+[31m+                       </svg>[39m
+[31m+                     </span>[39m
+[31m+                     <span[39m
+[31m+                       aria-hidden="true"[39m
+[31m+                       class="mfloors__badge"[39m
+[31m+                       data-v-da714312=""[39m
+[31m+                     >[39m
+[31m+                       ·[39m
+[31m+                     </span>[39m
+[31m+                   </button>[39m
+[31m+                   <!--v-if-->[39m
+[31m+                 </div>[39m
+[31m+                 <div[39m
+[31m+                   class="chat-settings-anchor"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                 >[39m
+[31m+                   <button[39m
+[31m+                     aria-describedby="app-tip"[39m
+[31m+                     aria-expanded="false"[39m
+[31m+                     aria-haspopup="menu"[39m
+[31m+                     aria-label="Add"[39m
+[31m+                     class="btn btn--icon btn--ghost chat-plus-btn"[39m
+[31m+                     data-tip="Add"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                   >[39m
+[31m+                     <span[39m
+[31m+                       class="icon"[39m
+[31m+                       data-v-0620e9aa=""[39m
+[31m+                       data-v-26446d8e=""[39m
+[31m+                     >[39m
+[31m+                       <svg[39m
+[31m+                         fill="none"[39m
+[31m+                         height="18"[39m
+[31m+                         stroke="currentColor"[39m
+[31m+                         stroke-linecap="round"[39m
+[31m+                         stroke-linejoin="round"[39m
+[31m+                         stroke-width="2"[39m
+[31m+                         viewBox="0 0 24 24"[39m
+[31m+                         width="18"[39m
+[31m+                         xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                       >[39m
+[31m+                         <line[39m
+[31m+                           x1="12"[39m
+[31m+                           x2="12"[39m
+[31m+                           y1="5"[39m
+[31m+                           y2="19"[39m
+[31m+                         />[39m
+[31m+                         <line[39m
+[31m+                           x1="5"[39m
+[31m+                           x2="19"[39m
+[31m+                           y1="12"[39m
+[31m+                           y2="12"[39m
+[31m+                         />[39m
+[31m+                       </svg>[39m
+[31m+                     </span>[39m
+[31m+                   </button>[39m
+[31m+                   <!--v-if-->[39m
+[31m+                   <!--v-if-->[39m
+[31m+                 </div>[39m
+[31m+                 <!--v-if-->[39m
+[31m+                 <div[39m
+[31m+                   class="run-mode-panel"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                   data-v-41798724=""[39m
+[31m+                 >[39m
+[31m+                   <button[39m
+[31m+                     aria-expanded="false"[39m
+[31m+                     aria-haspopup="dialog"[39m
+[31m+                     aria-label="Run mode & routing"[39m
+[31m+                     class="btn btn--icon btn--ghost run-mode-panel__chip"[39m
+[31m+                     data-v-41798724=""[39m
+[31m+                     title="Run mode & routing：Safe · Default collaboration · Routing off"[39m
+[31m+                     type="button"[39m
+[31m+                   >[39m
+[31m+                     <span[39m
+[31m+                       class="icon"[39m
+[31m+                       data-v-26446d8e=""[39m
+[31m+                       data-v-41798724=""[39m
+[31m+                     >[39m
+[31m+                       <svg[39m
+[31m+                         fill="none"[39m
+[31m+                         height="17"[39m
+[31m+                         stroke="currentColor"[39m
+[31m+                         stroke-linecap="round"[39m
+[31m+                         stroke-linejoin="round"[39m
+[31m+                         stroke-width="1.7"[39m
+[31m+                         viewBox="0 0 24 24"[39m
+[31m+                         width="17"[39m
+[31m+                         xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                       >[39m
+[31m+                         <path[39m
+[31m+                           d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5l8-3 8 3v8z"[39m
+[31m+                         />[39m
+[31m+                       </svg>[39m
+[31m+                     </span>[39m
+[31m+                     <span[39m
+[31m+                       aria-hidden="true"[39m
+[31m+                       class="run-mode-panel__new"[39m
+[31m+                       data-v-41798724=""[39m
+[31m+                     >[39m
+[31m+                       NEW[39m
+[31m+                     </span>[39m
+[31m+                     <span[39m
+[31m+                       class="run-mode-panel__chip-label"[39m
+[31m+                       data-v-41798724=""[39m
+[31m+                       title="Safe · Default collaboration · Routing off"[39m
+[31m+                     >[39m
+[31m+                       Safe · Default collaboration · Routing off[39m
+[31m+                     </span>[39m
+[31m+                   </button>[39m
+[31m+                   <!--v-if-->[39m
+[31m+                   <!--v-if-->[39m
+[31m+                 </div>[39m
+[31m+                 <div[39m
+[31m+                   class="chat-settings-anchor"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                 >[39m
+[31m+                   <button[39m
+[31m+                     aria-describedby="app-tip"[39m
+[31m+                     aria-expanded="false"[39m
+[31m+                     aria-haspopup="dialog"[39m
+[31m+                     aria-label="Assign subagents"[39m
+[31m+                     class="btn btn--icon btn--ghost chat-orch-btn"[39m
+[31m+                     data-testid="chat-orchestration-btn-agents"[39m
+[31m+                     data-tip="Assign subagents"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                     type="button"[39m
+[31m+                   >[39m
+[31m+                     <span[39m
+[31m+                       class="icon"[39m
+[31m+                       data-v-0620e9aa=""[39m
+[31m+                       data-v-26446d8e=""[39m
+[31m+                     >[39m
+[31m+                       <svg[39m
+[31m+                         fill="none"[39m
+[31m+                         height="17"[39m
+[31m+                         stroke="currentColor"[39m
+[31m+                         stroke-linecap="round"[39m
+[31m+                         stroke-linejoin="round"[39m
+[31m+                         stroke-width="2"[39m
+[31m+                         viewBox="0 0 24 24"[39m
+[31m+                         width="17"[39m
+[31m+                         xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                       >[39m
+[31m+                         <rect[39m
+[31m+                           height="10"[39m
+[31m+                           rx="2"[39m
+[31m+                           width="18"[39m
+[31m+                           x="3"[39m
+[31m+                           y="11"[39m
+[31m+                         />[39m
+[31m+                         <circle[39m
+[31m+                           cx="9"[39m
+[31m+                           cy="16"[39m
+[31m+                           r="1"[39m
+[31m+                         />[39m
+[31m+                         <circle[39m
+[31m+                           cx="15"[39m
+[31m+                           cy="16"[39m
+[31m+                           r="1"[39m
+[31m+                         />[39m
+[31m+                         <path[39m
+[31m+                           d="M12 2v4"[39m
+[31m+                         />[39m
+[31m+                         <circle[39m
+[31m+                           cx="12"[39m
+[31m+                           cy="2"[39m
+[31m+                           r="1"[39m
+[31m+                         />[39m
+[31m+                         <path[39m
+[31m+                           d="M8 11V9a4 4 0 0 1 8 0v2"[39m
+[31m+                         />[39m
+[31m+                       </svg>[39m
+[31m+                     </span>[39m
+[31m+                     <!--v-if-->[39m
+[31m+                   </button>[39m
+[31m+                   <!--v-if-->[39m
+[31m+                 </div>[39m
+[31m+                 <div[39m
+[31m+                   class="chat-settings-anchor"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                 >[39m
+[31m+                   <button[39m
+[31m+                     aria-label="Delivery team summoned; click again to remove"[39m
+[31m+                     aria-pressed="true"[39m
+[31m+                     class="chat-delivery-squad is-active"[39m
+[31m+                     data-testid="chat-delivery-squad"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                     title="Delivery team summoned; click again to remove"[39m
+[31m+                     type="button"[39m
+[31m+                   >[39m
+[31m+                     <span[39m
+[31m+                       class="icon"[39m
+[31m+                       data-v-0620e9aa=""[39m
+[31m+                       data-v-26446d8e=""[39m
+[31m+                     >[39m
+[31m+                       <svg[39m
+[31m+                         fill="none"[39m
+[31m+                         height="15"[39m
+[31m+                         stroke="currentColor"[39m
+[31m+                         stroke-linecap="round"[39m
+[31m+                         stroke-linejoin="round"[39m
+[31m+                         stroke-width="2"[39m
+[31m+                         viewBox="0 0 24 24"[39m
+[31m+                         width="15"[39m
+[31m+                         xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                       >[39m
+[31m+                         <rect[39m
+[31m+                           height="10"[39m
+[31m+                           rx="2"[39m
+[31m+                           width="18"[39m
+[31m+                           x="3"[39m
+[31m+                           y="11"[39m
+[31m+                         />[39m
+[31m+                         <circle[39m
+[31m+                           cx="9"[39m
+[31m+                           cy="16"[39m
+[31m+                           r="1"[39m
+[31m+                         />[39m
+[31m+                         <circle[39m
+[31m+                           cx="15"[39m
+[31m+                           cy="16"[39m
+[31m+                           r="1"[39m
+[31m+                         />[39m
+[31m+                         <path[39m
+[31m+                           d="M12 2v4"[39m
+[31m+                         />[39m
+[31m+                         <circle[39m
+[31m+                           cx="12"[39m
+[31m+                           cy="2"[39m
+[31m+                           r="1"[39m
+[31m+                         />[39m
+[31m+                         <path[39m
+[31m+                           d="M8 11V9a4 4 0 0 1 8 0v2"[39m
+[31m+                         />[39m
+[31m+                       </svg>[39m
+[31m+                     </span>[39m
+[31m+                     <span[39m
+[31m+                       class="chat-delivery-squad__label"[39m
+[31m+                       data-v-0620e9aa=""[39m
+[31m+                     >[39m
+[31m+                       Delivery team[39m
+[31m+                     </span>[39m
+[31m+                     <span[39m
+[31m+                       class="icon"[39m
+[31m+                       data-v-0620e9aa=""[39m
+[31m+                       data-v-26446d8e=""[39m
+[31m+                     >[39m
+[31m+                       <svg[39m
+[31m+                         fill="none"[39m
+[31m+                         height="12"[39m
+[31m+                         stroke="currentColor"[39m
+[31m+                         stroke-linecap="round"[39m
+[31m+                         stroke-linejoin="round"[39m
+[31m+                         stroke-width="2"[39m
+[31m+                         viewBox="0 0 24 24"[39m
+[31m+                         width="12"[39m
+[31m+                         xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                       >[39m
+[31m+                         <polyline[39m
+[31m+                           points="20 6 9 17 4 12"[39m
+[31m+                         />[39m
+[31m+                       </svg>[39m
+[31m+                     </span>[39m
+[31m+                   </button>[39m
+[31m+                 </div>[39m
+[31m+                 <div[39m
+[31m+                   class="chat-settings-anchor"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                 >[39m
+[31m+                   <button[39m
+[31m+                     aria-describedby="app-tip"[39m
+[31m+                     aria-expanded="true"[39m
+[31m+                     aria-haspopup="dialog"[39m
+[31m+                     aria-label="Pick team or experts"[39m
+[31m+                     class="btn btn--icon btn--ghost chat-orch-btn is-active"[39m
+[31m+                     data-testid="chat-orchestration-btn-team"[39m
+[31m+                     data-tip="Pick team or experts"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                     type="button"[39m
+[31m+                   >[39m
+[31m+                     <span[39m
+[31m+                       class="icon"[39m
+[31m+                       data-v-0620e9aa=""[39m
+[31m+                       data-v-26446d8e=""[39m
+[31m+                     >[39m
+[31m+                       <svg[39m
+[31m+                         fill="none"[39m
+[31m+                         height="17"[39m
+[31m+                         stroke="currentColor"[39m
+[31m+                         stroke-linecap="round"[39m
+[31m+                         stroke-linejoin="round"[39m
+[31m+                         stroke-width="1.7"[39m
+[31m+                         viewBox="0 0 24 24"[39m
+[31m+                         width="17"[39m
+[31m+                         xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                       >[39m
+[31m+                         <rect[39m
+[31m+                           height="7"[39m
+[31m+                           rx="1"[39m
+[31m+                           width="7"[39m
+[31m+                           x="8.5"[39m
+[31m+                           y="3"[39m
+[31m+                         />[39m
+[31m+                         <rect[39m
+[31m+                           height="7"[39m
+[31m+                           rx="1"[39m
+[31m+                           width="7"[39m
+[31m+                           x="3"[39m
+[31m+                           y="13.5"[39m
+[31m+                         />[39m
+[31m+                         <rect[39m
+[31m+                           height="7"[39m
+[31m+                           rx="1"[39m
+[31m+                           width="7"[39m
+[31m+                           x="14"[39m
+[31m+                           y="13.5"[39m
+[31m+                         />[39m
+[31m+                       </svg>[39m
+[31m+                     </span>[39m
+[31m+                   </button>[39m
+[31m+                   [39m
+[31m+                   <div[39m
+[31m+                     aria-label="Team / Experts"[39m
+[31m+                     class="orch-popover"[39m
+[31m+                     data-v-1aa187ce=""[39m
+[31m+                     role="dialog"[39m
+[31m+                   >[39m
+[31m+                     <div[39m
+[31m+                       class="orch-popover__head"[39m
+[31m+                       data-v-1aa187ce=""[39m
+[31m+                     >[39m
+[31m+                       <span[39m
+[31m+                         class="icon"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                         data-v-26446d8e=""[39m
+[31m+                       >[39m
+[31m+                         <svg[39m
+[31m+                           fill="none"[39m
+[31m+                           height="14"[39m
+[31m+                           stroke="currentColor"[39m
+[31m+                           stroke-linecap="round"[39m
+[31m+                           stroke-linejoin="round"[39m
+[31m+                           stroke-width="1.7"[39m
+[31m+                           viewBox="0 0 24 24"[39m
+[31m+                           width="14"[39m
+[31m+                           xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                         >[39m
+[31m+                           <rect[39m
+[31m+                             height="7"[39m
+[31m+                             rx="1"[39m
+[31m+                             width="7"[39m
+[31m+                             x="8.5"[39m
+[31m+                             y="3"[39m
+[31m+                           />[39m
+[31m+                           <rect[39m
+[31m+                             height="7"[39m
+[31m+                             rx="1"[39m
+[31m+                             width="7"[39m
+[31m+                             x="3"[39m
+[31m+                             y="13.5"[39m
+[31m+                           />[39m
+[31m+                           <rect[39m
+[31m+                             height="7"[39m
+[31m+                             rx="1"[39m
+[31m+                             width="7"[39m
+[31m+                             x="14"[39m
+[31m+                             y="13.5"[39m
+[31m+                           />[39m
+[31m+                         </svg>[39m
+[31m+                       </span>[39m
+[31m+                       <span[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[31m+                         Team / Experts[39m
+[31m+                       </span>[39m
+[31m+                       <span[39m
+[31m+                         class="orch-popover__count"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[31m+                         1 selected[39m
+[31m+                       </span>[39m
+[31m+                     </div>[39m
+[31m+                     <div[39m
+[31m+                       class="orch-popover__body"[39m
+[31m+                       data-v-1aa187ce=""[39m
+[31m+                     >[39m
+[31m+                       <p[39m
+[31m+                         class="orch-popover__hint orch-popover__hint--top"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[31m+                         Multi-select up to 8 teams; click a selected team again to remove it.[39m
+[31m+                       </p>[39m
+[31m+                       <!--v-if-->[39m
+[31m+                       <!--v-if-->[39m
+[31m+                       [39m
+[31m+                       [39m
+[31m+                       <p[39m
+[31m+                         class="orch-popover__section"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[31m+                         Expert teams [39m
+[31m+                         <span[39m
+[31m+                           class="orch-popover__count"[39m
+[31m+                           data-v-1aa187ce=""[39m
+[31m+                         >[39m
+[31m+                           9[39m
+[31m+                         </span>[39m
+[31m+                       </p>[39m
+[31m+                       [39m
+[31m+                       <div[39m
+[31m+                         class="orch-team-item"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[31m+                         <button[39m
+[31m+                           aria-pressed="false"[39m
+[31m+                           class="orch-option orch-team"[39m
+[31m+                           data-v-1aa187ce=""[39m
+[31m+                           type="button"[39m
+[31m+                         >[39m
+[31m+                           <span[39m
+[31m+                             aria-hidden="true"[39m
+[31m+                             class="orch-option__check"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                           <span[39m
+[31m+                             class="orch-option__copy"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <strong[39m
+[31m+                               data-v-1aa187ce=""[39m
+[31m+                             >[39m
+[31m+                               PPT 智造专家团[39m
+[31m+                             </strong>[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                         </button>[39m
+[31m+                         <!--v-if-->[39m
+[31m+                       </div>[39m
+[31m+                       <div[39m
+[31m+                         class="orch-team-item"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[31m+                         <button[39m
+[31m+                           aria-pressed="false"[39m
+[31m+                           class="orch-option orch-team"[39m
+[31m+                           data-v-1aa187ce=""[39m
+[31m+                           type="button"[39m
+[31m+                         >[39m
+[31m+                           <span[39m
+[31m+                             aria-hidden="true"[39m
+[31m+                             class="orch-option__check"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                           <span[39m
+[31m+                             class="orch-option__copy"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <strong[39m
+[31m+                               data-v-1aa187ce=""[39m
+[31m+                             >[39m
+[31m+                               全栈应用工程专家团[39m
+[31m+                             </strong>[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                         </button>[39m
+[31m+                         <!--v-if-->[39m
+[31m+                       </div>[39m
+[31m+                       <div[39m
+[31m+                         class="orch-team-item"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[2m                          <button[22m
+[31m+                           aria-pressed="false"[39m
+[31m+                           class="orch-option orch-team"[39m
+[31m+                           data-v-1aa187ce=""[39m
+[31m+                           type="button"[39m
+[31m+                         >[39m
+[31m+                           <span[39m
+[31m+                             aria-hidden="true"[39m
+[31m+                             class="orch-option__check"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                           <span[39m
+[31m+                             class="orch-option__copy"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <strong[39m
+[31m+                               data-v-1aa187ce=""[39m
+[31m+                             >[39m
+[31m+                               战略智囊专家团[39m
+[31m+                             </strong>[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                         </button>[39m
+[31m+                         <!--v-if-->[39m
+[31m+                       </div>[39m
+[31m+                       <div[39m
+[31m+                         class="orch-team-item"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[31m+                         <button[39m
+[31m+                           aria-pressed="false"[39m
+[31m+                           class="orch-option orch-team"[39m
+[31m+                           data-v-1aa187ce=""[39m
+[31m+                           type="button"[39m
+[31m+                         >[39m
+[31m+                           <span[39m
+[31m+                             aria-hidden="true"[39m
+[31m+                             class="orch-option__check"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                           <span[39m
+[31m+                             class="orch-option__copy"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <strong[39m
+[31m+                               data-v-1aa187ce=""[39m
+[31m+                             >[39m
+[31m+                               数据智能专家团[39m
+[31m+                             </strong>[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                         </button>[39m
+[31m+                         <!--v-if-->[39m
+[31m+                       </div>[39m
+[31m+                       <div[39m
+[31m+                         class="orch-team-item"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[31m+                         <button[39m
+[31m+                           aria-pressed="false"[39m
+[31m+                           class="orch-option orch-team"[39m
+[31m+                           data-v-1aa187ce=""[39m
+[31m+                           type="button"[39m
+[31m+                         >[39m
+[31m+                           <span[39m
+[31m+                             aria-hidden="true"[39m
+[31m+                             class="orch-option__check"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                           <span[39m
+[31m+                             class="orch-option__copy"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <strong[39m
+[31m+                               data-v-1aa187ce=""[39m
+[31m+                             >[39m
+[31m+                               法务合规专家团[39m
+[31m+                             </strong>[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                         </button>[39m
+[31m+                         <!--v-if-->[39m
+[31m+                       </div>[39m
+[31m+                       <div[39m
+[31m+                         class="orch-team-item"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[31m+                         <button[39m
+[31m+                           aria-pressed="false"[39m
+[31m+                           class="orch-option orch-team"[39m
+[31m+                           data-v-1aa187ce=""[39m
+[31m+                           type="button"[39m
+[31m+                         >[39m
+[31m+                           <span[39m
+[31m+                             aria-hidden="true"[39m
+[31m+                             class="orch-option__check"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                           <span[39m
+[31m+                             class="orch-option__copy"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <strong[39m
+[31m+                               data-v-1aa187ce=""[39m
+[31m+                             >[39m
+[31m+                               投研量化专家团[39m
+[31m+                             </strong>[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                         </button>[39m
+[31m+                         <!--v-if-->[39m
+[31m+                       </div>[39m
+[31m+                       <div[39m
+[31m+                         class="orch-team-item"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[31m+                         <button[39m
+[31m+                           aria-pressed="false"[39m
+[31m+                           class="orch-option orch-team"[39m
+[31m+                           data-v-1aa187ce=""[39m
+[31m+                           type="button"[39m
+[31m+                         >[39m
+[31m+                           <span[39m
+[31m+                             aria-hidden="true"[39m
+[31m+                             class="orch-option__check"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                           <span[39m
+[31m+                             class="orch-option__copy"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <strong[39m
+[31m+                               data-v-1aa187ce=""[39m
+[31m+                             >[39m
+[31m+                               游戏开发专家团[39m
+[31m+                             </strong>[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                         </button>[39m
+[31m+                         <!--v-if-->[39m
+[31m+                       </div>[39m
+[31m+                       <div[39m
+[31m+                         class="orch-team-item"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[31m+                         <button[39m
+[31m+                           aria-pressed="false"[39m
+[31m+                           class="orch-option orch-team"[39m
+[31m+                           data-v-1aa187ce=""[39m
+[31m+                           type="button"[39m
+[31m+                         >[39m
+[31m+                           <span[39m
+[31m+                             aria-hidden="true"[39m
+[31m+                             class="orch-option__check"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                           <span[39m
+[31m+                             class="orch-option__copy"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <strong[39m
+[31m+                               data-v-1aa187ce=""[39m
+[31m+                             >[39m
+[31m+                               产品设计专家团[39m
+[31m+                             </strong>[39m
+[31m+                             <!--v-if-->[39m
+[31m+                           </span>[39m
+[31m+                         </button>[39m
+[31m+                         <!--v-if-->[39m
+[31m+                       </div>[39m
+[31m+                       <div[39m
+[31m+                         class="orch-team-item"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[31m+                         <button[39m
+[31m+                           aria-pressed="true"[39m
+[31m+                           class="orch-option orch-team is-on"[39m
+[31m+                           data-v-1aa187ce=""[39m
+[31m+                           type="button"[39m
+[31m+                         >[39m
+[31m+                           <span[39m
+[31m+                             aria-hidden="true"[39m
+[31m+                             class="orch-option__check"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <span[39m
+[31m+                               class="icon"[39m
+[31m+                               data-v-1aa187ce=""[39m
+[31m+                               data-v-26446d8e=""[39m
+[31m+                             >[39m
+[31m+                               <svg[39m
+[31m+                                 fill="none"[39m
+[31m+                                 height="12"[39m
+[31m+                                 stroke="currentColor"[39m
+[31m+                                 stroke-linecap="round"[39m
+[31m+                                 stroke-linejoin="round"[39m
+[31m+                                 stroke-width="2"[39m
+[31m+                                 viewBox="0 0 24 24"[39m
+[31m+                                 width="12"[39m
+[31m+                                 xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                               >[39m
+[31m+                                 <polyline[39m
+[31m+                                   points="20 6 9 17 4 12"[39m
+[31m+                                 />[39m
+[31m+                               </svg>[39m
+[31m+                             </span>[39m
+[31m+                           </span>[39m
+[31m+                           <span[39m
+[31m+                             class="orch-option__copy"[39m
+[31m+                             data-v-1aa187ce=""[39m
+[31m+                           >[39m
+[31m+                             <strong[39m
+[31m+                               data-v-1aa187ce=""[39m
+[31m+                             >[39m
+[31m+                               产品研发·全栈交付团（FDE/ADP）[39m
+[31m+                             </strong>[39m
+[31m+                             [39m
+[31m+                             <small[39m
+[31m+                               data-v-1aa187ce=""[39m
+[31m+                             >[39m
+[31m+                               贴着客户环境交付可验收成果[39m
+[31m+                             </small>[39m
+[31m+                             <small[39m
+[31m+                               data-v-1aa187ce=""[39m
+[31m+                             >[39m
+[31m+                               1 members[39m
+[31m+                             </small>[39m
+[31m+                             [39m
+[31m+                           </span>[39m
+[31m+                         </button>[39m
+[31m+                         <button[39m
+[2m                            aria-label="View the 产品研发·全栈交付团（FDE/ADP） contract"[22m
+[2m                            class="orch-contract-details"[22m
+[2m                            data-testid="team-contract-details-delivery_squad"[22m
+[2m                            data-v-1aa187ce=""[22m
+[2m                            title="View the 产品研发·全栈交付团（FDE/ADP） contract"[22m
+[33m@@ -34,9 +1369,456 @@[39m
+[2m                                <path[22m
+[2m                                  d="M13 12h8"[22m
+[2m                                />[22m
+[2m                                <path[22m
+[2m                                  d="M13 18h8"[22m
+[31m+                               />[39m
+[31m+                             </svg>[39m
+[31m+                           </span>[39m
+[31m+                         </button>[39m
+[31m+                       </div>[39m
+[31m+                       [39m
+[31m+                       <div[39m
+[31m+                         class="orch-popover__foot"[39m
+[31m+                         data-v-1aa187ce=""[39m
+[31m+                       >[39m
+[31m+                         <button[39m
+[31m+                           class="orch-popover__clear"[39m
+[31m+                           data-v-1aa187ce=""[39m
+[31m+                           type="button"[39m
+[31m+                         >[39m
+[31m+                           Clear all[39m
+[31m+                         </button>[39m
+[31m+                       </div>[39m
+[31m+                     </div>[39m
+[31m+                   </div>[39m
+[31m+                   <!--v-if-->[39m
+[31m+                   [39m
+[31m+                 </div>[39m
+[31m+                 <div[39m
+[31m+                   class="chat-settings-anchor"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                 >[39m
+[31m+                   <button[39m
+[31m+                     aria-describedby="app-tip"[39m
+[31m+                     aria-expanded="false"[39m
+[31m+                     aria-haspopup="dialog"[39m
+[31m+                     aria-label="Swarm fan-out"[39m
+[31m+                     class="btn btn--icon btn--ghost chat-orch-btn"[39m
+[31m+                     data-testid="chat-orchestration-btn-swarm"[39m
+[31m+                     data-tip="Swarm fan-out"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                     type="button"[39m
+[31m+                   >[39m
+[31m+                     <span[39m
+[31m+                       class="icon"[39m
+[31m+                       data-v-0620e9aa=""[39m
+[31m+                       data-v-26446d8e=""[39m
+[31m+                     >[39m
+[31m+                       <svg[39m
+[31m+                         fill="none"[39m
+[31m+                         height="17"[39m
+[31m+                         stroke="currentColor"[39m
+[31m+                         stroke-linecap="round"[39m
+[31m+                         stroke-linejoin="round"[39m
+[31m+                         stroke-width="1.5"[39m
+[31m+                         viewBox="0 0 24 24"[39m
+[31m+                         width="17"[39m
+[31m+                         xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                       >[39m
+[31m+                         <circle[39m
+[31m+                           cx="12"[39m
+[31m+                           cy="12"[39m
+[31m+                           fill="currentColor"[39m
+[31m+                           r="2.4"[39m
+[31m+                           stroke="none"[39m
+[31m+                         />[39m
+[31m+                         <circle[39m
+[31m+                           cx="5"[39m
+[31m+                           cy="6"[39m
+[31m+                           r="1.6"[39m
+[31m+                         />[39m
+[31m+                         <circle[39m
+[31m+                           cx="19"[39m
+[31m+                           cy="6"[39m
+[31m+                           r="1.6"[39m
+[31m+                         />[39m
+[31m+                         <circle[39m
+[31m+                           cx="4"[39m
+[31m+                           cy="17"[39m
+[31m+                           r="1.6"[39m
+[31m+                         />[39m
+[31m+                         <circle[39m
+[31m+                           cx="20"[39m
+[31m+                           cy="17"[39m
+[31m+                           r="1.6"[39m
+[31m+                         />[39m
+[31m+                         <circle[39m
+[31m+                           cx="12"[39m
+[31m+                           cy="3"[39m
+[31m+                           r="1.6"[39m
+[31m+                         />[39m
+[31m+                         <path[39m
+[31m+                           d="M6 7l4 3.5M18 7l-4 3.5M5.5 15.5 10 13M18.5 15.5 14 13M12 5v4.5"[39m
+[31m+                         />[39m
+[31m+                       </svg>[39m
+[31m+                     </span>[39m
+[31m+                   </button>[39m
+[31m+                   <!--v-if-->[39m
+[31m+                 </div>[39m
+[31m+                 <div[39m
+[31m+                   class="chat-settings-anchor"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                 >[39m
+[31m+                   <button[39m
+[31m+                     aria-describedby="app-tip"[39m
+[31m+                     aria-expanded="false"[39m
+[31m+                     aria-haspopup="dialog"[39m
+[31m+                     aria-label="Capabilities"[39m
+[31m+                     class="btn btn--icon btn--ghost chat-orch-btn"[39m
+[31m+                     data-testid="chat-orchestration-btn-mode"[39m
+[31m+                     data-tip="Capabilities"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                     type="button"[39m
+[31m+                   >[39m
+[31m+                     <span[39m
+[31m+                       class="icon"[39m
+[31m+                       data-v-0620e9aa=""[39m
+[31m+                       data-v-26446d8e=""[39m
+[31m+                     >[39m
+[31m+                       <svg[39m
+[31m+                         fill="none"[39m
+[31m+                         height="17"[39m
+[31m+                         stroke="currentColor"[39m
+[31m+                         stroke-linecap="round"[39m
+[31m+                         stroke-linejoin="round"[39m
+[31m+                         stroke-width="1.6"[39m
+[31m+                         viewBox="0 0 24 24"[39m
+[31m+                         width="17"[39m
+[31m+                         xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                       >[39m
+[31m+                         <path[39m
+[31m+                           d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"[39m
+[31m+                         />[39m
+[31m+                         <path[39m
+[31m+                           d="M12 8l4 2.25v4.5L12 17l-4-2.25v-4.5z"[39m
+[31m+                         />[39m
+[31m+                         <path[39m
+[31m+                           d="M12 3v5"[39m
+[31m+                         />[39m
+[31m+                       </svg>[39m
+[31m+                     </span>[39m
+[31m+                   </button>[39m
+[31m+                   <!--v-if-->[39m
+[31m+                 </div>[39m
+[31m+                 <div[39m
+[31m+                   class="chat-settings-anchor"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                 >[39m
+[31m+                   <button[39m
+[31m+                     aria-describedby="app-tip"[39m
+[31m+                     aria-expanded="false"[39m
+[31m+                     aria-haspopup="menu"[39m
+[31m+                     aria-label="More"[39m
+[31m+                     class="btn btn--icon btn--ghost chat-more-actions-btn"[39m
+[31m+                     data-tip="More"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                   >[39m
+[31m+                     <span[39m
+[31m+                       class="icon"[39m
+[31m+                       data-v-0620e9aa=""[39m
+[31m+                       data-v-26446d8e=""[39m
+[31m+                     >[39m
+[31m+                       <svg[39m
+[31m+                         fill="none"[39m
+[31m+                         height="18"[39m
+[31m+                         stroke="currentColor"[39m
+[31m+                         stroke-linecap="round"[39m
+[31m+                         stroke-linejoin="round"[39m
+[31m+                         stroke-width="2"[39m
+[31m+                         viewBox="0 0 24 24"[39m
+[31m+                         width="18"[39m
+[31m+                         xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                       >[39m
+[31m+                         <circle[39m
+[31m+                           cx="5"[39m
+[31m+                           cy="12"[39m
+[31m+                           r="1"[39m
+[31m+                         />[39m
+[31m+                         <circle[39m
+[31m+                           cx="12"[39m
+[31m+                           cy="12"[39m
+[31m+                           r="1"[39m
+[31m+                         />[39m
+[31m+                         <circle[39m
+[31m+                           cx="19"[39m
+[31m+                           cy="12"[39m
+[31m+                           r="1"[39m
+[31m+                         />[39m
+[31m+                       </svg>[39m
+[31m+                     </span>[39m
+[31m+                   </button>[39m
+[31m+                   <!--v-if-->[39m
+[31m+                 </div>[39m
+[31m+               </div>[39m
+[31m+               <div[39m
+[31m+                 class="chat-input-actions chat-input-actions--right"[39m
+[31m+                 data-v-0620e9aa=""[39m
+[31m+               >[39m
+[31m+                 <div[39m
+[31m+                   class="model-picker"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                   data-v-daf29053=""[39m
+[31m+                 >[39m
+[31m+                   <button[39m
+[31m+                     aria-expanded="false"[39m
+[31m+                     aria-haspopup="dialog"[39m
+[31m+                     aria-label="Active model: — · provider — · endpoint —"[39m
+[31m+                     class="model-picker__trigger"[39m
+[31m+                     data-v-daf29053=""[39m
+[31m+                     disabled=""[39m
+[31m+                     title="Active model: — · provider — · endpoint —"[39m
+[31m+                     type="button"[39m
+[31m+                   >[39m
+[31m+                     <span[39m
+[31m+                       aria-hidden="true"[39m
+[31m+                       class="model-picker__dot"[39m
+[31m+                       data-v-daf29053=""[39m
+[31m+                     />[39m
+[31m+                     <span[39m
+[31m+                       class="model-picker__name"[39m
+[31m+                       data-v-daf29053=""[39m
+[31m+                     >[39m
+[31m+                       —[39m
+[31m+                     </span>[39m
+[31m+                     <span[39m
+[31m+                       class="icon"[39m
+[31m+                       data-v-26446d8e=""[39m
+[31m+                       data-v-daf29053=""[39m
+[31m+                     >[39m
+[31m+                       <svg[39m
+[31m+                         fill="none"[39m
+[31m+                         height="12"[39m
+[31m+                         stroke="currentColor"[39m
+[31m+                         stroke-linecap="round"[39m
+[31m+                         stroke-linejoin="round"[39m
+[31m+                         stroke-width="1.5"[39m
+[31m+                         viewBox="0 0 24 24"[39m
+[31m+                         width="12"[39m
+[31m+                         xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                       >[39m
+[31m+                         <polyline[39m
+[31m+                           points="6 9 12 15 18 9"[39m
+[31m+                         />[39m
+[31m+                       </svg>[39m
+[31m+                     </span>[39m
+[31m+                   </button>[39m
+[31m+                   <!--v-if-->[39m
+[31m+                   <!-- 悬停能力卡：Teleport 到 body，避免被面板 overflow 裁剪；[39m
+[31m+          三块内容（上下文 / 思考强度 / 模态）与行内概览同源。 -->[39m
+[31m+                   <!--teleport start-->[39m
+[31m+                   <!--teleport end-->[39m
+[31m+                 </div>[39m
+[31m+                 <div[39m
+[31m+                   class="effort-picker"[39m
+[31m+                   data-testid="composer-effort-bar"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                   data-v-b3d1f6c1=""[39m
+[31m+                 >[39m
+[31m+                   <button[39m
+[31m+                     aria-expanded="false"[39m
+[31m+                     aria-haspopup="dialog"[39m
+[31m+                     aria-label="Reasoning effort"[39m
+[31m+                     class="effort-picker__trigger"[39m
+[31m+                     data-v-b3d1f6c1=""[39m
+[31m+                     title="Reasoning effort · Undeclared · This model has not declared its thinking levels; choices stay read-only until the contract arrives."[39m
+[31m+                     type="button"[39m
+[31m+                   >[39m
+[31m+                     <span[39m
+[31m+                       aria-hidden="true"[39m
+[31m+                       class="icon effort-picker__bolt"[39m
+[31m+                       data-v-26446d8e=""[39m
+[31m+                       data-v-b3d1f6c1=""[39m
+[31m+                     >[39m
+[31m+                       <svg[39m
+[31m+                         fill="none"[39m
+[31m+                         height="14"[39m
+[31m+                         stroke="currentColor"[39m
+[31m+                         stroke-linecap="round"[39m
+[31m+                         stroke-linejoin="round"[39m
+[31m+                         stroke-width="1.7"[39m
+[31m+                         viewBox="0 0 24 24"[39m
+[31m+                         width="14"[39m
+[31m+                         xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                       >[39m
+[31m+                         <polygon[39m
+[31m+                           points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"[39m
+[2m                          />[22m
+[2m                        </svg>[22m
+[31m+                     </span>[39m
+[31m+                     <span[39m
+[31m+                       class="effort-picker__label"[39m
+[31m+                       data-v-b3d1f6c1=""[39m
+[31m+                     >[39m
+[31m+                       Undeclared[39m
+[31m+                     </span>[39m
+[31m+                     <span[39m
+[31m+                       aria-hidden="true"[39m
+[31m+                       class="effort-picker__meter"[39m
+[31m+                       data-v-b3d1f6c1=""[39m
+[31m+                     >[39m
+[31m+                       [39m
+[31m+                       <i[39m
+[31m+                         class="effort-picker__cell is-lit"[39m
+[31m+                         data-v-b3d1f6c1=""[39m
+[31m+                       />[39m
+[31m+                       <i[39m
+[31m+                         class="effort-picker__cell is-lit"[39m
+[31m+                         data-v-b3d1f6c1=""[39m
+[31m+                       />[39m
+[31m+                       <i[39m
+[31m+                         class="effort-picker__cell"[39m
+[31m+                         data-v-b3d1f6c1=""[39m
+[31m+                       />[39m
+[31m+                       <i[39m
+[31m+                         class="effort-picker__cell"[39m
+[31m+                         data-v-b3d1f6c1=""[39m
+[31m+                       />[39m
+[31m+                       <i[39m
+[31m+                         class="effort-picker__cell"[39m
+[31m+                         data-v-b3d1f6c1=""[39m
+[31m+                       />[39m
+[31m+                       [39m
+[2m                      </span>[22m
+[31m+                     <!--v-if-->[39m
+[2m                    </button>[22m
+[31m+                   <!--v-if-->[39m
+[31m+                 </div>[39m
+[31m+                 <button[39m
+[31m+                   aria-expanded="false"[39m
+[31m+                   aria-label="More"[39m
+[31m+                   class="btn btn--icon btn--ghost chat-mobile-more-btn"[39m
+[31m+                   data-testid="composer-mobile-more"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                   type="button"[39m
+[31m+                 >[39m
+[31m+                   <span[39m
+[31m+                     class="icon"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                     data-v-26446d8e=""[39m
+[31m+                   >[39m
+[31m+                     <svg[39m
+[31m+                       fill="none"[39m
+[31m+                       height="18"[39m
+[31m+                       stroke="currentColor"[39m
+[31m+                       stroke-linecap="round"[39m
+[31m+                       stroke-linejoin="round"[39m
+[31m+                       stroke-width="2"[39m
+[31m+                       viewBox="0 0 24 24"[39m
+[31m+                       width="18"[39m
+[31m+                       xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                     >[39m
+[31m+                       <circle[39m
+[31m+                         cx="5"[39m
+[31m+                         cy="12"[39m
+[31m+                         r="1"[39m
+[31m+                       />[39m
+[31m+                       <circle[39m
+[31m+                         cx="12"[39m
+[31m+                         cy="12"[39m
+[31m+                         r="1"[39m
+[31m+                       />[39m
+[31m+                       <circle[39m
+[31m+                         cx="19"[39m
+[31m+                         cy="12"[39m
+[31m+                         r="1"[39m
+[31m+                       />[39m
+[31m+                     </svg>[39m
+[31m+                   </span>[39m
+[31m+                 </button>[39m
+[31m+                 <button[39m
+[31m+                   aria-describedby="app-tip"[39m
+[31m+                   aria-label="Send"[39m
+[31m+                   class="btn btn--icon btn--primary chat-send-btn"[39m
+[31m+                   data-tip="Send"[39m
+[31m+                   data-v-0620e9aa=""[39m
+[31m+                   disabled=""[39m
+[31m+                 >[39m
+[31m+                   <span[39m
+[31m+                     class="icon"[39m
+[31m+                     data-v-0620e9aa=""[39m
+[31m+                     data-v-26446d8e=""[39m
+[31m+                   >[39m
+[31m+                     <svg[39m
+[31m+                       fill="none"[39m
+[31m+                       height="17"[39m
+[31m+                       stroke="currentColor"[39m
+[31m+                       stroke-linecap="round"[39m
+[31m+                       stroke-linejoin="round"[39m
+[31m+                       stroke-width="2"[39m
+[31m+                       viewBox="0 0 24 24"[39m
+[31m+                       width="17"[39m
+[31m+                       xmlns="http://www.w3.org/2000/svg"[39m
+[31m+                     >[39m
+[31m+                       <path[39m
+[31m+                         d="M12 19V5"[39m
+[31m+                       />[39m
+[31m+                       <path[39m
+[31m+                         d="M5 12l7-7 7 7"[39m
+[31m+                       />[39m
+[31m+                     </svg>[39m
+[31m+                   </span>[39m
+[31m+                 </button>[39m
+[31m+               </div>[39m
+[31m+               <!-- 键位语义只在该输入面板获得焦点时出现：不抢焦点，也不在阅读时占位。 -->[39m
+[31m+               <p[39m
+[31m+                 aria-hidden="true"[39m
+[31m+                 class="chat-composer-keyhint"[39m
+[31m+                 data-v-0620e9aa=""[39m
+[31m+               >[39m
+[31m+                 Enter to send · Shift+Enter for a new line · Esc clears the draft[39m
+[31m+               </p>[39m
+[31m+             </div>[39m
+[31m+           </div>[39m
+[31m+         </div>[39m
+[31m+         <!-- 推理档是否真的落到了 provider：只承接用户能据以行动的回显。[39m
+[31m+            「模型不在支持名单」配一个换模型出口；参数注入明细（field=value）[39m
+[31m+            属于系统行为，不能把内部字段名摊在面向用户的输入区。 -->[39m
+[31m+         <!--v-if-->[39m
+[31m+         <!--v-if-->[39m
+[31m+         <div[39m
+[31m+           class="chat-collapse-region chat-collapse-region--disclaimer"[39m
+[31m+           data-v-0620e9aa=""[39m
+[31m+         >[39m
+[31m+           <p[39m
+[31m+             class="chat-ai-disclaimer"[39m
+[31m+             data-v-0620e9aa=""[39m
+[31m+             role="note"[39m
+[31m+           >[39m
+[31m+             Content generated by AI may be inaccurate. For reference only; verify important information.[39m
+[31m+           </p>[39m
+[31m+         </div>[39m
+[31m+       </div>[39m
+[31m+       <input[39m
+[31m+         class="hidden"[39m
+[31m+         data-v-0620e9aa=""[39m
+[31m+         multiple=""[39m
+[31m+         type="file"[39m
+[31m+       />[39m
+[31m+       <!-- 附加项目多选：复用项目选择弹窗的多选模式（只勾选已注册项目，不浏览文件系统）。 -->[39m
+[31m+       <!--v-if-->[39m
+[31m+     </div>[39m
+[31m+   </div>[39m
+[31m+   [39m
+[31m+   <!--v-if-->[39m
+[31m+   [39m
+[31m+   <div[39m
+[31m+     class="app-tip"[39m
+[31m+     data-placement="top"[39m
+[31m+     data-visible="false"[39m
+[31m+     id="app-tip"[39m
+[31m+     role="tooltip"[39m
+[31m+   />[39m
+[31m+   [39m
+[31m+   <!--v-if-->[39m
+[31m+   [39m
+[31m+ </body>[39m
+
+[36m [2m❯[22m src/components/chat/ChatComposer.delivery-squad.test.ts:[2m162:36[22m[39m
+    [90m160|[39m     [35mawait[39m [34mnextTick[39m()
+    [90m161|[39m     [34mexpect[39m(host[33m.[39m[34mquerySelector[39m([32m'.tool-sheet'[39m))[33m.[39m[34mtoBeNull[39m()
+    [90m162|[39m     [34mexpect[39m(document[33m.[39mactiveElement)[33m.[39m[34mtoBe[39m(details)
+    [90m   |[39m                                    [31m^[39m
+    [90m163|[39m
+    [90m164|[39m     app[33m.[39m[34munmount[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/components/chat/ChatComposer.delivery-squad.test.ts[2m > [22mChatComposer delivery squad shortcut[2m > [22mcloses only the contract drawer on Escape and restores its trigger focus
+[31m[1mAssertionError[22m: expected <aside data-v-28766d12 …(4)>…(2)</aside> to be null[39m
+
+[32m- Expected:[39m
+null
+
+[31m+ Received:[39m
+<aside
+  aria-label="产品研发·全栈交付团"
+  aria-modal="true"
+  class="tool-sheet"
+  data-v-28766d12=""
+  role="dialog"
+>
+  <header
+    class="tool-sheet__header"
+    data-v-28766d12=""
+  >
+    
+    <strong
+      data-v-1aa187ce=""
+    >
+      产品研发·全栈交付团
+    </strong>
+    
+    <div
+      class="tool-sheet__actions"
+      data-v-28766d12=""
+    >
+      
+      
+      <button
+        aria-label="Close"
+        class="btn btn--icon btn--ghost"
+        data-v-28766d12=""
+        title="Close"
+        type="button"
+      >
+        <span
+          class="icon"
+          data-v-26446d8e=""
+          data-v-28766d12=""
+        >
+          <svg
+            fill="none"
+            height="16"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="16"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <line
+              x1="18"
+              x2="6"
+              y1="6"
+              y2="18"
+            />
+            <line
+              x1="6"
+              x2="18"
+              y1="6"
+              y2="18"
+            />
+          </svg>
+        </span>
+      </button>
+    </div>
+  </header>
+  <div
+    class="tool-sheet__body"
+    data-v-28766d12=""
+  >
+    
+    <section
+      class="team-contract-detail"
+      data-v-1aa187ce=""
+    >
+      <header
+        class="team-contract-detail__intro"
+        data-v-1aa187ce=""
+      >
+        <span
+          class="team-contract-detail__eyebrow"
+          data-v-1aa187ce=""
+        >
+          Team contract
+        </span>
+        <h2
+          data-v-1aa187ce=""
+        >
+          产品研发·全栈交付团
+        </h2>
+        <p
+          class="team-contract-detail__mode"
+          data-v-1aa187ce=""
+        >
+          FDE/ADP
+        </p>
+        <p
+          data-v-1aa187ce=""
+        >
+          贴着客户环境交付可验收成果
+        </p>
+      </header>
+      <section
+        class="team-contract-detail__section"
+        data-v-1aa187ce=""
+      >
+        <h3
+          data-v-1aa187ce=""
+        >
+          Team acceptance gate
+        </h3>
+        <p
+          data-v-1aa187ce=""
+        >
+          <strong
+            data-v-1aa187ce=""
+          >
+            Judge：
+          </strong>
+          用户与完成门禁
+        </p>
+        <ul
+          data-v-1aa187ce=""
+        >
+          
+          <li
+            data-v-1aa187ce=""
+          >
+            产物真实存在且可复核
+          </li>
+          
+        </ul>
+      </section>
+      <section
+        class="team-contract-detail__section"
+        data-v-1aa187ce=""
+      >
+        <h3
+          data-v-1aa187ce=""
+        >
+          Seat responsibilities (1)
+        </h3>
+        
+        <article
+          class="team-contract-detail__seat"
+          data-v-1aa187ce=""
+        >
+          <h4
+            data-v-1aa187ce=""
+          >
+            测试
+          </h4>
+          <p
+            data-v-1aa187ce=""
+          >
+            <strong
+              data-v-1aa187ce=""
+            >
+              Mission：
+            </strong>
+            按验收标准执行测试
+          </p>
+          <h5
+            data-v-1aa187ce=""
+          >
+            Out of scope
+          </h5>
+          <ul
+            data-v-1aa187ce=""
+          >
+            
+            <li
+              data-v-1aa187ce=""
+            >
+              不修改需求迁就实现
+            </li>
+            
+          </ul>
+          <h5
+            data-v-1aa187ce=""
+          >
+            Declared tools
+          </h5>
+          <p
+            data-v-1aa187ce=""
+          >
+            terminal
+          </p>
+          <p
+            class="team-contract-detail__hint"
+            data-v-1aa187ce=""
+          >
+            Tools are declared here; actual permissions still come from the tool registry and trust tier.
+          </p>
+          <h5
+            data-v-1aa187ce=""
+          >
+            Required deliverables
+          </h5>
+          <ul
+            data-v-1aa187ce=""
+          >
+            
+            <li
+              data-v-1aa187ce=""
+            >
+              用例表
+            </li>
+            <li
+              data-v-1aa187ce=""
+            >
+              执行证据
+            </li>
+            
+          </ul>
+          <h5
+            data-v-1aa187ce=""
+          >
+            Seat acceptance
+          </h5>
+          <p
+            data-v-1aa187ce=""
+          >
+            <strong
+              data-v-1aa187ce=""
+            >
+              Judge：
+            </strong>
+            交付上线
+          </p>
+          <ul
+            data-v-1aa187ce=""
+          >
+            
+            <li
+              data-v-1aa187ce=""
+            >
+              命令退出码为 0
+            </li>
+            
+          </ul>
+          <h5
+            data-v-1aa187ce=""
+          >
+            Failure and escalation
+          </h5>
+          <p
+            data-v-1aa187ce=""
+          >
+            <strong
+              data-v-1aa187ce=""
+            >
+              Default owner：
+            </strong>
+            交付上线
+          </p>
+          <p
+            data-v-1aa187ce=""
+          >
+            <strong
+              data-v-1aa187ce=""
+            >
+              Triggers：
+            </strong>
+            测试阻断
+          </p>
+          <p
+            data-v-1aa187ce=""
+          >
+            <strong
+              data-v-1aa187ce=""
+            >
+              Human decisions：
+            </strong>
+            是否带缺陷交付
+          </p>
+        </article>
+        
+      </section>
+    </section>
+    
+  </div>
+</aside>
+
+[36m [2m❯[22m src/components/chat/ChatComposer.delivery-squad.test.ts:[2m187:47[22m[39m
+    [90m185|[39m     [35mawait[39m [34mnextTick[39m()
+    [90m186|[39m
+    [90m187|[39m     [34mexpect[39m(host[33m.[39m[34mquerySelector[39m([32m'.tool-sheet'[39m))[33m.[39m[34mtoBeNull[39m()
+    [90m   |[39m                                               [31m^[39m
+    [90m188|[39m     [34mexpect[39m(host[33m.[39m[34mquerySelector[39m([32m'.orch-popover'[39m))[33m.[39mnot[33m.[39m[34mtoBeNull[39m()
+    [90m189|[39m     [34mexpect[39m(trigger[33m?.[39m[34mgetAttribute[39m([32m'aria-expanded'[39m))[33m.[39m[34mtoBe[39m([32m'true'[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m3 passed[39m[22m[90m (5)[39m
+[2m   Start at [22m 10:29:52
+[2m   Duration [22m 2.11s[2m (transform 1.05s, setup 0ms, import 1.27s, tests 193ms, environment 481ms)[22m
+
+TEAM_CONTRACT_A11Y_RED_EXIT=1

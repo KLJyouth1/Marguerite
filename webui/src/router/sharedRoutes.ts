@@ -195,10 +195,6 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // 归入 Observe 观测诊断分组，与 /harness（运行台账）同组互补。
   // 不设 keepAlive：轮询只在视图挂载期间运行，离开路由即卸载并清理定时器。
   { path: '/team-board', name: 'team-board', component: TeamBoardView, meta: { title: 'Team board', titleKey: 'team.board.title', group: 'Observe', icon: 'agents', nav: 'primary', navOrder: 97, navLabelKey: 'team.board.title', platforms: ['web', 'desktop'] } },
-  // ── 编队实验室（前端骨架 · 全 mock）── /control/formation：
-  // 开关 → 确定性编译 → 组织图 → 编排会话 → 预算与缓存，四个面在同一页演示。
-  // 不占主 rail、不设 keepAlive：它是可直接访问的演示深链，数据未接后端。
-  { path: '/formation', name: 'formation', component: () => import('@/features/formation/FormationView.vue'), meta: { title: 'Formation', platforms: ['web', 'desktop'] } },
   // ── 我的文件（产物中心）── 跨会话聚合 artifacts.list { allSessions: true }。
   // 归入 Work 分组：与任务工作区同为「交付物在哪」的视图。
   { path: '/artifacts', name: 'artifacts', component: ArtifactsView, meta: { title: 'My files', titleKey: 'artifacts.title', group: 'Work', icon: 'folder', nav: 'primary', navOrder: 38, navLabelKey: 'artifacts.navLabel', platforms: ['web', 'desktop'], keepAlive: true } },

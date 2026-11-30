@@ -1,0 +1,15 @@
+﻿
+running 10 tests
+test tests::assumptions_must_be_declared ... ok
+test tests::high_cost_ambiguous_input_asks_once_with_default ... ok
+test tests::false_premise_is_named_with_reality_and_alternative ... ok
+test tests::acceptance_matrix_prints_real_readings ... ok
+test tests::vague_feedback_maps_to_dimensions_not_single_action ... ok
+test tests::analysis_is_deterministic ... ok
+test tests::implicit_requirements_are_spelled_out ... ok
+test tests::chitchat_gets_no_injection ... ok
+test tests::trailing_words_are_disambiguated ... ok
+test tests::expression_layering_is_always_present_for_substantive_input ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

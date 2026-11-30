@@ -354,9 +354,19 @@ fn parse_args_from(raw: &[String]) -> Args {
                             }
                             if raw[j] == "--port" {
                                 // 端口旗标：被 serve 等消费，不进入 sub_args。
-                                // 缺值、0、超范围与非数字都是用法错误，不能改用默认端口冒充成功。
+                                // 仅父管道托管的 gateway 可以让系统分配临时端口。
                                 match raw.get(j + 1) {
                                     Some(value) => match value.parse::<u16>() {
+                                        Ok(0)
+                                            if sub == "gateway"
+                                                && std::env::var(
+                                                    "MARGUERITE_GATEWAY_PARENT_PIPE",
+                                                )
+                                                .as_deref()
+                                                    == Ok("1") =>
+                                        {
+                                            args.port = Some(0)
+                                        }
                                         Ok(port) if port > 0 => args.port = Some(port),
                                         _ => args.usage_errors.push(format!(
                                             "--port 需要 1..=65535 的整数，实际为 '{value}'"

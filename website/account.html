@@ -54,10 +54,10 @@
     <div class="wrap">
       <header class="sec-head">
         <h1 class="sec-title" id="accountTitle">我的订单、许可与设备</h1>
-        <p class="sec-take">三块数据分别来自 <code>/api/v1/account/orders</code>、<code>/api/v1/account/licenses</code> 与 <code>/api/v1/account/devices</code>。金额按接口返回的 <code>amount_minor</code> / <code>payable_minor</code> 与 <code>currency</code> 现场格式化，页面不写价格。</p>
+        <p class="sec-take">查付款记录看订单，查授权状态看许可，查绑定情况看设备。</p>
       </header>
 
-      <p class="account-note">未登录时接口返回 401，本页显示登录引导而不是错误堆栈；<a href="/account/?mode=login&amp;next=%2Faccount.html&amp;return=%2Faccount.html">先去登录</a>。接口未部署时如实显示状态码，不补示例数据。</p>
+      <p class="account-note">使用购买时的账户<a href="/account/?mode=login&amp;next=%2Faccount.html&amp;return=%2Faccount.html">登录</a>后，可在这里重新读取记录。</p>
 
       <section class="account-section" id="orders" aria-labelledby="ordersTitle">
         <h2 id="ordersTitle">我的订单</h2>
@@ -73,6 +73,7 @@
 
       <section class="account-section" id="devices" aria-labelledby="devicesTitle">
         <h2 id="devicesTitle">我的设备</h2>
+        <a href="/account/#desktop-license">在账户中心管理和撤销设备</a>
         <p class="account-state" data-account-state="devices" data-state="loading" role="status" aria-live="polite">正在读取设备…</p>
         <div class="account-table" data-account-table="devices"></div>
       </section>
@@ -83,6 +84,7 @@
 </main>
 <footer class="foot"><div class="wrap"><p class="foot__tag"><a href="index.html">返回首页</a> · <a href="license.html">服务档位</a> · <a href="control.html">控制台 / API</a> · <a href="market.html">商品市场</a> · <a href="download.html">下载</a></p></div></footer>
 <script src="account.js" defer></script>
+<script src="main.js" defer></script>
 <script src="site-auth.js" defer></script>
 <script src="assets/brand-bloom.js" defer></script>
 <script src="assets/nav/nav.js" defer></script>

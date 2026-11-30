@@ -1,0 +1,14 @@
+INFO:     127.0.0.1:50638 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54351 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54351 - "GET /v1/models HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:57389 - "GET /api/market/models HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57389 - "GET /api/store/models HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57389 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57389 - "POST /api/admin/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57389 - "GET /api/admin/model-flow HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60937 - "GET /api/market/models HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56808 - "POST /api/admin/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56808 - "GET /api/market/admin/models HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56808 - "GET /api/market/products?limit=20 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55457 - "GET /api/market/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55457 - "GET /api/market/products/marguerite-agent-pro HTTP/1.1" 404 Not Found

@@ -1522,6 +1522,9 @@ async fn preflight_python_dependencies(cfg: &SidecarConfig) {
         modules = MODULES
     );
     let mut cmd = Command::new(&cfg.python_exe);
+    if std::env::var("MARGUERITE_GATEWAY_PARENT_PIPE").as_deref() == Ok("1") {
+        cmd.stdin(Stdio::null());
+    }
     cmd.arg("-c").arg(script);
     // 与 spawn 同口径设置 PYTHONPATH：预检必须探到**侧车真正会看到的**模块集合，
     // 否则会出现「预检说有、启动说没有」的第二种假象。
@@ -1623,6 +1626,11 @@ async fn spawn_once(
 ) -> Result<Option<u32>> {
     preflight_python_dependencies(cfg).await;
     let mut cmd = Command::new(&cfg.python_exe);
+    // The supervised gateway is already blocking on its Windows stdin pipe.
+    // Python probes stdin during interpreter startup and must not share that read handle.
+    if std::env::var("MARGUERITE_GATEWAY_PARENT_PIPE").as_deref() == Ok("1") {
+        cmd.stdin(Stdio::null());
+    }
     cmd.args(["-m", "opensquilla.cli.main", "gateway", "run"])
         .arg("--bind")
         .arg("127.0.0.1")

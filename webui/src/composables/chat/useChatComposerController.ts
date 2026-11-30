@@ -2,6 +2,7 @@ import { nextTick } from 'vue'
 import type { ChatViewState } from '../../views/chat/useChatViewState'
 import { cssEscapeAttr } from '@/composables/chat/chatViewUtils'
 import { useAppStore } from '@/stores/app'
+import { pinToLiveEdge } from '@/utils/chat/liveEdgePin'
 
 /**
  * Composer 辅助控制器（C 阶段 Batch 8 — 安全自包含切片）。
@@ -30,7 +31,7 @@ export function useChatComposerController(state: ChatViewState) {
       // then the reader can scroll up before Vue applies this next-tick callback.
       // Re-check here so that queued automatic scrolls never override that choice.
       if (threadRef.value && autoScroll.value) {
-        threadRef.value.scrollTop = threadRef.value.scrollHeight
+        pinToLiveEdge(threadRef.value)
       }
     })
   }

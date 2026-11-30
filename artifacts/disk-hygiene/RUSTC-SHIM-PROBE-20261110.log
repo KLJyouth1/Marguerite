@@ -1,0 +1,54 @@
+RUSTUP SHIM PROBE — 2026-11-10（只读探测，未改任何 toolchain、未安装任何 channel）
+机器：Windows / rustup 1.29.0 / rust-toolchain.toml 锁定 1.95.0-x86_64-pc-windows-msvc
+
+[0] 垫片本体
+  ~/.cargo/bin/ 下 rustc.exe / cargo.exe / rustdoc.exe / clippy-driver.exe / rustfmt.exe ...
+  Length=0  Attributes=Archive, ReparsePoint, NotContentIndexed
+  LinkType=SymbolicLink  Target=rustup.exe
+  → 它们不是「损坏的 0 字节文件」，而是 **符号链接到 rustup.exe**，由 rustup 按 argv[0] 转发。
+  真实工具链：~/.rustup/toolchains/1.95.0-x86_64-pc-windows-msvc/bin/rustc.exe（存在）
+
+[1] 正常路径：垫片 vs 直连（同一参数 -vV，各起一个进程）
+  垫片   ~/.cargo/bin/rustc.exe                         ELAPSED=0.58 s  → rustc 1.95.0 (59807616e 2026-04-14)
+  直连   ~/.rustup/toolchains/1.95.0-...-msvc/bin/rustc.exe  ELAPSED=0.63 s  → 输出逐字节相同
+  → 两者都在 1 秒内返回，未复现「25 秒不返回」。
+
+[2] 触发条件 A：rust-toolchain.toml 指向未安装的 channel（临时目录，cwd 在 D 盘）
+  channel = "bogus-channel-xyz"
+  ELAPSED=0.48 s
+  stderr: error: custom toolchain 'bogus-channel-xyz' specified in override file ... is not installed
+  → 自定义名：快速失败，不阻塞。
+
+[3] 触发条件 B：真实 channel 未安装 + 拉取通道不可达
+  channel = "1.84.0"（本机未安装），RUSTUP_DIST_SERVER=http://10.255.255.1（黑洞）
+  ELAPSED=2.75 s
+  stderr: info: syncing channel updates for 1.84.0-... / error: could not download file ... tcp connect error (os error 10060)
+  → 走下载路径，但本机 TCP 连接超时约 2 秒即失败，同样没有 25 秒量级的卡顿。
+  注：若 dist 服务器「可连但极慢」或「半开连接」，阻塞时长由网络决定，本轮未构造出该条件。
+
+[4] 杀软
+  Get-MpComputerStatus：本机不存在该 cmdlet（Defender 未安装/不可用）
+  root\SecurityCenter2 AntivirusProduct：查询成功但返回空集（无已注册杀软）
+  → 「垫片被杀软扫描拖慢」在本机**没有可指认的对象**，不能作为解释，也不能据此排除（空结果≠无扫描）。
+
+[5] 与「E 盘卡住」那次观察的交叉核对（用本轮留存的进程日志）
+  日志：artifacts/disk-hygiene/E-CARGO-REAP-20261110-0300*.log（9 轮，03:00–03:06）
+  含 `.rustup\toolchains` 路径的命令行：166 次
+  含 `.cargo\bin\rustc` 路径的命令行：0 次
+  → 该窗口里在跑的 rustc **全部是真实工具链**，不是垫片；即垫片解析早已完成，
+    进程卡在编译阶段（out-dir 指向 E:\cargo-target-*）。按「进程可执行文件路径」这一判据，
+    这个窗口**能分清**：不是垫片。
+  但用户更早那次「50 分钟 / 12 秒 CPU」的观察发生在别的会话、别的时刻，未留存进程快照，
+  → 那一次**分不清**，不作归因。
+
+结论口径：
+  已实测：垫片=指向 rustup.exe 的 0 字节符号链接；本机 4 组探测最慢 2.75 s，未复现 25 s；
+          03:00–03:06 窗口内卡住的 rustc 是真实工具链（166:0）。
+  未证实：25 s 垫片卡顿本身；其触发条件；杀软参与。
+
+------------------------------------------------------------------------------
+2026-11-10  文档判据的 PowerShell 版复核（写进 docs/agents/02-build-and-test.md 之前先跑）
+  [A] 正常路径：rustc -vV 经 .NET Process + WaitForExit(5000) → OK exit=0 ms=30
+  [B] 卡死路径：换成 Start-Sleep 12 的假进程 → SHIM_STALL ms=5014，Kill() 后 HasExited=True
+  结论：探测本身会「到点返回并杀进程」，不会像 PowerShell 的 timeout.exe 那样等按键。
+        两条分支均已实测，不是抄来的片段。

@@ -189,6 +189,10 @@
             <span class="rs-run-count">{{ tasks.length }}</span>
           </div>
           <p v-if="tasksError" class="rs-run-error" data-testid="rs-tasks-error">{{ tasksError }}</p>
+          <details @toggle="memoryExpanded = ($event.currentTarget as HTMLDetailsElement).open">
+            <summary>{{ t('settings.rail.memory') }}</summary>
+            <MemoryLayersPanel v-if="memoryExpanded" />
+          </details>
           <div v-if="tasks.length === 0" class="rs-empty" data-testid="rs-tasks-empty">
             <Icon name="listChecks" :size="28" :opacity="0.3" />
             <p>{{ t('chat.rightSidebar.planTasksEmpty') }}</p>
@@ -210,6 +214,7 @@
                   :aria-expanded="runRowHasBody(task) ? (isRunRowOpen(task, i) ? 'true' : 'false') : undefined"
                   :disabled="!runRowHasBody(task)"
                   @click="toggleRunRow(task, i)"
+                  @keydown.esc="isRunRowOpen(task, i) && closeRunRow(task, i, $event)"
                 >
                   <Icon :name="runRowIcon(task)" :size="12" class="rs-run-row__icon" />
                   <span class="rs-run-row__text">{{ runRowTitle(task) }}</span>
@@ -231,12 +236,11 @@
                 <div v-if="task.approvalId" class="rs-timeline__approval" data-testid="rs-task-approval">
                   <Icon name="shield" :size="11" />{{ task.approvalId }}
                 </div>
-                <div v-if="isRunRowOpen(task, i)" class="rs-run-body">
-                  <div v-if="task.result" class="rs-run-block">
-                    <span class="rs-run-block__label">{{ t('chat.rightSidebar.taskResult') }}</span>
+                <MarginNote v-if="isRunRowOpen(task, i)" class="rs-run-body" :label="t('chat.rightSidebar.taskResult')" @close="closeRunRow(task, i, $event)">
+                  <div class="rs-run-block">
                     <pre class="rs-run-pre">{{ task.result }}</pre>
                   </div>
-                </div>
+                </MarginNote>
               </div>
             </li>
           </ol>
@@ -448,6 +452,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { vRovingTabs } from '@/directives/rovingTabs'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import MarginNote from './MarginNote.vue'
 import type { IconName } from '@/utils/icons'
 import { useDocumentEvent } from '@/composables/useDocumentEvent'
 import { useDialogA11y } from '@/composables/useDialogA11y'
@@ -468,6 +473,7 @@ import { useShellLayoutStore } from '@/stores/shellLayout'
 import ChatContextMeter from './ChatContextMeter.vue'
 import FileExplorerPanel from './FileExplorerPanel.vue'
 import SideChatPanel from './SideChatPanel.vue'
+import MemoryLayersPanel from '@/components/settings/MemoryLayersPanel.vue'
 
 /** 任务轴节点：计划步骤 / 子智能体 / 待审批（数据契约见 `utils/chat/taskAxis`） */
 export type RsTask = TaskAxisNode
@@ -618,6 +624,12 @@ function toggleRunRow(task: RsTask, index: number) {
   }
   openRunRows.value = next
 }
+function closeRunRow(task: RsTask, index: number, event: Event) {
+  event.stopPropagation()
+  const target = event.currentTarget as HTMLElement
+  target.closest('.rs-timeline__content')?.querySelector<HTMLButtonElement>('.rs-run-row')?.focus()
+  toggleRunRow(task, index)
+}
 function runRowIcon(task: RsTask): IconName {
   if (task.kind === 'subagent') return 'boxes'
   if (task.kind === 'approval') return 'shield'
@@ -759,6 +771,7 @@ const storedTabs = loadStoredSecondaryTabs()
 const openSecondaryTabs = ref<RsSecondaryTab[]>(storedTabs.openSecondary)
 const activeSecondaryTab = ref<RsSecondaryTab | null>(storedTabs.activeSecondary)
 const activeTab = computed<RsTabId>(() => activeSecondaryTab.value ?? activePrimaryTab.value)
+const memoryExpanded = ref(false)
 const addMenuOpen = ref(false)
 const addMenuRef = ref<HTMLElement | null>(null)
 const addTabBtnRef = ref<HTMLButtonElement | null>(null)
@@ -1547,14 +1560,13 @@ function copyArtifactPath(account: RsArtifact) {
   text-transform: uppercase; color: var(--text-dim);
 }
 .rs-run-pre {
-  margin: 0; padding: 6px 8px;
+  margin: 0; padding: .375rem 0;
   max-height: 220px; overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  border: 0;
+  background: transparent;
   color: var(--text);
   font-family: var(--font-mono, monospace);
-  font-size: var(--fs-2xs); line-height: 1.5;
+  font-size: var(--fs-xs); line-height: 1.6;
   white-space: pre-wrap; word-break: break-word;
   overscroll-behavior: contain;
 }

@@ -1,0 +1,72 @@
+############################################################
+# Marguerite 完成前验证闸门  (2026-11-23 21:26:09)
+# 根: /d/Downloads/Marguerite
+# 模式: e2e
+############################################################
+-- 选中的 Python 解释器: /c/Python314/python
+-- 托管产物: cd webui && npm run build
+-- 预置网关二进制: cargo build -p marguerite-core --bin marguerite-core
+[PASS] 二进制新鲜：E:\cargo-target\debug\marguerite-core.exe（2026-11-23 21:37:49） 不旧于最新源码 D:\Downloads\Marguerite\core\src\gateway\team.rs（2026-11-23 21:25:50）
+FAILED e2e\computer-use.spec.ts:38:3 只读动作 cursor_pos 真实往返（不产生输入副作用）
+  Error: [2mexpect([22m[31mreceived[39m[2m).[22mnot[2m.[22mtoMatch[2m([22m[32mexpected[39m[2m)[22m
+  
+  Expected pattern: not [32m/Failed/[39m
+  Received string:      [31m"[7mFailed[27m: command timed out after 30s: D:\\temp\\marg_cu_1795441171195072400.ps1"[39m
+PASS e2e\deliverables.spec.ts:212:3 Escape closes the drawer and returns focus to the trigger
+--
+FAILED e2e\meta-ribbon.spec.ts:140:3 ribbon lifecycle: announce → step progress → completed renders state + progress
+  Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveCount[2m([22m[32mexpected[39m[2m)[22m failed
+  
+  Locator:  locator('.meta-ribbon[data-run-id="run-e2e-1"]').locator('li.chip.succeeded')
+  Expected: [32m1[39m
+  Received: [31m0[39m
+--
+UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.
+PASS e2e\theme.spec.ts:218:3 a custom value theme (Arctic) applies when selected and is visually distinct
+PASS e2e\settings-modal.spec.ts:163:3 keeps the SettingsDialog mounted when routing from default settings to a section
+PASS e2e\theme.spec.ts:242:3 a legacy persisted theme id ("nord") migrates to its renamed theme ("arctic")
+PASS e2e\theme.spec.ts:262:3 selecting Terminal applies its palette globally and lazy-loads the world layer
+PASS e2e\settings-modal.spec.ts:217:3 opens Settings without applying the app route fade to the overlay
+PASS e2e\theme.spec.ts:276:3 a new world theme (Vapor) applies and lazy-loads its world
+PASS e2e\theme.spec.ts:291:3 applies to a skinned route, scoped to the content area only
+PASS e2e\theme.spec.ts:305:3 does NOT apply to operational routes
+PASS e2e\theme.spec.ts:315:3 lazily loads its serif face on the skinned route
+PASS e2e\user-message-newlines.spec.ts:79:1 user message bubbles preserve authored line breaks
+PASS e2e\settings-modal.spec.ts:267:3 Model Routing section edits routing config through the dirty bar
+PASS e2e\user-message-newlines.spec.ts:94:1 system and error message text preserve authored line breaks
+PASS e2e\settings-modal.spec.ts:331:3 Escape closes the overlay, leaves /settings, and never drops focus
+PASS e2e\settings-modal.spec.ts:358:3 closing Settings restores the previous route view without blanking the outlet
+PASS e2e\settings-modal.spec.ts:372:3 cold deep link to /settings/connection closes home and moves focus to the sidebar
+PASS e2e\settings-modal.spec.ts:388:3 /config deep link redirects into the settings overlay
+PASS e2e\settings-modal.spec.ts:398:3 /setup deep link redirects into the overlay on the first not-ready section
+PASS e2e\settings-modal.spec.ts:422:3 dirty edits raise the bar, guard close, and Discard restores values
+PASS e2e\settings-modal.spec.ts:492:3 history Back with dirty edits raises the discard confirm instead of silently closing
+PASS e2e\settings-modal.spec.ts:531:3 viewport opts out of horizontal overscroll so a trackpad swipe cannot pop history
+PASS e2e\settings-modal.spec.ts:544:3 live save round-trip persists a harmless Privacy toggle
+PASS e2e\settings-modal.spec.ts:581:3 mobile: full-screen dialog with horizontal section chips
+PASS e2e\settings-modal.spec.ts:600:3 boolean settings render as the canonical control-switch and keep checkbox semantics
+PASS e2e\settings-modal.spec.ts:632:3 every boolean control in Capabilities uses the switch primitive (no raw checkboxes)
+PASS e2e\settings-modal.spec.ts:656:3 Appearance section applies theme instantly without a dirty bar
+PASS e2e\settings-modal.spec.ts:690:3 Appearance persists the tool-detail default without a save step
+PASS e2e\settings-modal.spec.ts:713:3 Advanced section surfaces homeless flags, applies instantly without a dirty bar
+SUMMARY PASS=100 FAILED=2 UNVERIFIED=0 SKIPPED=2
+PASS_RATE=100/(100+2)=98.04% (UNVERIFIED/SKIPPED excluded)
+UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.
+[FAIL] webui e2e (Playwright 确定性子集) — E2E_SUMMARY status=PLAYWRIGHT_FAILED pass=100 failed=2 unverified=0 skipped=2 min_pass=98 max_skip=2 playwright_rc=1 exit=1 detail=playwright exit 1 (PASS=100 FAILED=2 UNVERIFIED=0 SKIPPED=2)
+日志保留: /d/Downloads/Marguerite/artifacts/verify-logs（保留 7 天）本次删除过期 .txt 0 个、空目录 0 个
+运行戳记: /d/Downloads/Marguerite/artifacts/verify-stamp.json
+
+==================== 验证汇总 ====================
+MODE= e2e
+STARTED=2026-11-23T21:26:10+0800
+HEAD=2101092
+WORKTREE_DIRTY=1769
+STAMP=/d/Downloads/Marguerite/artifacts/verify-stamp.json
+LOGS=/d/Downloads/Marguerite/artifacts/verify-logs/20261123-212610-e2e-3433
+EVIDENCE: 交付与汇报只能引用上面这份戳记（含模式 / clean / HEAD / 逐项 exit code）；单看退出码分不清 --fast 与 --all。
+NOTE: 工作树有 1769 处未提交改动 —— 本次结果对应「工作树状态」，不对应任何提交（HEAD=2101092 只是基线）。
+失败 (1):
+  ✗ webui e2e (Playwright 确定性子集)
+
+SUMMARY PASS=0 FAILED=1 UNVERIFIED=1 NOT_RUN=0
+闸门结果: 未通过 —— 禁止声称「完成/通过/已修复」。先修复上述失败项。

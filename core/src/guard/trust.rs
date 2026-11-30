@@ -493,22 +493,24 @@ pub fn trust_view(e: &TrustEntry) -> serde_json::Value {
 mod tests {
     use super::*;
 
-    /// SQLite 依赖进程级环境变量 + 全局单例，测试全部串行化。
-    static TRUST_TESTS_LOCK: Mutex<()> = Mutex::new(());
+    use crate::tests::test_serialization::{lock_blocking, unique_temp_path, EnvVarGuard};
 
-    fn with_temp_db(tag: &str) -> (String, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("marguerite_trust_t_{}_{}", tag, std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+    /// SQLite 依赖进程级环境变量 + 全局单例，测试全部经统一闸串行化。
+    fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+        lock_blocking()
+    }
+
+    fn with_temp_db(tag: &str) -> (String, std::path::PathBuf, EnvVarGuard) {
+        let dir = unique_temp_path(tag);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("trust.db");
-        // 进程级覆盖路径（一次性设置；测试串行保证不互相污染）
-        std::env::set_var("MARGUERITE_TRUST_DB", path.as_os_str());
-        (format!("sess_{}", tag), path)
+        let guard = EnvVarGuard::set("MARGUERITE_TRUST_DB", path.as_os_str());
+        (format!("sess_{}", tag), path, guard)
     }
 
     #[test]
     fn low_trust_hits_across_sessions() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut s = TrustStore::new();
         s.grant(TrustLevel::Low, "edit_file", None, "sess_a");
         assert_eq!(s.is_trusted("edit_file", "agent", "sess_a"), Some(TrustLevel::Low));
@@ -520,8 +522,8 @@ mod tests {
 
     #[test]
     fn medium_trust_session_scoped_not_persisted() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
-        let (tdb, path) = with_temp_db("m1");
+        let _g = lock_tests();
+        let (tdb, path, _db_env) = with_temp_db("m1");
         let mut s = TrustStore::new();
         s.grant(TrustLevel::Medium, "exec", Some("agent".into()), "sess_x");
         // 同会话命中
@@ -539,8 +541,8 @@ mod tests {
 
     #[test]
     fn high_trust_persists_across_restore() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
-        let (tdb, path) = with_temp_db("h1");
+        let _g = lock_tests();
+        let (tdb, path, _db_env) = with_temp_db("h1");
         let mut s = TrustStore::new();
         s.grant(TrustLevel::High, "*", Some("agent".into()), "sess_x");
         s.persist().unwrap();
@@ -588,8 +590,8 @@ mod tests {
 
     #[test]
     fn low_trust_persists_across_restore() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
-        let (tdb, path) = with_temp_db("l1");
+        let _g = lock_tests();
+        let (tdb, path, _db_env) = with_temp_db("l1");
         let mut s = TrustStore::new();
         s.grant(TrustLevel::Low, "edit_file", None, "sess_x");
         s.persist().unwrap();
@@ -602,7 +604,7 @@ mod tests {
 
     #[test]
     fn wildcard_tool_matches_all() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut s = TrustStore::new();
         s.grant(TrustLevel::Medium, "*", None, "sess_w");
         assert_eq!(s.is_trusted("run_shell", "ensemble", "sess_w"), Some(TrustLevel::Medium));
@@ -611,7 +613,7 @@ mod tests {
 
     #[test]
     fn mode_scope_matches_and_isolates() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut s = TrustStore::new();
         // Ensemble 专用信任
         s.grant(TrustLevel::Low, "exec", Some("ensemble".into()), "sess_m");
@@ -625,7 +627,7 @@ mod tests {
 
     #[test]
     fn covers_five_modes() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut s = TrustStore::new();
         for m in ["plan", "agent", "ensemble", "bloom", "omnitranscend"] {
             s.grant(TrustLevel::Low, "edit_file", Some(m.into()), "sess_5");
@@ -637,7 +639,7 @@ mod tests {
 
     #[test]
     fn revoke_removes_trust() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut s = TrustStore::new();
         let id = s.grant(TrustLevel::High, "delete", None, "sess_r");
         assert!(s.is_trusted("delete", "agent", "sess_r").is_some());
@@ -649,7 +651,7 @@ mod tests {
 
     #[test]
     fn revoke_all_resets() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut s = TrustStore::new();
         s.grant(TrustLevel::Low, "a", None, "s1");
         s.grant(TrustLevel::Medium, "b", None, "s2");
@@ -661,7 +663,7 @@ mod tests {
 
     #[test]
     fn revoke_session_clears_that_session_only() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut s = TrustStore::new();
         s.grant(TrustLevel::Low, "a", None, "s1");
         s.grant(TrustLevel::Medium, "b", None, "s2");
@@ -672,7 +674,7 @@ mod tests {
 
     #[test]
     fn default_no_trust_is_zero_confirm() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let s = TrustStore::new();
         // 默认无任何信任 = 0-确认
         for m in ["plan", "agent", "ensemble", "bloom", "omnitranscend"] {
@@ -682,7 +684,7 @@ mod tests {
 
     #[test]
     fn id_is_unique_and_incremental() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut s = TrustStore::new();
         let a = s.grant(TrustLevel::Low, "x", None, "s");
         let b = s.grant(TrustLevel::Low, "y", None, "s");
@@ -713,7 +715,7 @@ mod tests {
 
     #[test]
     fn arg_scoped_trust_only_matches_the_same_args() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut s = TrustStore::new();
         let granted = serde_json::json!({"command": "rm -rf build/"});
         let fp = args_fingerprint(&granted);
@@ -746,7 +748,7 @@ mod tests {
     #[test]
     fn unscoped_trust_still_matches_any_args() {
         // 既有语义不能回退：不绑定参数的授权对任意参数都生效。
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
+        let _g = lock_tests();
         let mut s = TrustStore::new();
         s.grant(TrustLevel::Low, "edit_file", None, "sess_u");
         let fp = args_fingerprint(&serde_json::json!({"path": "a.txt"}));
@@ -759,8 +761,8 @@ mod tests {
 
     #[test]
     fn expired_trust_stops_matching_and_is_purged_on_restore() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
-        let (tdb, path) = with_temp_db("exp1");
+        let _g = lock_tests();
+        let (tdb, path, _db_env) = with_temp_db("exp1");
         let mut s = TrustStore::new();
         // ttl=0 → 立即过期
         s.grant_scoped(TrustLevel::High, "delete", None, "sess_e", None, Some(0));
@@ -791,8 +793,8 @@ mod tests {
     /// 老用户的 `trust.db` 没有新列：升级后必须自动补列而不是报 "no such column"。
     #[test]
     fn legacy_database_without_new_columns_is_migrated() {
-        let _g = TRUST_TESTS_LOCK.lock().unwrap();
-        let (tdb, path) = with_temp_db("mig1");
+        let _g = lock_tests();
+        let (tdb, path, _db_env) = with_temp_db("mig1");
         {
             let db = rusqlite::Connection::open(&path).unwrap();
             db.execute_batch(

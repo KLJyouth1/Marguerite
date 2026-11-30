@@ -1,0 +1,98 @@
+############################################################
+# Marguerite 完成前验证闸门  (2026-11-27 20:42:32)
+# 根: /d/Downloads/Marguerite
+# 模式: all +clean
+############################################################
+
+### [WARN] 检测到 WorkBuddy 的 Python safe-delete 垫片（sitecustomize） ###
+#  来源: PYTHONPATH 注入的 cli/vendor/shim/sitecustomize.py
+#  后果1: 批量删除 >5000 文件要审批 → 吃掉 pytest 汇总行（rc=1）
+#  后果2: 单文件删除 fail-closed（[Errno 53] 找不到网络路径）→ test_recovery 假红 8 例
+#        （以上均为垫片副作用，不是产品缺陷）
+#  本次将中和它：export CODEBUDDY_SAFE_DELETE_ENABLED=0（仅影响本脚本起的子进程）
+#  如需保留垫片，请设 MARGUERITE_KEEP_SAFE_DELETE=1
+-- [safe-delete] 已中和 WorkBuddy 垫片（CODEBUDDY_SAFE_DELETE_ENABLED=0）
+
+-- 选中的 Python 解释器: /c/Users/Administrator/.workbuddy/binaries/python/versions/3.13.12/python3
+
+=== [CHECK] 提交一致性审计 (check-commit-consistency.py) ===
+SUMMARY references=4690 referenced_untracked=0 tracked_reference_missing=0 unique_untracked_targets=0
+[PASS] tracked source references are present and tracked
+[PASS] 提交一致性审计 (check-commit-consistency.py)  (9s)
+-- 选中的 Python 解释器: /c/Users/Administrator/.workbuddy/binaries/python/versions/3.13.12/python3
+
+=== [CHECK] 许可通道指纹与反例 (check-license-channel.py) ===
+[PASS] license public/internal channel and private consumer fingerprints
+[PASS] negative rejected: internal fingerprint spoof: internal buildChannel fingerprint is missing
+[PASS] negative rejected: raw-segment verifier removal: Ed25519 verification must consume signing_input
+[PASS] negative rejected: internal command bypass: internal license commands must return NOT_APPLICABLE
+[PASS] 许可通道指纹与反例 (check-license-channel.py)  (0s)
+-- 选中的 Python 解释器: /c/Users/Administrator/.workbuddy/binaries/python/versions/3.13.12/python3
+
+=== [CHECK] 门禁覆盖审计 (check-gate-coverage.py) ===
+check-doc-quality.py / no / - / orphan
+check-doc-size.py / no / - / orphan
+check-effective-chain.py / no / - / orphan
+check-expert-parity.py / yes / 1126,1127 / reachable
+check-gate-coverage.py / yes / 1257,1258,1259,1260,1263,1264 / reachable
+check-hardcoded-values.py / yes / 1269,1270,1271,1272,1275,1276 / reachable
+check-installed-build.py / no / - / orphan
+check-lfs-models.py / no / - / orphan
+check-license-channel.py / yes / 1245,1246,1247,1248,1251,1252 / reachable
+check-license-headers.py / yes / 559 / reachable
+check-page-budget.py / yes / 536 / reachable
+check-placeholder-data.py / yes / 555 / reachable
+check-pricing-config.py / no / - / orphan
+check-pyengine-collection.py / no / - / orphan
+check-readme-claims.py / yes / 443,444 / reachable
+check-secrets.py / yes / 1220,1221,1222,1223,1225,1226 / reachable
+check-setting-readpoints.py / yes / 472,473 / reachable
+check-shipped-resources.py / yes / 1055,1063,1076 / reachable
+check-sidecar-boot.py / yes / 1085,1087,1091,1092 / reachable
+check-silent-failures.mjs / no / - / orphan
+check-simple-task-latency.mjs / no / - / orphan
+check-test-baselines.py / yes / 450,451 / reachable
+check-tokens-sync.mjs / yes / 564,566,577 / reachable
+check-version-sync.py / yes / 427,428 / reachable
+check-website-authority.py / yes / 542,543,544,545,548,549,550,551 / reachable
+check-website-claims.py / no / - / orphan
+check-website-links.py / no / - / orphan
+check-website-prices.py / no / - / orphan
+check-website-runtime.cjs / no / - / orphan
+SUMMARY checkers=38 referenced=22 unreferenced=16
+[PASS] 门禁覆盖审计 (check-gate-coverage.py)  (0s)
+-- 选中的 Python 解释器: /c/Users/Administrator/.workbuddy/binaries/python/versions/3.13.12/python3
+
+=== [CHECK] 硬编码门禁 (check-hardcoded-values.py) ===
+webui/src/views/SessionsView.vue:200 / domain / sessions.io / baseline
+webui/src/views/SessionsView.vue:205 / domain / sessions.io / baseline
+webui/src/views/SplashView.vue:137 / magic / 50 / baseline
+webui/src/views/SplashView.vue:139 / magic / 600 / baseline
+webui/src/views/SplashView.vue:185 / port / 1000 / baseline
+webui/src/views/SplashView.vue:190 / magic / 200 / baseline
+webui/src/views/SplashView.vue:205 / magic / 60 / baseline
+webui/src/views/SplashView.vue:225 / magic / 800 / baseline
+webui/src/views/TerminalView.vue:204 / magic / 250 / baseline
+webui/src/views/ToolsView.vue:279 / magic / 100 / baseline
+webui/src/views/ToolsView.vue:283 / magic / 100 / baseline
+webui/src/views/UsageView.vue:112 / magic / 30ms / baseline
+webui/src/views/UsageView.vue:457 / magic / 30ms / baseline
+webui/src/views/harness/insightsViewModel.ts:110 / port / 8 / baseline
+webui/src/views/harness/insightsViewModel.ts:117 / magic / 0 / baseline
+webui/src/views/harness/insightsViewModel.ts:117 / magic / 1 / baseline
+webui/src/views/harness/insightsViewModel.ts:121 / port / 10 / baseline
+webui/src/views/harness/insightsViewModel.ts:128 / magic / 0 / baseline
+webui/src/views/harness/insightsViewModel.ts:128 / magic / 1 / baseline
+webui/src/views/sandbox/textures.ts:22 / port / 7 / baseline
+webui/src/views/sandbox/textures.ts:23 / port / 512 / baseline
+webui/src/views/sandbox/textures.ts:56 / port / 11 / baseline
+webui/src/views/sandbox/textures.ts:57 / port / 384 / baseline
+webui/src/views/sandbox/textures.ts:57 / port / 512 / baseline
+webui/src/views/sandbox/textures.ts:97 / port / 13 / baseline
+webui/src/views/sandbox/textures.ts:98 / port / 256 / baseline
+BASELINE_CAP entries=959 cap=959
+KIND url=1340 domain=224 ip=122 port=406 magic=1057
+DIRECTORY core=708 server=1826 website=148 webui=467
+SUMMARY hits=3149 baseline=1323 new=1826
+[FAIL] 硬编码门禁 (check-hardcoded-values.py)  (rc=1, 22s)
+闸门结果: 硬编码门禁未通过，停止后续构建与测试。

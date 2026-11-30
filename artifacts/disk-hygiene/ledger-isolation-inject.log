@@ -1,0 +1,40 @@
+﻿cargo : [1m[92m   Compiling[0m marguerite-core v0.2.23 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 3616
++ ... go-target'; cargo test -p marguerite-core --lib gateway::memory::test ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m   Com...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[93mwarning[0m[1m[97m: unused variable: `dir`[0m
+  [1m[96m--> [0mcore\src\gateway\memory.rs:27:9
+   [1m[96m|[0m
+[1m[96m27[0m [1m[96m|[0m     let dir = match Config::current_config_dir_override() {
+   [1m[96m|[0m         [1m[93m^^^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_dir`
+[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mnote[0m: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m: `marguerite-core` (lib test) generated 1 warning (run `cargo fix --lib -p marguerite-core --tests
+` to apply 1 suggestion)
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test` profile
+ [unoptimized + debuginfo]]8;;\ target(s) in 1m 47s
+[1m[92m     Running[0m unittests src\lib.rs (D:\cargo-target\debug\deps\marguerite_core-9f8843790678cce1.exe)
+
+running 1 test
+test gateway::memory::tests::open_ledger_stays_inside_injected_config_dir ... FAILED
+
+failures:
+
+---- gateway::memory::tests::open_ledger_stays_inside_injected_config_dir stdout ----
+
+thread 'gateway::memory::tests::open_ledger_stays_inside_injected_config_dir' (25708) panicked at core\src\gateway\memory.rs:580:9:
+台账必须落在注入的临时目录；落到真实用户目录 = 与在线进程抢锁
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    gateway::memory::tests::open_ledger_stays_inside_injected_config_dir
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5925 filtered out; finished in 0.01s
+
+[1m[91merror[0m: test failed, to rerun pass `-p marguerite-core --lib`

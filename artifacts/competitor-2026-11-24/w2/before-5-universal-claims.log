@@ -1,0 +1,6 @@
+SCANNED_FILES=533 TOTAL_FILES=533
+[FAIL] 全称断言缺边界说明：
+  docs/prd/2026-11-23-workspace-shell-three-modes.md: 1 处（基线 0）
+      L199: - 治理层复验：12 项通过、`GOVERNANCE_EXIT=0`。40 条既有脏 worktree 因跨过 14 天阈值按原判据登记为已知欠账（`new=0/fixed=0`，不删除、不移动）；批处理扫描新增解压暂存树负控，17 个受检
+修复方向：写清不覆盖什么，或把「已覆盖/已受控」降级为「部分验证/未验证」。
+不得删掉证据句、用同义词绕开或重写 scripts/universal-claims-baseline.json。

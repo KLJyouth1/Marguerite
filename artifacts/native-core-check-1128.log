@@ -1,0 +1,2180 @@
+﻿cargo :    Compiling proc-macro2 v1.0.107
+所在位置 行:15 字符: 1656
++ ... OR='never'; cargo check --locked -p marguerite-core --all-targets *>  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling proc-macro2 v1.0.107:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Checking windows-sys v0.61.2
+   Compiling serde_json v1.0.151
+    Checking bitflags v2.13.1
+    Checking windows-sys v0.59.0
+   Compiling serde_core v1.0.229
+    Checking windows-sys v0.60.2
+   Compiling memchr v2.8.3
+    Checking deranged v0.5.8
+    Checking uuid v1.24.1
+    Checking onig v6.5.3
+    Checking crossterm v0.28.1
+    Checking nix v0.28.0
+    Checking png v0.18.1
+    Checking time v0.3.55
+   Compiling quote v1.0.47
+    Checking console v0.15.11
+    Checking winreg v0.55.0
+   Compiling syn v3.0.3
+   Compiling syn v2.0.119
+    Checking indicatif v0.17.11
+   Compiling tree-sitter v0.25.10
+   Compiling darling_core v0.24.0
+   Compiling serde_derive v1.0.229
+   Compiling zerovec-derive v0.11.5
+   Compiling displaydoc v0.2.7
+   Compiling tokio-macros v2.7.2
+   Compiling thiserror-impl v2.0.20
+   Compiling futures-macro v0.3.34
+   Compiling ref-cast-impl v1.0.27
+   Compiling async-trait v0.1.92
+   Compiling synstructure v0.13.2
+   Compiling darling_core v0.20.11
+   Compiling tracing-attributes v0.1.31
+   Compiling zerofrom-derive v0.1.7
+   Compiling yoke-derive v0.8.2
+   Compiling windows-interface v0.59.3
+   Compiling thiserror-impl v1.0.69
+   Compiling windows-implement v0.60.2
+   Compiling monostate-impl v0.1.18
+    Checking socket2 v0.6.5
+    Checking mio v1.2.2
+    Checking futures-util v0.3.34
+    Checking dirs-sys v0.5.0
+    Checking dirs v6.0.0
+    Checking schannel v0.1.29
+    Checking tokio v1.53.1
+    Checking console v0.16.6
+    Checking ref-cast v1.0.27
+    Checking native-tls v0.2.18
+    Checking monostate v0.1.18
+    Checking thiserror v2.0.20
+    Checking windows-core v0.62.2
+    Checking indicatif v0.18.6
+    Checking winapi-util v0.1.11
+   Compiling deepseek-recipe-macros v0.2.0
+   Compiling strum_macros v0.28.0
+    Checking tungstenite v0.29.0
+    Checking same-file v1.0.6
+    Checking nu-ansi-term v0.50.3
+   Compiling async-stream-impl v0.3.6
+    Checking zerofrom v0.1.8
+    Checking tracing v0.1.44
+   Compiling strum_macros v0.26.4
+    Checking walkdir v2.5.0
+    Checking windows-collections v0.3.2
+    Checking windows-numerics v0.3.1
+   Compiling darling_macro v0.24.0
+    Checking serde v1.0.229
+    Checking windows-future v0.3.2
+    Checking yoke v0.8.3
+    Checking tracing-subscriber v0.3.23
+    Checking thiserror v1.0.69
+   Compiling darling_macro v0.20.11
+    Checking axum-core v0.5.6
+    Checking serial2 v0.2.38
+    Checking zerovec v0.11.8
+    Checking zerotrie v0.2.5
+    Checking ahash v0.8.12
+    Checking compact_str v0.9.1
+    Checking spm_precompiled v0.1.4
+    Checking fluent-uri v0.4.1
+    Checking dary_heap v0.3.9
+    Checking hashbrown v0.14.5
+    Checking deepseek-recipe-core v0.2.0
+   Compiling darling v0.24.0
+    Checking jsonschema-value v0.58.6
+    Checking email_address v0.2.9
+    Checking serde_urlencoded v0.7.1
+    Checking tinystr v0.8.4
+    Checking potential_utf v0.1.6
+    Checking async-stream v0.3.6
+    Checking filedescriptor v0.8.3
+   Compiling instability v0.3.13
+    Checking tungstenite v0.24.0
+    Checking referencing v0.58.6
+    Checking tracing-appender v0.2.5
+    Checking icu_locale_core v2.3.0
+   Compiling darling v0.20.11
+    Checking tokio-util v0.7.19
+    Checking tower v0.5.3
+    Checking icu_collections v2.3.0
+    Checking tokio-native-tls v0.3.1
+    Checking tokio-stream v0.1.19
+    Checking tokio-tungstenite v0.29.0
+   Compiling derive_builder_core v0.20.2
+    Checking dashmap v6.2.1
+    Checking hashlink v0.9.1
+    Checking portable-pty v0.9.0
+    Checking tokio-tungstenite v0.24.0
+    Checking windows v0.62.2
+    Checking serde_yaml v0.9.34+deprecated
+    Checking chrono v0.4.45
+    Checking rusqlite v0.31.0
+    Checking h2 v0.4.17
+    Checking notify v6.1.1
+    Checking zip v9.1.3
+    Checking tokio-test v0.4.5
+    Checking yrs v0.27.3
+    Checking icu_provider v2.3.0
+    Checking strum v0.26.3
+   Compiling derive_builder_macro v0.20.2
+    Checking strum v0.28.0
+    Checking icu_normalizer v2.3.0
+    Checking icu_properties v2.3.0
+    Checking jsonschema v0.58.6
+    Checking ratatui v0.28.1
+    Checking derive_builder v0.20.2
+    Checking idna_adapter v1.2.2
+    Checking idna v1.1.0
+    Checking url v2.5.8
+    Checking ureq v2.12.1
+    Checking tower-http v0.6.11
+    Checking hyper v1.11.0
+    Checking hf-hub v0.4.3
+    Checking tokenizers v0.23.2
+    Checking hyper-util v0.1.20
+    Checking hyper-tls v0.6.0
+    Checking axum v0.8.9
+    Checking reqwest v0.12.28
+    Checking deepseek-recipe-encoding v0.2.0
+    Checking deepseek-recipe v0.2.0
+    Checking marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+error: couldn't read `D:\Downloads\Marguerite\core/../docs/audit/sparse-routing-corpus-2026-11-03.jsonl`: 系统找不到指定的文件。 (
+os error 2)
+    --> core\src\agent\sparse_activation.rs:2027:19
+     |
+2027 |           let raw = include_str!(concat!(
+     |  ___________________^
+2028 | |             env!("CARGO_MANIFEST_DIR"),
+2029 | |             "/../docs/audit/sparse-routing-corpus-2026-11-03.jsonl"
+2030 | |         ));
+     | |__________^
+
+error[E0428]: the name `BlockReason` is defined multiple times
+   --> core\src\governance\completion_gate.rs:276:1
+    |
+206 | pub enum BlockReason {
+    | -------------------- previous definition of the type `BlockReason` here
+...
+276 | pub enum BlockReason {
+    | ^^^^^^^^^^^^^^^^^^^^ `BlockReason` redefined here
+    |
+    = note: `BlockReason` must be defined only once in the type namespace of this module
+
+error[E0432]: unresolved imports `crate::tests::test_serialization`, `crate::tests::test_serialization`
+    --> core\src\gateway\methods.rs:1984:23
+     |
+1984 |     use crate::tests::test_serialization::{self, EnvVarGuard};
+     |                       ^^^^^^^^^^^^^^^^^^   ^^^^ no `test_serialization` in `tests`
+     |                       |
+     |                       could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+   --> core\src\gateway\queue_rpc.rs:223:23
+    |
+223 |     use crate::tests::test_serialization::{lock_blocking, unique_temp_path, EnvVarGuard};
+    |                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+    --> core\src\gateway\sessions.rs:2839:23
+     |
+2839 |     use crate::tests::test_serialization::{lock_blocking, unique_temp_path};
+     |                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+   --> core\src\gateway\trust_rpc.rs:185:23
+    |
+185 |     use crate::tests::test_serialization::{lock_blocking, unique_temp_path, EnvVarGuard};
+    |                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+   --> core\src\model\byok.rs:466:23
+    |
+466 |     use crate::tests::test_serialization::{lock_blocking, unique_temp_path, EnvVarGuard};
+    |                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+   --> core\src\tools\builtin\web.rs:509:23
+    |
+509 |     use crate::tests::test_serialization::EnvVarGuard;
+    |                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+    --> core\src\gateway\methods.rs:4229:27
+     |
+4229 |         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     |                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+    --> core\src\gateway\methods.rs:4283:27
+     |
+4283 |         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     |                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+    --> core\src\gateway\methods.rs:4323:27
+     |
+4323 |         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     |                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+    --> core\src\gateway\methods.rs:4353:27
+     |
+4353 |         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     |                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+    --> core\src\gateway\methods.rs:4393:27
+     |
+4393 |         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     |                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+    --> core\src\gateway\methods.rs:4428:27
+     |
+4428 |         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     |                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+    --> core\src\gateway\methods.rs:4447:27
+     |
+4447 |         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     |                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+    --> core\src\gateway\methods.rs:4492:27
+     |
+4492 |         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     |                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0432]: unresolved import `crate::tests::test_serialization`
+    --> core\src\gateway\methods.rs:4559:27
+     |
+4559 |         use crate::tests::test_serialization::{lock_blocking, EnvVarGuard};
+     |                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\agent\tool_cycle.rs:1887:46
+     |
+1887 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\agent\tool_cycle.rs:2237:46
+     |
+2237 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\agent\tool_cycle.rs:2729:46
+     |
+2729 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\agent\tool_cycle.rs:2755:46
+     |
+2755 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\agent\tool_cycle.rs:2777:46
+     |
+2777 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\agent\tool_cycle.rs:2806:46
+     |
+2806 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\agent\tool_cycle.rs:2844:46
+     |
+2844 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\agent\tool_cycle.rs:3023:46
+     |
+3023 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\agent\tool_cycle.rs:3094:46
+     |
+3094 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0119]: conflicting implementations of trait `Debug` for type `completion_gate::BlockReason`
+   --> core\src\governance\completion_gate.rs:274:10
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |          ----- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |          ^^^^^ conflicting implementation for `completion_gate::BlockReason`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\agent\tool_cycle.rs:3158:46
+     |
+3158 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\agent\tool_cycle.rs:3203:46
+     |
+3203 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0119]: conflicting implementations of trait `Clone` for type `completion_gate::BlockReason`
+   --> core\src\governance\completion_gate.rs:274:17
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                 ----- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                 ^^^^^ conflicting implementation for `completion_gate::BlockReason`
+
+error[E0119]: conflicting implementations of trait `StructuralPartialEq` for type `completion_gate::BlockReason`
+   --> core\src\governance\completion_gate.rs:274:24
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                              --------- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                        ^^^^^^^^^ conflicting implementation for `completion_gate::BlockReason`
+
+error[E0119]: conflicting implementations of trait `PartialEq` for type `completion_gate::BlockReason`
+   --> core\src\governance\completion_gate.rs:274:24
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                              --------- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                        ^^^^^^^^^ conflicting implementation for `completion_gate::BlockReason`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\rules\mod.rs:424:37
+    |
+424 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0119]: conflicting implementations of trait `Eq` for type `completion_gate::BlockReason`
+   --> core\src\governance\completion_gate.rs:274:35
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                                         -- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                                   ^^ conflicting implementation for `completion_gate::BlockReason`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\rules\mod.rs:427:37
+    |
+427 |         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0119]: conflicting implementations of trait `aris_brain::_::_serde::Serialize` for type `completion_gate::BlockR
+eason`
+   --> core\src\governance\completion_gate.rs:274:39
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                                             --------- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                                       ^^^^^^^^^ conflicting implementation for `completion_gate::BlockReason`
+    |
+    = note: this error originates in the derive macro `Serialize` (in Nightly builds, run with -Z macro-backtrace for m
+ore info)
+
+error[E0119]: conflicting implementations of trait `aris_brain::_::_serde::Deserialize<'_>` for type `completion_gate::
+BlockReason`
+   --> core\src\governance\completion_gate.rs:274:50
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                                                        ----------- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                                                  ^^^^^^^^^^^ conflicting implementation for `completion_gate::Blo
+ckReason`
+    |
+    = note: this error originates in the derive macro `Deserialize` (in Nightly builds, run with -Z macro-backtrace for
+ more info)
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\rules\mod.rs:451:37
+    |
+451 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\rules\mod.rs:454:37
+    |
+454 |         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\aris_brain.rs:608:37
+    |
+608 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\aris_brain.rs:622:37
+    |
+622 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\automation\long_running.rs:862:23
+    |
+862 |         crate::tests::test_serialization::lock_blocking()
+    |                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\automation\long_running.rs:877:23
+    |
+877 |         crate::tests::test_serialization::EnvVarGuard,
+    |                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\automation\long_running.rs:879:33
+    |
+879 |         let tmp = crate::tests::test_serialization::unique_temp_path(tag);
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\automation\long_running.rs:882:35
+    |
+882 |         let guard = crate::tests::test_serialization::EnvVarGuard::set(
+    |                                   ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\chain\cli.rs:208:34
+    |
+208 |         let path = crate::tests::test_serialization::unique_temp_path(name);
+    |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\chain\cli.rs:215:46
+    |
+215 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\chain\cli.rs:218:38
+    |
+218 |         let tmp_root = crate::tests::test_serialization::unique_temp_path("chain_cli_explain");
+    |                                      ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\chain\cli.rs:243:46
+    |
+243 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\chain\cli.rs:255:46
+    |
+255 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\chain\cli.rs:269:38
+    |
+269 |         let tmp_root = crate::tests::test_serialization::unique_temp_path("chain_cli_persona");
+    |                                      ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\chain\executor.rs:1013:23
+     |
+1013 |         crate::tests::test_serialization::lock()
+     |                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\cli\preview.rs:237:32
+    |
+237 |         let ws = crate::tests::test_serialization::unique_temp_path("cli-preview-write");
+    |                                ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\cli\preview.rs:249:32
+    |
+249 |         let ws = crate::tests::test_serialization::unique_temp_path("cli-preview-edit");
+    |                                ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0599]: no method named `preflight_scope` found for struct `std::sync::Arc<ToolRegistry>` in the current scope
+    --> core\src\agent\tool_cycle.rs:1088:41
+     |
+1088 |         if let Some(blocked) = registry.preflight_scope(name, args) {
+     |                                         ^^^^^^^^^^^^^^^ method not found in `std::sync::Arc<ToolRegistry>`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\cli\preview.rs:263:32
+    |
+263 |         let ws = crate::tests::test_serialization::unique_temp_path("cli-preview-nomatch");
+    |                                ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\cli\program.rs:4901:40
+     |
+4901 |         let _singleton = crate::tests::test_serialization::lock_blocking();
+     |                                        ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\cli\program.rs:4908:41
+     |
+4908 |         let _config_dir = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                         ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\cli\program.rs:4912:39
+     |
+4912 |         let _data_dir = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\context\continuity.rs:360:19
+    |
+360 |     crate::tests::test_serialization::sanitize_git_command(&mut cmd);
+    |                   ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\context\continuity.rs:458:37
+    |
+458 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\context\handoff.rs:1021:37
+     |
+1021 |         let _serial = crate::tests::test_serialization::lock_blocking();
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+  --> core\src\doctor\tests.rs:87:29
+   |
+87 |     let dir = crate::tests::test_serialization::unique_temp_path("doctor-data-dir-ok");
+   |                             ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+  --> core\src\doctor\tests.rs:97:30
+   |
+97 |     let file = crate::tests::test_serialization::unique_temp_path("doctor-data-dir-file");
+   |                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\doctor\tests.rs:531:29
+    |
+531 |     let dir = crate::tests::test_serialization::unique_temp_path("doctor-probe-flow");
+    |                             ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\doctor\tests.rs:533:33
+    |
+533 |     let _serial = crate::tests::test_serialization::lock().await;
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\approvals.rs:815:46
+    |
+815 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\approvals.rs:1028:37
+     |
+1028 |         let _serial = crate::tests::test_serialization::lock().await;
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:5954:37
+     |
+5954 |         let _serial = crate::tests::test_serialization::lock().await;
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:5955:34
+     |
+5955 |         let root = crate::tests::test_serialization::unique_temp_path("experience-authority");
+     |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:5961:39
+     |
+5961 |         let _data_dir = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:7761:37
+     |
+7761 |         let _serial = crate::tests::test_serialization::lock().await;
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:7762:34
+     |
+7762 |         let _env = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:7793:37
+     |
+7793 |         let _serial = crate::tests::test_serialization::lock().await;
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:7794:34
+     |
+7794 |         let _env = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:7838:37
+     |
+7838 |         let _serial = crate::tests::test_serialization::lock().await;
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:7839:34
+     |
+7839 |         let _env = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:8702:40
+     |
+8702 |         let _singleton = crate::tests::test_serialization::lock().await;
+     |                                        ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:8703:34
+     |
+8703 |         let root = crate::tests::test_serialization::unique_temp_path("chat-send-four-state");
+     |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:8704:37
+     |
+8704 |         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:8708:35
+     |
+8708 |         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                   ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:8712:43
+     |
+8712 |         let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:9076:23
+     |
+9076 |         crate::tests::test_serialization::EnvVarGuard,
+     |                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:9079:34
+     |
+9079 |         let lock = crate::tests::test_serialization::lock_blocking();
+     |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:9080:34
+     |
+9080 |         let root = crate::tests::test_serialization::unique_temp_path(tag);
+     |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:9087:27
+     |
+9087 |             crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &data_dir);
+     |                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:9140:28
+     |
+9140 |         .map(crate::tests::test_serialization::EnvVarGuard::remove)
+     |                            ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\chat.rs:9172:28
+     |
+9172 |         .map(crate::tests::test_serialization::EnvVarGuard::remove)
+     |                            ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\chat_memory_hooks.rs:280:33
+    |
+280 |         let dir = crate::tests::test_serialization::unique_temp_path("memory-hooks-cap");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\chat_memory_hooks.rs:311:33
+    |
+311 |         let dir = crate::tests::test_serialization::unique_temp_path("memory-hooks-replace");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\chat_memory_hooks.rs:327:33
+    |
+327 |         let dir = crate::tests::test_serialization::unique_temp_path("memory-hooks-atomic");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\chat_memory_hooks.rs:346:37
+    |
+346 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\chat_memory_hooks.rs:347:34
+    |
+347 |         let _off = crate::tests::test_serialization::EnvVarGuard::remove(MEMORY_HOOKS_ENV);
+    |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\chat_memory_hooks.rs:349:33
+    |
+349 |         let _on = crate::tests::test_serialization::EnvVarGuard::set(MEMORY_HOOKS_ENV, "true");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\collab.rs:527:33
+    |
+527 |         let dir = crate::tests::test_serialization::unique_temp_path("collab-corrupt-ledger");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\collab.rs:553:46
+    |
+553 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `ProviderError` in the cu
+rrent scope
+    --> core\src\model\llm.rs:1711:73
+     |
+1711 |                 return Err(crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                         ^^^^^^^^^^^^^^^^^^^^^^^ function or asso
+ciated item not found in `ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `ProviderError` consider using one of the following associated functions:
+      ProviderError::new
+      ProviderError::from_status
+      ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `ProviderError` in the cu
+rrent scope
+    --> core\src\model\llm.rs:2102:72
+     |
+2102 |                 let err = crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                        ^^^^^^^^^^^^^^^^^^^^^^^ function or assoc
+iated item not found in `ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `ProviderError` consider using one of the following associated functions:
+      ProviderError::new
+      ProviderError::from_status
+      ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\collab.rs:661:46
+    |
+661 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\collab.rs:672:46
+    |
+672 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\collab.rs:684:46
+    |
+684 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\config.rs:1547:37
+     |
+1547 |         let _serial = crate::tests::test_serialization::lock_blocking();
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `ProviderError` in the cu
+rrent scope
+    --> core\src\model\llm.rs:2361:73
+     |
+2361 |                 return Err(crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                         ^^^^^^^^^^^^^^^^^^^^^^^ function or asso
+ciated item not found in `ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `ProviderError` consider using one of the following associated functions:
+      ProviderError::new
+      ProviderError::from_status
+      ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\config.rs:1596:37
+     |
+1596 |         let _serial = crate::tests::test_serialization::lock_blocking();
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `ProviderError` in the cu
+rrent scope
+    --> core\src\model\llm.rs:2582:72
+     |
+2582 |                 let err = crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                        ^^^^^^^^^^^^^^^^^^^^^^^ function or assoc
+iated item not found in `ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `ProviderError` consider using one of the following associated functions:
+      ProviderError::new
+      ProviderError::from_status
+      ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\formation.rs:665:37
+    |
+665 |         let _serial = crate::tests::test_serialization::lock().await;
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\formation.rs:666:33
+    |
+666 |         let dir = crate::tests::test_serialization::unique_temp_path("formation-invalid-config");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\kb.rs:225:33
+    |
+225 |         let dir = crate::tests::test_serialization::unique_temp_path("kb-corrupt-experience");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\memory.rs:556:34
+    |
+556 |         let path = crate::tests::test_serialization::unique_temp_path("memory-count-failure")
+    |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\memory.rs:579:33
+    |
+579 |         let dir = crate::tests::test_serialization::unique_temp_path("gateway-memory-dir");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\memory_import.rs:1361:37
+     |
+1361 |         let _serial = crate::tests::test_serialization::lock_blocking();
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\memory_import.rs:1362:33
+     |
+1362 |         let tmp = crate::tests::test_serialization::unique_temp_path("memory-import-undo");
+     |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\memory_import.rs:1429:37
+     |
+1429 |         let _serial = crate::tests::test_serialization::lock_blocking();
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\memory_import.rs:1430:33
+     |
+1430 |         let tmp = crate::tests::test_serialization::unique_temp_path("memory-undo-receipt");
+     |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\memory_import.rs:1482:33
+     |
+1482 |         let tmp = crate::tests::test_serialization::unique_temp_path("memory-apply-write");
+     |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\memory_import.rs:1503:33
+     |
+1503 |         let tmp = crate::tests::test_serialization::unique_temp_path("memory-apply-receipt");
+     |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\memory_import.rs:1556:33
+     |
+1556 |         let tmp = crate::tests::test_serialization::unique_temp_path("memory-receipt-load");
+     |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\memory_import.rs:1572:37
+     |
+1572 |         let _serial = crate::tests::test_serialization::lock_blocking();
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\memory_import.rs:1636:37
+     |
+1636 |         let _serial = crate::tests::test_serialization::lock_blocking();
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\memory_import.rs:1637:33
+     |
+1637 |         let tmp = crate::tests::test_serialization::unique_temp_path("memory-cancel-apply");
+     |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\methods.rs:5346:23
+     |
+5346 |         crate::tests::test_serialization::lock_blocking()
+     |                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\mode.rs:445:37
+    |
+445 |         let _serial = crate::tests::test_serialization::lock().await;
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\mode.rs:478:33
+    |
+478 |         let tmp = crate::tests::test_serialization::unique_temp_path("mode-switch-save");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\mode.rs:508:33
+    |
+508 |         let tmp = crate::tests::test_serialization::unique_temp_path("mode-switch-notice");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\mode.rs:574:33
+    |
+574 |         let tmp = crate::tests::test_serialization::unique_temp_path("routing-save");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\mode.rs:611:33
+    |
+611 |         let tmp = crate::tests::test_serialization::unique_temp_path("routing-linked-save");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\model_access.rs:1026:37
+     |
+1026 |             let dir = crate::tests::test_serialization::unique_temp_path("model-access-egress");
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\server.rs:2272:37
+     |
+2272 |         let _serial = crate::tests::test_serialization::lock().await;
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\server.rs:2555:46
+     |
+2555 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\server.rs:3914:37
+     |
+3914 |         let _serial = crate::tests::test_serialization::lock().await;
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\server.rs:3917:39
+     |
+3917 |         let _data_env = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\sessions_portability.rs:782:33
+    |
+782 |         let dir = crate::tests::test_serialization::unique_temp_path("session-import-all-fail");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\sessions_portability.rs:809:33
+    |
+809 |         let dir = crate::tests::test_serialization::unique_temp_path("session-import-partial");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\sessions_portability.rs:984:33
+    |
+984 |         let dir = crate::tests::test_serialization::unique_temp_path("session-import-settings");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\shipped_gate.rs:342:36
+    |
+342 |         let _guard = crate::tests::test_serialization::lock_blocking();
+    |                                    ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\shipped_gate.rs:343:33
+    |
+343 |         let dir = crate::tests::test_serialization::unique_temp_path("shipped-gate-rpc");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\shipped_gate.rs:384:36
+    |
+384 |         let _guard = crate::tests::test_serialization::lock_blocking();
+    |                                    ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\shipped_gate.rs:385:33
+    |
+385 |         let dir = crate::tests::test_serialization::unique_temp_path("shipped-gate-unmanaged");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\system.rs:376:37
+    |
+376 |         let _serial = crate::tests::test_serialization::lock().await;
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\team.rs:1594:37
+     |
+1594 |         let _serial = crate::tests::test_serialization::lock().await;
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\team.rs:1596:33
+     |
+1596 |         let dir = crate::tests::test_serialization::unique_temp_path("team-timeout-cancel");
+     |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\team.rs:1600:38
+     |
+1600 |         let _timeout = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                      ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\team.rs:1607:37
+     |
+1607 |         let _lrt_db = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\team.rs:1648:37
+     |
+1648 |         let _serial = crate::tests::test_serialization::lock().await;
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\team.rs:1651:33
+     |
+1651 |         let dir = crate::tests::test_serialization::unique_temp_path("team-gate-truth");
+     |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\team.rs:1656:37
+     |
+1656 |         let _lrt_db = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\team.rs:1723:37
+     |
+1723 |         let _serial = crate::tests::test_serialization::lock_blocking();
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\team.rs:1724:33
+     |
+1724 |         let dir = crate::tests::test_serialization::unique_temp_path("team-invalid-config");
+     |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\team.rs:1739:37
+     |
+1739 |         let _serial = crate::tests::test_serialization::lock_blocking();
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\team.rs:1740:33
+     |
+1740 |         let dir = crate::tests::test_serialization::unique_temp_path("team-composition-save");
+     |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\gateway\team.rs:1742:38
+     |
+1742 |         let data_dir = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &dir);
+     |                                      ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\workspaces.rs:552:33
+    |
+552 |         let dir = crate::tests::test_serialization::unique_temp_path(tag);
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\workspaces.rs:559:37
+    |
+559 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\workspaces.rs:561:38
+    |
+561 |         let data_dir = crate::tests::test_serialization::EnvVarGuard::set(
+    |                                      ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\workspaces.rs:594:37
+    |
+594 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\workspaces.rs:596:38
+    |
+596 |         let data_dir = crate::tests::test_serialization::EnvVarGuard::set(
+    |                                      ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\workspaces.rs:628:37
+    |
+628 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\workspaces.rs:670:37
+    |
+670 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\workspaces.rs:735:37
+    |
+735 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\workspaces.rs:756:37
+    |
+756 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\gateway\workspaces.rs:792:37
+    |
+792 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\goal\mod.rs:665:34
+    |
+665 |         let _bad = crate::tests::test_serialization::EnvVarGuard::set(
+    |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\goal\mod.rs:678:40
+    |
+678 |         let _bad_again = crate::tests::test_serialization::EnvVarGuard::set(
+    |                                        ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\guard\approval_registry.rs:247:46
+    |
+247 |         let _singleton_guard = crate::tests::test_serialization::lock_blocking();
+    |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\guard\escalation.rs:501:46
+    |
+501 |         let _singleton_guard = crate::tests::test_serialization::lock().await;
+    |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\guard\escalation_registry.rs:227:46
+    |
+227 |         let _singleton_guard = crate::tests::test_serialization::lock_blocking();
+    |                                              ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\memory\short_term.rs:1121:37
+     |
+1121 |         let tmp_dir = crate::tests::test_serialization::unique_temp_path(name);
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\memory\short_term.rs:1655:37
+     |
+1655 |         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_rolling_ab");
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\memory\short_term.rs:1819:37
+     |
+1819 |         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_bounded_size_probe");
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\memory\short_term.rs:2383:37
+     |
+2383 |         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_id_migration");
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\memory\short_term.rs:2474:37
+     |
+2474 |         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_cap");
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\memory\short_term.rs:2520:37
+     |
+2520 |         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_enospc");
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\memory\short_term.rs:2592:37
+     |
+2592 |         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_evict_match");
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\memory\short_term.rs:2709:37
+     |
+2709 |         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_legacy");
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\memory\short_term.rs:2776:37
+     |
+2776 |         let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_oldest");
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\memory\inject.rs:115:31
+    |
+115 |     let guard = crate::tests::test_serialization::lock();
+    |                               ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\memory\inject.rs:127:31
+    |
+127 |         _guard: crate::tests::test_serialization::lock_blocking(),
+    |                               ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+  --> core\src\mode\persist.rs:90:33
+   |
+90 |         let tmp = crate::tests::test_serialization::unique_temp_path(label);
+   |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:2881:40
+     |
+2881 |         let _singleton = crate::tests::test_serialization::lock().await;
+     |                                        ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:2885:34
+     |
+2885 |         let root = crate::tests::test_serialization::unique_temp_path("plan-runner-missing-rev");
+     |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:2886:37
+     |
+2886 |         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:2890:35
+     |
+2890 |         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                   ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:2894:43
+     |
+2894 |         let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:2951:40
+     |
+2951 |         let _singleton = crate::tests::test_serialization::lock().await;
+     |                                        ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:2956:34
+     |
+2956 |         let root = crate::tests::test_serialization::unique_temp_path("plan-runner-c3-cancel");
+     |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:2957:37
+     |
+2957 |         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:2961:35
+     |
+2961 |         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                   ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:2965:43
+     |
+2965 |         let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3174:50
+     |
+3174 |             let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `test
+s`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3233:50
+     |
+3233 |             let _singleton_guard = crate::tests::test_serialization::lock().await;
+     |                                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `test
+s`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3237:38
+     |
+3237 |             let root = crate::tests::test_serialization::unique_temp_path("plan-gate-allow");
+     |                                      ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3238:41
+     |
+3238 |             let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                         ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3242:39
+     |
+3242 |             let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3246:47
+     |
+3246 |             let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                               ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3309:41
+     |
+3309 |             let _serial = crate::tests::test_serialization::lock().await;
+     |                                         ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3314:38
+     |
+3314 |             let root = crate::tests::test_serialization::unique_temp_path("plan-gate-woken");
+     |                                      ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3315:41
+     |
+3315 |             let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                         ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3319:39
+     |
+3319 |             let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3323:47
+     |
+3323 |             let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                               ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3962:40
+     |
+3962 |         let _singleton = crate::tests::test_serialization::lock().await;
+     |                                        ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3963:34
+     |
+3963 |         let root = crate::tests::test_serialization::unique_temp_path("gate-four-state");
+     |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3964:37
+     |
+3964 |         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3968:35
+     |
+3968 |         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                   ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:3972:43
+     |
+3972 |         let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:4078:40
+     |
+4078 |         let _singleton = crate::tests::test_serialization::lock().await;
+     |                                        ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:4079:34
+     |
+4079 |         let root = crate::tests::test_serialization::unique_temp_path("manual-goal-stop");
+     |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:4080:37
+     |
+4080 |         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:4084:35
+     |
+4084 |         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                   ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:4088:43
+     |
+4088 |         let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:4155:40
+     |
+4155 |         let _singleton = crate::tests::test_serialization::lock().await;
+     |                                        ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:4156:34
+     |
+4156 |         let root = crate::tests::test_serialization::unique_temp_path("manual-step-timeout");
+     |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:4157:37
+     |
+4157 |         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:4161:35
+     |
+4161 |         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                   ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\runner.rs:4165:43
+     |
+4165 |         let _long_running = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                           ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\mod.rs:4611:40
+     |
+4611 |         let _singleton = crate::tests::test_serialization::lock().await;
+     |                                        ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\mod.rs:4612:34
+     |
+4612 |         let root = crate::tests::test_serialization::unique_temp_path("verification-hold-poll");
+     |                                  ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\mod.rs:4613:37
+     |
+4613 |         let _config = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\plan\mod.rs:4617:35
+     |
+4617 |         let _data = crate::tests::test_serialization::EnvVarGuard::set(
+     |                                   ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\review\base_branch.rs:193:19
+    |
+193 |     crate::tests::test_serialization::sanitize_git_command(&mut cmd);
+    |                   ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\review\base_branch.rs:502:23
+    |
+502 |         crate::tests::test_serialization::sanitize_git_command(&mut cmd);
+    |                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\review\base_branch.rs:514:23
+    |
+514 |         crate::tests::test_serialization::sanitize_git_command(&mut cmd);
+    |                       ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\sandbox\policy_store.rs:635:33
+    |
+635 |         let dir = crate::tests::test_serialization::unique_temp_path("policy-save-failure");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\sandbox\policy_store.rs:649:37
+    |
+649 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\sandbox\policy_store.rs:650:33
+    |
+650 |         let dir = crate::tests::test_serialization::unique_temp_path("policy-read-save");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\sandbox\policy_store.rs:652:38
+    |
+652 |         let data_dir = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &dir);
+    |                                      ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\sandbox\policy_store.rs:664:33
+    |
+664 |         let dir = crate::tests::test_serialization::unique_temp_path("policy-corrupt");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\sandbox\policy_store.rs:681:33
+    |
+681 |         let dir = crate::tests::test_serialization::unique_temp_path("policy-egress-corrupt");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\sandbox\policy_store.rs:695:37
+    |
+695 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\sandbox\policy_store.rs:696:33
+    |
+696 |         let dir = crate::tests::test_serialization::unique_temp_path("run-mode-save");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\sandbox\policy_store.rs:698:38
+    |
+698 |         let data_dir = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &dir);
+    |                                      ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\sandbox\policy_store.rs:713:33
+    |
+713 |         let dir = crate::tests::test_serialization::unique_temp_path("policy-enospc");
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\security\exec.rs:1128:37
+     |
+1128 |         let _serial = crate::tests::test_serialization::lock().await;
+     |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\security\skill_scan.rs:285:37
+    |
+285 |         let _serial = crate::tests::test_serialization::lock_blocking();
+    |                                     ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\security\skill_scan.rs:286:40
+    |
+286 |         let _audit_env = crate::tests::test_serialization::EnvVarGuard::remove(
+    |                                        ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\team\real_executor.rs:528:36
+    |
+528 |         let _guard = crate::tests::test_serialization::lock().await;
+    |                                    ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\tools\builtin\web.rs:541:35
+    |
+541 |         let _lock = crate::tests::test_serialization::lock().await;
+    |                                   ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+  --> core\src\tools\builtin\tests_system.rs:56:33
+   |
+56 |     let _serial = crate::tests::test_serialization::lock().await;
+   |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\tools\builtin\tests_system.rs:100:33
+    |
+100 |     let _serial = crate::tests::test_serialization::lock().await;
+    |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+    --> core\src\usage\mod.rs:1807:33
+     |
+1807 |         let dir = crate::tests::test_serialization::unique_temp_path(name);
+     |                                 ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\tests\team_kernel_e2e.rs:452:42
+    |
+452 |     let _singleton_guard = crate::tests::test_serialization::lock_blocking();
+    |                                          ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0433]: cannot find `test_serialization` in `tests`
+   --> core\src\tests\joint_call.rs:168:42
+    |
+168 |     let _singleton_guard = crate::tests::test_serialization::lock().await;
+    |                                          ^^^^^^^^^^^^^^^^^^ could not find `test_serialization` in `tests`
+
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\automation\task_queue.rs:688:18
+    |
+688 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\automation\task_queue.rs:717:18
+    |
+717 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\automation\task_queue.rs:746:18
+    |
+746 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\automation\task_queue.rs:786:18
+    |
+786 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\automation\task_queue.rs:828:18
+    |
+828 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\guard\trust.rs:558:18
+    |
+558 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\guard\trust.rs:573:18
+    |
+573 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0119]: conflicting implementations of trait `Serialize` for type `completion_gate::BlockReason`
+   --> core\src\governance\completion_gate.rs:274:39
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                                             --------- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                                       ^^^^^^^^^ conflicting implementation for `completion_gate::BlockReason`
+    |
+    = note: this error originates in the derive macro `Serialize` (in Nightly builds, run with -Z macro-backtrace for m
+ore info)
+
+error[E0119]: conflicting implementations of trait `Deserialize<'_>` for type `completion_gate::BlockReason`
+   --> core\src\governance\completion_gate.rs:274:50
+    |
+205 | #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    |                                                        ----------- first implementation here
+...
+274 | #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    |                                                  ^^^^^^^^^^^ conflicting implementation for `completion_gate::Blo
+ckReason`
+    |
+    = note: this error originates in the derive macro `Deserialize` (in Nightly builds, run with -Z macro-backtrace for
+ more info)
+
+error[E0599]: no function or associated item named `not_configured` found for struct `ResearchCapability` in the curren
+t scope
+   --> core\src\orchestration\mod.rs:953:42
+    |
+953 |             Arc::new(ResearchCapability::not_configured())
+    |                                          ^^^^^^^^^^^^^^ function or associated item not found in `ResearchCapabil
+ity`
+    |
+   ::: core\src\research\mod.rs:23:1
+    |
+ 23 | pub struct ResearchCapability {
+    | ----------------------------- function or associated item `not_configured` not found for this struct
+    |
+note: if you're trying to build a new `ResearchCapability` consider using one of the following associated functions:
+      ResearchCapability::new
+      ResearchCapability::offline_default
+   --> core\src\research\mod.rs:30:5
+    |
+ 30 |     pub fn new(kb: KnowledgeBase, llm: Arc<dyn ResearchLlm>) -> Self {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 38 |     pub fn offline_default() -> Self {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `preflight_scope` found for struct `std::sync::Arc<mcp::registry::ToolRegistry>` in the c
+urrent scope
+    --> core\src\agent\tool_cycle.rs:1088:41
+     |
+1088 |         if let Some(blocked) = registry.preflight_scope(name, args) {
+     |                                         ^^^^^^^^^^^^^^^ method not found in `std::sync::Arc<mcp::registry::ToolR
+egistry>`
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `error_taxonomy::Provider
+Error` in the current scope
+    --> core\src\model\llm.rs:1711:73
+     |
+1711 |                 return Err(crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                         ^^^^^^^^^^^^^^^^^^^^^^^ function or asso
+ciated item not found in `error_taxonomy::ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `error_taxonomy::ProviderError` consider using one of the following associated fu
+nctions:
+      error_taxonomy::ProviderError::new
+      error_taxonomy::ProviderError::from_status
+      error_taxonomy::ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `error_taxonomy::Provider
+Error` in the current scope
+    --> core\src\model\llm.rs:2102:72
+     |
+2102 |                 let err = crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                        ^^^^^^^^^^^^^^^^^^^^^^^ function or assoc
+iated item not found in `error_taxonomy::ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `error_taxonomy::ProviderError` consider using one of the following associated fu
+nctions:
+      error_taxonomy::ProviderError::new
+      error_taxonomy::ProviderError::from_status
+      error_taxonomy::ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `error_taxonomy::Provider
+Error` in the current scope
+    --> core\src\model\llm.rs:2361:73
+     |
+2361 |                 return Err(crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                         ^^^^^^^^^^^^^^^^^^^^^^^ function or asso
+ciated item not found in `error_taxonomy::ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `error_taxonomy::ProviderError` consider using one of the following associated fu
+nctions:
+      error_taxonomy::ProviderError::new
+      error_taxonomy::ProviderError::from_status
+      error_taxonomy::ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `error_taxonomy::Provider
+Error` in the current scope
+    --> core\src\model\llm.rs:2582:72
+     |
+2582 |                 let err = crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                        ^^^^^^^^^^^^^^^^^^^^^^^ function or assoc
+iated item not found in `error_taxonomy::ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `error_taxonomy::ProviderError` consider using one of the following associated fu
+nctions:
+      error_taxonomy::ProviderError::new
+      error_taxonomy::ProviderError::from_status
+      error_taxonomy::ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0308]: mismatched types
+   --> core\src\automation\task_queue.rs:747:13
+    |
+747 |         let (path, _db_env) = with_temp_db("queue-reorder-persist");
+    |             ^^^^^^^^^^^^^^^   ------------------------------------- this expression has type `std::path::PathBuf`
+    |             |
+    |             expected `PathBuf`, found `(_, _)`
+    |
+    = note: expected struct `std::path::PathBuf`
+                found tuple `(_, _)`
+
+error[E0308]: mismatched types
+   --> core\src\automation\task_queue.rs:829:13
+    |
+829 |         let (path, _db_env) = with_temp_db("queue-unknown-status");
+    |             ^^^^^^^^^^^^^^^   ------------------------------------ this expression has type `std::path::PathBuf`
+    |             |
+    |             expected `PathBuf`, found `(_, _)`
+    |
+    = note: expected struct `std::path::PathBuf`
+                found tuple `(_, _)`
+
+error[E0308]: mismatched types
+   --> core\src\guard\trust.rs:559:13
+    |
+559 |         let (_tdb, _path, _db_env) = with_temp_db("revoke-persist");
+    |             ^^^^^^^^^^^^^^^^^^^^^^   ------------------------------ this expression has type `(std::string::Strin
+g, std::path::PathBuf)`
+    |             |
+    |             expected a tuple with 2 elements, found one with 3 elements
+    |
+    = note: expected tuple `(std::string::String, std::path::PathBuf)`
+               found tuple `(_, _, _)`
+
+error[E0308]: mismatched types
+   --> core\src\guard\trust.rs:574:13
+    |
+574 |         let (_tdb, path, _db_env) = with_temp_db("unknown-level");
+    |             ^^^^^^^^^^^^^^^^^^^^^   ----------------------------- this expression has type `(std::string::String,
+ std::path::PathBuf)`
+    |             |
+    |             expected a tuple with 2 elements, found one with 3 elements
+    |
+    = note: expected tuple `(std::string::String, std::path::PathBuf)`
+               found tuple `(_, _, _)`
+
+Some errors have detailed explanations: E0119, E0428, E0599.
+For more information about an error, try `rustc --explain E0119`.
+error: could not compile `marguerite-core` (lib) due to 14 previous errors
+warning: build failed, waiting for other jobs to finish...
+error[E0599]: no function or associated item named `not_configured` found for struct `research::ResearchCapability` in 
+the current scope
+   --> core\src\orchestration\mod.rs:953:42
+    |
+953 |             Arc::new(ResearchCapability::not_configured())
+    |                                          ^^^^^^^^^^^^^^ function or associated item not found in `research::Resea
+rchCapability`
+    |
+   ::: core\src\research\mod.rs:23:1
+    |
+ 23 | pub struct ResearchCapability {
+    | ----------------------------- function or associated item `not_configured` not found for this struct
+    |
+note: if you're trying to build a new `research::ResearchCapability` consider using one of the following associated fun
+ctions:
+      research::ResearchCapability::new
+      research::ResearchCapability::offline_default
+   --> core\src\research\mod.rs:30:5
+    |
+ 30 |     pub fn new(kb: KnowledgeBase, llm: Arc<dyn ResearchLlm>) -> Self {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 38 |     pub fn offline_default() -> Self {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Some errors have detailed explanations: E0119, E0308, E0425, E0428, E0432, E0433, E0599.
+error: could not compile `marguerite-core` (lib test) due to 253 previous errors

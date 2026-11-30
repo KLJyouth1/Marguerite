@@ -1,0 +1,67 @@
+
+> marguerite-webui@0.2.25 test:e2e
+> playwright test e2e/floating-composer.spec.ts --project=chromium --workers=1
+
+FAILED e2e\floating-composer.spec.ts:247:5 sits in the document flow and retracts to a single row on scroll
+  Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a
+  Call log:
+  [2m  - navigating to "http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a", waiting until "load"[22m
+  
+FAILED e2e\floating-composer.spec.ts:247:5 sits in the document flow and retracts to a single row on scroll
+  Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a
+  Call log:
+  [2m  - navigating to "http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a", waiting until "load"[22m
+  
+FAILED e2e\floating-composer.spec.ts:247:5 sits in the document flow and retracts to a single row on scroll
+  Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a
+  Call log:
+  [2m  - navigating to "http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a", waiting until "load"[22m
+  
+FAILED e2e\floating-composer.spec.ts:247:5 sits in the document flow and retracts to a single row on scroll
+  Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a
+  Call log:
+  [2m  - navigating to "http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a", waiting until "load"[22m
+  
+FAILED e2e\floating-composer.spec.ts:247:5 sits in the document flow and retracts to a single row on scroll
+  Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a
+  Call log:
+  [2m  - navigating to "http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a", waiting until "load"[22m
+  
+FAILED e2e\floating-composer.spec.ts:247:5 sits in the document flow and retracts to a single row on scroll
+  Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a
+  Call log:
+  [2m  - navigating to "http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a", waiting until "load"[22m
+  
+FAILED e2e\floating-composer.spec.ts:310:1 floating composer reacts only to user scroll and resets across sessions
+  Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a
+  Call log:
+  [2m  - navigating to "http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a", waiting until "load"[22m
+  
+FAILED e2e\floating-composer.spec.ts:310:1 floating composer reacts only to user scroll and resets across sessions
+  Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a
+  Call log:
+  [2m  - navigating to "http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a", waiting until "load"[22m
+  
+FAILED e2e\floating-composer.spec.ts:357:1 disabled retraction preference still renders the same in-flow dock
+  Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a
+  Call log:
+  [2m  - navigating to "http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a", waiting until "load"[22m
+  
+FAILED e2e\floating-composer.spec.ts:357:1 disabled retraction preference still renders the same in-flow dock
+  Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a
+  Call log:
+  [2m  - navigating to "http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a", waiting until "load"[22m
+  
+FAILED e2e\floating-composer.spec.ts:385:3 keeps the mobile dock legible, bounded, and motion-reduced
+  Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a
+  Call log:
+  [2m  - navigating to "http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a", waiting until "load"[22m
+  
+FAILED e2e\floating-composer.spec.ts:385:3 keeps the mobile dock legible, bounded, and motion-reduced
+  Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a
+  Call log:
+  [2m  - navigating to "http://127.0.0.1:18791/control/chat?session=agent%3Amain%3Awebchat%3Ae2e-floating-a", waiting until "load"[22m
+  
+SUMMARY PASS=0 FAILED=6 UNVERIFIED=0 SKIPPED=0
+PASS_RATE=0/(0+6)=0.00% (UNVERIFIED/SKIPPED excluded)
+UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.

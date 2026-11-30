@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.04s
+     Running unittests src\lib.rs (E:\cargo-target\debug\deps\marguerite_core-d2c5c5835850cda7.exe)
+
+running 3 tests
+test kb::wiki::tests::module_grouping_is_deterministic_and_capped ... ok
+test kb::wiki::tests::empty_index_reports_actionable_error ... ok
+test kb::wiki::tests::generates_overview_and_module_pages_and_is_idempotent ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 6529 filtered out; finished in 0.52s
+
+WIKI_EXIT=0

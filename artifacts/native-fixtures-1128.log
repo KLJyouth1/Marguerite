@@ -1,0 +1,65 @@
+﻿cargo :     Checking marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 1656
++ ... OR='never'; cargo check --offline -p marguerite-core -p marguerite-gu ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (    Checking ma...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   Compiling marguerite-gui v0.2.25 (D:\Downloads\Marguerite\gui\src-tauri)
+error[E0425]: cannot find value `QUEUE_TESTS_LOCK` in this scope
+   --> core\src\automation\task_queue.rs:808:18
+    |
+808 |         let _g = QUEUE_TESTS_LOCK.lock().unwrap();
+    |                  ^^^^^^^^^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find value `QUEUE_TESTS_LOCK` in this scope
+   --> core\src\automation\task_queue.rs:852:18
+    |
+852 |         let _g = QUEUE_TESTS_LOCK.lock().unwrap();
+    |                  ^^^^^^^^^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find value `TRUST_TESTS_LOCK` in this scope
+   --> core\src\guard\trust.rs:593:18
+    |
+593 |         let _g = TRUST_TESTS_LOCK.lock().unwrap();
+    |                  ^^^^^^^^^^^^^^^^ not found in this scope
+
+warning: marguerite-gui@0.2.25: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在）—— 跳过 pyengi
+ne 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources.py 已在其后校验
+error[E0599]: no method named `parent` found for tuple `(std::path::PathBuf, EnvVarGuard)` in the current scope
+   --> core\src\automation\task_queue.rs:825:46
+    |
+825 |         let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    |                                              ^^^^^^ method not found in `(std::path::PathBuf, EnvVarGuard)`
+    |
+help: one of the expressions' fields has a method of the same name
+    |
+825 |         let _ = std::fs::remove_dir_all(path.0.parent().unwrap());
+    |                                              ++
+
+error[E0599]: no method named `parent` found for tuple `(std::path::PathBuf, EnvVarGuard)` in the current scope
+   --> core\src\automation\task_queue.rs:867:46
+    |
+867 |         let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    |                                              ^^^^^^ method not found in `(std::path::PathBuf, EnvVarGuard)`
+    |
+help: one of the expressions' fields has a method of the same name
+    |
+867 |         let _ = std::fs::remove_dir_all(path.0.parent().unwrap());
+    |                                              ++
+
+error[E0308]: mismatched types
+   --> core\src\guard\trust.rs:594:13
+    |
+594 |         let (tdb, path) = with_temp_db("l1");
+    |             ^^^^^^^^^^^   ------------------ this expression has type `(std::string::String, std::path::PathBuf, 
+EnvVarGuard)`
+    |             |
+    |             expected a tuple with 3 elements, found one with 2 elements
+    |
+    = note: expected tuple `(std::string::String, std::path::PathBuf, EnvVarGuard)`
+               found tuple `(_, _)`
+
+Some errors have detailed explanations: E0308, E0425, E0599.
+For more information about an error, try `rustc --explain E0308`.
+error: could not compile `marguerite-core` (lib test) due to 6 previous errors

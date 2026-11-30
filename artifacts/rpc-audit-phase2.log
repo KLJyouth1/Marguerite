@@ -1,0 +1,28 @@
+声明 536 个方法，分派面命中 497 个
+SCANNED=536
+
+[A] 有实现未声明（反向漂移，前端永远不调）: 0
+
+[B] 声明但无实现（孤儿声明，一调就失败）: 0
+
+[E] 侧车实现但未声明（控制台不可达，侧车/CLI 可达）: 98
+   - agent.identity.get
+   - agent.wait
+   - agents.files.get
+   - agents.files.list
+   - agents.files.set
+   - channels.get
+   - channels.logout
+   - chat.inject
+   - config.apply
+   - config.reload
+   - config.schema
+   - config.schema.lookup
+   ... 另有 86 个（按前缀分组，非缺陷清单）
+
+[C] 前端动态方法名（静态不可判定，需人工确认）: 0
+
+[D] 事件面：前端订阅 74 个名字，其中 2 个在 core/src 里找不到任何发射点
+    （事件没有单一权威声明表，这一节只是「有人听、没人喊」的反向对账）
+   - artifact.progress  ← webui/src/composables/chat/useChatPlans.ts:466
+   - chat.done  ← webui/src/composables/task/useTaskWorkspace.ts:416

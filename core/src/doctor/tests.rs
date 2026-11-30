@@ -11,14 +11,14 @@ fn report_version_matches_pkg() {
     assert_eq!(v["version"].as_str(), Some(env!("CARGO_PKG_VERSION")));
 }
 
-/// 聚合报告必须 11 项齐全、字段完整。
+/// 聚合报告的检查项、逐项字段和汇总数量必须一致。
 #[test]
-fn report_has_all_eleven_items_and_fields() {
+fn report_has_all_twelve_items_and_fields() {
     let json = run_doctor_with_config(&Config::default());
     let v: serde_json::Value = serde_json::from_str(&json).expect("JSON 可解析");
     let items = v["items"].as_array().expect("items 数组");
-    // 11 项齐全
-    assert_eq!(items.len(), 11);
+    // 包括 bot 归属迁移检查在内的 12 项齐全。
+    assert_eq!(items.len(), 12);
     let ids: Vec<&str> = items.iter().map(|i| i["id"].as_str().unwrap()).collect();
     assert!(ids.contains(&"python"));
     assert!(ids.contains(&"gateway_port"));
@@ -31,6 +31,7 @@ fn report_has_all_eleven_items_and_fields() {
     assert!(ids.contains(&"tier_caps"));
     assert!(ids.contains(&"orphan_locks"), "ids: {ids:?}");
     assert!(ids.contains(&"tool_ledger"), "ids: {ids:?}");
+    assert!(ids.contains(&"bot_scope"), "ids: {ids:?}");
     // 字段齐全
     for it in items {
         assert!(it.get("id").is_some());
@@ -45,7 +46,7 @@ fn report_has_all_eleven_items_and_fields() {
         );
     }
     // 汇总统计
-    assert_eq!(v["summary"]["total"].as_u64(), Some(11));
+    assert_eq!(v["summary"]["total"].as_u64(), Some(items.len() as u64));
     // 版本字段 + 时间戳
     assert!(v["generated_at"].is_string());
 }
@@ -389,13 +390,14 @@ async fn check_model_api_probe_on_valid_key_is_ok() {
     assert!(item.detail.contains("密钥有效"), "detail: {}", item.detail);
 }
 
-/// probe=Off（默认）保持离线契约：不发起真实请求，11 项报告契约不变。
+/// probe=Off（默认）保持离线契约，仍返回完整的 12 项。
 #[test]
-fn report_default_probe_off_keeps_eleven_items() {
+fn report_default_probe_off_keeps_twelve_items() {
     let json = run_doctor_with_config(&Config::default());
     let v: serde_json::Value = serde_json::from_str(&json).expect("JSON 可解析");
-    // 11 项：tier_caps + orphan_locks + tool_ledger（副作用账本）
-    assert_eq!(v["items"].as_array().expect("items").len(), 11);
+    let items = v["items"].as_array().expect("items");
+    assert_eq!(items.len(), 12);
+    assert!(items.iter().any(|item| item["id"] == "bot_scope"));
 }
 
 /// 账本 DB 损坏时 doctor 必须 DEGRADED（非幂等写 fail-closed 的可见出口）。

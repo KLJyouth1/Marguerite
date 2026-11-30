@@ -1,0 +1,6 @@
+[PASS] self-test: 12 条判据全部成立（裸 LF/BOM/裸 CR 会红，纯 CRLF 放行，vendor 不误伤）
+  [FIXED] platform/start.cmd: LF -> CRLF (bare_lf=70, lone_cr=0)
+  [FIXED] qa-final-161001/marguerite/start.cmd: LF -> CRLF (bare_lf=70, lone_cr=0)
+  [FIXED] scripts/package_channel.cmd: LF -> CRLF (bare_lf=6, lone_cr=0)
+FIXED=3
+CMD_LINE_ENDINGS_FIX_EXIT=0

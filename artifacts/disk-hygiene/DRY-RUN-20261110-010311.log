@@ -1,0 +1,1497 @@
+== disk-hygiene DRY-RUN == 2026-11-10 01:03:11
+drives=C:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30
+[ENGINE] C:\ NTFS-MFT（397.68 GB vs 已用 426.32 GB）
+[SCAN] C:\ 397.68 GB / 3922620 files / 673538 dirs / 26.8s
+[PHASE] dedupe 4900 -> 4764 candidates in 0.2s
+[PHASE] temp scan 0 files in 18.8s
+
+== TOP 3 占用（路径 | 大小 | 占用 | 归属 | 判定）==
+[ 1]   155.98 GB | C:\Users | 占用=cargo.exe#22296 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 2]   155.90 GB | C:\Users\ADMINI~1 | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 3]    95.56 GB | C:\Users\ADMINI~1\AppData | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+
+== 判定汇总 ==
+web_dist: 候选 4646 项 / 删除 3283 项 / 2.51 GB
+cargo_target: 候选 118 项 / 删除 6 项 / 3.34 GB
+temp_expired: 0 个文件 / 0.00 GB
+可回收合计: 5.85 GB
+
+== 保留清单（不删及原因）==
+[KEEP] 0.08 GB | C:\Users\ADMINI~1\AppData\Roaming\JETBRA~1\PYCHAR~1.3\plugins\GITHUB~1\COPILO~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.08 GB | C:\Users\ADMINI~1\AppData\Roaming\JETBRA~1\INTELL~1.3\plugins\GITHUB~1\COPILO~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.07 GB | C:\Users\ADMINI~1\AppData\Local\Programs\TRAESO~1\RESOUR~1\app\NODE_M~1\@BYTED~1\DESKTO~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.07 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.7\RESOUR~1\EXTENS~1\QODER~1.OFF\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.07 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.5\RESOUR~1\EXTENS~1\QODER~1.OFF\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.07 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.6\RESOUR~1\EXTENS~1\QODER~1.OFF\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.06 GB | C:\PROGRA~2\COMMON~1\MICROS~1\PHONET~1\12.0\Debugger\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.06 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Trae\RESOUR~1\app\NODE_M~1\@BYTED~1\DESKTO~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.05 GB | C:\Users\ADMINI~1\AppData\Local\Doubao\USERDA~1\SANDBO~1\.cache\python\PYC-CA~1\DOWNLO~1\MARGUE~1\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.05 GB | C:\Users\ADMINI~1\MARGUE~3\UPGRAD~1.668\data\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.05 GB | C:\Users\ADMINI~1\AppData\Local\MARGUE~1\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | C:\MA0F74~1\RESOUR~1\pyengine\src\OPENSQ~1\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.5\RESOUR~1\APPASA~1.UNP\NODE_M~1\@QODER~1\QODER-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\RESOUR~1\APPASA~1.UNP\NODE_M~1\@QODER~1\QODER-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | C:\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | C:\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | C:\Users\ADMINI~1\AppData\Local\Programs\TRAESO~1\RESOUR~1\app\NODE_M~1\@BYTED~1\AI-MOD~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | C:\MARG_C~2\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | C:\Users\ADMINI~1\AppData\Local\MARGUE~1\RESOUR~1\pyengine\src\OPENSQ~1\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | C:\Users\ADMINI~1\MARGUE~3\UPGRAD~1.668\data\RESOUR~1\pyengine\src\OPENSQ~1\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.5\RESOUR~1\EXTENS~1\QODER~1.CAN\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.6\RESOUR~1\EXTENS~1\QODER~1.CAN\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\MARG_C~2\RESOUR~1\pyengine\src\OPENSQ~1\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\RESOUR~1\EXTENS~1\QODER~1.CAN\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\Users\ADMINI~1\AppData\Local\Tencent\QQBROW~1\USERDA~1\Default\EXTENS~1\PGLONC~1\0.2.27_0\vditor\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\Users\ADMINI~1\.trae\EXTENS~1\65143D~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\DETACH~1.6\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\marg_src\gui\SRC-TA~1\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.7\RESOUR~1\EXTENS~1\qoder.sites\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.6\RESOUR~1\EXTENS~1\qoder.sites\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.5\RESOUR~1\EXTENS~1\qoder.sites\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\.trae\EXTENS~1\207045~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\.trae-cn\EXTENS~1\BC1829~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\RESOUR~1\EXTENS~1\QODER~1.OFF\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\LUCIDE~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\search\RESOUR~1\ILINKR~1\226\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\3E2330~1\xworker\search\RESOUR~1\ILINKR~1\201\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\3E2330~1\xworker\search\RESOUR~1\ILINKR~1\200\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\CB2386~1\xworker\search\RESOUR~1\ILINKR~1\172\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@TS-MO~1\common\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\RESOUR~1\EXTENS~1\qoder.sites\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\WEB-ST~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WX75E4~1\main\157\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WX75E4~1\main\174\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\MA0F74~1\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Local\Tencent\QQBROW~1\USERDA~1\Default\EXTENS~1\PGLONC~1\0.2.27_0\XMIND_~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\0.4.2\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\KWPSBL~1.492\res\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.6\RESOUR~1\APPASA~1.UNP\NODE_M~1\@QODER~1\QODER-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.6\RESOUR~1\EXTENS~1\QODERK~1.CEN\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.7\RESOUR~1\EXTENS~1\QODERK~1.CEN\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.5\RESOUR~1\EXTENS~1\QODERK~1.CEN\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\RESOUR~1\EXTENS~1\QODERK~1.CEN\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Windows\System32\NODE_M~1\chart.js\dist | 受保护：受保护根：C:\Windows
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\CODEBU~1\EXTENS~1\VSCJAV~1.3-U\jdtls.ext\COMMIC~1.PLU\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\.trae\EXTENS~1\VSCJAV~2.3-U\jdtls.ext\COMMIC~1.PLU\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\.trae-cn\EXTENS~1\VSCJAV~2.3-U\jdtls.ext\COMMIC~1.PLU\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.01 GB | C:\MS-PYT~3.0-W\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\CB2386~1\xworker\liteapp\local\packages\WXALIT~4\main\10084\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\3E2330~1\xworker\liteapp\local\packages\WX9DF5~1\main\10084\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~4\main\10084\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Windows\System32\NODE_M~1\xlsx\dist | 受保护：受保护根：C:\Windows
+[KEEP] 0.00 GB | C:\NODE-R~1\0.6.0\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\NODE_M~1\pyright\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\@FLUEN~1\react\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@MODEL~1\sdk\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\cursor\RESOUR~1\app\EXTENS~1\CURSOR~2\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\cursor\RESOUR~1\app\EXTENS~1\CURSOR~4\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\Grok Bot\RESOUR~1\APPASA~1.UNP\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.6\RESOUR~1\EXTENS~1\QODERK~1.CEN\cli\QODER-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.5\RESOUR~1\EXTENS~1\QODERK~1.CEN\cli\QODER-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.7\RESOUR~1\EXTENS~1\QODERK~1.CEN\cli\QODER-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\ADAPTI~3\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\3021\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\3026\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\RESOUR~1\EXTENS~1\QODERK~1.CEN\cli\QODER-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2924\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2912\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2877\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2855\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\LRU-CA~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2796\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2761\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\3E2330~1\xworker\liteapp\local\packages\WXALIT~2\main\2742\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2742\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2719\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2645\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2631\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2604\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\0.5.14\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2570\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2513\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2411\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2393\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\2351\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\vite\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\360se6\USERDA~1\Default\EXTENS~4\CONNDE~1\0.0.24_0\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\tldts\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\tldts\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\rollup\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\ANACON~1\Lib\SITE-P~1\PANEL_~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WX8DC8~1\main\1426\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\3E2330~1\xworker\liteapp\local\packages\WX8DC8~1\main\1236\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\3E2330~1\xworker\liteapp\local\packages\WX8DC8~1\main\1132\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\KPUBAI~2.103\res\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\KPUBAI~1.103\res\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@REMIX~1\router\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\@MICRO~1\FAST-C~2\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~3.195\wpsbox\mui\default\html\WPSCLO~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~1.200\wpsbox\mui\default\html\WPSCLO~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\3E2330~1\xworker\liteapp\local\packages\LITEAP~1\assets\12\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\LITEAP~1\assets\12\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\CB2386~1\xworker\liteapp\local\packages\LITEAP~1\assets\10\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\KPDFAI~1.265\res\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\KPDFAI~1.238\res\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\1717\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@TYPES~1\ESLINT~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\1118\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\1592\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\CB2386~1\xworker\liteapp\local\packages\WXALIT~3\main\1197\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~3\main\1197\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@ASAMU~1\CSS-CO~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\KMULTC~1.189\res\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\jiti\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\WORKBU~1\plugins\cache\WORKBU~1\WEIXIN~1\1.6.110\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WORKBU~1\RESOUR~1\APPASA~1.UNP\RESOUR~1\plugins\WORKBU~1\BUILTI~1\WEIXIN~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\vitest\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\@MICRO~1\FAST-F~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\@FLUEN~1\WEB-CO~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~1.200\wpsbox\mui\default\html\CLOUDS~2\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\YUNBOX~1.859\mui\default\html\CLOUDS~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~3.195\wpsbox\mui\default\html\CLOUDS~2\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\0.1.0\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\0.1.0\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\hono\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXAE4C~1\main\119\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\3E2330~1\xworker\liteapp\local\packages\WXALIT~1\main\106\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WX7BAA~1\main\151\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.5\RESOUR~1\EXTENS~1\QODER~1.COM\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.6\RESOUR~1\EXTENS~1\QODER~1.COM\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\RESOUR~1\EXTENS~1\QODER~1.COM\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\Tencent\微信WE~1\RESOUR~1\VSEXTE~1\JSON-L~1\client\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~2\main\732\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~3\Dell\SUPPOR~1\Agent\DOWNLO~1\Appx\libs\zone.js\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Packages\DELLIN~1.DEL\LOCALS~1\App\libs\zone.js\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\Tencent\微信WE~1\RESOUR~1\VSEXTE~1\HTML-L~1\client\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\KWPSCL~1.383\mui\default\html\FOLDER~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\YUNBOX~1.859\mui\default\html\FOLDER~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~3.195\wpsbox\mui\default\html\FOLDER~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\KWPSCL~2.383\mui\default\html\FOLDER~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~1.200\wpsbox\mui\default\html\FOLDER~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\esquery\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\REACT-~4\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\ts-morph\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\QIANFA~1\LIGHTS~1\git\usr\share\vim\vim92\pack\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\KIMI-D~1\DAIMON~1\runtime\git\usr\share\vim\vim92\pack\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\Android\ANDROI~1\plugins\TARGET~1 | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\TAILWI~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\RE7D18~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\3E2330~1\xworker\liteapp\local\packages\WXALIT~3\main\611\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\CB2386~1\xworker\liteapp\local\packages\WXALIT~2\main\586\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\LRU-CA~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\REB5FC~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\@bramus\SPECIF~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~1.200\wpsbox\mui\default\html\FILERA~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\shadcn\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Packages\DELLIN~1.DEL\LOCALS~1\App\libs\@uxd\CLARIT~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~3\Dell\SUPPOR~1\Agent\DOWNLO~1\Appx\libs\@uxd\CLARIT~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\WORKBU~1\plugins\cache\WORKBU~1\MCP-MI~1\593-WB~1.H48\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WORKBU~1\RESOUR~1\APPASA~1.UNP\RESOUR~1\plugins\WORKBU~1\mcps\MIORA-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\WORKBU~1\plugins\cache\WORKBU~1\MCP-MI~1\584-WB~1.H4D\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\TOUGH-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\msw\NODE_M~1\TOUGH-~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO6729~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\WORKBU~1\plugins\MARKET~1\CODEBU~1\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CODEBU~1\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COBA8A~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5EAB~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\parse5\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\TAILWI~2\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Windows\System32\NODE_M~1\TAILWI~1\dist | 受保护：受保护根：C:\Windows
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\AJV-FO~1\NODE_M~1\ajv\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\MS-PYT~2.0-W\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Doubao\USERDA~1\SANDBO~1\.cache\python\PYC-CA~1\Users\ADMINI~1\AppData\Local\node\corepack\v1\pnpm\12.16.1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\SOURCE~2\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\WXALIT~1\main\438\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\3E2330~1\xworker\liteapp\local\packages\WXALIT~4\main\427\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\CB2386~1\xworker\liteapp\local\packages\WXALIT~1\main\409\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~1.200\wpsbox\mui\default\html\CACHEM~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~3.195\wpsbox\mui\default\html\CACHEM~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\sdk\10.0.201\Sdks\MICROS~2.SDK\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\MS-PYT~1.0-W\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Trae\RESOUR~1\app\EXTENS~1\JSON-L~1\client\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COA011~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO940E~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COAA69~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO9293~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COAE42~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COB93D~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COB9AA~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COEAF4~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COE8E4~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COFAE8~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COF332~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CODBE4~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COCFFE~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COC83B~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COD7BE~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COD2BB~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO3FE9~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2913~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO4DDB~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO4B57~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2334~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO0299~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2235~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO1200~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO87D9~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO7DDC~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO9181~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO8D77~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO76A7~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5D97~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5BDC~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO75EA~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO683C~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COFFCD~1.177\plugins\CHAING~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\NF3@01~1.12@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Trae\RESOUR~1\app\EXTENS~1\HTML-L~1\client\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\COMMON~1\MICROS~1\PHONET~1\15.0\SCRIPT~1\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\VITE-P~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~3.195\wpsbox\mui\default\html\FILERA~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\YUNBOX~1.859\mui\default\html\FILERA~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\css-tree\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@TYPES~1\SCOPE-~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Windows\System32\NODE_M~1\codepage\dist | 受保护：受保护根：C:\Windows
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~1.200\mui\default\res\TRUSTE~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~3.195\mui\default\res\TRUSTE~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\Tools\dotnet\sdk\8.0.418\Sdks\MICROS~2.SDK\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\ajv\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\ts-node\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\LITEAP~1\main\228\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\@ASAMU~1\CSS-CO~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\acorn\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@eslint\eslintrc\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\psl\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\NITRO@~1.1-5\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~3.195\wpsbox\mui\default\html\MSGCHA~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~1.200\wpsbox\mui\default\html\MSGCHA~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~3.195\wpsbox\mui\default\html\CLOUDS~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~1.200\wpsbox\mui\default\html\CLOUDS~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\3E2330~1\xworker\liteapp\local\packages\LITEAP~1\main\208\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\CB2386~1\xworker\liteapp\local\packages\LITEAP~1\main\185\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~1.200\wpsbox\mui\default\html\WPSBOX~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\QING_3~3.195\wpsbox\mui\default\html\WPSBOX~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\cursor\RESOUR~1\app\EXTENS~1\JSON-L~1\client\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Trae\RESOUR~1\app\EXTENS~1\CSS-LA~1\client\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\cursor\RESOUR~1\app\EXTENS~1\CSS-LA~1\client\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\MAGIC-~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\cursor\RESOUR~1\app\EXTENS~1\HTML-L~1\client\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\MINIMA~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\plugins\nodeJS\js\TS-FIL~1\NODE_M~1\tsx\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~3\Dell\SUPPOR~1\Agent\DOWNLO~1\Appx\libs\systemjs\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Packages\DELLIN~1.DEL\LOCALS~1\App\libs\systemjs\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\@ASAMU~1\DOM-SE~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\entities\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Packages\DELLIN~1.DEL\LOCALS~1\App\libs\SKELET~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~3\Dell\SUPPOR~1\Agent\DOWNLO~1\Appx\libs\SKELET~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\MS-PYT~1.0\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\KPDFAI~1.187\mui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\KPDFAI~1.216\mui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\MARKDO~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\Tencent\微信WE~1\RESOUR~1\VSEXTE~1\CSS-LA~1\client\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@TYPES~1\TYPESC~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\uri-js\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MICROS~4.WIN\36.1.30\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Packages\DELLIN~1.DEL\LOCALS~1\App\cdn\SIRIUS~1\libs\@uxd\CLARIT~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~3\Dell\SUPPOR~1\Agent\DOWNLO~1\Appx\cdn\SIRIUS~1\libs\@uxd\CLARIT~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Packages\DELLIN~1.DEL\LOCALS~1\App\cdn\SIRIUS~2\libs\@uxd\CLARIT~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~3\Dell\SUPPOR~1\Agent\DOWNLO~1\Appx\cdn\SIRIUS~2\libs\@uxd\CLARIT~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\Tencent\微信WE~1\RESOUR~1\VSEXTE~1\WXML-L~1\client\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\COMMON~1\MICROS~1\PHONET~1\15.0\Debugger\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\parse5\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\TLDTS-~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MICROS~4.WIN\35.0.105\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\TLDTS-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE1305~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\packages\socket\NODE_M~1\SOCKET~1.IO-\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\packages\socket\NODE_M~1\SOCKET~1.IO-\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\packages\socket\NODE_M~1\SOCKET~1.IO-\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\sdk\10.0.201\Sdks\MICROS~1.STA\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Windows\System32\NODE_M~1\wmf\dist | 受保护：受保护根：C:\Windows
+[KEEP] 0.00 GB | C:\PROGRA~2\COMMON~1\MICROS~1\PHONET~1\14.0\Debugger\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\微信开~1\USERDA~1\2CA425~1\WEAPPP~1\INSPEC~1\THIRD_~1\acorn\package\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\esprima\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\@MICRO~1\FAST-E~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.trae-cn\EXTENS~1\RUST-L~1.310\NODE_M~1\d3\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@TYPES~1\utils\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\js-yaml\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\BASELI~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RED18A~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\jose\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\cursor\RESOUR~1\app\NODE_M~1\@MICRO~1\DYNAMI~1\lib\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\TRAESO~1\RESOUR~1\app\NODE_M~1\@MICRO~1\DYNAMI~1\lib\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Trae\RESOUR~1\app\NODE_M~1\@MICRO~1\DYNAMI~1\lib\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Windows\System32\NODE_M~1\BASELI~1\dist | 受保护：受保护根：C:\Windows
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\IP-ADD~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\cursor\RESOUR~1\app\EXTENS~1\CURSOR~2\worker\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\cursor\RESOUR~1\app\EXTENS~1\CU1EE4~1\worker\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\Git\usr\share\vim\vim91\pack\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\DOCUME~1\TRAE_P~1\Pad\backend\NODE_M~1\yaml\browser\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Windows\System32\NODE_M~1\cfb\dist | 受保护：受保护根：C:\Windows
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE6235~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MICROS~1.2\262~1.102\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MI4154~1.2\262~1.102\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MICROS~3.0\260~1.110\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@hono\NODE-S~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MIE56A~1.0\260~1.110\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@FLOAT~1\core\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MICROS~2.2\26.2.9000\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MICEFF~1.2\26.2.9000\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\Tools\dotnet\sdk\8.0.418\Sdks\MICROS~1.STA\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MICROS~1.0\18.0.9617\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MIDE39~1.0\18.0.9617\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\entities\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE026D~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\VITE-N~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@vitest\utils\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\go\pkg\mod\golang.org\TOOLCH~1.WIN\src\cmd\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE9B57~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\immer\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\tools\go\src\cmd\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@FLOAT~1\dom\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\json5\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\plugins\GODOT-~1\server\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REA9EA~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\KIMI-D~1\DAIMON~1\runtime\git\usr\share\vim\vim92\autoload\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\QIANFA~1\LIGHTS~1\git\usr\share\vim\vim92\autoload\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@vitest\expect\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\ZOD-TO~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REF42F~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RECC89~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\EXPRES~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REA855~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE510E~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\sdk\10.0.201\Sdks\MICROS~1.RAZ\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE1085~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\Tools\dotnet\sdk\8.0.418\Sdks\MICROS~1.RAZ\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@TAILW~1\node\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.6\RESOUR~1\EXTENS~1\QODER~2.COM\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.5\RESOUR~1\EXTENS~1\QODER~2.COM\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\RESOUR~1\EXTENS~1\QODER~2.COM\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\PUCCIN~1\PUCCIN~1\Cache\cargo\registry\src\INDEXC~1.IO-\TARGET~1.5 | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\POSTCS~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\INDEXC~1.IO-\TARGET~1.16 | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\RSPROX~1.CN-\TARGET~1.16 | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\@MICRO~1\FAST-C~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\shadcn\NODE_M~1\diff\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\bidi-js\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\EVENTS~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\MATERI~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@TYPES~1\TYPE-U~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE272F~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@TYPES~1\types\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE3469~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\Git\usr\share\vim\vim91\autoload\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@CSSTO~1\CSS-CO~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\RSPROX~1.CN-\CFG-EX~1.8\src\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\INDEXC~1.IO-\CFG-EX~1.8\src\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.rustup\TOOLCH~1\STABLE~1\share\doc\rust\html\rustc\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.rustup\TOOLCH~1\195~1.0-X\share\doc\rust\html\rustc\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.rustup\TOOLCH~1\195~2.0-X\share\doc\rust\html\rustc\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.rustup\TOOLCH~1\STABLE~2\share\doc\rust\html\rustc\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE0B15~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\ADAPTI~2\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\INDEXC~1.IO-\cc-1.2.0\src\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\sdk\10.0.201\Sdks\MICROS~1.PUB\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\QQ\DYNAMI~1\xsj\1.0.19\NPMCDN~1.CN\vue\2.6.12\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\Tools\dotnet\sdk\8.0.418\Sdks\MICROS~1.PUB\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.6\RESOUR~1\EXTENS~1\QODER~1.IND\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.7\RESOUR~1\EXTENS~1\QODER~1.IND\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.5\RESOUR~1\EXTENS~1\QODER~1.IND\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\EVENTS~2\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE5763~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\uuid\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\prompts\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@eslint\CONFIG~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\@CSSTO~1\CSS-SY~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\ADAPTI~1\NODE_M~1\uuid\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@vitest\runner\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\微信开~1\USERDA~1\2CA425~1\WEAPPP~1\INSPEC~1\THIRD_~1\WASMPA~1\package\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\Tools\dotnet\sdk\8.0.418\Sdks\MICROS~1.BLA\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@CSSTO~1\COLOR-~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE6942~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Windows\System32\NODE_M~1\@kurkle\color\dist | 受保护：受保护根：C:\Windows
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE5F5B~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\sdk\10.0.201\Sdks\MICROS~1.WIN\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE150A~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REEA31~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\Tools\dotnet\sdk\8.0.418\Sdks\MICROS~1.WIN\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\ESLINT~2\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\SIGNAL~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\RE6A72~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@CSSTO~1\CSS-TO~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\sdk\10.0.201\Sdks\MICROS~1.BLA\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@vitest\snapshot\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\diff\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\preact\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE385C~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@CSSTO~1\css-calc\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RECDEF~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REB9E8~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\@CSSTO~1\CSS-CO~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@FLOAT~1\REACT-~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.mPython\AIlib\JUPYTE~1\notebook\static\COMPON~1\JQUERY~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\RSPROX~1.CN-\WIEF2C~1.2\src\Windows\Services\TARGET~1 | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\RSPROX~1.CN-\WINDOW~3.3\src\Windows\Services\TARGET~1 | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\INDEXC~1.IO-\WIEF2C~1.2\src\Windows\Services\TARGET~1 | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\INDEXC~1.IO-\WINDOW~3.3\src\Windows\Services\TARGET~1 | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REE3B4~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\RSPROX~1.CN-\cc-1.11.0\src\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\INDEXC~1.IO-\cc-1.11.0\src\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@AMPPR~1\REMAPP~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\RSPROX~1.CN-\cc-1.11.1\src\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\PUCCIN~1\PUCCIN~1\Cache\cargo\registry\src\INDEXC~1.IO-\cc-1.4.4\src\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\INDEXC~1.IO-\cc-1.4.3\src\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.cargo\registry\src\RSPROX~1.CN-\cc-1.4.3\src\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\marg_src\CARGO_~1\registry\src\INDEXC~1.IO-\cc-1.4.0\src\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@JRIDG~1\TRACE-~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\MA0F74~1\RESOUR~1\pyengine\src\OPENSQ~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Windows\System32\NODE_M~1\fraction.js\dist | 受保护：受保护根：C:\Windows
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REACT-~2\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\@CSSTO~1\COLOR-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE1A14~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\qs\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\PATH-T~2\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\COSMIC~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\ANACON~1\Lib\SITE-P~1\archspec\json\tests\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\router\NODE_M~1\PATH-T~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE6BC5~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\TINYBE~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@JRIDG~1\RESOLV~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@FLOAT~1\utils\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@JRIDG~1\SOURCE~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\微信开~1\USERDA~1\2CA425~1\WEAPPP~1\INSPEC~1\THIRD_~1\ACORN-~2\package\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\msw\NODE_M~1\cookie\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\TINYGL~1\NODE_M~1\fdir\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE29D9~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@INQUI~1\core\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\NODE_M~1\ts-node\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\NODE_M~1\ts-node\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\NODE_M~1\ts-node\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@vitest\PRETTY~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\ACORN-~2\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\USE-CA~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE7FEE~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\cac\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\tinypool\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\@CSSTO~1\css-calc\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.mPython\AIlib\JUPYTE~1\notebook\static\COMPON~1\BOOTST~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@CSSTO~1\CSS-PA~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.7\RESOUR~1\EXTENS~1\QODER~2.COM\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Trae CN\MODULA~1\ai-agent\WORK-M~1\6AC74B~1\04_代~1\design\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@JRIDG~1\GEN-MA~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\@MICRO~1\FAST-C~2\NODE_M~1\@MICRO~1\FAST-W~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\@MICRO~1\FAST-F~1\NODE_M~1\@MICRO~1\FAST-W~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\URL-PA~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\@MICRO~1\FAST-W~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\TINYGL~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\@CSSTO~1\CSS-TO~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE3130~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\VITE-T~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@eslint\OBJECT~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REAB58~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\USE-SI~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REF1DA~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\radix-ui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\plugins\nodeJS\js\TS-FIL~1\NODE_M~1\GET-TS~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE2121~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\RUS\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\RUS\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\PERFEC~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\TYPESC~1\loc\lcl\RUS\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\eciesjs\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\espree\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\JPN\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\JPN\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\PERFEC~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\TYPESC~1\loc\lcl\JPN\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\preact\compat\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\PERFEC~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\TYPESC~1\loc\lcl\ESN\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\ESN\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\ESN\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\FRA\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\PERFEC~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\TYPESC~1\loc\lcl\FRA\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\FRA\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\PLK\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\PERFEC~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\TYPESC~1\loc\lcl\PLK\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\PLK\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\ITA\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\ITA\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\PERFEC~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\TYPESC~1\loc\lcl\ITA\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\PTB\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\PERFEC~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\TYPESC~1\loc\lcl\PTB\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\PTB\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\PERFEC~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\TYPESC~1\loc\lcl\CSY\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\CSY\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\CSY\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\KOR\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\KOR\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\PERFEC~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\TYPESC~1\loc\lcl\KOR\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\TRK\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\PERFEC~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\TYPESC~1\loc\lcl\TRK\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\TRK\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\DEU\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\DEU\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\PERFEC~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\TYPESC~1\loc\lcl\DEU\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\PERFEC~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\TYPESC~1\loc\lcl\CHT\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\CHT\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\CHT\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\CHS\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\server\NODE_M~1\TYPESC~1\loc\lcl\CHS\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\PERFEC~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\TYPESC~1\loc\lcl\CHS\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\AJV-FO~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\@CSSTO~1\CSS-PA~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\TW-ANI~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\STYLE-~2\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@HUMAN~1\retry\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\INLINE~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\@FLUEN~1\MERGE-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE02E8~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RED136~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\preact\debug\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\ARIA-H~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\pathe\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Trae\RESOUR~1\app\NODE_M~1\@aha-kit\net\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\HTTPS-~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\HTTPS-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\std-env\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Tencent\QQBROW~1\USERDA~1\Default\EXTENS~1\IIMMLG~1\1.0.1_0\DOCSGT~1.COM\slide\img\_\NODE_M~1\@tencent\SLIDE-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\RE510D~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.6\RESOUR~1\EXTENS~1\QODER~1.SEC\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.7\RESOUR~1\EXTENS~1\QODER~1.SEC\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.5\RESOUR~1\EXTENS~1\QODER~1.SEC\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@JRIDG~1\REMAPP~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\AGENT-~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\AGENT-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@INQUI~1\figures\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@vitest\spy\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\WORKBU~1\plugins\cache\WORKBU~1\SUBSCR~1\593-WB~1.H48\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WORKBU~1\RESOUR~1\APPASA~1.UNP\RESOUR~1\plugins\WORKBU~1\BUILTI~1\SUBSCR~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\WORKBU~1\plugins\cache\WORKBU~1\SUBSCR~1\584-WB~1.H4D\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\type-is\NODE_M~1\CONTEN~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@TYPES~1\VISITO~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\TINYCO~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\REF8F3~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\tinyspy\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\rect\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PYTHON~1\Lib\SITE-P~1\winsdk\windows\services\TARGET~1 | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\Doubao\chats\20E1BE~1\new-chat\GRAB_C~1\_jadx\out\sources\com\vivo\widget\hover\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\HTTP-P~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\QODER-~2\OFFICE~2\0.4.0\runtime\NODE_M~1\HTTP-P~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\WORKBU~1\plugins\cache\WORKBU~1\WECOM-~1\593-WB~1.H48\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WORKBU~1\RESOUR~1\APPASA~1.UNP\RESOUR~1\plugins\WORKBU~1\BUILTI~1\WECOM-~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\WORKBU~1\plugins\cache\WORKBU~1\WECOM-~1\584-WB~1.H4D\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\RESOUR~1\EXTENS~1\QODER~1.SEC\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\Tools\dotnet\sdk\8.0.418\Sdks\MICROS~1.PRO\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\sdk\10.0.201\Sdks\MICROS~1.PRO\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE2216~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\preact\hooks\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\PKCE-C~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\TRAESO~1\RESOUR~1\app\NODE_M~1\@aha-kit\net\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE6FA1~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@TYPES~1\PROJEC~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REACT-~4\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REA544~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Doubao\USERDA~1\SANDBO~1\.cache\python\PYC-CA~1\DOWNLO~1\MARGUE~1\pyengine\src\OPENSQ~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\dedent\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\MARG_C~2\RESOUR~1\pyengine\src\OPENSQ~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE25E7~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\CLASS-~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE99F8~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\espree\NODE_M~1\ESLINT~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\eslint\NODE_M~1\ESLINT~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@ecies\ciphers\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@TYPES~1\parser\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REB752~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\ESLINT~4\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\sdk\10.0.201\Sdks\MICROS~1.WEB\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\DEEPME~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@TAILW~1\vite\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE722D~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\SET-CO~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REACT-~3\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\FAST-S~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~2\MICROS~3\Shared\NUGETP~1\MICROS~1.SDK\1.0.4338480\Sdk\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\Tools\dotnet\sdk\8.0.418\Sdks\MICROS~1.WEB\Targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\SCNET-~1\RESOUR~1\APPASA~1.UNP\NODE_M~1\@ubjs\node\TYPESC~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2334~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2913~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO34E1~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CODEB5~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COD95A~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COAE42~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2475~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO3128~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CODEBU~1\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CODEBU~4.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO28BA~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CODBE4~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COBC82~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COC2F3~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COC612~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COBA8A~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COAEEA~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COB93D~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COB9AA~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO3FE9~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO3CD0~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COD55B~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COD7BE~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2235~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COC83B~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COCFFE~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COD2BB~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO695E~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO90B1~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO8D77~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO8553~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO87D9~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO9293~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5EAB~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO6729~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO683C~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO9181~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO7DB8~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO70C2~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO76C0~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO76A7~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO75EA~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO8352~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO837F~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO8255~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO7DDC~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO804A~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5D97~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO0B75~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO46E1~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO0A4E~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO4B57~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO479C~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO42DA~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO1611~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO4356~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COADEA~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO1200~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COA011~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5452~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5885~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5BDC~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO940E~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO4DDB~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO0299~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COAA69~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COAA56~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COF332~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COEFA3~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COFFCD~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COE8E4~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COE96E~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COEAF4~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\WORKBU~1\plugins\MARKET~1\CODEBU~1\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COE347~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COFAE8~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COF3BF~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COFFB6~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COF085~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COF0D8~1.177\plugins\atuin\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE341D~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RE9083~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\微信开~1\USERDA~1\2CA425~1\WEAPPP~1\INSPEC~1\THIRD_~1\ACORN-~3\package\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@sec-ant\READAB~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\MARGUE~1\RESOUR~1\pyengine\src\OPENSQ~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\MARGUE~3\UPGRAD~1.668\data\RESOUR~1\pyengine\src\OPENSQ~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\TINYRA~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\Tools\dotnet\sdk\8.0.418\Sdks\MICROS~1.WOR\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\sdk\10.0.201\Sdks\MICROS~1.WOR\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@TYPES~1\TSCONF~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RED3F3~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\react-id\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Doubao\USERDA~1\SANDBO~1\.cache\python\PYC-CA~1\Users\ADMINI~1\AppData\Local\MARGUE~1\RESOUR~1\pyengine\src\OPENSQ~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Doubao\USERDA~1\SANDBO~1\.cache\python\PYC-CA~1\DOWNLO~1\MARGUE~1\MARGUE~1\pyengine\src\OPENSQ~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\dequal\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REC95F~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\MARG_A~3\pyengine\src\OPENSQ~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\TINY-I~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REF9BB~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REF653~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Windows\System32\NODE_M~1\frac\dist | 受保护：受保护根：C:\Windows
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\CANIUS~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Windows\System32\NODE_M~1\CANIUS~1\dist | 受保护：受保护根：C:\Windows
+[KEEP] 0.00 GB | C:\plugins\nodeJS\js\TS-FIL~1\NODE_M~1\RESOLV~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\RED9A2~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\KIMI-D~1\DAIMON~1\runtime\git\usr\share\vim\vim92\import\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\QIANFA~1\LIGHTS~1\git\usr\share\vim\vim92\import\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\Git\usr\share\vim\vim91\import\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\DATA-U~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.claude\skills\caveman\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\REC56E~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\preact\TEST-U~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\MAKE-E~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@INQUI~1\type\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@HUMAN~1\MODULE~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MICROS~4.0\18.0.9617\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@RADIX~1\number\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@INQUI~1\confirm\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\preact\JSX-RU~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\USE-IM~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\clsx\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MICROS~4.2\26.2.9000\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MI7E45~1.0\260~1.110\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\dotnet\packs\MICROS~3.2\262~1.102\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\@INQUI~1\ansi\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\微信开~1\USERDA~1\2CA425~1\WEAPPP~1\INSPEC~1\THIRD_~1\ACORN-~1\package\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\WindowsApps\MI57CF~1.0_X\DASHBO~1\WEBCON~1\NODE_M~1\preact\devtools\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.5\RESOUR~1\EXTENS~1\QODER~1.FIN\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.7\RESOUR~1\EXTENS~1\QODER~1.FIN\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.7\RESOUR~1\EXTENS~1\QODER~1.DES\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.5\RESOUR~1\EXTENS~1\QODER~1.DES\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\RESOUR~1\EXTENS~1\QODER~1.DES\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.6\RESOUR~1\EXTENS~1\QODER~1.DES\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\QODER-~2\0.5.6\RESOUR~1\EXTENS~1\QODER~1.FIN\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Qoder CN\RESOUR~1\EXTENS~1\QODER~1.FIN\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Windows\System32\NODE_M~1\escalade\dist | 受保护：受保护根：C:\Windows
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\escalade\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\GET-NO~1\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\FAST-S~2\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\3E2330~1\xworker\liteapp\local\packages\ILINKR~1\ENGINE~1\8\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\6590D1~1\xworker\liteapp\local\packages\ILINKR~1\ENGINE~1\10\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\NODE_M~1\nexus\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\NODE_M~1\nexus\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\NODE_M~1\nexus\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~2\Tencent\微信WE~1\RESOUR~1\VSEXTE~1\MS-VSC~2.JS-\src\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Programs\Trae\RESOUR~1\app\EXTENS~1\MS-VSC~1.JS-\src\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\PROGRA~1\cursor\RESOUR~1\app\EXTENS~1\MS-VSC~1.JS-\src\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\PUCCIN~1\PUCCIN~1\Cache\cargo\registry\src\INDEXC~1.IO-\SIA83A~1.0\tests\data\TUF-RE~1\targets | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Roaming\Tencent\xwechat\radium\users\CB2386~1\xworker\liteapp\local\packages\ILINKR~1\ENGINE~1\4\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\REEC07~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\WORKBU~1\plugins\MARKET~1\CB_TEA~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO3CD0~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\ENGINE~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO7DDC~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO8255~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\SOURCE~1.11@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO4083~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO79C3~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO7DB8~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO804A~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\ROUTER~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@opentui\SOLID@~1.101\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO3F5B~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\WORKBU~1\plugins\MARKET~1\CODEBU~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\BINARY~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO815D~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO3FE9~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\RESOLV~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO8140~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@ibm\TELEME~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO8974~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2DF0~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO87D9~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\ENCODI~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@OPENR~1\AI-SDK~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO8D77~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\GEN-MA~1.13@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\npm\WEBPAC~2\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO4DDB~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@INTER~1\DATE@3~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@isaacs\BALANC~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@isaacs\BRACE-~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO3128~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~2\Projects\kljyouth\REACT-~1\NODE_M~1\nwsapi\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO837F~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\SOURCE~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO8270~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO8300~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO8352~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO83E0~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\ASN1@1~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO34E1~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\USER-E~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO8553~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\TRACE-~1.31@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\TRACE-~1.9@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\CORE@3~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\ENGINE~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\REACT-~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5EAB~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\CORE@3~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\REACT-~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\REACT-~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5D97~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\RE4CE0~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO6729~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@ROLLD~1\PLUGIN~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\DOM@10~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5EB5~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\CORE@1~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\RE64EC~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO6094~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5452~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO516D~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\RE9182~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\RE675D~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO4E17~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\CORE@3~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5885~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO55DF~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO5BDC~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\RE9BBC~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\DOM@10~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO547E~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO4BD2~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO4D0E~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO683C~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\RE1ECD~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO4682~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\EASING~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\RE086B~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\RE32C6~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO76A7~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO46E1~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\REACT-~4.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO42DA~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO76C0~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO79A1~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\RECD92~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\REACT-~4.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO4356~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@pierre\DIFFS@~1.0-F\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\RE0764~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO479C~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO695E~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO70C2~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO7015~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO49DE~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO4B57~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@ROLLD~1\PLUGIN~1.0-B\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\RE47D6~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO75EA~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@PLANE~1\DATABA~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\REACT-~3.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\REACT-~2.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\REACT-~2.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO7214~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\REACT-~2.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@isaacs\CLIUI@~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COF897~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COC451~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COC7E7~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COC71F~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COBE2C~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COBC82~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COFAE8~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COC2F3~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COCDE7~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COC9C5~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COCFFE~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COCE24~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COF5E5~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COC83B~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COC9B1~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@lukeed\MS@20~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COBC4E~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COB167~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COB02E~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COB93D~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COB17B~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@MODEL~1\SDK@16~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\MARKDO~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COFFCD~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COAEEA~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COFD66~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COBA8A~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@malept\CROSS-~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\PREVIE~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COB9AA~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@MODEL~1\SDK@12~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@MODEL~1\SDK@12~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COFFB6~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COF3BF~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\TEXT@1~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COE96E~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CODCB5~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\SECTIO~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COEB7A~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CODBE4~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COEAF4~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\ROW@10~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CODEBU~4.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\TAILWI~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COE1F2~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COE1AE~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COE8E4~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CODEB5~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COE3AB~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CODEBU~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CODAF5~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COF332~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COD46D~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COD5A3~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COD55B~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COD2BB~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@kwsites\PROMIS~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@kwsites\FILE-E~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\RENDER~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COF085~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CODABF~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COEF8A~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COEFA3~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COF0D8~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COD7BE~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COD95A~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@kobalte\CORE@0~1.11@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\SOURCE~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO9865~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@NODE-~1\WIN-X6~2.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO9AA4~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO997B~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\PL95A5~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\PL7C40~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\PL9B02~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO940E~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\PLUGIN~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\PLUGIN~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\PLUGIN~4.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\PLUGIN~3.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\PLF48A~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\PLA967~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO9D33~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO9C28~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\PL71BF~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\DIFF@1~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO9181~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\JS-BMP~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\FILE-O~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO9038~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@OPENA~1\OPENAU~1.0-1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@isaacs\FS-MIN~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO90B1~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO92A4~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@NODE-~1\WIN-X6~3.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\JS-TIF~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COE347~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@NODE-~1\WIN-X6~4.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\JS-GIF~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\JS-JPE~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO9293~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO9F4D~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\FONT@1~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\DOIUSE~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COADEA~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COAC25~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\CLI@14~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\BUTTON~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\CONTAI~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\COLUMN~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\IMG@10~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\HTML@1~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\SKILLS~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\LINK@1~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COAE42~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\HEAD@1~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\HR@10~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\HEADIN~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\BODY@1~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COA387~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@NODE-~1\WIN-X6~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COA452~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COA3AB~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COA011~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jimp\TYPES@~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jitl\QUICKJ~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\MARG_A~3\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@js-joda\CORE@5~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@NODE-~1\WIN-AR~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JSX-E~1\ALL@22~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JS-TE~1\POLYFI~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@jitl\QUICKJ~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COAA56~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\COAA69~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@JOSHW~1\VITE-P~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\ENGINE~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PARSE5~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PARSE5~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PARSE5~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PARTIA~1.7@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PATH-T~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PATH-S~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PATH-S~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\OXLINT~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\OPENTU~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\OPENCO~2.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PACKAG~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PARAM-~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PAKO@1~1.11@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PAKO@0~1.9@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PE-LIB~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PROMIS~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\POSTCS~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\POE-OA~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\QS@615~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\QUICKJ~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\QUANSY~1.11@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\QS@615~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PKCE-C~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PINYIN~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PERFEC~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PKCE-C~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PLIST@~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PLANCK~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\PKG-TY~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\OPENCO~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MORPHD~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MINIZL~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MINIPA~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MOTION~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MOTION~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MOTION~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MOTION~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MINIMA~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MINIFL~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MIME@4~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MINIMA~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MINIPA~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MINIMA~1.9@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MINIMA~1.7@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MSGPAC~1.12@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\OBUG@2~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\OBJECT~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\OBJECT~1.7@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ONIGUR~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\OPENCO~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\OPENAP~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ONIGUR~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\NO-CAS~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\BASELI~1.33@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\BMP-TS~1.9@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\NODE-F~1.7@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\OBJECT~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\NYPM@0~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\NODE-L~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\RC9@21~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~2.10@\h\JSX-RU~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~2.10@\h\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~2.10@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~2.10@\html\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~2.10@\web\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~2.10@\UNIVER~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~2.10@\store\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~1.10@\store\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~1.10@\html\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~1.10@\h\JSX-RU~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~1.10@\UNIVER~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~2.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~1.10@\web\storage\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~1.10@\web\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~2.10@\web\storage\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\STUBBO~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\STUBBO~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\STORYB~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\STYLE-~1.14@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SUPERS~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SUCRAS~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\STYLIS~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SST@31~1.10@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SPRINT~2.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SPRINT~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\STACKF~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\STORYB~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\STD-EN~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\STAT-M~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~1.10@\h\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\REMEND~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\REMEDA~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\REMARK~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\RESEDI~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ROARR@~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\RESOLV~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\RESELE~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\REACT-~4.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\REACT-~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\RE4CCB~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\REGEX@~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\REGEX-~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\REGEX-~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\REGEX@~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ROLLUP~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\S-JS@0~1.9@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SITEMA~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SIMPLE~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SMOL-T~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~1.10@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SOLID-~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SEROVA~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SEROVA~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ROU3@0~1.12@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SHIKI@~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SIGNAL~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SHIKIJ~1.13@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\SHIKI@~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MD-TO-~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ERROR-~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ERROR-~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ENTITI~2.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ESBUIL~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ESPRIM~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ES-MOD~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ESCALA~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EFFECT~1.0-B\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\DOMPUR~1.7@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\DOMPUR~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EFFECT~1.0-C\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ENTITI~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EMMET@~1.11@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ELECTR~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ESTREE~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EXPRES~2.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EXPRES~1.7@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EXPRES~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EXPRES~2.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\FAST-E~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\FAST-E~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EXSOLV~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EVENTS~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EVENTE~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EVENT-~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EVENTS~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EXPONE~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EXPECT~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\EVENTS~1.7@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\DOM-AC~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\CHOWNR~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\CANIUS~1.300\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\CAMEL-~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\CITTY@~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\COMMON~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\CLI-SO~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\CITTY@~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\BUFFER~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\BRACE-~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\BONJOU~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\BUN-PT~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\CAC@67~1.14@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\C12@33~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\BUN-PT~1.8@@\rust-pty\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\CONF@1~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\DEFER-~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\DEEPME~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\DATA-U~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\DEQUAL~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\DOM-AC~1.16@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\DIFF@8~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\DIFF@8~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\COOKIE~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\CONSOL~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\CONFBO~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\CROSS-~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\D3-PAT~1.9@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\CSS-TR~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\CROSSW~2.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\FOREGR~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\JOSE@6~1.11@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\JOSE@5~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\JOSE@5~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\JOSE@6~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\JS-COO~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\JSBI@4~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\JOSE@6~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\IS-WHA~1.16@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ISEXE@~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ISEXE@~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\JACKSP~2.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\JOSE@4~1.9@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\JITI@1~1.7@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\JIMP@1~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\JS-YAM~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\LRU-CA~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\LRU_MA~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\LOWER-~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\LRU-CA~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MARKED~2.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\MAGIC-~1.21@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\LRU-CA~2.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\KLONA@~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\KATEX@~1.27@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\JS-YAM~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\LIFECY~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\LOGLEV~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\LILCON~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\LIFECY~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\IRON-W~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\GLOB@1~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\GLOB@1~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\GITLAB~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\GLOB@9~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\H3@115~1.11@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\GOT@11~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\GLOBAL~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\FRAMER~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\FRAMER~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\FRACTI~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\GET-NO~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\GITLAB~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\GIGET@~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\GET-TS~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\H3@20~1.1-B\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\IMAGE-~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\HTTPS-~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\HTTP-P~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\IMMER@~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\IPULL@~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\IP-ADD~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\INTERN~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\HONO@4~1.23@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\HONO@4~1.12@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\HEY-LI~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\HONO@4~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\HTML-T~1.13@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\HONO-O~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\HONO@4~1.7@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STORY~1\ADDON-~2.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STORY~1\ADDON-~3.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STORY~1\ADDON-~4.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STORY~1\ADDON-~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STAND~2\STANDA~1.9@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STAND~2\STANDA~2.9@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STORY~1\AD7F33~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STORY~1\REACT-~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@stripe\STRIPE~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SZMAR~1\HTTP-T~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STORY~1\ICONS@~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STORY~1\BUILDE~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STORY~1\CSF-PL~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STORY~1\GLOBAL~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STAND~2\STANDA~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\SCROLL~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\STORAG~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\TIMER@~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\SCHEDU~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\REFS@1~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\RESIZE~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\RESIZE~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STAND~1\SPEC@1~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STAND~1\SPEC@1~1.0-7\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@STAND~1\SPEC@1~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@solidjs\ROUTER~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\TRIGGE~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\WEBSOC~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@solidjs\META@0~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@T@BEB~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\RUNNER~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\SNAPSH~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\SNAPSH~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\RUNNER~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\PRETTY~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\PRETTY~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\PRETTY~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\UTILS@~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\UTILS@~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vscode\L10N@0~1.18@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\UTILS@~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\SPY@32~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\SPY@41~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\SPY@41~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\MOCKER~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@tufjs\MODELS~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@TYPES~1\VFS@16~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@TYPES~2\TS-HTT~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@TINYH~1\CONTEN~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@TAILW~1\VITE@4~1.11@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@TANST~1\DIRECT~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@THISB~1\SOLID-~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\EXPECT~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\EXPECT~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\MOCKER~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitest\EXPECT~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@valibot\TO-JSO~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vercel\OIDC@3~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@vitejs\PLUGIN~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\MEDIA@~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO0B75~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO0A4E~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO08D5~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO0D8F~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\ENGINE~4.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO1200~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO0E2A~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\THEMES~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\THEMES~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\TRANSF~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CB_TEA~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO03C2~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\LANGS@~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO0299~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO14F8~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\ENGINE~2.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2334~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\ENGINE~3.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2475~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2913~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO28BA~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2766~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO1F83~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO1D85~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO1611~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO1FB6~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2235~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO2159~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\CODEBU~1\plugins\MARKET~1\CO20CA~1.177\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PLUGIN~1.13@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@slack\TYPES@~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@slack\WEB-AP~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\ACTIVE~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@slack\SOCKET~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@slack\BOLT@3~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@slack\LOGGER~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@slack\OAUTH@~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\I18N@2~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\KEYED@~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\MAP@04~1.13@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\EVENT-~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\AUDIO@~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\BOUNDS~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SOLID~1\EVENT-~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SINDR~1\IS@46~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\VSCODE~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SIGST~1\BUNDLE~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\PRIMIT~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\TYPES@~2.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\TRANSF~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\TYPES@~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@shikijs\TYPES@~2.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SIGST~1\VERIFY~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SIMPL~1\ARGS-P~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SIMPL~1\ARGV-P~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SIGST~1\TUF@40~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SIGST~1\CORE@3~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SIGST~1\PROTOB~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@SIGST~1\SIGN@4~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@WEBCO~1\ENV@11~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\WEB-ST~1.0-7\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\WALK-U~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\VITEST~1.8@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\WEB-ST~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\YAML@2~1.1@@\browser\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\YALLIS~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\WHEN-E~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\VITE@7~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\VITE@7~1.10@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\VITE@6~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\VITE@8~1.12@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\VITE-P~1.10@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\VITE-P~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\VITE-P~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\YAML@2~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\BABEL-~1.12@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\BALANC~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ZOD-TO~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\AWS-SD~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ATOMIC~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\AWS4FE~1.18@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\AWS4FE~1.20@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\YOGA-L~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\YAML@2~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\YAML@2~1.3@@\browser\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ZOD-OP~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ZOD-TO~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ZOD-TO~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ZOD-TO~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\VENICE~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TINYEX~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TINYCO~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TINYBE~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TINYEX~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TLDTS@~1.30@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TINYRA~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TINY-I~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TAR@75~1.16@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TAR@75~1.13@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TAILWI~1.11@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TARN@3~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TINY-A~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TERSER~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TERRAC~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TLDTS-~1.30@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\URI-JS~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\UNSTOR~1.5@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\UNSTOR~1.0-F\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\UUID@1~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\VALIBO~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\UUID@8~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\UUID@8~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TS-DED~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TOUGH-~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TOAD-C~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TURNDO~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\UNCRYP~1.3@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ULID@3~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\TW-TO-~1.12@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ASYNC@~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\packages\PACKHE~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\packages\LAUNCH~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\packages\icons\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\packages\runner\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\packages\V8-SNA~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\packages\STDERR~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\AI-GAT~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\npm\VITE-D~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\packages\V8-SNA~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\packages\STDERR~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\npm\WEBPAC~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\packages\app\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.2\Cypress\RESOUR~1\app\npm\WEBPAC~3\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\AJV@61~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\DESKTO~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ACORN-~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\AGENT-~1.2@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\AGENT-~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ACORN@~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@webgpu\TYPES@~1.54@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\@zip.js\ZIPJS@~1.62@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ABORT-~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\runner\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.12.1\Cypress\RESOUR~1\app\packages\EXTENS~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\DESKTO~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\runner\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\4.2.0\Cypress\RESOUR~1\app\packages\EXTENS~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\AJV@81~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\npm\WEBPAC~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\npm\VITE-D~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\AJV-DR~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\npm\WEBPAC~2\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\packages\icons\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\packages\app\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\npm\WEBPAC~3\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ASTRIN~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ASTRO@~1.13@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ASTRO-~1.7@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ARIA-H~1.6@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\AJV-FO~1.1@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ANY-BA~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\ARCTIC~1.4@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\packages\LAUNCH~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\packages\app\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\npm\WEBPAC~3\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\npm\WEBPAC~2\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\packages\icons\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\packages\runner\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\packages\PACKHE~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\packages\LAUNCH~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\.bun\install\cache\AJV@82~1.0@@\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\packages\runner\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\packages\PACKHE~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\packages\STDERR~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\npm\WEBPAC~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.1\Cypress\RESOUR~1\app\npm\VITE-D~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\ADMINI~1\AppData\Local\Cypress\Cache\15.8.0\Cypress\RESOUR~1\app\packages\V8-SNA~1\dist | 同名 dist 但同级无 package.json，归属不明不删
+
+DRY-RUN 结束（未删除任何文件）。可回收 5.85 GB。确认后加 -Apply 执行。
+log=D:\Downloads\Marguerite\artifacts\disk-hygiene\DRY-RUN-20261110-010311.log

@@ -1,0 +1,19 @@
+﻿cargo : [1m[92m   Compiling[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 4027
++ ... et\intent'; cargo test -p marguerite-core --lib clarification_gate -- ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m   Com...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test` profile
+ [unoptimized + debuginfo]]8;;\ target(s) in 6m 29s
+[1m[92m     Running[0m unittests src\lib.rs (D:\cargo-target\intent\debug\deps\marguerite_core-7c84ac0795f7ca13.exe)
+
+running 2 tests
+CLARIFY_GATE blocked=3 skipped=4 released=2 false_blocks=0
+test gateway::chat::r72_send_fixes_tests::clarification_gate_reads_block_skip_release ... ok
+CLARIFY_GATE_LIVE blocked_model_calls=0 vague_model_calls=1
+test gateway::chat::r72_send_fixes_tests::clarification_gate_stops_before_model_call ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 6139 filtered out; finished in 18.76s
+

@@ -129,6 +129,30 @@ function Move-TauriSignature([string]$SourceInstaller, [string]$DestinationInsta
     Move-Item -LiteralPath $sigPath -Destination ($DestinationInstaller + '.sig') -Force
 }
 
+function Remove-UpdaterMetadata([string]$OutDir, [string[]]$InstallerNames) {
+    foreach ($installerName in $InstallerNames) {
+        $sigPath = Join-Path $OutDir "$installerName.sig"
+        if (Test-Path -LiteralPath $sigPath -PathType Leaf) {
+            Remove-Item -LiteralPath $sigPath -Force
+            Write-Step "removed stale updater signature: $sigPath"
+        }
+    }
+    $latestPath = Join-Path $OutDir 'latest.json'
+    if (Test-Path -LiteralPath $latestPath -PathType Leaf) {
+        Remove-Item -LiteralPath $latestPath -Force
+        Write-Step "removed stale updater manifest: $latestPath"
+    }
+    foreach ($installerName in $InstallerNames) {
+        $sigPath = Join-Path $OutDir "$installerName.sig"
+        if (Test-Path -LiteralPath $sigPath -PathType Leaf) {
+            throw "updater metadata cleanup failed: $sigPath still exists"
+        }
+    }
+    if (Test-Path -LiteralPath $latestPath -PathType Leaf) {
+        throw "updater metadata cleanup failed: $latestPath still exists"
+    }
+}
+
 function Write-Json([string]$Path, $Object) {
     $json = $Object | ConvertTo-Json -Depth 20
     $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -193,9 +217,8 @@ function Merge-DeepConfig($Base, $Override) {
 # Derives SHA256SUMS.txt, latest.json and build-manifest.json from the files that
 # actually sit in $OutDir. Everything that describes an artifact is measured on
 # disk here, so the ledger can never disagree with the shipped bytes:
-#   * a signature counts only when <installer>.sig exists AND carries bytes; an
-#     empty .sig is accepted by the Tauri updater and then fails verification on
-#     the client, so it has to read as "not signed" and is not hashed or shipped;
+#   * a signature counts only when <installer>.sig exists, carries bytes, and is
+#     not older than its installer; empty or stale signatures are removed;
 #   * signature files are hashed alongside installers, so SHA256SUMS.txt and the
 #     manifest describe the same set of files;
 #   * installers.msi / installers.nsis are derived from the shipped file names,
@@ -209,23 +232,46 @@ function Write-PackageLedger {
         [switch]$SkipUpdaterManifest
     )
 
-    $signatureFor = @{}
-    foreach ($installerName in $InstallerNames) {
-        $sigName = "$installerName.sig"
-        $sigPath = Join-Path $OutDir $sigName
-        if (-not (Test-Path -LiteralPath $sigPath -PathType Leaf)) { continue }
-        $sigBytes = [int64](Get-Item -LiteralPath $sigPath).Length
-        if ($sigBytes -le 0) {
-            Write-Warn "empty updater signature $sigName ignored; $installerName is listed as not signed."
-            continue
+    if ($SkipUpdaterManifest) {
+        Remove-UpdaterMetadata -OutDir $OutDir -InstallerNames $InstallerNames
+    } else {
+        $latestPath = Join-Path $OutDir 'latest.json'
+        if (Test-Path -LiteralPath $latestPath -PathType Leaf) {
+            Remove-Item -LiteralPath $latestPath -Force
+            Write-Step "removed previous updater manifest before ledger rebuild: $latestPath"
         }
-        $signatureFor[$installerName] = [ordered]@{ file = $sigName; bytes = $sigBytes }
+    }
+
+    $signatureFor = @{}
+    if (-not $SkipUpdaterManifest) {
+        foreach ($installerName in $InstallerNames) {
+            $sigName = "$installerName.sig"
+            $sigPath = Join-Path $OutDir $sigName
+            if (-not (Test-Path -LiteralPath $sigPath -PathType Leaf)) { continue }
+            $sigBytes = [int64](Get-Item -LiteralPath $sigPath).Length
+            if ($sigBytes -le 0) {
+                Write-Warn "empty updater signature $sigName ignored; $installerName is listed as not signed."
+                Remove-Item -LiteralPath $sigPath -Force
+                continue
+            }
+            $installerPath = Join-Path $OutDir $installerName
+            if ((Get-Item -LiteralPath $sigPath).LastWriteTimeUtc -lt
+                (Get-Item -LiteralPath $installerPath).LastWriteTimeUtc) {
+                Write-Warn "stale updater signature $sigName predates $installerName and was removed."
+                Remove-Item -LiteralPath $sigPath -Force
+                continue
+            }
+            $signatureFor[$installerName] = [ordered]@{ file = $sigName; bytes = $sigBytes }
+        }
     }
 
     $names = @()
     foreach ($installerName in $InstallerNames) { $names += $installerName }
     foreach ($installerName in $InstallerNames) {
         if ($signatureFor.ContainsKey($installerName)) { $names += $signatureFor[$installerName].file }
+    }
+    if ($SkipUpdaterManifest -and $names.Count -ne $InstallerNames.Count) {
+        throw "updater-disabled ledger contains updater signature artifacts"
     }
 
     $sums = foreach ($name in $names) {
@@ -537,6 +583,11 @@ if ($updaterKey -and
     # had already produced the installer (2026-11-10, measured). Feed the content.
     $env:TAURI_SIGNING_PRIVATE_KEY = (Get-Content -LiteralPath $keyPath -Raw).Trim()
 }
+if ($updaterKey -and -not $SkipUpdater -and
+    [string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD)) {
+    throw ("updater signing key was found but TAURI_SIGNING_PRIVATE_KEY_PASSWORD is missing; " +
+        "provide the controlled signing password, or pass -SkipUpdater for an explicitly updater-disabled candidate")
+}
 
 # The pubkey embedded in tauri.conf.json must be the pair of the signing key,
 # otherwise every updater artifact is unverifiable by installed clients.
@@ -845,6 +896,11 @@ $finalExeName = "${prefix}_${version}_x64-setup${unsignedSuffix}.exe"
 $finalMsi = Join-Path $outDir $finalMsiName
 $finalExe = Join-Path $outDir $finalExeName
 
+$installerNames = @()
+if ($msiPresent) { $installerNames += $finalMsiName }
+$installerNames += $finalExeName
+Remove-UpdaterMetadata -OutDir $outDir -InstallerNames $installerNames
+
 if ($msiPresent) {
     Move-Item -LiteralPath $msi[0].FullName -Destination $finalMsi -Force
 }
@@ -852,10 +908,6 @@ Move-Item -LiteralPath $exe[0].FullName -Destination $finalExe -Force
 
 if ($msiPresent) { Move-TauriSignature $msi[0].FullName $finalMsi }
 Move-TauriSignature $exe[0].FullName $finalExe
-
-$installerNames = @()
-if ($msiPresent) { $installerNames += $finalMsiName }
-$installerNames += $finalExeName
 
 # ---- 7-8. SHA256SUMS.txt / latest.json / build-manifest.json --------------
 # One function derives all three from the output directory, so a signature that

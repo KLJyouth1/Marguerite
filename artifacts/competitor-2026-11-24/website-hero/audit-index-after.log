@@ -1,0 +1,105 @@
+
+== 1440px 1440x900, 3 slides, each checked against its own bounds
+must fix: smallText 8, textCollision 1, deckPrint 1
+  smallText -> raise to >=12px (>=14px for running text); captions and chart ticks included
+    8.5px span.mg-nav__no "01" @759,75 [this width only]
+    8.5px span.mg-nav__no "02" @846,75 [this width only]
+    8.5px span.mg-nav__no "03" @933,75 [this width only]
+    8.5px span.mg-nav__no "04" @1034,75 [this width only]
+    8.5px span.mg-nav__no "01" @760,75 [this width only]
+    8.5px span.mg-nav__no "02" @847,75 [this width only]
+    8.5px span.mg-nav__no "03" @934,75 [this width only]
+    8.5px span.mg-nav__no "04" @1035,75 [this width only]
+  textCollision -> move, rotate, thin out or drop overlapping labels; do not overlay copy
+    button.splash__skip "跳过" @1350,834 x span "继续背景" @1327,845 [this width only]
+  deckPrint -> add landscape @page and @media print styles that print one slide per page with nothing clipped
+    no @page or @media print styles [this width only]
+inherited from baseline, reported and not resolved (a redesign fixes those where it restyles; say in the delivery that they stand): smallText 6, localPath 4, consoleError 2
+    smallText: 9.9px span.hero__seal-caption "SIX AGENTS · ONE CORE" @1040,637
+    smallText: 10.6px code "core/" @1032,1538
+    smallText: 10.6px code "gui/src-tauri/" @1076,1538
+    smallText: 10.6px code "core/src/gateway/" @1032,1642
+    smallText: 10.6px code "core/src/memory/" @1032,1747
+    smallText: 10.6px code "core/src/governance/" @1032,1851
+    localPath: link /assets/brand/favicon.ico
+    localPath: link /assets/brand/favicon.svg
+    localPath: link /assets/brand/apple-touch-icon-180.png
+    localPath: link /site.webmanifest
+    consoleError: Failed to load resource: net::ERR_FILE_NOT_FOUND
+    consoleError: Failed to load resource: net::ERR_FILE_NOT_FOUND
+advisory (look, act only if it hurts this brief): layoutAnimation 1
+  layoutAnimation: transition padding-left a.mg-group__link "产品总览桌面端、核心能力与适用场景↗" @85,347 -> animate transform or opacity instead of layout properties; an expanding row may animate its height once
+suppression markers honoured: aria-hidden="true" 22, reading surface 4
+    aria-hidden="true": span.mg-mobile__link-arrow "↗" @0,64
+    reading surface: article.cap-row "一个核心，两种外壳 Rust 内核同时产出库与二进制，C" @168,1511
+    reading surface: article.cap-row "本地优先网关 内嵌网关默认只监听 127.0.0.1:1" @168,1615
+    reading surface: article.cap-row "分层记忆 7 层记忆加 1 层经验，共 8 层。长期记忆" @168,1720
+    reading surface: article.cap-row "幻觉护栏 语法、语义、事实、契约四道闸依次过闸。不过闸就" @168,1824
+contrast not computable (images, gradients, overlays, canvas labels): 93 text elements; check on the screenshot
+
+== 768px 768x900
+must fix: edge 2
+  edge -> media running the full viewport width is full-bleed and already fine (one-edge bleed: mark it data-full-bleed); everything else keeps >=16px (mobile) / >=24px (desktop) from the named edge. Never pad a hero image to make this go away
+    23px from the right button.splash__skip "跳过" @690,1286 [this width only]
+    -46px from the right svg.brand-bloom__svg "" @504,8930 [this width only]
+inherited from baseline, reported and not resolved (a redesign fixes those where it restyles; say in the delivery that they stand): smallText 5, edge 1, localPath 4, consoleError 2
+    smallText: 10.6px code "core/" @24,1604
+    smallText: 10.6px code "gui/src-tauri/" @68,1604
+    smallText: 10.6px code "core/src/gateway/" @24,1744
+    smallText: 10.6px code "core/src/memory/" @24,1911
+    smallText: 10.6px code "core/src/governance/" @24,2078
+    edge: 10px from the right button.notice__close "" @714,18
+    localPath: link /assets/brand/favicon.ico
+    localPath: link /assets/brand/favicon.svg
+    localPath: link /assets/brand/apple-touch-icon-180.png
+    localPath: link /site.webmanifest
+    consoleError: Failed to load resource: net::ERR_FILE_NOT_FOUND
+    consoleError: Failed to load resource: net::ERR_FILE_NOT_FOUND
+advisory (look, act only if it hurts this brief): layoutAnimation 1
+  layoutAnimation: transition padding-left a.mg-group__link "产品总览桌面端、核心能力与适用场景↗" @0,40 -> animate transform or opacity instead of layout properties; an expanding row may animate its height once
+suppression markers honoured: aria-hidden="true" 22, reading surface 4
+    aria-hidden="true": span.mg-mobile__link-arrow "↗" @0,441
+    reading surface: article.cap-row "一个核心，两种外壳 Rust 内核同时产出库与二进制，C" @24,1507
+    reading surface: article.cap-row "本地优先网关 内嵌网关默认只监听 127.0.0.1:1" @24,1646
+    reading surface: article.cap-row "分层记忆 7 层记忆加 1 层经验，共 8 层。长期记忆" @24,1787
+    reading surface: article.cap-row "幻觉护栏 语法、语义、事实、契约四道闸依次过闸。不过闸就" @24,1954
+contrast not computable (images, gradients, overlays, canvas labels): 21 text elements; check on the screenshot
+
+== 390px 390x844
+must fix: edge 1
+  edge -> media running the full viewport width is full-bleed and already fine (one-edge bleed: mark it data-full-bleed); everything else keeps >=16px (mobile) / >=24px (desktop) from the named edge. Never pad a hero image to make this go away
+    -60px from the right svg.brand-bloom__svg "" @230,9537 [this width only]
+inherited from baseline, reported and not resolved (a redesign fixes those where it restyles; say in the delivery that they stand): smallText 5, edge 2, localPath 4, consoleError 2
+    smallText: 10.6px code "core/" @24,1890
+    smallText: 10.6px code "gui/src-tauri/" @68,1890
+    smallText: 10.6px code "core/src/gateway/" @24,2085
+    smallText: 10.6px code "core/src/memory/" @24,2279
+    smallText: 10.6px code "core/src/governance/" @24,2474
+    edge: 14px from the left p.notice__text "安装包内含离线 WebView2，断网也能装。看下载与校" @14,31
+    edge: 10px from the right button.notice__close "" @336,18
+    localPath: link /assets/brand/favicon.ico
+    localPath: link /assets/brand/favicon.svg
+    localPath: link /assets/brand/apple-touch-icon-180.png
+    localPath: link /site.webmanifest
+    consoleError: Failed to load resource: net::ERR_FILE_NOT_FOUND
+    consoleError: Failed to load resource: net::ERR_FILE_NOT_FOUND
+advisory (look, act only if it hurts this brief): leftEdge 1, layoutAnimation 1
+  leftEdge: content starts at x=24/124 in one column: div.hero__actions "下载桌面端 看 85 秒卡点版" @24,440 -> primary blocks in one column share one left content edge
+  layoutAnimation: transition padding-left a.mg-group__link "产品总览桌面端、核心能力与适用场景↗" @0,40 -> animate transform or opacity instead of layout properties; an expanding row may animate its height once
+suppression markers honoured: aria-hidden="true" 22, reading surface 4
+    aria-hidden="true": span.mg-mobile__link-arrow "↗" @0,532
+    reading surface: article.cap-row "一个核心，两种外壳 Rust 内核同时产出库与二进制，C" @24,1765
+    reading surface: article.cap-row "本地优先网关 内嵌网关默认只监听 127.0.0.1:1" @24,1932
+    reading surface: article.cap-row "分层记忆 7 层记忆加 1 层经验，共 8 层。长期记忆" @24,2127
+    reading surface: article.cap-row "幻觉护栏 语法、语义、事实、契约四道闸依次过闸。不过闸就" @24,2322
+contrast not computable (images, gradients, overlays, canvas labels): 15 text elements; check on the screenshot
+
+screenshots: D:\temp\design-audit-OsFSsf
+must-fix total: 13 distinct (per viewport 1440: 10, 768: 2, 390: 1; a finding both viewports show counts once)
+
+next:
+- fix the 13 must-fix finding(s) and re-run; deliver only when the total is 0.
+- 13 inherited hit(s) are reported, not resolved: say so in the delivery, so a must-fix total of 0 is not read as "no defects".
+- look at the screenshots (the first slide and any you are unsure of); a capture you have not looked at is not a review. Say what it communicates and where the eye lands first, and fix what contradicts the brief.
+- operate it in an available browser tool with real pointer input at each control's centre (e.g. page.mouse.click). For each core click, toggle, filter and submit: evaluate C:\Users\Administrator\.zcode\cli\plugins\cache\zcode-plugins-official\design\0.8.0\skills\design\scripts\probe.js in the page once, await designProbe.watch(), act, await designProbe.changes(), and act on its hints. Without scripting, compare screenshots before and after.
+- press ← / → and Space from the first slide to the last: one slide per press, page numbers match the real count, print preview is landscape with nothing clipped.

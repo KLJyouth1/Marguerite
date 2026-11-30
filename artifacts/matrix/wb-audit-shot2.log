@@ -1,0 +1,21 @@
+﻿{
+  "notice": null,
+  "apiProjects": 8,
+  "apiFindings": 20,
+  "apiBySeverity": {
+    "error": 0,
+    "warn": 10,
+    "info": 10
+  },
+  "uiRows": 20,
+  "rowsMatchApi": true,
+  "sub": "8 个工程 · 20 条结论 · 错误 0 / 待办 10 / 提示 10",
+  "overflowPx": 0,
+  "errRows": null,
+  "errRowsMatchApi": false,
+  "firstMsg": "生成未选片镜头状态为 generated，但没有选定成品",
+  "dirId": "st_a24eeeb4ba",
+  "hasAssetBtn": true,
+  "scopeText": "工程 渡轮十秒 · 验收 · 镜头 背影推近",
+  "errors": []
+}

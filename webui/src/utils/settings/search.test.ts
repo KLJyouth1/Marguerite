@@ -14,6 +14,11 @@ const sections = [
 ]
 
 describe('settings search', () => {
+  it('returns the visible sections in a matching localized group', () => {
+    const grouped = sections.map((s, i) => ({ ...s, groupLabel: i < 2 ? '核心配置' : '扩展' }))
+    expect(filterSettingsSections(grouped, '核心配置')).toEqual(grouped.slice(0, 2))
+  })
+
   it('returns every section for an empty query', () => {
     expect(filterSettingsSections(sections, '   ')).toEqual(sections)
   })

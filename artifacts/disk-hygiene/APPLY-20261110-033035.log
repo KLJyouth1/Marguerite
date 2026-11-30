@@ -1,0 +1,1369 @@
+== disk-hygiene APPLY == 2026-11-10 03:30:35
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[ENGINE] C:\ NTFS-MFT（417.62 GB vs 已用 445.88 GB）
+[SCAN] C:\ 417.62 GB / 3781517 files / 656891 dirs / 57.4s
+[ENGINE] D:\ NTFS-MFT（377.38 GB vs 已用 383.21 GB）
+[SCAN] D:\ 377.38 GB / 1768337 files / 304166 dirs / 29.3s
+[PHASE] 丢弃同路径重复上报 409 行
+[PHASE] dedupe 21075 -> 13182 candidates in 5.4s
+[TEMP] D:\temp 命中 0 个文件
+[TEMP] C:\windows\Temp 命中 0 个文件
+[PHASE] temp scan 0 files in 366.2s
+
+== TOP 50 占用（路径 | 大小 | 占用 | 归属 | 判定）==
+[ 1]   154.63 GB | C:\Users | 占用=否（子目录被 cargo.exe#33728 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 2]   154.55 GB | C:\Users\Administrator | 占用=否（子目录被 cargo.exe#33728 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 3]    95.11 GB | C:\Users\Administrator\AppData | 占用=否（子目录被 node.exe#15480 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 4]    94.73 GB | D:\SteamLibrary | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 5]    94.73 GB | D:\SteamLibrary\steamapps | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 6]    93.33 GB | D:\SteamLibrary\steamapps\downloading | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 7]    93.33 GB | D:\SteamLibrary\steamapps\downloading\3240220 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 8]    63.46 GB | D:\Downloads | 占用=否（子目录被 python.exe#35804 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 9]    51.48 GB | C:\Users\Administrator\AppData\Local | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[10]    45.00 GB | D:\Program Files | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[11]    43.58 GB | C:\Users\Administrator\AppData\Roaming | 占用=否（子目录被 node.exe#15480 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[12]    34.48 GB | D:\Program Files\Tencent | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[13]    34.08 GB | D:\Downloads\Marguerite | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[14]    29.26 GB | C:\Program Files | 占用=否（子目录被 node.exe#15480 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[15]    25.06 GB | D:\桌面 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[16]    23.98 GB | D:\桌面\Wechat\WeChat Files | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[17]    23.98 GB | D:\桌面\Wechat | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[18]    22.24 GB | C:\Windows | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[19]    21.13 GB | C:\Program Files (x86) | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[20]    19.71 GB | D:\桌面\Wechat\WeChat Files\wxid_usfth3sq6h0622 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[21]    17.63 GB | D:\Program Files\Tencent\MarvisData | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[22]    14.01 GB | D:\Program Files\Tencent\MarvisData\knowledgebase | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[23]    13.83 GB | D:\d | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[24]    13.82 GB | C:\ProgramData | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[25]    12.99 GB | D:\Downloads\Marguerite\third_party | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[26]    11.72 GB | D:\d\Downloads | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[27]    11.69 GB | D:\d\Downloads\Marguerite | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[28]    11.31 GB | D:\tp_check_d6 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[29]    11.31 GB | D:\tp_check_d6\debug | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[30]    10.43 GB | D:\d\Downloads\Marguerite\marguerite | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[31]    10.43 GB | D:\Downloads\Marguerite\third_party\external | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[32]    10.34 GB | D:\Program Files\Microsoft Visual Studio\2022 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[33]    10.34 GB | D:\Program Files\Microsoft Visual Studio\2022\Community | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[34]    10.34 GB | D:\Program Files\Microsoft Visual Studio | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[35]    10.12 GB | C:\ProgramData\Microsoft | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[36]    10.05 GB | C:\ProgramData\Microsoft\VisualStudio | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[37]    10.05 GB | C:\ProgramData\Microsoft\VisualStudio\Packages | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[38]     9.33 GB | D:\Downloads\Marguerite-wt-index-target | 占用=近 30 分钟内有写入 | cargo 构建产物 | KEEP：使用中，跳过：近 30 分钟内有写入
+[39]     9.33 GB | D:\Downloads\Marguerite-wt-index-target\debug | 占用=近 30 分钟内有写入 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[40]     8.67 GB | D:\cargo-target-guard-audit | 占用=否（子目录被 rustc.exe#34028 使用） | cargo 构建产物 | KEEP：使用中，跳过：近 30 分钟内有写入
+[41]     8.67 GB | D:\cargo-target-guard-audit\debug | 占用=否（子目录被 rustc.exe#34028 使用） | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[42]     8.59 GB | C:\Python314 | 占用=否（子目录被 python.exe#35804 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[43]     8.53 GB | D:\Documents | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[44]     8.44 GB | C:\Python314\Lib | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[45]     8.38 GB | C:\Python314\Lib\site-packages | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[46]     8.01 GB | C:\Windows\System32 | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[47]     7.44 GB | C:\Users\Administrator\Doubao | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[48]     7.42 GB | D:\temp | 占用=近 30 分钟内有写入 | 缓存/临时 | 保留：未命中白名单（不认识不删）
+[49]     7.41 GB | C:\Users\Administrator\Doubao\chats | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[50]     7.18 GB | D:\Documents\xwechat_files | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+
+== 判定汇总 ==
+pycache: 候选 11039 项 / 删除 554 项 / 0.11 GB
+web_dist: 候选 1336 项 / 删除 0 项 / 0.00 GB
+node_modules: 候选 304 项 / 删除 0 项 / 0.00 GB
+cargo_target: 候选 482 项 / 删除 3 项 / 8.83 GB
+pytest_cache: 候选 21 项 / 删除 1 项 / 0.00 GB
+temp_expired: 0 个文件 / 0.00 GB（判定 = 写入早于 7 天前 且 最近 1 天未被访问；其中严格「访问也早于 7 天」的 0 项）
+可回收合计: 8.94 GB
+
+== 保留清单（不删及原因）==
+[KEEP] 9.33 GB | D:\Downloads\Marguerite-wt-index-target | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 8.67 GB | D:\cargo-target-guard-audit | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 4.74 GB | C:\cargo-target-hollow | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 4.09 GB | D:\cargo-target-agent-bench | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 2.52 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\work-mode-projects\AI驱动自动化安全审计工具\src-tauri\target | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 2.44 GB | D:\cargo-target-routing | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 1.41 GB | D:\cargo-target-audit-mutation | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 1.33 GB | D:\cz-corebench-target | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 0.95 GB | C:\Users\Administrator\AppData\Roaming\npm\node_modules | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.86 GB | C:\Users\Administrator\.bun\install\global\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.85 GB | D:\Downloads\Marguerite\_archive\marguerite-agent-web\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.74 GB | C:\cargo-target-accept | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 0.68 GB | D:\Downloads\Marguerite\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.64 GB | D:\marg_target_silent | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 0.63 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\nexustar-api\desktop\src-tauri\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.39 GB | D:\Downloads\Marguerite\dsh-data\profiles\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.38 GB | C:\Users\Administrator\AppData\Local\Doubao\User Data\sandbox_runtime\.cache\node\npm-cache\_npx\b5e10b118beccd0f\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.35 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\nexustar-api\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.35 GB | C:\Users\Administrator\Documents\trae_projects\WeChatAgent\client\app\node_modules | 受保护：受保护根：C:\Users\Administrator\Documents
+[KEEP] 0.33 GB | D:\Downloads\Marguerite\_archive\marguerite-desktop\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.32 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\nexustar-api\desktop\sidecar\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.30 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\15.8.2\Cypress\resources\app\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.28 GB | D:\Trae CN\resources\app\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.28 GB | C:\Program Files\WorkBuddy\resources\app.asar.unpacked\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.26 GB | C:\Users\Administrator\.dsh\profiles\web\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.25 GB | C:\Users\Administrator\AppData\Local\Programs\TRAE SOLO CN\resources\app\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.25 GB | C:\Users\Administrator\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.24 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.12.1\Cypress\resources\app\packages\server\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.23 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\15.8.1\Cypress\resources\app\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.23 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\15.8.0\Cypress\resources\app\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.22 GB | C:\Users\Administrator\CodeBuddy\Projects\kljyouth\react-app\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.20 GB | C:\Program Files (x86)\Tencent\微信web开发者工具\resources\app.asar.unpacked\node_modules | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.20 GB | C:\Users\Administrator\AppData\Local\Programs\Trae\resources\app\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.20 GB | C:\Users\Administrator\.workbuddy\binaries\node\versions\22.22.2-6\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.19 GB | D:\Downloads\Marguerite\webui\node_modules | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 0.17 GB | C:\Program Files (x86)\perfectworldarena\resources\app.asar.unpacked\node_modules | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.17 GB | C:\Users\Administrator\Documents\trae_projects\Pad\frontend\node_modules | 受保护：受保护根：C:\Users\Administrator\Documents
+[KEEP] 0.17 GB | D:\Downloads\Marguerite-wt-ui-bench\webui\node_modules | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 0.16 GB | C:\Users\Administrator\AppData\Local\Doubao\User Data\Default\.doubao\agent_mode\workspace\.sessions\38450627651794178\agents\s_000R0gFnGCN\audit\audit-install\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.16 GB | D:\Downloads\Marguerite-wt-webui\webui\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.16 GB | D:\Downloads\Margerite-wt-e2e\webui\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.16 GB | D:\build-snap\2bcb415\webui\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.16 GB | D:\Downloads\Marguerite-wt-harness\webui\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.15 GB | D:\Downloads\Marguerite\.tmp\npmci\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.15 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.2.0\Cypress\resources\app\packages\server\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.14 GB | C:\Users\Administrator\Documents\trae_projects\WeChatAgent\node_modules | 受保护：受保护根：C:\Users\Administrator\Documents
+[KEEP] 0.13 GB | C:\Program Files\cursor\resources\app\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.13 GB | D:\Downloads\Marguerite\workbench\frontend\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.13 GB | C:\Users\Administrator\.qoderworkcn\workspace\mr2uv459663kthuk\gwwc_project\web\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.13 GB | D:\douyin\8.8.0\game_desktop_widget\resources\app.asar.unpacked\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.13 GB | D:\Downloads\Marguerite\gui\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.12 GB | C:\Users\Administrator\AppData\Local\Qianwen\User Data\qwen-agent\resources\packages\npm\local\sets\4f9c28ea712c2e425310a088700e94eb\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.12 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\node\node_modules | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.12 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.5\resources\app.asar.unpacked\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.12 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\resources\app.asar.unpacked\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.12 GB | C:\Users\Administrator\AppData\Local\OpenAI\Codex\runtimes\cua_node\2fbcd108736f9c20\bin\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.11 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\node\mcp_prewarm\node_modules | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.11 GB | C:\Users\Administrator\AppData\Roaming\kimi-desktop\daimon-bundle\app\daimon\node_modules | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.10 GB | D:\caches\npm\_npx\fa0ce8a694828b63\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.09 GB | D:\douyin\8.8.0\resources\app.asar.unpacked\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.09 GB | C:\Users\Administrator\Documents\trae_projects\Pad\backend\node_modules | 受保护：受保护根：C:\Users\Administrator\Documents
+[KEEP] 0.09 GB | C:\Program Files\WorkBuddy\share-target | 受保护：受保护根：C:\Program Files
+[KEEP] 0.09 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.6\resources\app.asar.unpacked\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.08 GB | C:\Users\Administrator\Documents\trae_projects\WeChatAgent\server\node_modules | 受保护：受保护根：C:\Users\Administrator\Documents
+[KEEP] 0.08 GB | C:\marg_src\gui\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.08 GB | C:\Users\Administrator\AppData\Roaming\JetBrains\IntelliJIdea2025.3\plugins\github-copilot-intellij\copilot-agent\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.08 GB | C:\Users\Administrator\AppData\Roaming\JetBrains\PyCharm2025.3\plugins\github-copilot-intellij\copilot-agent\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.08 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.Net.4.7.2.TargetingPack.Resources,version=4.7.3062.2,language=zh-CN | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.07 GB | C:\Users\Administrator\.trae-cn\assistant\2026-11-06\transcript-archive\work\node\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.07 GB | C:\Users\Administrator\AppData\Roaming\Trae CN\ModularData\ai-agent\work-mode-projects\6ac74bad0b78388e5eecbf92\04_代码骨架\server\node_modules | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.07 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.6\resources\extensions\qoder.office\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.07 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.7\resources\extensions\qoder.office\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.07 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.5\resources\extensions\qoder.office\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.07 GB | C:\Program Files\scnet-client\resources\app.asar.unpacked\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.07 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.Net.Cumulative.TargetingPack.Resources,version=4.8.9037.0,language=zh-CN | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.07 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.Net.4.8.TargetingPack.Resources,version=4.8.3761.2,language=zh-CN | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.06 GB | C:\Program Files (x86)\Common Files\Microsoft Shared\Phone Tools\12.0\Debugger\target | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.06 GB | C:\Users\Administrator\AppData\Roaming\qianfan-desktop-app\lightsandbox\node\node_modules | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.06 GB | C:\Users\Administrator\.qoderworkcn\workspace\mr2uv459663kthuk\gwwc_project\desktop\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.06 GB | D:\Downloads\Marguerite\.tmp\msi_extract_0217\PFiles\Marguerite\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.06 GB | D:\Downloads\Marguerite\.tmp\msi_extract_0217\PFiles\Marguerite\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.06 GB | D:\Trae CN\resources\app\extensions\byted-solo.builtin-mcp\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.05 GB | C:\Users\Administrator\AppData\Local\Doubao\User Data\sandbox_runtime\.cache\python\pyc-cache\Downloads\Marguerite\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.05 GB | C:\Program Files\Quark\7.4.7.1036\Resources\quantum_apps\quark-agent.asar.unpacked\engine\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.05 GB | C:\Program Files\Quark\7.4.2.1020\Resources\quantum_apps\quark-agent.asar.unpacked\engine\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.05 GB | D:\Program Files\Microsoft Visual Studio\2022\Community\CoreCon\Binaries\Phone Tools\Debugger\target | 受保护：受保护根：D:\Program Files
+[KEEP] 0.05 GB | C:\Program Files\WindowsApps\OpenAI.Codex_26.1016.6573.0_x64__2p2nqsd0c76g0\app\resources\cua_node\bin\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.05 GB | D:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\Extensions\Microsoft\Copilot\service\dist | 受保护：受保护根：D:\Program Files
+[KEEP] 0.05 GB | C:\Users\Administrator\AppData\Local\Microsoft\TypeScript\5.9\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.05 GB | D:\tp_check_d6\debug\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.05 GB | D:\tp_check_d6\debug\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.05 GB | D:\Downloads\Marguerite\third_party\local\GUI_Agent\.mimocode\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.05 GB | C:\Users\Administrator\.config\mimocode\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.05 GB | C:\Users\Administrator\.workbuddy\binaries\node\cli-connector-packages\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.05 GB | D:\marg_backups\0.2.14\installed-app\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.05 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\webui\dist | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.05 GB | D:\temp\tmp.K68Q0oHyoj\AppData\Local\Marguerite\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.05 GB | C:\Users\Administrator\AppData\Local\Marguerite\webui\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.05 GB | D:\Microsoft VS Code\resources\app\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.04 GB | D:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\Extensions\Microsoft\Python\Core\pylance\dist | 受保护：受保护根：D:\Program Files
+[KEEP] 0.04 GB | C:\marg_clean_install2\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.Net.4.8.TargetingPack,version=4.8.3761.2 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.04 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.Net.4.7.2.TargetingPack,version=4.7.3062.2 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.04 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.Net.4.7.1.TargetingPack,version=4.7.2558.2 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.04 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VisualStudio.MinShell.Targeted,version=18.4.11612.150,productarch=x64,machinearch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.04 GB | C:\Program Files\5EClient\resources\app.asar.unpacked\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.04 GB | D:\Program Files\Tencent\Marvis\Application\1.60.3200.327\resources\app.asar.unpacked\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.04 GB | D:\caches\npm\_npx\69c381f8ad94b576\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.04 GB | D:\Downloads\Marguerite-wt-survey-data\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.04 GB | D:\Downloads\Marguerite-wt-survey-data\gui\src-tauri\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | D:\Downloads\Marguerite\gui\src-tauri\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | D:\Downloads\Marguerite\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.04 GB | D:\Downloads\Marguerite\gui\src-tauri\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | D:\Downloads\Marguerite-wt-survey-data\gui\src-tauri\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | D:\temp\msi-extract\PFiles\Marguerite\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | D:\temp\msi-extract\PFiles\Marguerite\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | C:\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | C:\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | C:\Users\Administrator\WorkBuddy\xiaoyuangou\tools\baota_bridge\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.03 GB | D:\caches\npm\_npx\e05028111420be70\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.03 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\nexusops\desktop\sidecar\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | C:\Users\Administrator\AppData\Roaming\kimi-desktop\daimon-bundle\app\daimon\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-handoff\gui\src-tauri\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-handoff\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-handoff\gui\src-tauri\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\Downloads\Margerite-wt-e2e\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-harness\gui\src-tauri\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-harness\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-harness\gui\src-tauri\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-baseline2101092\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-hidden-bugs\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.03 GB | D:\build-snap\2bcb415\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.03 GB | D:\build-snap\2bcb415\gui\src-tauri\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\build-snap\2bcb415\gui\src-tauri\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\Downloads\Marguerite\_archive\pre-consolidation-20260824\.install-test2\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.03 GB | C:\Program Files (x86)\Tencent\微信web开发者工具\resources\vsextensions\node_modules | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.03 GB | C:\marg_clean_install\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\resources\pyengine\src\opensquilla\gateway\static\dist | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.03 GB | D:\temp\tmp.K68Q0oHyoj\AppData\Local\Marguerite\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\src\opensquilla\gateway\static\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.03 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\drone-explode\node_modules | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.03 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\drone-explode\node_modules | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.03 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T040658.366Z-32176-0\data\drone-explode\node_modules | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.03 GB | D:\temp\tmp.K68Q0oHyoj\AppData\Local\Marguerite\drone-explode\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.03 GB | C:\Users\Administrator\AppData\Local\Marguerite\drone-explode\node_modules | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.03 GB | D:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Microsoft\VisualStudio\NodeJs\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.03 GB | C:\Program Files\cursor\resources\app\extensions\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.03 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.50.18.0.Tools.HostX64.TargetX64.base,version=14.50.35727,chip=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.03 GB | C:\codex\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.03 GB | C:\Program Files\cursor\resources\app\extensions\cursor-agent-exec\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.03 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.6\resources\extensions\qoder.canvas\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.5\resources\extensions\qoder.canvas\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | D:\Downloads\Marguerite\.workbuddy-ai\tmp\dist_old2_145556\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\marg_clean_install\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | D:\Downloads\Marguerite\.workbuddy-ai\tmp\dist_old_143801\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | D:\Downloads\Marguerite\.workbuddy-ai\tmp\old-dist-2\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | D:\Downloads\Marguerite\.workbuddy-ai\tmp\old-dist-2026-10-13\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.44.17.14.Tools.HostX64.TargetX64.base,version=14.44.35225,chip=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.02 GB | C:\Program Files\WindowsApps\MicrosoftWindows.Client.WebExperience_525.31002.140.0_x64__cw5n1h2txyewy\Dashboard\WebContent\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.02 GB | C:\Users\Administrator\.mimocode\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\Users\Administrator\AppData\Local\Qianwen\User Data\qwen-agent\resources\packages\npm\local\sets\7c964d3400cb80971211a0c2561f2b90\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\Users\Administrator\.trae-cn\extensions\bmewburn.vscode-intelephense-client-1.18.5-universal\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\Users\Administrator\.trae\extensions\bmewburn.vscode-intelephense-client-1.18.5-universal\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\Program Files\cursor\resources\app\extensions\cursor-retrieval\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.02 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\resources\extensions\qoder.canvas\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.50.18.0.Tools.HostX86.TargetX64.base,version=14.50.35727 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.02 GB | C:\Windows\System32\node_modules | 受保护：受保护根：C:\Windows
+[KEEP] 0.02 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.50.18.0.Tools.HostX64.TargetX86.base,version=14.50.35727,chip=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.02 GB | C:\Users\Administrator\.trae-cn\assistant\2026-11-04\resume\work\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.44.17.14.Tools.HostX86.TargetX64.base,version=14.44.35225 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.02 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.44.17.14.Tools.HostX64.TargetX86.base,version=14.44.35225,chip=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.02 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.50.18.0.Tools.HostX86.TargetX86.base,version=14.50.35727 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.02 GB | C:\0.6.3\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\Program Files\ZCode\resources\glm\packages\zcode-cua-plugin\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.02 GB | C:\0.5.14\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\Users\Administrator\AppData\Local\Tencent\QQBrowser\User Data\Default\Extensions\pgloncadmfepdmepgfdflnkpfhegndja\0.2.27_0\vditor\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\Program Files\ZCode\resources\tools\cua-helper\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.02 GB | C:\Users\Administrator\AppData\Local\Microsoft\TypeScript\5.8\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\qoder-marketplace\office-docx\0.4.0\runtime\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.44.17.14.Tools.HostX86.TargetX86.base,version=14.44.35225 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.02 GB | C:\Users\Administrator\.trae\extensions\.65143d1e-c4e4-4172-8800-b081e39c3081\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\Program Files\ZCode\resources\glm\packages\browser-use-plugin\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.02 GB | C:\Program Files\ZCode\resources\glm\packages\node-repl-host\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.02 GB | C:\Users\Administrator\AppData\Roaming\qianfan-desktop-app\qianfan_desk_xdg\4b73a84639a54c58b5d585396f242061\cache\.bun\install\cache\pyright@1.1.414@@registry.npmmirror.com@@@1\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.02 GB | C:\Users\Administrator\AppData\Local\Programs\TRAE SOLO CN\resources\app\extensions\byted-solo.builtin-mcp\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\detachhead.basedpyright-1.31.6\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\Users\Administrator\AppData\Roaming\qianfan-desktop-app\qianfan_desk_xdg\4b73a84639a54c58b5d585396f242061\cache\.bun\install\cache\pyright@1.1.409@@@1\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.02 GB | C:\Users\Administrator\AppData\Local\Qianwen\User Data\qwen-agent\resources\packages\npm\local\sets\c93eec0c673abf94f536224edbd52759\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\ProgramData\chocolatey\lib\grafana\tools\grafana-12.3.1\public\app\plugins\datasource\tempo\dist | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.02 GB | C:\Users\Administrator\.vscode\extensions\github.copilot-chat-0.36.2\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\marg_src\gui\src-tauri\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | D:\d\Downloads\Marguerite\marguerite\.ct_full_1786687665\debug\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | D:\d\Downloads\Marguerite\marguerite\tv2\debug\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.2.0\Cypress\resources\app\packages\electron\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | D:\Downloads\Marguerite\third_party\external\opensquilla\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.12.1\Cypress\resources\app\packages\electron\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | D:\Microsoft VS Code\resources\app\extensions\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\Users\Administrator\AppData\Local\Programs\Trae\resources\app\extensions\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | D:\Trae CN\resources\app\extensions\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\Users\Administrator\AppData\Local\com.crow5.desktop\crow5\bin\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | C:\Program Files\WorkBuddy\resources\app.asar.unpacked\cli\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.02 GB | C:\Program Files\WorkBuddy\resources\app.asar.unpacked\cli\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\work-mode-projects\AI驱动自动化安全审计工具\node_modules | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.7\resources\extensions\qoder.sites\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.6\resources\extensions\qoder.sites\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.5\resources\extensions\qoder.sites\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\Administrator\.trae\extensions\.207045e0-87f4-423a-8cf8-7be03c0ae210\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | D:\douyin\8.8.0\tray\resources\app.asar.unpacked\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\.trae-cn\extensions\.bc182957-4f7f-498c-97b2-010352d58cfc\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Program Files\JetBrains\IntelliJ IDEA 2025.3.1\plugins\javascript-plugin\jsLanguageServicesImpl\typescript\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.01 GB | C:\plugins\javascript-plugin\jsLanguageServicesImpl\typescript\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\resources\extensions\qoder.office\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\test_gateway\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\search\resources\ilinkres_9eab8389\226\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.01 GB | C:\Program Files\nodejs\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\3e233066bcf25d68affb45c5fef62264\xworker\search\resources\ilinkres_9eab8389\201\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\3e233066bcf25d68affb45c5fef62264\xworker\search\resources\ilinkres_9eab8389\200\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.01 GB | C:\Users\Administrator\npm-cache\_npx\600081e5c584a85c\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | D:\caches\npm\_npx\600081e5c584a85c\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | D:\Program Files\Tencent\Marvis\MarvisHost\1.60.3000.145\binaries\node\current\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | D:\Program Files\Tencent\Marvis\MarvisHost\1.60.3200.39\binaries\node\current\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | C:\Program Files\WindowsApps\OpenAI.Codex_26.1016.6573.0_x64__2p2nqsd0c76g0\app\resources\app.asar.unpacked\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Roaming\360se6\Application\components\Node\node_modules | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.01 GB | C:\Users\Administrator\Tools\node\node-v23.9.0-win-x64\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.Net.4.6.TargetingPack,version=4.6.81.2 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\cb2386363cd04514c8de41b3fa5df0b0\xworker\search\resources\ilinkres_9eab8389\172\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Programs\Trae\resources\app\extensions\byted-solo.builtin-mcp\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\plugins\nodeJS\js\ts-file-loader\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Program Files\JetBrains\IntelliJ IDEA 2025.3.1\plugins\nodeJS\js\ts-file-loader\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Doubao\User Data\sandbox_runtime\bases\772984f6fd3a8ae0ae7d2422cd7c2bfa\node\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\site-packages\artifact_tool_v2\bin\node_modules | 受保护：已安装第三方包目录
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Roaming\qianfan-desktop-app\qianfan_desk_xdg\4b73a84639a54c58b5d585396f242061\cache\.bun\install\cache\pyright@1.1.413@@registry.npmmirror.com@@@1\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.01 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T040658.366Z-32176-0\data\line_counter\target | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.01 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\line_counter\target | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.01 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\line_counter\target | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.01 GB | D:\douyin\8.8.0\tray\resources\lynx-douyin.asar.unpacked\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Marguerite\_secrev\gateway\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.01 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\_secrev\gateway\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.01 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\_secrev\gateway\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.01 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T040658.366Z-32176-0\data\_secrev\gateway\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.50.18.0.CA.Ext.Hostx64.Targetx64.base,version=14.50.35727,chip=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.50.18.0.CA.Ext.Hostx64.Targetx86.base,version=14.50.35727,chip=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | D:\Program Files\Tencent\Marvis\Application\1.60.3000.228\marvisnode\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | D:\Program Files\Tencent\MarvisData\Component\Marvis\marvisnode\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\resources\extensions\qoder.sites\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Program Files\Quark\7.4.7.1036\Resources\app.asar.unpacked\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.01 GB | C:\Program Files\Quark\7.4.2.1020\Resources\app.asar.unpacked\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.01 GB | C:\Program Files\WorkBuddy\resources\app.asar.unpacked\resources\extensions\workbuddy-baas-v2\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\test_engine\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Marguerite\line_counter\target | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.01 GB | C:\Program Files\Python310\Lib\__pycache__ | 受保护：受保护根：C:\Program Files
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Qianwen\User Data\qwen-agent\resources\package_managers\npm\10.9.2\package\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.50.18.0.CA.Ext.Hostx86.Targetx86.base,version=14.50.35727 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.50.18.0.CA.Ext.Hostx86.Targetx64.base,version=14.50.35727 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VisualStudio.MinShell.Targeted,version=17.14.36915.13,productarch=x86 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | C:\Users\Administrator\WorkBuddy\2026-05-12-task-1\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\WorkBuddy\20260427203458\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite28e098851253e34f4777f7ca024236fd\main\157\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite28e098851253e34f4777f7ca024236fd\main\174\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.01 GB | C:\marg_clean_install2\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | D:\Program Files\Tencent\MarvisData\Component\MarvisAgent\MarvisAgent\skills\agent-browser\scripts\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | D:\Program Files\Tencent\Marvis\MarvisAgent\1.60.3000.716\skills\agent-browser\scripts\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | D:\Program Files\Tencent\Marvis\MarvisAgent\1.60.3200.29\skills\agent-browser\scripts\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VisualStudio.Community.ProductArch.Targeted,version=18.4.11603.167,productarch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VisualStudio.Community.ProductArch.Targeted,version=17.14.36811.4,productarch=x86 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | C:\Program Files (x86)\Tencent\微信web开发者工具\resources\vsextensions\ms-azuretools.vscode-docker-1.8.1\dist | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.01 GB | D:\Trae CN\resources\app\extensions\byted-icube.python-enhance\out\client\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Programs\Trae\resources\app\extensions\byted-icube.python-enhance\out\client\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\ms-python.python-2025.16.0-win32-x64\out\client\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\.qoder\extensions\ms-python.python-2025.16.0-win32-x64\out\client\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\.trae-cn\extensions\ms-python.python-2026.4.0-universal\out\client\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\.codebuddy\extensions\ms-python.python-2026.4.0-universal\out\client\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Tencent\QQBrowser\User Data\Default\Extensions\pgloncadmfepdmepgfdflnkpfhegndja\0.2.27_0\xmind_reader\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\0.4.2\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\test_sandbox\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Microsoft\TypeScript\4.1\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\kwpsblankgenerate_3.1.0.492\res\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.01 GB | C:\Users\Administrator\.codex\.tmp\bundled-marketplaces\openai-bundled\plugins\browser\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\.codex\plugins\cache\openai-bundled\browser\26.1016.51333\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\.codex\.tmp\bundled-marketplaces\openai-bundled\plugins\chrome\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\nexustar-website.frozen-20260806\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.7\resources\extensions\qoder.knowledge.center\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.5\resources\extensions\qoder.knowledge.center\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.6\resources\extensions\qoder.knowledge.center\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | D:\Program Files\Microsoft Visual Studio\2022\Community\VC\vcpkg\vcpkg-artifacts\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\test_skills\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.WindowsDesktop.TargetingPack.10.0.10.0.5,version=18.4.11612.102,machinearch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\resources\extensions\qoder.knowledge.center\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.WindowsDesktop.TargetingPack.10.0.10.0.5,version=18.4.11612.102,machinearch=x86 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | D:\Downloads\Marguerite\third_party\external\_GUI_Agent_archived_20260713\gwwc\web\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VisualStudio.Community.VB.Targeted,version=18.4.11506.43,productarch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | D:\Downloads\Marguerite\third_party\external\_GUI_Agent_archived_20260713\outputs\interactive-3d-avatar\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.01 GB | C:\Users\Administrator\.trae-cn\extensions\vscjava.vscode-maven-0.45.3-universal\jdtls.ext\com.microsoft.java.maven.plugin\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.01 GB | C:\Users\Administrator\.codebuddy\extensions\vscjava.vscode-maven-0.45.3-universal\jdtls.ext\com.microsoft.java.maven.plugin\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.01 GB | C:\Users\Administrator\.trae\extensions\vscjava.vscode-maven-0.45.3-universal\jdtls.ext\com.microsoft.java.maven.plugin\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.01 GB | C:\ms-python.debugpy-2025.14.0-win32-x64\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.2.0\Cypress\resources\app\packages\network\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\3e233066bcf25d68affb45c5fef62264\xworker\liteapp\local\packages\wxalite2fd372f050eecd471a4392786dfae78c\main\10084\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite2fd372f050eecd471a4392786dfae78c\main\10084\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.01 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\cb2386363cd04514c8de41b3fa5df0b0\xworker\liteapp\local\packages\wxalite2fd372f050eecd471a4392786dfae78c\main\10084\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.01 GB | C:\Program Files (x86)\Tencent\微信web开发者工具\resources\vsextensions\eamodio.gitlens-11.2.1\dist | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.AspNetCore.TargetingPack.10.0.10.0.5,version=18.4.11612.102,machinearch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.AspNetCore.TargetingPack.10.0.10.0.5,version=18.4.11612.102,machinearch=x86 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | C:\Users\Administrator\.trae\extensions\xdebug.php-debug-1.40.2-universal\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\Users\Administrator\.trae-cn\extensions\xdebug.php-debug-1.40.2-universal\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.DiagnosticsHub.Runtime.Targeted,version=18.4.36929.3,productarch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.01 GB | C:\Program Files\QianwenApp\5.1.5.294\Resources\quantum_apps\cowork-agent-host.asar.unpacked\engine\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.01 GB | C:\ProgramData\chocolatey\lib\grafana\tools\grafana-12.3.1\public\app\plugins\datasource\azuremonitor\dist | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Program Files\ZCode\resources\app.asar.unpacked\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VisualStudio.Community.VB.Targeted,version=17.14.36015.10,productarch=x86 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\qianfan-desktop-app\lightsandbox\python-ext\Lib\site-packages\pymupdf\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.NetCore.TargetingPack.10.0.10.0.5,version=18.4.11612.102,machinearch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Program Files\ZCode\resources\glm\packages\node-repl-host\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\node-repl-host\0.6.0\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.NetCore.TargetingPack.10.0.10.0.5,version=18.4.11612.102,machinearch=x86 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.12.1\Cypress\resources\app\packages\network\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\torch\_inductor\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\torch\_inductor\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\torch\_inductor\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\ProgramData\chocolatey\lib\grafana\tools\grafana-12.3.1\public\app\plugins\datasource\grafana-postgresql-datasource\dist | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.NetCore.TargetingPack.8.0.8.0.25,version=18.4.11602.120,machinearch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.NetCore.TargetingPack.8.0.8.0.25,version=18.4.11602.120,machinearch=x86 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\ProgramData\chocolatey\lib\grafana\tools\grafana-12.3.1\public\app\plugins\datasource\mysql\dist | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\ProgramData\chocolatey\lib\grafana\tools\grafana-12.3.1\public\app\plugins\datasource\mssql\dist | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Program Files (x86)\Common Files\Oracle\Java\java8path_target_403872890 | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.12.1\Cypress\resources\app\packages\rewriter\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\numpy\_core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\numpy\_core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\manim\Lib\site-packages\numpy\_core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\cursor\resources\app\extensions\cursor-retrieval\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Python\Python314\site-packages\matplotlib\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\cursor\resources\app\extensions\cursor-retrieval\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\work-mode-projects\AI驱动自动化安全审计工具\daemon\.venv\Lib\site-packages\numpy\_core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\numpy\_core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\numpy\_core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\numpy\_core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\qianfan-desktop-app\lightsandbox\python-ext\Lib\site-packages\numpy\_core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\numpy\_core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\numpy\_core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\numpy\_core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.12.1\Cypress\resources\app\packages\https-proxy\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.2.0\Cypress\resources\app\packages\https-proxy\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.44.17.14.CA.Ext.Hostx64.Targetx64.base,version=14.44.35214,chip=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.44.17.14.CA.Ext.Hostx64.Targetx86.base,version=14.44.35214,chip=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.DiagnosticsHub.Runtime.ExternalDependencies.Targeted,version=18.4.11602.120,productarch=neutral,machinearch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\work-mode-projects\AI驱动自动化安全审计工具\daemon\.venv\Lib\site-packages\pygments\lexers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\cursor\resources\app\extensions\cursor-always-local\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\cursor\resources\app\extensions\cursor-always-local\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.2.0\Cypress\resources\app\packages\launcher\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.12.1\Cypress\resources\app\packages\launcher\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\test_tools\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.WindowsDesktop.TargetingPack.8.0.8.0.25,version=18.4.11602.120,machinearch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.WindowsDesktop.TargetingPack.8.0.8.0.25,version=18.4.11602.120,machinearch=x86 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\_secrev\tools\builtin\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\_secrev\tools\builtin\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T040658.366Z-32176-0\data\_secrev\tools\builtin\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\_secrev\tools\builtin\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Program Files\cursor\resources\app\extensions\microsoft-authentication\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\Documents\trae_projects\WeChatAgent\client\app\dist | 受保护：受保护根：C:\Users\Administrator\Documents
+[KEEP] 0.00 GB | C:\Program Files\Grok Bot\resources\app.asar.unpacked\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\scipy\stats\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\scipy\stats\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\src\opensquilla\gateway\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\resources\pyengine\src\opensquilla\gateway\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\scipy\stats\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\scipy\stats\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\scipy\stats\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\python\Lib\site-packages\pypdf\_codecs\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\pygments\lexers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\pygments\lexers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.7\resources\extensions\qoder.knowledge.center\cli\qoder-qmind\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.5\resources\extensions\qoder.knowledge.center\cli\qoder-qmind\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.6\resources\extensions\qoder.knowledge.center\cli\qoder-qmind\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\scipy\stats\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\scipy\stats\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\3021\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\3026\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.CodeCoverage.Console.Targeted,version=18.4.0.2607703,productarch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\resources\extensions\qoder.knowledge.center\cli\qoder-qmind\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2924\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2912\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2877\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2855\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\pygments\lexers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\pygments\lexers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\pygments\lexers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\pygments\lexers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\pygments\lexers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\pygments\lexers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.12.1\Cypress\resources\app\packages\proxy\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.2.0\Cypress\resources\app\packages\proxy\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Python\Python313\site-packages\pygments\lexers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2796\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2761\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\test_cli\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\ProgramData\chocolatey\lib\grafana\tools\grafana-12.3.1\public\app\plugins\datasource\loki\dist | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2742\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\3e233066bcf25d68affb45c5fef62264\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2742\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2719\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\_secrev\sandbox\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\_secrev\sandbox\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\_secrev\sandbox\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T040658.366Z-32176-0\data\_secrev\sandbox\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.AspNetCore.TargetingPack.8.0.8.0.25-servicing.26112.25,version=18.4.11602.120,machinearch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2645\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2631\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2604\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\0.5.14\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\scipy\stats\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\scipy\stats\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\scipy\stats\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2570\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2513\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2411\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2393\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\2351\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\transformers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\transformers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\transformers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.CodeCoverage.Console.Targeted,version=17.14.3.2532702,productarch=x86 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.44.17.14.CA.Ext.Hostx86.Targetx64.base,version=14.44.35214 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VC.14.44.17.14.CA.Ext.Hostx86.Targetx86.base,version=14.44.35214 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.DiagnosticsHub.Instrumentation.Targeted,version=18.4.36929.3,productarch=neutral,machinearch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Python\Python314\site-packages\matplotlib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.12.1\Cypress\resources\app\packages\socket\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.2.0\Cypress\resources\app\packages\socket\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisAgent\1.60.3000.716\runtime\python311\Lib\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisAgent\1.60.3200.29\runtime\python311\Lib\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\Program Files\Tencent\MarvisData\Component\MarvisAgent\MarvisAgent\runtime\python311\Lib\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\torch\_inductor\codegen\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\torch\_inductor\codegen\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\torch\_inductor\codegen\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\360se6\User Data\Default\Extensions\conndepjnfnkleoffleijhlohmffmecd\0.0.24_0\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.AspNetCore.TargetingPack.8.0.8.0.25-servicing.26112.25,version=18.4.11602.120,machinearch=x86 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\15.8.1\Cypress\resources\app\packages\server\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\15.8.0\Cypress\resources\app\packages\server\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\15.8.2\Cypress\resources\app\packages\server\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\test_onboarding\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\torch\testing\_internal\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\torch\testing\_internal\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\torch\testing\_internal\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\cursor\resources\app\extensions\cursor-mcp\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\python\Lib\site-packages\matplotlib\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\Python310\Lib\site-packages\matplotlib\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\torch\_dynamo\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\torch\_dynamo\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\torch\_dynamo\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\_archive\marguerite-desktop\release\win-unpacked\resources\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\_archive\marguerite-agent-web\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\_archive\marguerite-desktop\resources\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Program Files\cursor\resources\app\extensions\cursor-resolver-helper\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | D:\Trae CN\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\test_session\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\torch\_dynamo\variables\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\torch\_dynamo\variables\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\torch\_dynamo\variables\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\Embedded\Content\ServiceHub\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\anaconda3\Lib\site-packages\panel_material_ui\dist | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\TRAE SOLO CN\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\python\Lib\site-packages\pygments\lexers\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\torch\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\torch\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\torch\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\nexustar-ui.frozen-20260806\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\qianfan-desktop-app\lightsandbox\python\Lib\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\JetBrains\IntelliJIdea2025.3\javascript\typings\express\5.0.6\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\Trae\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Program Files\WorkBuddy\resources\vendor\python\Lib\__pycache__ | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisHost\1.60.3000.145\binaries\python\current\Lib\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisHost\1.60.3200.39\binaries\python\current\Lib\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite1bb2f5d7cc00eda04a5fa173bf6643b8\main\1426\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\kpubaigcbox\res\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\3e233066bcf25d68affb45c5fef62264\xworker\liteapp\local\packages\wxalite1bb2f5d7cc00eda04a5fa173bf6643b8\main\1236\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\test_recovery\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\python\Lib\site-packages\scipy\stats\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\3e233066bcf25d68affb45c5fef62264\xworker\liteapp\local\packages\wxalite1bb2f5d7cc00eda04a5fa173bf6643b8\main\1132\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\sympy\polys\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\sympy\polys\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\sympy\polys\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\kpubaigcbox_3.1.0.10301\res\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\kpubaigcbox_3.1.0.10350\res\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.NetStandard.TargetingPack.2.1.2.1.0,version=18.4.11505.171,chip=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\qing_3.1.0.19595\wpsbox\mui\default\html\wpsclouddisk\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\qing_3.1.0.20010\wpsbox\mui\default\html\wpsclouddisk\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Program Files\cursor\resources\app\extensions\cursor-commits\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\liteapppccomponents\assets\12\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\3e233066bcf25d68affb45c5fef62264\xworker\liteapp\local\packages\liteapppccomponents\assets\12\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\cb2386363cd04514c8de41b3fa5df0b0\xworker\liteapp\local\packages\liteapppccomponents\assets\10\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\qianfan-desktop-app\qianfan_desk_xdg\4b73a84639a54c58b5d585396f242061\cache\.bun\install\cache\typescript@7.0.2@@registry.npmmirror.com@@@1\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\unit\cli\tui\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\kpdfaigcbox_3.1.0.26582\res\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Python314\Lib\site-packages\impacket\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Python314\Lib\__pycache__ | 受保护：已安装 Python 运行时
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\kpdfaigcbox_3.1.0.23857\res\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Program Files\cursor\resources\app\extensions\markdown-language-features\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Program Files (x86)\Tencent\微信web开发者工具\resources\vsextensions\markdown-language-features\dist | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\1717\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\1118\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\1592\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\1197\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\cb2386363cd04514c8de41b3fa5df0b0\xworker\liteapp\local\packages\wxalite7f2b757eb3c356d7b3d4291ded2f7743\main\1197\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\_secrev\sandbox\backend\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\_secrev\sandbox\backend\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\_secrev\sandbox\backend\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T040658.366Z-32176-0\data\_secrev\sandbox\backend\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\test_channels\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.12.1\Cypress\resources\app\packages\extension\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\4.2.0\Cypress\resources\app\packages\extension\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VisualStudio.Platform.Terminal.Targeted,version=18.4.11512.96,productarch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Program Files\dotnet\packs\Microsoft.NET.Runtime.MonoTargets.Sdk | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\Application\1.60.3200.327\win32-native\agent-bridge\CodeAgent\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | C:\Program Files\cursor\resources\app\extensions\cursor-agent-worker\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\src\opensquilla\engine\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\resources\pyengine\src\opensquilla\engine\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\python\Lib\site-packages\numpy\_core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\Python310\Lib\site-packages\numpy\_core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\kpdfaigcbox\res\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\qianfan-desktop-app\lightsandbox\python-ext\Lib\site-packages\pandas\core\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\kmultcatalog\res\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\wpsbox\mui\default\html\wpsclouddisk\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\test_migration\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.Icecap.Analysis.Targeted,version=18.4.11602.120,chip=x64,productarch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Program Files (x86)\Tencent\微信web开发者工具\resources\vsextensions\ms-vscode.node-debug2\node_modules | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.00 GB | C:\Program Files\Python310\Lib\idlelib\__pycache__ | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\kmultcatalog_3.1.0.1891\res\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\sympy\core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\sympy\core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\sympy\core\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\python\Lib\site-packages\sqlalchemy\orm\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\huggingface_hub\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\huggingface_hub\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\huggingface_hub\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files (x86)\Tencent\微信web开发者工具\resources\vsextensions\git\dist | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\resources\pyengine\src\opensquilla\provider\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\src\opensquilla\provider\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Program Files\WorkBuddy\resources\app.asar.unpacked\resources\plugins\workbuddy-builtin\builtin-plugins\weixinpay\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\.workbuddy\plugins\cache\workbuddy-builtin\weixinpay\1.6.110\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\python\Lib\site-packages\sqlalchemy\sql\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VisualStudio.Community.CSharp.Targeted,version=18.4.11506.43,productarch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\sympy\polys\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\sympy\polys\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\sympy\polys\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\cursor\resources\app\extensions\html-language-features\server\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\node\mcp_proxy_bootstrap\node_modules | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\scipy\optimize\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\scipy\optimize\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\src\opensquilla\session\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\Documents\trae_projects\Pad\frontend\dist | 受保护：受保护根：C:\Users\Administrator\Documents
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\python\Lib\site-packages\matplotlib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\test_engine\turn_runner\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Program Files\Python310\Lib\site-packages\matplotlib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\cursor\resources\app\extensions\cursor-browser-automation\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\ProgramData\chocolatey\lib\grafana\tools\grafana-12.3.1\public\app\plugins\datasource\cloud-monitoring\dist | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\plugins\vuejs-plugin\vue-language-tools\typescript-plugin\3.0.1\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Program Files\JetBrains\IntelliJ IDEA 2025.3.1\plugins\vuejs-plugin\vue-language-tools\typescript-plugin\3.0.1\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\scipy\optimize\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\scipy\optimize\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\PIL\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\manim\Lib\site-packages\PIL\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\PIL\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VisualStudio.Community.CSharp.Targeted,version=17.14.36015.10,productarch=x86 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\resources\node-repl\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.7\resources\node-repl\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.5\resources\node-repl\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.6\resources\node-repl\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\python\Lib\site-packages\scipy\stats\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\WindowsApps\OpenAI.Codex_26.1016.6573.0_x64__2p2nqsd0c76g0\app\resources\plugins\openai-bundled\plugins\browser\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\scipy\optimize\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\scipy\optimize\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\scipy\optimize\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\scipy\optimize\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\scipy\optimize\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\scipy\optimize\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\torch\_inductor\fx_passes\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\torch\_inductor\fx_passes\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\torch\_inductor\fx_passes\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\qing_3.1.0.20010\wpsbox\mui\default\html\cloudsettingsdlg\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\yunbox_3.1.0.8595\mui\default\html\cloudsettingsdlg\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\kingsoft\wps\addons\pool\win-i386\qing_3.1.0.19595\wpsbox\mui\default\html\cloudsettingsdlg\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Program Files\ZCode\resources\glm\packages\android-emulator-plugin\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\0.1.0\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\manim\Lib\site-packages\numpy\lib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\numpy\lib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\numpy\lib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\Trae CN\resources\app\extensions\byted-icube.trae-tob-git-ai-vscode\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\Trae\resources\app\extensions\byted-icube.trae-tob-git-ai-vscode\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\sympy\polys\benchmarks\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\sympy\polys\benchmarks\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\sympy\polys\benchmarks\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\Python310\Lib\pydoc_data\__pycache__ | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\python\Lib\site-packages\sympy\polys\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\ZCode\resources\glm\packages\ios-simulator-plugin\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\python\Lib\site-packages\pandas\core\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\Python310\Lib\site-packages\pandas\core\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files (x86)\Tencent\微信web开发者工具\resources\vsextensions\html-language-features\server\dist | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\PIL\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\PIL\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\PIL\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\qianfan-desktop-app\lightsandbox\python-ext\Lib\site-packages\PIL\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\QQ\qqex\dynamic_package\exMiniDocV2\3.10.24.259\application.asar.unpacked\node_modules | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\work-mode-projects\AI驱动自动化安全审计工具\daemon\.venv\Lib\site-packages\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\scipy\signal\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\scipy\signal\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\qianfan-desktop-app\lightsandbox\python-ext\Lib\site-packages\pandas\tests\frame\methods\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\work-mode-projects\AI驱动自动化安全审计工具\daemon\.venv\Lib\site-packages\numpy\lib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files (x86)\Tencent\微信web开发者工具\resources\vsextensions\hookyqr.beautify-1.5.1\node_modules | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\work-mode-projects\AI驱动自动化安全审计工具\daemon\.venv\Lib\site-packages\_pytest\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalite0c45e912005759856ea55eb382e8c509\main\119\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Program Files (x86)\Tencent\微信web开发者工具\resources\vsextensions\wxml-language-features\server\dist | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Tencent\QQBrowser\User Data\Default\Extensions\iimmlgpgihkfacdinpdndpcbhpfkhhec\1.0.1_0\docs.gtimg.com\slide\img\_\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\work-mode-projects\AI驱动自动化安全审计工具\daemon\.venv\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\karticlewebcloudsummary\mui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Program Files\Python310\Lib\idlelib\idle_test\__pycache__ | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\plugins\vuejs-plugin\vue-language-tools\typescript-plugin\3.1.2\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Program Files\JetBrains\IntelliJ IDEA 2025.3.1\plugins\vuejs-plugin\vue-language-tools\typescript-plugin\3.1.2\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\tests\test_provider\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\sympy\core\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\sympy\core\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\sympy\core\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\numpy\lib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\numpy\lib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\numpy\lib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\numpy\lib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\numpy\lib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\numpy\lib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\qianfan-desktop-app\lightsandbox\python-ext\Lib\site-packages\numpy\lib\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\3e233066bcf25d68affb45c5fef62264\xworker\liteapp\local\packages\wxalite0c45e912005759856ea55eb382e8c509\main\106\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\_secrev\tools\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\_secrev\tools\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T040658.366Z-32176-0\data\_secrev\tools\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\_secrev\tools\__pycache__ | 受保护：受保护根：C:\Users\Administrator\.marguerite-upgrade-backups
+[KEEP] 0.00 GB | C:\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\scipy\signal\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\scipy\signal\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\scipy\signal\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisAgent\1.60.3200.29\runtime\python311\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisAgent\1.60.3000.716\runtime\python311\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\Program Files\Tencent\MarvisData\Component\MarvisAgent\MarvisAgent\runtime\python311\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\15.8.0\Cypress\resources\app\packages\socket\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\15.8.1\Cypress\resources\app\packages\socket\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Cypress\Cache\15.8.2\Cypress\resources\app\packages\socket\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\scipy\special\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\scipy\special\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\Desktop\classroom\untitled\.venv\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalitec8a16f9bf80f65dffb97cdf7760c1142\main\151\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Python\Python314\site-packages\mediapipe\tasks\metadata\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\sympy\physics\quantum\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\sympy\physics\quantum\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\sympy\physics\quantum\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\scipy\linalg\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\scipy\linalg\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\torch\_vendor\quack\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\torch\_vendor\quack\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\Python310\Lib\encodings\__pycache__ | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Program Files\Python310\Lib\unittest\test\__pycache__ | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Python\Python314\site-packages\fontTools\ttLib\tables\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\qianfan-desktop-app\qianfan_desk_xdg\4b73a84639a54c58b5d585396f242061\cache\.bun\install\cache\acorn@7.4.1@@registry.npmmirror.com@@@1\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 0.00 GB | C:\Program Files\cursor\resources\app\extensions\cursor-shadow-workspace\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VisualStudio.Debugger.TargetComposition.Remote,version=18.4.11505.171,chip=x64,productarch=neutral | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VisualStudio.Debugger.TargetComposition,version=18.4.11505.171,productarch=x64 | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\ProgramData\Microsoft\VisualStudio\Packages\Microsoft.VisualStudio.Debugger.TargetComposition.Remote,version=17.14.36015.10,chip=x64,productarch=neutral | 受保护：受保护根：C:\ProgramData
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\scipy\signal\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\scipy\signal\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\sympy\printing\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\sympy\printing\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\sympy\printing\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\admin-backend.frozen-20260806\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\third_party\local\GUI_Agent\admin-backend.frozen-20260806\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\scipy\signal\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\scipy\signal\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\scipy\signal\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\workbench\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\work-mode-projects\AI驱动自动化安全审计工具\daemon\.venv\Lib\site-packages\win32\lib\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\scipy\linalg\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\scipy\linalg\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\scipy\linalg\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisHost\1.60.3000.145\binaries\python\current\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisHost\1.60.3200.39\binaries\python\current\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\WorkBuddy\resources\vendor\python\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\resources\pyengine\src\opensquilla\tools\builtin\__pycache__ | 受保护：受保护根：C:\Users\Administrator\AppData\Local\Marguerite
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\work-mode-projects\AI驱动自动化安全审计工具\daemon\.venv\Lib\site-packages\semgrep\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\vm\tools\python\Lib\site-packages\scipy\optimize\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\docdiffcompare\mui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Python\Python313\site-packages\_pytest\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\work-mode-projects\AI驱动自动化安全审计工具\daemon\.venv\Lib\site-packages\semgrep\semgrep_interfaces\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\code2video\Lib\site-packages\scipy\special\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\code2video\Lib\site-packages\scipy\special\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\code2video\Lib\site-packages\scipy\special\tests\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\WindowsApps\OpenAI.Codex_26.1016.6573.0_x64__2p2nqsd0c76g0\app\resources\plugins\openai-bundled\plugins\chrome\node_modules | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\wpsbox\mui\default\html\cloudsettingsdlg\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\yunbox\mui\default\html\cloudsettingsdlg\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\resources\extensions\qoder.communication\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.5\resources\extensions\qoder.communication\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Programs\Qoder CN\.qoder-versions\0.5.6\resources\extensions\qoder.communication\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\TRAE SOLO CN\ModularData\ai-agent\work-mode-projects\AI驱动自动化安全审计工具\daemon\.venv\Lib\site-packages\imageio\plugins\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Python\Python314\site-packages\imageio\plugins\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\manim\Lib\site-packages\numpy\_core\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\manim\Lib\site-packages\numpy\_core\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\manim\Lib\site-packages\numpy\_core\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Local\Marguerite\python\detectorscope\Lib\site-packages\sympy\printing\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103619.668Z-31904-0\data\python\detectorscope\Lib\site-packages\sympy\printing\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261105T103639.234Z-42240-0\data\python\detectorscope\Lib\site-packages\sympy\printing\__pycache__ | 受保护：已安装第三方包目录
+[KEEP] 0.00 GB | C:\Program Files\Python310\Lib\asyncio\__pycache__ | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Program Files\cursor\resources\app\extensions\css-language-features\server\dist | 受保护：受保护根：C:\Program Files
+[KEEP] 0.00 GB | C:\Program Files (x86)\Tencent\微信web开发者工具\resources\vsextensions\json-language-features\client\dist | 受保护：受保护根：C:\Program Files (x86)
+[KEEP] 0.00 GB | C:\Users\Administrator\AppData\Roaming\Tencent\xwechat\radium\users\6590d1d86fbbd14570ec0370240f8713\xworker\liteapp\local\packages\wxalitebaselibraryxwebpreview\main\732\dist | 受保护：受保护根：C:\Users\Administrator\AppData\Roaming
+[KEEP] 另有 11900 项 <1 MB 的候选目录合计 1,223.27 MB，归属不明或无需处理，全部保留（明细见 plan TSV）
+plan=D:\Downloads\Marguerite\artifacts\disk-hygiene\APPLY-20261110-033035-plan.tsv
+
+== APPLY 开始 ==
+[SKIP] 已不存在 C:\.agents\skills\developing-with-streamlit\assets\templates\apps\dashboard-companies\__pycache__
+[SKIP] 已不存在 C:\.agents\skills\developing-with-streamlit\assets\templates\apps\dashboard-compute\__pycache__
+[SKIP] 已不存在 C:\.agents\skills\developing-with-streamlit\assets\templates\apps\dashboard-feature-usage\__pycache__
+[SKIP] 已不存在 C:\.agents\skills\developing-with-streamlit\assets\templates\apps\dashboard-metrics\__pycache__
+[SKIP] 已不存在 C:\.agents\skills\developing-with-streamlit\assets\templates\apps\dashboard-seattle-weather\__pycache__
+[SKIP] 已不存在 C:\.agents\skills\developing-with-streamlit\assets\templates\apps\dashboard-stock-peers\__pycache__
+[SKIP] 已不存在 C:\__pycache__
+[SKIP] 已不存在 C:\amp\__pycache__
+[SKIP] 已不存在 C:\array_api_extra\__pycache__
+[SKIP] 已不存在 C:\card\__pycache__
+[SKIP] 已不存在 C:\cardkit\__pycache__
+[SKIP] 已不存在 C:\cardkit\v1\__pycache__
+[SKIP] 已不存在 C:\cardkit\v1\model\__pycache__
+[SKIP] 已不存在 C:\cardkit\v1\resource\__pycache__
+[SKIP] 已不存在 C:\cli\__pycache__
+[SKIP] 已不存在 C:\commands\__pycache__
+[SKIP] 已不存在 C:\compensation\__pycache__
+[SKIP] 已不存在 C:\compensation\v1\__pycache__
+[SKIP] 已不存在 C:\compensation\v1\model\__pycache__
+[SKIP] 已不存在 C:\compensation\v1\resource\__pycache__
+[SKIP] 已不存在 C:\components\__pycache__
+[SKIP] 已不存在 C:\components\lib\__pycache__
+[SKIP] 已不存在 C:\components\types\__pycache__
+[SKIP] 已不存在 C:\components\v1\__pycache__
+[SKIP] 已不存在 C:\components\v2\__pycache__
+[SKIP] 已不存在 C:\components\v2\bidi_component\__pycache__
+[SKIP] 已不存在 C:\connections\__pycache__
+[SKIP] 已不存在 C:\contact\__pycache__
+[SKIP] 已不存在 C:\contact\v3\__pycache__
+[SKIP] 已不存在 C:\contact\v3\model\__pycache__
+[SKIP] 已不存在 C:\contact\v3\resource\__pycache__
+[SKIP] 已不存在 C:\core\__pycache__
+[SKIP] 已不存在 C:\core\access_token\__pycache__
+[SKIP] 已不存在 C:\core\cache\__pycache__
+[SKIP] 已不存在 C:\core\http\__pycache__
+[SKIP] 已不存在 C:\core\model\__pycache__
+[SKIP] 已不存在 C:\core\token\__pycache__
+[SKIP] 已不存在 C:\core\utils\__pycache__
+[SKIP] 已不存在 C:\corehr\__pycache__
+[SKIP] 已不存在 C:\corehr\v1\__pycache__
+[SKIP] 已不存在 C:\corehr\v1\model\__pycache__
+[SKIP] 已不存在 C:\corehr\v1\resource\__pycache__
+[SKIP] 已不存在 C:\corehr\v2\__pycache__
+[SKIP] 已不存在 C:\corehr\v2\model\__pycache__
+[SKIP] 已不存在 C:\corehr\v2\resource\__pycache__
+[SKIP] 已不存在 C:\cpython-3.12.13-windows-x86_64-none\Lib\__pycache__
+[SKIP] 已不存在 C:\cpython-3.12.13-windows-x86_64-none\Lib\asyncio\__pycache__
+[SKIP] 已不存在 C:\data\resources\btpanel-mcp\.pytest_cache
+[SKIP] 已不存在 C:\directory\__pycache__
+[SKIP] 已不存在 C:\directory\v1\__pycache__
+[SKIP] 已不存在 C:\directory\v1\model\__pycache__
+[SKIP] 已不存在 C:\directory\v1\resource\__pycache__
+[SKIP] 已不存在 C:\distributions\__pycache__
+[SKIP] 已不存在 C:\docs\__pycache__
+[SKIP] 已不存在 C:\docs\v1\__pycache__
+[SKIP] 已不存在 C:\docs\v1\model\__pycache__
+[SKIP] 已不存在 C:\docs\v1\resource\__pycache__
+[SKIP] 已不存在 C:\document_ai\__pycache__
+[SKIP] 已不存在 C:\document_ai\v1\__pycache__
+[SKIP] 已不存在 C:\document_ai\v1\model\__pycache__
+[SKIP] 已不存在 C:\document_ai\v1\resource\__pycache__
+[SKIP] 已不存在 C:\docx\__pycache__
+[SKIP] 已不存在 C:\docx\v1\__pycache__
+[SKIP] 已不存在 C:\docx\v1\model\__pycache__
+[SKIP] 已不存在 C:\docx\v1\resource\__pycache__
+[SKIP] 已不存在 C:\drive\__pycache__
+[SKIP] 已不存在 C:\drive\v1\__pycache__
+[SKIP] 已不存在 C:\drive\v1\model\__pycache__
+[SKIP] 已不存在 C:\drive\v1\resource\__pycache__
+[SKIP] 已不存在 C:\drive\v2\__pycache__
+[SKIP] 已不存在 C:\drive\v2\model\__pycache__
+[SKIP] 已不存在 C:\drive\v2\resource\__pycache__
+[SKIP] 已不存在 C:\ehr\__pycache__
+[SKIP] 已不存在 C:\ehr\v1\__pycache__
+[SKIP] 已不存在 C:\ehr\v1\model\__pycache__
+[SKIP] 已不存在 C:\ehr\v1\resource\__pycache__
+[SKIP] 已不存在 C:\elearning\__pycache__
+[SKIP] 已不存在 C:\elearning\v2\__pycache__
+[SKIP] 已不存在 C:\elearning\v2\model\__pycache__
+[SKIP] 已不存在 C:\elearning\v2\resource\__pycache__
+[SKIP] 已不存在 C:\elements\__pycache__
+[SKIP] 已不存在 C:\elements\lib\__pycache__
+[SKIP] 已不存在 C:\elements\widgets\__pycache__
+[SKIP] 已不存在 C:\event\__pycache__
+[SKIP] 已不存在 C:\event\callback\__pycache__
+[SKIP] 已不存在 C:\event\callback\model\__pycache__
+[SKIP] 已不存在 C:\event\v1\__pycache__
+[SKIP] 已不存在 C:\event\v1\model\__pycache__
+[SKIP] 已不存在 C:\event\v1\resource\__pycache__
+[SKIP] 已不存在 C:\hello\__pycache__
+[SKIP] 已不存在 C:\helpdesk\__pycache__
+[SKIP] 已不存在 C:\helpdesk\v1\__pycache__
+[SKIP] 已不存在 C:\helpdesk\v1\model\__pycache__
+[SKIP] 已不存在 C:\helpdesk\v1\resource\__pycache__
+[SKIP] 已不存在 C:\hire\__pycache__
+[SKIP] 已不存在 C:\hire\v1\__pycache__
+[SKIP] 已不存在 C:\hire\v1\model\__pycache__
+[SKIP] 已不存在 C:\hire\v1\resource\__pycache__
+[SKIP] 已不存在 C:\hire\v2\__pycache__
+[SKIP] 已不存在 C:\hire\v2\model\__pycache__
+[SKIP] 已不存在 C:\hire\v2\resource\__pycache__
+[SKIP] 已不存在 C:\human_authentication\__pycache__
+[SKIP] 已不存在 C:\human_authentication\v1\__pycache__
+[SKIP] 已不存在 C:\human_authentication\v1\model\__pycache__
+[SKIP] 已不存在 C:\human_authentication\v1\resource\__pycache__
+[SKIP] 已不存在 C:\im\__pycache__
+[SKIP] 已不存在 C:\im\v1\__pycache__
+[SKIP] 已不存在 C:\im\v1\model\__pycache__
+[SKIP] 已不存在 C:\im\v1\resource\__pycache__
+[SKIP] 已不存在 C:\im\v2\__pycache__
+[SKIP] 已不存在 C:\im\v2\model\__pycache__
+[SKIP] 已不存在 C:\im\v2\resource\__pycache__
+[SKIP] 已不存在 C:\index\__pycache__
+[SKIP] 已不存在 C:\Lib\__pycache__
+[SKIP] 已不存在 C:\Lib\collections\__pycache__
+[SKIP] 已不存在 C:\Lib\ctypes\__pycache__
+[SKIP] 已不存在 C:\Lib\email\__pycache__
+[SKIP] 已不存在 C:\Lib\encodings\__pycache__
+[SKIP] 已不存在 C:\Lib\ensurepip\__pycache__
+[SKIP] 已不存在 C:\Lib\html\__pycache__
+[SKIP] 已不存在 C:\Lib\http\__pycache__
+[SKIP] 已不存在 C:\Lib\importlib\__pycache__
+[SKIP] 已不存在 C:\Lib\importlib\metadata\__pycache__
+[SKIP] 已不存在 C:\Lib\importlib\resources\__pycache__
+[SKIP] 已不存在 C:\Lib\json\__pycache__
+[SKIP] 已不存在 C:\Lib\logging\__pycache__
+[SKIP] 已不存在 C:\Lib\multiprocessing\__pycache__
+[SKIP] 已不存在 C:\Lib\re\__pycache__
+[SKIP] 已不存在 C:\Lib\tomllib\__pycache__
+[SKIP] 已不存在 C:\Lib\urllib\__pycache__
+[SKIP] 已不存在 C:\Lib\venv\__pycache__
+[SKIP] 已不存在 C:\Lib\xml\__pycache__
+[SKIP] 已不存在 C:\Lib\xml\dom\__pycache__
+[SKIP] 已不存在 C:\Lib\xml\parsers\__pycache__
+[SKIP] 已不存在 C:\Lib\xmlrpc\__pycache__
+[SKIP] 已不存在 C:\lingo\__pycache__
+[SKIP] 已不存在 C:\lingo\v1\__pycache__
+[SKIP] 已不存在 C:\lingo\v1\model\__pycache__
+[SKIP] 已不存在 C:\lingo\v1\resource\__pycache__
+[SKIP] 已不存在 C:\locations\__pycache__
+[SKIP] 已不存在 C:\lxml\__pycache__
+[SKIP] 已不存在 C:\mail\__pycache__
+[SKIP] 已不存在 C:\mail\v1\__pycache__
+[SKIP] 已不存在 C:\mail\v1\model\__pycache__
+[SKIP] 已不存在 C:\mail\v1\resource\__pycache__
+[OK]   C:\marguerite-target-gov | 计划 0.79 GB / 实删 1.43 GB
+[SKIP] 已不存在 C:\markdown_it\__pycache__
+[SKIP] 已不存在 C:\markdown_it\common\__pycache__
+[SKIP] 已不存在 C:\markdown_it\helpers\__pycache__
+[SKIP] 已不存在 C:\markdown_it\presets\__pycache__
+[SKIP] 已不存在 C:\markdown_it\rules_block\__pycache__
+[SKIP] 已不存在 C:\markdown_it\rules_core\__pycache__
+[SKIP] 已不存在 C:\markdown_it\rules_inline\__pycache__
+[SKIP] 已不存在 C:\markupsafe\__pycache__
+[SKIP] 已不存在 C:\mdm\__pycache__
+[SKIP] 已不存在 C:\mdm\v1\__pycache__
+[SKIP] 已不存在 C:\mdm\v1\model\__pycache__
+[SKIP] 已不存在 C:\mdm\v1\resource\__pycache__
+[SKIP] 已不存在 C:\mdm\v3\__pycache__
+[SKIP] 已不存在 C:\mdm\v3\model\__pycache__
+[SKIP] 已不存在 C:\mdm\v3\resource\__pycache__
+[SKIP] 已不存在 C:\mdurl\__pycache__
+[SKIP] 已不存在 C:\meeting_room\__pycache__
+[SKIP] 已不存在 C:\meeting_room\v1\__pycache__
+[SKIP] 已不存在 C:\meeting_room\v1\model\__pycache__
+[SKIP] 已不存在 C:\meeting_room\v1\resource\__pycache__
+[SKIP] 已不存在 C:\metadata\__pycache__
+[SKIP] 已不存在 C:\metadata\importlib\__pycache__
+[SKIP] 已不存在 C:\minutes\__pycache__
+[SKIP] 已不存在 C:\minutes\v1\__pycache__
+[SKIP] 已不存在 C:\minutes\v1\model\__pycache__
+[SKIP] 已不存在 C:\minutes\v1\resource\__pycache__
+[SKIP] 已不存在 C:\model\__pycache__
+[SKIP] 已不存在 C:\models\__pycache__
+[SKIP] 已不存在 C:\moments\__pycache__
+[SKIP] 已不存在 C:\moments\v1\__pycache__
+[SKIP] 已不存在 C:\moments\v1\model\__pycache__
+[SKIP] 已不存在 C:\moments\v1\resource\__pycache__
+[SKIP] 已不存在 C:\multidict\__pycache__
+[SKIP] 已不存在 C:\navigation\__pycache__
+[SKIP] 已不存在 C:\network\__pycache__
+[SKIP] 已不存在 C:\okr\__pycache__
+[SKIP] 已不存在 C:\okr\v1\__pycache__
+[SKIP] 已不存在 C:\okr\v1\model\__pycache__
+[SKIP] 已不存在 C:\okr\v1\resource\__pycache__
+[SKIP] 已不存在 C:\okr\v2\__pycache__
+[SKIP] 已不存在 C:\okr\v2\model\__pycache__
+[SKIP] 已不存在 C:\okr\v2\resource\__pycache__
+[SKIP] 已不存在 C:\operations\__pycache__
+[SKIP] 已不存在 C:\operations\build\__pycache__
+[SKIP] 已不存在 C:\operations\install\__pycache__
+[SKIP] 已不存在 C:\optical_char_recognition\__pycache__
+[SKIP] 已不存在 C:\optical_char_recognition\v1\__pycache__
+[SKIP] 已不存在 C:\optical_char_recognition\v1\model\__pycache__
+[SKIP] 已不存在 C:\optical_char_recognition\v1\resource\__pycache__
+[SKIP] 已不存在 C:\passport\__pycache__
+[SKIP] 已不存在 C:\passport\v1\__pycache__
+[SKIP] 已不存在 C:\passport\v1\model\__pycache__
+[SKIP] 已不存在 C:\passport\v1\resource\__pycache__
+[SKIP] 已不存在 C:\payroll\__pycache__
+[SKIP] 已不存在 C:\payroll\v1\__pycache__
+[SKIP] 已不存在 C:\payroll\v1\model\__pycache__
+[SKIP] 已不存在 C:\payroll\v1\resource\__pycache__
+[SKIP] 已不存在 C:\performance\__pycache__
+[SKIP] 已不存在 C:\performance\v1\__pycache__
+[SKIP] 已不存在 C:\performance\v1\model\__pycache__
+[SKIP] 已不存在 C:\performance\v1\resource\__pycache__
+[SKIP] 已不存在 C:\performance\v2\__pycache__
+[SKIP] 已不存在 C:\performance\v2\model\__pycache__
+[SKIP] 已不存在 C:\performance\v2\resource\__pycache__
+[SKIP] 已不存在 C:\personal_settings\__pycache__
+[SKIP] 已不存在 C:\personal_settings\v1\__pycache__
+[SKIP] 已不存在 C:\personal_settings\v1\model\__pycache__
+[SKIP] 已不存在 C:\personal_settings\v1\resource\__pycache__
+[SKIP] 已不存在 C:\PIL\__pycache__
+[SKIP] 已不存在 C:\pip\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\build_env\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\cli\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\commands\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\distributions\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\index\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\locations\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\metadata\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\metadata\importlib\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\models\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\network\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\operations\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\operations\build\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\operations\install\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\req\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\resolution\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\resolution\legacy\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\resolution\resolvelib\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\utils\__pycache__
+[SKIP] 已不存在 C:\pip\_internal\vcs\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\cachecontrol\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\cachecontrol\caches\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\certifi\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\distlib\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\distro\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\idna\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\msgpack\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\packaging\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\packaging\licenses\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\pkg_resources\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\platformdirs\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\pygments\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\pygments\filters\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\pygments\formatters\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\pygments\lexers\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\pygments\styles\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\pyproject_hooks\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\pyproject_hooks\_in_process\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\requests\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\resolvelib\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\resolvelib\resolvers\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\rich\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\tomli\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\tomli_w\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\truststore\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\urllib3\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\urllib3\contrib\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\urllib3\contrib\emscripten\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\urllib3\http2\__pycache__
+[SKIP] 已不存在 C:\pip\_vendor\urllib3\util\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\application\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\clipboard\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\completion\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\eventloop\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\filters\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\formatted_text\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\input\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\key_binding\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\key_binding\bindings\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\layout\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\lexers\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\output\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\shortcuts\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\shortcuts\progress_bar\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\styles\__pycache__
+[SKIP] 已不存在 C:\prompt_toolkit\widgets\__pycache__
+[SKIP] 已不存在 C:\propcache\__pycache__
+[SKIP] 已不存在 C:\proto\__pycache__
+[SKIP] 已不存在 C:\pycparser\__pycache__
+[SKIP] 已不存在 C:\pydantic\__pycache__
+[SKIP] 已不存在 C:\pydantic\_internal\__pycache__
+[SKIP] 已不存在 C:\pydantic\plugin\__pycache__
+[SKIP] 已不存在 C:\pydantic_core\__pycache__
+[SKIP] 已不存在 C:\pydantic_settings\__pycache__
+[SKIP] 已不存在 C:\pydantic_settings\sources\__pycache__
+[SKIP] 已不存在 C:\pydantic_settings\sources\providers\__pycache__
+[SKIP] 已不存在 C:\pygments\__pycache__
+[SKIP] 已不存在 C:\pygments\filters\__pycache__
+[SKIP] 已不存在 C:\pygments\lexers\__pycache__
+[SKIP] 已不存在 C:\pygments\styles\__pycache__
+[SKIP] 已不存在 C:\python_multipart\__pycache__
+[SKIP] 已不存在 C:\questionary\__pycache__
+[SKIP] 已不存在 C:\questionary\prompts\__pycache__
+[SKIP] 已不存在 C:\report\__pycache__
+[SKIP] 已不存在 C:\report\v1\__pycache__
+[SKIP] 已不存在 C:\report\v1\model\__pycache__
+[SKIP] 已不存在 C:\report\v1\resource\__pycache__
+[SKIP] 已不存在 C:\reportlab\__pycache__
+[SKIP] 已不存在 C:\req\__pycache__
+[SKIP] 已不存在 C:\requests\__pycache__
+[SKIP] 已不存在 C:\requests_toolbelt\__pycache__
+[SKIP] 已不存在 C:\requests_toolbelt\adapters\__pycache__
+[SKIP] 已不存在 C:\requests_toolbelt\auth\__pycache__
+[SKIP] 已不存在 C:\requests_toolbelt\multipart\__pycache__
+[SKIP] 已不存在 C:\requests_toolbelt\utils\__pycache__
+[SKIP] 已不存在 C:\resolution\__pycache__
+[SKIP] 已不存在 C:\resolution\legacy\__pycache__
+[SKIP] 已不存在 C:\resolution\resolvelib\__pycache__
+[SKIP] 已不存在 C:\resource\__pycache__
+[SKIP] 已不存在 C:\rich\__pycache__
+[SKIP] 已不存在 C:\rich\_unicode_data\__pycache__
+[SKIP] 已不存在 C:\runtime\__pycache__
+[SKIP] 已不存在 C:\runtime\caching\__pycache__
+[SKIP] 已不存在 C:\runtime\caching\storage\__pycache__
+[SKIP] 已不存在 C:\runtime\scriptrunner\__pycache__
+[SKIP] 已不存在 C:\runtime\scriptrunner_utils\__pycache__
+[SKIP] 已不存在 C:\runtime\state\__pycache__
+[SKIP] 已不存在 C:\scene\__pycache__
+[SKIP] 已不存在 C:\scene\registration\__pycache__
+[SKIP] 已不存在 C:\search\__pycache__
+[SKIP] 已不存在 C:\search\v2\__pycache__
+[SKIP] 已不存在 C:\search\v2\model\__pycache__
+[SKIP] 已不存在 C:\search\v2\resource\__pycache__
+[SKIP] 已不存在 C:\security_and_compliance\__pycache__
+[SKIP] 已不存在 C:\security_and_compliance\v1\__pycache__
+[SKIP] 已不存在 C:\security_and_compliance\v1\model\__pycache__
+[SKIP] 已不存在 C:\security_and_compliance\v1\resource\__pycache__
+[SKIP] 已不存在 C:\security_and_compliance\v2\__pycache__
+[SKIP] 已不存在 C:\security_and_compliance\v2\model\__pycache__
+[SKIP] 已不存在 C:\security_and_compliance\v2\resource\__pycache__
+[SKIP] 已不存在 C:\sheets\__pycache__
+[SKIP] 已不存在 C:\sheets\v3\__pycache__
+[SKIP] 已不存在 C:\sheets\v3\model\__pycache__
+[SKIP] 已不存在 C:\sheets\v3\resource\__pycache__
+[SKIP] 已不存在 C:\shellingham\__pycache__
+[SKIP] 已不存在 C:\soupsieve\__pycache__
+[SKIP] 已不存在 C:\spark\__pycache__
+[SKIP] 已不存在 C:\spark\v1\__pycache__
+[SKIP] 已不存在 C:\spark\v1\model\__pycache__
+[SKIP] 已不存在 C:\spark\v1\resource\__pycache__
+[SKIP] 已不存在 C:\speech_to_text\__pycache__
+[SKIP] 已不存在 C:\speech_to_text\v1\__pycache__
+[SKIP] 已不存在 C:\speech_to_text\v1\model\__pycache__
+[SKIP] 已不存在 C:\speech_to_text\v1\resource\__pycache__
+[SKIP] 已不存在 C:\sqlalchemy\__pycache__
+[SKIP] 已不存在 C:\sqlalchemy\dialects\__pycache__
+[SKIP] 已不存在 C:\sqlalchemy\engine\__pycache__
+[SKIP] 已不存在 C:\sqlalchemy\event\__pycache__
+[SKIP] 已不存在 C:\sqlalchemy\future\__pycache__
+[SKIP] 已不存在 C:\sqlalchemy\orm\__pycache__
+[SKIP] 已不存在 C:\sqlalchemy\pool\__pycache__
+[SKIP] 已不存在 C:\sqlalchemy\sql\__pycache__
+[SKIP] 已不存在 C:\sqlalchemy\util\__pycache__
+[SKIP] 已不存在 C:\sqlite_vec\__pycache__
+[SKIP] 已不存在 C:\sqlite3\__pycache__
+[SKIP] 已不存在 C:\sqlmodel\__pycache__
+[SKIP] 已不存在 C:\sqlmodel\orm\__pycache__
+[SKIP] 已不存在 C:\sqlmodel\sql\__pycache__
+[SKIP] 已不存在 C:\sqlparse\__pycache__
+[SKIP] 已不存在 C:\sqlparse\engine\__pycache__
+[SKIP] 已不存在 C:\sqlparse\filters\__pycache__
+[SKIP] 已不存在 C:\starlette\__pycache__
+[SKIP] 已不存在 C:\starlette\middleware\__pycache__
+[SKIP] 已不存在 C:\structlog\__pycache__
+[SKIP] 已不存在 C:\task\__pycache__
+[SKIP] 已不存在 C:\task\v1\__pycache__
+[SKIP] 已不存在 C:\task\v1\model\__pycache__
+[SKIP] 已不存在 C:\task\v1\resource\__pycache__
+[SKIP] 已不存在 C:\task\v2\__pycache__
+[SKIP] 已不存在 C:\task\v2\model\__pycache__
+[SKIP] 已不存在 C:\task\v2\resource\__pycache__
+[SKIP] 已不存在 C:\tenant\__pycache__
+[SKIP] 已不存在 C:\tenant\v2\__pycache__
+[SKIP] 已不存在 C:\tenant\v2\model\__pycache__
+[SKIP] 已不存在 C:\tenant\v2\resource\__pycache__
+[SKIP] 已不存在 C:\test_eval\__pycache__
+[SKIP] 已不存在 C:\test_gateway\__pycache__
+[SKIP] 已不存在 C:\test_health\__pycache__
+[SKIP] 已不存在 C:\test_identity\__pycache__
+[SKIP] 已不存在 C:\test_mcp\__pycache__
+[SKIP] 已不存在 C:\test_mcp\fixtures\__pycache__
+[SKIP] 已不存在 C:\test_mcp_server\__pycache__
+[SKIP] 已不存在 C:\test_memory\__pycache__
+[SKIP] 已不存在 C:\test_migration\__pycache__
+[SKIP] 已不存在 C:\test_migrations\__pycache__
+[SKIP] 已不存在 C:\test_observability\__pycache__
+[SKIP] 已不存在 C:\test_onboarding\__pycache__
+[SKIP] 已不存在 C:\test_packaging\__pycache__
+[SKIP] 已不存在 C:\test_persistence\__pycache__
+[SKIP] 已不存在 C:\test_provider\__pycache__
+[SKIP] 已不存在 C:\test_provider\golden\__pycache__
+[SKIP] 已不存在 C:\test_recovery\__pycache__
+[SKIP] 已不存在 C:\test_safety\__pycache__
+[SKIP] 已不存在 C:\test_sandbox\__pycache__
+[SKIP] 已不存在 C:\test_scheduler\__pycache__
+[SKIP] 已不存在 C:\test_scripts\__pycache__
+[SKIP] 已不存在 C:\test_search\__pycache__
+[SKIP] 已不存在 C:\test_security\__pycache__
+[SKIP] 已不存在 C:\test_session\__pycache__
+[SKIP] 已不存在 C:\test_skills\__pycache__
+[SKIP] 已不存在 C:\test_skills\creator_fixtures\__pycache__
+[SKIP] 已不存在 C:\test_skills\router_fixtures\__pycache__
+[SKIP] 已不存在 C:\test_tools\__pycache__
+[SKIP] 已不存在 C:\test_tools\dispatch_corpus\__pycache__
+[SKIP] 已不存在 C:\test_uninstall\__pycache__
+[SKIP] 已不存在 C:\testing\__pycache__
+[SKIP] 已不存在 C:\testing\v1\__pycache__
+[SKIP] 已不存在 C:\tests\__pycache__
+[SKIP] 已不存在 C:\tomli_w\__pycache__
+[SKIP] 已不存在 C:\tomllib\__pycache__
+[SKIP] 已不存在 C:\torch\__pycache__
+[SKIP] 已不存在 C:\translation\__pycache__
+[SKIP] 已不存在 C:\translation\v1\__pycache__
+[SKIP] 已不存在 C:\translation\v1\model\__pycache__
+[SKIP] 已不存在 C:\translation\v1\resource\__pycache__
+[SKIP] 已不存在 C:\trust_party\__pycache__
+[SKIP] 已不存在 C:\trust_party\v1\__pycache__
+[SKIP] 已不存在 C:\trust_party\v1\model\__pycache__
+[SKIP] 已不存在 C:\trust_party\v1\resource\__pycache__
+[SKIP] 已不存在 C:\turn_runner\__pycache__
+[SKIP] 已不存在 C:\typer\__pycache__
+[SKIP] 已不存在 C:\typer\_click\__pycache__
+[SKIP] 已不存在 C:\typing_inspection\__pycache__
+[SKIP] 已不存在 C:\unified_kms\__pycache__
+[SKIP] 已不存在 C:\unified_kms\v1\__pycache__
+[SKIP] 已不存在 C:\unified_kms\v1\model\__pycache__
+[SKIP] 已不存在 C:\unified_kms\v1\resource\__pycache__
+[SKIP] 已不存在 C:\unit\__pycache__
+[SKIP] 已不存在 C:\unit\chat\__pycache__
+[SKIP] 已不存在 C:\unit\cli\repl\__pycache__
+[SKIP] 已不存在 C:\unit\cli\tui\__pycache__
+[SKIP] 已不存在 C:\unittest\__pycache__
+[SKIP] 已不存在 C:\urllib\__pycache__
+[SKIP] 已不存在 C:\urllib3\__pycache__
+[SKIP] 已不存在 C:\urllib3\contrib\__pycache__
+[SKIP] 已不存在 C:\urllib3\http2\__pycache__
+[SKIP] 已不存在 C:\urllib3\util\__pycache__
+[OK]   C:\Users\Administrator\anaconda3\Lib\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\asyncio\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\collections\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\compression\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\compression\_common\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\compression\zstd\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\concurrent\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\concurrent\futures\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\ctypes\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\email\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\encodings\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\html\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\http\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\importlib\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\importlib\metadata\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\importlib\resources\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\json\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\logging\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\multiprocessing\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\pathlib\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\re\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\sqlite3\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\string\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\sysconfig\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\tomllib\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\unittest\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\urllib\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\xml\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\xml\dom\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\xml\etree\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\zipfile\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\zipfile\_path\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   C:\Users\Administrator\anaconda3\Lib\zoneinfo\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[SKIP] 已不存在 C:\utils\__pycache__
+[SKIP] 已不存在 C:\uvicorn\__pycache__
+[SKIP] 已不存在 C:\uvicorn\lifespan\__pycache__
+[SKIP] 已不存在 C:\uvicorn\middleware\__pycache__
+[SKIP] 已不存在 C:\uvicorn\protocols\__pycache__
+[SKIP] 已不存在 C:\uvicorn\protocols\http\__pycache__
+[SKIP] 已不存在 C:\uvicorn\protocols\websockets\__pycache__
+[SKIP] 已不存在 C:\uvicorn\supervisors\__pycache__
+[SKIP] 已不存在 C:\vc\__pycache__
+[SKIP] 已不存在 C:\vc\v1\__pycache__
+[SKIP] 已不存在 C:\vc\v1\model\__pycache__
+[SKIP] 已不存在 C:\vc\v1\resource\__pycache__
+[SKIP] 已不存在 C:\vcs\__pycache__
+[SKIP] 已不存在 C:\vendor\__pycache__
+[SKIP] 已不存在 C:\vendor\pympler\__pycache__
+[SKIP] 已不存在 C:\verification\__pycache__
+[SKIP] 已不存在 C:\verification\v1\__pycache__
+[SKIP] 已不存在 C:\verification\v1\model\__pycache__
+[SKIP] 已不存在 C:\verification\v1\resource\__pycache__
+[SKIP] 已不存在 C:\watcher\__pycache__
+[SKIP] 已不存在 C:\watchfiles\__pycache__
+[SKIP] 已不存在 C:\wcwidth\__pycache__
+[SKIP] 已不存在 C:\wcwidth\table_grapheme_overrides\__pycache__
+[SKIP] 已不存在 C:\web\__pycache__
+[SKIP] 已不存在 C:\web\server\__pycache__
+[SKIP] 已不存在 C:\web\server\starlette\__pycache__
+[SKIP] 已不存在 C:\websockets\__pycache__
+[SKIP] 已不存在 C:\websockets\asyncio\__pycache__
+[SKIP] 已不存在 C:\websockets\extensions\__pycache__
+[SKIP] 已不存在 C:\wiki\__pycache__
+[SKIP] 已不存在 C:\wiki\v1\__pycache__
+[SKIP] 已不存在 C:\wiki\v1\model\__pycache__
+[SKIP] 已不存在 C:\wiki\v1\resource\__pycache__
+[SKIP] 已不存在 C:\wiki\v2\__pycache__
+[SKIP] 已不存在 C:\wiki\v2\model\__pycache__
+[SKIP] 已不存在 C:\wiki\v2\resource\__pycache__
+[SKIP] 已不存在 C:\workplace\__pycache__
+[SKIP] 已不存在 C:\workplace\v1\__pycache__
+[SKIP] 已不存在 C:\workplace\v1\model\__pycache__
+[SKIP] 已不存在 C:\workplace\v1\resource\__pycache__
+[SKIP] 已不存在 C:\ws\__pycache__
+[SKIP] 已不存在 C:\ws\pb\__pycache__
+[SKIP] 已不存在 C:\ws\pb\google\__pycache__
+[SKIP] 已不存在 C:\ws\pb\google\protobuf\__pycache__
+[SKIP] 已不存在 C:\ws\pb\google\protobuf\internal\__pycache__
+[SKIP] 已不存在 C:\xml\__pycache__
+[SKIP] 已不存在 C:\xml\dom\__pycache__
+[SKIP] 已不存在 C:\xml\etree\__pycache__
+[SKIP] 已不存在 C:\xml\parsers\__pycache__
+[SKIP] 已不存在 C:\xml\sax\__pycache__
+[SKIP] 已不存在 C:\xmlrpc\__pycache__
+[SKIP] 已不存在 C:\yaml\__pycache__
+[SKIP] 已不存在 C:\yarl\__pycache__
+[SKIP] 已不存在 C:\yoyo\__pycache__
+[SKIP] 已不存在 C:\yoyo\backends\__pycache__
+[SKIP] 已不存在 C:\yoyo\backends\core\__pycache__
+[SKIP] 已不存在 C:\yoyo\internalmigrations\__pycache__
+[SKIP] 已不存在 C:\yoyo\scripts\__pycache__
+[SKIP] 已不存在 C:\zipfile\__pycache__
+[SKIP] 已不存在 C:\zipfile\_path\__pycache__
+[SKIP] 已不存在 C:\zipp\__pycache__
+[SKIP] 已不存在 C:\zipp\compat\__pycache__
+[SKIP] 已不存在 C:\zoneinfo\__pycache__
+[OK]   D:\cargo-target-pty-head | 计划 4.02 GB / 实删 5.17 GB
+[OK]   D:\Downloads\Marguerite\server\app\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\Downloads\Marguerite\server\app\multitenant\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\Downloads\Marguerite\target-verify-hidden-bug | 计划 4.02 GB / 实删 5.17 GB
+[OK]   D:\Downloads\Marguerite-wt-silent\scripts\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\temp\mgt_precheck_23076967-50e2-4582-b77d-a76fd1e290c0\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\temp\mgt_precheck_6fc7ae96-e38d-4bdd-8061-26727822e754\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\temp\mgt_precheck_7e8cf047-3114-4ffa-8a82-027d8039d593\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\temp\mgt_precheck_8355209d-c144-4aa6-816c-f5e4dc3496d9\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\temp\mgt_precheck_8f5631be-b501-4f82-bf2f-6c7575e5805e\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\temp\mgt_precheck_901c2115-77b2-4523-9d13-a04fb481883c\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\temp\mgt_precheck_a96be3b0-0043-434d-9ffc-805493f23859\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\temp\mgt_precheck_afafd414-056e-4e8a-a8cc-9d8ae85fb37e\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\temp\mgt_precheck_b9260037-3926-4fe8-9354-45ba971629a4\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\temp\mgt_precheck_cf2cf8ca-9d3b-4936-a81a-15fa1f9be48c\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\temp\mgt_precheck_e0757c8e-a5f5-4901-81a4-c73940a7286f\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+[OK]   D:\temp\mgt_precheck_e93bd25c-a9da-48f0-9098-0600077987d3\__pycache__ | 计划 0.00 GB / 实删 0.00 GB
+
+== 四个数 ==
+C: 总计 453.06 GB / 已用 444.94 GB / 可用 8.12 GB（前 7.18 GB）
+D: 总计 476.93 GB / 已用 373.92 GB / 可用 103.01 GB（前 94.07 GB）
+扫描: 795.00 GB / 5549854 个文件
+可回收: 8.94 GB
+实际回收: 11.78 GB（删除 51 个目录 / 11846 个文件；磁盘可用空间增量 9.87 GB）
+保留: 12624 个目录 / 56.96 GB（删除阶段跳过 507 项，逐条原因见日志，0 项失败）
+log=D:\Downloads\Marguerite\artifacts\disk-hygiene\APPLY-20261110-033035.log

@@ -1,0 +1,26 @@
+   Compiling marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 54s
+     Running unittests src\lib.rs (E:\cargo-target\debug\deps\marguerite_core-d2c5c5835850cda7.exe)
+
+running 17 tests
+test assistant::proactive::tests::delivered_today_blocks_second_judgment ... ok
+test assistant::proactive::tests::learned_silent_rule_wins ... ok
+test assistant::proactive::tests::disabled_by_default_never_speaks ... ok
+test assistant::proactive::tests::quiet_hours_defer_app_events_until_morning ... ok
+test assistant::proactive::tests::daily_cap_defers_to_next_morning ... ok
+test assistant::proactive::tests::chat_quiet_window_defers_without_dropping ... ok
+test assistant::proactive::tests::too_late_rewrites_time_not_silence ... ok
+test assistant::proactive::tests::thanks_is_not_a_learning_signal ... ok
+test assistant::proactive::tests::enqueue_deduplicates_same_key_same_day ... ok
+test assistant::proactive::tests::quiet_hours_do_not_silence_local_task_events ... ok
+test assistant::proactive::tests::compose_message_only_uses_real_fields ... ok
+test assistant::proactive::tests::policy_update_rejects_invalid_hours ... ok
+test assistant::proactive::tests::corrupt_state_falls_back_and_policy_is_still_safe ... ok
+test assistant::proactive::tests::context_block_is_absent_when_empty_and_capped_when_present ... ok
+test assistant::proactive::tests::explicit_reply_creates_rule_immediately ... ok
+test assistant::proactive::tests::settle_delivered_counts_toward_daily_cap_and_is_terminal ... ok
+test assistant::proactive::tests::two_same_kind_clues_become_one_rule ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 6514 filtered out; finished in 0.01s
+
+PROACTIVE_EXIT=0

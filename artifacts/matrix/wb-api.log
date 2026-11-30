@@ -1,0 +1,9 @@
+INFO:     127.0.0.1:55533 - "GET /api/studio/projects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58887 - "OPTIONS /api/health HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:58886 - "OPTIONS /harness/capabilities HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:58885 - "OPTIONS /api/memory/layers HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:58888 - "OPTIONS /api/experts HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:58895 - "OPTIONS /api/harness/adapters HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:58896 - "OPTIONS /api/health HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:58896 - "OPTIONS /api/studio/projects HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:63041 - "OPTIONS /api/health HTTP/1.1" 400 Bad Request

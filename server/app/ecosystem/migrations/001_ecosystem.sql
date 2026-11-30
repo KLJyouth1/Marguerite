@@ -1,6 +1,6 @@
 -- 生态市场（Ecosystem）持久层。
 -- 设计边界：
---   1) 作品/游戏只登记「作者自行托管的外部链接」，平台不提供存储与转存；
+--   1) 免费内容使用外部链接；收费应用、设计稿与作品使用权益保护的私有包；
 --   2) 购买前必须留下协议同意证据（版本 + 正文哈希 + 上下文 + 时间）；
 --   3) 积分与余额只通过账本变更，禁止直接 UPDATE 余额；
 --   4) 所有金额单位为分，积分与货币兑换比例由 eco_settings 单一真源提供。
@@ -88,6 +88,8 @@ CREATE TABLE IF NOT EXISTS eco_listings (
     min_client TEXT NOT NULL DEFAULT '0.0.0',
     sha256 TEXT NOT NULL DEFAULT '',
     size_bytes INTEGER NOT NULL DEFAULT 0,
+    delivery_mode TEXT NOT NULL DEFAULT 'local',
+    package_name TEXT NOT NULL DEFAULT '',
     published_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -218,7 +220,8 @@ CREATE TABLE IF NOT EXISTS eco_reviews (
     display_name TEXT NOT NULL DEFAULT '',
     rating INTEGER NOT NULL,
     body TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'published',
+    -- 先审后发：新评价默认待审，只有后台批准后才会进入公开列表。
+    status TEXT NOT NULL DEFAULT 'pending',
     created_at TEXT NOT NULL
 );
 

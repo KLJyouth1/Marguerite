@@ -159,6 +159,10 @@ async function taskOp(method: TaskOp) {
 <template>
   <section class="task-view" role="region" :aria-label="viewLabel">
     <TaskHeader :status="task.status" @refresh="onRefresh" />
+    <dl v-if="task.taskId || task.sessionKey" class="task-source">
+      <template v-if="task.taskId"><dt>{{ t('memoryPage.agent.taskId') }}</dt><dd>{{ task.taskId }}</dd></template>
+      <template v-if="task.sessionKey"><dt>{{ t('settings.memoryLayers.sessionKey') }}</dt><dd>{{ task.sessionKey }}</dd></template>
+    </dl>
     <ModeImpactCard
       :mode-kind="modeKind"
       :mode-route="task.modeRoute"
@@ -197,6 +201,7 @@ async function taskOp(method: TaskOp) {
         <button type="button" :disabled="Boolean(opsBusy) || !effectiveTaskId()" @click="taskOp('tasks.checkpoint.abandon')">abandon</button>
       </div>
       <p v-if="opsResult" class="task-ops__result" role="status">{{ opsResult }}</p>
+      <p v-else-if="opsBusy" class="task-ops__result" role="status">{{ opsBusy }} · {{ t('shared.loading') }}</p>
     </section>
   </section>
 </template>
@@ -213,6 +218,9 @@ async function taskOp(method: TaskOp) {
   background: var(--bg);
 }
 .task-view__empty { margin: 0; color: var(--text-muted); font-size: var(--fs-sm); }
+.task-source { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: 0; font-size: var(--fs-sm); }
+.task-source dt { color: var(--text-muted); }
+.task-source dd { margin: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
 .task-view__review-hint { margin: 0; color: var(--text-muted); font-size: var(--fs-xs); }
 .task-ops { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); }
 .task-ops__title { margin: 0; font-size: var(--fs-sm); color: var(--text-muted); }

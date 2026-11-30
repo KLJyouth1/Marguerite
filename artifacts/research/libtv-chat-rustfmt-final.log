@@ -1,0 +1,689 @@
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:87:
+ 
+     fn send_gate(&self, session: &str) -> Arc<tokio::sync::Mutex<()>> {
+         const MAX_IDLE_GATES: usize = 1024;
+[31m-        let mut gates = self
+[0m[31m-            .send_gates
+[0m[31m-            .lock()
+[0m[31m-            .unwrap_or_else(|e| e.into_inner());
+[0m[32m+        let mut gates = self.send_gates.lock().unwrap_or_else(|e| e.into_inner());
+[0m         if gates.len() >= MAX_IDLE_GATES && !gates.contains_key(session) {
+             // strong_count == 1 表示只有台账持有，既没有接受阶段使用者，可安全回收；
+             // 活跃门闩在达到上限时暂时保留，空闲后再由后续发送修剪。
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:337:
+         Err(_) => None,
+     };
+     if let Some(payload) = snapshot {
+[31m-        bus.publish(Envelope::new(EventType::Status, /* status-kind: projection.snapshot */ payload, session));
+[0m[32m+        bus.publish(Envelope::new(
+[0m[32m+            EventType::Status,
+[0m[32m+            /* status-kind: projection.snapshot */ payload,
+[0m[32m+            session,
+[0m[32m+        ));
+[0m     }
+ }
+ 
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:503:
+     let dispatch = params.get("dispatch").cloned();
+     // 本轮显式能力引用：在任何用户消息/尝试台账落盘前完成目录核验。
+     // 失效对象直接报错，前端保留草稿；绝不静默丢引用后继续执行。
+[31m-    let reference_input = crate::gateway::capability_refs::TurnCapabilityRefs::parse(
+[0m[31m-        params.get("capabilityRefs"),
+[0m[31m-    )?;
+[0m[32m+    let reference_input =
+[0m[32m+        crate::gateway::capability_refs::TurnCapabilityRefs::parse(params.get("capabilityRefs"))?;
+[0m     let turn_capabilities = if reference_input.is_empty() {
+         crate::gateway::capability_refs::ResolvedTurnCapabilities::default()
+     } else {
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:863:
+     } else {
+         None
+     };
+[31m-    let effective_effort = effort_override
+[0m[31m-        .or_else(|| Some(crate::model::thinking::profile_for(task_kind).effort));
+[0m[32m+    let effective_effort =
+[0m[32m+        effort_override.or_else(|| Some(crate::model::thinking::profile_for(task_kind).effort));
+[0m     // 成本核算锚点：每轮记录生效档位 + 模式/工作区上下文（best-effort，失败不阻断对话）。
+     if let Some(e) = effort_override {
+         crate::session::thinking_prefs::note_request(
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:921:
+     };
+     // 只在 spawn + 登记的短临界区持有全局句柄锁：若新任务立即收尾，
+     // 它会等句柄入表后再清理，不会留下一个已完成却无人删除的陈旧句柄。
+[31m-    let turn_anchor = turn_seq.and_then(|seq| {
+[0m[31m-        crate::session::turn_anchor::TurnAnchor::from_persisted_count(&sk, seq)
+[0m[31m-    });
+[0m[32m+    let turn_anchor = turn_seq
+[0m[32m+        .and_then(|seq| crate::session::turn_anchor::TurnAnchor::from_persisted_count(&sk, seq));
+[0m     if turn_anchor.is_none() {
+         tracing::warn!(
+             session = %sk,
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:1474:
+     runtimes()
+         .tasks
+         .lock()
+[31m-        .map(|g| {
+[0m[31m-            g.get(session_key)
+[0m[31m-                .is_some_and(|task| !task.is_finished())
+[0m[31m-        })
+[0m[32m+        .map(|g| g.get(session_key).is_some_and(|task| !task.is_finished()))
+[0m         .unwrap_or(false)
+ }
+ 
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:1487:
+     turn: Option<String>,
+     task_id: &str,
+ ) -> crate::gateway::chat_turn_recovery::TurnRecovery {
+[31m-    let mut recovery = crate::gateway::chat_turn_recovery::TurnRecovery::new(
+[0m[31m-        bus,
+[0m[31m-        session,
+[0m[31m-        turn,
+[0m[31m-        task_id,
+[0m[31m-    )
+[0m[31m-    .with_turn_checkpoint_db(
+[0m[31m-        crate::gateway::chat_turn_recovery::default_turn_checkpoint_db(),
+[0m[31m-    );
+[0m[32m+    let mut recovery =
+[0m[32m+        crate::gateway::chat_turn_recovery::TurnRecovery::new(bus, session, turn, task_id)
+[0m[32m+            .with_turn_checkpoint_db(
+[0m[32m+                crate::gateway::chat_turn_recovery::default_turn_checkpoint_db(),
+[0m[32m+            );
+[0m     if let Ok(store) = crate::agent::task_checkpoint::default_store() {
+         recovery = recovery.with_task_checkpoint(store);
+     }
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:1939:
+     {
+         tracing::warn!(err = %e, session = %session, "长期记忆沉淀失败");
+     }
+[31m-    if let Err(e) = guard.short_term.store_session_scoped(
+[0m[31m-        session,
+[0m[31m-        &summary,
+[0m[31m-        &all,
+[0m[31m-        owner.as_deref(),
+[0m[31m-    ) {
+[0m[32m+    if let Err(e) = guard
+[0m[32m+        .short_term
+[0m[32m+        .store_session_scoped(session, &summary, &all, owner.as_deref())
+[0m[32m+    {
+[0m         tracing::warn!(err = %e, session = %session, "短期记忆同步失败");
+     }
+     let _ = guard.sensory.clear();
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:2064:
+     //
+     // 无规则 / 渲染为空 ⇒ 空串，调用方按「无注入」处理，行为与改动前逐字节一致。
+     let t4 = std::time::Instant::now();
+[31m-    let permissions = crate::agent::role_context::permissions_block(Some(session)).unwrap_or_default();
+[0m[32m+    let permissions =
+[0m[32m+        crate::agent::role_context::permissions_block(Some(session)).unwrap_or_default();
+[0m     let t_permissions = t4.elapsed();
+ 
+     if t0.elapsed() > std::time::Duration::from_millis(50) {
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:2487:
+     crate::memory::candidate::line_id(layer, line)
+ }
+ 
+[31m-fn last_inject_slot() -> &'static std::sync::Mutex<Option<Value>> {    static SLOT: std::sync::OnceLock<std::sync::Mutex<Option<Value>>> = std::sync::OnceLock::new();
+[0m[32m+fn last_inject_slot() -> &'static std::sync::Mutex<Option<Value>> {
+[0m[32m+    static SLOT: std::sync::OnceLock<std::sync::Mutex<Option<Value>>> = std::sync::OnceLock::new();
+[0m     SLOT.get_or_init(|| std::sync::Mutex::new(None))
+ }
+ 
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:3339:
+     let sanitized: String = session
+         .chars()
+         .take(48)
+[31m-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+[0m[32m+        .map(|c| {
+[0m[32m+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+[0m[32m+                c
+[0m[32m+            } else {
+[0m[32m+                '_'
+[0m[32m+            }
+[0m[32m+        })
+[0m         .collect();
+     // FNV-1a：稳定、无依赖，仅用于目录名去重（不参与任何安全判断）。
+     let mut hash: u64 = 0xcbf29ce484222325;
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:3558:
+     }
+     let focus: String = text.chars().take(400).collect();
+     let task = tokio::task::spawn_blocking(move || build_code_map_hint(&root, &focus));
+[31m-    match tokio::time::timeout(std::time::Duration::from_millis(CODE_MAP_HINT_TIMEOUT_MS), task)
+[0m[31m-        .await
+[0m[32m+    match tokio::time::timeout(
+[0m[32m+        std::time::Duration::from_millis(CODE_MAP_HINT_TIMEOUT_MS),
+[0m[32m+        task,
+[0m[32m+    )
+[0m[32m+    .await
+[0m     {
+         Ok(Ok(Ok(hint))) => hint,
+         Ok(Ok(Err(e))) => {
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:3842:
+         let mut guard = pending_tool_inputs()
+             .lock()
+             .unwrap_or_else(|e| e.into_inner());
+[31m-        let by_id = call_id
+[0m[31m-            .and_then(|id| guard.remove(&(session.to_string(), id.to_string())));
+[0m[32m+        let by_id = call_id.and_then(|id| guard.remove(&(session.to_string(), id.to_string())));
+[0m         let by_tool = guard.remove(&(session.to_string(), tool.clone()));
+         by_id.or(by_tool).unwrap_or_default()
+     };
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:3854:
+         .get("elapsed_ms")
+         .or_else(|| payload.get("elapsedMs"))
+         .and_then(Value::as_u64);
+[31m-    let elapsed_ms = reported_ms.or_else(|| {
+[0m[31m-        started.map(|s| s.elapsed().as_millis().min(u64::MAX as u128) as u64)
+[0m[31m-    });
+[0m[32m+    let elapsed_ms = reported_ms
+[0m[32m+        .or_else(|| started.map(|s| s.elapsed().as_millis().min(u64::MAX as u128) as u64));
+[0m     let started_at = started.map(|s| {
+         let elapsed = s.elapsed().as_millis().min(i64::MAX as u128) as i64;
+         (chrono::Utc::now() - chrono::Duration::milliseconds(elapsed)).to_rfc3339()
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:4316:
+     // `with_adaptive_profile(chat)` 改成 off，请求体里从来没有 reasoning_effort
+     //（真机实测：chat.send 带 effort=deep，实际发出仍是 off）。
+     let effort = options.effort_override.or_else(|| {
+[31m-        Some(crate::model::thinking::profile_for(
+[0m[31m-            crate::model::thinking::TaskKind::classify(&text),
+[0m[31m-        ).effort)
+[0m[32m+        Some(
+[0m[32m+            crate::model::thinking::profile_for(crate::model::thinking::TaskKind::classify(&text))
+[0m[32m+                .effort,
+[0m[32m+        )
+[0m     });
+     crate::model::thinking::TURN_EFFORT
+         .scope(
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:4328:
+         .await
+ }
+ 
+[31m-fn prepare_auto_context(session: &str, text: &str) -> crate::context::auto_expand::AutoExpandDecision {
+[0m[32m+fn prepare_auto_context(
+[0m[32m+    session: &str,
+[0m[32m+    text: &str,
+[0m[32m+) -> crate::context::auto_expand::AutoExpandDecision {
+[0m     let status = crate::context::session::context_status(session);
+     let local_tokens = status["used_tokens"].as_u64().unwrap_or(0);
+     let provider_tokens = status["provider_tokens"].as_u64().unwrap_or(0);
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:4651:
+     let project_docs_block = project_docs_hint(&session);
+     // 代码任务首轮预检：只给“该看哪些文件/符号”，不预读正文、不新增页面。
+     // 路由已判 Coder 或显式出现代码词/路径才触发；纯闲聊不付 repo map 构建成本。
+[31m-    let code_task = route_decision.tier == crate::router::PersonaTier::Coder
+[0m[31m-        || looks_like_code_task(&text);
+[0m[32m+    let code_task =
+[0m[32m+        route_decision.tier == crate::router::PersonaTier::Coder || looks_like_code_task(&text);
+[0m     let code_map_block = code_map_hint(&persona_cwd, &text, code_task).await;
+     // M2：flag 在这里真实读取；关闭时 plan=Disabled，下面所有分支都不走新组装。
+     let prompt_contract_flag = prompt_contract_enabled();
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:5499:
+         use crate::model::prompt_contract::{
+             CacheImpact, ContextSlice, SegmentScope, SlicePriority, SliceSource,
+         };
+[31m-        let a = render_prompt_assembly(vec![ContextSlice::new(
+[0m[31m-            "retrieval-a",
+[0m[31m-            SliceSource::Retrieval,
+[0m[31m-            SlicePriority::High,
+[0m[31m-            "第一轮检索：项目使用 Rust workspace。",
+[0m[31m-        )], None);
+[0m[31m-        let b = render_prompt_assembly(vec![ContextSlice::new(
+[0m[31m-            "retrieval-b",
+[0m[31m-            SliceSource::Retrieval,
+[0m[31m-            SlicePriority::High,
+[0m[31m-            "第二轮检索：完全不同的检索结果，稳定前缀不应变化。",
+[0m[31m-        )], None);
+[0m[32m+        let a = render_prompt_assembly(
+[0m[32m+            vec![ContextSlice::new(
+[0m[32m+                "retrieval-a",
+[0m[32m+                SliceSource::Retrieval,
+[0m[32m+                SlicePriority::High,
+[0m[32m+                "第一轮检索：项目使用 Rust workspace。",
+[0m[32m+            )],
+[0m[32m+            None,
+[0m[32m+        );
+[0m[32m+        let b = render_prompt_assembly(
+[0m[32m+            vec![ContextSlice::new(
+[0m[32m+                "retrieval-b",
+[0m[32m+                SliceSource::Retrieval,
+[0m[32m+                SlicePriority::High,
+[0m[32m+                "第二轮检索：完全不同的检索结果，稳定前缀不应变化。",
+[0m[32m+            )],
+[0m[32m+            None,
+[0m[32m+        );
+[0m         assert_eq!(a.stable_prefix, b.stable_prefix);
+         assert_eq!(a.stable_fingerprint, b.stable_fingerprint);
+         let diff = a.diff(&b);
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:5550:
+     }
+ 
+     #[track_caller]
+[31m-    fn phase_b_memory_guard_async() -> impl std::future::Future<Output = crate::memory::inject::TestGuard> {
+[0m[32m+    fn phase_b_memory_guard_async(
+[0m[32m+    ) -> impl std::future::Future<Output = crate::memory::inject::TestGuard> {
+[0m         crate::memory::inject::test_guard()
+     }
+ 
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:5563:
+         ));
+         let _ = std::fs::create_dir_all(&dir);
+         Config::set_config_dir_override(dir.clone());
+[31m-        crate::memory::inject::set_persistent_path_for_test(Some(
+[0m[31m-            dir.join("memory_tiered.sqlite"),
+[0m[31m-        ));
+[0m[32m+        crate::memory::inject::set_persistent_path_for_test(Some(dir.join("memory_tiered.sqlite")));
+[0m         let mut cfg = Config::default();
+         cfg.memory.tiered_enabled = tiered_enabled;
+         // 关闭自动捕获：前缀守卫用例会两次装配同一 query；自动捕获会把第一次的 query
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:5695:
+         let prefix = memory_stable_prefix_with_layers("inspect", &session, layers).await;
+         assert!(message_content(&prefix).is_some(), "行为记忆应被注入");
+         let snap = inject_last_snapshot();
+[31m-        assert!(snap["recallId"].as_u64().unwrap_or(0) > 0, "必须有批次号: {snap}");
+[0m[32m+        assert!(
+[0m[32m+            snap["recallId"].as_u64().unwrap_or(0) > 0,
+[0m[32m+            "必须有批次号: {snap}"
+[0m[32m+        );
+[0m         let provenance = &snap["provenance"];
+         assert_eq!(provenance["recallId"], snap["recallId"]);
+         assert_eq!(provenance["kept"], 1, "本用例只有一条行为记忆: {snap}");
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:5704:
+         assert_eq!(provenance["droppedDuplicate"], 0);
+         assert_eq!(snap["uniqueHits"], 1);
+         assert_eq!(snap["trimmed"], 0);
+[31m-        let candidates = provenance["candidates"].as_array().expect("候选台账必须是数组");
+[0m[32m+        let candidates = provenance["candidates"]
+[0m[32m+            .as_array()
+[0m[32m+            .expect("候选台账必须是数组");
+[0m         assert_eq!(candidates.len(), 1, "一次召回只产生一个候选: {snap}");
+         assert_eq!(candidates[0]["layer"], "behavior");
+         assert_eq!(candidates[0]["outcome"], "kept");
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:5812:
+         let after = memory_stable_prefix_with_layers(query, &session, layers).await;
+         let after_text = message_content(&after).unwrap_or_default();
+         let pin_after = crate::context::prefix_guard::PrefixPin::new(after_text);
+[31m-        crate::context::prefix_guard::assert_unchanged(&pin_before, &pin_after)
+[0m[31m-            .unwrap_or_else(|e| {
+[0m[31m-                panic!(
+[0m[31m-                    "压缩改写了稳定前缀：{e}\nBEFORE={before_text:?}\nAFTER={after_text:?}"
+[0m[31m-                )
+[0m[31m-            });
+[0m[32m+        crate::context::prefix_guard::assert_unchanged(&pin_before, &pin_after).unwrap_or_else(
+[0m[32m+            |e| panic!("压缩改写了稳定前缀：{e}\nBEFORE={before_text:?}\nAFTER={after_text:?}"),
+[0m[32m+        );
+[0m 
+         crate::context::session::remove_session(&session);
+         cleanup_memory_config(&dir);
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:5835:
+             "夹具记忆必须真实写入同一个隔离后端"
+         );
+ 
+[31m-        let prefix = memory_stable_prefix_with_layers(
+[0m[31m-            memory_text,
+[0m[31m-            "phase-b.on",
+[0m[31m-            ResolvedLayers::load(),
+[0m[31m-        )
+[0m[31m-        .await;
+[0m[32m+        let prefix =
+[0m[32m+            memory_stable_prefix_with_layers(memory_text, "phase-b.on", ResolvedLayers::load())
+[0m[32m+                .await;
+[0m         let content = match prefix {
+             Some(Message::System { content, .. }) => content,
+             other => panic!("开启后应有 System 前缀: {other:?}"),
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:5884:
+         std::fs::create_dir_all(&config_dir).expect("创建隔离配置目录");
+         std::fs::create_dir_all(&data_dir).expect("创建隔离数据目录");
+         Config::set_config_dir_override(config_dir);
+[31m-        let _data_dir = crate::tests::test_serialization::EnvVarGuard::set(
+[0m[31m-            "MARGUERITE_DATA_DIR",
+[0m[31m-            &data_dir,
+[0m[31m-        );
+[0m[32m+        let _data_dir =
+[0m[32m+            crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &data_dir);
+[0m         let mut cfg = Config::default();
+         cfg.memory.auto_capture_enabled = false;
+         cfg.save().expect("写入隔离配置");
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:5913:
+         }
+ 
+         let legacy_path = data_dir.join("memory").join("experience.db");
+[31m-        std::fs::create_dir_all(legacy_path.parent().expect("旧库父目录"))
+[0m[31m-            .expect("创建旧库目录");
+[0m[32m+        std::fs::create_dir_all(legacy_path.parent().expect("旧库父目录")).expect("创建旧库目录");
+[0m         let mut legacy = crate::memory::experience::ExperienceLedger::new(&legacy_path);
+         legacy.init().expect("初始化旧经验库");
+         for (signature, body) in [
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:6424:
+             budget_tokens: CODE_MAP_HINT_BUDGET,
+             truncated: false,
+             focus: vec!["agent".to_string()],
+[31m-            notes: vec!["引用边来自标识符文本扫描（INFERRED），不是 AST 调用图；只用于排序"
+[0m[31m-                .to_string()],
+[0m[32m+            notes: vec![
+[0m[32m+                "引用边来自标识符文本扫描（INFERRED），不是 AST 调用图；只用于排序".to_string(),
+[0m[32m+            ],
+[0m             cached: false,
+             elapsed_ms: 1,
+             provenance: crate::codeintel::repo_map::RepoMapProvenance::default(),
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:6999:
+         let huge = "超长记忆".repeat(4000); // 16000 字符，≈ 20.8k token
+         let layers = vec![
+             ("cross_project", vec![huge]),
+[31m-            ("experience", vec!["经验：增量编译失败先看 target 指纹锁".to_string()]),
+[0m[32m+            (
+[0m[32m+                "experience",
+[0m[32m+                vec!["经验：增量编译失败先看 target 指纹锁".to_string()],
+[0m[32m+            ),
+[0m         ];
+         let (kept, report, used, truncated) =
+             super::trim_memory_layers(layers, super::MEMORY_INJECT_TOKEN_BUDGET);
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:7046:
+         // 轮 1 给两层各 1 条（used=2），轮 2 回补第一层的第 2 条（used=3），第 3 条放不下。
+         assert_eq!(used, 3);
+         assert_eq!(report[0], ("cross_project", 5, 2, 0), "{report:?}");
+[31m-        assert_eq!(report[1], ("tiered", 1, 1, 0), "旧实现会让 tiered 为 0：{report:?}");
+[0m[32m+        assert_eq!(
+[0m[32m+            report[1],
+[0m[32m+            ("tiered", 1, 1, 0),
+[0m[32m+            "旧实现会让 tiered 为 0：{report:?}"
+[0m[32m+        );
+[0m     }
+ 
+     #[test]
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:7231:
+         );
+ 
+         // 2) 普通会话 → 无 persona 键。
+[31m-        let plain = router_decision_payload(&outcome, "gpt-test", "webchat:abc", "task-2", &route, None, None);
+[0m[32m+        let plain = router_decision_payload(
+[0m[32m+            &outcome,
+[0m[32m+            "gpt-test",
+[0m[32m+            "webchat:abc",
+[0m[32m+            "task-2",
+[0m[32m+            &route,
+[0m[32m+            None,
+[0m[32m+            None,
+[0m[32m+        );
+[0m         assert!(
+             plain.get("persona").is_none(),
+             "普通会话不得带 persona 键（省略而非 null）",
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:7266:
+             Some("因命中长任务升档为深度思考"),
+         );
+         assert_eq!(payload["effective_effort"], "deep");
+[31m-        assert_eq!(payload["effort_upgrade_reason"], "因命中长任务升档为深度思考");
+[0m[32m+        assert_eq!(
+[0m[32m+            payload["effort_upgrade_reason"],
+[0m[32m+            "因命中长任务升档为深度思考"
+[0m[32m+        );
+[0m     }
+ 
+     fn ctx_with_bus() -> (GatewayContext, Arc<EventBus>) {
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:7710:
+         })
+         .await
+         .expect("真实会话必须收口");
+[31m-        assert_eq!(terminal.r#type, EventType::Done, "会话执行失败: {}", terminal.payload);
+[0m[31m-        assert!(!hooks_dir.exists(), "关闭时连 hooks 目录都不得创建: {hooks_dir:?}");
+[0m[32m+        assert_eq!(
+[0m[32m+            terminal.r#type,
+[0m[32m+            EventType::Done,
+[0m[32m+            "会话执行失败: {}",
+[0m[32m+            terminal.payload
+[0m[32m+        );
+[0m[32m+        assert!(
+[0m[32m+            !hooks_dir.exists(),
+[0m[32m+            "关闭时连 hooks 目录都不得创建: {hooks_dir:?}"
+[0m[32m+        );
+[0m     }
+ 
+     #[tokio::test]
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:7731:
+         ctx.config.plan.auto_decompose = false;
+         let session = format!("ws.hooks-on-{}", Uuid::new_v4());
+         let mut rx = bus.subscribe("**");
+[31m-        let response = send(&ctx, &json!({ "message": "执行一次只读目录查询", "sessionKey": session }))
+[0m[31m-            .await
+[0m[31m-            .expect("chat.send 应接受");
+[0m[32m+        let response = send(
+[0m[32m+            &ctx,
+[0m[32m+            &json!({ "message": "执行一次只读目录查询", "sessionKey": session }),
+[0m[32m+        )
+[0m[32m+        .await
+[0m[32m+        .expect("chat.send 应接受");
+[0m         let terminal = wait_for_event(&mut rx, 30, |env| {
+             matches!(env.r#type, EventType::Done | EventType::Error)
+         })
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:7740:
+         .await
+         .expect("真实工具会话必须收口");
+[31m-        assert_eq!(terminal.r#type, EventType::Done, "工具会话执行失败: {}", terminal.payload);
+[0m[32m+        assert_eq!(
+[0m[32m+            terminal.r#type,
+[0m[32m+            EventType::Done,
+[0m[32m+            "工具会话执行失败: {}",
+[0m[32m+            terminal.payload
+[0m[32m+        );
+[0m         assert_eq!(terminal.payload["task_id"], response["task_id"]);
+ 
+         let date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:7789:
+         })
+         .await
+         .expect("真实会话必须收口");
+[31m-        assert_eq!(terminal.r#type, EventType::Done, "会话执行失败: {}", terminal.payload);
+[0m[32m+        assert_eq!(
+[0m[32m+            terminal.r#type,
+[0m[32m+            EventType::Done,
+[0m[32m+            "会话执行失败: {}",
+[0m[32m+            terminal.payload
+[0m[32m+        );
+[0m         assert_eq!(terminal.payload["task_id"], response["task_id"]);
+ 
+         let date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:7799:
+             .join(format!("hooks-{date}.jsonl"));
+         let content = wait_for_hooks_content(&path, "user_prompt_submit").await;
+         assert!(!content.contains(fake_key), "sk- key 不得明文落盘");
+[31m-        assert!(!content.contains("FAKE_PRIVATE_KEY_BODY"), "PEM 私钥正文不得落盘");
+[0m[32m+        assert!(
+[0m[32m+            !content.contains("FAKE_PRIVATE_KEY_BODY"),
+[0m[32m+            "PEM 私钥正文不得落盘"
+[0m[32m+        );
+[0m         assert!(!content.contains("BEGIN PRIVATE KEY"), "PEM 边界也不得保留");
+[31m-        assert!(content.contains("\"redacted\":true"), "脱敏事件必须显式标记: {content}");
+[0m[32m+        assert!(
+[0m[32m+            content.contains("\"redacted\":true"),
+[0m[32m+            "脱敏事件必须显式标记: {content}"
+[0m[32m+        );
+[0m     }
+ 
+     #[tokio::test]
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:7911:
+         set_turn_stall_timeout_for_session(&session, Some(Duration::from_millis(600)));
+ 
+         let mut rx = bus.subscribe("**");
+[31m-        let resp = send(&ctx, &json!({ "message": "挂死任务", "sessionKey": session }))
+[0m[31m-            .await
+[0m[31m-            .expect("chat.send 应接受");
+[0m[32m+        let resp = send(
+[0m[32m+            &ctx,
+[0m[32m+            &json!({ "message": "挂死任务", "sessionKey": session }),
+[0m[32m+        )
+[0m[32m+        .await
+[0m[32m+        .expect("chat.send 应接受");
+[0m         let task_id = resp["task_id"].as_str().unwrap_or_default().to_string();
+ 
+         let error = wait_for_event(&mut rx, 20, |env| env.r#type == EventType::Error)
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:7992:
+         let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+         let error = loop {
+             let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+[31m-            assert!(!left.is_zero(), "上游 402 未在 20s 内收口；已收帧: {frames:#?}");
+[0m[32m+            assert!(
+[0m[32m+                !left.is_zero(),
+[0m[32m+                "上游 402 未在 20s 内收口；已收帧: {frames:#?}"
+[0m[32m+            );
+[0m             match tokio::time::timeout(left, rx.recv()).await {
+                 Ok(Some(env)) => {
+                     let is_terminal_error =
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:8017:
+         assert_eq!(error.payload["clientRequestId"], "crid-error-402");
+         assert_eq!(error.payload["terminal"], true);
+         assert!(
+[31m-            error.payload["raw_error"].as_str().is_some_and(|s| !s.is_empty()),
+[0m[32m+            error.payload["raw_error"]
+[0m[32m+                .as_str()
+[0m[32m+                .is_some_and(|s| !s.is_empty()),
+[0m             "错误帧必须带原始错误原文：{}",
+             error.payload
+         );
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:8069:
+                 "SELECT content, elapsed_ms, turn_id, started_at, tool_ok
+                  FROM session_messages WHERE id = ?1",
+                 rusqlite::params![row_id],
+[31m-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+[0m[32m+                |row| {
+[0m[32m+                    Ok((
+[0m[32m+                        row.get(0)?,
+[0m[32m+                        row.get(1)?,
+[0m[32m+                        row.get(2)?,
+[0m[32m+                        row.get(3)?,
+[0m[32m+                        row.get(4)?,
+[0m[32m+                    ))
+[0m[32m+                },
+[0m             )
+             .expect("工具行应可读");
+         assert!(
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:8076:
+             content.contains("拒绝访问"),
+             "content 必须带错误原文首行，不能只有工具名: {content}"
+         );
+[31m-        assert!(content.contains("[shell_exec]"), "content 必须保留工具名: {content}");
+[0m[32m+        assert!(
+[0m[32m+            content.contains("[shell_exec]"),
+[0m[32m+            "content 必须保留工具名: {content}"
+[0m[32m+        );
+[0m         assert_eq!(elapsed, Some(4123), "必须记录真实耗时");
+         assert_eq!(turn.as_deref(), Some(turn_id), "必须记录回合归属");
+         assert_eq!(started_at.as_deref(), Some(started), "必须记录开始时间");
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:8330:
+             let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+             manager.turn_attempts(&session).expect("attempts 应可读")
+         };
+[31m-        assert_eq!(attempts.len(), 1, "自动恢复不得新增人工 attempt：{attempts:?}");
+[0m[32m+        assert_eq!(
+[0m[32m+            attempts.len(),
+[0m[32m+            1,
+[0m[32m+            "自动恢复不得新增人工 attempt：{attempts:?}"
+[0m[32m+        );
+[0m         assert_eq!(attempts[0].status, "succeeded");
+         assert!(attempts[0].error_code.is_none());
+         let user_count = {
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:8562:
+                 tokio::spawn(async move {
+                     let mut buf = Vec::new();
+                     loop {
+[31m-                        let Some(request) = crate::tests::mock_http::read_request_keepalive(
+[0m[31m-                            &mut socket,
+[0m[31m-                            &mut buf,
+[0m[31m-                        )
+[0m[31m-                        .await
+[0m[32m+                        let Some(request) =
+[0m[32m+                            crate::tests::mock_http::read_request_keepalive(&mut socket, &mut buf)
+[0m[32m+                                .await
+[0m                         else {
+                             break;
+                         };
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:8683:
+         let (terminal, events) = wait_chat_terminal_with_events(&mut rx, &task_id, 90)
+             .await
+             .expect("chat.send 应在 90s 内产生终态");
+[31m-        assert_eq!(terminal.r#type, EventType::Done, "终态必须是 Done：{terminal:?}");
+[0m         assert_eq!(
+[32m+            terminal.r#type,
+[0m[32m+            EventType::Done,
+[0m[32m+            "终态必须是 Done：{terminal:?}"
+[0m[32m+        );
+[0m[32m+        assert_eq!(
+[0m             terminal.payload["reason"], expected_done_reason,
+             "chat.send 终态不符合目标门禁路径：{terminal:?}"
+         );
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:8700:
+             .expect("chat.send 应创建 PlanRun")
+             .clone();
+         let run_id = run["runId"].as_str().expect("runId").to_string();
+[31m-        assert_eq!(run["status"], expected_run_status, "PlanRun 终态不符合目标路径：{run}");
+[0m[31m-        assert!(run["steps"].as_array().is_some_and(|steps| {
+[0m[31m-            !steps.is_empty()
+[0m[31m-                && steps.iter().all(|step| step["status"] == "completed")
+[0m[31m-        }), "门禁结果不得误改真实步骤状态：{}", run["steps"]);
+[0m[32m+        assert_eq!(
+[0m[32m+            run["status"], expected_run_status,
+[0m[32m+            "PlanRun 终态不符合目标路径：{run}"
+[0m[32m+        );
+[0m[32m+        assert!(
+[0m[32m+            run["steps"].as_array().is_some_and(|steps| {
+[0m[32m+                !steps.is_empty() && steps.iter().all(|step| step["status"] == "completed")
+[0m[32m+            }),
+[0m[32m+            "门禁结果不得误改真实步骤状态：{}",
+[0m[32m+            run["steps"]
+[0m[32m+        );
+[0m         if expected_done_reason == "partial" {
+             assert_eq!(run["terminalReason"], "completion_gate_blocked");
+         }
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:8712:
+             .expect("checkpoint store")
+             .get(&run_id)
+             .map(|checkpoint| checkpoint.status);
+[31m-        assert_eq!(checkpoint_status.as_deref(), Some(expected_checkpoint_status));
+[0m[32m+        assert_eq!(
+[0m[32m+            checkpoint_status.as_deref(),
+[0m[32m+            Some(expected_checkpoint_status)
+[0m[32m+        );
+[0m         let lrt_status = {
+             let g = crate::automation::long_running::global()
+                 .lock()
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:8736:
+                 .expect("PlanRun 必须携带 stateRevision");
+             first_revision.get_or_insert(revision);
+             final_revision = Some(revision);
+[31m-            final_event_status = env.payload["plan_run"]["status"].as_str().map(str::to_string);
+[0m[32m+            final_event_status = env.payload["plan_run"]["status"]
+[0m[32m+                .as_str()
+[0m[32m+                .map(str::to_string);
+[0m             if env.payload["plan_run"]["status"] == "completed" {
+                 completed_events += 1;
+             }
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:8743:
+         }
+[31m-        assert_eq!(completed_events, expected_completed_events,
+[0m[31m-            "completed 只能在最终裁决后发布：{events:?}");
+[0m[32m+        assert_eq!(
+[0m[32m+            completed_events, expected_completed_events,
+[0m[32m+            "completed 只能在最终裁决后发布：{events:?}"
+[0m[32m+        );
+[0m         assert_eq!(final_event_status.as_deref(), Some(expected_run_status));
+         assert_eq!(final_revision, Some(run["stateRevision"].as_u64().unwrap()));
+         assert!(
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:8827:
+         let got_done = terminal
+             .as_ref()
+             .is_some_and(|env| env.r#type == EventType::Done);
+[31m-        assert!(
+[0m[31m-            got_done,
+[0m[31m-            "简单任务应正常完成；实际终态={terminal:?}"
+[0m[31m-        );
+[0m[32m+        assert!(got_done, "简单任务应正常完成；实际终态={terminal:?}");
+[0m         assert!(!got_plan, "简单任务不应触发自动拆解（向后兼容）");
+     }
+ 
+Diff in \\?\D:\Downloads\Marguerite\core\src\gateway\chat.rs:9114:
+ 
+         // 云端厂商指向回环（企业出口代理 / mock）同样不得被当成免密钥放行。
+         cfg.model.provider = "deepseek".into();
+[31m-        let err2 = api_key_gate(&cfg, &ctx)
+[0m[31m-            .expect_err("云端+回环未绑定全局 key 必须 fail-closed");
+[0m[32m+        let err2 = api_key_gate(&cfg, &ctx).expect_err("云端+回环未绑定全局 key 必须 fail-closed");
+[0m         assert_eq!(err2.code, "API_KEY_UNBOUND");
+     }
+ 

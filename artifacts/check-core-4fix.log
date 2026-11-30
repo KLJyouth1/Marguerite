@@ -1,0 +1,137 @@
+﻿cargo : [1m[92m    Checking[0m windows-sys v0.61.2
+所在位置 行:15 字符: 3978
++ ... M = 'dumb'; cargo check -p marguerite-core --message-format short *>  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Ch...ows-sys v0.61.2:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m    Checking[0m zlib-rs v0.6.8
+[1m[92m    Checking[0m bumpalo v3.20.3
+[1m[92m    Checking[0m windows v0.62.2
+[1m[92m    Checking[0m zopfli v0.8.3
+[1m[92m    Checking[0m flate2 v1.1.9
+[1m[92m    Checking[0m ureq v2.12.1
+[1m[92m    Checking[0m png v0.18.1
+[1m[92m    Checking[0m socket2 v0.6.5
+[1m[92m    Checking[0m mio v1.2.2
+[1m[92m    Checking[0m dirs-sys v0.5.0
+[1m[92m    Checking[0m schannel v0.1.29
+[1m[92m    Checking[0m console v0.16.6
+[1m[92m    Checking[0m winapi-util v0.1.11
+[1m[92m    Checking[0m nu-ansi-term v0.50.3
+[1m[92m    Checking[0m serial2 v0.2.38
+[1m[92m    Checking[0m zip v9.1.3
+[1m[92m    Checking[0m dirs v6.0.0
+[1m[92m    Checking[0m native-tls v0.2.18
+[1m[92m    Checking[0m tracing-subscriber v0.3.23
+[1m[92m    Checking[0m indicatif v0.18.6
+[1m[92m    Checking[0m same-file v1.0.6
+[1m[92m    Checking[0m portable-pty v0.9.0
+[1m[92m    Checking[0m hf-hub v0.4.3
+[1m[92m    Checking[0m tokio v1.53.1
+[1m[92m    Checking[0m walkdir v2.5.0
+[1m[92m    Checking[0m notify v6.1.1
+[1m[92m    Checking[0m tokenizers v0.23.2
+[1m[92m    Checking[0m tracing-appender v0.2.5
+[1m[92m    Checking[0m tokio-util v0.7.19
+[1m[92m    Checking[0m tower v0.5.3
+[1m[92m    Checking[0m tokio-native-tls v0.3.1
+[1m[92m    Checking[0m tokio-stream v0.1.19
+[1m[92m    Checking[0m tokio-tungstenite v0.29.0
+[1m[92m    Checking[0m tokio-tungstenite v0.24.0
+[1m[92m    Checking[0m deepseek-recipe-encoding v0.2.0
+[1m[92m    Checking[0m h2 v0.4.17
+[1m[92m    Checking[0m deepseek-recipe v0.2.0
+[1m[92m    Checking[0m tower-http v0.6.11
+[1m[92m    Checking[0m hyper v1.11.0
+[1m[92m    Checking[0m hyper-util v0.1.20
+[1m[92m    Checking[0m hyper-tls v0.6.0
+[1m[92m    Checking[0m axum v0.8.9
+[1m[92m    Checking[0m reqwest v0.12.28
+[1m[92m    Checking[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+core\src\gateway\config.rs:951:35: [1m[91merror[E0425][0m: cannot find function `publish_effective_config` in module
+ `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\context_refs.rs:62:27: [1m[91merror[E0425][0m: cannot find function `resolve_session_project` in mo
+dule `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\line.rs:999:27: [1m[91merror[E0425][0m: cannot find function `record_turn_persisted` in module `cra
+te::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\line.rs:1076:31: [1m[91merror[E0425][0m: cannot find function `record_turn_persisted` in module `cr
+ate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\llm_profile.rs:342:27: [1m[91merror[E0425][0m: cannot find function `publish_effective_config` in m
+odule `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\llm_profile.rs:485:27: [1m[91merror[E0425][0m: cannot find function `publish_effective_config` in m
+odule `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\llm_profile.rs:543:27: [1m[91merror[E0425][0m: cannot find function `publish_effective_config` in m
+odule `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\llm_profile.rs:620:27: [1m[91merror[E0425][0m: cannot find function `publish_effective_config` in m
+odule `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\llm_profile.rs:880:27: [1m[91merror[E0425][0m: cannot find function `publish_effective_config` in m
+odule `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\local_models.rs:1183:53: [1m[91merror[E0425][0m: cannot find function `effective_config` in module 
+`crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\local_models.rs:1207:37: [1m[91merror[E0425][0m: cannot find function `effective_config_cell` in mo
+dule `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\methods.rs:961:26: [1m[91merror[E0425][0m: cannot find function `send` in module `chat`: not found 
+in `chat`
+core\src\gateway\methods.rs:967:26: [1m[91merror[E0425][0m: cannot find function `retry` in module `chat`: not found
+ in `chat`
+core\src\gateway\methods.rs:975:45: [1m[91merror[E0425][0m: cannot find function `steer_v2` in module `chat`: not fo
+und in `chat`
+core\src\gateway\methods.rs:976:38: [1m[91merror[E0425][0m: cannot find function `abort` in module `chat`: not found
+ in `chat`
+core\src\gateway\methods.rs:1467:31: [1m[91merror[E0425][0m: cannot find function `record_turn_persisted` in module 
+`crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\methods.rs:1480:15: [1m[91merror[E0425][0m: cannot find function `persist_session` in module `chat`
+: not found in `chat`
+core\src\gateway\methods.rs:3518:55: [1m[91merror[E0425][0m: cannot find function `inject_last_snapshot` in module `
+crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\mode.rs:143:48: [1m[91merror[E0425][0m: cannot find function `session_anchor_stage` in module `crat
+e::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\mode.rs:348:27: [1m[91merror[E0425][0m: cannot find function `publish_effective_config` in module `
+crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\models.rs:217:27: [1m[91merror[E0425][0m: cannot find function `publish_effective_config` in module
+ `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\models.rs:465:42: [1m[91merror[E0425][0m: cannot find function `publish_effective_config` in module
+ `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\onboarding.rs:659:35: [1m[91merror[E0425][0m: cannot find function `publish_effective_config` in mo
+dule `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\onboarding.rs:726:35: [1m[91merror[E0425][0m: cannot find function `publish_effective_config` in mo
+dule `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\orchestrate.rs:353:31: [1m[91merror[E0425][0m: cannot find function `record_turn_persisted` in modu
+le `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\orchestrate.rs:453:45: [1m[91merror[E0425][0m: cannot find function `send` in module `crate::gatewa
+y::chat`: not found in `crate::gateway::chat`
+core\src\gateway\sessions.rs:139:76: [1m[91merror[E0425][0m: cannot find function `running_sessions` in module `crat
+e::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\sessions.rs:668:44: [1m[91merror[E0425][0m: cannot find function `running_sessions` in module `crat
+e::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\sessions.rs:818:46: [1m[91merror[E0425][0m: cannot find function `stop_running_task` in module `cra
+te::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\sessions.rs:1073:49: [1m[91merror[E0425][0m: cannot find function `stop_running_task` in module `cr
+ate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\sessions.rs:1620:41: [1m[91merror[E0425][0m: cannot find function `stop_running_task` in module `cr
+ate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\team.rs:661:39: [1m[91merror[E0425][0m: cannot find function `project_doc_roots` in module `crate::
+gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\team.rs:1006:39: [1m[91merror[E0425][0m: cannot find function `record_turn_persisted` in module `cr
+ate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\team.rs:1011:39: [1m[91merror[E0425][0m: cannot find function `persist_session` in module `crate::g
+ateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\workspace.rs:311:37: [1m[91merror[E0425][0m: cannot find function `resolve_session_project` in modu
+le `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\kb\gateway.rs:759:48: [1m[91merror[E0425][0m: cannot find function `session_project_roots` in module `crate
+::gateway::chat`: not found in `crate::gateway::chat`
+core\src\plan\runner.rs:1109:39: [1m[91merror[E0425][0m: cannot find function `record_turn_persisted` in module `cra
+te::gateway::chat`: not found in `crate::gateway::chat`
+core\src\plan\runner.rs:1686:39: [1m[91merror[E0425][0m: cannot find function `record_turn_persisted` in module `cra
+te::gateway::chat`: not found in `crate::gateway::chat`
+core\src\plan\runner.rs:1837:27: [1m[91merror[E0425][0m: cannot find function `persist_session` in module `crate::ga
+teway::chat`: not found in `crate::gateway::chat`
+core\src\plan\runner.rs:2274:27: [1m[91merror[E0425][0m: cannot find function `persist_session` in module `crate::ga
+teway::chat`: not found in `crate::gateway::chat`
+core\src\tools\terminal.rs:648:36: [1m[91merror[E0425][0m: cannot find value `resolve_session_projects` in module `c
+rate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\tui\workbench\mod.rs:359:49: [1m[91merror[E0425][0m: cannot find function `session_history_messages` in mod
+ule `crate::gateway::chat`: not found in `crate::gateway::chat`
+core\src\gateway\orchestrate.rs:435:1: [1m[91merror[0m: this function depends on never type fallback being `()`
+[1m[91merror[0m: could not compile `marguerite-core` (lib) due to 44 previous errors

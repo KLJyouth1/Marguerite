@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from spa_source import spa
@@ -8,6 +9,7 @@ PART_TYPES = spa("src/types/parts.ts")
 RENDERED_MESSAGES = spa("src/composables/chat/useChatRenderedMessages.ts")
 TEXT_PART = spa("src/components/chat/parts/TextPart.vue")
 CITATIONS = spa("src/utils/chat/citations.ts")
+LOCALES = spa("src/locales")
 
 
 def _read(path: Path) -> str:
@@ -50,14 +52,26 @@ def test_source_part_type_preserves_search_trust_metadata() -> None:
 
 
 def test_sources_row_renders_search_trust_states() -> None:
+    # 2026-11 重构：标签不再硬编码英文，而是走 i18n 键 `chat.sourceFetch.<state>`；
+    # 旧文案 “Verified” 会把“抓到了页面”说成“论断已核实”，现改为如实描述抓取状态。
     source = _read(SOURCES_ROW)
 
-    assert "sourceTrustLabel(source)" in source
-    assert "Verified" in source
-    assert "Search result" in source
-    assert "Fetch failed" in source
-    assert "sources-row__status--verified" in source
-    assert "sources-row__status--failed" in source
+    assert "fetchState(source)" in source
+    assert "function fetchState(source: SourcePart): 'fetched' | 'indexed' | 'failed'" in source
+    assert "t(`chat.sourceFetch.${fetchState(source)}`)" in source
+    assert "'sources-row__status--failed': fetchState(source) === 'failed'" in source
+    assert "sourceTrustLabel" not in source
+
+    # 每一份语言包都必须把三个状态和说明句都翻出来，缺一条就会在界面上露出键名。
+    locales = sorted(LOCALES.glob("*.json"))
+    assert locales, f"no locale files under {LOCALES}"
+    for locale in locales:
+        chat = json.loads(locale.read_text(encoding="utf-8"))["chat"]
+        labels = chat["sourceFetch"]
+        for key in ("fetched", "indexed", "failed", "hint"):
+            assert isinstance(labels.get(key), str) and labels[key].strip(), (
+                f"{locale.name}: chat.sourceFetch.{key} missing"
+            )
 
 
 def test_text_part_reports_missing_citations_from_decorator() -> None:

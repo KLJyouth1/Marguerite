@@ -2,6 +2,7 @@
 import { ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import ConversationNames from './ConversationNames.vue'
 import LicensePanel from '@/components/settings/LicensePanel.vue'
 import { useDialogA11y } from '@/composables/useDialogA11y'
 
@@ -51,6 +52,7 @@ useDialogA11y(modalRef, toRef(props, 'open'), close, { initialFocus: closeBtn })
         </header>
         <div class="account-modal__body">
           <LicensePanel />
+          <ConversationNames />
         </div>
       </section>
     </div>

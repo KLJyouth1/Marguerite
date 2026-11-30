@@ -1,0 +1,161 @@
+﻿cargo : [1m[92m    Checking[0m tokio v1.53.1
+所在位置 行:15 字符: 4025
++ ... -internal'; cargo clippy -p marguerite-core --all-targets -- -D warni ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Checking[0m tokio v1.53.1:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m    Checking[0m tokio-util v0.7.19
+[1m[92m    Checking[0m tower v0.5.3
+[1m[92m    Checking[0m tokio-stream v0.1.19
+[1m[92m    Checking[0m tokio-native-tls v0.3.1
+[1m[92m    Checking[0m tokio-tungstenite v0.29.0
+[1m[92m    Checking[0m tokio-tungstenite v0.24.0
+[1m[92m    Checking[0m deepseek-recipe v0.2.0
+[1m[92m    Checking[0m tokio-test v0.4.5
+[1m[92m    Checking[0m h2 v0.4.17
+[1m[92m    Checking[0m tower-http v0.6.11
+[1m[92m    Checking[0m hyper v1.11.0
+[1m[92m    Checking[0m hyper-util v0.1.20
+[1m[92m    Checking[0m hyper-tls v0.6.0
+[1m[92m    Checking[0m axum v0.8.9
+[1m[92m    Checking[0m reqwest v0.12.28
+[1m[92m    Checking[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+[1m[91merror[0m[1m[97m: unneeded `return` statement[0m
+    [1m[96m--> [0mcore\src\cli\program.rs:1880:13
+     [1m[96m|[0m
+[1m[96m1880[0m [1m[96m|[0m             return Err(CliExit::new(ExitCode::Usage).into());
+     [1m[96m|[0m             [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.
+0/index.html#needless_return
+     [1m[96m= [0m[1m[97mnote[0m: `-D clippy::needless-return` implied by `-D warnings`
+     [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::needless_return)]`
+[1m[96mhelp[0m: remove `return`
+     [1m[96m|[0m
+[1m[96m1880[0m [91m- [0m            [91mreturn Err(CliExit::new(ExitCode::Usage).into());[0m
+[1m[96m1880[0m [92m+ [0m            [92mErr(CliExit::new(ExitCode::Usage).into())[0m
+     [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: unneeded `return` statement[0m
+    [1m[96m--> [0mcore\src\cli\program.rs:3432:17
+     [1m[96m|[0m
+[1m[96m3432[0m [1m[96m|[0m [1m[91m/[0m                 return Err(CliExit::raw(if r.exit_code >= 0 {
+[1m[96m3433[0m [1m[96m|[0m [1m[91m|[0m                     r.exit_code
+[1m[96m3434[0m [1m[96m|[0m [1m[91m|[0m                 } else {
+[1m[96m3435[0m [1m[96m|[0m [1m[91m|[0m                     1
+[1m[96m3436[0m [1m[96m|[0m [1m[91m|[0m                 })
+[1m[96m3437[0m [1m[96m|[0m [1m[91m|[0m                 .into());
+     [1m[96m|[0m [1m[91m|________________________^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.
+0/index.html#needless_return
+[1m[96mhelp[0m: remove `return`
+     [1m[96m|[0m
+[1m[96m3432[0m [92m~ [0m                [92mErr(CliExit::raw(if r.exit_code >= 0 {[0m
+[1m[96m3433[0m [92m+                     r.exit_code[0m
+[1m[96m3434[0m [92m+                 } else {[0m
+[1m[96m3435[0m [92m+                     1[0m
+[1m[96m3436[0m [92m+                 })[0m
+[1m[96m3437[0m [92m~                 .into())[0m
+     [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: unneeded `return` statement[0m
+    [1m[96m--> [0mcore\src\cli\program.rs:3440:17
+     [1m[96m|[0m
+[1m[96m3440[0m [1m[96m|[0m                 return Err(CliExit::raw(1).into());
+     [1m[96m|[0m                 [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.
+0/index.html#needless_return
+[1m[96mhelp[0m: remove `return`
+     [1m[96m|[0m
+[1m[96m3440[0m [91m- [0m                [91mreturn Err(CliExit::raw(1).into());[0m
+[1m[96m3440[0m [92m+ [0m                [92mErr(CliExit::raw(1).into())[0m
+     [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: unneeded `return` statement[0m
+    [1m[96m--> [0mcore\src\cli\program.rs:3445:13
+     [1m[96m|[0m
+[1m[96m3445[0m [1m[96m|[0m             return Err(CliExit::raw(1).into());
+     [1m[96m|[0m             [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.
+0/index.html#needless_return
+[1m[96mhelp[0m: remove `return`
+     [1m[96m|[0m
+[1m[96m3445[0m [91m- [0m            [91mreturn Err(CliExit::raw(1).into());[0m
+[1m[96m3445[0m [92m+ [0m            [92mErr(CliExit::raw(1).into())[0m
+     [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: unneeded `return` statement[0m
+    [1m[96m--> [0mcore\src\cli\program.rs:3479:21
+     [1m[96m|[0m
+[1m[96m3479[0m [1m[96m|[0m [1m[91m/[0m                     return Err(CliExit::raw(if r.exit_code >= 0 {
+[1m[96m3480[0m [1m[96m|[0m [1m[91m|[0m                         r.exit_code
+[1m[96m3481[0m [1m[96m|[0m [1m[91m|[0m                     } else {
+[1m[96m3482[0m [1m[96m|[0m [1m[91m|[0m                         1
+[1m[96m3483[0m [1m[96m|[0m [1m[91m|[0m                     })
+[1m[96m3484[0m [1m[96m|[0m [1m[91m|[0m                     .into());
+     [1m[96m|[0m [1m[91m|____________________________^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.
+0/index.html#needless_return
+[1m[96mhelp[0m: remove `return`
+     [1m[96m|[0m
+[1m[96m3479[0m [92m~ [0m                    [92mErr(CliExit::raw(if r.exit_code >= 0 {[0m
+[1m[96m3480[0m [92m+                         r.exit_code[0m
+[1m[96m3481[0m [92m+                     } else {[0m
+[1m[96m3482[0m [92m+                         1[0m
+[1m[96m3483[0m [92m+                     })[0m
+[1m[96m3484[0m [92m~                     .into())[0m
+     [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: unneeded `return` statement[0m
+    [1m[96m--> [0mcore\src\cli\program.rs:3488:21
+     [1m[96m|[0m
+[1m[96m3488[0m [1m[96m|[0m                     return Err(CliExit::raw(1).into());
+     [1m[96m|[0m                     [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.
+0/index.html#needless_return
+[1m[96mhelp[0m: remove `return`
+     [1m[96m|[0m
+[1m[96m3488[0m [91m- [0m                    [91mreturn Err(CliExit::raw(1).into());[0m
+[1m[96m3488[0m [92m+ [0m                    [92mErr(CliExit::raw(1).into())[0m
+     [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: unneeded `return` statement[0m
+    [1m[96m--> [0mcore\src\cli\program.rs:3492:21
+     [1m[96m|[0m
+[1m[96m3492[0m [1m[96m|[0m                     return Err(CliExit::raw(1).into());
+     [1m[96m|[0m                     [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.
+0/index.html#needless_return
+[1m[96mhelp[0m: remove `return`
+     [1m[96m|[0m
+[1m[96m3492[0m [91m- [0m                    [91mreturn Err(CliExit::raw(1).into());[0m
+[1m[96m3492[0m [92m+ [0m                    [92mErr(CliExit::raw(1).into())[0m
+     [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: unneeded `return` statement[0m
+    [1m[96m--> [0mcore\src\cli\program.rs:3769:21
+     [1m[96m|[0m
+[1m[96m3769[0m [1m[96m|[0m                     return;
+     [1m[96m|[0m                     [1m[91m^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.
+0/index.html#needless_return
+[1m[96mhelp[0m: remove `return`
+     [1m[96m|[0m
+[1m[96m3768[0m [91m- [0m                    exit_code_ref.store(code.code(), std::sync::atomic::Ordering::Relaxed)
+;
+[1m[96m3769[0m [91m-                     return;[0m
+[1m[96m3768[0m [92m+ [0m                    exit_code_ref.store(code.code(), std::sync::atomic::Ordering::Relaxed)
+;
+     [1m[96m|[0m
+
+[1m[91merror[0m: could not compile `marguerite-core` (lib) due to 8 previous errors
+[1m[93mwarning[0m: build failed, waiting for other jobs to finish...
+[1m[91merror[0m: could not compile `marguerite-core` (lib test) due to 8 previous errors

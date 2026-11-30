@@ -18,12 +18,12 @@
       <h2>{{ t('knowledgePages.search.title') }}</h2>
       <div class="row">
         <input v-model="query" :placeholder="t('knowledgePages.search.placeholder')" @keyup.enter="doSearch" />
-        <button :disabled="!query.trim()" :title="!query.trim() ? t('knowledgePages.search.placeholder') : ''" @click="doSearch">{{ t('knowledgePages.search.submit') }}</button>
+        <button :disabled="!query.trim() || searchBusy" :title="!query.trim() ? t('knowledgePages.search.placeholder') : ''" @click="doSearch">{{ t(searchBusy ? 'shared.loading' : 'knowledgePages.search.submit') }}</button>
       </div>
       <p v-if="searchError" class="err" role="alert">{{ searchError }}</p>
-      <ul v-if="searched">
+      <ul v-if="searched && !searchError && !searchBusy">
         <li v-for="p in results" :key="p.id">
-          <strong>{{ p.title }}</strong> <span class="score">[{{ (p.score ?? 0).toFixed(2) }}]</span>
+          <strong>{{ p.title }}</strong> <code class="meta">{{ p.id }}</code> <span v-if="p.score != null" class="score">[{{ p.score.toFixed(2) }}]</span>
           <pre>{{ p.content }}</pre>
         </li>
         <li v-if="results.length === 0">{{ t('knowledgePages.search.noMatch') }}</li>
@@ -38,7 +38,7 @@
       </div>
       <p v-if="hybridEngine" class="kb-sub">{{ t('knowledgePages.hybrid.engine', { engine: hybridEngine }) }}</p>
       <p v-if="hybridError" class="err" role="alert">{{ hybridError }}</p>
-      <ul v-if="hybridSearched">
+      <ul v-if="hybridSearched && !hybridError && !hybridBusy">
         <li v-for="(p, i) in hybridResults" :key="i">
           <strong>{{ p.title }}</strong> <span class="score">{{ t('knowledgePages.hybrid.scores', { bm25: p.bm25_score.toFixed(2), vector: p.vector_score.toFixed(2), fused: p.fused_score.toFixed(2) }) }}</span>
           <pre>{{ p.chunk }}</pre>
@@ -149,9 +149,11 @@
     <section class="kb-card">
       <h2>{{ t('knowledgePages.all.title', { count: pages.length }) }}</h2>
       <ErrorState v-if="pagesError" :message="pagesError" :on-retry="load" />
-      <ul>
+      <p v-else-if="pagesLoading" role="status">{{ t('shared.loading') }}</p>
+      <ul v-else>
         <li v-for="p in visiblePages" :key="p.id">
           <strong>{{ p.title }}</strong>
+          <code class="meta">{{ p.id }}</code>
           <span class="tags">{{ (p.tags || []).join(', ') }}</span>
           <span class="meta">{{ t('knowledgePages.all.usage', { count: p.useCount ?? 0 }) }}</span>
         </li>
@@ -187,6 +189,8 @@ const pages = ref<PageInfo[]>([])
 const visibleCount = ref(20)
 const visiblePages = computed(() => pages.value.slice(0, visibleCount.value))
 const pagesError = ref('')
+const pagesLoading = ref(false)
+const searchBusy = ref(false)
 const results = ref<PageInfo[]>([])
 const searchError = ref('')
 const searched = ref(false)
@@ -201,6 +205,7 @@ function readableError(e: unknown): string {
 }
 
 async function load(): Promise<void> {
+  pagesLoading.value = true
   pagesError.value = ''
   try {
     const d = await rpc.call<{ pages: PageInfo[] }>('pages.list', {})
@@ -209,6 +214,8 @@ async function load(): Promise<void> {
     // 读取失败不能渲染成“知识库为空”：异常态与空态必须分开。
     pages.value = []
     pagesError.value = `${t('knowledgePages.callFailed')} ${readableError(e)}`
+  } finally {
+    pagesLoading.value = false
   }
 }
 
@@ -454,7 +461,8 @@ async function importFile(): Promise<void> {
 }
 
 async function doHybridSearch() {
-  if (!hybridQuery.value.trim()) return
+  if (!hybridQuery.value.trim() || hybridBusy.value) return
+  hybridEngine.value = ''
   hybridBusy.value = true
   hybridError.value = ''
   try {
@@ -501,6 +509,8 @@ async function addPage(): Promise<void> {
 }
 
 async function doSearch(): Promise<void> {
+  if (!query.value.trim() || searchBusy.value) return
+  searchBusy.value = true
   searched.value = true
   searchError.value = ''
   try {
@@ -509,6 +519,8 @@ async function doSearch(): Promise<void> {
   } catch (e) {
     results.value = []
     searchError.value = `${t('knowledgePages.callFailed')} ${readableError(e)}`
+  } finally {
+    searchBusy.value = false
   }
 }
 </script>

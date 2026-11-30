@@ -105,18 +105,17 @@ def account_licenses(request: Request, identity: dict = Depends(current_identity
     payload: dict = {"email": "", "licenses": [], "market_licenses": []}
     with database(request).connection() as connection:
         identity_row = buyer_identity.find_by_mt_user(connection, user_id)
-        if identity_row is None:
-            return payload
-        email = str(identity_row["email"])
+        email = str(identity_row["email"]) if identity_row else ""
         payload["email"] = email
-        license_user_id = identity_row["license_user_id"]
+        direct = connection.execute("SELECT id FROM license_users WHERE mt_user_id=?", (user_id,)).fetchone()
+        license_user_id = direct["id"] if direct else (identity_row["license_user_id"] if identity_row else None)
         if license_user_id:
             row = connection.execute(
                 """SELECT lu.email AS license_email,l.id AS license_id,l.tier_id,l.status,
                           l.activated_at,l.revoked_at,l.source
                    FROM license_users lu LEFT JOIN licenses l ON l.user_id=lu.id
-                   WHERE lu.id=?""",
-                (license_user_id,),
+                   WHERE lu.id=? AND (lu.mt_user_id=? OR lu.mt_user_id IS NULL)""",
+                (license_user_id, user_id),
             ).fetchone()
             if row is not None:
                 payload["email"] = row["license_email"] or email
@@ -126,7 +125,8 @@ def account_licenses(request: Request, identity: dict = Depends(current_identity
                         "activated_at": row["activated_at"], "revoked_at": row["revoked_at"],
                         "source": row["source"],
                     })
-        payload["market_licenses"] = _market_licenses(connection, email)
+        if email:
+            payload["market_licenses"] = _market_licenses(connection, email)
     return payload
 
 

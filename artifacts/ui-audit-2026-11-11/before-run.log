@@ -1,0 +1,153 @@
+﻿
+node.exe : [WebServer] (!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is pl
+anned to become the default in a future major version of Vite:
+所在位置 行:1 字符: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Administrator\AppData\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([WebServer] (!)...ersion of Vite::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[WebServer]   - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+[WebServer] Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+Running 2 tests using 1 worker
+
+[1/2] [chromium] › e2e\_ui-audit.tmp.spec.ts:236:1 › ui audit: composer vertical breakdown
+
+[WebServer] 10:23:14 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+[WebServer] 10:23:15 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:16 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[2/2] [chromium] › e2e\_ui-audit.tmp.spec.ts:271:1 › ui audit: measure conversation page across themes
+[WebServer] 10:23:19 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:20 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:21 [vite] http proxy error: /api/elevated-mode
+
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+[WebServer] 10:23:23 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:24 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:26 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:28 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+[WebServer] 10:23:31 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:32 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:35 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:36 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+
+[WebServer] 10:23:39 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+[WebServer] 10:23:41 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:43 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:44 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+[WebServer] 10:23:46 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:48 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:52 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:23:57 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:24:01 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+
+[WebServer] 10:24:02 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+[WebServer] 10:24:05 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:24:06 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:24:09 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+
+[WebServer] 10:24:10 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+[WebServer] 10:24:12 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:24:14 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+
+[WebServer] 10:24:17 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:24:18 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+[WebServer] 10:24:21 [vite] http proxy error: /api/system/update
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+[WebServer] 10:24:22 [vite] http proxy error: /api/elevated-mode
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:18790
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+
+  2 passed (1.3m)

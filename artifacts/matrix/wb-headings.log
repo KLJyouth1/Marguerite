@@ -1,0 +1,30 @@
+﻿{
+  "assets": {
+    "panel": "资产库",
+    "mainTitle": "资产库",
+    "duplicateH3": 0,
+    "bodyTop": 123,
+    "bodyHeight": 1203,
+    "inspectorParamSection": false,
+    "mainHeight": 834
+  },
+  "audit": {
+    "panel": "场务巡检",
+    "mainTitle": "场务巡检",
+    "duplicateH3": 0,
+    "bodyTop": 123,
+    "bodyHeight": 1099,
+    "inspectorParamSection": false,
+    "mainHeight": 834
+  },
+  "overview": {
+    "panel": "Overview",
+    "mainTitle": "Overview",
+    "duplicateH3": 0,
+    "bodyTop": 117,
+    "bodyHeight": 925,
+    "inspectorParamSection": false,
+    "mainHeight": 834
+  },
+  "errors": []
+}

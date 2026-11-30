@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "compileType": "mini",
+  "appid": "2021000000000000",
+  "projectname": "marguerite-miniapp",
+  "setting": {
+    "es6": true,
+    "urlCheck": false
+  }
+}

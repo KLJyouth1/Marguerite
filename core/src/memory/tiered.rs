@@ -452,6 +452,13 @@ impl TieredMemory {
         if top_k == 0 {
             return Vec::new();
         }
+        let mut merged = self.eligible_hits(text);
+        merged.truncate(top_k);
+        self.touch(&merged);
+        merged
+    }
+
+    fn eligible_hits(&self, text: &str) -> Vec<TieredHit> {
         let mut merged = self.rank_candidates(MemoryTierVariant::LongTerm, text);
         merged.extend(self.rank_candidates(MemoryTierVariant::ShortTerm, text));
         merged.extend(self.rank_candidates(MemoryTierVariant::Sensory, text));
@@ -459,9 +466,18 @@ impl TieredMemory {
         let mut seen = std::collections::HashSet::new();
         merged.retain(|h| seen.insert(h.entry.id));
         sort_hits(&mut merged);
-        keep_by_relative_score(&mut merged, top_k);
-        self.touch(&merged);
+        keep_by_relative_score(&mut merged, usize::MAX);
         merged
+    }
+
+    pub(crate) fn injection_hits(&mut self, query: &str, limit: usize) -> Vec<TieredHit> {
+        if limit == 0 { return Vec::new(); }
+        let candidates = self.eligible_hits(query);
+        if candidates.is_empty() { return candidates; }
+        let corpus = self.long.iter().chain(&self.short).chain(&self.sensory);
+        let selected = super::injection_evidence::select(query, corpus, candidates, limit);
+        self.touch(&selected);
+        selected
     }
 
     /// 单条候选的幅度：委托 [`scoring::fuse`]（词面覆盖率为幅度，余弦只做同分 tie-break）。
@@ -625,7 +641,7 @@ mod tests {
     }
 
     /// D1：截断线来自本轮正证据分数的 P25，而不是 `0.60 × best`。
-    /// 八条候选的旧比例规则会留下前五条；P25 最近秩截断应留下前六条。
+    /// 八条候选的旧比例规则会留下前五条；P25 最近秩为升序第 2 条，含边界保留前七条。
     #[test]
     fn relative_cutoff_uses_the_candidate_score_quantile() {
         let mut hits = vec![
@@ -642,8 +658,8 @@ mod tests {
         let ids: Vec<u64> = hits.iter().map(|h| h.entry.id).collect();
         assert_eq!(
             ids,
-            [1, 2, 3, 4, 5, 6],
-            "P25 应落在 0.5，旧最佳分比例会漏留 id=6"
+            [1, 2, 3, 4, 5, 6, 7],
+            "P25 应落在 0.4，含边界 id=7，排除线下 id=8"
         );
     }
 

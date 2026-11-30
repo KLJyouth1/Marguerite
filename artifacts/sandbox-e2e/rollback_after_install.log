@@ -1,0 +1,32 @@
+﻿[step] firewall: removed 9 / 9
+  WFP_FILTER_01=0x00000000
+  WFP_FILTER_02=0x00000000
+  WFP_FILTER_03=0x00000000
+  WFP_FILTER_04=0x00000000
+  WFP_FILTER_05=0x00000000
+  WFP_FILTER_06=0x00000000
+  WFP_FILTER_07=0x00000000
+  WFP_FILTER_08=0x00000000
+  WFP_FILTER_09=0x00000000
+  WFP_FILTER_10=0x00000000
+  WFP_FILTER_11=0x00000000
+  WFP_FILTER_12=0x00000000
+  WFP_FILTER_13=0x00000000
+  WFP_FILTER_14=0x00000000
+  WFP_FILTER_15=0x00000000
+  WFP_FILTER_16=0x00000000
+  WFP_SUBLAYER=0x00000000
+  WFP_PROVIDER=0x00000000
+  WFP_HARD_FAILURES=none
+[step] wfp: filters 16 + sublayer + provider 删除已提交
+[step] acl: restored inheritance on 3 / 3 dirs
+[step] account: OpenSquillaSandbox removed=True
+[step] files: marker removed=True report removed=True
+
+== rollback summary ==
+  firewall: removed 9 / 9
+  wfp: filters 16 + sublayer + provider 删除已提交
+  acl: restored inheritance on 3 / 3 dirs
+  account: OpenSquillaSandbox removed=True
+  files: marker removed=True report removed=True
+ROLLBACK_VERDICT=clean

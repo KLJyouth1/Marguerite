@@ -1,0 +1,14 @@
+﻿SCANNED=328
+SKIPPED_RECORDS=11（会话记录，历史证据不扫）：
+  - docs/3D WebGL Agent Workspace.md
+  - docs/Fix Nav Routing and Plugin UI.md
+  - docs/修复并执行学校信息采集与展示.md
+  - docs/修复项目模型问题并运行.md
+  - docs/全面增强终端沙箱与CLI.md
+  - docs/分析智能体能力缺陷问题.md
+  - docs/多模态模型训练改进与优化.md
+  - docs/实现全功能AI Agent并打包.md
+  - docs/工作台启动界面设计与实现.md
+  - docs/继续未完成的任务.md
+  - docs/继续未完成的任务2.md
+[PASS] 328 个生效文件均未把 CARGO_TARGET_DIR / 产物 / 缓存默认指向 E 盘，disk-hygiene 的 -Drives 默认集合也不含 E

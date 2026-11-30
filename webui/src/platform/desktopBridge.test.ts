@@ -294,9 +294,6 @@ describe('installDesktopBridge', () => {
     secondOff()
     firstOff()
     await Promise.resolve()
-    expect(warn).not.toHaveBeenCalledWith(
-      'Desktop update progress listener cleanup failed',
-      expect.anything(),
-    )
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 })

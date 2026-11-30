@@ -1,0 +1,44 @@
+db copied via sqlite online backup
+prepared: 23 files under /d/temp/marguerite-evidence-backend
+WARNING:root:邮件未真实投递：沙箱邮件模式：验证链接只在响应中返回，不会真实投递；生产请设 MT_MAIL_MODE=smtp
+INFO:     Started server process [24568]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:18899 (Press CTRL+C to quit)
+INFO:     127.0.0.1:54249 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54250 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62665 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61540 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54673 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57898 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50402 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50157 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65057 - "GET /api/eco/games/maps HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/eco/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65056 - "GET /api/eco/catalog?page_size=60 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65057 - "GET /api/eco/games/maps HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65056 - "GET /api/eco/catalog?page_size=60 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/eco/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65056 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/assets?page_size=50 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65056 - "GET /api/campaigns?page=%2Fassets.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65056 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65056 - "GET /api/assets?page_size=50 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/campaigns?page=%2Fassets.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65056 - "GET /api/market/catalog?page_size=50 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65056 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/market/catalog?page_size=50 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65055 - "GET /api/health HTTP/1.1" 200 OK

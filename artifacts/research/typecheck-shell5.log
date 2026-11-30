@@ -1,0 +1,36 @@
+
+> marguerite-webui@0.2.25 typecheck
+> npm run check:architecture && vue-tsc --noEmit
+
+
+> marguerite-webui@0.2.25 check:architecture
+> node scripts/check-architecture.mjs && node scripts/check-chat-security.mjs && node scripts/check-webui-colors.mjs && node scripts/check-webui-motion.mjs && node scripts/check-webui-radius.mjs && node scripts/check-theme-contract.mjs && node scripts/check-theme-differentiation.mjs && node scripts/check-theme-scope.mjs && node scripts/check-cross-surface-tokens.mjs && node scripts/check-i18n.mjs && node scripts/check-channel-catalog-i18n.mjs && node scripts/check-rpc-contract.mjs && node scripts/check-index-injection-contract.mjs && node scripts/check-splash-i18n.mjs && node scripts/check-splash-media.mjs && node scripts/check-status-event-kinds.mjs
+
+Architecture guard passed.
+Chat security guard passed.
+Raw color literals found — use base.css design tokens:
+src/studio/components/StudioCopilotPanel.vue:330: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). background: var(--panel, #14171c);
+src/studio/components/StudioCopilotPanel.vue:331: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). color: var(--text, #e9ecf1);
+src/studio/components/StudioCopilotPanel.vue:358: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). color: var(--text-muted, #8d97a6);
+src/studio/components/StudioCopilotPanel.vue:365: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). border: 1px solid var(--line, #2a2f38);
+src/studio/components/StudioCopilotPanel.vue:366: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). background: var(--panel-2, #191d23);
+src/studio/components/StudioCopilotPanel.vue:367: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). color: var(--text, #e9ecf1);
+src/studio/components/StudioCopilotPanel.vue:375: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). border-color: var(--accent, #f5a524);
+src/studio/components/StudioCopilotPanel.vue:393: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). color: var(--text-muted, #8d97a6);
+src/studio/components/StudioCopilotPanel.vue:398: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). border: 1px solid color-mix(in srgb, var(--accent, #f5a524) 45%, transparent);
+src/studio/components/StudioCopilotPanel.vue:399: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). color: var(--accent, #f5a524);
+src/studio/components/StudioCopilotPanel.vue:409: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). background: var(--panel-2, #191d23);
+src/studio/components/StudioCopilotPanel.vue:410: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). border: 1px solid var(--line, #2a2f38);
+src/studio/components/StudioCopilotPanel.vue:418: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). background: color-mix(in srgb, var(--accent, #f5a524) 16%, var(--panel-2, #191d23));
+src/studio/components/StudioCopilotPanel.vue:419: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). border-color: color-mix(in srgb, var(--accent, #f5a524) 35%, transparent);
+src/studio/components/StudioCopilotPanel.vue:429: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). border: 1px solid var(--line, #2a2f38);
+src/studio/components/StudioCopilotPanel.vue:431: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). color: var(--text, #e9ecf1);
+src/studio/components/StudioCopilotPanel.vue:439: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). border-color: var(--accent, #f5a524);
+src/studio/components/StudioCopilotPanel.vue:446: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). color: var(--text-muted, #8d97a6);
+src/studio/components/StudioCopilotPanel.vue:450: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). color: #ff8a8a;
+src/studio/components/StudioCopilotPanel.vue:454: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). border-top: 1px solid var(--line, #2a2f38);
+src/studio/components/StudioCopilotPanel.vue:464: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). border: 1px solid var(--line, #2a2f38);
+src/studio/components/StudioCopilotPanel.vue:465: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). background: var(--panel-2, #191d23);
+src/studio/components/StudioCopilotPanel.vue:466: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). color: var(--text, #e9ecf1);
+src/studio/components/StudioCopilotPanel.vue:476: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). border-color: var(--accent, #f5a524);
+src/studio/components/StudioCopilotPanel.vue:487: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). color: var(--text-muted, #8d97a6);

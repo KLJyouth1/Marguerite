@@ -1,0 +1,20 @@
+  [PASS] self-check: 干净样本放行
+  [PASS] self-check: 缺 description 判红
+  [PASS] self-check: 空 description 判红
+  [PASS] self-check: 无触发词判红
+  [PASS] self-check: 近重复描述判红
+  [PASS] self-check: 目录名与 name 不一致判红
+  [PASS] self-check: 幽灵技能引用判红
+  [PASS] self-check: 阈值可调（1.01 时 A3 不触发）
+SELF_CHECK=PASS (8/8)
+SKILL failure-attribution / name=failure-attribution / desc_words=291 / trigger=失败
+SKILL fixture-authenticity / name=fixture-authenticity / desc_words=329 / trigger=验证
+SKILL gate-credibility-audit / name=gate-credibility-audit / desc_words=412 / trigger=门禁
+SKILL hidden-bug-hunt / name=hidden-bug-hunt / desc_words=304 / trigger=排查
+SKILL legacy-sdk-adaptation / name=legacy-sdk-adaptation / desc_words=266 / trigger=文档
+SKILL marguerite-kickoff-contract / name=marguerite-kickoff-contract / desc_words=613 / trigger=门禁
+SKILL marguerite-ppt-craft / name=marguerite-ppt-craft / desc_words=305 / trigger=检查
+SKILL review-agent / name=review-agent / desc_words=291 / trigger=代码
+SKILL universal-claim-boundary / name=universal-claim-boundary / desc_words=276 / trigger=审计
+SCANNED skills=9 docs=537 refs=48 violations=0 max_similarity=0.069 (docs/agents/skills/failure-attribution/SKILL.md ~ docs/agents/skills/hidden-bug-hunt/SKILL.md)
+[PASS] 技能清单 9 个：frontmatter 完整、触发词命中、描述两两相似度 < 0.50、目录名一致、文档引用可达

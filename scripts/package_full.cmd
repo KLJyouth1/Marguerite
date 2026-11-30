@@ -37,6 +37,10 @@ call "%~dp0build-env-guard.cmd" "%MARGUERITE_CHANNEL%"
 if errorlevel 1 exit /b 1
 if not defined CARGO_TARGET_DIR exit /b 1
 set "TARGET_DIR=%CARGO_TARGET_DIR%"
+if not defined MARGUERITE_PACKAGE_LOCK_HELD (
+    python "%~dp0package_build_lock.py" --repo "%REPO_ROOT%" --target "%TARGET_DIR%" -- "%~f0" "%MARGUERITE_CHANNEL%"
+    exit /b !ERRORLEVEL!
+)
 
 echo ============================================================
 echo  Marguerite full packaging (Release v0.1.4)
@@ -394,7 +398,10 @@ if errorlevel 1 (
     echo [ERROR] python not found, cannot run scripts\compile_pyengine_native.py -- build aborted
     exit /b 1
 )
-python "scripts\compile_pyengine_native.py"
+REM --reuse-if-unchanged: a re-run after a later step failed must not pay for 942 Cython
+REM modules again. The flag reuses staged .pyd only when NATIVE.json records the same
+REM source fingerprint and is not a half-finished claim; otherwise it compiles fully.
+python "scripts\compile_pyengine_native.py" --reuse-if-unchanged
 if errorlevel 1 (
     echo [ERROR] sidecar native compile failed ^(rc=2 = missing prerequisite, rc=1 = native module import regression^) -- build aborted
     exit /b 1

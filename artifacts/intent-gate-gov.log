@@ -1,0 +1,76 @@
+﻿cargo : [1m[92m   Compiling[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 4031
++ ... et\intent'; cargo test -p marguerite-core --lib governance::intent_re ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m   Com...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[91merror[E0425][0m[1m[97m: cannot find function `clear_gateway_caches` in this scope[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:8321:9
+     [1m[96m|[0m
+[1m[96m8321[0m [1m[96m|[0m         clear_gateway_caches();
+     [1m[96m|[0m         [1m[91m^^^^^^^^^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
+     [1m[96m|[0m
+[1m[92mnote[0m: function `crate::gateway::chat::tests::clear_gateway_caches` exists but is inaccessible
+    [1m[96m--> [0mcore\src\gateway\chat.rs:6660:5
+     [1m[96m|[0m
+[1m[96m6660[0m [1m[96m|[0m     fn clear_gateway_caches() {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92mnot accessible[0m
+
+[1m[91merror[E0425][0m[1m[97m: cannot find function `ctx_with_bus` in this scope[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:8328:30
+     [1m[96m|[0m
+[1m[96m8328[0m [1m[96m|[0m         let (mut ctx, bus) = ctx_with_bus();
+     [1m[96m|[0m                              [1m[91m^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
+     [1m[96m|[0m
+[1m[92mnote[0m: these functions exist but are inaccessible
+    [1m[96m--> [0mcore\src\gateway\chat.rs:6631:5
+     [1m[96m|[0m
+[1m[96m6631[0m [1m[96m|[0m     fn ctx_with_bus() -> (GatewayContext, Arc<EventBus>) {
+     [1m[96m|[0m     [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::gateway::cha
+t::tests::ctx_with_bus`: not accessible[0m
+     [1m[96m|[0m
+    [1m[96m::: [0mcore\src\gateway\loopback_tests.rs:29:1
+     [1m[96m|[0m
+[1m[96m  29[0m [1m[96m|[0m fn ctx_with_bus(bus: Arc<EventBus>) -> GatewayContext {
+     [1m[96m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92m`crate::gateway::loopba
+ck::tests::ctx_with_bus`: not accessible[0m
+
+[1m[91merror[E0425][0m[1m[97m: cannot find function `wait_chat_terminal_with_events` in this scope[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:8346:29
+     [1m[96m|[0m
+[1m[96m8346[0m [1m[96m|[0m         let (terminal, _) = wait_chat_terminal_with_events(&mut rx, &task_id, 30)
+     [1m[96m|[0m                             [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mnot found in this 
+scope[0m
+     [1m[96m|[0m
+[1m[92mnote[0m: function `crate::gateway::chat::tests::wait_chat_terminal_with_events` exists but is inaccessible
+    [1m[96m--> [0mcore\src\gateway\chat.rs:7745:5
+     [1m[96m|[0m
+[1m[96m7745[0m [1m[96m|[0m [1m[92m/[0m     async fn wait_chat_terminal_with_events(
+[1m[96m7746[0m [1m[96m|[0m [1m[92m|[0m         rx: &mut tokio::sync::mpsc::Receiver<Envelope>,
+[1m[96m7747[0m [1m[96m|[0m [1m[92m|[0m         task_id: &str,
+[1m[96m7748[0m [1m[96m|[0m [1m[92m|[0m         timeout_secs: u64,
+[1m[96m...[0m    [1m[92m|[0m
+[1m[96m7770[0m [1m[96m|[0m [1m[92m|[0m     }
+     [1m[96m|[0m [1m[92m|_____^[0m [1m[92mnot accessible[0m
+
+[1m[91merror[E0425][0m[1m[97m: cannot find function `wait_chat_terminal_with_events` in this scope[0m
+    [1m[96m--> [0mcore\src\gateway\chat.rs:8373:29
+     [1m[96m|[0m
+[1m[96m8373[0m [1m[96m|[0m         let (terminal, _) = wait_chat_terminal_with_events(&mut rx, &task_id, 60)
+     [1m[96m|[0m                             [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mnot found in this 
+scope[0m
+     [1m[96m|[0m
+[1m[92mnote[0m: function `crate::gateway::chat::tests::wait_chat_terminal_with_events` exists but is inaccessible
+    [1m[96m--> [0mcore\src\gateway\chat.rs:7745:5
+     [1m[96m|[0m
+[1m[96m7745[0m [1m[96m|[0m [1m[92m/[0m     async fn wait_chat_terminal_with_events(
+[1m[96m7746[0m [1m[96m|[0m [1m[92m|[0m         rx: &mut tokio::sync::mpsc::Receiver<Envelope>,
+[1m[96m7747[0m [1m[96m|[0m [1m[92m|[0m         task_id: &str,
+[1m[96m7748[0m [1m[96m|[0m [1m[92m|[0m         timeout_secs: u64,
+[1m[96m...[0m    [1m[92m|[0m
+[1m[96m7770[0m [1m[96m|[0m [1m[92m|[0m     }
+     [1m[96m|[0m [1m[92m|_____^[0m [1m[92mnot accessible[0m
+
+[1m[97mFor more information about this error, try `rustc --explain E0425`.[0m
+[1m[91merror[0m: could not compile `marguerite-core` (lib test) due to 4 previous errors

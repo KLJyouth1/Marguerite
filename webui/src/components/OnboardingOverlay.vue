@@ -18,6 +18,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import ConversationNames from './ConversationNames.vue'
 import Icon from './Icon.vue'
 import { useRpcStore } from '@/stores/rpc'
 import { useRpcCall } from '@/composables/useRpc'
@@ -296,6 +297,7 @@ function goToProviderSettings() {
                 <h2 id="onboarding-title" class="onboarding-title">{{ t('onboarding.wizard.welcomeTitle') }}</h2>
               </div>
               <p class="onboarding-subtitle">{{ t('onboarding.wizard.welcomeSubtitle') }}</p>
+              <ConversationNames welcome />
               <ul class="onboarding-features">
                 <li>
                   <Icon name="shield" :size="16" />

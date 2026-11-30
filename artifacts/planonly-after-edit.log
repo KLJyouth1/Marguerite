@@ -1,0 +1,10 @@
+﻿[package] gate: mode=governance checks=8 pass=7 fail=1 skip=0 not_run=0 -> red
+[package][WARN] gate is NOT green; the manifest will record the red state verbatim.
+[package] internal channel forces -NoMsi: WiX rejects pre-release version identifiers.
+[package] updater pubkey matches C:\Users\Administrator\.marguerite\keys\marguerite-updater.key.pub
+[package] updater signing key detected (C:\Users\Administrator\.marguerite\keys\marguerite-updater.key): .sig + latest.json will be produced.
+[package][WARN] no Authenticode certificate (MARGUERITE_WINDOWS_CERT_THUMBPRINT or -CertThumbprint).
+[package][WARN]   impact: installers are UNSIGNED (-unsigned suffix), Windows SmartScreen will warn users.
+[package] overlay written: D:\Downloads\Marguerite\artifacts\package\internal\overlay-0.2.24-beta.1.json
+[package] channel=internal canonical=0.2.24 version=0.2.24-beta.1 commit=2101092 dirty=True
+[package] PlanOnly: overlay and signing probes complete; no stamp, no build.

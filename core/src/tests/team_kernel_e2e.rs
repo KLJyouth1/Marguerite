@@ -763,8 +763,11 @@ fn real_team_run_requires_independent_review_for_done_verified() {
         // 生产 run_id 会触发无人值守写审批；本用例要建立真实宿主并批准本会话，
         // 才能走到“真实写入 → 文件哈希证据 → 异体复核”的后续断言。
         crate::events::set_global_bus(bus.clone());
+        // 审批请求要等 dispatch、模型两轮往返与写守卫登记后才出现；高负载机器上 5s 不够
+        // （2026-11-29 全量闸门实测：机器繁忙时本轮 534s，审批晚于 5s 才登记，宿主没批到，
+        // 用例被误判）。上限与 turn_timeout_secs 对齐到 30s，断言本身不变。
         let judge = tokio::spawn(async {
-            for _ in 0..500 {
+            for _ in 0..3000 {
                 let pending = crate::guard::approval_registry::global_registry()
                     .pending_snapshots()
                     .into_iter()

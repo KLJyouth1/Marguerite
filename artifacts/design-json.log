@@ -1,0 +1,167 @@
+SCANNED=3923
+[FAIL] spacing_token_coverage_pct: 35.8% (baseline 36.0%, target >= 70.0%) — regressed
+[FAIL] font_size_levels: 9 (baseline 9, target <= 9) — font scale contract failed; expected 11/12/13/14/16/19/26/32/42; actual 10/11/12/13/14/16/19/26/32
+[FAIL] sub_11px_font_declarations: 2 (baseline 0, target <= 0) — regressed
+[PASS] font_unresolved_declarations: 27 (baseline 27, baseline-only) — ok
+[PASS] font_scale_families: 1 (baseline 1, target <= 1) — ok
+[PASS] undefined_font_token_usages: 0 (baseline 0, target <= 0) — ok
+[PASS] motion_over_limit: 0 (baseline 0, target <= 0) — ok
+[TARGET] important_count: 84 (baseline 84, target <= 0) — target not met
+[FAIL] breakpoint_distinct: 7 (baseline 4, target <= 4) — regressed
+[PASS] modal_overlay_files: 1 (baseline 1, target <= 1) — ok
+[FAIL] patch_history_comments: 571 (baseline 570, baseline-only) — regressed
+[FAIL] rust_non_test_let_discard: 485 (baseline 483, baseline-only) — regressed
+[FAIL] rust_non_test_unwrap: 77 (baseline 76, baseline-only) — regressed
+[PASS] python_silent_catch: 548 (baseline 548, baseline-only) — ok
+[FAIL] gateway_hardcoded_timeout_consts: 15 (baseline 14, baseline-only) — regressed
+[PASS] glass_threshold_consistency: docs ↔ tokens.css 一致
+
+RESULT: FAIL — 6 pass, 8 regression(s), 1 target(s) unmet, glass-thresholds ok
+NOTE: target misses are not regressions; rerun with --strict to gate them.
+{
+  "scope": {
+    "css_files": 40,
+    "vue_style_files": 347,
+    "rust_files": 719,
+    "pyengine_py_files": 1091
+  },
+  "results": [
+    {
+      "id": "spacing_token_coverage_pct",
+      "status": "FAIL",
+      "value": 35.8,
+      "baseline": 36.0,
+      "cap": 70.0,
+      "direction": "higher",
+      "note": "regressed"
+    },
+    {
+      "id": "font_size_levels",
+      "status": "FAIL",
+      "value": 9,
+      "baseline": 9,
+      "cap": 9,
+      "direction": "lower",
+      "note": "font scale contract failed; expected 11/12/13/14/16/19/26/32/42; actual 10/11/12/13/14/16/19/26/32"
+    },
+    {
+      "id": "sub_11px_font_declarations",
+      "status": "FAIL",
+      "value": 2,
+      "baseline": 0,
+      "cap": 0,
+      "direction": "lower",
+      "note": "regressed"
+    },
+    {
+      "id": "font_unresolved_declarations",
+      "status": "PASS",
+      "value": 27,
+      "baseline": 27,
+      "cap": null,
+      "direction": "lower",
+      "note": "ok"
+    },
+    {
+      "id": "font_scale_families",
+      "status": "PASS",
+      "value": 1,
+      "baseline": 1,
+      "cap": 1,
+      "direction": "lower",
+      "note": "ok"
+    },
+    {
+      "id": "undefined_font_token_usages",
+      "status": "PASS",
+      "value": 0,
+      "baseline": 0,
+      "cap": 0,
+      "direction": "lower",
+      "note": "ok"
+    },
+    {
+      "id": "motion_over_limit",
+      "status": "PASS",
+      "value": 0,
+      "baseline": 0,
+      "cap": 0,
+      "direction": "lower",
+      "note": "ok"
+    },
+    {
+      "id": "important_count",
+      "status": "TARGET",
+      "value": 84,
+      "baseline": 84,
+      "cap": 0,
+      "direction": "lower",
+      "note": "target not met"
+    },
+    {
+      "id": "breakpoint_distinct",
+      "status": "FAIL",
+      "value": 7,
+      "baseline": 4,
+      "cap": 4,
+      "direction": "lower",
+      "note": "regressed"
+    },
+    {
+      "id": "modal_overlay_files",
+      "status": "PASS",
+      "value": 1,
+      "baseline": 1,
+      "cap": 1,
+      "direction": "lower",
+      "note": "ok"
+    },
+    {
+      "id": "patch_history_comments",
+      "status": "FAIL",
+      "value": 571,
+      "baseline": 570,
+      "cap": null,
+      "direction": "lower",
+      "note": "regressed"
+    },
+    {
+      "id": "rust_non_test_let_discard",
+      "status": "FAIL",
+      "value": 485,
+      "baseline": 483,
+      "cap": null,
+      "direction": "lower",
+      "note": "regressed"
+    },
+    {
+      "id": "rust_non_test_unwrap",
+      "status": "FAIL",
+      "value": 77,
+      "baseline": 76,
+      "cap": null,
+      "direction": "lower",
+      "note": "regressed"
+    },
+    {
+      "id": "python_silent_catch",
+      "status": "PASS",
+      "value": 548,
+      "baseline": 548,
+      "cap": null,
+      "direction": "lower",
+      "note": "ok"
+    },
+    {
+      "id": "gateway_hardcoded_timeout_consts",
+      "status": "FAIL",
+      "value": 15,
+      "baseline": 14,
+      "cap": null,
+      "direction": "lower",
+      "note": "regressed"
+    }
+  ],
+  "regressions": 8,
+  "target_misses": 1
+}

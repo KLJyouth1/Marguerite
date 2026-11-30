@@ -1,0 +1,61 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/studio/store.persistence.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/store.persistence.test.ts [2m([22m[2m21 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[32m 40[2mms[22m[39m
+     [32m✓[39m pan and zoom enter the existing debounced save path with optimistic revisions[32m 8[2mms[22m[39m
+     [32m✓[39m keeps edits made during an in-flight save and saves them against the new revision[32m 2[2mms[22m[39m
+     [32m✓[39m ignores a save response from a project that is no longer selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores an older project response after a newer project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores an older createProject response after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores an older createAcceptanceProject response after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores an older import response after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a prompt save response and failure from a previously selected project[32m 2[2mms[22m[39m
+     [32m✓[39m ignores generation polling results from a previously selected project[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a refresh response from a previously selected project[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a review response from a previously selected project[32m 4[2mms[22m[39m
+     [32m✓[39m stops review polling when the studio view stops all polling[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a stale generate completion after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a stale retry completion after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a stale runReview completion after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m does not refresh or notify for a stale renderAssembly completion[32m 1[2mms[22m[39m
+     [32m✓[39m does not refresh or notify for a stale selectClip completion[32m 1[2mms[22m[39m
+     [32m✓[39m does not refresh or notify for a stale disposeAsset completion[32m 1[2mms[22m[39m
+     [32m✓[39m does not refresh or notify for a stale extractFrame completion[32m 1[2mms[22m[39m
+[31m     [31m×[31m ignores a stale asset search success after another project was selected[39m[32m 6[2mms[22m[39m
+[31m     [31m×[31m ignores a stale asset search failure after another project was selected[39m[32m 2[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores a stale asset search success after another project was selected
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores a stale asset search failure after another project was selected
+[31m[1mAssertionError[22m: expected true to be false // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- false[39m
+[31m+ true[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m437:31[22m[39m
+    [90m435|[39m       [34mexpect[39m(store[33m.[39msearchResults)[33m.[39m[34mtoEqual[39m([])
+    [90m436|[39m       [34mexpect[39m(store[33m.[39msearchError)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m437|[39m       [34mexpect[39m(store[33m.[39msearching)[33m.[39m[34mtoBe[39m([35mfalse[39m)
+    [90m   |[39m                               [31m^[39m
+    [90m438|[39m       [34mexpect[39m(store[33m.[39mnotice)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m439|[39m     }[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m19 passed[39m[22m[90m (21)[39m
+[2m   Start at [22m 19:26:10
+[2m   Duration [22m 702ms[2m (transform 144ms, setup 0ms, import 266ms, tests 40ms, environment 250ms)[22m
+

@@ -1,0 +1,13 @@
+    Checking marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+error: the borrowed expression implements the required traits
+   --> core\src\tools\cli_anything.rs:652:32
+    |
+652 |         assert!(ok.starts_with(&lexical_normalize(&root)));
+    |                                ^^^^^^^^^^^^^^^^^^^^^^^^^ help: change this to: `lexical_normalize(&root)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#needless_borrows_for_generic_args
+    = note: `-D clippy::needless-borrows-for-generic-args` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::needless_borrows_for_generic_args)]`
+
+error: could not compile `marguerite-core` (lib test) due to 1 previous error
+CLIPPY_EXIT=101

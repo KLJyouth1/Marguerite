@@ -96,7 +96,7 @@ impl TieredStore {
         top_k: usize,
     ) -> Result<Vec<crate::memory::tiered::TieredHit>> {
         self.refresh()?;
-        let mut hits = self.memory.progressive_retrieve(query, top_k);
+        let mut hits = self.memory.injection_hits(query, top_k);
         if self.governance {
             // 只降级、不删除：下调等级乘进命中分后按同一排序口径重排；
             // 同时把本轮命中回写进库，让遗忘策略的 hit_count / last_hit 有真实来源。

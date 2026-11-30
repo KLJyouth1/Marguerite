@@ -1,0 +1,22 @@
+﻿[PASS] two defect classes and valid targets
+[PASS] staged empty blob is its own defect class
+[PASS] untracked-but-present is PENDING_TRACK, absent stays fatal
+[PASS] rust mod.rs resolution
+[PASS] rust nested module resolution
+[PASS] explicit path resolution
+[PASS] frontend alias resolution
+[PASS] frontend relative extension resolution
+[PASS] multiline import parsed
+[PASS] import query stripped
+[PASS] dotted extensionless import resolved
+[PASS] template-literal fixtures ignored
+[PASS] rust mod parsed
+[PASS] rust inline module resolution
+[PASS] automation scripts parsed without comment false positives
+SELFTEST_COUNTEREXAMPLE categories=['referenced_untracked', 'ok', 'tracked_reference_missing', 'referenced_untracked', 'ok']
+[PASS] commit-consistency self-test: 15 checks; counterexamples blocked
+SELFTEST_GIT_INTENT_TO_ADD findings={'ita': 'staged_empty', 'empty': 'staged_empty'}
+SELFTEST_GIT_NONEMPTY_STAGED findings={'empty': 'staged_empty'}
+SELFTEST_GIT_EMPTY_STAGED findings={'empty': 'staged_empty'}
+SELFTEST_GIT_BLIND_SCAN scanned=0
+[SELFTEST OK] real Git HEAD/index states match the consistency contract

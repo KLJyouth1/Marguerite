@@ -1,0 +1,24 @@
+   Compiling marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4m 16s
+     Running unittests src\lib.rs (E:/cargo-target-full\debug\deps\marguerite_core-d2c5c5835850cda7.exe)
+
+running 1 test
+test gateway::chat::tests::test_send_runs_turn_and_publishes_enriched_done ... FAILED
+
+failures:
+
+---- gateway::chat::tests::test_send_runs_turn_and_publishes_enriched_done stdout ----
+
+thread 'gateway::chat::tests::test_send_runs_turn_and_publishes_enriched_done' (43072) panicked at core\src\gateway\chat.rs:7638:25:
+assertion `left == right` failed
+  left: Null
+ right: "crid-1"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    gateway::chat::tests::test_send_runs_turn_and_publishes_enriched_done
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6548 filtered out; finished in 2.25s
+
+error: test failed, to rerun pass `-p marguerite-core --lib`

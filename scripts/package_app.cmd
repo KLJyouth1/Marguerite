@@ -20,7 +20,7 @@ REM   set OFFLINE=--offline
 REM
 REM ============================================================================
 
-setlocal
+setlocal EnableDelayedExpansion
 
 if not defined MARGUERITE_CHANNEL set "MARGUERITE_CHANNEL=%~1"
 if not defined MARGUERITE_CHANNEL set "MARGUERITE_CHANNEL=public"
@@ -41,6 +41,10 @@ call "%~dp0build-target.cmd" "marguerite-package-%MARGUERITE_CHANNEL%"
 if errorlevel 1 exit /b 1
 if not defined CARGO_TARGET_DIR exit /b 1
 set "TARGET_DIR=%CARGO_TARGET_DIR%"
+if not defined MARGUERITE_PACKAGE_LOCK_HELD (
+    python "%~dp0package_build_lock.py" --repo "%REPO_ROOT%" --target "%TARGET_DIR%" -- "%~f0" "%MARGUERITE_CHANNEL%"
+    exit /b !ERRORLEVEL!
+)
 
 REM --------- Step 0d. worktree debt ratchet (fail-closed, added 2026-11-11) ----------
 REM Gate is "no NEW debt beyond baseline", NOT "zero debt": known debt is

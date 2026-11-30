@@ -1,0 +1,3 @@
+﻿SCANNED_FILES=2523 TOTAL_FILES=2523
+[STOCK] 10 处真墙钟断言未处置（已登记为存量，不计入通过）：core/src/automation/audit.rs:1007, core/src/cli/pipe_input.rs:237, core/src/desktop_automation/uia_driver.rs:1446, core/src/desktop_automation/uia_driver.rs:1450, core/src/desktop_automation/uia_driver.rs:1475, core/src/gateway/chat.rs:6484, core/src/gateway/chat.rs:6748, core/src/harness/dsh_plugin_host.rs:442, core/src/pyengine/client.rs:739, core/src/sandbox/provider.rs:495
+[PASS] 墙钟断言：126 处已登记，无新增（基线 42 个文件）

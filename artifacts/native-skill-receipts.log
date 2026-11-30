@@ -1,0 +1,18 @@
+﻿profile D:\Downloads\Marguerite\artifacts\skill-rpc-66964nxz
+desktop pid 19904
+authenticated
+package sha256 504360af66dae0bb747b32879e9bb49fc116b24732264dace0d4aa91aaad5373
+preview {"type": "res", "id": "preview", "ok": true, "payload": {"success": true, "name": "local-skill-router", "description": "按任务类别在当前技能目录中推荐内置技能或用户选择的本地技能。", "sha256": "504360af66dae0bb747b32879e9bb49fc116b24732264dace0d4aa91aaad5373", "tools": []}}
+tamper {"type": "res", "id": "tamper", "ok": true, "payload": {"success": false, "message": "SHA-256 不匹配，仅接受官网发布的 local-skill-router.zip"}}
+install {"type": "res", "id": "install", "ok": true, "payload": {"success": true, "name": "local-skill-router", "message": "技能 'local-skill-router' 已创建", "path": "\\\\?\\D:\\cargo-target\\desktop-native-1128\\debug\\skills\\local-skill-router.yaml"}}
+python : Traceback (most recent call last):
+所在位置 行:15 字符: 1595
++ ... NG='utf-8'; python -u artifacts/native-skill-probe.py *> artifacts/na ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Traceback (most recent call last)::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  File "D:\Downloads\Marguerite\artifacts\native-skill-probe.py", line 36, in <module>
+    if key=='install': saved={f:f.read_bytes() for f in (root/'skills').rglob('*') if f.is_file()}; assert saved
+                                                                                                           ^^^^^
+AssertionError

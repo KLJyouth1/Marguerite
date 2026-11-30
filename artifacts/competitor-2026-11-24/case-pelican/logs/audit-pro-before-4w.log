@@ -1,0 +1,180 @@
+
+== 1440px 1440x900
+must fix: smallText 19, localPath 4, consoleError 4
+  smallText -> raise to >=12px (>=14px for running text); captions and chart ticks included
+    8.5px span.mg-nav__no "01" @742,37 [this width only]
+    8.5px span.mg-nav__no "02" @829,37 [this width only]
+    8.5px span.mg-nav__no "03" @916,37 [this width only]
+    8.5px span.mg-nav__no "04" @1017,37 [this width only]
+    12px p.note "Creator / Pro 可自助月付：账户余额足够时直" @170,511
+    11.5px p.visitor-card__no "不能：调用云端模型、签发网关密钥；登录前也不能创建订单。" @191,1342
+    11.5px p.visitor-card__no "注意：账户本身不等于云端额度；云端推理开通前，模型调用一" @562,1361
+    11.5px p.visitor-card__no "以上是开通后的结算方式；是否可购买以支付渠道配置与账户中" @934,1361
+    11.5px small "下单时由服务端校验；余额不足或档位不可自助购买会直接拒绝" @185,1885
+    12px p.note "当前只提供月付；后台未配置年付价格时，页面不会把月付价伪" @170,1935
+    12px p.note "“●” 表示接口在 plans[].features 里" @170,2397
+    11px code "plans[].features" @253,2400
+    11px code "plans[].denied_features" @515,2400
+    11px code "feature_catalog[].always_dis" @170,2420
+    11px code "legacy_rights_map" @791,2420
+    11px code "mapped" @972,2420
+    11px code "retired" @1106,2420
+    12px p.note "对外目录、/v1/models、响应头与错误体只出现 M" @170,2850
+    11px code "/v1/models" @230,2853
+  localPath -> reference assets beside the HTML or in a subdirectory: no ../, absolute or file:// paths; for a single file or offline use embed them as data:
+    link /assets/brand/favicon.ico
+    link /assets/brand/favicon.svg
+    link /assets/brand/apple-touch-icon-180.png
+    link /site.webmanifest
+  consoleError -> fix the script error
+    Access to fetch at 'file:///D:/api/store/catalog' from origin 'null' has been blocked by CORS policy: Cross origin reque
+    Failed to load resource: net::ERR_FAILED
+    Failed to load resource: net::ERR_FILE_NOT_FOUND
+    Failed to load resource: net::ERR_FILE_NOT_FOUND
+advisory (look, act only if it hurts this brief): textWall 1, layoutAnimation 1
+  textWall: 71 words in one block p.note "“●” 表示接口在 plans[].features 里" @170,2397 -> outside reading surfaces: cut it, fold detail (tabs, details, drawer, detail view) or turn it into structure (table, steps, list, chart, badges); keep critical text in view; mark real reading surfaces <article>
+  layoutAnimation: transition padding-left a.mg-group__link "产品总览桌面端、核心能力与适用场景↗" @85,314 -> animate transform or opacity instead of layout properties; an expanding row may animate its height once
+suppression markers honoured: aria-hidden="true" 21, reading surface 3
+    aria-hidden="true": div.mg-mega "MARGUERITE / FIELD INDEX分类目录" @0,75
+    aria-hidden="true": span.mg-mobile__link-arrow "↗" @0,159
+    reading surface: article.visitor-card "当前身份 · 访客 不登录可以做什么 浏览模型目录、版本" @170,1100
+    reading surface: article.visitor-card "登录后 · 账户 有账户可以做什么 管理个人账户、订单、" @541,1100
+    reading surface: article.visitor-card "付费后 · 按部署配置 支付成功后能得到什么 按档位发放" @913,1100
+contrast not computable (images, gradients, overlays, canvas labels): 124 text elements; check on the screenshot
+
+== 1024px 1024x900
+must fix: smallText 15, localPath 4, consoleError 4
+  smallText -> raise to >=12px (>=14px for running text); captions and chart ticks included
+    12px p.note "Creator / Pro 可自助月付：账户余额足够时直" @40,467
+    11.5px p.visitor-card__no "不能：调用云端模型、签发网关密钥；登录前也不能创建订单。" @61,1641
+    11.5px p.visitor-card__no "注意：账户本身不等于云端额度；云端推理开通前，模型调用一" @380,1679
+    11.5px p.visitor-card__no "以上是开通后的结算方式；是否可购买以支付渠道配置与账户中" @700,1679
+    11.5px small "下单时由服务端校验；余额不足或档位不可自助购买会直接拒绝" @55,2177
+    12px p.note "当前只提供月付；后台未配置年付价格时，页面不会把月付价伪" @40,2227
+    12px p.note "“●” 表示接口在 plans[].features 里" @40,2683
+    11px code "plans[].features" @123,2686
+    11px code "plans[].denied_features" @385,2686
+    11px code "feature_catalog[].always_dis" @40,2706
+    11px code "legacy_rights_map" @661,2706
+    11px code "mapped" @842,2706
+    11px code "retired" @40,2726
+    12px p.note "对外目录、/v1/models、响应头与错误体只出现 M" @40,3110
+    11px code "/v1/models" @100,3113
+  localPath -> reference assets beside the HTML or in a subdirectory: no ../, absolute or file:// paths; for a single file or offline use embed them as data:
+    link /assets/brand/favicon.ico
+    link /assets/brand/favicon.svg
+    link /assets/brand/apple-touch-icon-180.png
+    link /site.webmanifest
+  consoleError -> fix the script error
+    Access to fetch at 'file:///D:/api/store/catalog' from origin 'null' has been blocked by CORS policy: Cross origin reque
+    Failed to load resource: net::ERR_FAILED
+    Failed to load resource: net::ERR_FILE_NOT_FOUND
+    Failed to load resource: net::ERR_FILE_NOT_FOUND
+advisory (look, act only if it hurts this brief): textWall 1, layoutAnimation 1
+  textWall: 71 words in one block p.note "“●” 表示接口在 plans[].features 里" @40,2683 -> outside reading surfaces: cut it, fold detail (tabs, details, drawer, detail view) or turn it into structure (table, steps, list, chart, badges); keep critical text in view; mark real reading surfaces <article>
+  layoutAnimation: transition padding-left a.mg-group__link "产品总览桌面端、核心能力与适用场景↗" @0,1807 -> animate transform or opacity instead of layout properties; an expanding row may animate its height once
+suppression markers honoured: aria-hidden="true" 21, reading surface 3
+    aria-hidden="true": div.mg-mega "MARGUERITE / FIELD INDEX分类目录" @0,172
+    aria-hidden="true": span.mg-mobile__link-arrow "↗" @0,172
+    reading surface: article.visitor-card "当前身份 · 访客 不登录可以做什么 浏览模型目录、版本" @40,1398
+    reading surface: article.visitor-card "登录后 · 账户 有账户可以做什么 管理个人账户、订单、" @359,1398
+    reading surface: article.visitor-card "付费后 · 按部署配置 支付成功后能得到什么 按档位发放" @679,1398
+contrast not computable (images, gradients, overlays, canvas labels): 117 text elements; check on the screenshot
+
+== 768px 768x900
+must fix: smallText 15, localPath 4, consoleError 4
+  smallText -> raise to >=12px (>=14px for running text); captions and chart ticks included
+    12px p.note "Creator / Pro 可自助月付：账户余额足够时直" @31,409
+    11.5px p.visitor-card__no "不能：调用云端模型、签发网关密钥；登录前也不能创建订单。" @52,1571
+    11.5px p.visitor-card__no "注意：账户本身不等于云端额度；云端推理开通前，模型调用一" @412,1590
+    11.5px p.visitor-card__no "以上是开通后的结算方式；是否可购买以支付渠道配置与账户中" @52,1935
+    11.5px small "下单时由服务端校验；余额不足或档位不可自助购买会直接拒绝" @46,2406
+    12px p.note "当前只提供月付；后台未配置年付价格时，页面不会把月付价伪" @31,2456
+    12px p.note "“●” 表示接口在 plans[].features 里" @31,2866
+    11px code "plans[].features" @114,2869
+    11px code "plans[].denied_features" @376,2869
+    11px code "feature_catalog[].always_dis" @259,2889
+    11px code "legacy_rights_map" @178,2909
+    11px code "mapped" @359,2909
+    11px code "retired" @493,2909
+    12px p.note "对外目录、/v1/models、响应头与错误体只出现 M" @31,3267
+    11px code "/v1/models" @91,3270
+  localPath -> reference assets beside the HTML or in a subdirectory: no ../, absolute or file:// paths; for a single file or offline use embed them as data:
+    link /assets/brand/favicon.ico
+    link /assets/brand/favicon.svg
+    link /assets/brand/apple-touch-icon-180.png
+    link /site.webmanifest
+  consoleError -> fix the script error
+    Access to fetch at 'file:///D:/api/store/catalog' from origin 'null' has been blocked by CORS policy: Cross origin reque
+    Failed to load resource: net::ERR_FAILED
+    Failed to load resource: net::ERR_FILE_NOT_FOUND
+    Failed to load resource: net::ERR_FILE_NOT_FOUND
+advisory (look, act only if it hurts this brief): loneItem 1, leftEdge 1, textWall 1, layoutAnimation 1
+  loneItem: 360px empty beside article.visitor-card "付费后 · 按部署配置 支付成功后能得到什么 按档位发放" @31,1674 -> lone box beside a void: rebalance if it is not deliberate
+  leftEdge: content starts at x=31/46 in one column: div.matrix-wrap "能力 接口未返回 feature_catalog，权益矩" @31,2761 -> primary blocks in one column share one left content edge
+  textWall: 71 words in one block p.note "“●” 表示接口在 plans[].features 里" @31,2866 -> outside reading surfaces: cut it, fold detail (tabs, details, drawer, detail view) or turn it into structure (table, steps, list, chart, badges); keep critical text in view; mark real reading surfaces <article>
+  layoutAnimation: transition padding-left a.mg-group__link "产品总览桌面端、核心能力与适用场景↗" @0,2064 -> animate transform or opacity instead of layout properties; an expanding row may animate its height once
+suppression markers honoured: aria-hidden="true" 21, reading surface 3
+    aria-hidden="true": div.mg-mega "MARGUERITE / FIELD INDEX分类目录" @0,132
+    aria-hidden="true": span.mg-mobile__link-arrow "↗" @0,132
+    reading surface: article.visitor-card "当前身份 · 访客 不登录可以做什么 浏览模型目录、版本" @31,1351
+    reading surface: article.visitor-card "登录后 · 账户 有账户可以做什么 管理个人账户、订单、" @391,1351
+    reading surface: article.visitor-card "付费后 · 按部署配置 支付成功后能得到什么 按档位发放" @31,1674
+contrast not computable (images, gradients, overlays, canvas labels): 117 text elements; check on the screenshot
+
+== 390px 390x844
+must fix: smallText 15, localPath 4, consoleError 4
+  smallText -> raise to >=12px (>=14px for running text); captions and chart ticks included
+    12px p.note "Creator / Pro 可自助月付：账户余额足够时直" @16,404
+    11.5px p.visitor-card__no "不能：调用云端模型、签发网关密钥；登录前也不能创建订单。" @33,1673
+    11.5px p.visitor-card__no "注意：账户本身不等于云端额度；云端推理开通前，模型调用一" @33,1966
+    11.5px p.visitor-card__no "以上是开通后的结算方式；是否可购买以支付渠道配置与账户中" @33,2281
+    11.5px small "下单时由服务端校验；余额不足或档位不可自助购买会直接拒绝" @31,2836
+    12px p.note "当前只提供月付；后台未配置年付价格时，页面不会把月付价伪" @16,2905
+    12px p.note "“●” 表示接口在 plans[].features 里" @16,3369
+    11px code "plans[].features" @99,3372
+    11px code "plans[].denied_features" @16,3392
+    11px code "feature_catalog[].always_dis" @16,3432
+    11px code "legacy_rights_map" @16,3472
+    11px code "mapped" @197,3472
+    11px code "retired" @16,3492
+    12px p.note "对外目录、/v1/models、响应头与错误体只出现 M" @16,3932
+    11px code "/v1/models" @76,3935
+  localPath -> reference assets beside the HTML or in a subdirectory: no ../, absolute or file:// paths; for a single file or offline use embed them as data:
+    link /assets/brand/favicon.ico
+    link /assets/brand/favicon.svg
+    link /assets/brand/apple-touch-icon-180.png
+    link /site.webmanifest
+  consoleError -> fix the script error
+    Access to fetch at 'file:///D:/api/store/catalog' from origin 'null' has been blocked by CORS policy: Cross origin reque
+    Failed to load resource: net::ERR_FAILED
+    Failed to load resource: net::ERR_FILE_NOT_FOUND
+    Failed to load resource: net::ERR_FILE_NOT_FOUND
+advisory (look, act only if it hurts this brief): smallTarget 9, leftEdge 1, textWall 1, layoutAnimation 1
+  smallTarget: 30x20 a.nav__auth-login "登录" @171,27 -> touch target under 24x24 px on a phone width: enlarge it or its hit area
+    358x21 a "首页" @16,6002
+    358x21 a "授权档位" @16,6031
+    358x21 a "商品市场" @16,6060
+    358x21 a "技术文档" @16,6088
+    358x21 a "下载客户端" @16,6137
+    358x21 a "控制台 / API / 权益" @16,6166
+    358x21 a "更新日志" @16,6194
+    358x21 a "开发记录" @16,6223
+  leftEdge: content starts at x=16/31 in one column: div.matrix-wrap "能力 接口未返回 feature_catalog，权益矩" @16,3264 -> primary blocks in one column share one left content edge
+  textWall: 71 words in one block p.note "“●” 表示接口在 plans[].features 里" @16,3369 -> outside reading surfaces: cut it, fold detail (tabs, details, drawer, detail view) or turn it into structure (table, steps, list, chart, badges); keep critical text in view; mark real reading surfaces <article>
+  layoutAnimation: transition padding-left a.mg-group__link "产品总览桌面端、核心能力与适用场景↗" @0,2420 -> animate transform or opacity instead of layout properties; an expanding row may animate its height once
+suppression markers honoured: aria-hidden="true" 21, reading surface 3
+    aria-hidden="true": div.mg-mega "MARGUERITE / FIELD INDEX分类目录" @0,194
+    aria-hidden="true": span.mg-mobile__link-arrow "↗" @0,194
+    reading surface: article.visitor-card "当前身份 · 访客 不登录可以做什么 浏览模型目录、版本" @16,1480
+    reading surface: article.visitor-card "登录后 · 账户 有账户可以做什么 管理个人账户、订单、" @16,1772
+    reading surface: article.visitor-card "付费后 · 按部署配置 支付成功后能得到什么 按档位发放" @16,2046
+contrast not computable (images, gradients, overlays, canvas labels): 116 text elements; check on the screenshot
+
+screenshots: D:\temp\design-audit-agNzvi
+must-fix total: 27 distinct (per viewport 1440: 27, 1024: 23, 768: 23, 390: 23; a finding both viewports show counts once)
+
+next:
+- fix the 27 must-fix finding(s) and re-run; deliver only when the total is 0.
+- look at the screenshots; a capture you have not looked at is not a review. Say what it communicates and where the eye lands first, and fix what contradicts the brief.
+- operate it in an available browser tool with real pointer input at each control's centre (e.g. page.mouse.click). For each core click, toggle, filter and submit: evaluate C:\Users\Administrator\.zcode\cli\plugins\cache\zcode-plugins-official\design\0.8.0\skills\design\scripts\probe.js in the page once, await designProbe.watch(), act, await designProbe.changes(), and act on its hints. Without scripting, compare screenshots before and after.

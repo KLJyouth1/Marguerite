@@ -1,0 +1,214 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/studio/store.persistence.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/store.persistence.test.ts [2m([22m[2m21 tests[22m[2m | [22m[31m9 failed[39m[2m)[22m[32m 41[2mms[22m[39m
+     [32m✓[39m pan and zoom enter the existing debounced save path with optimistic revisions[32m 8[2mms[22m[39m
+     [32m✓[39m keeps edits made during an in-flight save and saves them against the new revision[32m 2[2mms[22m[39m
+     [32m✓[39m ignores a save response from a project that is no longer selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores an older project response after a newer project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores an older createProject response after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores an older createAcceptanceProject response after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores an older import response after another project was selected[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a prompt save response and failure from a previously selected project[32m 1[2mms[22m[39m
+     [32m✓[39m ignores generation polling results from a previously selected project[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a refresh response from a previously selected project[32m 1[2mms[22m[39m
+     [32m✓[39m ignores a review response from a previously selected project[32m 3[2mms[22m[39m
+     [32m✓[39m stops review polling when the studio view stops all polling[32m 1[2mms[22m[39m
+[31m     [31m×[31m ignores a stale generate completion after another project was selected[39m[32m 6[2mms[22m[39m
+[31m     [31m×[31m ignores a stale retry completion after another project was selected[39m[32m 2[2mms[22m[39m
+[31m     [31m×[31m ignores a stale runReview completion after another project was selected[39m[32m 1[2mms[22m[39m
+[31m     [31m×[31m does not refresh or notify for a stale renderAssembly completion[39m[32m 2[2mms[22m[39m
+[31m     [31m×[31m does not refresh or notify for a stale selectClip completion[39m[32m 1[2mms[22m[39m
+[31m     [31m×[31m does not refresh or notify for a stale disposeAsset completion[39m[32m 1[2mms[22m[39m
+[31m     [31m×[31m does not refresh or notify for a stale extractFrame completion[39m[32m 1[2mms[22m[39m
+[31m     [31m×[31m ignores a stale asset search success after another project was selected[39m[32m 3[2mms[22m[39m
+[31m     [31m×[31m ignores a stale asset search failure after another project was selected[39m[32m 1[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 9 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores a stale generate completion after another project was selected
+[31m[1mAssertionError[22m: expected 'Submitted generation job job_old' to be '' // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[31m+ Submitted generation job job_old[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m371:28[22m[39m
+    [90m369|[39m
+    [90m370|[39m       [34mexpect[39m([33mJSON[39m[33m.[39m[34mstringify[39m(store[33m.[39mproject))[33m.[39m[34mtoBe[39m(before)
+    [90m371|[39m       [34mexpect[39m(store[33m.[39mnotice)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m   |[39m                            [31m^[39m
+    [90m372|[39m       [35mawait[39m vi[33m.[39m[34madvanceTimersByTimeAsync[39m([34m3000[39m)
+    [90m373|[39m       [34mexpect[39m(api[33m.[39mgetProject)[33m.[39m[34mtoHaveBeenCalledTimes[39m(callsBefore)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores a stale retry completion after another project was selected
+[31m[1mAssertionError[22m: expected 'Retry queued as a new attempt; previo…' to be '' // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[31m+ Retry queued as a new attempt; previous record kept[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m371:28[22m[39m
+    [90m369|[39m
+    [90m370|[39m       [34mexpect[39m([33mJSON[39m[33m.[39m[34mstringify[39m(store[33m.[39mproject))[33m.[39m[34mtoBe[39m(before)
+    [90m371|[39m       [34mexpect[39m(store[33m.[39mnotice)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m   |[39m                            [31m^[39m
+    [90m372|[39m       [35mawait[39m vi[33m.[39m[34madvanceTimersByTimeAsync[39m([34m3000[39m)
+    [90m373|[39m       [34mexpect[39m(api[33m.[39mgetProject)[33m.[39m[34mtoHaveBeenCalledTimes[39m(callsBefore)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores a stale runReview completion after another project was selected
+[31m[1mAssertionError[22m: expected 'Review started: the gauge runs in the…' to be '' // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[31m+ Review started: the gauge runs in the background and writes its verdict back to this asset.[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m371:28[22m[39m
+    [90m369|[39m
+    [90m370|[39m       [34mexpect[39m([33mJSON[39m[33m.[39m[34mstringify[39m(store[33m.[39mproject))[33m.[39m[34mtoBe[39m(before)
+    [90m371|[39m       [34mexpect[39m(store[33m.[39mnotice)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m   |[39m                            [31m^[39m
+    [90m372|[39m       [35mawait[39m vi[33m.[39m[34madvanceTimersByTimeAsync[39m([34m3000[39m)
+    [90m373|[39m       [34mexpect[39m(api[33m.[39mgetProject)[33m.[39m[34mtoHaveBeenCalledTimes[39m(callsBefore)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mdoes not refresh or notify for a stale renderAssembly completion
+[31m[1mAssertionError[22m: expected '{"schemaVersion":1,"id":"st_bbbbbbbb"…' to be '{"schemaVersion":1,"id":"st_bbbbbbbb"…' // Object.is equality[39m
+
+Expected: [32m"{"schemaVersion":1,"id":"st_bbbbbbbb","title":"new","revision":0,"createdAt":"2026-11-24T11:24:42.742Z","updatedAt":"2026-11-24T11:24:42.742Z","brief":{"logline":"","genre":"","style":"","aspectRatio":"16:9","language":"en"},"scenes":[{"id":"sc_5b78ae31f7","index":1,"slug":"scene-1","location":"","timeOfDay":"","synopsis":"","shotIds":["sh_8b37be6eda"]}],"shots":[{"id":"sh_8b37be6eda","sceneId":"sc_5b78ae31f7","index":1,"title":"镜头 1","durationSec":5,"action":"","dialogue":"","audioNote":"","intent":"","postOnly":[],"modelCanDo":[],"stage":{"cameraHeightM":1.5,"cameraDistanceM":2.2,"cameraPitchDeg":0,"cameraYawDeg":0,"cameraMove":"static","moveIntensity":0.4,"focalLengthMm":50,"apertureF":2.8,"dof":"medium","focusTarget":"eyes","keyAzimuthDeg":-40,"keyElevationDeg":25,"keyHardness":"soft","keyColorK":4300,"fillStops":1.5,"practicalLights":[],"atmosphere":"","blocking":[],"aspectRatio":"16:9","fps":24,"durationSec":5,"shutterDeg":180,"colorGrade":"","negative":""},"promptVersions":[],"status":"draft","note":""}],"assets":[],"jobs":[],"canvas":{"nodes":[[7m{"id":"cn_7eb6694490","kind":"shot","refId":"sh_8b37be6eda","x":40,"y":40,"w":240,"h":150,"z":1}[27m],"viewport":{"x":0,"y":0,"zoom":1}},"workflow":{"nodes":[],"edges":[]}}"[39m
+Received: [31m"{"schemaVersion":1,"id":"st_bbbbbbbb","title":"new","revision":0,"createdAt":"2026-11-24T11:24:42.742Z","updatedAt":"2026-11-24T11:24:42.742Z","brief":{"logline":"","genre":"","style":"","aspectRatio":"16:9","language":"en"},"scenes":[{"id":"sc_5b78ae31f7","index":1,"slug":"scene-1","location":"","timeOfDay":"","synopsis":"","shotIds":["sh_8b37be6eda"]}],"shots":[{"id":"sh_8b37be6eda","sceneId":"sc_5b78ae31f7","index":1,"title":"镜头 1","durationSec":5,"action":"","dialogue":"","audioNote":"","intent":"","postOnly":[],"modelCanDo":[],"stage":{"cameraHeightM":1.5,"cameraDistanceM":2.2,"cameraPitchDeg":0,"cameraYawDeg":0,"cameraMove":"static","moveIntensity":0.4,"focalLengthMm":50,"apertureF":2.8,"dof":"medium","focusTarget":"eyes","keyAzimuthDeg":-40,"keyElevationDeg":25,"keyHardness":"soft","keyColorK":4300,"fillStops":1.5,"practicalLights":[],"atmosphere":"","blocking":[],"aspectRatio":"16:9","fps":24,"durationSec":5,"shutterDeg":180,"colorGrade":"","negative":""},"promptVersions":[],"status":"draft","note":""}],"assets":[],"jobs":[],"canvas":{"nodes":[],"viewport":{"x":0,"y":0,"zoom":1}},"workflow":{"nodes":[],"edges":[]}}"[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m405:45[22m[39m
+    [90m403|[39m       [35mconst[39m result [33m=[39m [35mawait[39m pending
+    [90m404|[39m
+    [90m405|[39m       [34mexpect[39m([33mJSON[39m[33m.[39m[34mstringify[39m(store[33m.[39mproject))[33m.[39m[34mtoBe[39m(before)
+    [90m   |[39m                                             [31m^[39m
+    [90m406|[39m       [34mexpect[39m(store[33m.[39mnotice)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m407|[39m       [34mexpect[39m(api[33m.[39mgetProject)[33m.[39m[34mtoHaveBeenCalledTimes[39m(callsBefore)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mdoes not refresh or notify for a stale selectClip completion
+[31m[1mAssertionError[22m: expected '{"schemaVersion":1,"id":"st_bbbbbbbb"…' to be '{"schemaVersion":1,"id":"st_bbbbbbbb"…' // Object.is equality[39m
+
+Expected: [32m"{"schemaVersion":1,"id":"st_bbbbbbbb","title":"new","revision":0,"createdAt":"2026-11-24T11:24:42.745Z","updatedAt":"2026-11-24T11:24:42.745Z","brief":{"logline":"","genre":"","style":"","aspectRatio":"16:9","language":"en"},"scenes":[{"id":"sc_bb6fb83516","index":1,"slug":"scene-1","location":"","timeOfDay":"","synopsis":"","shotIds":["sh_05ec504ce2"]}],"shots":[{"id":"sh_05ec504ce2","sceneId":"sc_bb6fb83516","index":1,"title":"镜头 1","durationSec":5,"action":"","dialogue":"","audioNote":"","intent":"","postOnly":[],"modelCanDo":[],"stage":{"cameraHeightM":1.5,"cameraDistanceM":2.2,"cameraPitchDeg":0,"cameraYawDeg":0,"cameraMove":"static","moveIntensity":0.4,"focalLengthMm":50,"apertureF":2.8,"dof":"medium","focusTarget":"eyes","keyAzimuthDeg":-40,"keyElevationDeg":25,"keyHardness":"soft","keyColorK":4300,"fillStops":1.5,"practicalLights":[],"atmosphere":"","blocking":[],"aspectRatio":"16:9","fps":24,"durationSec":5,"shutterDeg":180,"colorGrade":"","negative":""},"promptVersions":[],"status":"draft","note":""}],"assets":[],"jobs":[],"canvas":{"nodes":[[7m{"id":"cn_31bdf0242a","kind":"shot","refId":"sh_05ec504ce2","x":40,"y":40,"w":240,"h":150,"z":1}[27m],"viewport":{"x":0,"y":0,"zoom":1}},"workflow":{"nodes":[],"edges":[]}}"[39m
+Received: [31m"{"schemaVersion":1,"id":"st_bbbbbbbb","title":"new","revision":0,"createdAt":"2026-11-24T11:24:42.745Z","updatedAt":"2026-11-24T11:24:42.745Z","brief":{"logline":"","genre":"","style":"","aspectRatio":"16:9","language":"en"},"scenes":[{"id":"sc_bb6fb83516","index":1,"slug":"scene-1","location":"","timeOfDay":"","synopsis":"","shotIds":["sh_05ec504ce2"]}],"shots":[{"id":"sh_05ec504ce2","sceneId":"sc_bb6fb83516","index":1,"title":"镜头 1","durationSec":5,"action":"","dialogue":"","audioNote":"","intent":"","postOnly":[],"modelCanDo":[],"stage":{"cameraHeightM":1.5,"cameraDistanceM":2.2,"cameraPitchDeg":0,"cameraYawDeg":0,"cameraMove":"static","moveIntensity":0.4,"focalLengthMm":50,"apertureF":2.8,"dof":"medium","focusTarget":"eyes","keyAzimuthDeg":-40,"keyElevationDeg":25,"keyHardness":"soft","keyColorK":4300,"fillStops":1.5,"practicalLights":[],"atmosphere":"","blocking":[],"aspectRatio":"16:9","fps":24,"durationSec":5,"shutterDeg":180,"colorGrade":"","negative":""},"promptVersions":[],"status":"draft","note":""}],"assets":[],"jobs":[],"canvas":{"nodes":[],"viewport":{"x":0,"y":0,"zoom":1}},"workflow":{"nodes":[],"edges":[]}}"[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m405:45[22m[39m
+    [90m403|[39m       [35mconst[39m result [33m=[39m [35mawait[39m pending
+    [90m404|[39m
+    [90m405|[39m       [34mexpect[39m([33mJSON[39m[33m.[39m[34mstringify[39m(store[33m.[39mproject))[33m.[39m[34mtoBe[39m(before)
+    [90m   |[39m                                             [31m^[39m
+    [90m406|[39m       [34mexpect[39m(store[33m.[39mnotice)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m407|[39m       [34mexpect[39m(api[33m.[39mgetProject)[33m.[39m[34mtoHaveBeenCalledTimes[39m(callsBefore)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mdoes not refresh or notify for a stale disposeAsset completion
+[31m[1mAssertionError[22m: expected '{"schemaVersion":1,"id":"st_bbbbbbbb"…' to be '{"schemaVersion":1,"id":"st_bbbbbbbb"…' // Object.is equality[39m
+
+Expected: [32m"{"schemaVersion":1,"id":"st_bbbbbbbb","title":"new","revision":0,"createdAt":"2026-11-24T11:24:42.746Z","updatedAt":"2026-11-24T11:24:42.746Z","brief":{"logline":"","genre":"","style":"","aspectRatio":"16:9","language":"en"},"scenes":[{"id":"sc_c8cb00ad00","index":1,"slug":"scene-1","location":"","timeOfDay":"","synopsis":"","shotIds":["sh_2b83376a99"]}],"shots":[{"id":"sh_2b83376a99","sceneId":"sc_c8cb00ad00","index":1,"title":"镜头 1","durationSec":5,"action":"","dialogue":"","audioNote":"","intent":"","postOnly":[],"modelCanDo":[],"stage":{"cameraHeightM":1.5,"cameraDistanceM":2.2,"cameraPitchDeg":0,"cameraYawDeg":0,"cameraMove":"static","moveIntensity":0.4,"focalLengthMm":50,"apertureF":2.8,"dof":"medium","focusTarget":"eyes","keyAzimuthDeg":-40,"keyElevationDeg":25,"keyHardness":"soft","keyColorK":4300,"fillStops":1.5,"practicalLights":[],"atmosphere":"","blocking":[],"aspectRatio":"16:9","fps":24,"durationSec":5,"shutterDeg":180,"colorGrade":"","negative":""},"promptVersions":[],"status":"draft","note":""}],"assets":[],"jobs":[],"canvas":{"nodes":[[7m{"id":"cn_fa6ab494f3","kind":"shot","refId":"sh_2b83376a99","x":40,"y":40,"w":240,"h":150,"z":1}[27m],"viewport":{"x":0,"y":0,"zoom":1}},"workflow":{"nodes":[],"edges":[]}}"[39m
+Received: [31m"{"schemaVersion":1,"id":"st_bbbbbbbb","title":"new","revision":0,"createdAt":"2026-11-24T11:24:42.746Z","updatedAt":"2026-11-24T11:24:42.746Z","brief":{"logline":"","genre":"","style":"","aspectRatio":"16:9","language":"en"},"scenes":[{"id":"sc_c8cb00ad00","index":1,"slug":"scene-1","location":"","timeOfDay":"","synopsis":"","shotIds":["sh_2b83376a99"]}],"shots":[{"id":"sh_2b83376a99","sceneId":"sc_c8cb00ad00","index":1,"title":"镜头 1","durationSec":5,"action":"","dialogue":"","audioNote":"","intent":"","postOnly":[],"modelCanDo":[],"stage":{"cameraHeightM":1.5,"cameraDistanceM":2.2,"cameraPitchDeg":0,"cameraYawDeg":0,"cameraMove":"static","moveIntensity":0.4,"focalLengthMm":50,"apertureF":2.8,"dof":"medium","focusTarget":"eyes","keyAzimuthDeg":-40,"keyElevationDeg":25,"keyHardness":"soft","keyColorK":4300,"fillStops":1.5,"practicalLights":[],"atmosphere":"","blocking":[],"aspectRatio":"16:9","fps":24,"durationSec":5,"shutterDeg":180,"colorGrade":"","negative":""},"promptVersions":[],"status":"draft","note":""}],"assets":[],"jobs":[],"canvas":{"nodes":[],"viewport":{"x":0,"y":0,"zoom":1}},"workflow":{"nodes":[],"edges":[]}}"[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m405:45[22m[39m
+    [90m403|[39m       [35mconst[39m result [33m=[39m [35mawait[39m pending
+    [90m404|[39m
+    [90m405|[39m       [34mexpect[39m([33mJSON[39m[33m.[39m[34mstringify[39m(store[33m.[39mproject))[33m.[39m[34mtoBe[39m(before)
+    [90m   |[39m                                             [31m^[39m
+    [90m406|[39m       [34mexpect[39m(store[33m.[39mnotice)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m407|[39m       [34mexpect[39m(api[33m.[39mgetProject)[33m.[39m[34mtoHaveBeenCalledTimes[39m(callsBefore)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mdoes not refresh or notify for a stale extractFrame completion
+[31m[1mAssertionError[22m: expected '{"schemaVersion":1,"id":"st_bbbbbbbb"…' to be '{"schemaVersion":1,"id":"st_bbbbbbbb"…' // Object.is equality[39m
+
+Expected: [32m"{"schemaVersion":1,"id":"st_bbbbbbbb","title":"new","revision":0,"createdAt":"2026-11-24T11:24:42.747Z","updatedAt":"2026-11-24T11:24:42.747Z","brief":{"logline":"","genre":"","style":"","aspectRatio":"16:9","language":"en"},"scenes":[{"id":"sc_74f40a7dc6","index":1,"slug":"scene-1","location":"","timeOfDay":"","synopsis":"","shotIds":["sh_fbdeab9cfb"]}],"shots":[{"id":"sh_fbdeab9cfb","sceneId":"sc_74f40a7dc6","index":1,"title":"镜头 1","durationSec":5,"action":"","dialogue":"","audioNote":"","intent":"","postOnly":[],"modelCanDo":[],"stage":{"cameraHeightM":1.5,"cameraDistanceM":2.2,"cameraPitchDeg":0,"cameraYawDeg":0,"cameraMove":"static","moveIntensity":0.4,"focalLengthMm":50,"apertureF":2.8,"dof":"medium","focusTarget":"eyes","keyAzimuthDeg":-40,"keyElevationDeg":25,"keyHardness":"soft","keyColorK":4300,"fillStops":1.5,"practicalLights":[],"atmosphere":"","blocking":[],"aspectRatio":"16:9","fps":24,"durationSec":5,"shutterDeg":180,"colorGrade":"","negative":""},"promptVersions":[],"status":"draft","note":""}],"assets":[],"jobs":[],"canvas":{"nodes":[[7m{"id":"cn_e9bf88ba3b","kind":"shot","refId":"sh_fbdeab9cfb","x":40,"y":40,"w":240,"h":150,"z":1}[27m],"viewport":{"x":0,"y":0,"zoom":1}},"workflow":{"nodes":[],"edges":[]}}"[39m
+Received: [31m"{"schemaVersion":1,"id":"st_bbbbbbbb","title":"new","revision":0,"createdAt":"2026-11-24T11:24:42.747Z","updatedAt":"2026-11-24T11:24:42.747Z","brief":{"logline":"","genre":"","style":"","aspectRatio":"16:9","language":"en"},"scenes":[{"id":"sc_74f40a7dc6","index":1,"slug":"scene-1","location":"","timeOfDay":"","synopsis":"","shotIds":["sh_fbdeab9cfb"]}],"shots":[{"id":"sh_fbdeab9cfb","sceneId":"sc_74f40a7dc6","index":1,"title":"镜头 1","durationSec":5,"action":"","dialogue":"","audioNote":"","intent":"","postOnly":[],"modelCanDo":[],"stage":{"cameraHeightM":1.5,"cameraDistanceM":2.2,"cameraPitchDeg":0,"cameraYawDeg":0,"cameraMove":"static","moveIntensity":0.4,"focalLengthMm":50,"apertureF":2.8,"dof":"medium","focusTarget":"eyes","keyAzimuthDeg":-40,"keyElevationDeg":25,"keyHardness":"soft","keyColorK":4300,"fillStops":1.5,"practicalLights":[],"atmosphere":"","blocking":[],"aspectRatio":"16:9","fps":24,"durationSec":5,"shutterDeg":180,"colorGrade":"","negative":""},"promptVersions":[],"status":"draft","note":""}],"assets":[],"jobs":[],"canvas":{"nodes":[],"viewport":{"x":0,"y":0,"zoom":1}},"workflow":{"nodes":[],"edges":[]}}"[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m405:45[22m[39m
+    [90m403|[39m       [35mconst[39m result [33m=[39m [35mawait[39m pending
+    [90m404|[39m
+    [90m405|[39m       [34mexpect[39m([33mJSON[39m[33m.[39m[34mstringify[39m(store[33m.[39mproject))[33m.[39m[34mtoBe[39m(before)
+    [90m   |[39m                                             [31m^[39m
+    [90m406|[39m       [34mexpect[39m(store[33m.[39mnotice)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m407|[39m       [34mexpect[39m(api[33m.[39mgetProject)[33m.[39m[34mtoHaveBeenCalledTimes[39m(callsBefore)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores a stale asset search success after another project was selected
+[31m[1mAssertionError[22m: expected [ { …(3) } ] to deeply equal [][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [][39m
+[31m+ [[39m
+[31m+   {[39m
+[31m+     "asset": {[39m
+[31m+       "bytes": 1,[39m
+[31m+       "createdAt": "",[39m
+[31m+       "id": "as_old",[39m
+[31m+       "kind": "video",[39m
+[31m+       "lineage": {},[39m
+[31m+       "name": "old.mp4",[39m
+[31m+       "origin": "generation",[39m
+[31m+       "relPath": "old.mp4",[39m
+[31m+       "sha256": "old",[39m
+[31m+       "tags": [],[39m
+[31m+       "text": "",[39m
+[31m+     },[39m
+[31m+     "matchedFields": [],[39m
+[31m+     "score": 1,[39m
+[31m+   },[39m
+[31m+ ][39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m435:35[22m[39m
+    [90m433|[39m
+    [90m434|[39m       [34mexpect[39m(store[33m.[39mproject[33m![39m[33m.[39mid)[33m.[39m[34mtoBe[39m(second[33m.[39mid)
+    [90m435|[39m       [34mexpect[39m(store[33m.[39msearchResults)[33m.[39m[34mtoEqual[39m([])
+    [90m   |[39m                                   [31m^[39m
+    [90m436|[39m       [34mexpect[39m(store[33m.[39msearchError)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m437|[39m       [34mexpect[39m(store[33m.[39msearching)[33m.[39m[34mtoBe[39m([35mfalse[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/store.persistence.test.ts[2m > [22mstudio viewport persistence[2m > [22mignores a stale asset search failure after another project was selected
+[31m[1mAssertionError[22m: expected 'old search failed' to be '' // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[31m+ old search failed[39m
+
+[36m [2m❯[22m src/studio/store.persistence.test.ts:[2m436:33[22m[39m
+    [90m434|[39m       [34mexpect[39m(store[33m.[39mproject[33m![39m[33m.[39mid)[33m.[39m[34mtoBe[39m(second[33m.[39mid)
+    [90m435|[39m       [34mexpect[39m(store[33m.[39msearchResults)[33m.[39m[34mtoEqual[39m([])
+    [90m436|[39m       [34mexpect[39m(store[33m.[39msearchError)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m   |[39m                                 [31m^[39m
+    [90m437|[39m       [34mexpect[39m(store[33m.[39msearching)[33m.[39m[34mtoBe[39m([35mfalse[39m)
+    [90m438|[39m       [34mexpect[39m(store[33m.[39mnotice)[33m.[39m[34mtoBe[39m([32m''[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m9 failed[39m[22m[2m | [22m[1m[32m12 passed[39m[22m[90m (21)[39m
+[2m   Start at [22m 19:24:42
+[2m   Duration [22m 689ms[2m (transform 141ms, setup 0ms, import 251ms, tests 41ms, environment 250ms)[22m
+

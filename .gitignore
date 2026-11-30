@@ -360,3 +360,9 @@ vitest-report.json
 # 于是 check-secrets 把同一把 key 报 24 次。磁盘上原样保留，只挡在发布面之外。
 /.preview/.marguerite-upgrade-backups/
 /.scnet-export/
+
+# mobile/android 本地构建产物、Gradle 缓存、本机 SDK 路径与自签密钥（不入库）
+/mobile/android/build/
+/mobile/android/.gradle/
+/mobile/android/local.properties
+/mobile/android/.kotlin/

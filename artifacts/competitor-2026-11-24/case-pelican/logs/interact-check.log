@@ -1,0 +1,9 @@
+PASS C1 自动播放推进 — wheel rotate(260.4) → rotate(150.6); fish=3 gulls=0 perch=0 start=false end=false label=暂停 cap=今天这一单：三尾鲜鱼，送到灯塔下的小馆。
+PASS C2 P 键暂停后画面停住、再按继续 — paused wheel rotate(349.4) = rotate(349.4); resumed → rotate(274.3); label 播放 → 暂停
+PASS C3 俯冲路上按空格摇铃 → 海鸥掉头飞走 — before fish=3 gulls=1 perch=0 start=false end=false label=暂停 cap=海鸥也盯上了。铃声能吓住它。; +700ms fish=3 gulls=1 perch=0 start=false end=false label=暂停 cap=叮铃！海鸥吓得掉头就飞。; +3500ms fish=3 gulls=0 perch=0 start=false end=false label=暂停 cap=叮铃！海鸥吓得掉头就飞。
+PASS C3b 点「摇车铃」按钮同样吓跑俯冲中的海鸥 — clicked=true ; before fish=3 gulls=1 perch=0 start=false end=false label=暂停 cap=海鸥也盯上了。铃声能吓住它。; +700ms fish=3 gulls=1 perch=0 start=false end=false label=暂停 cap=叮铃！海鸥吓得掉头就飞。; +3500ms fish=3 gulls=0 perch=0 start=false end=false label=暂停 cap=叮铃！海鸥吓得掉头就飞。
+PASS C4 海鸥刚叼起鱼时摇铃 → 鱼掉回筐里 — 6840ms:3→3, 6880ms:2→3, 6900ms:2→3, 6920ms:2→3, 6950ms:2→3, 7000ms:2→3; 生效时间点 5/6
+PASS C4b 对照：不摇铃时第一尾在 7.1 秒前被叼走 — fish=2 gulls=1 perch=0 start=false end=false label=暂停 cap=第一尾，没了。
+PASS C5 结尾卡片回车重来；播放中 R 键重来 — end=true → after Enter fish=3 end=false; later fish=2; after R fish=3
+PASS C6 系统「减少动态效果」时不自动播放，点播放后开始 — held=true startShown=true; played=true 
+SUMMARY pass=8/8

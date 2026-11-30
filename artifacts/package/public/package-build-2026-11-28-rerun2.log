@@ -1,0 +1,49 @@
+﻿[package] gate: mode=all +clean checks=65 pass=52 fail=13 skip=0 not_run=0 -> red
+[package][WARN] gate is NOT green; the manifest will record the red state verbatim.
+[package] updater pubkey matches C:\Users\Administrator\.marguerite\keys\marguerite-updater.key.pub
+[package] updater signing key detected (C:\Users\Administrator\.marguerite\keys\marguerite-updater.key): .sig + latest.json will be produced.
+[package][WARN] no Authenticode certificate (MARGUERITE_WINDOWS_CERT_THUMBPRINT or -CertThumbprint).
+[package][WARN]   impact: installers are UNSIGNED (-unsigned suffix), Windows SmartScreen will warn users.
+[package] overlay written: D:\Downloads\Marguerite\artifacts\package\public\overlay-0.2.25.json
+[package] channel=public canonical=0.2.25 version=0.2.25 commit=406e4e4b dirty=True
+[package] calling scripts\package_full.cmd public
+构建目标: D:\cargo-target\candidate-1128-public
+目标盘: D:  可用 52.66 GB / 总计 476.93 GB  阈值 30.00 GB
+BUILD-DISK: PASS  D: 可用 52.66 GB >= 30.00 GB
+构建目标: D:\cargo-target
+目标盘: D:  可用 52.66 GB / 总计 476.93 GB  阈值 30.00 GB
+BUILD-DISK: PASS  D: 可用 52.66 GB >= 30.00 GB
+[build-env] UV_CACHE_DIR: E:\caches\uv -> D:\cargo-target\guard-uv-cache
+[build-env]   reason: drive E is on the check_drive_policy denied list (E) --
+[build-env]   that drive does not return at the hardware level, so building with the old value hangs on a lock; redirected to a fixed subdirectory on an allowed drive.
+============================================================
+ Marguerite full packaging (Release v0.1.4)
+ Repo  : D:\Downloads\Marguerite
+ Tauri: D:\Downloads\Marguerite\gui\src-tauri
+ Build : D:\cargo-target\candidate-1128-public
+============================================================
+scripts\package_channel.cmd : 
+所在位置 行:15 字符: 2443
++ ... date-1128'; scripts\package_channel.cmd public -SiteBaseUrl http://12 ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[PASS] self-test: 12 条判据全部成立（裸 LF/BOM/裸 CR 会红，纯 CRLF 放行，vendor 不误伤）
+SCANNED=12
+EXCLUDED=84（第三方/归档/包体运行时，不归本仓管；--list-excluded 看全量）
+  - artifacts/gate-probe/python.cmd
+  - artifacts/gate-probe/t.cmd
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/docs/known-issues/win-orphan-descendants-repro/plan-probes/build-pipe.bat
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/docs/known-issues/win-orphan-descendants-repro/plan-probes/build.bat
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/native/build-windows.bat
+  ... 其余 79 个略
+  [FAIL] scripts/package_full.cmd:397:R1 bare_lf: 该行以裸 LF 结尾（cmd.exe 不按行切分）
+  [FAIL] scripts/package_full.cmd:398:R1 bare_lf: 该行以裸 LF 结尾（cmd.exe 不按行切分）
+  [FAIL] scripts/package_full.cmd:399:R1 bare_lf: 该行以裸 LF 结尾（cmd.exe 不按行切分）
+[FAIL] 3 处行尾会骗过 cmd.exe。裸 LF 让 REM 段被当命令执行、`exit /b 1` 被跳过（门禁在格式层被注释掉）；UTF-8 BOM 让首行命令带前缀报错。改法：`python scripts/check-cm
+d-line-endings.py --fix`（只归一化行尾，正文不动）。
+[ERROR] batch file line endings invalid (bare LF / bare CR / UTF-8 BOM); see file:line above.
+[ERROR] fix: python scripts\check-cmd-line-endings.py --fix (normalizes line endings only, body untouched)
+[package][ERROR] build failed (exit 1); see log above.
+PACKAGE_EXIT=1

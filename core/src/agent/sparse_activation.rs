@@ -1183,10 +1183,15 @@ fn load_stats(path: &Path) -> Option<StatsFile> {
 
 fn flush_stats(path: &Path, stats: &StatsFile) {
     if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+        if let Err(e) = std::fs::create_dir_all(parent) {
+            tracing::debug!(path = %parent.display(), error = %e, "稀疏激活统计目录创建失败，本轮跳过落盘");
+            return;
+        }
     }
     if let Ok(text) = serde_json::to_string_pretty(stats) {
-        let _ = std::fs::write(path, text);
+        if let Err(e) = std::fs::write(path, text) {
+            tracing::debug!(path = %path.display(), error = %e, "稀疏激活统计写入失败，下次再试");
+        }
     }
 }
 

@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
+  chatDayKey,
+  chatDayLabel,
   absoluteTime,
   fullTime,
   isoTime,
@@ -174,5 +176,21 @@ describe('isoTime / fullTime', () => {
   it('is empty for missing timestamps', () => {
     expect(isoTime(null)).toBe('')
     expect(fullTime(null)).toBe('')
+  })
+})
+
+describe('chatDayKey / chatDayLabel (local-day separator)', () => {
+  it('splits on the local midnight, not UTC', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 10, 29, 9, 0, 0)) // 本地 2026-11-29 09:00
+    const before = new Date(2026, 10, 29, 0, 2, 0).getTime() // 本地 00:02（UTC 还是前一天）
+    const after = new Date(2026, 10, 29, 7, 58, 0).getTime() // 本地 07:58（UTC 还是前一天）
+    expect(chatDayKey(before)).toBe('2026-11-29')
+    expect(chatDayKey(after)).toBe('2026-11-29')
+    expect(['今天', 'Today']).toContain(chatDayLabel(before)) // 测试环境 locale 可能是 en
+    expect(['昨天', 'Yesterday']).toContain(chatDayLabel(new Date(2026, 10, 28, 23, 50, 0).getTime()))
+    expect(chatDayKey(null)).toBe('')
+    expect(chatDayLabel(null)).toBe('')
+    vi.useRealTimers()
   })
 })

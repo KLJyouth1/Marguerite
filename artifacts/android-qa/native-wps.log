@@ -1,0 +1,40 @@
+﻿D:\Downloads\Marguerite\artifacts\android-qa\joint-a303f377d9
+desktop PID 12704
+python : * daemon not running; starting now at tcp:5037
+所在位置 行:15 字符: 1595
++ ... NG='utf-8'; python -u artifacts/android-qa/joint-run.py *> artifacts/ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (* daemon not ru...now at tcp:5037:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+* daemon started successfully
+emulator PID 23288
+boot=1
+GET /phone 200
+host-16 tcp:18790 tcp:18790
+
+
+
+
+page visible
+input verified
+page feedback []
+redeemed
+progress 尚未收到该任务的进度事件。
+native handle acquired
+remaining grants closed 1
+Traceback (most recent call last):
+  File "D:\Downloads\Marguerite\artifacts\android-qa\joint-run.py", line 68, in <module>
+    rpc('desktop.action',{'handle':handle,'session_key':session,'action':{'kind':'generate_presentation','params':{'out
+line':{'title':'Device QA','slides':[{'title':t} for t in ['First sample','Second sample','Third sample']]},'output_pat
+h':str(deck)}}})
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^
+  File "D:\Downloads\Marguerite\artifacts\android-qa\joint-run.py", line 65, in rpc
+    data=msg.get('payload') or {}; assert msg.get('ok') and data.get('ok',True), (method,str(msg.get('error') or data.g
+et('error') or {k:v for k,v in data.items() if k in ('code','message')}).replace(owner,'[redacted]')[:240] if method.st
+artswith('desktop.') else 'request failed'); return data
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('desktop.action', "{'code': '2505', 'message': 'DESKTOP_COM_ERROR: COM 错误: COM 操作失败: 向占位程序传送了空的索引指针。 (
+0x800706F4)'}")

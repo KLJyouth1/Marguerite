@@ -2,6 +2,9 @@ import type {
   AgentRunResult,
   AgentToolInfo,
   AskResult,
+  BoardAgentRun,
+  BoardTask,
+  BoardTasksResponse,
   CapabilitiesInfo,
   ExpertAnalysis,
   ExpertChatResult,
@@ -22,6 +25,7 @@ import type {
   MemoryItemInput,
   MemoryLayerInfo,
   ModifyResult,
+  ResearchMode,
   ResearchResult,
   StudioAssetsResponse,
   StudioAuditResponse,
@@ -207,8 +211,16 @@ export const api = {
     }),
 
   /* ---------- Online research (联网) ---------- */
-  research: (query: string): Promise<ResearchResult> =>
-    http<ResearchResult>('/research', { method: 'POST', body: JSON.stringify({ query }) }),
+  research: (query: string, mode: ResearchMode = 'legacy', project_id?: string, use_history = false): Promise<ResearchResult> =>
+    http<ResearchResult>('/research', { method: 'POST', body: JSON.stringify({ query, mode, project_id, use_history }) }),
+
+  researchHistory: (project: string) => http<{ id: string; query: string }[]>(`/research/history/${enc(project)}`),
+  saveResearch: (project: string, result: ResearchResult, selected_indices: number[]) =>
+    http<{ id: string }>(`/research/history/${enc(project)}`, { method: 'POST', body: JSON.stringify({ result, selected_indices }) }),
+  restoreResearch: (project: string, id: string) =>
+    http<{ result: ResearchResult; selected_indices: number[] }>(`/research/history/${enc(project)}/${enc(id)}`),
+  deleteResearch: (project: string, id: string) =>
+    http<void>(`/research/history/${enc(project)}/${enc(id)}`, { method: 'DELETE' }),
 
   /* ---------- Studio（制片台）只读索引 ---------- */
   getStudioProjects: (): Promise<StudioProjectsResponse> =>

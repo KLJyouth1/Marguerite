@@ -837,7 +837,24 @@ impl WorkbenchApp {
         // H5：顶栏（mode + 主/副模型 + 提示 + 通知），与 GUI 顶栏选择器同构
         crate::tui::workbench::region::topbar::render_topbar(frame, lay.topbar, &self.state);
 
-        if self.state.help_open {
+        if self.state.palette_open {
+            let commands = command::all_commands();
+            let entries = commands
+                .iter()
+                .map(|cmd| format!("{}  {}", cmd.name(), cmd.desc()));
+            let list = ratatui::widgets::List::new(entries)
+                .highlight_symbol("> ")
+                .block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .title(" 命令 · ↑↓选择 Enter 填入 Esc 关闭 "),
+                );
+            let mut selection = ratatui::widgets::ListState::default()
+                .with_selected(Some(self.state.palette_index));
+            let area = frame.area();
+            frame.render_widget(ratatui::widgets::Clear, area);
+            frame.render_stateful_widget(list, area, &mut selection);
+        } else if self.state.help_open {
             render_help_overlay(frame, frame.area());
         }
         let _ = &self.slots; // 注册表持有插槽实现（F1 契约），渲染走 free 函数
@@ -869,17 +886,28 @@ impl WorkbenchApp {
                 }
                 UiEffect::DeployAction(op) => self.apply_deploy(op),
                 UiEffect::CollabAction(op) => self.apply_collab(op),
+                UiEffect::OpenCommandPalette => {
+                    self.state.palette_open = true;
+                    self.state.palette_index = 0;
+                    use slot::SlotId;
+                    self.state.active_sidebar = SlotId::LeftSidebarCommands;
+                    self.state.manual_sidebar = Some(false);
+                    self.state.collapse.sidebar = false;
+                }
+                UiEffect::SwitchRailTab(tab) => {
+                    self.state.rail_tab = tab;
+                    self.state.manual_rail = Some(false);
+                    self.state.collapse.rail = false;
+                }
                 UiEffect::Render
                 | UiEffect::ToggleSidebar
                 | UiEffect::ToggleRail
                 | UiEffect::SwitchMainTab(_)
-                | UiEffect::SwitchRailTab(_)
                 | UiEffect::SwitchActivity(_)
                 | UiEffect::NewSession
                 | UiEffect::RestoreSession
                 | UiEffect::RequestApproval(_)
                 | UiEffect::ShowHelp
-                | UiEffect::OpenCommandPalette
                 | UiEffect::PasteFile(_) => { /* 已在 state 生效或占位 */ }
             }
         }

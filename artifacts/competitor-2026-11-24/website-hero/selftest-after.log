@@ -1,0 +1,14 @@
+[PASS] inject undefined-token -> 命中 TOKEN_CONTRACT
+[PASS] inject low-contrast -> 命中 CONTRAST_AA
+[PASS] inject tiny-body -> 命中 TYPE_READABLE
+[PASS] inject no-reduced-motion -> 命中 MOTION_FALLBACK
+[PASS] inject blocking-wheel -> 命中 SCROLL_NATIVE
+[PASS] inject body-scroll-lock -> 命中 SCROLL_UNLOCKED
+[PASS] inject missing-visibility-pause -> 命中 VISIBILITY_PAUSE
+[PASS] inject cdn-script -> 命中 RESOURCE_LOCAL
+[PASS] inject js-budget -> 命中 JS_BUDGET
+[PASS] inject bad-viewport -> 命中 RESPONSIVE
+[PASS] inject broken-skip-link -> 命中 KEYBOARD
+[PASS] inject video-autoplay-preload -> 命中 MEDIA_INLINE
+[PASS] inject unsourced-usage -> 命中 HONEST_COPY
+WEBSITE_AUTHORITY_SELF_TEST_EXIT=0 cases=13

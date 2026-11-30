@@ -1,0 +1,103 @@
+﻿cargo : [1m[92m    Checking[0m marguerite-core v0.2.23 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 3608
++ ... M = 'dumb'; cargo clippy --workspace --all-targets -- -D warnings > a ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Ch...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m   Compiling[0m marguerite-gui v0.2.23 (D:\Downloads\Marguerite\gui\src-tauri)
+[1m[92m    Checking[0m marguerite-tui v0.2.23 (D:\Downloads\Marguerite\tui)
+[1m[93mwarning[0m: marguerite-gui@0.2.23: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在
+）—— 跳过 pyengine 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources
+.py 已在其后校验
+[1m[91merror[0m[1m[97m: function `startup_issue_message` is never used[0m
+    [1m[96m--> [0mgui\src-tauri\src\lib.rs:6023:4
+     [1m[96m|[0m
+[1m[96m6023[0m [1m[96m|[0m fn startup_issue_message(issues: &[String]) -> String {
+     [1m[96m|[0m    [1m[91m^^^^^^^^^^^^^^^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mnote[0m: `-D dead-code` implied by `-D warnings`
+     [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[expect(dead_code)]` or `#[allow(dead_code)]`
+
+[1m[91merror[0m[1m[97m: using `contains()` instead of `iter().any()` is more efficient[0m
+    [1m[96m--> [0mgui\src-tauri\src\lib.rs:3194:24
+     [1m[96m|[0m
+[1m[96m3194[0m [1m[96m|[0m         .any(|segment| wanted.iter().any(|needle| segment == *needle))
+     [1m[96m|[0m                        [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mhelp: t
+ry: `wanted.contains(&segment)`[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.
+0/index.html#manual_contains
+     [1m[96m= [0m[1m[97mnote[0m: `-D clippy::manual-contains` implied by `-D warnings`
+     [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::manual_contains)]`
+
+[1m[91merror[0m[1m[97m: using `map_err` over `inspect_err`[0m
+    [1m[96m--> [0mgui\src-tauri\src\lib.rs:3804:41
+     [1m[96m|[0m
+[1m[96m3804[0m [1m[96m|[0m     replace_file(&tmp, &target, "更新状态").map_err(|error| {
+     [1m[96m|[0m                                             [1m[91m^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.
+0/index.html#manual_inspect
+     [1m[96m= [0m[1m[97mnote[0m: `-D clippy::manual-inspect` implied by `-D warnings`
+     [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::manual_inspect)]`
+[1m[96mhelp[0m: try
+     [1m[96m|[0m
+[1m[96m3804[0m [92m~ [0m    replace_file(&tmp, &target, "更新状态").[92minspect_err[0m(|error| {
+[1m[96m3805[0m [92m~ [0m        let _ = std::fs::remove_file(&tmp);
+     [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: using `map_err` over `inspect_err`[0m
+    [1m[96m--> [0mgui\src-tauri\src\lib.rs:3832:39
+     [1m[96m|[0m
+[1m[96m3832[0m [1m[96m|[0m     replace_file(&tmp, target, "安装包").map_err(|error| {
+     [1m[96m|[0m                                          [1m[91m^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.
+0/index.html#manual_inspect
+[1m[96mhelp[0m: try
+     [1m[96m|[0m
+[1m[96m3832[0m [92m~ [0m    replace_file(&tmp, target, "安装包").[92minspect_err[0m(|error| {
+[1m[96m3833[0m [92m~ [0m        let _ = std::fs::remove_file(&tmp);
+     [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: using `map_err` over `inspect_err`[0m
+    [1m[96m--> [0mgui\src-tauri\src\lib.rs:4218:41
+     [1m[96m|[0m
+[1m[96m4218[0m [1m[96m|[0m     replace_file(&tmp, &target, "归档状态").map_err(|error| {
+     [1m[96m|[0m                                             [1m[91m^^^^^^^[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.
+0/index.html#manual_inspect
+[1m[96mhelp[0m: try
+     [1m[96m|[0m
+[1m[96m4218[0m [92m~ [0m    replace_file(&tmp, &target, "归档状态").[92minspect_err[0m(|error| {
+[1m[96m4219[0m [92m~ [0m        let _ = std::fs::remove_file(&tmp);
+     [1m[96m|[0m
+
+[1m[91merror[0m[1m[97m: useless use of `format!`[0m
+    [1m[96m--> [0mgui\src-tauri\src\lib.rs:5324:24
+     [1m[96m|[0m
+[1m[96m5324[0m [1m[96m|[0m           hint.push_str(&format!(
+     [1m[96m|[0m [1m[91m ________________________^[0m
+[1m[96m5325[0m [1m[96m|[0m [1m[91m|[0m             "\n修复（任选其一）：1) 把 webui/dist 放到 exe 同级目录；2) 设置环境变量 MARGUERIT
+E_WEBUI_DIST=<绝对路径>；3) 在源[1m[96m...[0m
+[1m[96m5326[0m [1m[96m|[0m [1m[91m|[0m         ));
+     [1m[96m|[0m [1m[91m|_________^[0m [1m[91mhelp: consider using `.to_string()`: `"\n修复（任选其一）：1) 把 webui/dist
+ 放到 exe 同级目录；2) 设置环境变量 MARGUERITE_WEBUI_DIST=<绝对路径>；3) 在源码目录运行 npm run build（webui/）后重启本程序。\n当前窗口仍停留在启动页；后台会继续探测，界面就绪后自
+动进入控制台。".to_string()`[0m
+     [1m[96m|[0m
+     [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.
+0/index.html#useless_format
+     [1m[96m= [0m[1m[97mnote[0m: `-D clippy::useless-format` implied by `-D warnings`
+     [1m[96m= [0m[1m[97mhelp[0m: to override `-D warnings` add `#[allow(clippy::useless_format)]`
+
+[1m[93mwarning[0m: marguerite-gui@0.2.23: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在
+）—— 跳过 pyengine 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources
+.py 已在其后校验
+[1m[91merror[0m: could not compile `marguerite-gui` (lib) due to 6 previous errors
+[1m[93mwarning[0m: build failed, waiting for other jobs to finish...
+[1m[93mwarning[0m: marguerite-gui@0.2.23: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在
+）—— 跳过 pyengine 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources
+.py 已在其后校验
+[1m[91merror[0m: could not compile `marguerite-gui` (lib test) due to 5 previous errors

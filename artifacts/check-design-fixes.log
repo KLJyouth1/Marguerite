@@ -1,0 +1,18 @@
+    Checking tokio v1.53.1
+    Checking tokio-util v0.7.19
+    Checking tower v0.5.3
+    Checking tokio-native-tls v0.3.1
+    Checking tokio-stream v0.1.19
+    Checking tokio-tungstenite v0.29.0
+    Checking tokio-tungstenite v0.24.0
+    Checking deepseek-recipe v0.2.0
+    Checking h2 v0.4.17
+    Checking tower-http v0.6.11
+    Checking hyper v1.11.0
+    Checking hyper-util v0.1.20
+    Checking hyper-tls v0.6.0
+    Checking axum v0.8.9
+    Checking reqwest v0.12.28
+    Checking marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 56s
+CHECK_EXIT=0

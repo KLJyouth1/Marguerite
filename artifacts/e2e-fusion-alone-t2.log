@@ -1,0 +1,17 @@
+﻿cargo : [1m[92m   Compiling[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 4025
++ ... -internal'; cargo test -p marguerite-core --lib -- --exact gateway::s ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m   Com...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test` profile
+ [unoptimized + debuginfo]]8;;\ target(s) in 33.97s
+[1m[92m     Running[0m unittests src\lib.rs (D:\cargo-target\marguerite-full-package-internal\debug\deps\marguerite_
+core-b4b27698ef9e481a.exe)
+
+running 1 test
+test gateway::server::tests::e2e_fusion_methods_over_ws ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5992 filtered out; finished in 1.63s
+

@@ -1,0 +1,4 @@
+[INFO] 本档只判 webui 轴（core 轴由 --core 档 / --all 判定）
+SCANNED=3
+[PASS] documented baselines match fresh measurements (axis=webui): webui=6293/0 in 673 files in 3 files (dispatch-count axis lives in check-readme-claims.py)
+WEBUI_BASELINE_FINAL_EXIT=0

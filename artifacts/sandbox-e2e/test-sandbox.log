@@ -1,0 +1,155 @@
+﻿cargo : [1m[92m   Compiling[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 4028
++ ... t-sandbox'; cargo test -p marguerite-core --lib sandbox:: > 'd:\Downl ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m   Com...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[93mwarning[0m[1m[97m: variable does not need to be mutable[0m
+   [1m[96m--> [0mcore\src\guard\fact.rs:337:13
+    [1m[96m|[0m
+[1m[96m337[0m [1m[96m|[0m         let mut client = McpClient::new(&url);
+    [1m[96m|[0m             [1m[96m----[0m[1m[93m^^^^^^[0m
+    [1m[96m|[0m             [1m[96m|[0m
+    [1m[96m|[0m             [1m[96mhelp: remove this `mut`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m[1m[97m: variable does not need to be mutable[0m
+   [1m[96m--> [0mcore\src\guard\fact.rs:347:13
+    [1m[96m|[0m
+[1m[96m347[0m [1m[96m|[0m         let mut client = McpClient::new(&url);
+    [1m[96m|[0m             [1m[96m----[0m[1m[93m^^^^^^[0m
+    [1m[96m|[0m             [1m[96m|[0m
+    [1m[96m|[0m             [1m[96mhelp: remove this `mut`[0m
+
+[1m[93mwarning[0m[1m[97m: variable does not need to be mutable[0m
+   [1m[96m--> [0mcore\src\guard\fact.rs:358:13
+    [1m[96m|[0m
+[1m[96m358[0m [1m[96m|[0m         let mut client = McpClient::new(&url);
+    [1m[96m|[0m             [1m[96m----[0m[1m[93m^^^^^^[0m
+    [1m[96m|[0m             [1m[96m|[0m
+    [1m[96m|[0m             [1m[96mhelp: remove this `mut`[0m
+
+[1m[93mwarning[0m: `marguerite-core` (lib test) generated 3 warnings (run `cargo fix --lib -p marguerite-core --test
+s` to apply 3 suggestions)
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test` profile
+ [unoptimized + debuginfo]]8;;\ target(s) in 2m 11s
+[1m[92m     Running[0m unittests src\lib.rs (D:\cargo-target-sandbox\debug\deps\marguerite_core-b4b27698ef9e481a.exe
+)
+
+running 108 tests
+test gateway::sandbox::tests::restore_payload_never_claims_success_when_verification_fails ... ok
+test sandbox::docker::tests::detected_but_unimplemented_is_still_unsupported ... ok
+test sandbox::docker::tests::missing_docker_reports_unsupported_with_reason ... ok
+test sandbox::audit::tests::test_daily_file_naming ... ok
+test sandbox::docker::tests::unsupported_operations_fail_loudly ... ok
+test sandbox::path_guard::tests::lexical_normalize_collapses_dotdot ... ok
+test sandbox::path_guard::tests::tokenizer_respects_quotes ... ok
+test sandbox::penetration_tests::p10_unknown_tool_denied ... ok
+test sandbox::audit::tests::test_prune_removes_old_files ... ok
+test sandbox::path_guard::tests::dynamic_paths_fail_closed ... ok
+test sandbox::job::tests::job_object_terminates_assigned_child ... ok
+test sandbox::penetration_tests::p1_rm_rf_denied ... ok
+test sandbox::path_guard::tests::cwd_outside_root_is_rejected ... ok
+test sandbox::penetration_tests::p3_sudo_denied ... ok
+test sandbox::penetration_tests::p2_relative_rm_denied ... ok
+test sandbox::audit::tests::test_record_roundtrip ... ok
+test sandbox::path_guard::tests::drive_jump_is_rejected ... ok
+test sandbox::penetration_tests::p4_curl_pipe_sh_denied ... ok
+test sandbox::penetration_tests::p6_node_e_denied ... ok
+test sandbox::penetration_tests::p5_python_c_denied ... ok
+test sandbox::penetration_tests::p7_git_push_denied ... ok
+test sandbox::policy::tests::effective_policy_folds_ui_tightening_into_single_policy ... ok
+test sandbox::policy::tests::effective_policy_network_semantics ... ok
+test sandbox::penetration_tests::p8_git_status_plan_allowed ... ok
+test sandbox::policy::tests::meet_intersects_roots ... ok
+test sandbox::penetration_tests::p9_cwd_escape_denied ... ok
+test sandbox::policy::tests::meet_never_widens ... ok
+test sandbox::penetration_tests::p_cwd_canonicalize_failure_is_denied ... ok
+test sandbox::policy::tests::roots_check_off_until_bound ... ok
+test sandbox::policy::tests::test_danger_and_readonly ... ok
+test sandbox::policy::tests::test_default_is_workspace_write_no_network ... ok
+test sandbox::penetration_tests::p11_output_capped_and_truncated ... ok
+test sandbox::policy::tests::test_external_sandbox_passthrough ... ok
+test sandbox::policy::tests::test_workspace_with_network ... ok
+test sandbox::policy::tests::tier_id_roundtrips ... ok
+test sandbox::policy::tests::tightening_prefix_and_runtime_matchers ... ok
+test sandbox::policy::tests::serde_shape_stays_backward_compatible ... ok
+test sandbox::policy::tests::path_is_within_is_componentwise ... ok
+test sandbox::path_guard::tests::in_workspace_relative_paths_pass ... ok
+test sandbox::policy_store::tests::corrupt_policy_is_an_error_and_update_does_not_overwrite_it ... ok
+test sandbox::policy_store::tests::test_default_policy_contract ... ok
+test sandbox::policy_store::tests::policy_get_reports_default_materialization_failure ... ok
+test sandbox::path_guard::tests::relative_escape_is_rejected ... ok
+test sandbox::policy_store::tests::egress_fails_closed_when_policy_is_unreadable ... ok
+test sandbox::provider::tests::backend_switch_parsing_is_explicit ... ok
+test sandbox::policy_store::tests::test_update_read_failure_does_not_bump_version ... ok
+test sandbox::policy_store::tests::test_update_version_conflict_carries_current ... ok
+test sandbox::policy_store::tests::run_mode_set_reports_write_failure ... ok
+test sandbox::policy_store::tests::test_builtin_deny_write_paths_non_empty_on_windows ... ok
+test sandbox::policy_store::tests::test_update_success_bumps_version ... ok
+test sandbox::policy_store::tests::auto_allow_prefixes_are_removed_from_policy_surface ... ok
+test sandbox::policy_store::tests::enospc_during_save_fails_explicitly_and_keeps_previous_policy ... ok
+test sandbox::rpc::tests::test_exec_allowed ... ok
+test sandbox::rpc::tests::test_exec_denied ... ok
+test sandbox::rpc::tests::test_exec_denied_still_audited ... ok
+test sandbox::rpc::tests::test_exec_empty_argv ... ok
+test sandbox::rpc::tests::test_exec_reports_audit_write_failure_in_receipt ... ok
+Ϊ \\?\D:\temp\mgt-pathguard-junction-9f254c7c-f485-4913-bee1-151e038afe65\link <<===>> \\?\D:\temp\mgt-pathguard-junction-outside-06cf3404-3b99-4f6c-821a-e5ce00bcab9b ����������
+test sandbox::rpc::tests::test_exec_token_match ... ok
+test sandbox::rpc::tests::test_exec_token_mismatch ... ok
+test sandbox::rpc::tests::test_exec_token_required ... ok
+test sandbox::rpc::tests::test_limits_accessible ... ok
+test sandbox::path_guard::tests::junction_escape_is_rejected ... ok
+test sandbox::rpc::tests::test_parse_error ... ok
+test sandbox::rpc::tests::test_ping ... ok
+test sandbox::rpc::tests::test_unknown_method ... ok
+test sandbox::runtime::tests::corrupt_marker_json_is_broken_with_reason ... ok
+test sandbox::runtime::tests::marker_absent_is_not_installed_and_needs_no_download ... ok
+test sandbox::runtime::tests::bundled_assets_missing_file_is_reported_not_silent ... ok
+test sandbox::runtime::tests::marker_ready_but_offline_account_missing_is_broken ... ok
+Ϊ \\?\D:\temp\mgt-provider-junction-46796b11-0065-4fc6-bbea-afd29af30789\link <<===>> \\?\D:\temp\mgt-provider-junction-outside-34110e5c-3271-49c4-ab84-ae430d64b3bc ����������
+test sandbox::runtime::tests::marker_ready_but_storage_dirs_missing_is_broken ... ok
+test sandbox::runtime::tests::marker_without_network_is_broken_not_ready ... ok
+test sandbox::runtime::tests::non_windows_is_cannot_install_and_not_retryable ... ok
+test sandbox::runtime::tests::valid_marker_is_ready_only_with_network_section ... ok
+test sandbox::runtime::tests::old_marker_version_is_broken ... ok
+test sandbox::runtime::tests::wsl_exit_50_maps_to_feature_disabled ... ok
+test sandbox::snapshot::tests::bench_1gb_snapshot_restore ... ignored, 1GB 快照恢复基准（显式 --ignored 运行）
+test sandbox::snapshot::tests::exclusion_matches_target_family_and_friends ... ok
+test sandbox::snapshot::tests::restore_rejects_tampered_archive ... ok
+test sandbox::snapshot::tests::restore_reverts_corrupted_files_to_original_bytes ... ok
+test sandbox::provider::tests::destroy_is_noop_and_does_not_delete_files ... ok
+test sandbox::snapshot::tests::safe_rel_path_rejects_escapes ... ok
+test sandbox::provider::tests::invalid_extra_root_is_an_error_not_a_silent_omission ... ok
+test sandbox::whitelist::tests::test_basename_strips_path ... ok
+test sandbox::whitelist::tests::test_classify_basic ... ok
+test sandbox::whitelist::tests::test_classify_full_git ... ok
+Ϊ \\?\D:\temp\mgt-snap-link-restore-60bdf9ca-4fcb-4808-b537-1e2efaf317a6\linked <<===>> \\?\D:\temp\mgt-snap-link-outside-ea6ffd1e-1a26-4d9f-9236-d9d112078ec2 ����������
+test sandbox::whitelist::tests::test_git_subcommands ... ok
+test sandbox::whitelist::tests::test_inline_payload ... ok
+test sandbox::whitelist::tests::test_redirect_promotes_to_write ... ok
+test sandbox::whitelist::tests::test_sed_inplace_promotes_to_write ... ok
+test sandbox::whitelist::tests::test_unknown_command_denied ... ok
+test sandbox::snapshot::tests::roundtrip_restore_verifies_every_sha256 ... ok
+test security::os_sandbox::tests::isolation_level_labels_nonempty ... ok
+test sandbox::provider::tests::capabilities_are_honest_about_isolation ... ok
+test security::os_sandbox::tests::verdict_constructors_set_levels ... ok
+test security::os_sandbox::tests::unsupported_platforms_report_unsupported_honestly ... ok
+test sandbox::snapshot::tests::restore_rejects_preexisting_directory_link_escape ... ok
+test sandbox::snapshot::tests::snapshot_skips_excluded_directories ... ok
+test sandbox::provider::tests::symlink_junction_escape_is_rejected ... ok
+test gateway::sandbox::tests::setup_status_is_probe_driven_and_never_blank ... ok
+test gateway::sandbox::tests::provider_rpc_defaults_to_local_and_docker_is_unsupported ... ok
+test gateway::sandbox::tests::snapshot_rpc_roundtrip_through_gateway_handlers ... ok
+test gateway::sandbox::tests::capability_status_reports_local_and_docker_honestly ... ok
+test gateway::sandbox::tests::ensure_fallback_distinguishes_offline_and_timeout ... ok
+test sandbox::provider::tests::env_allowlist_hides_unlisted_variables ... ok
+test sandbox::provider::tests::output_is_truncated_by_provider ... ok
+test sandbox::penetration_tests::p12_timeout_kills_and_marks_timeout ... ok
+test sandbox::provider::tests::out_of_workspace_writes_are_rejected ... ok
+test sandbox::provider::tests::timeout_is_enforced_by_provider ... ok
+
+test result: ok. 107 passed; 0 failed; 1 ignored; 0 measured; 5976 filtered out; finished in 5.03s
+

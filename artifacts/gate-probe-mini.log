@@ -1,0 +1,8 @@
+﻿BEFORE_GATE
+t.cmd : [stub] forcing wallclock gate red for wiring test 
+所在位置 行:29 字符: 1
++ & "$probe\t.cmd" *> artifacts\gate-probe-mini.log 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([stub] forcing ...or wiring test :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

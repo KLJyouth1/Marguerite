@@ -1,0 +1,41 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/views/DesignView.spec.ts src/studio/components/StudioAssetLibrary.test.ts src/i18n/i18n.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [32m✓[39m src/studio/components/StudioAssetLibrary.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 47[2mms[22m[39m
+ [32m✓[39m src/views/DesignView.spec.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 305[2mms[22m[39m
+[90mstderr[2m | src/i18n/i18n.test.ts[2m > [22m[2mappStore locale state[2m > [22m[2mretains a failed locale sync without rolling back the local interface
+[22m[39m[App] locale synchronization failed: Error: disk full
+    at D:/Downloads/Marguerite/webui/src/i18n/i18n.test.ts:201:58
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:302:11
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:1903:26
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel [90m(file:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2323:10[90m)[39m
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2272:10[90m)[39m
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2956:64
+
+[90mstderr[2m | src/i18n/i18n.test.ts[2m > [22m[2mappStore locale state[2m > [22m[2mretains a pending locale sync when the gateway reports ok:false
+[22m[39m[App] locale synchronization failed: Error: disk full
+    at D:/Downloads/Marguerite/webui/src/stores/app.ts:322:19
+
+[90mstderr[2m | src/i18n/i18n.test.ts[2m > [22m[2mmissing-key fallback[2m > [22m[2mreturns the en string for a key absent from the active locale
+[22m[39m[intlify] Not found 'totally.unknown.key' key in 'zh' locale messages.
+[intlify] Fall back to translate 'totally.unknown.key' key with 'en' locale.
+[intlify] Not found 'totally.unknown.key' key in 'en' locale messages.
+
+ [32m✓[39m src/i18n/i18n.test.ts [2m([22m[2m28 tests[22m[2m)[22m[32m 180[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m38 passed[39m[22m[90m (38)[39m
+[2m   Start at [22m 17:30:01
+[2m   Duration [22m 1.77s[2m (transform 1.42s, setup 0ms, import 2.45s, tests 532ms, environment 947ms)[22m
+

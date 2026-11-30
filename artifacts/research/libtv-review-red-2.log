@@ -1,0 +1,137 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run --run src/studio/components/StudioCopilotPanel.test.ts src/studio/components/StudioWorkflowPanel.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/components/StudioWorkflowPanel.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 120[2mms[22m[39m
+     [32m✓[39m offers a real retry for failed jobs[32m 34[2mms[22m[39m
+     [32m✓[39m offers a real retry for interrupted jobs[32m 7[2mms[22m[39m
+     [32m✓[39m emits the real node target and closes when inspecting without connect mode[32m 21[2mms[22m[39m
+[31m     [31m×[31m provides separated keyboard-focusable edge removals and restores focus after deletion[39m[32m 24[2mms[22m[39m
+     [32m✓[39m traps focus and restores the opener when Escape closes the editor[32m 18[2mms[22m[39m
+     [32m✓[39m lets only the topmost dialog consume Escape[32m 14[2mms[22m[39m
+ [31m❯[39m src/studio/components/StudioCopilotPanel.test.ts [2m([22m[2m15 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[33m 507[2mms[22m[39m
+     [32m✓[39m keeps the skill search and empty state visible after a successful empty result[32m 40[2mms[22m[39m
+     [32m✓[39m discovers real skills, filters them, and inserts an instruction into the draft[32m 15[2mms[22m[39m
+     [32m✓[39m shows skills and history load failures as visible alerts[32m 8[2mms[22m[39m
+[31m     [31m×[31m shows a degraded skills catalog as a visible retryable failure[39m[32m 9[2mms[22m[39m
+     [32m✓[39m retries failed skills and history requests without hiding the errors first[32m 108[2mms[22m[39m
+     [32m✓[39m ignores a history response from a previously selected project[32m 4[2mms[22m[39m
+     [32m✓[39m ignores stale history even after returning to the original project[32m 4[2mms[22m[39m
+     [32m✓[39m does not restore a failed message into another project[32m 59[2mms[22m[39m
+     [32m✓[39m shows only enabled named skills and explains that insertion does not execute[32m 7[2mms[22m[39m
+     [32m✓[39m loads the global skill catalog only on first expansion and keeps it across projects[32m 11[2mms[22m[39m
+     [32m✓[39m isolates current stream frames from an older turn in the same project[32m 113[2mms[22m[39m
+[31m     [31m×[31m reconciles streamed text with the authoritative done snapshot[39m[32m 8[2mms[22m[39m
+[31m     [31m×[31m accepts a matching task identity without inventing a conflicting turn identity[39m[32m 4[2mms[22m[39m
+[31m     [31m×[31m keeps a confirmed terminal receipt when the send response is lost[39m[32m 56[2mms[22m[39m
+[31m     [31m×[31m does not let a history retry overwrite or strand the current send[39m[32m 60[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 6 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mshows a degraded skills catalog as a visible retryable failure
+[31m[1mAssertionError[22m: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string[39m
+[36m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m146:84[22m[39m
+    [90m144|[39m     [35mawait[39m [34mopenSkills[39m()
+    [90m145|[39m
+    [90m146|[39m     expect(host.querySelector('[data-testid="studio-skills-error"]')?.…
+    [90m   |[39m                                                                                    [31m^[39m
+    [90m147|[39m     expect(host.querySelector('[data-testid="studio-skills-retry"]')).…
+    [90m148|[39m     expect(host.querySelector('[data-testid="studio-skill-insert-hint"…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mreconciles streamed text with the authoritative done snapshot
+[31m[1mAssertionError[22m: expected 'SkillsYoushow the final answerAI crea…' to contain 'authoritative final answer'[39m
+
+Expected: [32m"authoritative final answer"[39m
+Received: [31m"SkillsYoushow the final answerAI creationpartial"[39m
+
+[36m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m371:65[22m[39m
+    [90m369|[39m     [35mawait[39m [34mflush[39m()
+    [90m370|[39m
+    [90m371|[39m     expect(host.querySelector('.copilot__thread')?.textContent).toCont…
+    [90m   |[39m                                                                 [31m^[39m
+    [90m372|[39m     expect(host.querySelector('.copilot__thread')?.textContent).not.to…
+    [90m373|[39m     [34mexpect[39m(host[33m.[39m[34mquerySelector[39m([32m'.copilot__typing'[39m))[33m.[39m[34mtoBeNull[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22maccepts a matching task identity without inventing a conflicting turn identity
+[31m[1mAssertionError[22m: expected 'SkillsYourun this turnGenerating…' to contain 'matched by task'[39m
+
+Expected: [32m"matched by task"[39m
+Received: [31m"SkillsYourun this turnGenerating…"[39m
+
+[36m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m394:65[22m[39m
+    [90m392|[39m     [35mawait[39m [34mflush[39m()
+    [90m393|[39m
+    [90m394|[39m     expect(host.querySelector('.copilot__thread')?.textContent).toCont…
+    [90m   |[39m                                                                 [31m^[39m
+    [90m395|[39m     [34mexpect[39m(host[33m.[39m[34mquerySelector[39m([32m'.copilot__typing'[39m))[33m.[39m[34mtoBeNull[39m()
+    [90m396|[39m   })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mkeeps a confirmed terminal receipt when the send response is lost
+[31m[1mAssertionError[22m: expected 'SkillsYoudo not resend this completed…' to contain 'completed despite lost response'[39m
+
+Expected: [32m"completed despite lost response"[39m
+Received: [31m"SkillsYoudo not resend this completed requestSend failed: response connection lost"[39m
+
+[36m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m422:65[22m[39m
+    [90m420|[39m     [35mawait[39m [34mflush[39m()
+    [90m421|[39m
+    [90m422|[39m     expect(host.querySelector('.copilot__thread')?.textContent).toCont…
+    [90m   |[39m                                                                 [31m^[39m
+    [90m423|[39m     expect(host.querySelector<HTMLTextAreaElement>('.copilot__input')!…
+    [90m424|[39m     [34mexpect[39m(host[33m.[39m[34mquerySelector[39m([32m'.copilot__error'[39m))[33m.[39m[34mtoBeNull[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mdoes not let a history retry overwrite or strand the current send
+[31m[1mAssertionError[22m: expected 'Conversation history failed to load: …' to contain 'send offline'[39m
+
+Expected: [32m"send offline"[39m
+Received: [31m"Conversation history failed to load: history offline Retry"[39m
+
+[36m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m453:64[22m[39m
+    [90m451|[39m     expect(host.querySelector<HTMLTextAreaElement>('.copilot__input')!…
+    [90m452|[39m     [34mexpect[39m(host[33m.[39m[34mquerySelector[39m([32m'.copilot__typing'[39m))[33m.[39m[34mtoBeNull[39m()
+    [90m453|[39m     expect(host.querySelector('.copilot__error')?.textContent).toConta…
+    [90m   |[39m                                                                [31m^[39m
+    [90m454|[39m     [34mexpect[39m(error)[33m.[39m[34mtoHaveBeenCalled[39m()
+    [90m455|[39m   })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioWorkflowPanel.test.ts[2m > [22mStudioWorkflowPanel[2m > [22mprovides separated keyboard-focusable edge removals and restores focus after deletion
+[31m[1mAssertionError[22m: expected [] to have a length of 8 but got +0[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 8[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m src/studio/components/StudioWorkflowPanel.test.ts:[2m86:23[22m[39m
+    [90m 84|[39m       const panel = document.querySelector<HTMLElement>('.flow-modal__…
+    [90m 85|[39m       const buttons = Array.from(panel.querySelectorAll<HTMLButtonElem…
+    [90m 86|[39m       [34mexpect[39m(buttons)[33m.[39m[34mtoHaveLength[39m([34m8[39m)
+    [90m   |[39m                       [31m^[39m
+    [90m 87|[39m       [34mexpect[39m(buttons[[34m0[39m][33m.[39mstyle[33m.[39mtop)[33m.[39mnot[33m.[39m[34mtoBe[39m(buttons[[34m1[39m][33m.[39mstyle[33m.[39mtop)
+    [90m 88|[39m       buttons[[34m0[39m][33m.[39m[34mfocus[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m6 failed[39m[22m[2m | [22m[1m[32m15 passed[39m[22m[90m (21)[39m
+[2m   Start at [22m 21:46:02
+[2m   Duration [22m 1.88s[2m (transform 644ms, setup 0ms, import 1.08s, tests 627ms, environment 1.21s)[22m
+

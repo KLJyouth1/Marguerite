@@ -214,7 +214,8 @@ class KnowledgeBase:
             combined.append((score, chunk))
         combined.sort(key=lambda x: -x[0])
         return [
-            {"text": c["text"], "score": round(score, 4), "source": c.get("source", c["doc_id"])}
+            {"text": c["text"], "score": round(score, 4), "source": c.get("source", c["doc_id"]),
+             "chunk_id": c["id"], "doc_id": c["doc_id"], "title": c.get("title") or c["doc_id"]}
             for score, c in combined[:k]
         ]
 

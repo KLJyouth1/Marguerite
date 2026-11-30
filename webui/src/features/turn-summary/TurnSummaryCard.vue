@@ -1,11 +1,13 @@
 <template>
-  <div
+  <details
+    ref="detailsRef"
+    :open="exceptional || changeSet.state.value === 'error' || changeSet.state.value === 'list'"
     class="turn-summary"
     data-testid="turn-summary-card"
-    role="group"
     :aria-label="t('chat.turnSummary.aria')"
   >
-    <span class="turn-summary__title">{{ t('chat.turnSummary.title') }}</span>
+    <summary class="turn-summary__title">{{ t('chat.turnSummary.title') }}<template v-if="view.totalMs !== null"> · {{ formatDurationMs(view.totalMs) }}</template></summary>
+    <div class="turn-summary__details">
 
     <span class="turn-summary__metric" data-testid="turn-summary-total">
       <span class="turn-summary__label">{{ t('chat.turnSummary.total') }}</span>
@@ -68,7 +70,8 @@
       :exclusive-key="surfaceKey"
       @revert="onRevert"
     />
-  </div>
+    </div>
+  </details>
 </template>
 
 <script setup lang="ts">
@@ -89,6 +92,7 @@ import type { ChatTurnMetrics } from '@/types/chat'
 
 const props = defineProps<{
   metrics?: ChatTurnMetrics | null
+  exceptional?: boolean
   fallback?: TurnSummaryFallback
   /** 回合归属：缺任一时间边界时，变更清单如实显示「无法归属」，不猜。 */
   sessionKey?: string
@@ -104,6 +108,7 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 const rpc = useRpcStore()
 const { pushToast } = useToasts()
+const detailsRef = ref<HTMLDetailsElement | null>(null)
 const changeListRef = ref<InstanceType<typeof TurnChangeSetList> | null>(null)
 
 const view = computed(() => buildTurnSummary(props.metrics, props.fallback || {}))
@@ -174,6 +179,7 @@ async function onRevert(paths?: string[]) {
 
 /** 供「下一步建议」复用同一份清单的确认入口。 */
 function requestRevert() {
+  if (detailsRef.value) detailsRef.value.open = true
   changeListRef.value?.requestRevert()
 }
 
@@ -191,6 +197,14 @@ defineExpose({ requestRevert })
 
 <style scoped>
 .turn-summary {
+  margin-top: 0.35rem;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.turn-summary__details {
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -208,8 +222,13 @@ defineExpose({ requestRevert })
 }
 
 .turn-summary__title {
-  color: var(--text);
-  font-weight: 600;
+  width: fit-content;
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.turn-summary__title:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 .turn-summary__changes {

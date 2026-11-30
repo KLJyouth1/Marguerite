@@ -1,0 +1,7 @@
+﻿node : verify-dist: Web UI artifact is stale for the current frontend source. Rebuild it with `npm run build`.
+所在位置 行:15 字符: 3950
++ ... M = 'dumb'; node scripts/verify-dist.mjs > ..\artifacts\webui-verify- ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (verify-dist: We...npm run build`.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

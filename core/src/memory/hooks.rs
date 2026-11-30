@@ -31,6 +31,8 @@ pub enum MemoryHookEvent {
     UserPromptSubmit {
         session_id: String,
         prompt: String,
+        #[serde(default)]
+        redacted: bool,
         timestamp: String,
     },
     /// 工具执行后
@@ -39,6 +41,8 @@ pub enum MemoryHookEvent {
         tool: String,
         success: bool,
         output_preview: String,
+        #[serde(default)]
+        redacted: bool,
         duration_ms: u64,
         timestamp: String,
     },
@@ -46,6 +50,8 @@ pub enum MemoryHookEvent {
     Summary {
         session_id: String,
         summary: String,
+        #[serde(default)]
+        redacted: bool,
         tool_count: usize,
         timestamp: String,
     },
@@ -90,6 +96,12 @@ struct MemoryHooksInner {
     total_tool_calls: usize,
     /// 当前回合累积的观察文本
     observations: Vec<String>,
+}
+
+fn scrub_hook_text(text: &str) -> (String, bool) {
+    let clean = crate::observability::redact::scrub_text(text);
+    let changed = clean != text;
+    (clean, changed)
 }
 
 impl MemoryHooks {
@@ -159,9 +171,11 @@ impl MemoryHooks {
         }
         let mut inner = self.inner.lock().await;
         inner.turn_count += 1;
+        let (prompt, redacted) = scrub_hook_text(prompt);
         let event = MemoryHookEvent::UserPromptSubmit {
             session_id: inner.session_id.clone(),
-            prompt: prompt.to_string(),
+            prompt,
+            redacted,
             timestamp: chrono::Utc::now().to_rfc3339(),
         };
         drop(inner);
@@ -180,6 +194,7 @@ impl MemoryHooks {
         if !self.enabled {
             return;
         }
+        let (output, redacted) = scrub_hook_text(output);
         let preview: String = output.chars().take(200).collect();
         let mut inner = self.inner.lock().await;
         inner.tool_calls.push(ToolCallRecord {
@@ -200,6 +215,7 @@ impl MemoryHooks {
             tool: tool.to_string(),
             success,
             output_preview: preview,
+            redacted,
             duration_ms,
             timestamp: chrono::Utc::now().to_rfc3339(),
         };
@@ -217,6 +233,7 @@ impl MemoryHooks {
         let tool_count = inner.tool_calls.len();
         // 从工具调用和助手段落生成简要摘要
         let mut summary_parts: Vec<String> = Vec::new();
+        let (assistant_text, redacted) = scrub_hook_text(assistant_text);
         if !assistant_text.is_empty() {
             let preview: String = assistant_text.chars().take(300).collect();
             summary_parts.push(preview);
@@ -228,6 +245,7 @@ impl MemoryHooks {
         let event = MemoryHookEvent::Summary {
             session_id: inner.session_id.clone(),
             summary: summary.clone(),
+            redacted,
             tool_count,
             timestamp: chrono::Utc::now().to_rfc3339(),
         };

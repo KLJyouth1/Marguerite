@@ -1,0 +1,74 @@
+﻿[package] gate: mode=all +clean checks=65 pass=52 fail=13 skip=0 not_run=0 -> red
+[package][WARN] gate is NOT green; the manifest will record the red state verbatim.
+[package] updater pubkey matches C:\Users\Administrator\.marguerite\keys\marguerite-updater.key.pub
+[package] updater signing key detected (C:\Users\Administrator\.marguerite\keys\marguerite-updater.key): .sig + latest.json will be produced.
+[package][WARN] no Authenticode certificate (MARGUERITE_WINDOWS_CERT_THUMBPRINT or -CertThumbprint).
+[package][WARN]   impact: installers are UNSIGNED (-unsigned suffix), Windows SmartScreen will warn users.
+[package] overlay written: D:\Downloads\Marguerite\artifacts\package\public\overlay-0.2.25.json
+[package] channel=public canonical=0.2.25 version=0.2.25 commit=406e4e4b dirty=True
+[package] calling scripts\package_full.cmd public
+构建目标: D:\cargo-target\candidate-1128-public
+目标盘: D:  可用 48.54 GB / 总计 476.93 GB  阈值 30.00 GB
+BUILD-DISK: PASS  D: 可用 48.54 GB >= 30.00 GB
+构建目标: D:\cargo-target
+目标盘: D:  可用 48.54 GB / 总计 476.93 GB  阈值 30.00 GB
+BUILD-DISK: PASS  D: 可用 48.54 GB >= 30.00 GB
+[build-env] UV_CACHE_DIR: E:\caches\uv -> D:\cargo-target\guard-uv-cache
+[build-env]   reason: drive E is on the check_drive_policy denied list (E) --
+[build-env]   that drive does not return at the hardware level, so building with the old value hangs on a lock; redirected to a fixed subdirectory on an allowed drive.
+============================================================
+ Marguerite full packaging (Release v0.1.4)
+ Repo  : D:\Downloads\Marguerite
+ Tauri: D:\Downloads\Marguerite\gui\src-tauri
+ Build : D:\cargo-target\candidate-1128-public
+============================================================
+[PASS] self-test: 12 条判据全部成立（裸 LF/BOM/裸 CR 会红，纯 CRLF 放行，vendor 不误伤）
+SCANNED=12
+EXCLUDED=84（第三方/归档/包体运行时，不归本仓管；--list-excluded 看全量）
+  - artifacts/gate-probe/python.cmd
+  - artifacts/gate-probe/t.cmd
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/docs/known-issues/win-orphan-descendants-repro/plan-probes/build-pipe.bat
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/docs/known-issues/win-orphan-descendants-repro/plan-probes/build.bat
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/native/build-windows.bat
+  ... 其余 79 个略
+[PASS] 12 个受检批处理全为 CRLF、无 BOM、无裸 CR
+[0d] worktree debt ratchet (scripts\check-worktree-debt.py)...
+WORKTREES copies=2 dirty=1 repo=D:/Downloads/Marguerite
+MAIN D:/Downloads/Marguerite branch=master
+DEBT criteria=merged-into-master && uncommitted && oldest>14d total=0 pinned=0 new=0 fixed=0
+[OK] 无欠账，台账为空
+[1/7] cleaning build directory: D:\cargo-target\candidate-1128-public
+[2/7] cleaning old webui/dist.old* dirs ...
+[2/7] embed Web UI (webui/dist -> gui/src-tauri/webui/dist)
+      frontend artifact entry check passed (index.html present).
+      done.
+[3/7] syncing all skills to gui/src-tauri/skills
+      done.
+[4/7] collecting all resources into gui/src-tauri/resources/
+[4c-bis] copy webui/dist -> resources/pyengine/src/opensquilla/gateway/static/dist
+      desktop console in place (index.html + assets + pets/).
+      done.
+[5/7] verifying bundle overlay (resources = webui/dist + skills + resources/*, targets = [msi,nsis])
+[PASS] 暂存 LICENSE -> D:\Downloads\Marguerite\gui\src-tauri\resources\LICENSE
+[PASS] 暂存 THIRD_PARTY_NOTICES.md -> D:\Downloads\Marguerite\gui\src-tauri\resources\THIRD_PARTY_NOTICES.md
+[PASS] 暂存 pyengine/THIRD_PARTY_NOTICES.md -> D:\Downloads\Marguerite\gui\src-tauri\resources\pyengine\THIRD_PARTY_NOTICES.md
+[PASS] 暂存 licenses/rust.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\rust.json
+[PASS] 暂存 licenses/webui.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\webui.json
+[PASS] 暂存 licenses/pyengine.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\pyengine.json
+      overlay: D:\Downloads\Marguerite\artifacts\package\public\overlay-0.2.25.json
+      done.
+[5b] Git LFS pointer guard (model resources must be real binaries)...
+[router-guard] bundle root: pyengine\src\opensquilla\squilla_router\models\v4.2_phase3_inference
+[router-guard]   manifest: artifact_manifest.json (18 verified)
+[router-guard]   OK — artifacts are real and match the manifest
+
+[router-guard] OK — bundle is complete and verified.
+[5b-2] Wallclock assertion gate (scripts\check-wallclock-assertions.py)...
+SCANNED_FILES=2668 TOTAL_FILES=2668
+[STOCK] 10 处真墙钟断言未处置（已登记为存量，不计入通过）：core/src/automation/audit.rs:1007, core/src/cli/pipe_input.rs:237, core/src/desktop_automation/uia_driver.rs:1410, core/src/desktop_automation/uia_driver.rs:1414, core/src/desktop_automation/uia_driver.rs:1439, core/src/gateway/chat.rs:7521, core/src/gateway/chat.rs:7787, core/src/harness/dsh_plugin_host.rs:442, core/src/pyengine/client.rs:739, core/src/sandbox/provider.rs:501
+[PASS] 墙钟断言：126 处已登记，无新增（基线 42 个文件）
+[5b-3] MCP readiness honesty gate (scripts\check-mcp-honesty.py)...
+[NOTE] 证据目录不存在（C:\Users\Administrator\.marguerite\mcp\evidence）：本次未验证任何真实 server，只跑夹具自证。
+POSITIVE_CASES=2 PASS=2 NEGATIVE_CASES=4 RED=4
+check-mcp-honesty: PASS (0 servers, 0 evidence；判据已自证)
+[5c] compiling the Python sidecar to native code (scripts\compile_pyengine_native.py)...

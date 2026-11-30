@@ -1,0 +1,35 @@
+﻿cargo :     Blocking waiting for file lock on build directory
+所在位置 行:15 字符: 3635
++ ... OR='never'; cargo clippy -p marguerite-core --test animation_pipeline ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (    Blocking wa...build directory:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Checking marguerite-core v0.2.23 (D:\Downloads\Marguerite\core)
+error[E0382]: borrow of moved value: `base_url`
+    --> core\src\model\llm.rs:287:17
+     |
+ 263 |         let base_url = cop.base_url.clone().unwrap_or_else(|| m.base_url.clone());
+     |             -------- move occurs because `base_url` has type `std::string::String`, which does not implement the
+ `Copy` trait
+...
+ 269 |             base_url,
+     |             -------- value moved here
+...
+ 287 |                 &base_url,
+     |                 ^^^^^^^^^ value borrowed here after move
+     |
+     = note: borrow occurs due to deref coercion to `str`
+note: deref defined here
+    --> C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\lib/rustlib/src/rust\library\alloc\src\
+string.rs:2819:5
+     |
+2819 |     type Target = str;
+     |     ^^^^^^^^^^^
+help: consider cloning the value if the performance cost is acceptable
+     |
+ 269 |             base_url: base_url.clone(),
+     |                     ++++++++++++++++++
+
+For more information about this error, try `rustc --explain E0382`.
+error: could not compile `marguerite-core` (lib) due to 1 previous error

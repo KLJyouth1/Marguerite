@@ -1,0 +1,32 @@
+﻿cargo : [1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test`
+ profile [unoptimized + debuginfo]]8;;\ target(s) in 0.36s
+所在位置 行:15 字符: 3604
++ ... M = 'dumb'; cargo test -p marguerite-core --test animation_pipelines_ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Fi...get(s) in 0.36s:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m     Running[0m tests\animation_pipelines_e2e.rs (E:\cargo-target\debug\deps\animation_pipelines_e2e-e6ac932c
+56e7c387.exe)
+
+running 3 tests
+test code_video_produces_real_mp4 ... [E2E] code_video -> code.mp4 size=3891B codec=h264 1280x720 yuv420p frames=8 duration=0.667s
+  运行命令: cargo test -p marguerite-core --test animation_pipelines_e2e -- --ignored --nocapture code_video_produces_real_mp4
+ok
+test manim_video_produces_real_mp4 ... [E2E] manim_video -> manim.mp4 size=3955B codec=h264 854x480 yuv420p frames=9 duration=0.600s
+  运行命令: cargo test -p marguerite-core --test animation_pipelines_e2e -- --ignored --nocapture manim_video_produces_real_mp4
+ok
+
+thread 'web_video_produces_real_mp4' (16484) panicked at core\tests\animation_pipelines_e2e.rs:145:48:
+web_video 渲染失败（SCREENSHOT_FAILED）：第 1/6 帧截图失败：截图疑似空白或未渲染完成，已拒绝返回伪产物
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test web_video_produces_real_mp4 ... FAILED
+
+failures:
+
+failures:
+    web_video_produces_real_mp4
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.57s
+
+[1m[91merror[0m: test failed, to rerun pass `-p marguerite-core --test animation_pipelines_e2e`

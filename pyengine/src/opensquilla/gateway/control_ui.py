@@ -142,6 +142,12 @@ def _resolve_dist_dir() -> Path:
     两个候选都试，任一命中即用；都不命中返回第 1 个，由调用方输出可操作诊断。
     """
     primary = _STATIC_DIR / "dist"
+    module_dir = Path(__file__).resolve().parent
+    if len(module_dir.parents) >= 4 and module_dir.parents[2].name == "pyengine":
+        checkout = module_dir.parents[3]
+        current = checkout / "webui" / "dist"
+        if (checkout / "webui" / "package.json").is_file() and (current / "index.html").is_file():
+            return current
     if primary.is_dir():
         return primary
     root = _install_root_from(__file__)

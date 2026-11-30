@@ -1,0 +1,27 @@
+﻿node.exe : [33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned t
+o become the default in a future major version of Vite:
+所在位置 行:1 字符: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Administrator\AppData\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([33m(!) Your V...ersion of Vite::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+[90mstderr[2m | src/views/EngineHealthView.test.ts[2m > [22m[2mEngineHealthView business failures[2m > [22m[2mh
+ealth 打开挂住：整页不阻塞，只有该数据源一行标超时
+[22m[39mEngineHealthView: load health failed DiagnosticTimeoutError: diagnostic timeout: health
+    at Timeout.<anonymous> (D:/Downloads/Marguerite/webui/src/views/EngineHealthView.vue:736:37)
+[90m    at listOnTimeout (node:internal/timers:605:17)[39m
+[90m    at process.processTimers (node:internal/timers:541:7)[39m
+
+ [32m✓[39m src/views/EngineHealthView.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 379[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m   Start at [22m 05:21:52
+[2m   Duration [22m 2.89s[2m (transform 1.05s, setup 0ms, import 1.26s, tests 379ms, environment 936ms)[22m
+

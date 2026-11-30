@@ -1,0 +1,8 @@
+﻿cargo : [1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`dev` 
+profile [unoptimized + debuginfo]]8;;\ target(s) in 0.42s
+所在位置 行:15 字符: 3608
++ ... M = 'dumb'; cargo clippy -p marguerite-core --all-targets -- -D warni ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Fi...get(s) in 0.42s:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

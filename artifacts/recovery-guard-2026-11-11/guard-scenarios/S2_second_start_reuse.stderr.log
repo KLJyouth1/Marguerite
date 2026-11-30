@@ -1,0 +1,2 @@
+[2m2026-11-11T02:45:33.673306Z[0m [32m INFO[0m [2mmarguerite_core::cli::program[0m[2m:[0m Marguerite 启动 (mode: Subcommand("capabilities"))
+[2m2026-11-11T02:45:33.674151Z[0m [32m INFO[0m [2mmarguerite_core::cli::program[0m[2m:[0m 执行子命令: capabilities

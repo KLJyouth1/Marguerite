@@ -1,0 +1,1 @@
+E2E_SUMMARY status=PLAYWRIGHT_FAILED pass=7 failed=2 unverified=0 skipped=0 min_pass=111 max_skip=2 playwright_rc=1 exit=1 detail=playwright exit 1 (PASS=7 FAILED=2 UNVERIFIED=0 SKIPPED=0)

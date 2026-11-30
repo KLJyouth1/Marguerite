@@ -75,6 +75,7 @@ pub mod pet;
 pub mod plugin_status;
 pub mod plugins_mcp_rpc;
 pub mod plugins_rpc;
+mod phone;
 pub mod plugins_runtime;
 pub mod prompt_experiment;
 pub mod protocol;

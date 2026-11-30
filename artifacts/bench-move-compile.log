@@ -1,0 +1,4 @@
+   Compiling marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 14s
+  Executable tests\kb_shard_benchmark.rs (E:\cargo-target\debug\deps\kb_shard_benchmark-24a0a2a05ef9b2fd.exe)
+BENCH_COMPILE_EXIT=0

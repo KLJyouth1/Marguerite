@@ -1,0 +1,33 @@
+﻿D:\Downloads\Marguerite\artifacts\android-qa\joint-e78f9a74de
+desktop PID 17568
+python : * daemon not running; starting now at tcp:5037
+所在位置 行:15 字符: 1595
++ ... NG='utf-8'; python -u artifacts/android-qa/joint-run.py *> artifacts/ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (* daemon not ru...now at tcp:5037:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+* daemon started successfully
+emulator PID 25004
+boot=1
+GET /phone 200
+host-16 tcp:18790 tcp:18790
+
+
+
+
+page visible
+input verified
+page feedback []
+redeemed
+progress 尚未收到该任务的进度事件。
+remaining grants closed 1
+Traceback (most recent call last):
+  File "D:\Downloads\Marguerite\artifacts\android-qa\joint-run.py", line 67, in <module>
+    handle=rpc('desktop.launch',{'app':'wps_ppt'})['data']['id']; print('native handle acquired',flush=True)
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Downloads\Marguerite\artifacts\android-qa\joint-run.py", line 65, in rpc
+    data=msg.get('payload') or {}; assert msg.get('ok') and data.get('ok',True), (method,str(data.get('error',{}))[:180
+] if method.startswith('desktop.') else 'request failed'); return data
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('desktop.launch', '{}')

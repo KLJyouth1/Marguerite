@@ -1,0 +1,31 @@
+INFO:     127.0.0.1:65013 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58835 - "GET /api/market/models HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58835 - "GET /api/store/models HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58835 - "GET /api/store/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60746 - "POST /api/admin/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60746 - "GET /api/market/admin/models HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60746 - "GET /api/admin/model-flow HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58221 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58221 - "GET /docs.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58221 - "GET /pro.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58221 - "GET /admin/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58221 - "GET /account/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58221 - "GET /console/ HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:64904 - "GET /docs.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64905 - "GET /pro.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64904 - "GET /account/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64905 - "GET /admin/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60445 - "GET /pro.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58243 - "GET /changelog.html HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58243 - "GET /styles.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51408 - "GET /assets/nav/nav.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58243 - "GET /assets/nav/nav.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51408 - "GET /assets/brand-bloom.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52459 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52459 - "GET /api/v1/auth/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52459 - "GET /api/campaigns?page=%2Fchangelog.html&scope=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54735 - "GET /api/license/models/catalog HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:54735 - "GET /api/license-tiers HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54735 - "GET /api/market/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54735 - "GET /api/market/relay/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54735 - "GET /api/market/products/marguerite-chat-pro/tiers HTTP/1.1" 404 Not Found

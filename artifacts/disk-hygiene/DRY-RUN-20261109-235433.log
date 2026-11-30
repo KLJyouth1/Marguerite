@@ -1,0 +1,4 @@
+== disk-hygiene DRY-RUN == 2026-11-09 23:54:33
+drives=C:\, D:\, E:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30
+[SCAN] C: 415.02 GB / 4192898 files / 707642 dirs / 563s
+[SCAN] D: 477.16 GB / 2036714 files / 327214 dirs / 328.5s

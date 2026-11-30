@@ -1,0 +1,12 @@
+
+> marguerite-webui@0.2.25 typecheck
+> npm run check:architecture && vue-tsc --noEmit
+
+
+> marguerite-webui@0.2.25 check:architecture
+> node scripts/check-architecture.mjs && node scripts/check-chat-security.mjs && node scripts/check-webui-colors.mjs && node scripts/check-webui-motion.mjs && node scripts/check-webui-radius.mjs && node scripts/check-theme-contract.mjs && node scripts/check-theme-differentiation.mjs && node scripts/check-theme-scope.mjs && node scripts/check-cross-surface-tokens.mjs && node scripts/check-i18n.mjs && node scripts/check-channel-catalog-i18n.mjs && node scripts/check-rpc-contract.mjs && node scripts/check-index-injection-contract.mjs && node scripts/check-splash-i18n.mjs && node scripts/check-splash-media.mjs && node scripts/check-status-event-kinds.mjs
+
+Architecture guard passed.
+Chat security guard passed.
+Raw color literals found — use base.css design tokens:
+src/studio/components/StudioCopilotPanel.vue:450: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). color: #ff8a8a;

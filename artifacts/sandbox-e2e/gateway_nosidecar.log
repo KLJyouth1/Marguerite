@@ -1,0 +1,67 @@
+﻿marguerite-core.exe : [2m2026-11-11T01:17:30.461727Z[0m [32m INFO[0m [2mmarguerite_core::cli::program[0m[2m:[0m
+ Marguerite 启动 (mode: Subcommand("gateway"))
+所在位置 行:15 字符: 4096
++ ... ngine-src'; & 'D:\cargo-target-sandbox\debug\marguerite-core.exe' gat ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([2m2026-11-11T...and("gateway")):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[2m2026-11-11T01:17:30.461775Z[0m [32m INFO[0m [2mmarguerite_core::cli::program[0m[2m:[0m 执行子命令: gateway
+[2m2026-11-11T01:17:30.466822Z[0m [32m INFO[0m [2mmarguerite_core::gateway::server[0m[2m:[0m 插件装配完成（仅状态展示；槽位执行未
+启用） [3mmanifests[0m[2m=[0m19 [3mpatches[0m[2m=[0m1 [3massembled[0m[2m=[0m1 [3mapplied[0m[2m=[0m1 [3msk
+ipped[0m[2m=[0m1 [3merrors[0m[2m=[0m0
+[2m2026-11-11T01:17:30.468089Z[0m [32m INFO[0m [2mmarguerite_core::gateway::server[0m[2m:[0m Marguerite 网关已启动（仅
+回环 127.0.0.1，绝不暴露公网） [3maddr[0m[2m=[0m127.0.0.1:18801 [3mwebui[0m[2m=[0mD:\Downloads\Marguerite\webui/dist [3m
+py_engine[0m[2m=[0mfalse
+[2m2026-11-11T01:17:30.468764Z[0m [32m INFO[0m [2mmarguerite_core::kb::gateway[0m[2m:[0m KB 启动自检：索引里没有文件来源记录，无法
+对账（不得当成已通过） [3mchecked[0m[2m=[0m0
+[2m2026-11-11T01:17:30.476045Z[0m [32m INFO[0m [2mmarguerite.schedule[0m[2m:[0m 独立调度器已启动（不依赖对话回合） [3minterval_
+ms[0m[2m=[0m30000
+[2m2026-11-11T01:17:30.517006Z[0m [32m INFO[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m 侧车运行时事实（排障请对照这三行
+：改源 ≠ 改运行） [3mpython[0m[2m=[0mD:\cargo-target-sandbox\debug\resources\python\python.exe [3mpython_cfg[0m[2m=[0m
+D:\cargo-target-sandbox\debug\resources\python\python.exe [3mpyengine_src[0m[2m=[0mD:\cargo-target-sandbox\debug\re
+sources/pyengine/src
+[2m2026-11-11T01:17:30.517066Z[0m [33m WARN[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m 侧车缺 numpy：本地 ML 
+路由（V4 Phase 3）会被禁用并回退 default-tier；聊天可用但「本地智能路由」静默失效 [3mmodule[0m[2m=[0m"numpy" [3mpython[0m[2m=[0mD:\cargo-tar
+get-sandbox\debug\resources\python\python.exe
+[2m2026-11-11T01:17:30.519830Z[0m [32m INFO[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m Python 侧车已套用 Job
+ Object 内存围栏 [3mlimit_mb[0m[2m=[0m4096
+[2m2026-11-11T01:17:30.519868Z[0m [32m INFO[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m Python 侧车子进程已 sp
+awn [3mport[0m[2m=[0m51016 [3mpid[0m[2m=[0m13900 [3mpython[0m[2m=[0mD:\cargo-target-sandbox\debug\resources
+\python\python.exe [3mout[0m[2m=[0mD:\temp\marguerite-sidecar\sidecar-51016.out.log [3merr[0m[2m=[0mD:\temp\mar
+guerite-sidecar\sidecar-51016.err.log
+[2m2026-11-11T01:17:34.976812Z[0m [33m WARN[0m [2mmarguerite_core::gateway::server[0m[2m:[0m 网关连接被拒绝：token 校验失败
+[2m2026-11-11T01:17:45.811135Z[0m [32m INFO[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m Python 引擎侧车已启动并健
+康 [3mport[0m[2m=[0m51016
+[2m2026-11-11T01:17:45.814105Z[0m [32m INFO[0m [2mmarguerite_core::gateway::server[0m[2m:[0m 双引擎模式：Python 侧车 + 
+WS 桥接入完成
+[2m2026-11-11T01:18:06.210886Z[0m [33m WARN[0m [2mmarguerite_core::pyengine::client[0m[2m:[0m Python WS 错误，驱动退出
+ [3merr[0m[2m=[0mIO error: 远程主机强迫关闭了一个现有的连接。 (os error 10054)
+[2m2026-11-11T01:18:07.634442Z[0m [33m WARN[0m [2mmarguerite_core::pyengine::client[0m[2m:[0m Python WS 重连失败，退避
+后重试 [3merr[0m[2m=[0m连接 Python 网关 WS 失败: ws://127.0.0.1:51016/ws [3mbackoff_ms[0m[2m=[0m500
+[2m2026-11-11T01:18:07.850540Z[0m [32m INFO[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m 记录 Python 侧车退出证据
+ [3mcode[0m[2m=[0mSome(-1) [3muptime_ms[0m[2m=[0m37330 [3mstderr_tail_bytes[0m[2m=[0m326
+[2m2026-11-11T01:18:08.852135Z[0m [33m WARN[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m Python 侧车健康异常，50
+0ms 后重启 [3malive[0m[2m=[0mfalse [3mhttp_ok[0m[2m=[0mfalse [3mreprobe_ok[0m[2m=[0mfalse [3mmisses[0m[2m=
+[0m1
+[2m2026-11-11T01:18:09.141206Z[0m [33m WARN[0m [2mmarguerite_core::pyengine::client[0m[2m:[0m Python WS 重连失败，退避
+后重试 [3merr[0m[2m=[0m连接 Python 网关 WS 失败: ws://127.0.0.1:51016/ws [3mbackoff_ms[0m[2m=[0m1000
+[2m2026-11-11T01:18:09.374904Z[0m [32m INFO[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m 侧车运行时事实（排障请对照这三行
+：改源 ≠ 改运行） [3mpython[0m[2m=[0mD:\cargo-target-sandbox\debug\resources\python\python.exe [3mpython_cfg[0m[2m=[0m
+D:\cargo-target-sandbox\debug\resources\python\python.exe [3mpyengine_src[0m[2m=[0mD:\cargo-target-sandbox\debug\re
+sources/pyengine/src
+[2m2026-11-11T01:18:09.374959Z[0m [33m WARN[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m 侧车缺 numpy：本地 ML 
+路由（V4 Phase 3）会被禁用并回退 default-tier；聊天可用但「本地智能路由」静默失效 [3mmodule[0m[2m=[0m"numpy" [3mpython[0m[2m=[0mD:\cargo-tar
+get-sandbox\debug\resources\python\python.exe
+[2m2026-11-11T01:18:09.377966Z[0m [32m INFO[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m Python 侧车已套用 Job
+ Object 内存围栏 [3mlimit_mb[0m[2m=[0m4096
+[2m2026-11-11T01:18:09.378007Z[0m [32m INFO[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m Python 侧车子进程已 sp
+awn [3mport[0m[2m=[0m51016 [3mpid[0m[2m=[0m23544 [3mpython[0m[2m=[0mD:\cargo-target-sandbox\debug\resources
+\python\python.exe [3mout[0m[2m=[0mD:\temp\marguerite-sidecar\sidecar-51016.out.log [3merr[0m[2m=[0mD:\temp\mar
+guerite-sidecar\sidecar-51016.err.log
+[2m2026-11-11T01:18:11.143236Z[0m [33m WARN[0m [2mmarguerite_core::pyengine::client[0m[2m:[0m Python WS 重连失败，退避
+后重试 [3merr[0m[2m=[0m连接 Python 网关 WS 失败: ws://127.0.0.1:51016/ws [3mbackoff_ms[0m[2m=[0m2000
+[2m2026-11-11T01:18:11.726459Z[0m [32m INFO[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m Python 侧车重启成功 [
+3mport[0m[2m=[0m51016
+[2m2026-11-11T01:18:13.147829Z[0m [32m INFO[0m [2mmarguerite_core::pyengine::client[0m[2m:[0m Python WS 已重连，侧车方
+法代理恢复

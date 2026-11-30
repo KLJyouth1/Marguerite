@@ -7,7 +7,11 @@ intent:
   - Office
   - 文档自动化
   - docx
-tools: []
+  - PPT
+  - pptx
+  - 图表选型
+  - 生成演示文稿
+tools: [read_file, write_file, shell_exec]
 prompt_template: |
   你正在使用「WPS/Office 文档自动化」技能处理：{{text}}
 
@@ -18,10 +22,12 @@ prompt_template: |
   4. 批量生成：数据与模板分离；每份产物抽样打开校验（段落完整/表格不串行/图片不丢）。
   5. 数字与日期：单元格写真实类型（数字/日期），不写显示字符串；公式重算后再交付。
 
-  输出：操作清单（目标文件|结构改动|数据来源|校验点）+ 可执行的脚本命令；产物必须实际打开验收，不声称「应该没问题」。
+  按读者问题选图：比较类别用柱图，观察连续时间趋势用折线，精确查值用表格。注明单位、来源与时间范围。原始数据不足时交代缺口。
+  在本仓生成 PPT 时，按 skills/examples/reading.json 的格式写大纲，从仓库根运行 python scripts/ppt_deck.py build --outline <大纲.json> --out <交付.pptx>。检查退出码、检查报告和逐页渲染，再回读图表类别、数值与源数据核对。若缺少渲染软件，说明仅做了哪些静态检查。
+  输出可打开的文件链接、页数和校验结果。操作清单注明目标文件、数据来源与重建命令。
 
 requires:
   network: false
-  fs_write: false
+  fs_write: true
   credentials: false
   shell: true

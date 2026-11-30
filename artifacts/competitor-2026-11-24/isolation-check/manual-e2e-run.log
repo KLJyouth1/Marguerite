@@ -1,0 +1,17 @@
+== 1/5 build dist (build:artifact) ==
+build:artifact rc=0
+== 2/5 launch gateway with the patched environment on port 18878 ==
+gateway ready=1 after 1s
+== 3/5 wait for the sidecar to take over /api/config ==
+sidecar status: HTTP/1.1 200 OK after 13s
+== 4/5 run the deterministic spec subset (18 files, 2 workers, no retries) ==
+playwright rc=1
+verdict rc=1 :: E2E_SUMMARY status=PLAYWRIGHT_FAILED pass=109 failed=2 unverified=0 skipped=2 min_pass=111 max_skip=2 playwright_rc=1 exit=1 detail=playwright exit 1 (PASS=109 FAILED=2 UNVERIFIED=0 SKIPPED=2) 
+== 5/5 isolation evidence from this run ==
+half-isolation warnings in gw.log: 0
+preflight backup files by root: {'config': 1, 'workbench': 1}
+sidecar state files under <data>/pyengine-home/default/state: 4
+   AppData/Local/Marguerite/pyengine-home/default/state/agents/main/memory.db
+   AppData/Local/Marguerite/pyengine-home/default/state/approval_queue.sqlite
+   AppData/Local/Marguerite/pyengine-home/default/state/scheduler.db
+   AppData/Local/Marguerite/pyengine-home/default/state/sessions.db

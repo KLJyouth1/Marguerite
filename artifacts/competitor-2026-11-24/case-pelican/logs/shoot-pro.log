@@ -1,0 +1,16 @@
+1440px | docScrollWidth=1440 viewport=1440 | offenders=0 
+  parts: stage 1100x721, split 1100x1358, frames 1100x634
+  imgs ok: 6/6; iframe 1100x688 title="鹈鹕送鱼：可交互的网页动画"
+  errors: 1 :: console.error: Fetch API cannot load file:///D:/api/store/catalog. URL scheme "file" is not supported.
+1024px | docScrollWidth=1024 viewport=1024 | offenders=0 
+  parts: stage 944x648, split 944x2219, frames 944x553
+  imgs ok: 6/6; iframe 944x590 title="鹈鹕送鱼：可交互的网页动画"
+  errors: 1 :: console.error: Fetch API cannot load file:///D:/api/store/catalog. URL scheme "file" is not supported.
+768px | docScrollWidth=768 viewport=768 | offenders=0 
+  parts: stage 707x588, split 707x2296, frames 707x785
+  imgs ok: 6/6; iframe 707x530 title="鹈鹕送鱼：可交互的网页动画"
+  errors: 1 :: console.error: Fetch API cannot load file:///D:/api/store/catalog. URL scheme "file" is not supported.
+390px | docScrollWidth=390 viewport=390 | offenders=0 
+  parts: stage 358x750, split 358x2889, frames 358x1351
+  imgs ok: 6/6; iframe 358x644 title="鹈鹕送鱼：可交互的网页动画"
+  errors: 1 :: console.error: Fetch API cannot load file:///D:/api/store/catalog. URL scheme "file" is not supported.

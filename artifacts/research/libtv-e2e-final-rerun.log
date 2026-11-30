@@ -1,0 +1,61 @@
+############################################################
+# Marguerite 完成前验证闸门  (2026-11-24 20:32:05)
+# 根: /d/Downloads/Marguerite
+# 模式: e2e
+############################################################
+-- 选中的 Python 解释器: /c/Python314/python
+-- 托管产物: cd webui && npm run build
+-- 预置网关二进制: cargo build -p marguerite-core --bin marguerite-core
+[PASS] 二进制新鲜：E:\cargo-target-e2e\debug\marguerite-core.exe（2026-11-24 20:15:55） 不旧于最新源码 D:\Downloads\Marguerite\core\src\tools\cli_anything.rs（2026-11-24 20:05:26）
+UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.
+PASS e2e\silent-failures.spec.ts:53:3 miniapp scaffold backend 500 raises a readable danger toast
+PASS e2e\silent-failures.spec.ts:72:3 session delete failure is surfaced instead of silently swallowed
+PASS e2e\studio-selection.spec.ts:230:3 grid renders every asset with clip/verdict badges and a reachable clip action
+PASS e2e\studio-selection.spec.ts:273:3 search no-match is distinct from an empty library; clearing restores the grid
+PASS e2e\studio-selection.spec.ts:297:3 empty library offers guidance with a reachable acceptance-case action
+PASS e2e\studio-selection.spec.ts:311:3 duration mismatch exposes reachable disposition actions and records the verdict
+PASS e2e\studio-selection.spec.ts:338:3 workflow dialog restores focus and opens the prompt inspector
+PASS e2e\studio-selection.spec.ts:362:3 Copilot discovers a skill and inserts its instruction without sending chat
+PASS e2e\studio-selection.spec.ts:383:3 Copilot shows a recoverable error when skill discovery fails
+PASS e2e\studio-selection.spec.ts:399:3 stage blocking edits update the 2D projection and submit real parameters
+PASS e2e\studio-selection.spec.ts:418:3 Studio image opens as one authenticated persistent Design reference
+PASS e2e\theme.spec.ts:118:3 appearance menu applies each value theme and persists across reload
+PASS e2e\theme.spec.ts:140:3 system mode follows the OS colour-scheme, live
+PASS e2e\theme.spec.ts:151:3 a persisted value-theme id is honoured over the OS preference
+PASS e2e\theme.spec.ts:159:3 an unknown persisted theme falls back to system (registry validation)
+PASS e2e\theme.spec.ts:167:3 the ink/fill token pairs resolve and alias their ink (P0 contract)
+PASS e2e\theme.spec.ts:182:3 L0 foundation tokens stay invariant across themes
+PASS e2e\theme.spec.ts:203:3 the topbar menu lists only the basic modes plus "More themes…"
+PASS e2e\theme.spec.ts:218:3 a custom value theme (Arctic) applies when selected and is visually distinct
+PASS e2e\theme.spec.ts:242:3 a legacy persisted theme id ("nord") migrates to its renamed theme ("arctic")
+PASS e2e\theme.spec.ts:262:3 selecting Terminal applies its palette globally and lazy-loads the world layer
+PASS e2e\theme.spec.ts:276:3 a new world theme (Vapor) applies and lazy-loads its world
+PASS e2e\theme.spec.ts:291:3 applies to a skinned route, scoped to the content area only
+PASS e2e\theme.spec.ts:305:3 does NOT apply to operational routes
+PASS e2e\theme.spec.ts:315:3 lazily loads its serif face on the skinned route
+PASS e2e\user-message-newlines.spec.ts:79:1 user message bubbles preserve authored line breaks
+PASS e2e\user-message-newlines.spec.ts:94:1 system and error message text preserve authored line breaks
+SUMMARY PASS=111 FAILED=0 UNVERIFIED=0 SKIPPED=2
+PASS_RATE=111/(111+0)=100.00% (UNVERIFIED/SKIPPED excluded)
+UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.
+[PASS] webui e2e (Playwright 确定性子集)  (E2E_SUMMARY status=GREEN pass=111 failed=0 unverified=0 skipped=2 min_pass=111 max_skip=2 playwright_rc=0 exit=0 detail=PASS=111 ≥ baseline 111, FAILED=0, UNVERIFIED=0, SKIPPED=2 ≤ 2；17 个 spec 文件仍在待修复清单)
+日志保留: /d/Downloads/Marguerite/artifacts/verify-logs（保留 7 天）本次删除过期 .txt 0 个、空目录 0 个
+运行戳记: /d/Downloads/Marguerite/artifacts/verify-stamp.json
+
+==================== 验证汇总 ====================
+MODE= e2e
+STARTED=2026-11-24T20:32:05+0800
+HEAD=2101092
+WORKTREE_DIRTY=1796
+STAMP=/d/Downloads/Marguerite/artifacts/verify-stamp.json
+LOGS=/d/Downloads/Marguerite/artifacts/verify-logs/20261124-203205-e2e-808
+EVIDENCE: 交付与汇报只能引用上面这份戳记（含模式 / clean / HEAD / 逐项 exit code）；单看退出码分不清 --fast 与 --all。
+NOTE: 工作树有 1796 处未提交改动 —— 本次结果对应「工作树状态」，不对应任何提交（HEAD=2101092 只是基线）。
+通过 (1):
+  ✓ webui e2e (Playwright 确定性子集)
+
+SUMMARY PASS=1 FAILED=0 UNVERIFIED=0 NOT_RUN=0
+闸门结果: 全绿 (1 项通过)。可据此声称完成。
+VERIFY_EXIT=0
+SCRIPT_SHA_BEFORE=94217466be44d148964504b9afe3903f0a59be5318d6d52e8655c5687e6ac4d3
+SCRIPT_SHA_AFTER=94217466be44d148964504b9afe3903f0a59be5318d6d52e8655c5687e6ac4d3

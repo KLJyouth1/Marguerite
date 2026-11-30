@@ -1,0 +1,9 @@
+[F10] charter binding OK — docs/persona/master-charter.yaml -> scripts/check-silent-failures.mjs
+SCANNED=948
+[F10][silent-failures] FAIL — scanned 948 files; 3 NEW silent failure pattern(s) not in baseline:
+  [F10] webui/src/composables/chat/useWorkingLedger.ts:82  [empty-catch]  (empty)
+  [F10] webui/src/utils/computerUse.ts:96  [silent-catch]  return false
+  [F10] webui/src/utils/computerUse.ts:119  [silent-catch]  return []
+
+[F10][silent-failures] 用户触发的失败必须冒泡成 toast / 内联错误；后台任务至少 console.error/warn + 状态位。
+[F10][silent-failures] 如确属可忽略的探测，请在块内写明上报方式，或人工更新基线。

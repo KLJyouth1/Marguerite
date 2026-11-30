@@ -244,12 +244,33 @@ pub struct RequiredArtifactsReport {
     pub empty: Vec<String>,
     /// 存在且非空、但容器格式非法（如纯文本伪装的 .pptx）的产物。
     pub invalid: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub errors: Vec<String>,
 }
 
 impl RequiredArtifactsReport {
     /// 全部必需产物均已落盘、非空且容器格式合法。
     pub fn all_ok(&self) -> bool {
         self.missing.is_empty() && self.empty.is_empty() && self.invalid.is_empty()
+    }
+
+    /// 把未通过的产物核验结果渲染成一行人读摘要（供日志与用户面错误文本）。
+    pub fn human_summary(&self) -> String {
+        let mut parts: Vec<String> = Vec::new();
+        if !self.missing.is_empty() {
+            parts.push(format!("缺失 {} 项：{}", self.missing.len(), self.missing.join("、")));
+        }
+        if !self.empty.is_empty() {
+            parts.push(format!("空文件 {} 项：{}", self.empty.len(), self.empty.join("、")));
+        }
+        if !self.invalid.is_empty() {
+            parts.push(format!("容器格式非法 {} 项：{}", self.invalid.len(), self.invalid.join("、")));
+        }
+        parts.extend(self.errors.iter().cloned());
+        if parts.is_empty() {
+            return format!("全部 {} 项必需产物就绪", self.present.len());
+        }
+        parts.join("；")
     }
 }
 
@@ -583,18 +604,23 @@ impl CompletionGate {
                 match resolved {
                     Ok(path) => {
                         let exists = path.exists();
+                        let error = if exists {
+                            crate::tools::ooxml::validate_office_container(&path).err()
+                        } else {
+                            None
+                        };
                         VerificationOutcome {
-                            status: if exists {
+                            status: if exists && error.is_none() {
                                 VerificationStatus::Passed
                             } else {
                                 VerificationStatus::Failed
                             },
                             checker: "file_exists".into(),
-                            message: format!(
-                                "文件{}: {}",
-                                if exists { "存在" } else { "不存在" },
-                                path.display()
-                            ),
+                            message: match error {
+                                Some(reason) => format!("{} 容器校验失败: {reason}", path.display()),
+                                None if exists => format!("文件存在: {}", path.display()),
+                                None => format!("文件不存在: {}", path.display()),
+                            },
                             evidence: HashMap::from([
                                 ("path".into(), path.display().to_string()),
                                 ("exists".into(), exists.to_string()),
@@ -1019,7 +1045,10 @@ impl CompletionGate {
                         // 否则纯文本伪装的「假交付物」会被误判为真实落盘。
                         match crate::tools::ooxml::validate_office_container(&path) {
                             Ok(()) => report.present.push(name),
-                            Err(_) => report.invalid.push(name),
+                            Err(error) => {
+                                report.errors.push(format!("{name}: {error}"));
+                                report.invalid.push(name);
+                            }
                         }
                     }
                     Ok(md) if md.is_file() => report.empty.push(name),

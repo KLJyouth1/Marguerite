@@ -1,0 +1,36 @@
+﻿.....................F.................................................. [ 53%]
+...............................................................          [100%]
+================================== FAILURES ===================================
+_____ test_channel_dispatch_no_longer_uses_gateway_cron_intent_preflight ______
+
+    def test_channel_dispatch_no_longer_uses_gateway_cron_intent_preflight() -> None:
+>       source = Path("src/opensquilla/gateway/channel_dispatch.py").read_text(
+            encoding="utf-8"
+        )
+
+pyengine\tests\test_gateway\test_channel_cron_intent.py:14: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Python314\Lib\pathlib\__init__.py:792: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('src/opensquilla/gateway/channel_dispatch.py'), mode = 'r'
+buffering = -1, encoding = 'utf-8', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'src\\opensquilla\\gateway\\channel_dispatch.py'
+
+C:\Python314\Lib\pathlib\__init__.py:776: FileNotFoundError
+=========================== short test summary info ===========================
+FAILED pyengine\tests\test_gateway\test_channel_cron_intent.py::test_channel_dispatch_no_longer_uses_gateway_cron_intent_preflight - FileNotFoundError: [Errno 2] No such file or directory: 'src\\opensquilla\\gateway\\channel_dispatch.py'
+1 failed, 134 passed, 2845 deselected in 9.29s

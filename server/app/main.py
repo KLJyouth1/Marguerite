@@ -823,7 +823,8 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail="Not Found")
         if target.is_dir():
             target = target / "index.html"
-        if target.suffix.lower() not in site_extensions or not target.is_file():
+        public_skill = relative == "assets/ecosystem/local-skill-router.zip"
+        if (not public_skill and target.suffix.lower() not in site_extensions) or not target.is_file():
             raise HTTPException(status_code=404, detail="Not Found")
         return FileResponse(target)
     return app

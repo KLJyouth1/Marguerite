@@ -1,0 +1,26 @@
+﻿{
+  "tall": {
+    "height": 900,
+    "pageScrolls": false,
+    "listScrolls": false,
+    "listClientH": 693,
+    "listScrollH": 693,
+    "listScrolledTo": 0,
+    "pageScrollTopAfterListScroll": 0,
+    "barVisibleAfterScroll": true,
+    "detailScrolls": false,
+    "errors": []
+  },
+  "short": {
+    "height": 600,
+    "pageScrolls": false,
+    "listScrolls": true,
+    "listClientH": 393,
+    "listScrollH": 633,
+    "listScrolledTo": 240,
+    "pageScrollTopAfterListScroll": 0,
+    "barVisibleAfterScroll": true,
+    "detailScrolls": false,
+    "errors": []
+  }
+}

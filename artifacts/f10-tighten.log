@@ -1,0 +1,4 @@
+[F10] charter binding OK — docs/persona/master-charter.yaml -> scripts/check-silent-failures.mjs
+SCANNED=928
+[F10][silent-failures] baseline tightened: 385 entries / 537 hits -> scripts\silent-failures-baseline.json
+[F10][silent-failures] --tighten: 1 key(s) tightened (1 fully fixed and removed)

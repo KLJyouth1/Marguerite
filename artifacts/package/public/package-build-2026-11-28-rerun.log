@@ -1,0 +1,213 @@
+﻿[package] gate: mode=all +clean checks=65 pass=52 fail=13 skip=0 not_run=0 -> red
+[package][WARN] gate is NOT green; the manifest will record the red state verbatim.
+[package] updater pubkey matches C:\Users\Administrator\.marguerite\keys\marguerite-updater.key.pub
+[package] updater signing key detected (C:\Users\Administrator\.marguerite\keys\marguerite-updater.key): .sig + latest.json will be produced.
+[package][WARN] no Authenticode certificate (MARGUERITE_WINDOWS_CERT_THUMBPRINT or -CertThumbprint).
+[package][WARN]   impact: installers are UNSIGNED (-unsigned suffix), Windows SmartScreen will warn users.
+[package] overlay written: D:\Downloads\Marguerite\artifacts\package\public\overlay-0.2.25.json
+[package] channel=public canonical=0.2.25 version=0.2.25 commit=406e4e4b dirty=True
+[package] calling scripts\package_full.cmd public
+构建目标: D:\cargo-target\candidate-1128-public
+目标盘: D:  可用 53.59 GB / 总计 476.93 GB  阈值 30.00 GB
+BUILD-DISK: PASS  D: 可用 53.59 GB >= 30.00 GB
+构建目标: D:\cargo-target
+目标盘: D:  可用 53.59 GB / 总计 476.93 GB  阈值 30.00 GB
+BUILD-DISK: PASS  D: 可用 53.59 GB >= 30.00 GB
+[build-env] UV_CACHE_DIR: E:\caches\uv -> D:\cargo-target\guard-uv-cache
+[build-env]   reason: drive E is on the check_drive_policy denied list (E) --
+[build-env]   that drive does not return at the hardware level, so building with the old value hangs on a lock; redirected to a fixed subdirectory on an allowed drive.
+============================================================
+ Marguerite full packaging (Release v0.1.4)
+ Repo  : D:\Downloads\Marguerite
+ Tauri: D:\Downloads\Marguerite\gui\src-tauri
+ Build : D:\cargo-target\candidate-1128-public
+============================================================
+[PASS] self-test: 12 条判据全部成立（裸 LF/BOM/裸 CR 会红，纯 CRLF 放行，vendor 不误伤）
+SCANNED=12
+EXCLUDED=84（第三方/归档/包体运行时，不归本仓管；--list-excluded 看全量）
+  - artifacts/gate-probe/python.cmd
+  - artifacts/gate-probe/t.cmd
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/docs/known-issues/win-orphan-descendants-repro/plan-probes/build-pipe.bat
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/docs/known-issues/win-orphan-descendants-repro/plan-probes/build.bat
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/native/build-windows.bat
+  ... 其余 79 个略
+[PASS] 12 个受检批处理全为 CRLF、无 BOM、无裸 CR
+[0d] worktree debt ratchet (scripts\check-worktree-debt.py)...
+WORKTREES copies=2 dirty=1 repo=D:/Downloads/Marguerite
+MAIN D:/Downloads/Marguerite branch=master
+DEBT criteria=merged-into-master && uncommitted && oldest>14d total=0 pinned=0 new=0 fixed=0
+[OK] 无欠账，台账为空
+[1/7] cleaning build directory: D:\cargo-target\candidate-1128-public
+[2/7] cleaning old webui/dist.old* dirs ...
+[2/7] embed Web UI (webui/dist -> gui/src-tauri/webui/dist)
+      frontend artifact entry check passed (index.html present).
+      done.
+[3/7] syncing all skills to gui/src-tauri/skills
+      done.
+[4/7] collecting all resources into gui/src-tauri/resources/
+[4c-bis] copy webui/dist -> resources/pyengine/src/opensquilla/gateway/static/dist
+      desktop console in place (index.html + assets + pets/).
+      done.
+[5/7] verifying bundle overlay (resources = webui/dist + skills + resources/*, targets = [msi,nsis])
+[PASS] 暂存 LICENSE -> D:\Downloads\Marguerite\gui\src-tauri\resources\LICENSE
+[PASS] 暂存 THIRD_PARTY_NOTICES.md -> D:\Downloads\Marguerite\gui\src-tauri\resources\THIRD_PARTY_NOTICES.md
+[PASS] 暂存 pyengine/THIRD_PARTY_NOTICES.md -> D:\Downloads\Marguerite\gui\src-tauri\resources\pyengine\THIRD_PARTY_NOTICES.md
+[PASS] 暂存 licenses/rust.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\rust.json
+[PASS] 暂存 licenses/webui.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\webui.json
+[PASS] 暂存 licenses/pyengine.json -> D:\Downloads\Marguerite\gui\src-tauri\resources\licenses\pyengine.json
+      overlay: D:\Downloads\Marguerite\artifacts\package\public\overlay-0.2.25.json
+      done.
+[5b] Git LFS pointer guard (model resources must be real binaries)...
+[router-guard] bundle root: pyengine\src\opensquilla\squilla_router\models\v4.2_phase3_inference
+[router-guard]   manifest: artifact_manifest.json (18 verified)
+[router-guard]   OK — artifacts are real and match the manifest
+
+[router-guard] OK — bundle is complete and verified.
+[5b-2] Wallclock assertion gate (scripts\check-wallclock-assertions.py)...
+SCANNED_FILES=2668 TOTAL_FILES=2668
+[STOCK] 10 处真墙钟断言未处置（已登记为存量，不计入通过）：core/src/automation/audit.rs:1007, core/src/cli/pipe_input.rs:237, core/src/desktop_automation/uia_driver.rs:1410, core/src/desktop_automation/uia_driver.rs:1414, core/src/desktop_automation/uia_driver.rs:1439, core/src/gateway/chat.rs:7521, core/src/gateway/chat.rs:7787, core/src/harness/dsh_plugin_host.rs:442, core/src/pyengine/client.rs:739, core/src/sandbox/provider.rs:501
+[PASS] 墙钟断言：126 处已登记，无新增（基线 42 个文件）
+[5b-3] MCP readiness honesty gate (scripts\check-mcp-honesty.py)...
+[NOTE] 证据目录不存在（C:\Users\Administrator\.marguerite\mcp\evidence）：本次未验证任何真实 server，只跑夹具自证。
+POSITIVE_CASES=2 PASS=2 NEGATIVE_CASES=4 RED=4
+check-mcp-honesty: PASS (0 servers, 0 evidence；判据已自证)
+[5c] compiling the Python sidecar to native code (scripts\compile_pyengine_native.py)...
+bundled interpreter : 3.12 (python312.lib)
+cython              : Cython version 3.3.2
+compiler            : E:\VSCode\VC\Auxiliary\Build\vcvars64.bat
+modules to compile  : 942
+declared exclusions : 149
+  - _build_edition: build-channel marker: packaging rewrites EDITION per channel; must stay plaintext
+  - cli/main: runpy -m entry point (core/src/pyengine/sidecar.rs)
+  - sandbox/backend/bubblewrap: reads sibling source linux_exec_wrapper.py via with_name()
+  - sandbox/backend/linux_proxy_bridge: reads its own __file__ as text at runtime; reads sibling source linux_exec_wrapper.py via with_name()
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/media_assets_collect: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/media_bind_validate: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/media_slots_normalize: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/webpage_source: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/webpage_source_validate: bundled skill script, executed as a file
+  - skills/bundled/AwesomeWebpageMetaSkill/scripts/webpage_write: bundled skill script, executed as a file
+  - skills/bundled/audio-cog/scripts/openrouter_audio: bundled skill script, executed as a file
+  - skills/bundled/awesome-webpage-image-download/scripts/image_download: bundled skill script, executed as a file
+  - skills/bundled/deep-research/scripts/compile: bundled skill script, executed as a file
+  - skills/bundled/deep-research/scripts/iterate: bundled skill script, executed as a file
+  - skills/bundled/deep-research/scripts/plan: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/create_docx: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/edit_docx: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/export_markdown_docx: bundled skill script, executed as a file
+  - skills/bundled/docx/scripts/inspect_docx: bundled skill script, executed as a file
+  - skills/bundled/git-diff/scripts/git_diff: bundled skill script, executed as a file
+  - skills/bundled/history-explorer/scripts/explore: bundled skill script, executed as a file
+  - skills/bundled/html-to-pdf/scripts/render: bundled skill script, executed as a file
+  - skills/bundled/http-fetch/scripts/http_fetch: bundled skill script, executed as a file
+  - skills/bundled/latex-compile/scripts/compile: bundled skill script, executed as a file
+  - skills/bundled/multi-search-engine/scripts/search: bundled skill script, executed as a file
+  - skills/bundled/nano-banana-pro-openrouter/scripts/openrouter_image: bundled skill script, executed as a file
+  - skills/bundled/nano-banana-pro/scripts/generate_image: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/com_provider: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/errors: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/excel_provider: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/office_cli: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/office_worker: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/ooxml_common: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/ppt_provider: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/schemas: bundled skill script, executed as a file
+  - skills/bundled/office-automation/scripts/word_provider: bundled skill script, executed as a file
+  - skills/bundled/openrouter-video-generator/scripts/openrouter_video: bundled skill script, executed as a file
+  - skills/bundled/paper-artifact-runtime/scripts/run: bundled skill script, executed as a file
+  - skills/bundled/paper-citation-integrity-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/paper-delivery-summary/scripts/render: bundled skill script, executed as a file
+  - skills/bundled/paper-experiment-stub/scripts/gen_results: bundled skill script, executed as a file
+  - skills/bundled/paper-latex-sanitizer/scripts/sanitize: bundled skill script, executed as a file
+  - skills/bundled/paper-length-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/paper-plot-stub/scripts/plot: bundled skill script, executed as a file
+  - skills/bundled/paper-quality-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/paper-refbib-stub/scripts/json_to_bib: bundled skill script, executed as a file
+  - skills/bundled/paper-source-readiness-gate/scripts/audit: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/extract: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/form_fill: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/merge: bundled skill script, executed as a file
+  - skills/bundled/pdf-toolkit/scripts/split: bundled skill script, executed as a file
+  - skills/bundled/pptx/scripts/extract_text: bundled skill script, executed as a file
+  - skills/bundled/seedance-2-prompt/scripts/generate_video: bundled skill script, executed as a file
+  - skills/bundled/short-drama-delivery-audit/scripts/audit_delivery: bundled skill script, executed as a file
+  - skills/bundled/short-drama-review-normalizer/scripts/normalize: bundled skill script, executed as a file
+  - skills/bundled/skill-creator-linter/scripts/lint: bundled skill script, executed as a file
+  - skills/bundled/skill-creator-proposals/scripts/proposals: bundled skill script, executed as a file
+  - skills/bundled/skill-creator/scripts/init_skill: bundled skill script, executed as a file
+  - skills/bundled/skill-creator/scripts/package_skill: bundled skill script, executed as a file
+  - skills/bundled/skill-creator/scripts/quick_validate: bundled skill script, executed as a file
+  - skills/bundled/sqlite-memory/scripts/memory_store: bundled skill script, executed as a file
+  - skills/bundled/srt-from-script/scripts/build_srt: bundled skill script, executed as a file
+  - skills/bundled/subtitle-burner/scripts/burn: bundled skill script, executed as a file
+  - skills/bundled/text-file-read/scripts/read: bundled skill script, executed as a file
+  - skills/bundled/title-card-image/scripts/render: bundled skill script, executed as a file
+  - skills/bundled/video-merger/scripts/merge: bundled skill script, executed as a file
+  - skills/bundled/video-still-animator/scripts/animate: bundled skill script, executed as a file
+  - skills/bundled/weather/scripts/weather_fetch: bundled skill script, executed as a file
+  - skills/bundled/web-search/scripts/search: bundled skill script, executed as a file
+  - skills/bundled/xlsx/scripts/create_xlsx: bundled skill script, executed as a file
+  - skills/bundled/xlsx/scripts/edit_xlsx: bundled skill script, executed as a file
+  - skills/bundled/xlsx/scripts/inspect_xlsx: bundled skill script, executed as a file
+  - skills/dependency_summary: enumerates rglob('*.py') on disk
+  + migration/opensquilla_home: compiled despite globbing .py — globs pyengine/migrations (parents[3]), outside this tree
+  + persistence/migrator: compiled despite globbing .py — globs pyengine/migrations (parents[3]), outside this tree
+  + recovery/engine: compiled despite globbing .py — globs pyengine/migrations (parents[3]), outside this tree
+  built 100/942 (83s)
+  built 200/942 (183s)
+  built 300/942 (327s)
+  built 400/942 (518s)
+  built 500/942 (748s)
+  built 600/942 (983s)
+  built 700/942 (1120s)
+package_channel.cmd : Traceback (most recent call last):
+所在位置 行:15 字符: 2614
++ ... rerun.log'; & '.\scripts\package_channel.cmd' public -SiteBaseUrl 'ht ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Traceback (most recent call last)::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  File "D:\Downloads\Marguerite\scripts\compile_pyengine_native.py", line 867, in <module>
+    sys.exit(main(sys.argv[1:]))
+             ~~~~^^^^^^^^^^^^^^
+  File "D:\Downloads\Marguerite\scripts\compile_pyengine_native.py", line 744, in main
+    key, pyd, error = future.result()
+                      ~~~~~~~~~~~~~^^
+  File "C:\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\Downloads\Marguerite\scripts\compile_pyengine_native.py", line 384, in build_module
+    rc, out = run(
+              ~~~^
+        [
+        ^
+    ...<11 lines>...
+        timeout=900,
+        ^^^^^^^^^^^^
+    )
+    ^
+  File "D:\Downloads\Marguerite\scripts\compile_pyengine_native.py", line 136, in run
+    proc = subprocess.run(
+        cmd,
+    ...<5 lines>...
+        timeout=timeout,
+    )
+  File "C:\Python314\Lib\subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\subprocess.py", line 1220, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\subprocess.py", line 1644, in _communicate
+    raise TimeoutExpired(self.args, orig_timeout)
+subprocess.TimeoutExpired: Command '['E:\\VSCode\\VC\\Tools\\MSVC\\14.50.35717\\bin\\HostX64\\x64\\cl.exe', '/nologo', 
+'/O2', '/MD', '/utf-8', '/c', '/Foengine_runtime.obj', 'engine\\runtime.c']' timed out after 900 seconds
+[ERROR] sidecar native compile failed (rc=2 = missing prerequisite, rc=1 = native module import regression) -- build aborted
+[package][ERROR] build failed (exit 1); see log above.
+PACKAGE_EXIT=1

@@ -1,0 +1,47 @@
+D:\Downloads\Marguerite\scripts\check-hardcoded-values.py:221: SyntaxWarning: "\`" is an invalid escape sequence. Such sequences will not work in the future. Did you mean "\\`"? A raw string is also an option.
+  literals, and `\`-continued lines. Anything else crossing a newline is a misparse.
+SELFTEST api_conflict observed=[] expected=[]
+SELFTEST api_validation observed=[] expected=[]
+SELFTEST ordinary_index observed=[] expected=[]
+SELFTEST seconds_conversion observed=[] expected=[]
+SELFTEST floor_seconds_conversion observed=['magic:5'] expected=['magic:5']
+SELFTEST real_timeout_remains_red observed=['magic:15'] expected=['magic:15']
+SELFTEST non_unit_divisor_remains_red observed=['magic:1000'] expected=['magic:1000']
+SELFTEST report_substring_is_magic_not_port observed=['magic:365'] expected=['magic:365']
+SELFTEST real_port_stays_port observed=['port:18790'] expected=['port:18790']
+SELFTEST plural_ports_stays_port observed=['port:8080'] expected=['port:8080']
+SELFTEST capacity_headroom_exempt observed=[] expected=[]
+SELFTEST literal_capacity_remains_red observed=['magic:1024'] expected=['magic:1024']
+SELFTEST capacity_addend_is_narrow observed=['magic:3'] expected=['magic:3']
+SELFTEST test_fixture_is_separate_kind observed=['test-fixture:https://example.com/api'] expected=['test-fixture:https://example.com/api']
+SELFTEST lifetime_does_not_swallow_the_rest observed=['magic:15'] expected=['magic:15']
+SELFTEST lifetime_in_signature_then_body_is_scanned observed=['magic:9'] expected=['magic:9']
+SELFTEST char_literal_digit_is_not_magic observed=[] expected=[]
+SELFTEST escaped_quote_literal_closes_cleanly observed=['magic:15'] expected=['magic:15']
+SELFTEST string_after_lifetime_is_still_string observed=[] expected=[]
+SELFTEST loop_label_does_not_swallow observed=['magic:7'] expected=['magic:7']
+SELFTEST raw_string_payload_is_not_code observed=['magic:7'] expected=['magic:7']
+SELFTEST raw_string_hash_count_is_respected observed=['magic:42'] expected=['magic:42']
+SELFTEST byte_raw_string_is_recognised observed=['magic:42'] expected=['magic:42']
+SELFTEST raw_string_namespace_is_not_domain observed=[] expected=[]
+SELFTEST raw_string_real_domain_is_kept observed=['url:https://api.example.com/v1'] expected=['url:https://api.example.com/v1']
+SELFTEST svg_namespace_identifier_is_not_network_url observed=[] expected=[]
+SELFTEST namespace_shaped_image_source_remains_red observed=['url:http://www.w3.org/2000/svg'] expected=['url:http://www.w3.org/2000/svg']
+SELFTEST nonstandard_namespace_remains_red observed=['url:https://example.com/svg'] expected=['url:https://example.com/svg']
+SELFTEST lifetime_span_stays_on_one_line=PASS
+SELFTEST multiline_raw_string_is_not_flagged=PASS
+SELFTEST lifetime_opened_span_crossing_lines_is_red=PASS
+SELFTEST buggy_lifetime_lexer_trips_span_guard=PASS
+SELFTEST buggy_lifetime_lexer_loses_measured_coverage=PASS
+SELFTEST coverage_drop_is_red=PASS
+SELFTEST coverage_within_floor_is_ok=PASS
+SELFTEST coverage_missing_baseline_is_red=PASS
+SELFTEST valid_add_has_change_log=PASS
+SELFTEST add_without_change_log_is_red=PASS
+SELFTEST prune_without_change_log_is_red=PASS
+SELFTEST valid_prune_has_change_log=PASS
+SELFTEST extra_change_log_is_red=PASS
+SELFTEST valid_update_has_change_log=PASS
+SELFTEST history_is_preserved=PASS
+SELFTEST deleted_history_is_red=PASS
+[SELFTEST OK] semantic exemptions preserve real hardcoded detection

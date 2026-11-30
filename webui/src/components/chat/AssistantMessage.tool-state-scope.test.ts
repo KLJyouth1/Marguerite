@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, reactive, ref, type App } from 'vue'
 
+import { createPinia } from 'pinia'
 import i18n from '@/i18n'
 import type {
   ChatRenderedMessage,
@@ -109,6 +110,8 @@ describe('AssistantMessage tool disclosure scope', () => {
     const app = createApp(Host)
     mountedApps.push(app)
     app.use(i18n)
+    // 成功的工具调用现在也会挂交付回执，回执卡要读 rpc store，所以这里需要 pinia。
+    app.use(createPinia())
     app.mount(el)
     await nextTick()
 

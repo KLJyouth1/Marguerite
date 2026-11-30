@@ -1,0 +1,3052 @@
+......................................................................F. [  2%]
+.................................FFFFFFFFFFFFFFFFFFF.............F...F.F [  4%]
+FFF..................................................................... [  6%]
+........................................................................ [  9%]
+.................FFFFFFFFFFFFFF......................................... [ 11%]
+........................................................................ [ 13%]
+........................................................................ [ 16%]
+........................................................................ [ 18%]
+........................................................................ [ 20%]
+........s............................................................... [ 22%]
+........................................................................ [ 25%]
+.................................FFFF................................... [ 27%]
+........................................................................ [ 29%]
+...............................................s................F....... [ 32%]
+....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF..FFFFF............ [ 34%]
+.....................s.......s.................s.s.........s............ [ 36%]
+.........................F.............................................. [ 39%]
+........................................................................ [ 41%]
+........................................................................ [ 43%]
+........................................................................ [ 45%]
+........................................................................ [ 48%]
+........................................................................ [ 50%]
+........................................................................ [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 57%]
+........................................................................ [ 59%]
+........................................................................ [ 62%]
+........................................................................ [ 64%]
+........................................................................ [ 66%]
+........................................................................ [ 68%]
+........................................................................ [ 71%]
+........................................................................ [ 73%]
+........................................................................ [ 75%]
+........................................................................ [ 78%]
+........................................................................ [ 80%]
+...................sss...........................F...................... [ 82%]
+.....FFFF.........................s..................................... [ 85%]
+........................................................................ [ 87%]
+........................................................................ [ 89%]
+........................................................................ [ 91%]
+........................................................................ [ 94%]
+........................................................................ [ 96%]
+........................................................................ [ 98%]
+...................................                                      [100%]
+================================== FAILURES ===================================
+__________ test_approvals_http_snapshot_uses_safe_display_projection __________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_approvals_http_snapshot_u0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899C0FBBD0>
+
+    def test_approvals_http_snapshot_uses_safe_display_projection(
+        tmp_path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(tmp_path / "state"))
+        queue = ApprovalQueue(db_path=":memory:")
+        monkeypatch.setattr(app_module, "get_approval_queue", lambda: queue)
+        monkeypatch.setattr(rpc_approvals, "get_approval_queue", lambda: queue)
+        try:
+            approval_id = queue.request(
+                "exec",
+                {
+                    "approvalKind": "sandbox_network",
+                    "host": "registry.example.test",
+                    "workspace": "/workspace/project",
+                    "sessionKey": "agent:main:webchat:demo",
+                    "fingerprint": "private-fingerprint",
+                    "reviewer": "user",
+                    "action": {"credential": "private-secret"},
+                },
+            )
+            app = app_module.create_gateway_app(GatewayConfig())
+>           with TestClient(app, client=("127.0.0.1", 51000)) as client:
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_approval_event_push.py:653: TypeError
+_________ test_offline_lease_serves_html_without_gateway_credentials __________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_offline_lease_serves_html0')
+
+    def test_offline_lease_serves_html_without_gateway_credentials(tmp_path: Path) -> None:
+        ref = _publish_html(tmp_path)
+        app, _service = _app(tmp_path)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:101: TypeError
+____ test_legacy_single_file_with_local_dependencies_is_explicitly_partial ____
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_legacy_single_file_with_l0')
+
+    def test_legacy_single_file_with_local_dependencies_is_explicitly_partial(
+        tmp_path: Path,
+    ) -> None:
+        ref = _publish_html(
+            tmp_path,
+            b'<!doctype html><link rel="stylesheet" href="./app.css">'
+            b'<script type="module" src="./app.js"></script>',
+        )
+        app, _service = _app(tmp_path)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:149: TypeError
+_______ test_full_loopback_lease_uses_isolated_random_localhost_origin ________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_full_loopback_lease_uses_0')
+
+    def test_full_loopback_lease_uses_isolated_random_localhost_origin(tmp_path: Path) -> None:
+        ref = _publish_html(tmp_path)
+        app, service = _app(tmp_path)
+        service.set_listener_port(43123)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:175: TypeError
+_____________ test_https_loopback_webui_can_use_full_preview_mode _____________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_https_loopback_webui_can_0')
+
+    def test_https_loopback_webui_can_use_full_preview_mode(tmp_path: Path) -> None:
+        ref = _publish_html(tmp_path)
+        app, service = _app(tmp_path)
+        service.set_listener_port(43123)
+    
+>       with TestClient(
+            app,
+            base_url="https://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:212: TypeError
+_______ test_full_web_preview_origin_can_clear_site_data_before_revoke ________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_full_web_preview_origin_c0')
+
+    def test_full_web_preview_origin_can_clear_site_data_before_revoke(tmp_path: Path) -> None:
+        ref = _publish_html(tmp_path)
+        app, service = _app(tmp_path)
+        service.set_listener_port(43123)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:234: TypeError
+_________ test_public_web_request_is_rejected_before_preview_creation _________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_public_web_request_is_rej0')
+
+    def test_public_web_request_is_rejected_before_preview_creation(tmp_path: Path) -> None:
+        ref = _publish_html(tmp_path)
+        app, service = _app(
+            tmp_path,
+            host="0.0.0.0",
+            allowed_origins=["https://gateway.example"],
+        )
+        service.set_listener_port(43123)
+    
+>       with TestClient(
+            app,
+            base_url="https://gateway.example",
+            client=("203.0.113.8", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:260: TypeError
+_________ test_desktop_originless_loopback_request_can_use_full_mode __________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_desktop_originless_loopba0')
+
+    def test_desktop_originless_loopback_request_can_use_full_mode(tmp_path: Path) -> None:
+        ref = _publish_html(tmp_path)
+        app, service = _app(tmp_path)
+        service.set_listener_port(43123)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:280: TypeError
+______ test_desktop_offline_uses_loopback_transport_and_serves_resources ______
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_desktop_offline_uses_loop0')
+
+    def test_desktop_offline_uses_loopback_transport_and_serves_resources(
+        tmp_path: Path,
+    ) -> None:
+        ref = _publish_html(tmp_path)
+        app, service = _app(tmp_path)
+        service.set_listener_port(43123)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:304: TypeError
+___________ test_force_offline_keeps_desktop_on_loopback_transport ____________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_force_offline_keeps_deskt0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899D6520B0>
+
+    def test_force_offline_keeps_desktop_on_loopback_transport(
+        tmp_path: Path,
+        monkeypatch,
+    ) -> None:
+        monkeypatch.setenv("OPENSQUILLA_PREVIEW_FORCE_OFFLINE", "1")
+        ref = _publish_html(tmp_path)
+        app, service = _app(tmp_path)
+        service.set_listener_port(43123)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:344: TypeError
+__________ test_create_rejects_cross_origin_before_allocating_lease ___________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_create_rejects_cross_orig0')
+
+    def test_create_rejects_cross_origin_before_allocating_lease(tmp_path: Path) -> None:
+        ref = _publish_html(tmp_path)
+        app, service = _app(tmp_path)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:366: TypeError
+___________________ test_lease_limit_is_scoped_per_session ____________________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_lease_limit_is_scoped_per0')
+
+    def test_lease_limit_is_scoped_per_session(tmp_path: Path) -> None:
+        ref = _publish_html(tmp_path)
+        app, _service = _app(tmp_path)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:384: TypeError
+__________ test_renew_and_delete_require_the_original_session_scope ___________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_renew_and_delete_require_0')
+
+    def test_renew_and_delete_require_the_original_session_scope(tmp_path: Path) -> None:
+        ref = _publish_html(tmp_path)
+        app, _service = _app(tmp_path)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:400: TypeError
+_____ test_idle_expiry_returns_gone_while_unknown_tokens_return_not_found _____
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_idle_expiry_returns_gone_0')
+
+    def test_idle_expiry_returns_gone_while_unknown_tokens_return_not_found(tmp_path: Path) -> None:
+        now = [1_700_000_000.0]
+        config = _config(tmp_path)
+        service = ArtifactPreviewLeaseService(config=config, idle_seconds=10, clock=lambda: now[0])
+        app, _service = _app(tmp_path, service=service)
+        ref = _publish_html(tmp_path)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:441: TypeError
+_______ test_resource_integrity_failure_is_409_and_does_not_leak_paths ________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_resource_integrity_failur0')
+
+    def test_resource_integrity_failure_is_409_and_does_not_leak_paths(tmp_path: Path) -> None:
+        ref = _publish_html(tmp_path)
+        app, _service = _app(tmp_path)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:461: TypeError
+_____ test_missing_manifest_entry_blob_rejects_lease_as_integrity_failure _____
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_missing_manifest_entry_bl0')
+
+    def test_missing_manifest_entry_blob_rejects_lease_as_integrity_failure(
+        tmp_path: Path,
+    ) -> None:
+        bundle = ArtifactBundle(
+            entrypoint="index.html",
+            files=(
+                ArtifactBundleSourceFile(
+                    path="index.html",
+                    mime="text/html",
+                    data=b"<p>entry</p>",
+                ),
+            ),
+        )
+        store = ArtifactStore(tmp_path)
+        ref = store.publish_bundle(
+            bundle,
+            session_id=_SESSION_ID,
+            session_key=_SESSION_KEY,
+            name="index.html",
+            mime="text/html",
+            source="publish_artifact",
+        )
+        manifest = store.describe_preview_bundle(ref.id, session_id=_SESSION_ID)
+        assert manifest is not None
+        entry = next(item for item in manifest.files if item.path == manifest.entrypoint)
+        (
+            store.path_for(ref).parent
+            / ARTIFACT_BUNDLE_BLOBS_DIR
+            / entry.sha256
+        ).unlink()
+        app, _service = _app(tmp_path)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:510: TypeError
+_____ test_corrupt_non_entry_bundle_member_rejects_lease_before_issuance ______
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_corrupt_non_entry_bundle_0')
+
+    def test_corrupt_non_entry_bundle_member_rejects_lease_before_issuance(
+        tmp_path: Path,
+    ) -> None:
+        bundle = ArtifactBundle(
+            entrypoint="index.html",
+            files=(
+                ArtifactBundleSourceFile(
+                    path="assets/app.js",
+                    mime="text/javascript",
+                    data=b"window.bundleLoaded = true",
+                ),
+                ArtifactBundleSourceFile(
+                    path="index.html",
+                    mime="text/html",
+                    data=b'<script src="./assets/app.js"></script>',
+                ),
+            ),
+        )
+        store = ArtifactStore(tmp_path)
+        ref = store.publish_bundle(
+            bundle,
+            session_id=_SESSION_ID,
+            session_key=_SESSION_KEY,
+            name="index.html",
+            mime="text/html",
+            source="publish_artifact",
+        )
+        manifest = store.describe_preview_bundle(ref.id, session_id=_SESSION_ID)
+        assert manifest is not None
+        member = next(item for item in manifest.files if item.path == "assets/app.js")
+        (
+            store.path_for(ref).parent
+            / ARTIFACT_BUNDLE_BLOBS_DIR
+            / member.sha256
+        ).write_bytes(b"tampered")
+        app, service = _app(tmp_path)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:558: TypeError
+____________ test_spa_fallback_applies_only_to_document_navigation ____________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_spa_fallback_applies_only0')
+
+    def test_spa_fallback_applies_only_to_document_navigation(tmp_path: Path) -> None:
+        ref = _publish_html(tmp_path)
+        app, _service = _app(tmp_path)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:574: TypeError
+__________ test_bundle_manifest_resources_are_served_by_logical_path __________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_manifest_resources0')
+
+    def test_bundle_manifest_resources_are_served_by_logical_path(tmp_path: Path) -> None:
+        bundle = ArtifactBundle(
+            entrypoint="index.html",
+            files=(
+                ArtifactBundleSourceFile(
+                    path="assets/app.js",
+                    mime="text/javascript",
+                    data=b"window.bundleLoaded = true",
+                ),
+                ArtifactBundleSourceFile(
+                    path="index.html",
+                    mime="text/html",
+                    data=b'<script type="module" src="./assets/app.js"></script>',
+                ),
+            ),
+            collection_status="partial",
+            warning_codes=("DYNAMIC_REFERENCE",),
+        )
+        ref = ArtifactStore(tmp_path).publish_bundle(
+            bundle,
+            session_id=_SESSION_ID,
+            session_key=_SESSION_KEY,
+            name="index.html",
+            mime="text/html",
+            source="publish_artifact",
+        )
+        app, _service = _app(tmp_path)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:633: TypeError
+____ test_unknown_bundle_version_is_not_misreported_as_a_complete_preview _____
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_unknown_bundle_version_is0')
+
+    def test_unknown_bundle_version_is_not_misreported_as_a_complete_preview(
+        tmp_path: Path,
+    ) -> None:
+        bundle = ArtifactBundle(
+            entrypoint="index.html",
+            files=(
+                ArtifactBundleSourceFile(
+                    path="index.html",
+                    mime="text/html",
+                    data=b"<p>future</p>",
+                ),
+            ),
+        )
+        store = ArtifactStore(tmp_path)
+        ref = store.publish_bundle(
+            bundle,
+            session_id=_SESSION_ID,
+            session_key=_SESSION_KEY,
+            name="index.html",
+            mime="text/html",
+            source="publish_artifact",
+        )
+        manifest_path = store.path_for(ref).parent / "bundle.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["version"] = 999
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        app, _service = _app(tmp_path)
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifact_preview.py:689: TypeError
+_______ test_artifact_download_serves_file_response_headers_and_ranges ________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_artifact_download_serves_0')
+
+    def test_artifact_download_serves_file_response_headers_and_ranges(tmp_path: Path) -> None:
+        pytest.importorskip("starlette.testclient")
+        from starlette.testclient import TestClient
+    
+        ref = _publish(tmp_path)
+    
+        with TestClient(_app(tmp_path)) as client:
+            response = client.get(
+                f"/api/v1/artifacts/{ref.id}?sessionKey=agent:main:webchat:ok",
+                headers={"Authorization": "Bearer secret"},
+            )
+            ranged = client.get(
+                f"/api/v1/artifacts/{ref.id}?sessionKey=agent:main:webchat:ok",
+                headers={"Authorization": "Bearer secret", "Range": "bytes=0-4"},
+            )
+    
+        assert response.status_code == 200
+        assert response.content == b"hello artifact"
+        assert response.headers["content-type"].startswith("text/plain")
+        assert "attachment" in response.headers["content-disposition"]
+        assert "report%20final.txt" in response.headers["content-disposition"]
+>       assert ranged.status_code == 206
+E       assert 200 == 206
+E        +  where 200 = <Response [200 OK]>.status_code
+
+tests\test_gateway\test_artifacts_download.py:109: AssertionError
+_______________ test_artifact_native_open_owner_opens_html_copy _______________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_artifact_native_open_owne0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899DC0B460>
+
+    def test_artifact_native_open_owner_opens_html_copy(tmp_path: Path, monkeypatch) -> None:
+        pytest.importorskip("starlette.testclient")
+        from starlette.testclient import TestClient
+    
+        from opensquilla.gateway import artifacts as artifact_routes
+    
+        ref = _publish(
+            tmp_path,
+            payload=b"<!doctype html><title>ok</title>",
+            name="report.html",
+            mime="text/html",
+        )
+        opened: list[Path] = []
+        monkeypatch.setattr(artifact_routes.tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
+        monkeypatch.setattr(
+            artifact_routes,
+            "_open_path_with_default_app",
+            lambda path: opened.append(Path(path)) or None,
+        )
+    
+>       with TestClient(_app(tmp_path), client=("127.0.0.1", 50000)) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifacts_download.py:215: TypeError
+______________ test_artifact_native_open_requires_auth_and_owner ______________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_artifact_native_open_requ0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899DCFA4A0>
+
+    def test_artifact_native_open_requires_auth_and_owner(tmp_path: Path, monkeypatch) -> None:
+        pytest.importorskip("starlette.testclient")
+        from starlette.testclient import TestClient
+    
+        from opensquilla.gateway import artifacts as artifact_routes
+    
+        ref = _publish(tmp_path, payload=b"<html></html>", name="page.html", mime="text/html")
+        opened: list[Path] = []
+        monkeypatch.setattr(
+            artifact_routes,
+            "_open_path_with_default_app",
+            lambda path: opened.append(Path(path)) or None,
+        )
+    
+>       with TestClient(_app(tmp_path), client=("127.0.0.1", 50000)) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifacts_download.py:261: TypeError
+_______ test_artifact_native_open_requires_session_scope_and_integrity ________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_artifact_native_open_requ1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899DCFAC10>
+
+    def test_artifact_native_open_requires_session_scope_and_integrity(
+        tmp_path: Path,
+        monkeypatch,
+    ) -> None:
+        pytest.importorskip("starlette.testclient")
+        from starlette.testclient import TestClient
+    
+        from opensquilla.gateway import artifacts as artifact_routes
+    
+        ref = _publish(tmp_path, payload=b"<html></html>", name="page.html", mime="text/html")
+        monkeypatch.setattr(artifact_routes.tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
+        monkeypatch.setattr(artifact_routes, "_open_path_with_default_app", lambda _path: None)
+    
+>       with TestClient(_app(tmp_path), client=("127.0.0.1", 50000)) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifacts_download.py:294: TypeError
+____________ test_artifact_native_open_rejects_non_html_artifacts _____________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_artifact_native_open_reje0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899DCFAF90>
+
+    def test_artifact_native_open_rejects_non_html_artifacts(tmp_path: Path, monkeypatch) -> None:
+        pytest.importorskip("starlette.testclient")
+        from starlette.testclient import TestClient
+    
+        from opensquilla.gateway import artifacts as artifact_routes
+    
+        ref = _publish(tmp_path, payload=b"plain", name="notes.txt", mime="text/plain")
+        opened: list[Path] = []
+        monkeypatch.setattr(
+            artifact_routes,
+            "_open_path_with_default_app",
+            lambda path: opened.append(Path(path)) or None,
+        )
+    
+>       with TestClient(_app(tmp_path), client=("127.0.0.1", 50000)) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifacts_download.py:337: TypeError
+_________ test_artifact_native_open_opener_failure_does_not_leak_path _________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_artifact_native_open_open0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899DCFBAF0>
+
+    def test_artifact_native_open_opener_failure_does_not_leak_path(
+        tmp_path: Path,
+        monkeypatch,
+    ) -> None:
+        pytest.importorskip("starlette.testclient")
+        from starlette.testclient import TestClient
+    
+        from opensquilla.gateway import artifacts as artifact_routes
+    
+        ref = _publish(tmp_path, payload=b"<html></html>", name="page.html", mime="text/html")
+        opened: list[Path] = []
+    
+        def fail_open(path: Path) -> str:
+            opened.append(Path(path))
+            return f"failed to open {path}"
+    
+        monkeypatch.setattr(artifact_routes.tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
+        monkeypatch.setattr(artifact_routes, "_open_path_with_default_app", fail_open)
+    
+>       with TestClient(_app(tmp_path), client=("127.0.0.1", 50000)) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_artifacts_download.py:370: TypeError
+______________ test_bundle_route_returns_zip_for_loopback_owner _______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899A79B540>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_returns_zip_0')
+
+    def test_bundle_route_returns_zip_for_loopback_owner(monkeypatch, tmp_path) -> None:
+>       with _client(monkeypatch, tmp_path) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899A79B540>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_returns_zip_0')
+peer = ('127.0.0.1', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+__________________ test_bundle_route_honors_include_content ___________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899C0FB9A0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_honors_inclu0')
+
+    def test_bundle_route_honors_include_content(monkeypatch, tmp_path) -> None:
+>       with _client(monkeypatch, tmp_path) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:82: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899C0FB9A0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_honors_inclu0')
+peer = ('127.0.0.1', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+____________ test_bundle_route_include_content_requires_json_true _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899A7E22E0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_include_cont0')
+
+    def test_bundle_route_include_content_requires_json_true(monkeypatch, tmp_path) -> None:
+        # A JSON string like "false" is truthy in Python; it must NOT enable the
+        # conversation-content tier. Only JSON `true` may.
+>       with _client(monkeypatch, tmp_path) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:96: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899A7E22E0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_include_cont0')
+peer = ('127.0.0.1', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+_________________ test_bundle_route_defaults_to_metadata_tier _________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899DF69FD0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_defaults_to_0')
+
+    def test_bundle_route_defaults_to_metadata_tier(monkeypatch, tmp_path) -> None:
+        # include_content must come from an explicit JSON body key, never default on.
+>       with _client(monkeypatch, tmp_path) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:109: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899DF69FD0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_defaults_to_0')
+peer = ('127.0.0.1', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+________________________ test_bundle_route_clamps_days ________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899A79B9A0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_clamps_days0')
+
+    def test_bundle_route_clamps_days(monkeypatch, tmp_path) -> None:
+>       with _client(monkeypatch, tmp_path) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:119: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002899A79B9A0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_clamps_days0')
+peer = ('127.0.0.1', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+_______________ test_bundle_route_non_finite_days_uses_default ________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F406A580>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_non_finite_d0')
+
+    def test_bundle_route_non_finite_days_uses_default(monkeypatch, tmp_path) -> None:
+        # Strict JSON has no NaN literal, so TestClient's json= kwarg can't send
+        # it; post the raw body Python's lenient json.loads still accepts.
+>       with _client(monkeypatch, tmp_path) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:134: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F406A580>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_non_finite_d0')
+peer = ('127.0.0.1', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+___________ test_bundle_route_rejects_cross_origin_browser_request ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F4068E50>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_rejects_cros0')
+
+    def test_bundle_route_rejects_cross_origin_browser_request(monkeypatch, tmp_path) -> None:
+        # Drive-by exfiltration guard: a hostile page's fetch always carries its
+        # Origin. Even though the victim's browser connects from loopback (and so
+        # resolves as owner in open mode), the request must be refused before the
+        # bundle is ever generated.
+>       with _client(monkeypatch, tmp_path) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:152: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F4068E50>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_rejects_cros0')
+peer = ('127.0.0.1', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+__________ test_bundle_route_rejects_same_host_different_port_origin __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F4069BE0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_rejects_same0')
+
+    def test_bundle_route_rejects_same_host_different_port_origin(monkeypatch, tmp_path) -> None:
+        # Same hostname on another port is a different web origin.
+>       with _client(monkeypatch, tmp_path) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F4069BE0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_rejects_same0')
+peer = ('127.0.0.1', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+________________ test_bundle_route_allows_same_origin_request _________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F4068670>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_allows_same_0')
+
+    def test_bundle_route_allows_same_origin_request(monkeypatch, tmp_path) -> None:
+        # The Web UI is served by the gateway itself, so its Origin matches the
+        # request's own host and must keep working.
+>       with _client(monkeypatch, tmp_path) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F4068670>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_allows_same_0')
+peer = ('127.0.0.1', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+_____________________ test_bundle_route_rejects_non_owner _____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F4068050>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_rejects_non_0')
+
+    def test_bundle_route_rejects_non_owner(monkeypatch, tmp_path) -> None:
+        import opensquilla.gateway.bundle_routes as bundle_routes
+    
+        monkeypatch.setattr(
+            bundle_routes, "_request_principal_is_owner", lambda config, request: False
+        )
+>       with _client(monkeypatch, tmp_path) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:198: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F4068050>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_rejects_non_0')
+peer = ('127.0.0.1', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+____________________ test_bundle_route_rejects_remote_peer ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F4069DA0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_rejects_remo0')
+
+    def test_bundle_route_rejects_remote_peer(monkeypatch, tmp_path) -> None:
+        # End-to-end: open mode grants owner only to loopback peers.
+>       with _client(monkeypatch, tmp_path, peer=_REMOTE_PEER) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:209: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F4069DA0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_rejects_remo0')
+peer = ('203.0.113.7', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+__________________ test_bundle_route_cleans_temp_after_serve __________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F406B850>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_cleans_temp_0')
+
+    def test_bundle_route_cleans_temp_after_serve(monkeypatch, tmp_path) -> None:
+        created = _track_mkdtemp(monkeypatch)
+>       with _client(monkeypatch, tmp_path) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:217: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F406B850>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_cleans_temp_0')
+peer = ('127.0.0.1', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+______ test_bundle_route_generation_failure_returns_500_and_cleans_temp _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F4069630>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_generation_f0')
+
+    def test_bundle_route_generation_failure_returns_500_and_cleans_temp(
+        monkeypatch, tmp_path
+    ) -> None:
+        import opensquilla.observability.bundle as bundle_mod
+    
+        def _boom(*args: object, **kwargs: object) -> None:
+            raise RuntimeError("secret /srv/fake-opensquilla/state detail")
+    
+        monkeypatch.setattr(bundle_mod, "collect_bundle", _boom)
+        created = _track_mkdtemp(monkeypatch)
+>       with _client(monkeypatch, tmp_path) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:237: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F4069630>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_generation_f0')
+peer = ('127.0.0.1', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+________________________ test_bundle_route_rejects_get ________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F403E5F0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_rejects_get0')
+
+    def test_bundle_route_rejects_get(monkeypatch, tmp_path) -> None:
+>       with _client(monkeypatch, tmp_path) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_bundle_routes.py:252: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289F403E5F0>
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_bundle_route_rejects_get0')
+peer = ('127.0.0.1', 51000)
+
+    def _client(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        *,
+        peer: tuple[str, int] = _OWNER_PEER,
+    ) -> TestClient:
+        home = tmp_path / "home"
+        (home / "logs").mkdir(parents=True)
+        (home / "logs" / "debug.log").write_text("2026-07-07 [INFO] opensquilla: ok\n")
+        monkeypatch.setenv("OPENSQUILLA_STATE_DIR", str(home))
+        monkeypatch.setenv("OPENSQUILLA_LOG_DIR", str(home / "logs"))
+>       return TestClient(
+            create_gateway_app(GatewayConfig()),
+            base_url="http://127.0.0.1:18791",
+            client=peer,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_bundle_routes.py:48: TypeError
+_______ test_desktop_identity_endpoint_returns_verified_path_free_proof _______
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_desktop_identity_endpoint0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289A85F94E0>
+
+    def test_desktop_identity_endpoint_returns_verified_path_free_proof(
+        tmp_path: Path,
+        monkeypatch,
+    ) -> None:
+        owner = _owner(tmp_path, monkeypatch)
+        owner.acquire()
+        config = GatewayConfig(
+            host="127.0.0.1",
+            auth={"mode": "token", "token": "unrelated-http-token"},
+        )
+        app = create_gateway_app(config)
+        app.state.desktop_gateway_ownership = owner
+    
+        try:
+>           with TestClient(app, client=_OWNER_PEER) as client:
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_desktop_ownership.py:279: TypeError
+____ test_desktop_identity_endpoint_is_unavailable_without_desktop_record _____
+
+    def test_desktop_identity_endpoint_is_unavailable_without_desktop_record() -> None:
+        app = create_gateway_app(GatewayConfig())
+    
+>       with TestClient(app, client=_OWNER_PEER) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_desktop_ownership.py:307: TypeError
+____ test_desktop_identity_endpoint_rejects_remote_or_malformed_challenges ____
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_desktop_identity_endpoint1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289A854A740>
+
+    def test_desktop_identity_endpoint_rejects_remote_or_malformed_challenges(
+        tmp_path: Path,
+        monkeypatch,
+    ) -> None:
+        owner = _owner(tmp_path, monkeypatch)
+        owner.acquire()
+        app = create_gateway_app(GatewayConfig(host="127.0.0.1"))
+        app.state.desktop_gateway_ownership = owner
+    
+        try:
+>           with TestClient(app, client=_REMOTE_PEER) as client:
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_desktop_ownership.py:326: TypeError
+__ test_desktop_shutdown_requires_nonce_proof_and_uses_distinct_hmac_domain ___
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_desktop_shutdown_requires0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000289A8548520>
+
+    def test_desktop_shutdown_requires_nonce_proof_and_uses_distinct_hmac_domain(
+        tmp_path: Path,
+        monkeypatch,
+    ) -> None:
+        owner = _owner(tmp_path, monkeypatch)
+        owner.acquire()
+        calls: list[str] = []
+        config = GatewayConfig(
+            host="127.0.0.1",
+            auth={"mode": "token", "token": "unrelated-http-token"},
+        )
+        app = create_gateway_app(config)
+        app.state.desktop_gateway_ownership = owner
+        app.state.request_shutdown = calls.append
+        valid_proof = hmac.new(
+            _NONCE.encode("ascii"),
+            canonical_shutdown_payload(owner.public_record, _CHALLENGE),
+            hashlib.sha256,
+        ).hexdigest()
+        identity_proof = hmac.new(
+            _NONCE.encode("ascii"),
+            canonical_identity_payload(owner.public_record, _CHALLENGE),
+            hashlib.sha256,
+        ).hexdigest()
+    
+        try:
+>           with TestClient(app, client=_OWNER_PEER) as client:
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_desktop_ownership.py:375: TypeError
+_____________ test_named_token_authenticates_http_bearer_boundary _____________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_named_token_authenticates0')
+
+    def test_named_token_authenticates_http_bearer_boundary(tmp_path) -> None:
+        issued = TokenStore(tmp_path / "sessions.db").create(
+            name="HTTP client",
+            roles={"operator"},
+            scopes={"operator.read"},
+            capabilities={"task.read"},
+        )
+        config = GatewayConfig(
+            host="0.0.0.0",
+            state_dir=str(tmp_path),
+            auth=AuthConfig(mode="token", token="legacy"),
+        )
+    
+        async def whoami(request):
+            principal = request.state.principal
+            return JSONResponse(
+                {
+                    "publicId": principal.token_public_id,
+                    "capabilities": sorted(principal.capabilities),
+                }
+            )
+    
+        app = Starlette(routes=[Route("/api/whoami", whoami)])
+        app.add_middleware(AuthMiddleware, config=config)
+    
+>       with TestClient(app, client=("192.168.1.7", 50000)) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_named_tokens.py:129: TypeError
+____________________ test_foreign_origin_is_rejected[chat] ____________________
+
+path = '/api/chat', body = {'sessionKey': 's', 'message': 'hi'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_foreign_origin_is_rejected(path: str, body: dict | None) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+__________________ test_foreign_origin_is_rejected[shutdown] __________________
+
+path = '/api/system/shutdown', body = None
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_foreign_origin_is_rejected(path: str, body: dict | None) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+______________ test_foreign_origin_is_rejected[channels-logout] _______________
+
+path = '/api/channels/logout', body = {'channel': 'nope'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_foreign_origin_is_rejected(path: str, body: dict | None) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+__________ test_foreign_origin_is_rejected[channel-pairing-approve] ___________
+
+path = '/api/channels/pairings/approve'
+body = {'channelName': 'nope', 'pairingId': 'missing'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_foreign_origin_is_rejected(path: str, body: dict | None) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+___________ test_foreign_origin_is_rejected[channel-pairing-revoke] ___________
+
+path = '/api/channels/pairings/revoke'
+body = {'channelName': 'nope', 'pairingId': 'missing'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_foreign_origin_is_rejected(path: str, body: dict | None) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_____________ test_foreign_origin_is_rejected[approvals-settings] _____________
+
+path = '/api/approvals/settings', body = {'mode': 'prompt'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_foreign_origin_is_rejected(path: str, body: dict | None) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_____________ test_foreign_origin_is_rejected[approvals-resolve] ______________
+
+path = '/api/approvals/resolve', body = {'id': 'missing', 'approved': False}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_foreign_origin_is_rejected(path: str, body: dict | None) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_______________ test_foreign_origin_is_rejected[elevated-mode] ________________
+
+path = '/api/elevated-mode'
+body = {'sessionKey': 'agent:main:test', 'mode': 'off'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_foreign_origin_is_rejected(path: str, body: dict | None) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+___________________ test_foreign_origin_is_rejected[upload] ___________________
+
+path = '/api/v1/files/upload', body = None
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_foreign_origin_is_rejected(path: str, body: dict | None) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+______________ test_foreign_origin_is_rejected[audio-transcribe] ______________
+
+path = '/api/audio/transcribe', body = None
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_foreign_origin_is_rejected(path: str, body: dict | None) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_______________ test_foreign_origin_is_rejected[artifact-open] ________________
+
+path = '/api/v1/artifacts/a-missing/open', body = {}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_foreign_origin_is_rejected(path: str, body: dict | None) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_____________ test_foreign_origin_is_rejected[diagnostics-bundle] _____________
+
+path = '/api/v1/diagnostics/bundle', body = {}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_foreign_origin_is_rejected(path: str, body: dict | None) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+___________________ test_same_origin_passes_the_guard[chat] ___________________
+
+path = '/api/chat', body = {'sessionKey': 's', 'message': 'hi'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_same_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # The gateway-served Web UI always sends its own origin; it must never
+        # trip the guard. Handlers may still fail later for unrelated reasons
+        # (missing session manager, audio disabled, unknown ids) but never with
+        # the guard's marker.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_________________ test_same_origin_passes_the_guard[shutdown] _________________
+
+path = '/api/system/shutdown', body = None
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_same_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # The gateway-served Web UI always sends its own origin; it must never
+        # trip the guard. Handlers may still fail later for unrelated reasons
+        # (missing session manager, audio disabled, unknown ids) but never with
+        # the guard's marker.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_____________ test_same_origin_passes_the_guard[channels-logout] ______________
+
+path = '/api/channels/logout', body = {'channel': 'nope'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_same_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # The gateway-served Web UI always sends its own origin; it must never
+        # trip the guard. Handlers may still fail later for unrelated reasons
+        # (missing session manager, audio disabled, unknown ids) but never with
+        # the guard's marker.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_________ test_same_origin_passes_the_guard[channel-pairing-approve] __________
+
+path = '/api/channels/pairings/approve'
+body = {'channelName': 'nope', 'pairingId': 'missing'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_same_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # The gateway-served Web UI always sends its own origin; it must never
+        # trip the guard. Handlers may still fail later for unrelated reasons
+        # (missing session manager, audio disabled, unknown ids) but never with
+        # the guard's marker.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+__________ test_same_origin_passes_the_guard[channel-pairing-revoke] __________
+
+path = '/api/channels/pairings/revoke'
+body = {'channelName': 'nope', 'pairingId': 'missing'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_same_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # The gateway-served Web UI always sends its own origin; it must never
+        # trip the guard. Handlers may still fail later for unrelated reasons
+        # (missing session manager, audio disabled, unknown ids) but never with
+        # the guard's marker.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+____________ test_same_origin_passes_the_guard[approvals-settings] ____________
+
+path = '/api/approvals/settings', body = {'mode': 'prompt'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_same_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # The gateway-served Web UI always sends its own origin; it must never
+        # trip the guard. Handlers may still fail later for unrelated reasons
+        # (missing session manager, audio disabled, unknown ids) but never with
+        # the guard's marker.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+____________ test_same_origin_passes_the_guard[approvals-resolve] _____________
+
+path = '/api/approvals/resolve', body = {'id': 'missing', 'approved': False}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_same_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # The gateway-served Web UI always sends its own origin; it must never
+        # trip the guard. Handlers may still fail later for unrelated reasons
+        # (missing session manager, audio disabled, unknown ids) but never with
+        # the guard's marker.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+______________ test_same_origin_passes_the_guard[elevated-mode] _______________
+
+path = '/api/elevated-mode'
+body = {'sessionKey': 'agent:main:test', 'mode': 'off'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_same_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # The gateway-served Web UI always sends its own origin; it must never
+        # trip the guard. Handlers may still fail later for unrelated reasons
+        # (missing session manager, audio disabled, unknown ids) but never with
+        # the guard's marker.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+__________________ test_same_origin_passes_the_guard[upload] __________________
+
+path = '/api/v1/files/upload', body = None
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_same_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # The gateway-served Web UI always sends its own origin; it must never
+        # trip the guard. Handlers may still fail later for unrelated reasons
+        # (missing session manager, audio disabled, unknown ids) but never with
+        # the guard's marker.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_____________ test_same_origin_passes_the_guard[audio-transcribe] _____________
+
+path = '/api/audio/transcribe', body = None
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_same_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # The gateway-served Web UI always sends its own origin; it must never
+        # trip the guard. Handlers may still fail later for unrelated reasons
+        # (missing session manager, audio disabled, unknown ids) but never with
+        # the guard's marker.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+______________ test_same_origin_passes_the_guard[artifact-open] _______________
+
+path = '/api/v1/artifacts/a-missing/open', body = {}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_same_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # The gateway-served Web UI always sends its own origin; it must never
+        # trip the guard. Handlers may still fail later for unrelated reasons
+        # (missing session manager, audio disabled, unknown ids) but never with
+        # the guard's marker.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+____________ test_same_origin_passes_the_guard[diagnostics-bundle] ____________
+
+path = '/api/v1/diagnostics/bundle', body = {}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_same_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # The gateway-served Web UI always sends its own origin; it must never
+        # trip the guard. Handlers may still fail later for unrelated reasons
+        # (missing session manager, audio disabled, unknown ids) but never with
+        # the guard's marker.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+__________________ test_absent_origin_passes_the_guard[chat] __________________
+
+path = '/api/chat', body = {'sessionKey': 's', 'message': 'hi'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_absent_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # curl and the desktop client's Node fetch send no Origin header; they are
+        # not browser-mediated and must keep working.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+________________ test_absent_origin_passes_the_guard[shutdown] ________________
+
+path = '/api/system/shutdown', body = None
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_absent_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # curl and the desktop client's Node fetch send no Origin header; they are
+        # not browser-mediated and must keep working.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+____________ test_absent_origin_passes_the_guard[channels-logout] _____________
+
+path = '/api/channels/logout', body = {'channel': 'nope'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_absent_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # curl and the desktop client's Node fetch send no Origin header; they are
+        # not browser-mediated and must keep working.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+________ test_absent_origin_passes_the_guard[channel-pairing-approve] _________
+
+path = '/api/channels/pairings/approve'
+body = {'channelName': 'nope', 'pairingId': 'missing'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_absent_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # curl and the desktop client's Node fetch send no Origin header; they are
+        # not browser-mediated and must keep working.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_________ test_absent_origin_passes_the_guard[channel-pairing-revoke] _________
+
+path = '/api/channels/pairings/revoke'
+body = {'channelName': 'nope', 'pairingId': 'missing'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_absent_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # curl and the desktop client's Node fetch send no Origin header; they are
+        # not browser-mediated and must keep working.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+___________ test_absent_origin_passes_the_guard[approvals-settings] ___________
+
+path = '/api/approvals/settings', body = {'mode': 'prompt'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_absent_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # curl and the desktop client's Node fetch send no Origin header; they are
+        # not browser-mediated and must keep working.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+___________ test_absent_origin_passes_the_guard[approvals-resolve] ____________
+
+path = '/api/approvals/resolve', body = {'id': 'missing', 'approved': False}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_absent_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # curl and the desktop client's Node fetch send no Origin header; they are
+        # not browser-mediated and must keep working.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_____________ test_absent_origin_passes_the_guard[elevated-mode] ______________
+
+path = '/api/elevated-mode'
+body = {'sessionKey': 'agent:main:test', 'mode': 'off'}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_absent_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # curl and the desktop client's Node fetch send no Origin header; they are
+        # not browser-mediated and must keep working.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_________________ test_absent_origin_passes_the_guard[upload] _________________
+
+path = '/api/v1/files/upload', body = None
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_absent_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # curl and the desktop client's Node fetch send no Origin header; they are
+        # not browser-mediated and must keep working.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+____________ test_absent_origin_passes_the_guard[audio-transcribe] ____________
+
+path = '/api/audio/transcribe', body = None
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_absent_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # curl and the desktop client's Node fetch send no Origin header; they are
+        # not browser-mediated and must keep working.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_____________ test_absent_origin_passes_the_guard[artifact-open] ______________
+
+path = '/api/v1/artifacts/a-missing/open', body = {}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_absent_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # curl and the desktop client's Node fetch send no Origin header; they are
+        # not browser-mediated and must keep working.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+___________ test_absent_origin_passes_the_guard[diagnostics-bundle] ___________
+
+path = '/api/v1/diagnostics/bundle', body = {}
+
+    @pytest.mark.parametrize(("path", "body"), _PROTECTED_ENDPOINTS)
+    def test_absent_origin_passes_the_guard(path: str, body: dict | None) -> None:
+        # curl and the desktop client's Node fetch send no Origin header; they are
+        # not browser-mediated and must keep working.
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+___________ test_foreign_origin_never_reaches_the_shutdown_trigger ____________
+
+    def test_foreign_origin_never_reaches_the_shutdown_trigger() -> None:
+        # End-to-end CSRF proof on the most destructive route: the drain trigger
+        # must not fire for a cross-origin request, and must fire for the
+        # same-origin Web UI and for an Origin-less client.
+        calls: list[str] = []
+        app = create_gateway_app(GatewayConfig())
+        app.state.request_shutdown = calls.append
+    
+>       with TestClient(app, base_url=_SAME_ORIGIN, client=_OWNER_PEER) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:145: TypeError
+________________ test_configured_extra_origin_passes_the_guard ________________
+
+    def test_configured_extra_origin_passes_the_guard() -> None:
+        # An operator hosting a separate frontend lists its origin explicitly;
+        # the guard honors that deliberate choice.
+        config = GatewayConfig()
+        config.cors.allowed_origins = ["https://frontend.example"]
+>       with _client(config) as client:
+             ^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:162: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = GatewayConfig(tls=TlsConfig(keyfile='', certfile=''), host='127.0.0.1', port=18791, version='0.0.0+unknown', debug=Fal...D:\\temp\\pytest-of-Administrator\\pytest-0\\test_configured_extra_origin_p0\\synthetic-config.toml', config_version=1)
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_______________ test_wildcard_origin_does_not_bypass_the_guard ________________
+
+    def test_wildcard_origin_does_not_bypass_the_guard() -> None:
+        # "*" widens CORS response headers only; it must never turn off the
+        # same-origin check, or the drive-by exposure returns.
+        config = GatewayConfig()
+        config.cors.allowed_origins = ["*"]
+>       with _client(config) as client:
+             ^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = GatewayConfig(tls=TlsConfig(keyfile='', certfile=''), host='127.0.0.1', port=18791, version='0.0.0+unknown', debug=Fal...D:\\temp\\pytest-of-Administrator\\pytest-0\\test_wildcard_origin_does_not_0\\synthetic-config.toml', config_version=1)
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+---------------------------- Captured stdout call -----------------------------
+2026-11-23 18:54:58 [warning  ] gateway.cors_wildcard_ignored  category=cors_wildcard_not_permitted
+_____________ test_malformed_or_non_http_origin_is_rejected[null] _____________
+
+origin = 'null'
+
+    @pytest.mark.parametrize(
+        "origin",
+        [
+            "null",
+            "http://127.0.0.1:18791/path",
+            "http://127.0.0.1:18791?query",
+            "http://127.0.0.1:18791#fragment",
+            "http://user@127.0.0.1:18791",
+            "ws://127.0.0.1:18791",
+            "not an origin",
+        ],
+    )
+    def test_malformed_or_non_http_origin_is_rejected(origin: str) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:201: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_ test_malformed_or_non_http_origin_is_rejected[http://127.0.0.1:18791/path] __
+
+origin = 'http://127.0.0.1:18791/path'
+
+    @pytest.mark.parametrize(
+        "origin",
+        [
+            "null",
+            "http://127.0.0.1:18791/path",
+            "http://127.0.0.1:18791?query",
+            "http://127.0.0.1:18791#fragment",
+            "http://user@127.0.0.1:18791",
+            "ws://127.0.0.1:18791",
+            "not an origin",
+        ],
+    )
+    def test_malformed_or_non_http_origin_is_rejected(origin: str) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:201: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_ test_malformed_or_non_http_origin_is_rejected[http://127.0.0.1:18791?query] _
+
+origin = 'http://127.0.0.1:18791?query'
+
+    @pytest.mark.parametrize(
+        "origin",
+        [
+            "null",
+            "http://127.0.0.1:18791/path",
+            "http://127.0.0.1:18791?query",
+            "http://127.0.0.1:18791#fragment",
+            "http://user@127.0.0.1:18791",
+            "ws://127.0.0.1:18791",
+            "not an origin",
+        ],
+    )
+    def test_malformed_or_non_http_origin_is_rejected(origin: str) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:201: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_ test_malformed_or_non_http_origin_is_rejected[http://127.0.0.1:18791#fragment] _
+
+origin = 'http://127.0.0.1:18791#fragment'
+
+    @pytest.mark.parametrize(
+        "origin",
+        [
+            "null",
+            "http://127.0.0.1:18791/path",
+            "http://127.0.0.1:18791?query",
+            "http://127.0.0.1:18791#fragment",
+            "http://user@127.0.0.1:18791",
+            "ws://127.0.0.1:18791",
+            "not an origin",
+        ],
+    )
+    def test_malformed_or_non_http_origin_is_rejected(origin: str) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:201: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_ test_malformed_or_non_http_origin_is_rejected[http://user@127.0.0.1:18791] __
+
+origin = 'http://user@127.0.0.1:18791'
+
+    @pytest.mark.parametrize(
+        "origin",
+        [
+            "null",
+            "http://127.0.0.1:18791/path",
+            "http://127.0.0.1:18791?query",
+            "http://127.0.0.1:18791#fragment",
+            "http://user@127.0.0.1:18791",
+            "ws://127.0.0.1:18791",
+            "not an origin",
+        ],
+    )
+    def test_malformed_or_non_http_origin_is_rejected(origin: str) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:201: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+_____ test_malformed_or_non_http_origin_is_rejected[ws://127.0.0.1:18791] _____
+
+origin = 'ws://127.0.0.1:18791'
+
+    @pytest.mark.parametrize(
+        "origin",
+        [
+            "null",
+            "http://127.0.0.1:18791/path",
+            "http://127.0.0.1:18791?query",
+            "http://127.0.0.1:18791#fragment",
+            "http://user@127.0.0.1:18791",
+            "ws://127.0.0.1:18791",
+            "not an origin",
+        ],
+    )
+    def test_malformed_or_non_http_origin_is_rejected(origin: str) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:201: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+________ test_malformed_or_non_http_origin_is_rejected[not an origin] _________
+
+origin = 'not an origin'
+
+    @pytest.mark.parametrize(
+        "origin",
+        [
+            "null",
+            "http://127.0.0.1:18791/path",
+            "http://127.0.0.1:18791?query",
+            "http://127.0.0.1:18791#fragment",
+            "http://user@127.0.0.1:18791",
+            "ws://127.0.0.1:18791",
+            "not an origin",
+        ],
+    )
+    def test_malformed_or_non_http_origin_is_rejected(origin: str) -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:201: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+____ test_shared_middleware_guards_dynamically_registered_mutation_routes _____
+
+    def test_shared_middleware_guards_dynamically_registered_mutation_routes() -> None:
+        calls: list[str] = []
+    
+        async def mutate(_request):
+            calls.append("called")
+            return JSONResponse({"ok": True})
+    
+        app = create_gateway_app(
+            GatewayConfig(),
+            extra_routes=[Route("/dynamic-mutation", mutate, methods=["POST"])],
+        )
+>       with TestClient(app, client=_OWNER_PEER) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:223: TypeError
+__________________ test_default_config_emits_no_cors_headers __________________
+
+    def test_default_config_emits_no_cors_headers() -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:239: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+__________ test_explicitly_configured_origin_still_gets_cors_headers __________
+
+    def test_explicitly_configured_origin_still_gets_cors_headers() -> None:
+        # Upgrade compatibility: users who pinned origins in their TOML keep a
+        # working cross-origin deployment.
+        config = GatewayConfig()
+        config.cors.allowed_origins = ["https://frontend.example"]
+>       with _client(config) as client:
+             ^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:251: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = GatewayConfig(tls=TlsConfig(keyfile='', certfile=''), host='127.0.0.1', port=18791, version='0.0.0+unknown', debug=Fal...D:\\temp\\pytest-of-Administrator\\pytest-0\\test_explicitly_configured_ori0\\synthetic-config.toml', config_version=1)
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+________ test_wildcard_without_credentials_does_not_emit_cors_headers _________
+
+    def test_wildcard_without_credentials_does_not_emit_cors_headers() -> None:
+        config = GatewayConfig()
+        config.cors.allowed_origins = ["*"]
+        config.cors.allow_credentials = False
+    
+>       with _client(config) as client:
+             ^^^^^^^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:290: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = GatewayConfig(tls=TlsConfig(keyfile='', certfile=''), host='127.0.0.1', port=18791, version='0.0.0+unknown', debug=Fal...D:\\temp\\pytest-of-Administrator\\pytest-0\\test_wildcard_without_credenti0\\synthetic-config.toml', config_version=1)
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+---------------------------- Captured stdout call -----------------------------
+2026-11-23 18:54:58 [warning  ] gateway.cors_wildcard_ignored  category=cors_wildcard_not_permitted
+________ test_matching_host_and_origin_cannot_rebind_loopback_gateway _________
+
+    def test_matching_host_and_origin_cannot_rebind_loopback_gateway() -> None:
+>       with _client() as client:
+             ^^^^^^^^^
+
+tests\test_gateway\test_origin_guard.py:298: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+config = None
+
+    def _client(config: GatewayConfig | None = None) -> TestClient:
+>       return TestClient(
+            create_gateway_app(config or GatewayConfig()),
+            base_url=_SAME_ORIGIN,
+            client=_OWNER_PEER,
+        )
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:83: TypeError
+______ test_wildcard_bind_rejects_unconfigured_hostname_from_remote_peer ______
+
+    def test_wildcard_bind_rejects_unconfigured_hostname_from_remote_peer() -> None:
+        config = GatewayConfig()
+        config.host = "0.0.0.0"
+        app = create_gateway_app(config)
+    
+>       with TestClient(
+            app,
+            base_url="http://192.0.2.10:18791",
+            client=("192.0.2.20", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:317: TypeError
+_____________ test_wildcard_bind_accepts_same_origin_ip_authority _____________
+
+    def test_wildcard_bind_accepts_same_origin_ip_authority() -> None:
+        calls: list[str] = []
+    
+        async def mutate(_request):
+            calls.append("called")
+            return JSONResponse({"ok": True})
+    
+        config = GatewayConfig()
+        config.host = "0.0.0.0"
+        app = create_gateway_app(
+            config,
+            extra_routes=[Route("/dynamic-mutation", mutate, methods=["POST"])],
+        )
+>       with TestClient(
+            app,
+            base_url="http://192.0.2.10:18791",
+            client=("192.0.2.20", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:351: TypeError
+_________ test_wildcard_bind_accepts_explicit_custom_hostname_origin __________
+
+    def test_wildcard_bind_accepts_explicit_custom_hostname_origin() -> None:
+        calls: list[str] = []
+    
+        async def mutate(_request):
+            calls.append("called")
+            return JSONResponse({"ok": True})
+    
+        config = GatewayConfig()
+        config.host = "0.0.0.0"
+        config.cors.allowed_origins = ["https://control.example"]
+        app = create_gateway_app(
+            config,
+            extra_routes=[Route("/dynamic-mutation", mutate, methods=["POST"])],
+        )
+>       with TestClient(
+            app,
+            base_url="https://control.example",
+            client=("192.0.2.20", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_origin_guard.py:379: TypeError
+__ test_root_mounted_ui_keeps_registered_api_and_preview_controls_protected ___
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_root_mounted_ui_keeps_reg0')
+
+    def test_root_mounted_ui_keeps_registered_api_and_preview_controls_protected(
+        tmp_path: Path,
+    ) -> None:
+        app = create_gateway_app(_config(tmp_path))
+    
+>       with TestClient(
+            app,
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_root_control_ui_security.py:25: TypeError
+_______________ test_sandbox_v2_policy_get_update_and_conflict ________________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-0/test_sandbox_v2_policy_get_upd0')
+
+    def test_sandbox_v2_policy_get_update_and_conflict(tmp_path) -> None:
+        config = GatewayConfig(
+            host="127.0.0.1",
+            state_dir=str(tmp_path),
+        )
+    
+>       with TestClient(
+            create_gateway_app(config),
+            base_url="http://127.0.0.1:18791",
+            client=("127.0.0.1", 51000),
+        ) as client:
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_sandbox_v2_routes.py:15: TypeError
+_______________ test_shutdown_endpoint_triggers_drain_for_owner _______________
+
+    def test_shutdown_endpoint_triggers_drain_for_owner() -> None:
+        calls: list[str] = []
+        app = _app(trigger=calls.append)
+    
+>       with TestClient(app, client=_OWNER_PEER) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_shutdown_endpoint.py:34: TypeError
+__________________ test_shutdown_endpoint_rejects_non_owner ___________________
+
+    def test_shutdown_endpoint_rejects_non_owner() -> None:
+        calls: list[str] = []
+        app = _app(trigger=calls.append)
+    
+>       with TestClient(app, client=_REMOTE_PEER) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_shutdown_endpoint.py:47: TypeError
+_____________ test_shutdown_endpoint_unavailable_without_run_loop _____________
+
+    def test_shutdown_endpoint_unavailable_without_run_loop() -> None:
+        # No request_shutdown attached (app built without a server, as in embedded
+        # run=False use): the owner gets a clean 503, not a 500.
+        app = _app(trigger=None)
+    
+>       with TestClient(app, client=_OWNER_PEER) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_shutdown_endpoint.py:60: TypeError
+_____________________ test_shutdown_endpoint_rejects_get ______________________
+
+    def test_shutdown_endpoint_rejects_get() -> None:
+        app = _app(trigger=lambda _reason: None)
+    
+>       with TestClient(app, client=_OWNER_PEER) as client:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: TestClient.__init__() got an unexpected keyword argument 'client'
+
+tests\test_gateway\test_shutdown_endpoint.py:69: TypeError
+============================== warnings summary ===============================
+C:\Python314\Lib\site-packages\starlette\formparsers.py:12
+  C:\Python314\Lib\site-packages\starlette\formparsers.py:12: PendingDeprecationWarning: Please use `import python_multipart` instead.
+    import multipart
+
+tests/test_gateway/test_api_chat.py: 572 warnings
+tests/test_gateway/test_api_sessions.py: 285 warnings
+tests/test_gateway/test_approval_event_push.py: 93 warnings
+tests/test_gateway/test_artifact_preview.py: 95 warnings
+tests/test_gateway/test_artifact_preview_middleware.py: 60 warnings
+tests/test_gateway/test_artifact_thumbnails.py: 12 warnings
+tests/test_gateway/test_artifacts_download.py: 30 warnings
+tests/test_gateway/test_attachment_download.py: 9 warnings
+tests/test_gateway/test_audio_transcription_route.py: 9 warnings
+tests/test_gateway/test_boot_windows_long_paths.py: 91 warnings
+tests/test_gateway/test_bundle_routes.py: 1302 warnings
+tests/test_gateway/test_design.py: 78 warnings
+tests/test_gateway/test_desktop_ownership.py: 372 warnings
+tests/test_gateway/test_named_tokens.py: 1 warning
+tests/test_gateway/test_office_routes.py: 56 warnings
+tests/test_gateway/test_origin_guard.py: 5304 warnings
+tests/test_gateway/test_rate_limit_approvals.py: 4 warnings
+tests/test_gateway/test_readiness.py: 568 warnings
+tests/test_gateway/test_root_control_ui_security.py: 92 warnings
+tests/test_gateway/test_router_boot.py: 637 warnings
+tests/test_gateway/test_rpc_catchall_logging.py: 3 warnings
+tests/test_gateway/test_sandbox_v2_routes.py: 93 warnings
+tests/test_gateway/test_security_headers.py: 79 warnings
+tests/test_gateway/test_shutdown_endpoint.py: 372 warnings
+tests/test_gateway/test_static_cache_header.py: 46 warnings
+tests/test_gateway/test_static_mime_hardening.py: 86 warnings
+tests/test_gateway/test_studio.py: 16 warnings
+tests/test_gateway/test_studio_continuity.py: 80 warnings
+tests/test_gateway/test_studio_selection.py: 48 warnings
+tests/test_gateway/test_update_endpoint.py: 570 warnings
+tests/test_gateway/test_uploads_endpoint.py: 248 warnings
+tests/test_gateway/test_windows_long_media_paths.py: 5 warnings
+  C:\Python314\Lib\site-packages\starlette\_utils.py:40: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    return asyncio.iscoroutinefunction(obj) or (callable(obj) and asyncio.iscoroutinefunction(obj.__call__))
+
+tests/test_gateway/test_channel_dispatch_realtime.py::test_direct_channel_revalidates_post_accept_retarget_before_tool_context
+  C:\Python314\Lib\site-packages\_pytest\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-67 (_readerthread)
+  
+  Traceback (most recent call last):
+    File "C:\Python314\Lib\threading.py", line 1081, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "C:\Python314\Lib\threading.py", line 1023, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Python314\Lib\subprocess.py", line 1613, in _readerthread
+      buffer.append(fh.read())
+                    ~~~~~~~^^
+    File "<frozen codecs>", line 325, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb4 in position 177: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_gateway/test_config_version.py::test_migrate_twice_equals_migrate_once[memory-deprecated]
+  C:\Python314\Lib\site-packages\pluggy\_callers.py:121: DeprecationWarning: OpenSquilla: 2 legacy memory.* config field(s) ignored (e.g. memory.cost.embedding_cache, memory.prefetch_enabled); see D:\temp\pytest-of-Administrator\pytest-0\test_migrate_twice_equals_migr3\logs for details. These fields will be removed in 0.2.0.
+    res = hook_impl.function(*args)
+
+tests/test_gateway/test_config_version.py::test_migrate_twice_equals_migrate_once[token-saving]
+  C:\Python314\Lib\site-packages\pluggy\_callers.py:121: DeprecationWarning: OpenSquilla: 2 legacy agent_token_saving.tool_result_compression_* config field(s) migrated or ignored (e.g. agent_token_saving.tool_result_compression_enabled, agent_token_saving.tool_result_compression_summary_input_max_chars); see D:\temp\pytest-of-Administrator\pytest-0\test_migrate_twice_equals_migr4\logs for details. Tokenjuice projection is now the built-in tool-result path.
+    res = hook_impl.function(*args)
+
+tests/test_gateway/test_desktop_ownership.py::test_gateway_cli_removes_record_after_profile_writer_lock_exits
+  C:\Python314\Lib\site-packages\typer\__init__.py:24: DeprecationWarning: 'click.utils.get_binary_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_binary_stream as get_binary_stream
+
+tests/test_gateway/test_desktop_ownership.py::test_gateway_cli_removes_record_after_profile_writer_lock_exits
+  C:\Python314\Lib\site-packages\typer\__init__.py:25: DeprecationWarning: 'click.utils.get_text_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_text_stream as get_text_stream
+
+tests/test_gateway/test_project_workspace_execution.py::test_queued_turn_revalidates_windows_junction_before_tool_context
+  C:\Python314\Lib\site-packages\_pytest\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-255 (_readerthread)
+  
+  Traceback (most recent call last):
+    File "C:\Python314\Lib\threading.py", line 1081, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "C:\Python314\Lib\threading.py", line 1023, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Python314\Lib\subprocess.py", line 1613, in _readerthread
+      buffer.append(fh.read())
+                    ~~~~~~~^^
+    File "<frozen codecs>", line 325, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb4 in position 177: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_gateway/test_project_workspace_execution.py::test_direct_web_turn_revalidates_windows_junction_after_acceptance
+  C:\Python314\Lib\site-packages\_pytest\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-259 (_readerthread)
+  
+  Traceback (most recent call last):
+    File "C:\Python314\Lib\threading.py", line 1081, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "C:\Python314\Lib\threading.py", line 1023, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Python314\Lib\subprocess.py", line 1613, in _readerthread
+      buffer.append(fh.read())
+                    ~~~~~~~^^
+    File "<frozen codecs>", line 325, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb4 in position 177: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_gateway/test_router_boot.py::test_uvicorn_listener_callback_observes_a_real_bound_socket
+  C:\Python314\Lib\site-packages\websockets\legacy\__init__.py:6: DeprecationWarning: websockets.legacy is deprecated; see https://websockets.readthedocs.io/en/stable/howto/upgrade.html for upgrade instructions
+    warnings.warn(  # deprecated in 14.0 - 2024-11-09
+
+tests/test_gateway/test_router_boot.py::test_uvicorn_listener_callback_observes_a_real_bound_socket
+  C:\Python314\Lib\site-packages\uvicorn\protocols\websockets\websockets_impl.py:16: DeprecationWarning: websockets.server.WebSocketServerProtocol is deprecated
+    from websockets.server import WebSocketServerProtocol
+
+tests/test_gateway/test_router_boot.py::test_uvicorn_listener_callback_observes_a_real_bound_socket
+  C:\Python314\Lib\site-packages\uvicorn\config.py:455: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    use_asgi_3 = asyncio.iscoroutinefunction(self.loaded_app)
+
+tests/test_gateway/test_router_tier_presets.py::test_mixed_tiers_without_profile_round_trip_untouched
+  C:\Python314\Lib\site-packages\_pytest\python.py:167: DeprecationWarning: OpenSquilla: 1 legacy memory.* config field(s) ignored (e.g. memory.auto_recall_enabled); see D:\temp\opensquilla-pytest-43696\state\logs for details. These fields will be removed in 0.2.0.
+    result = testfunction(**testargs)
+
+tests/test_gateway/test_rpc_workspaces.py::test_validated_workspace_rejects_windows_junction_retarget
+  C:\Python314\Lib\site-packages\_pytest\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-572 (_readerthread)
+  
+  Traceback (most recent call last):
+    File "C:\Python314\Lib\threading.py", line 1081, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "C:\Python314\Lib\threading.py", line 1023, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Python314\Lib\subprocess.py", line 1613, in _readerthread
+      buffer.append(fh.read())
+                    ~~~~~~~^^
+    File "<frozen codecs>", line 325, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb4 in position 177: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_gateway/test_approval_event_push.py::test_approvals_http_snapshot_uses_safe_display_projection
+FAILED tests/test_gateway/test_artifact_preview.py::test_offline_lease_serves_html_without_gateway_credentials
+FAILED tests/test_gateway/test_artifact_preview.py::test_legacy_single_file_with_local_dependencies_is_explicitly_partial
+FAILED tests/test_gateway/test_artifact_preview.py::test_full_loopback_lease_uses_isolated_random_localhost_origin
+FAILED tests/test_gateway/test_artifact_preview.py::test_https_loopback_webui_can_use_full_preview_mode
+FAILED tests/test_gateway/test_artifact_preview.py::test_full_web_preview_origin_can_clear_site_data_before_revoke
+FAILED tests/test_gateway/test_artifact_preview.py::test_public_web_request_is_rejected_before_preview_creation
+FAILED tests/test_gateway/test_artifact_preview.py::test_desktop_originless_loopback_request_can_use_full_mode
+FAILED tests/test_gateway/test_artifact_preview.py::test_desktop_offline_uses_loopback_transport_and_serves_resources
+FAILED tests/test_gateway/test_artifact_preview.py::test_force_offline_keeps_desktop_on_loopback_transport
+FAILED tests/test_gateway/test_artifact_preview.py::test_create_rejects_cross_origin_before_allocating_lease
+FAILED tests/test_gateway/test_artifact_preview.py::test_lease_limit_is_scoped_per_session
+FAILED tests/test_gateway/test_artifact_preview.py::test_renew_and_delete_require_the_original_session_scope
+FAILED tests/test_gateway/test_artifact_preview.py::test_idle_expiry_returns_gone_while_unknown_tokens_return_not_found
+FAILED tests/test_gateway/test_artifact_preview.py::test_resource_integrity_failure_is_409_and_does_not_leak_paths
+FAILED tests/test_gateway/test_artifact_preview.py::test_missing_manifest_entry_blob_rejects_lease_as_integrity_failure
+FAILED tests/test_gateway/test_artifact_preview.py::test_corrupt_non_entry_bundle_member_rejects_lease_before_issuance
+FAILED tests/test_gateway/test_artifact_preview.py::test_spa_fallback_applies_only_to_document_navigation
+FAILED tests/test_gateway/test_artifact_preview.py::test_bundle_manifest_resources_are_served_by_logical_path
+FAILED tests/test_gateway/test_artifact_preview.py::test_unknown_bundle_version_is_not_misreported_as_a_complete_preview
+FAILED tests/test_gateway/test_artifacts_download.py::test_artifact_download_serves_file_response_headers_and_ranges
+FAILED tests/test_gateway/test_artifacts_download.py::test_artifact_native_open_owner_opens_html_copy
+FAILED tests/test_gateway/test_artifacts_download.py::test_artifact_native_open_requires_auth_and_owner
+FAILED tests/test_gateway/test_artifacts_download.py::test_artifact_native_open_requires_session_scope_and_integrity
+FAILED tests/test_gateway/test_artifacts_download.py::test_artifact_native_open_rejects_non_html_artifacts
+FAILED tests/test_gateway/test_artifacts_download.py::test_artifact_native_open_opener_failure_does_not_leak_path
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_returns_zip_for_loopback_owner
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_honors_include_content
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_include_content_requires_json_true
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_defaults_to_metadata_tier
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_clamps_days
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_non_finite_days_uses_default
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_rejects_cross_origin_browser_request
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_rejects_same_host_different_port_origin
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_allows_same_origin_request
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_rejects_non_owner
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_rejects_remote_peer
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_cleans_temp_after_serve
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_generation_failure_returns_500_and_cleans_temp
+FAILED tests/test_gateway/test_bundle_routes.py::test_bundle_route_rejects_get
+FAILED tests/test_gateway/test_desktop_ownership.py::test_desktop_identity_endpoint_returns_verified_path_free_proof
+FAILED tests/test_gateway/test_desktop_ownership.py::test_desktop_identity_endpoint_is_unavailable_without_desktop_record
+FAILED tests/test_gateway/test_desktop_ownership.py::test_desktop_identity_endpoint_rejects_remote_or_malformed_challenges
+FAILED tests/test_gateway/test_desktop_ownership.py::test_desktop_shutdown_requires_nonce_proof_and_uses_distinct_hmac_domain
+FAILED tests/test_gateway/test_named_tokens.py::test_named_token_authenticates_http_bearer_boundary
+FAILED tests/test_gateway/test_origin_guard.py::test_foreign_origin_is_rejected[chat]
+FAILED tests/test_gateway/test_origin_guard.py::test_foreign_origin_is_rejected[shutdown]
+FAILED tests/test_gateway/test_origin_guard.py::test_foreign_origin_is_rejected[channels-logout]
+FAILED tests/test_gateway/test_origin_guard.py::test_foreign_origin_is_rejected[channel-pairing-approve]
+FAILED tests/test_gateway/test_origin_guard.py::test_foreign_origin_is_rejected[channel-pairing-revoke]
+FAILED tests/test_gateway/test_origin_guard.py::test_foreign_origin_is_rejected[approvals-settings]
+FAILED tests/test_gateway/test_origin_guard.py::test_foreign_origin_is_rejected[approvals-resolve]
+FAILED tests/test_gateway/test_origin_guard.py::test_foreign_origin_is_rejected[elevated-mode]
+FAILED tests/test_gateway/test_origin_guard.py::test_foreign_origin_is_rejected[upload]
+FAILED tests/test_gateway/test_origin_guard.py::test_foreign_origin_is_rejected[audio-transcribe]
+FAILED tests/test_gateway/test_origin_guard.py::test_foreign_origin_is_rejected[artifact-open]
+FAILED tests/test_gateway/test_origin_guard.py::test_foreign_origin_is_rejected[diagnostics-bundle]
+FAILED tests/test_gateway/test_origin_guard.py::test_same_origin_passes_the_guard[chat]
+FAILED tests/test_gateway/test_origin_guard.py::test_same_origin_passes_the_guard[shutdown]
+FAILED tests/test_gateway/test_origin_guard.py::test_same_origin_passes_the_guard[channels-logout]
+FAILED tests/test_gateway/test_origin_guard.py::test_same_origin_passes_the_guard[channel-pairing-approve]
+FAILED tests/test_gateway/test_origin_guard.py::test_same_origin_passes_the_guard[channel-pairing-revoke]
+FAILED tests/test_gateway/test_origin_guard.py::test_same_origin_passes_the_guard[approvals-settings]
+FAILED tests/test_gateway/test_origin_guard.py::test_same_origin_passes_the_guard[approvals-resolve]
+FAILED tests/test_gateway/test_origin_guard.py::test_same_origin_passes_the_guard[elevated-mode]
+FAILED tests/test_gateway/test_origin_guard.py::test_same_origin_passes_the_guard[upload]
+FAILED tests/test_gateway/test_origin_guard.py::test_same_origin_passes_the_guard[audio-transcribe]
+FAILED tests/test_gateway/test_origin_guard.py::test_same_origin_passes_the_guard[artifact-open]
+FAILED tests/test_gateway/test_origin_guard.py::test_same_origin_passes_the_guard[diagnostics-bundle]
+FAILED tests/test_gateway/test_origin_guard.py::test_absent_origin_passes_the_guard[chat]
+FAILED tests/test_gateway/test_origin_guard.py::test_absent_origin_passes_the_guard[shutdown]
+FAILED tests/test_gateway/test_origin_guard.py::test_absent_origin_passes_the_guard[channels-logout]
+FAILED tests/test_gateway/test_origin_guard.py::test_absent_origin_passes_the_guard[channel-pairing-approve]
+FAILED tests/test_gateway/test_origin_guard.py::test_absent_origin_passes_the_guard[channel-pairing-revoke]
+FAILED tests/test_gateway/test_origin_guard.py::test_absent_origin_passes_the_guard[approvals-settings]
+FAILED tests/test_gateway/test_origin_guard.py::test_absent_origin_passes_the_guard[approvals-resolve]
+FAILED tests/test_gateway/test_origin_guard.py::test_absent_origin_passes_the_guard[elevated-mode]
+FAILED tests/test_gateway/test_origin_guard.py::test_absent_origin_passes_the_guard[upload]
+FAILED tests/test_gateway/test_origin_guard.py::test_absent_origin_passes_the_guard[audio-transcribe]
+FAILED tests/test_gateway/test_origin_guard.py::test_absent_origin_passes_the_guard[artifact-open]
+FAILED tests/test_gateway/test_origin_guard.py::test_absent_origin_passes_the_guard[diagnostics-bundle]
+FAILED tests/test_gateway/test_origin_guard.py::test_foreign_origin_never_reaches_the_shutdown_trigger
+FAILED tests/test_gateway/test_origin_guard.py::test_configured_extra_origin_passes_the_guard
+FAILED tests/test_gateway/test_origin_guard.py::test_wildcard_origin_does_not_bypass_the_guard
+FAILED tests/test_gateway/test_origin_guard.py::test_malformed_or_non_http_origin_is_rejected[null]
+FAILED tests/test_gateway/test_origin_guard.py::test_malformed_or_non_http_origin_is_rejected[http://127.0.0.1:18791/path]
+FAILED tests/test_gateway/test_origin_guard.py::test_malformed_or_non_http_origin_is_rejected[http://127.0.0.1:18791?query]
+FAILED tests/test_gateway/test_origin_guard.py::test_malformed_or_non_http_origin_is_rejected[http://127.0.0.1:18791#fragment]
+FAILED tests/test_gateway/test_origin_guard.py::test_malformed_or_non_http_origin_is_rejected[http://user@127.0.0.1:18791]
+FAILED tests/test_gateway/test_origin_guard.py::test_malformed_or_non_http_origin_is_rejected[ws://127.0.0.1:18791]
+FAILED tests/test_gateway/test_origin_guard.py::test_malformed_or_non_http_origin_is_rejected[not an origin]
+FAILED tests/test_gateway/test_origin_guard.py::test_shared_middleware_guards_dynamically_registered_mutation_routes
+FAILED tests/test_gateway/test_origin_guard.py::test_default_config_emits_no_cors_headers
+FAILED tests/test_gateway/test_origin_guard.py::test_explicitly_configured_origin_still_gets_cors_headers
+FAILED tests/test_gateway/test_origin_guard.py::test_wildcard_without_credentials_does_not_emit_cors_headers
+FAILED tests/test_gateway/test_origin_guard.py::test_matching_host_and_origin_cannot_rebind_loopback_gateway
+FAILED tests/test_gateway/test_origin_guard.py::test_wildcard_bind_rejects_unconfigured_hostname_from_remote_peer
+FAILED tests/test_gateway/test_origin_guard.py::test_wildcard_bind_accepts_same_origin_ip_authority
+FAILED tests/test_gateway/test_origin_guard.py::test_wildcard_bind_accepts_explicit_custom_hostname_origin
+FAILED tests/test_gateway/test_root_control_ui_security.py::test_root_mounted_ui_keeps_registered_api_and_preview_controls_protected
+FAILED tests/test_gateway/test_sandbox_v2_routes.py::test_sandbox_v2_policy_get_update_and_conflict
+FAILED tests/test_gateway/test_shutdown_endpoint.py::test_shutdown_endpoint_triggers_drain_for_owner
+FAILED tests/test_gateway/test_shutdown_endpoint.py::test_shutdown_endpoint_rejects_non_owner
+FAILED tests/test_gateway/test_shutdown_endpoint.py::test_shutdown_endpoint_unavailable_without_run_loop
+FAILED tests/test_gateway/test_shutdown_endpoint.py::test_shutdown_endpoint_rejects_get
+SKIPPED [1] tests\test_gateway\test_config_secret_inheritance.py:298: Windows st_mode does not represent DACLs
+SKIPPED [1] tests\test_gateway\test_model_catalog_refresh.py:1442: symlink setup differs on Windows
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:485: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:787: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:1861: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:1999: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:2538: native project sandbox proof is POSIX-only
+SKIPPED [1] tests\test_gateway\test_rpc_workspaces.py:266: requires POSIX directory permissions
+SKIPPED [1] tests\test_gateway\test_rpc_workspaces.py:290: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_rpc_workspaces.py:317: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_static_cache_header.py:259: 断言上游项目 docs/troubleshooting.md 的「Control UI Assets Are Unavailable」一节；该文档从未迁移到本仓，且其恢复说明（pip 从 VCS 安装 / official release wheel）与本仓分发方式不符。与 tests/conftest.py 的 _INHERITED_GROUPS 同类：列出来是为了给出具名原因，而不是让套件看起来是绿的。
+105 failed, 3015 passed, 11 skipped, 11329 warnings in 230.46s (0:03:50)
+PYGW_EXIT=1

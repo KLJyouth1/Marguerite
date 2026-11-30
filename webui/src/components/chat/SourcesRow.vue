@@ -4,26 +4,35 @@
       type="button"
       class="sources-row__toggle"
       :aria-expanded="open"
-      @click="open = !open"
+      ref="toggleRef"
+      @click="toggleSources"
+      @keydown.esc="open && closeSources()"
     >
       <span class="sources-row__label">{{ t('chat.sources') }}</span>
       <span class="sources-row__count">{{ sources.length }}</span>
       <span class="sources-row__chips" aria-hidden="true">
-        <span v-for="source in chipSources" :key="source.url" class="sources-row__chip">
+        <span v-for="source in chipSources" :key="source.sourceId" class="sources-row__chip">
           <span class="sources-row__favicon">{{ initialFor(source) }}</span>
         </span>
       </span>
       <Icon class="sources-row__chevron" name="chevronRight" :size="14" />
     </button>
-    <ul v-if="open" class="sources-row__list">
+    <MarginNote v-if="open" :label="t('chat.sources')" @close="closeSources">
+    <ul class="sources-row__list">
       <li
         v-for="source in sources"
-        :key="source.url"
+        :key="source.sourceId"
         class="sources-row__item"
         :class="{ 'sources-row__item--pulse': source.sourceId === highlightId }"
         :data-source-id="source.sourceId"
+        tabindex="-1"
       >
-        <a
+        <div v-if="source.kbMarker" class="sources-row__excerpt">
+          <strong>[{{ source.kbMarker }}] {{ source.title }}</strong>
+          <p>{{ source.excerpt }}</p>
+          <code>{{ source.url }}</code>
+        </div>
+        <a v-else-if="domainFor(source.url)"
           class="sources-row__link"
           :href="source.url"
           target="_blank"
@@ -36,14 +45,17 @@
           <span class="sources-row__title" :title="source.title || source.domain">{{ source.title || source.domain }}</span>
           <span
             class="sources-row__status"
-            :class="`sources-row__status--${sourceTrust(source)}`"
+            :class="{ 'sources-row__status--failed': fetchState(source) === 'failed' }"
           >
-            {{ sourceTrustLabel(source) }}
+            {{ t(`chat.sourceFetch.${fetchState(source)}`) }}
           </span>
           <span class="sources-row__domain">{{ source.domain }}</span>
         </a>
+        <p v-if="!source.kbMarker && source.excerpt" class="sources-row__excerpt">{{ source.excerpt }}</p>
       </li>
     </ul>
+    <p v-if="sources.some(source => !source.kbMarker)" class="sources-row__excerpt">{{ t('chat.sourceFetch.hint') }}</p>
+    </MarginNote>
   </div>
 </template>
 
@@ -51,6 +63,7 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import MarginNote from './MarginNote.vue'
 import type { ChatToolCall } from '@/types/chat'
 
 const { t } = useI18n()
@@ -61,6 +74,7 @@ const MAX_SOURCES = 12
 const MAX_CHIPS = 4
 
 interface SourceLink {
+  excerpt?: string
   url: string
   title: string
   domain: string
@@ -71,6 +85,7 @@ interface SourceLink {
 }
 
 interface SourceMeta {
+  excerpt?: string
   canonicalUrl?: string
   provider?: string
   fetched?: boolean
@@ -86,6 +101,21 @@ const props = defineProps<{
 }>()
 
 const open = ref(false)
+const toggleRef = ref<HTMLButtonElement | null>(null)
+let origin: HTMLElement | null = null
+
+function toggleSources() {
+  if (open.value) return closeSources()
+  origin = toggleRef.value
+  open.value = true
+}
+
+function closeSources() {
+  open.value = false
+  const target = origin?.isConnected ? origin : toggleRef.value
+  target?.focus()
+  origin = null
+}
 const rootRef = ref<HTMLElement | null>(null)
 const highlightId = ref<number | null>(null)
 let pulseTimer = 0
@@ -93,10 +123,12 @@ let pulseTimer = 0
 // Open the row, bring source `n` into view, and pulse it. Driven by a citation
 // pill in the message body (AssistantMessage wires this through onCitation).
 async function focusSource(sourceId: number) {
+  origin = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : toggleRef.value
   open.value = true
   await nextTick()
-  const el = rootRef.value?.querySelector(`[data-source-id="${sourceId}"]`)
+  const el = rootRef.value?.querySelector<HTMLElement>(`[data-source-id="${sourceId}"]`)
   if (!el) return
+  el.focus({ preventScroll: true })
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   el.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
   highlightId.value = sourceId
@@ -141,6 +173,7 @@ function sourceText(value: unknown): string | undefined {
 
 function sourceMeta(entry: Record<string, unknown>): SourceMeta {
   const meta: SourceMeta = {}
+  if (typeof entry.excerpt === 'string' && entry.excerpt.trim()) meta.excerpt = entry.excerpt
   const canonicalUrl = sourceText(entry.canonical_url) || sourceText(entry.canonicalUrl)
   const provider = sourceText(entry.provider)
   const fetchStatus = sourceText(entry.fetch_status) || sourceText(entry.fetchStatus)
@@ -152,6 +185,7 @@ function sourceMeta(entry: Record<string, unknown>): SourceMeta {
 }
 
 function mergeMeta(source: SourceLink, meta: SourceMeta) {
+  if (!source.excerpt && meta.excerpt) source.excerpt = meta.excerpt
   if (!source.canonicalUrl && meta.canonicalUrl) source.canonicalUrl = meta.canonicalUrl
   if (!source.provider && meta.provider) source.provider = meta.provider
   if (source.fetched !== true && meta.fetched === true) source.fetched = true
@@ -270,6 +304,7 @@ const derivedSources = computed<SourcePart[]>(() => {
   }
   return out.slice(0, MAX_SOURCES).map((source, index) => ({
     sourceId: index + 1,
+    excerpt: source.excerpt,
     url: source.url,
     title: source.title,
     domain: source.domain,
@@ -293,25 +328,26 @@ function initialFor(source: SourcePart): string {
   return (base[0] || '?').toUpperCase()
 }
 
-function sourceTrust(source: SourcePart): 'verified' | 'search' | 'failed' {
-  if (source.fetched === true) return 'verified'
+function fetchState(source: SourcePart): 'fetched' | 'indexed' | 'failed' {
   if (source.fetchStatus && source.fetchStatus !== 'ok' && source.fetchStatus !== 'not_requested') {
     return 'failed'
   }
-  return 'search'
-}
-
-function sourceTrustLabel(source: SourcePart): string {
-  const trust = sourceTrust(source)
-  if (trust === 'verified') return 'Verified'
-  if (trust === 'failed') return 'Fetch failed'
-  return 'Search result'
+  return source.fetched === true || source.fetchStatus === 'ok' ? 'fetched' : 'indexed'
 }
 </script>
 
 <style scoped>
 .sources-row {
   margin: 0.375rem 0 0.125rem;
+}
+
+.sources-row__excerpt {
+  margin: .25rem 0;
+  padding: .25rem .5rem;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .sources-row__toggle {
@@ -402,10 +438,7 @@ function sourceTrustLabel(source: SourcePart): string {
   margin: 0.375rem 0 0;
   padding: 0.25rem;
   list-style: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-xs);
+  min-width: 0;
 }
 
 .sources-row__item + .sources-row__item {
@@ -477,12 +510,6 @@ function sourceTrustLabel(source: SourcePart): string {
   background: var(--bg-hover);
 }
 
-.sources-row__status--verified {
-  color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 35%, var(--border));
-  background: color-mix(in srgb, var(--ok) 9%, var(--bg-hover));
-}
-
 .sources-row__status--failed {
   color: var(--warn);
   border-color: color-mix(in srgb, var(--warn) 35%, var(--border));
@@ -512,7 +539,8 @@ function sourceTrustLabel(source: SourcePart): string {
   }
 
   .sources-row__status {
-    display: none;
+    flex-shrink: 1;
+    overflow-wrap: anywhere;
   }
 }
 

@@ -1,0 +1,451 @@
+INFO         | Android emulator version 36.3.10.0 (build_id 14472402) (CL:N/A)
+INFO         | Graphics backend: gfxstream
+DEBUG   | Current emulator version 36.3.10 is the same as the required version 36.3.10.
+INFO         | Found AVD name 'PhoneTest'
+INFO         | Found AVD target architecture: x86_64
+INFO         | argv[0]: 'C:\Users\Administrator\AppData\Local\Android\Sdk\emulator\emulator.exe'; program directory: 'C:\Users\Administrator\AppData\Local\Android\Sdk\emulator'
+INFO         | Found systemPath C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/
+DEBUG   | autoconfig: -skin 720x1280
+DEBUG   | autoconfig: -skindir (null)
+INFO         | Changing default hw.initialOrientation to portrait
+
+DEBUG   | init, loading C:\Users\Administrator\AppData\Local\Android\Sdk\emulator\lib\advancedFeatures.ini
+WARNING      | Please update the emulator to one that supports the feature(s): VulkanVirtualQueue
+DEBUG   | autoconfig: -kernel C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\kernel-ranchu
+DEBUG   | Target arch = 'x86_64'
+DEBUG   | Auto-detect: Kernel image requires new device naming scheme.
+DEBUG   | Auto-detect: Kernel does not support YAFFS2 partitions.
+DEBUG   | autoconfig: -ramdisk C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\ramdisk.img
+DEBUG   | Using initial system image: C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\system.img
+DEBUG   | Using initial vendor image: C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\vendor.img
+DEBUG   | autoconfig: -data D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\userdata-qemu.img
+DEBUG   | autoconfig: -initdata (null)
+DEBUG   | autoconfig: -cache D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\cache.img
+DEBUG   | Physical RAM size: 3072MB
+DEBUG   | VM heap size 0MB is below hardware specified minimum of 576MB,setting it to that value
+DEBUG   | System image is read only
+INFO         | IPv4 server found: 119.29.29.29
+INFO         | Ignore IPv6 address: 48a0:6fda:d702:0:c098:6fda:d702:0
+INFO         | Ignore IPv6 address: 48a0:6fda:d702:0:c098:6fda:d702:0
+INFO         | Ignore IPv6 address: 48a0:6fda:d702:0:c098:6fda:d702:0
+INFO         | Ignore IPv6 address: 38a6:6fda:d702:0:c098:6fda:d702:0
+INFO         | Ignore IPv6 address: 38a6:6fda:d702:0:c098:6fda:d702:0
+INFO         | Ignore IPv6 address: 38a6:6fda:d702:0:c098:6fda:d702:0
+INFO         | Ignore IPv6 address: c8b5:6fda:d702:0:c098:6fda:d702:0
+INFO         | Ignore IPv6 address: c8b5:6fda:d702:0:c098:6fda:d702:0
+INFO         | Ignore IPv6 address: c8b5:6fda:d702:0:c098:6fda:d702:0
+DEBUG   | Found 1 DNS servers:
+DEBUG   | 	119.29.29.29
+INFO         | Guest GLES Driver: Auto (ext controls)
+DEBUG   | emuglConfig_init: denylisted=0 has_guest_renderer=0, mode: auto, option: software
+
+library_mode software gpu mode software
+DEBUG   | emuglConfig_init: Error: [Invalid GPU mode 'software', use one of: host swiftshader_indirect. If you're already using one of those modes, the emulator installation may be corrupt. Please re-install the emulator. angle angle_indirect mesa swiftshader swiftshader_indirect]
+
+ERROR        | emuglConfig_init: Invalid GPU mode 'software', use one of: host swiftshader_indirect. If you're already using one of those modes, the emulator installation may be corrupt. Please re-install the emulator. angle angle_indirect mesa swiftshader swiftshader_indirect
+DEBUG   | setCurrentRenderer: error (Error)
+ERROR        | Invalid GPU mode 'software', use one of: host swiftshader_indirect. If you're already using one of those modes, the emulator installation may be corrupt. Please re-install the emulator. angle angle_indirect mesa swiftshader swiftshader_indirect
+ERROR        | Error: could not configure renderer!
+INFO         | Checking system compatibility:
+INFO         |   Checking: hasCompatibleHypervisor
+DEBUG   | Checking whether Windows Hypervisor Platform (WHPX) is available.
+DEBUG   | WinHvPlatform.dll found. Looking for WHvGetCapability...
+DEBUG   | WHvGetCapability found. Querying WHPX capabilities...
+DEBUG   | WHPX (10.0.22631) is installed and usable.
+INFO         |      Ok: Hypervisor compatibility to run avd: `PhoneTest` are met
+INFO         |   Checking: hasSufficientSystem
+INFO         |      Ok: System requirements to run avd: `PhoneTest` are met
+INFO         |   Checking: hasSufficientHwGpu
+INFO         |      Ok: Hardware GPU compatibility checks are not required
+INFO         |   Checking: hasSufficientDiskSpace
+INFO         |      Ok: Disk space requirements to run avd: `PhoneTest` are met
+DEBUG   | Starting hostapd main loop.
+DEBUG   | found magic skin width=720 height=1280 bpp=16
+
+DEBUG   | Requested console port 5584: Inferring adb port 5585.
+DEBUG   | CPU Acceleration: working
+DEBUG   | CPU Acceleration status: WHPX(10.0.22631) is installed and usable.
+DEBUG   | handleCpuAcceleration: feature check for hvf
+DEBUG   | Uwb feature is enabled
+DEBUG   | Bluetooth requested by guest
+DEBUG   | started modem simulator host server at port: 58492
+DEBUG   | Path:C:\Users\Administrator\AppData\Local\Android\Sdk\platform-tools\adb.exe protocol version: 41
+DEBUG   | Failed obtain protocol version from C:\Users\Administrator\AppData\Local\Android\Sdk\platform-tools\adb.exe
+DEBUG   | Path:C:\Android\platform-tools\adb.exe protocol version: 41
+DEBUG   | Found: 2 adb executables
+DEBUG   | Adb: C:\Users\Administrator\AppData\Local\Android\Sdk\platform-tools\adb.exe
+DEBUG   | Adb: C:\Android\platform-tools\adb.exe
+DEBUG   | Path:C:\Users\Administrator\AppData\Local\Android\Sdk\platform-tools\adb.exe protocol version: 41
+DEBUG   | Path:C:\Android\platform-tools\adb.exe protocol version: 41
+INFO         | Storing crashdata in: D:\temp\\AndroidEmulator\emu-crash-36.3.10.db, detection is enabled for process: 18208
+INFO         | Sending adb public key [QAAAAOkPIkynR66bMvM4KrzIqvy/oW8NX3JVMfGD20ccETgk5Y35ChwuXISX1gq5RlV2yIm9G36br5ZkPYAKE0bFUq10CPPYwGBYR7S5fo6z7Ee4+HhSPLwBpHloLxhjH/RC/B8XLuQ3Ni15e40IBqx6MgWLEmnWl0xalu0lZFK7B9estH2eu/a7wyFDEvUCW5ndSess4IqfdfMGDVh5AN0A/txKtE8jsQ+If6REjj8zJD8BaoIiaq6HTvPr9SrfYxD95Q7TGVejQbTzTIn664BuTTJ4DQoyMf0f+XNhOjDaxrsTuM5+l38veb625NbA4hx275uDX2aV5X2Oh9hGR0Y98Z1oVHy1b7t8+7wIjQ+W4wuEYNlgjaBHB60kmDZQDeAzrWRbDYxxFG6E2OHIPP1z3J3N+TEiTZNYrhHjTSSclec6nXyWLGpUGCWiyRRG7M7A9/H9mJ9j1VtPA5/k8WbNnH9ZyT6ZyQhPcrGWM5h322La5PouwNc5Q152BmuZ8IS3i2S1RaTH4dFr7Z/KN+mCJiVziyyiqnWnOwjIAFnE00/kZNGARmabUBPZwRdM1ND3DHFrt0zXpLlYEVPAGenu288rFgLxZXIojZfOujh4t5+SNXr7PLUhrR1Eehj7py0Bew7hAq63EG5ZWoS/mq/4Q+isXMn9ajQerdwM/a2/dcmd8XguUAEAAQA= @unknown]
+INFO         | Userspace boot properties:
+INFO         |   androidboot.boot_devices=pci0000:00/0000:00:03.0 pci0000:00/0000:00:06.0
+INFO         |   androidboot.dalvik.vm.heapsize=576m
+INFO         |   androidboot.debug.hwui.renderer=skiagl
+INFO         |   androidboot.debug.sf.nobootanimation=1
+INFO         |   androidboot.hardware=ranchu
+INFO         |   androidboot.hardware.gltransport=pipe
+INFO         |   androidboot.logcat=*:V
+INFO         |   androidboot.opengles.version=131072
+INFO         |   androidboot.qemu=1
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAOkPIkynR66bMvM4KrzIqvy/oW8NX3JVMfGD20ccETgk5Y35ChwuXISX1gq5RlV2yIm9G36br5ZkPYAKE0bFUq10CPPYwGBYR7S5fo6z7Ee4+HhSPLwBpHloLxhjH/RC/B8XLuQ3Ni15e40IBqx6MgWLEmnWl0xalu0lZFK7B9estH2eu/a7wyFDEvUCW5ndSess4IqfdfMGDVh5AN0A/txKtE8jsQ+If6REjj8zJD8BaoIiaq6HTvPr9SrfYxD95Q7TGVejQbTzTIn664BuTTJ4DQoyMf0f+XNhOjDaxrsTuM5+l38veb625NbA4hx275uDX2aV5X2Oh9hGR0Y98Z1oVHy1b7t8+7wIjQ+W4wuEYNlgjaBHB60kmDZQDeAzrWRbDYxxFG6E2OHIPP1z3J3N+TEiTZNYrhHjTSSclec6nXyWLGpUGCWiyRRG7M7A9/H9mJ9j1VtPA5/k8WbNnH9ZyT6ZyQhPcrGWM5h322La5PouwNc5Q152BmuZ8IS3i2S1RaTH4dFr7Z/KN+mCJiVziyyiqnWnOwjIAFnE00/kZNGARmabUBPZwRdM1ND3DHFrt0zXpLlYEVPAGenu288rFgLxZXIojZfOujh4t5+SNXr7PLUhrR1Eehj7py0Bew7hAq63EG5ZWoS/mq/4Q+isXMn9ajQerdwM/a2/dcmd8XguUAEAAQA= @unknown
+INFO         |   androidboot.qemu.avd_name=PhoneTest
+INFO         |   androidboot.qemu.camera_hq_edge_processing=0
+INFO         |   androidboot.qemu.camera_protocol_ver=1
+INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+INFO         |   androidboot.qemu.gltransport.name=pipe
+INFO         |   androidboot.qemu.hwcodec.avcdec=2
+INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR36X3X10X0
+INFO         |   androidboot.vbmeta.digest=8c6ff42bff8696120e63308883e0cfad21d048439d53af334ec09bf5eb680f47
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6720
+INFO         |   androidboot.veritymode=enforcing
+INFO         | Android bootconfig:
+INFO         |   androidboot.boot_devices="pci0000:00/0000:00:03.0 pci0000:00/0000:00:06.0"
+INFO         |   androidboot.dalvik.vm.heapsize="576m"
+INFO         |   androidboot.debug.hwui.renderer="skiagl"
+INFO         |   androidboot.debug.sf.nobootanimation="1"
+INFO         |   androidboot.hardware="ranchu"
+INFO         |   androidboot.hardware.gltransport="pipe"
+INFO         |   androidboot.logcat="*:V"
+INFO         |   androidboot.opengles.version="131072"
+INFO         |   androidboot.qemu="1"
+INFO         |   androidboot.qemu.adb.pubkey="QAAAAOkPIkynR66bMvM4KrzIqvy/oW8NX3JVMfGD20ccETgk5Y35ChwuXISX1gq5RlV2yIm9G36br5ZkPYAKE0bFUq10CPPYwGBYR7S5fo6z7Ee4+HhSPLwBpHloLxhjH/RC/B8XLuQ3Ni15e40IBqx6MgWLEmnWl0xalu0lZFK7B9estH2eu/a7wyFDEvUCW5ndSess4IqfdfMGDVh5AN0A/txKtE8jsQ+If6REjj8zJD8BaoIiaq6HTvPr9SrfYxD95Q7TGVejQbTzTIn664BuTTJ4DQoyMf0f+XNhOjDaxrsTuM5+l38veb625NbA4hx275uDX2aV5X2Oh9hGR0Y98Z1oVHy1b7t8+7wIjQ+W4wuEYNlgjaBHB60kmDZQDeAzrWRbDYxxFG6E2OHIPP1z3J3N+TEiTZNYrhHjTSSclec6nXyWLGpUGCWiyRRG7M7A9/H9mJ9j1VtPA5/k8WbNnH9ZyT6ZyQhPcrGWM5h322La5PouwNc5Q152BmuZ8IS3i2S1RaTH4dFr7Z/KN+mCJiVziyyiqnWnOwjIAFnE00/kZNGARmabUBPZwRdM1ND3DHFrt0zXpLlYEVPAGenu288rFgLxZXIojZfOujh4t5+SNXr7PLUhrR1Eehj7py0Bew7hAq63EG5ZWoS/mq/4Q+isXMn9ajQerdwM/a2/dcmd8XguUAEAAQA= @unknown"
+INFO         |   androidboot.qemu.avd_name="PhoneTest"
+INFO         |   androidboot.qemu.camera_hq_edge_processing="0"
+INFO         |   androidboot.qemu.camera_protocol_ver="1"
+INFO         |   androidboot.qemu.gltransport.drawFlushInterval="800"
+INFO         |   androidboot.qemu.gltransport.name="pipe"
+INFO         |   androidboot.qemu.hwcodec.avcdec="2"
+INFO         |   androidboot.qemu.hwcodec.hevcdec="2"
+INFO         |   androidboot.qemu.hwcodec.vpxdec="2"
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout="2147483647"
+INFO         |   androidboot.qemu.virtiowifi="1"
+INFO         |   androidboot.qemu.vsync="60"
+INFO         |   androidboot.serialno="EMULATOR36X3X10X0"
+INFO         |   androidboot.vbmeta.digest="8c6ff42bff8696120e63308883e0cfad21d048439d53af334ec09bf5eb680f47"
+INFO         |   androidboot.vbmeta.hash_alg="sha256"
+INFO         |   androidboot.vbmeta.size="6720"
+INFO         |   androidboot.veritymode="enforcing"
+DEBUG   | Found 1 DNS servers:
+DEBUG   | 	119.29.29.29
+INFO         | Content of hardware configuration file:
+INFO         | 	hw.cpu.arch = x86_64
+INFO         | 	hw.cpu.ncore = 2
+INFO         | 	hw.ramSize = 3072
+INFO         | 	hw.screen = multi-touch
+INFO         | 	hw.mainKeys = true
+INFO         | 	hw.touchpad0 = false
+INFO         | 	hw.touchpad0.width = 600
+INFO         | 	hw.touchpad0.height = 400
+INFO         | 	hw.trackBall = true
+INFO         | 	hw.keyboard = true
+INFO         | 	hw.keyboard.lid = false
+INFO         | 	hw.keyboard.charmap = qwerty2
+INFO         | 	hw.dPad = true
+INFO         | 	hw.rotaryInput = false
+INFO         | 	hw.gsmModem = true
+INFO         | 	hw.gps = true
+INFO         | 	hw.battery = true
+INFO         | 	hw.accelerometer = true
+INFO         | 	hw.accelerometer_uncalibrated = true
+INFO         | 	hw.gyroscope = true
+INFO         | 	hw.audioInput = true
+INFO         | 	hw.audioOutput = true
+INFO         | 	hw.sdCard = true
+INFO         | 	disk.cachePartition = true
+INFO         | 	disk.cachePartition.path = D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\cache.img
+INFO         | 	disk.cachePartition.size = 66m
+INFO         | 	test.quitAfterBootTimeOut = -1
+INFO         | 	test.delayAdbTillBootComplete = 0
+INFO         | 	test.monitorAdb = 0
+INFO         | 	hw.lcd.width = 720
+INFO         | 	hw.lcd.height = 1280
+INFO         | 	hw.lcd.depth = 16
+INFO         | 	hw.lcd.circular = false
+INFO         | 	hw.lcd.density = 320
+INFO         | 	hw.lcd.transparent = false
+INFO         | 	hw.lcd.backlight = true
+INFO         | 	hw.lcd.vsync = 60
+INFO         | 	hw.gltransport = pipe
+INFO         | 	hw.gltransport.asg.writeBufferSize = 1048576
+INFO         | 	hw.gltransport.asg.writeStepSize = 4096
+INFO         | 	hw.gltransport.asg.dataRingSize = 32768
+INFO         | 	hw.gltransport.drawFlushInterval = 800
+INFO         | 	hw.displayRegion.0.1.xOffset = -1
+INFO         | 	hw.displayRegion.0.1.yOffset = -1
+INFO         | 	hw.displayRegion.0.1.width = 0
+INFO         | 	hw.displayRegion.0.1.height = 0
+INFO         | 	hw.displayRegion.0.2.xOffset = -1
+INFO         | 	hw.displayRegion.0.2.yOffset = -1
+INFO         | 	hw.displayRegion.0.2.width = 0
+INFO         | 	hw.displayRegion.0.2.height = 0
+INFO         | 	hw.displayRegion.0.3.xOffset = -1
+INFO         | 	hw.displayRegion.0.3.yOffset = -1
+INFO         | 	hw.displayRegion.0.3.width = 0
+INFO         | 	hw.displayRegion.0.3.height = 0
+INFO         | 	hw.display1.width = 0
+INFO         | 	hw.display1.height = 0
+INFO         | 	hw.display1.density = 0
+INFO         | 	hw.display1.xOffset = -1
+INFO         | 	hw.display1.yOffset = -1
+INFO         | 	hw.display1.flag = 0
+INFO         | 	hw.display2.width = 0
+INFO         | 	hw.display2.height = 0
+INFO         | 	hw.display2.density = 0
+INFO         | 	hw.display2.xOffset = -1
+INFO         | 	hw.display2.yOffset = -1
+INFO         | 	hw.display2.flag = 0
+INFO         | 	hw.display3.width = 0
+INFO         | 	hw.display3.height = 0
+INFO         | 	hw.display3.density = 0
+INFO         | 	hw.display3.xOffset = -1
+INFO         | 	hw.display3.yOffset = -1
+INFO         | 	hw.display3.flag = 0
+INFO         | 	hw.multi_display_window = false
+INFO         | 	hw.hotplug_multi_display = false
+INFO         | 	hw.gpu.enabled = true
+INFO         | 	hw.gpu.mode = auto
+INFO         | 	hw.initialOrientation = portrait
+INFO         | 	hw.camera.back = emulated
+INFO         | 	hw.camera.front = none
+INFO         | 	vm.heapSize = 576
+INFO         | 	hw.sensors.light = true
+INFO         | 	hw.sensors.pressure = true
+INFO         | 	hw.sensors.humidity = true
+INFO         | 	hw.sensors.proximity = true
+INFO         | 	hw.sensors.magnetic_field = true
+INFO         | 	hw.sensors.magnetic_field_uncalibrated = true
+INFO         | 	hw.sensors.gyroscope_uncalibrated = true
+INFO         | 	hw.sensors.orientation = true
+INFO         | 	hw.sensors.temperature = true
+INFO         | 	hw.sensors.rgbclight = false
+INFO         | 	hw.sensor.hinge = false
+INFO         | 	hw.sensor.hinge.count = 0
+INFO         | 	hw.sensor.hinge.type = 0
+INFO         | 	hw.sensor.hinge.sub_type = 0
+INFO         | 	hw.sensor.hinge.resizable.config = 1
+INFO         | 	hw.sensor.hinge.fold_to_displayRegion.0.1_at_posture = 1
+INFO         | 	hw.sensor.roll = false
+INFO         | 	hw.sensor.roll.count = 0
+INFO         | 	hw.sensor.roll.resize_to_displayRegion.0.1_at_posture = 6
+INFO         | 	hw.sensor.roll.resize_to_displayRegion.0.2_at_posture = 6
+INFO         | 	hw.sensor.roll.resize_to_displayRegion.0.3_at_posture = 6
+INFO         | 	hw.sensors.heart_rate = false
+INFO         | 	hw.sensors.wrist_tilt = false
+INFO         | 	hw.sensors.heading = false
+INFO         | 	hw.useext4 = true
+INFO         | 	hw.arc = false
+INFO         | 	hw.arc.autologin = false
+INFO         | 	kernel.path = C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\kernel-ranchu
+INFO         | 	kernel.newDeviceNaming = yes
+INFO         | 	kernel.supportsYaffs2 = no
+INFO         | 	disk.ramdisk.path = C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\ramdisk.img
+INFO         | 	disk.systemPartition.initPath = C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\system.img
+INFO         | 	disk.systemPartition.size = 2309m
+INFO         | 	disk.vendorPartition.initPath = C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\vendor.img
+INFO         | 	disk.vendorPartition.size = 800m
+INFO         | 	disk.dataPartition.path = D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\userdata-qemu.img
+INFO         | 	disk.dataPartition.size = 6g
+INFO         | 	disk.encryptionKeyPartition.path = D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\encryptionkey.img
+INFO         | 	PlayStore.enabled = false
+INFO         | 	avd.name = PhoneTest
+INFO         | 	avd.id = PhoneTest
+INFO         | 	fastboot.forceColdBoot = false
+INFO         | 	userdata.useQcow2 = true
+INFO         | 	firstboot.bootFromDownloadableSnapshot = true
+INFO         | 	firstboot.bootFromLocalSnapshot = true
+INFO         | 	firstboot.saveToLocalSnapshot = true
+INFO         | 	android.sdk.root = C:\Users\Administrator\AppData\Local\Android\Sdk
+INFO         | 	android.avd.home = D:\Downloads\Marguerite\artifacts\android-qa\avd
+INFO         | .
+INFO         | QEMU options list:
+INFO         | 	 argv[00] = "C:\Users\Administrator\AppData\Local\Android\Sdk\emulator\qemu\windows-x86_64\qemu-system-x86_64-headless.exe"
+INFO         | 	 argv[01] = "-dns-server"
+INFO         | 	 argv[02] = "119.29.29.29"
+INFO         | 	 argv[03] = "-no-audio"
+INFO         | 	 argv[04] = "-mem-path"
+INFO         | 	 argv[05] = "D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\snapshots\default_boot\ram.img"
+INFO         | 	 argv[06] = "-serial"
+INFO         | 	 argv[07] = "null"
+INFO         | 	 argv[08] = "-android-ports"
+INFO         | 	 argv[09] = "5584,5585"
+INFO         | 	 argv[10] = "-device"
+INFO         | 	 argv[11] = "goldfish_pstore,addr=0xff018000,size=0x10000,file=D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\data\misc\pstore\pstore.bin"
+INFO         | 	 argv[12] = "-cpu"
+INFO         | 	 argv[13] = "android64"
+INFO         | 	 argv[14] = "-enable-whpx"
+INFO         | 	 argv[15] = "-smp"
+INFO         | 	 argv[16] = "cores=2"
+INFO         | 	 argv[17] = "-m"
+INFO         | 	 argv[18] = "3072"
+INFO         | 	 argv[19] = "-lcd-density"
+INFO         | 	 argv[20] = "320"
+INFO         | 	 argv[21] = "-nodefaults"
+INFO         | 	 argv[22] = "-kernel"
+INFO         | 	 argv[23] = "C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\kernel-ranchu"
+INFO         | 	 argv[24] = "-initrd"
+INFO         | 	 argv[25] = "D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\initrd"
+INFO         | 	 argv[26] = "-drive"
+INFO         | 	 argv[27] = "if=none,index=0,id=system,if=none,file=C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\system.img,read-only"
+INFO         | 	 argv[28] = "-device"
+INFO         | 	 argv[29] = "virtio-blk-pci,drive=system,modern-pio-notify"
+INFO         | 	 argv[30] = "-drive"
+INFO         | 	 argv[31] = "if=none,index=1,id=cache,if=none,file=D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\cache.img.qcow2,overlap-check=none,cache=unsafe,l2-cache-size=1048576"
+INFO         | 	 argv[32] = "-device"
+INFO         | 	 argv[33] = "virtio-blk-pci,drive=cache,modern-pio-notify"
+INFO         | 	 argv[34] = "-drive"
+INFO         | 	 argv[35] = "if=none,index=2,id=userdata,if=none,file=D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\userdata-qemu.img.qcow2,overlap-check=none,cache=unsafe,l2-cache-size=1048576"
+INFO         | 	 argv[36] = "-device"
+INFO         | 	 argv[37] = "virtio-blk-pci,drive=userdata,modern-pio-notify"
+INFO         | 	 argv[38] = "-drive"
+INFO         | 	 argv[39] = "if=none,index=3,id=encrypt,if=none,file=D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\encryptionkey.img.qcow2,overlap-check=none,cache=unsafe,l2-cache-size=1048576"
+INFO         | 	 argv[40] = "-device"
+INFO         | 	 argv[41] = "virtio-blk-pci,drive=encrypt,modern-pio-notify"
+INFO         | 	 argv[42] = "-drive"
+INFO         | 	 argv[43] = "if=none,index=4,id=vendor,if=none,file=C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\vendor.img,read-only"
+INFO         | 	 argv[44] = "-device"
+INFO         | 	 argv[45] = "virtio-blk-pci,drive=vendor,modern-pio-notify"
+INFO         | 	 argv[46] = "-netdev"
+INFO         | 	 argv[47] = "user,id=mynet"
+INFO         | 	 argv[48] = "-device"
+INFO         | 	 argv[49] = "virtio-net-pci,netdev=mynet"
+INFO         | 	 argv[50] = "-chardev"
+INFO         | 	 argv[51] = "null,id=forhvc0"
+INFO         | 	 argv[52] = "-chardev"
+INFO         | 	 argv[53] = "null,id=forhvc1"
+INFO         | 	 argv[54] = "-device"
+INFO         | 	 argv[55] = "virtio-serial-pci,ioeventfd=off"
+INFO         | 	 argv[56] = "-device"
+INFO         | 	 argv[57] = "virtconsole,chardev=forhvc0"
+INFO         | 	 argv[58] = "-device"
+INFO         | 	 argv[59] = "virtconsole,chardev=forhvc1"
+INFO         | 	 argv[60] = "-chardev"
+INFO         | 	 argv[61] = "netsim,id=uwb"
+INFO         | 	 argv[62] = "-device"
+INFO         | 	 argv[63] = "virtconsole,chardev=uwb,name=uwb"
+INFO         | 	 argv[64] = "-chardev"
+INFO         | 	 argv[65] = "netsim,id=bluetooth"
+INFO         | 	 argv[66] = "-device"
+INFO         | 	 argv[67] = "virtserialport,chardev=bluetooth,name=bluetooth"
+INFO         | 	 argv[68] = "-device"
+INFO         | 	 argv[69] = "virtio-serial,ioeventfd=off"
+INFO         | 	 argv[70] = "-chardev"
+INFO         | 	 argv[71] = "socket,port=58489,host=::1,nowait,nodelay,reconnect=10,ipv6,id=modem"
+INFO         | 	 argv[72] = "-device"
+INFO         | 	 argv[73] = "virtserialport,chardev=modem,name=modem"
+INFO         | 	 argv[74] = "-device"
+INFO         | 	 argv[75] = "virtio-rng-pci"
+INFO         | 	 argv[76] = "-show-cursor"
+INFO         | 	 argv[77] = "-device"
+INFO         | 	 argv[78] = "virtio_input_multi_touch_pci_1"
+INFO         | 	 argv[79] = "-device"
+INFO         | 	 argv[80] = "virtio_input_multi_touch_pci_2"
+INFO         | 	 argv[81] = "-device"
+INFO         | 	 argv[82] = "virtio_input_multi_touch_pci_3"
+INFO         | 	 argv[83] = "-device"
+INFO         | 	 argv[84] = "virtio_input_multi_touch_pci_4"
+INFO         | 	 argv[85] = "-device"
+INFO         | 	 argv[86] = "virtio_input_multi_touch_pci_5"
+INFO         | 	 argv[87] = "-device"
+INFO         | 	 argv[88] = "virtio_input_multi_touch_pci_6"
+INFO         | 	 argv[89] = "-device"
+INFO         | 	 argv[90] = "virtio_input_multi_touch_pci_7"
+INFO         | 	 argv[91] = "-device"
+INFO         | 	 argv[92] = "virtio_input_multi_touch_pci_8"
+INFO         | 	 argv[93] = "-device"
+INFO         | 	 argv[94] = "virtio_input_multi_touch_pci_9"
+INFO         | 	 argv[95] = "-device"
+INFO         | 	 argv[96] = "virtio_input_multi_touch_pci_10"
+INFO         | 	 argv[97] = "-device"
+INFO         | 	 argv[98] = "virtio_input_multi_touch_pci_11"
+INFO         | 	 argv[99] = "-device"
+INFO         | 	 argv[100] = "virtio-keyboard-pci"
+INFO         | 	 argv[101] = "-netdev"
+INFO         | 	 argv[102] = "user,id=virtio-wifi,dhcpstart=10.0.2.16"
+INFO         | 	 argv[103] = "-device"
+INFO         | 	 argv[104] = "virtio-wifi-pci,netdev=virtio-wifi"
+INFO         | 	 argv[105] = "-device"
+INFO         | 	 argv[106] = "virtio-vsock-pci,guest-cid=77"
+INFO         | 	 argv[107] = "-L"
+INFO         | 	 argv[108] = "C:\Users\Administrator\AppData\Local\Android\Sdk\emulator/lib/pc-bios"
+INFO         | 	 argv[109] = "-soundhw"
+INFO         | 	 argv[110] = "virtio-snd-pci"
+INFO         | 	 argv[111] = "-vga"
+INFO         | 	 argv[112] = "none"
+INFO         | 	 argv[113] = "-append"
+INFO         | 	 argv[114] = "8250.nr_uarts=1 clocksource=pit no_timer_check console=0 cma=256M@0-4G loop.max_part=7 ramoops.mem_address=0xff018000 ramoops.mem_size=0x10000 memmap=0x10000$0xff018000 printk.devkmsg=on bootconfig"
+INFO         | 	 argv[115] = "-android-hw"
+INFO         | 	 argv[116] = "D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\hardware-qemu.ini"
+INFO         | Concatenated QEMU options: C:\Users\Administrator\AppData\Local\Android\Sdk\emulator\qemu\windows-x86_64\qemu-system-x86_64-headless.exe -dns-server 119.29.29.29 -no-audio -mem-path D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\snapshots\default_boot\ram.img -serial null -android-ports 5584,5585 -device goldfish_pstore,addr=0xff018000,size=0x10000,file=D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\data\misc\pstore\pstore.bin -cpu android64 -enable-whpx -smp cores=2 -m 3072 -lcd-density 320 -nodefaults -kernel C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\kernel-ranchu -initrd D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\initrd -drive if=none,index=0,id=system,if=none,file=C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\system.img,read-only -device virtio-blk-pci,drive=system,modern-pio-notify -drive if=none,index=1,id=cache,if=none,file=D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\cache.img.qcow2,overlap-check=none,cache=unsafe,l2-cache-size=1048576 -device virtio-blk-pci,drive=cache,modern-pio-notify -drive if=none,index=2,id=userdata,if=none,file=D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\userdata-qemu.img.qcow2,overlap-check=none,cache=unsafe,l2-cache-size=1048576 -device virtio-blk-pci,drive=userdata,modern-pio-notify -drive if=none,index=3,id=encrypt,if=none,file=D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\encryptionkey.img.qcow2,overlap-check=none,cache=unsafe,l2-cache-size=1048576 -device virtio-blk-pci,drive=encrypt,modern-pio-notify -drive if=none,index=4,id=vendor,if=none,file=C:\Users\Administrator\AppData\Local\Android\Sdk\system-images/android-36.1/google_apis_playstore/x86_64/\vendor.img,read-only -device virtio-blk-pci,drive=vendor,modern-pio-notify -netdev user,id=mynet -device virtio-net-pci,netdev=mynet -chardev null,id=forhvc0 -chardev null,id=forhvc1 -device virtio-serial-pci,ioeventfd=off -device virtconsole,chardev=forhvc0 -device virtconsole,chardev=forhvc1 -chardev netsim,id=uwb -device virtconsole,chardev=uwb,name=uwb -chardev netsim,id=bluetooth -device virtserialport,chardev=bluetooth,name=bluetooth -device virtio-serial,ioeventfd=off -chardev socket,port=58489,host=::1,nowait,nodelay,reconnect=10,ipv6,id=modem -device virtserialport,chardev=modem,name=modem -device virtio-rng-pci -show-cursor -device virtio_input_multi_touch_pci_1 -device virtio_input_multi_touch_pci_2 -device virtio_input_multi_touch_pci_3 -device virtio_input_multi_touch_pci_4 -device virtio_input_multi_touch_pci_5 -device virtio_input_multi_touch_pci_6 -device virtio_input_multi_touch_pci_7 -device virtio_input_multi_touch_pci_8 -device virtio_input_multi_touch_pci_9 -device virtio_input_multi_touch_pci_10 -device virtio_input_multi_touch_pci_11 -device virtio-keyboard-pci -netdev user,id=virtio-wifi,dhcpstart=10.0.2.16 -device virtio-wifi-pci,netdev=virtio-wifi -device virtio-vsock-pci,guest-cid=77 -L C:\Users\Administrator\AppData\Local\Android\Sdk\emulator/lib/pc-bios -soundhw virtio-snd-pci -vga none -append "8250.nr_uarts=1 clocksource=pit no_timer_check console=0 cma=256M@0-4G loop.max_part=7 ramoops.mem_address=0xff018000 ramoops.mem_size=0x10000 memmap=0x10000$0xff018000 printk.devkmsg=on bootconfig" -android-hw D:\Downloads\Marguerite\artifacts\android-qa\avd\PhoneTest.avd\hardware-qemu.ini
+DEBUG   | Android qemu version 36.3.10.0 (build_id 14472402) (CL:N/A)
+DEBUG   | Starting QEMU main loop
+DEBUG   | android_fopen: Failed to open /qemu.conf, err: 2
+DEBUG   | registered 'boot-properties' qemud service
+ERROR        | getLastRendererConfig called without setting renderer configuration!
+DEBUG   | Adding boot property: 'ro.opengles.version' = '0'
+DEBUG   | Adding boot property: 'qemu.sf.fake_camera' = 'back'
+DEBUG   | Adding boot property: 'qemu.adb.secure' = '1'
+DEBUG   | Adding boot property: 'dalvik.vm.heapsize' = '576m'
+DEBUG   | Adding boot property: 'qemu.hw.mainkeys' = '1'
+DEBUG   | Adding boot property: 'qemu.sf.lcd_density' = '320'
+WHPX on Windows 10.0.22631 detected.
+Windows Hypervisor Platform accelerator is operational
+DEBUG   | goldfish_events.have-dpad: true
+DEBUG   | goldfish_events.have-trackball: true
+DEBUG   | goldfish_events.have-camera: true
+DEBUG   | goldfish_events.have-keyboard: false
+DEBUG   | goldfish_events.have-lidswitch: false
+DEBUG   | goldfish_events.have-tabletmode: false
+DEBUG   | goldfish_events.have-touch: false
+DEBUG   | goldfish_events.have-multitouch: false
+DEBUG   | Adding boot property: 'net.wifi_mac_prefix' = '5584'
+INFO         | Monitoring duration of emulator setup.
+DEBUG   | Adding boot property: 'qemu.timezone' = 'Asia/Shanghai'
+DEBUG   | android_hw_fingerprint_init: fingerprint qemud listen service initialized
+DEBUG   | Successfully initialized Wi-Fi
+DEBUG   | emulator_window_fb_rotate
+DEBUG   | Adjusting window size by 0.5x for hw_lcd_density
+DEBUG   | config multidisplay with config.ini 0x0 0x0 0x0
+DEBUG   | No acpi ini file provided, using default
+DEBUG   | added one RIL client
+DEBUG   | Crash info: hw.gpu.enabled=yes
+DEBUG   | Crash info: hw.cpu.ncore=2
+DEBUG   | Crash info: avd_space=0
+DEBUG   | Crash info: disk.dataPartition.size=6442450944
+DEBUG   | Crash info: hw.sensor.hinge=?
+DEBUG   | Crash info: hw.gpu.mode=?
+DEBUG   | Crash info: hw.lcd.height=1280
+DEBUG   | Crash info: hw.ramSize=3072
+DEBUG   | Crash info: hw.lcd.width=720
+DEBUG   | Crash info: PlayStore.enabled=?
+DEBUG   | Crash info: cpu_cores=16
+DEBUG   | Crash info: free_ram=10321
+DEBUG   | Crash info: ro.build.fingerprint=??
+DEBUG   | Crash info: sessionId=
+ERROR        | GPU emulation failed to initialize. Please consider the following troubleshooting steps:
+
+1. Make sure your GPU drivers are up to date.
+
+2. Erase and re-download the emulator ($ANDROID_SDK_ROOT/emulator).
+
+3. Try software rendering: Go to Extended Controls > Settings > Advanced tab and change "OpenGL ES renderer (requires restart)" to "Swiftshader".
+
+Or, run emulator from command line with "-gpu swiftshader_indirect". 4. Please file an issue to https://issuetracker.google.com/issues?q=componentid:192727 and provide your complete CPU/GPU info plus OS and display setup.
+
+ERROR        | crashhandler_die: fatal: GPU emulation failed to initialize. Please consider the following troubleshooting steps:
+
+1. Make sure your GPU drivers are up to date.
+
+2. Erase and re-download the emulator ($ANDROID_SDK_ROOT/emulator).
+
+3. Try software rendering: Go to Extended Controls > Settings > Advanced tab and change "OpenGL ES renderer (requires restart)" to "Swiftshader".
+
+Or, run emulator from command line with "-gpu swiftshader_indirect". 4. Please file an issue to https://issuetracker.google.com/issues?q=componentid:192727 and provide your complete CPU/GPU info plus OS and display setup.
+

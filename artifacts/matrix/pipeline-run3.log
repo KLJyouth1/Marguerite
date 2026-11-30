@@ -1,0 +1,5 @@
+工程 st_df4c53a5d6 / 镜头 sh_p1（参考镜：无）
+已排队 2 条候选：['jb_pipe_sh_p1_1794789558_4', 'jb_pipe_sh_p1_1794789558_5']
+  jb_pipe_sh_p1_1794789558_4 status=failed elapsed=267.5s err=PROVIDER_TASK_FAILED
+  jb_pipe_sh_p1_1794789558_5 status=failed elapsed=129.3s err=PROVIDER_TASK_FAILED
+没有产出可用资产

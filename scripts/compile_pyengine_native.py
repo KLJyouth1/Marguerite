@@ -615,6 +615,14 @@ def main(argv: list[str]) -> int:
         action="store_true",
         help="reuse the .pyd already staged; only build the ones that are missing",
     )
+    parser.add_argument(
+        "--reuse-if-unchanged",
+        action="store_true",
+        help=(
+            "reuse staged .pyd only when the existing NATIVE.json fingerprint matches the "
+            "current sources and the manifest is not a half-finished claim"
+        ),
+    )
     args = parser.parse_args(argv)
 
     staged = Path(args.root).resolve()
@@ -658,6 +666,34 @@ def main(argv: list[str]) -> int:
         return cannot_verify(str(error))
 
     targets, excluded, notes = classify(pkg)
+    # Reuse is only safe when the staged .pyd were compiled from the same sources.
+    # Comparing the recorded fingerprint (a content hash of every .py under
+    # pyengine/src) is the machine check that makes `--skip-build` usable in the
+    # packaging pipeline: a changed source forces a full compile instead of
+    # silently shipping a stale binary with a fresh manifest.
+    if args.reuse_if_unchanged and not args.skip_build:
+        prior_manifest = staged / MANIFEST_SUBPATH
+        try:
+            prior = json.loads(prior_manifest.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            prior = None
+        if (
+            isinstance(prior, dict)
+            and prior.get("sourceFingerprint") == fingerprint
+            and prior.get("building") is not True
+        ):
+            args.skip_build = True
+            print(f"reuse accepted: NATIVE.json fingerprint {fingerprint} matches the current sources")
+        else:
+            if not isinstance(prior, dict):
+                reason = "NATIVE.json missing or unreadable"
+            elif prior.get("building") is True:
+                reason = "NATIVE.json is a half-finished claim (building=true)"
+            else:
+                reason = (
+                    f"fingerprint {prior.get('sourceFingerprint')!r} != current {fingerprint!r}"
+                )
+            print(f"reuse refused: {reason}; compiling from source")
     if args.only:
         targets = [t for t in targets if args.only in t.relative_to(pkg).as_posix()]
     if args.limit:

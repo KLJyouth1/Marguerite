@@ -1,0 +1,17 @@
+﻿cargo : [1m[92m    Checking[0m marguerite-core v0.2.23 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 3608
++ ... M = 'dumb'; cargo clippy -p marguerite-core --all-targets -- -D warni ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Ch...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[91merror[E0063][0m[1m[97m: missing field `capability` in initializer of `marguerite_core::model::LLMConfig`[0
+m
+  [1m[96m--> [0mcore\examples\verify_wire_live.rs:15:5
+   [1m[96m|[0m
+[1m[96m15[0m [1m[96m|[0m     LLMConfig {
+   [1m[96m|[0m     [1m[91m^^^^^^^^^[0m [1m[91mmissing `capability`[0m
+
+[1m[97mFor more information about this error, try `rustc --explain E0063`.[0m
+[1m[91merror[0m: could not compile `marguerite-core` (example "verify_wire_live") due to 1 previous error
+[1m[93mwarning[0m: build failed, waiting for other jobs to finish...

@@ -1,0 +1,35 @@
+﻿cargo : [1m[92m   Compiling[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 4027
++ ... get\intent'; cargo test -p marguerite-core --lib reading 2>&1 | Tee-O ...
++                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m   Com...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test` profile
+ [unoptimized + debuginfo]]8;;\ target(s) in 24m 29s
+[1m[92m     Running[0m unittests src\lib.rs (D:\cargo-target\intent\debug\deps\marguerite_core-7c84ac0795f7ca13.exe)
+
+running 20 tests
+test governance::intent_reading::tests::false_premise_is_named_with_reality_and_alternative ... ok
+test governance::intent_reading::tests::five_required_input_categories ... ok
+test governance::intent_reading::tests::gate_matrix_block_skip_release ... ok
+test governance::intent_reading::tests::high_cost_ambiguous_input_asks_once_with_default ... ok
+test governance::intent_reading::tests::implicit_requirements_are_spelled_out ... ok
+test context::pressure::tests::provider_usage_raises_the_reading_and_names_its_source ... ok
+test governance::intent_reading::tests::analysis_is_deterministic ... ok
+test governance::intent_reading::tests::acceptance_matrix_prints_real_readings ... ok
+test governance::intent_reading::tests::blind_spots_are_visible_not_promised ... ok
+test governance::intent_reading::tests::chitchat_gets_no_injection ... ok
+test governance::intent_reading::tests::assumptions_must_be_declared ... ok
+test governance::intent_reading::tests::expression_layering_is_always_present_for_substantive_input ... ok
+test governance::intent_reading::tests::trailing_words_are_disambiguated ... ok
+test governance::intent_reading::tests::vague_feedback_maps_to_dimensions_not_single_action ... ok
+test gateway::chat::tests::single_turn_path_also_carries_the_reading_layer ... ok
+test security::scanner_l3::tests::allows_reading_env_templates ... ok
+test security::scanner_l3::tests::denies_reading_env_file_even_inside_workspace ... ok
+test security::scanner_l3::tests::denies_reading_credential_directories_case_insensitively ... ok
+test plan::tests::migration_marker_prevents_re_reading_legacy_after_plans_dir_deleted ... ok
+test gateway::chat::tests::plain_language_reading_is_injected_at_the_real_hint_entry ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 6134 filtered out; finished in 5.42s
+

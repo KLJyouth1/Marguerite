@@ -1,0 +1,18 @@
+﻿cargo : [1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test`
+ profile [unoptimized + debuginfo]]8;;\ target(s) in 0.38s
+所在位置 行:15 字符: 3979
++ ... M = 'dumb'; cargo test -p marguerite-core --lib gateway::session_read ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Fi...get(s) in 0.38s:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m     Running[0m unittests src\lib.rs (E:\cargo-target\debug\deps\marguerite_core-b4b27698ef9e481a.exe)
+
+running 4 tests
+test gateway::session_read::tests::history_pages_keep_ids_tools_thinking_and_dangling_runs ... ok
+test gateway::session_read::tests::search_identities_match_history_message_and_tool_ids ... ok
+test gateway::session_read::tests::history_returns_persisted_attachment_metadata_for_reopened_sessions ... ok
+test gateway::session_read::tests::list_page_filters_invalid_and_empty_rows_before_limit ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 6086 filtered out; finished in 0.12s
+

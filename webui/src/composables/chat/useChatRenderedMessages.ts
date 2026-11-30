@@ -39,7 +39,7 @@ import type { ModelRoutingMode } from '@/types/modelRouting'
 import type { InterruptViewState } from '@/types/parts'
 import { toParts, toolState, type ToPartsInterrupt } from '@/utils/chat/toParts'
 import { toSources } from '@/utils/chat/toSources'
-import { relativeTime } from '@/utils/messageTime'
+import { chatDayKey, chatDayLabel, relativeTime } from '@/utils/messageTime'
 
 export interface NormalizedRouterDecision extends Record<string, unknown> {
   tier: string
@@ -180,6 +180,7 @@ export function useChatRenderedMessages(options: UseChatRenderedMessagesOptions)
   const renderedMessages = computed((): ChatRenderedMessage[] => {
     const result: ChatRenderedMessage[] = []
     let prevDay = ''
+    let prevLocalDay = ''
     let prevRole = ''
     let turnRouterIdx = -1
     let turnIdx = 0
@@ -341,6 +342,9 @@ export function useChatRenderedMessages(options: UseChatRenderedMessagesOptions)
       }))
       const isPlanMessage = msg.role === 'assistant' && planRevisions.length > 0
       const normalizedToolCalls = normalizeToolCalls(msg.tool_calls)
+      // 本地日界：只有真正渲染出来的行才算「当天第一条」，被上面 continue 跳过的空行不算。
+      const localDay = chatDayKey(msg.ts)
+      const startsLocalDay = Boolean(localDay) && localDay !== prevLocalDay
       const rendered: ChatRenderedMessage = {
         id: `${msg.role}-${i}`,
         ...(msg.clientId ? { clientId: msg.clientId } : {}),
@@ -355,7 +359,8 @@ export function useChatRenderedMessages(options: UseChatRenderedMessagesOptions)
             : msg.text,
         timeStr: relativeTime(msg.ts),
         ts: msg.ts ?? null,
-        showHeader: !sameGroup,
+        showHeader: !sameGroup || startsLocalDay,
+        ...(startsLocalDay ? { daySeparator: true, dayLabel: chatDayLabel(msg.ts) } : {}),
         messageId: msg.messageId,
         restoredFromHistory: msg.restoredFromHistory,
         turnKey: `turn:${turnIdentity === 'turn-0' ? ownerKey : turnIdentity}`,
@@ -410,6 +415,7 @@ export function useChatRenderedMessages(options: UseChatRenderedMessagesOptions)
         assertPartsParity(rendered, ownerKey)
       }
       result.push(rendered)
+      if (localDay) prevLocalDay = localDay
       if (rendered.displayRole === 'assistant') {
         lastAssistantResultIndex = result.length - 1
       }

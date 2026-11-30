@@ -1,0 +1,5 @@
+[upgrade-guard] retention_dry_run planned=2（未删除任何目录）
+[startup] 已恢复信任 1 条、队列任务 0 条
+[overlay] enter seconds=30
+[overlay] first window id=1 hwnd=HWND(0x1a10e9e)
+[overlay] loop done windows=8

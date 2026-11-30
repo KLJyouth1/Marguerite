@@ -15,7 +15,7 @@ async function openFirstAssistantActivity(page: Page) {
   return activity
 }
 
-async function seedSearchHistory(page: Page, toolName: string) {
+async function seedSearchHistory(page: Page, toolName: string, withPlan = false) {
   await page.routeWebSocket(/\/ws$/, ws => {
     ws.onMessage(message => {
       let frame: Record<string, unknown>
@@ -26,7 +26,14 @@ async function seedSearchHistory(page: Page, toolName: string) {
       }
       if (frame?.type !== 'req' || frame.id === undefined) return
       if (frame.method === 'connect') {
-        ws.send(JSON.stringify({ protocol: 3, policy: {} }))
+        ws.send(JSON.stringify({ protocol: 3, policy: {}, features: { methods: withPlan ? ['plans.list'] : [] } }))
+        return
+      }
+      if (withPlan && frame.method === 'plans.list') {
+        const run = { runId: 'run-1', planRevisionId: 'rev-1', status: 'completed', steps: [
+          { stepId: 's1', title: 'Review the research notes', status: 'completed', result: 'One source checked.\nThe original excerpt is available in the conversation.' },
+        ] }
+        ws.send(JSON.stringify({ type: 'res', id: frame.id, ok: true, payload: { runs: [run] } }))
         return
       }
       if (frame?.type === 'req' && frame.method === 'chat.history') {
@@ -38,7 +45,7 @@ async function seedSearchHistory(page: Page, toolName: string) {
             messages: [
               {
                 role: 'assistant',
-                text: 'The answer cites the research result.',
+                text: 'The answer cites the research result [1].',
                 id: 'msg-e2e-research-source',
                 timestamp: Math.floor(Date.now() / 1000) - 60,
                 tool_calls: [
@@ -145,6 +152,49 @@ async function seedPersistedSearchSourcesHistory(page: Page) {
 }
 
 test.describe('Sources row and thinking disclosure', () => {
+  test('task margin note returns to its task row', async ({ page }, info) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await seedSearchHistory(page, 'web_search', true)
+    await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(RESEARCH_SESSION_KEY))
+    await expect(page.locator('.citation-pill')).toBeVisible()
+    if (!await page.locator('.rs-panel').isVisible()) await page.getByTestId('rs-toggle').click()
+    await page.getByRole('tab', { name: /Evidence/ }).click()
+    const row = page.getByRole('button', { name: /Review the research notes/ })
+    await row.press('Enter')
+    const note = page.locator('.rs-panel .margin-note')
+    expect(await note.locator('pre').textContent()).toBe('One source checked.\nThe original excerpt is available in the conversation.')
+    await page.screenshot({ path: info.outputPath('task.png') })
+    await page.setViewportSize({ width: 390, height: 900 })
+    await expect(page.locator('.rs-panel')).toHaveAttribute('aria-modal', 'true')
+    const bounds = await note.boundingBox()
+    expect(bounds!.x).toBeGreaterThanOrEqual(0)
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390)
+    await page.screenshot({ path: info.outputPath('task-narrow.png') })
+    await note.getByRole('button').press('Escape')
+    await expect(note).toHaveCount(0)
+    await expect(row).toBeFocused()
+  })
+  for (const [theme, width] of [['light', 1440], ['dark', 390]] as const) {
+    test(`margin note returns to citation in ${theme} theme`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript(value => localStorage.setItem('marguerite-theme', value), theme)
+      await seedSearchHistory(page, 'web_search')
+      await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(RESEARCH_SESSION_KEY))
+      const citation = page.locator('.citation-pill').first()
+      await citation.press('Enter')
+      const note = page.locator('.sources-row .margin-note')
+      await expect(note.locator('.sources-row__excerpt')).toHaveText('Compact citation-ready excerpt.')
+      await expect(note.locator('[data-source-id="1"]')).toBeFocused()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      const rect = await note.boundingBox()
+      expect(rect!.x).toBeGreaterThanOrEqual(0)
+      expect(rect!.x + rect!.width).toBeLessThanOrEqual(width)
+      await page.screenshot({ path: info.outputPath(`source-${theme}.png`) })
+      await page.keyboard.press('Escape')
+      await expect(note).toHaveCount(0)
+      await expect(citation).toBeFocused()
+    })
+  }
   test('idle chat renders no sources row or thinking disclosure', async ({ page }) => {
     await page.goto(CONTROL_URL + 'chat/new')
     await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })

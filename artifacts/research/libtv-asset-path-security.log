@@ -1,0 +1,344 @@
+RED_BEFORE_IMPLEMENTATION
+.............FFF.FF.                                                     [100%]
+================================== FAILURES ===================================
+_____________ test_asset_processing_rejects_relpath_escape[crop] ______________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-91/test_asset_processing_rejects_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FBF0791B50>
+route = 'disposition'
+payload = {'action': 'crop', 'fromSec': 0.0, 'targetSec': 1.0}
+rel_suffix = '../../../outside.mp4'
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("route", "payload", "rel_suffix"),
+        [
+            (
+                "disposition",
+                {"action": "crop", "fromSec": 0.0, "targetSec": 1.0},
+                "../../../outside.mp4",
+            ),
+            ("frame", {"shotId": "sh_1", "atSec": 0.0}, "../../../outside.mp4"),
+            (
+                "assemble",
+                {"items": [{"shotId": "sh_1", "assetId": "as_escape"}]},
+                "../outside.mp4",
+            ),
+        ],
+        ids=["crop", "frame", "assemble"],
+    )
+    async def test_asset_processing_rejects_relpath_escape(
+        tmp_path: Path, monkeypatch, route: str, payload: dict, rel_suffix: str
+    ):
+        """篡改 relPath 不得把 assets 外的文件交给 ffmpeg 或拼片。"""
+        store = StudioStore(tmp_path)
+        project = _project_with_shot(store)
+        pid = project["id"]
+        outside = (
+            store.projects / pid / "outside.mp4"
+            if route == "assemble"
+            else tmp_path / "outside.mp4"
+        )
+        outside.write_bytes(b"outside-secret")
+        _project_with_asset(
+            store,
+            {
+                "id": "as_escape",
+                "kind": "video",
+                "name": outside.name,
+                "relPath": f"{pid}/assets/{rel_suffix}",
+                "durationSec": 10.0,
+                "lineage": {"shotId": "sh_1"},
+            },
+            project,
+        )
+        ffmpeg_sources: list[Path] = []
+    
+        def fake_ffmpeg(source: Path, target: Path, *_args):
+            ffmpeg_sources.append(source)
+            target.write_bytes(b"derived")
+            return None
+    
+        monkeypatch.setattr(studio_mod, "_ffmpeg_crop", fake_ffmpeg)
+        monkeypatch.setattr(studio_mod, "_ffmpeg_frame", fake_ffmpeg)
+        monkeypatch.setattr(studio_mod, "_ffmpeg_concat", fake_ffmpeg)
+        monkeypatch.setattr(studio_mod, "_probe_media", lambda _path: {})
+        app = Starlette()
+        studio_mod.register_studio_routes(app, store=store)
+        endpoint = (
+            f"/api/studio/projects/{pid}/assemble"
+            if route == "assemble"
+            else f"/api/studio/projects/{pid}/assets/as_escape/{route}"
+        )
+    
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as client:
+            resp = await client.post(endpoint, json=payload)
+    
+>       assert resp.status_code == 400, resp.text
+E       AssertionError: {"ok":true,"asset":{"id":"as_f069e9a2db","kind":"video","name":"as_f069e9a2db.mp4","relPath":"st_aebe1fb5b1/assets/as_f069e9a2db.mp4","bytes":7,"sha256":"08f0be883564cbf2d0031e32d0b433425a4ca7b3bc87dbcd9b1b12571be9d663","width":null,"height":null,"durationSec":null,"probe":{},"createdAt":"2026-11-24T19:05:26+0800","origin":"trim","tags":["trimmed"],"text":"","lineage":{"shotId":"sh_1","parentAssetId":"as_escape","disposition":{"action":"crop","fromSec":0.0,"toSec":1.0,"at":"2026-11-24T19:05:26+0800"}}},"sourceAsset":{"id":"as_escape","kind":"video","name":"outside.mp4","relPath":"st_aebe1fb5b1/assets/../../../outside.mp4","durationSec":10.0,"lineage":{"shotId":"sh_1"},"disposition":{"action":"crop","at":"2026-11-24T19:05:26+0800","specDurationSec":10.0,"sourceDurationSec":10.0,"deltaSec":0.0,"reason":"manual","fromSec":0.0,"targetSec":1.0,"derivedAssetId":"as_f069e9a2db"}}}
+E       assert 201 == 400
+E        +  where 201 = <Response [201 Created]>.status_code
+
+tests\test_gateway\test_studio.py:639: AssertionError
+_____________ test_asset_processing_rejects_relpath_escape[frame] _____________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-91/test_asset_processing_rejects_1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FBF0870050>
+route = 'frame', payload = {'shotId': 'sh_1', 'atSec': 0.0}
+rel_suffix = '../../../outside.mp4'
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("route", "payload", "rel_suffix"),
+        [
+            (
+                "disposition",
+                {"action": "crop", "fromSec": 0.0, "targetSec": 1.0},
+                "../../../outside.mp4",
+            ),
+            ("frame", {"shotId": "sh_1", "atSec": 0.0}, "../../../outside.mp4"),
+            (
+                "assemble",
+                {"items": [{"shotId": "sh_1", "assetId": "as_escape"}]},
+                "../outside.mp4",
+            ),
+        ],
+        ids=["crop", "frame", "assemble"],
+    )
+    async def test_asset_processing_rejects_relpath_escape(
+        tmp_path: Path, monkeypatch, route: str, payload: dict, rel_suffix: str
+    ):
+        """篡改 relPath 不得把 assets 外的文件交给 ffmpeg 或拼片。"""
+        store = StudioStore(tmp_path)
+        project = _project_with_shot(store)
+        pid = project["id"]
+        outside = (
+            store.projects / pid / "outside.mp4"
+            if route == "assemble"
+            else tmp_path / "outside.mp4"
+        )
+        outside.write_bytes(b"outside-secret")
+        _project_with_asset(
+            store,
+            {
+                "id": "as_escape",
+                "kind": "video",
+                "name": outside.name,
+                "relPath": f"{pid}/assets/{rel_suffix}",
+                "durationSec": 10.0,
+                "lineage": {"shotId": "sh_1"},
+            },
+            project,
+        )
+        ffmpeg_sources: list[Path] = []
+    
+        def fake_ffmpeg(source: Path, target: Path, *_args):
+            ffmpeg_sources.append(source)
+            target.write_bytes(b"derived")
+            return None
+    
+        monkeypatch.setattr(studio_mod, "_ffmpeg_crop", fake_ffmpeg)
+        monkeypatch.setattr(studio_mod, "_ffmpeg_frame", fake_ffmpeg)
+        monkeypatch.setattr(studio_mod, "_ffmpeg_concat", fake_ffmpeg)
+        monkeypatch.setattr(studio_mod, "_probe_media", lambda _path: {})
+        app = Starlette()
+        studio_mod.register_studio_routes(app, store=store)
+        endpoint = (
+            f"/api/studio/projects/{pid}/assemble"
+            if route == "assemble"
+            else f"/api/studio/projects/{pid}/assets/as_escape/{route}"
+        )
+    
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as client:
+            resp = await client.post(endpoint, json=payload)
+    
+>       assert resp.status_code == 400, resp.text
+E       AssertionError: {"ok":true,"asset":{"id":"as_286a20697d","kind":"image","name":"as_286a20697d.jpg","relPath":"st_93afc6629e/assets/as_286a20697d.jpg","bytes":7,"sha256":"08f0be883564cbf2d0031e32d0b433425a4ca7b3bc87dbcd9b1b12571be9d663","width":null,"height":null,"durationSec":null,"probe":{},"createdAt":"2026-11-24T19:05:27+0800","origin":"frame","tags":["first-frame"],"text":"","lineage":{"sourceAssetId":"as_escape","shotId":"sh_1","atSec":0.0,"parentAssetId":"as_escape"}},"shotId":"sh_1"}
+E       assert 201 == 400
+E        +  where 201 = <Response [201 Created]>.status_code
+
+tests\test_gateway\test_studio.py:639: AssertionError
+___________ test_asset_processing_rejects_relpath_escape[assemble] ____________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-91/test_asset_processing_rejects_2')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FBF0850280>
+route = 'assemble'
+payload = {'items': [{'shotId': 'sh_1', 'assetId': 'as_escape'}]}
+rel_suffix = '../outside.mp4'
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("route", "payload", "rel_suffix"),
+        [
+            (
+                "disposition",
+                {"action": "crop", "fromSec": 0.0, "targetSec": 1.0},
+                "../../../outside.mp4",
+            ),
+            ("frame", {"shotId": "sh_1", "atSec": 0.0}, "../../../outside.mp4"),
+            (
+                "assemble",
+                {"items": [{"shotId": "sh_1", "assetId": "as_escape"}]},
+                "../outside.mp4",
+            ),
+        ],
+        ids=["crop", "frame", "assemble"],
+    )
+    async def test_asset_processing_rejects_relpath_escape(
+        tmp_path: Path, monkeypatch, route: str, payload: dict, rel_suffix: str
+    ):
+        """篡改 relPath 不得把 assets 外的文件交给 ffmpeg 或拼片。"""
+        store = StudioStore(tmp_path)
+        project = _project_with_shot(store)
+        pid = project["id"]
+        outside = (
+            store.projects / pid / "outside.mp4"
+            if route == "assemble"
+            else tmp_path / "outside.mp4"
+        )
+        outside.write_bytes(b"outside-secret")
+        _project_with_asset(
+            store,
+            {
+                "id": "as_escape",
+                "kind": "video",
+                "name": outside.name,
+                "relPath": f"{pid}/assets/{rel_suffix}",
+                "durationSec": 10.0,
+                "lineage": {"shotId": "sh_1"},
+            },
+            project,
+        )
+        ffmpeg_sources: list[Path] = []
+    
+        def fake_ffmpeg(source: Path, target: Path, *_args):
+            ffmpeg_sources.append(source)
+            target.write_bytes(b"derived")
+            return None
+    
+        monkeypatch.setattr(studio_mod, "_ffmpeg_crop", fake_ffmpeg)
+        monkeypatch.setattr(studio_mod, "_ffmpeg_frame", fake_ffmpeg)
+        monkeypatch.setattr(studio_mod, "_ffmpeg_concat", fake_ffmpeg)
+        monkeypatch.setattr(studio_mod, "_probe_media", lambda _path: {})
+        app = Starlette()
+        studio_mod.register_studio_routes(app, store=store)
+        endpoint = (
+            f"/api/studio/projects/{pid}/assemble"
+            if route == "assemble"
+            else f"/api/studio/projects/{pid}/assets/as_escape/{route}"
+        )
+    
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as client:
+            resp = await client.post(endpoint, json=payload)
+    
+>       assert resp.status_code == 400, resp.text
+E       AssertionError: {"ok":true,"asset":{"id":"as_5ea5f26086","kind":"video","name":"assembly-5ea5f26086.mp4","relPath":"st_8afbd2ec57/assets/as_5ea5f26086.mp4","bytes":7,"sha256":"08f0be883564cbf2d0031e32d0b433425a4ca7b3bc87dbcd9b1b12571be9d663","width":null,"height":null,"durationSec":null,"probe":{},"createdAt":"2026-11-24T19:05:27+0800","origin":"assembly","tags":["assembly","S1"],"text":"S1","lineage":{"action":"assembly","shotIds":["sh_1"],"sourceAssetIds":["as_escape"],"order":[1]}},"shotIds":["sh_1"],"sourceAssetIds":["as_escape"],"durationSec":null}
+E       assert 201 == 400
+E        +  where 201 = <Response [201 Created]>.status_code
+
+tests\test_gateway\test_studio.py:639: AssertionError
+____________ test_review_rejects_relpath_escape_before_running_kit ____________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-91/test_review_rejects_relpath_es0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FBF07D38C0>
+
+    @pytest.mark.asyncio
+    async def test_review_rejects_relpath_escape_before_running_kit(
+        tmp_path: Path, monkeypatch
+    ):
+        import subprocess
+    
+        store = StudioStore(tmp_path)
+        project = _project_with_shot(store)
+        pid = project["id"]
+        outside = tmp_path / "outside.mp4"
+        outside.write_bytes(b"outside-secret")
+        _project_with_asset(
+            store,
+            {
+                "id": "as_escape",
+                "kind": "video",
+                "relPath": f"{pid}/assets/../../../outside.mp4",
+                "lineage": {"shotId": "sh_1"},
+            },
+            project,
+        )
+        kit_dir = tmp_path / "review-kit"
+        kit_dir.mkdir()
+        kit_script = kit_dir / "review_kit.py"
+        kit_script.write_text("# fixture\n", encoding="utf-8")
+        spec = tmp_path / "spec.json"
+        spec.write_text("{}", encoding="utf-8")
+        monkeypatch.setattr(studio_mod, "review_kit_paths", lambda: (kit_dir, kit_script))
+        kit_calls = []
+    
+        def fake_run(cmd, **_kwargs):
+            kit_calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 1, "", "refused")
+    
+        monkeypatch.setattr(studio_mod.subprocess, "run", fake_run)
+        await studio_mod.StudioReview(store)._run(pid, "as_escape", "rv_escape", str(spec))
+    
+>       assert kit_calls == []
+E       AssertionError: assert [['python', '...--spec', ...]] == []
+E         
+E         Left contains one more item: ['python', 'D:\\temp\\pytest-of-Administrator\\pytest-91\\test_review_rejects_relpath_es0\\review-kit\\review_kit.py',...\\pytest-91\\test_review_rejects_relpath_es0\\projects\\st_7075debf63\\assets\\..\\..\\..\\outside.mp4', '--spec', ...]
+E         Use -v to get more diff
+
+tests\test_gateway\test_studio.py:718: AssertionError
+______________ test_first_frame_data_uri_rejects_relpath_escape _______________
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-91/test_first_frame_data_uri_reje0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FBF08E59B0>
+
+    def test_first_frame_data_uri_rejects_relpath_escape(tmp_path: Path, monkeypatch):
+        store = StudioStore(tmp_path)
+        project = _project_with_shot(store)
+        pid = project["id"]
+        outside = tmp_path / "outside.png"
+        outside.write_bytes(b"outside-secret")
+        project["assets"] = [
+            {
+                "id": "as_escape",
+                "kind": "image",
+                "relPath": f"{pid}/assets/../../../outside.png",
+            }
+        ]
+        shot = project["shots"][0]
+        shot["firstFrameAssetId"] = "as_escape"
+        shot["firstFrameMode"] = "explicit"
+        monkeypatch.setattr(studio_mod, "studio_root", lambda: tmp_path)
+    
+>       assert studio_mod._first_frame_data_uri(project, shot) is None
+E       AssertionError: assert 'data:image/png;base64,b3V0c2lkZS1zZWNyZXQ=' is None
+E        +  where 'data:image/png;base64,b3V0c2lkZS1zZWNyZXQ=' = <function _first_frame_data_uri at 0x000001FBF07F7E20>({'schemaVersion': 1, 'id': 'st_1602b412bf', 'title': '10s ferry', 'revision': 1, ...}, {'id': 'sh_1', 'sceneId': 'sc_1', 'index': 1, 'title': '背影推近', ...})
+E        +    where <function _first_frame_data_uri at 0x000001FBF07F7E20> = studio_mod._first_frame_data_uri
+
+tests\test_gateway\test_studio.py:742: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_gateway/test_studio.py::test_asset_processing_rejects_relpath_escape[crop]
+FAILED tests/test_gateway/test_studio.py::test_asset_processing_rejects_relpath_escape[frame]
+FAILED tests/test_gateway/test_studio.py::test_asset_processing_rejects_relpath_escape[assemble]
+FAILED tests/test_gateway/test_studio.py::test_review_rejects_relpath_escape_before_running_kit
+FAILED tests/test_gateway/test_studio.py::test_first_frame_data_uri_rejects_relpath_escape
+5 failed, 15 passed in 2.10s
+
+PYTEST_EXIT=1
+
+GREEN_AFTER_IMPLEMENTATION
+....................                                                     [100%]
+20 passed in 1.86s
+
+PYTEST_EXIT=0
+
+FINAL_VERIFICATION
+....................                                                     [100%]
+20 passed in 1.88s
+
+PYTEST_EXIT=0

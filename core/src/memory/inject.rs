@@ -550,7 +550,7 @@ pub fn recall_with_plan_cited(
             Ok(g) => g,
             Err(e) => e.into_inner(),
         };
-        g.progressive_retrieve(query, plan.top_k)
+        g.injection_hits(query, plan.top_k)
     };
     if hits.is_empty() {
         return None;

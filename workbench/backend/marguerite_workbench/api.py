@@ -24,7 +24,7 @@ from marguerite_workbench import _compat
 
 _compat.install()
 
-from marguerite_workbench import config, research
+from marguerite_workbench import config, research, research_history
 from marguerite_workbench.engine import Workbench
 from marguerite_workbench.experts import analyze as expert_analyze
 from marguerite_workbench.experts import (
@@ -99,6 +99,9 @@ def wb(request: Request) -> Workbench:
         w = Workbench(config.workspace_root(), config.data_dir())
         request.app.state.wb = w
     return w
+
+
+app.include_router(research_history.make_router(wb))
 
 
 # ---------------------------------------------------------------------------
@@ -342,9 +345,32 @@ def harness_run(body: dict, workbench: Workbench = Depends(wb)):
 @app.post("/api/research", response_model=ResearchResult)
 def research_endpoint(body: dict, workbench: Workbench = Depends(wb)):
     query = body.get("query")
-    if not query:
+    if not isinstance(query, str) or not query.strip():
         raise HTTPException(status_code=400, detail="missing 'query'")
-    return research.research(query)
+    mode = body.get("mode", "legacy")
+    if mode not in research.MODES:
+        raise HTTPException(status_code=400, detail="invalid research mode")
+    project = body.get("project_id")
+    history = body.get("use_history", False)
+    if project is not None and (not isinstance(project, str) or not project.strip()):
+        raise HTTPException(400, "invalid project_id")
+    if type(history) is not bool or (history and not project):
+        raise HTTPException(400, "use_history requires a boolean and a project when enabled")
+    store = research_history.ResearchHistory(workbench, project) if history else None
+    return research.research(query.strip(), mode=mode, kb=workbench.kb, history=store)
+
+
+@app.get("/api/research/excerpts/{chunk_id}")
+def research_excerpt(chunk_id: str, sha256: str = Query(..., pattern="^[0-9a-f]{64}$"),
+                     workbench: Workbench = Depends(wb)):
+    chunk = next((c for c in workbench.kb.chunks if c["id"] == chunk_id), None)
+    if chunk is None:
+        raise HTTPException(404, "Original excerpt not found")
+    text = chunk["text"]
+    digest = research.text_digest(text)
+    if digest != sha256:
+        raise HTTPException(409, "Original excerpt has changed")
+    return {"chunk_id": chunk_id, "title": chunk.get("title") or chunk["doc_id"], "text": text, "sha256": digest}
 
 
 # ---------------------------------------------------------------------------

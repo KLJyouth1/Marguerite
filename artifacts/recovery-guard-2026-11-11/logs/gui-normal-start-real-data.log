@@ -1,0 +1,14 @@
+[upgrade-guard] GUI_APPSTATE_CONSTRUCTING
+[upgrade-guard] GUI_APPSTATE_READY
+[upgrade-guard] GUI_NORMAL_START files=7042 backup=C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261111T024237.205Z-9464-0
+[upgrade-guard] GUI_GATEWAY_SETUP
+[phase-c] 全局快捷键已注册: CmdOrCtrl+Shift+Space
+[patch] 装载 1 条 patch（profile: desktop=1），诊断 0 条
+[gateway] 内嵌网关已在 127.0.0.1:18790 就绪（GET /control/ → HTTP 200，真实控制台入口）
+[splash] 就绪即退场：已展示 510ms，人工停留 0ms（品牌停留上限 1200ms）
+[gateway] 已把主窗口从启动动画导航到控制台
+[pet-overlay] build external webview label=pet-overlay url=http://localhost:18790/control/pet-overlay
+[pet-overlay] build ok label=pet-overlay visible=Ok(true)
+[pet-overlay] on_navigation -> http://localhost:18790/control/pet-overlay
+[pet-overlay] on_page_load Started url=http://localhost:18790/control/pet-overlay
+[pet-overlay] on_page_load Finished url=http://localhost:18790/control/pet-overlay

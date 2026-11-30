@@ -1,0 +1,5 @@
+PASS e2e\chat.spec.ts:148:3 shows the shipped delivery contract without changing team selection
+SUMMARY PASS=1 FAILED=0 UNVERIFIED=0 SKIPPED=0
+PASS_RATE=1/(1+0)=100.00% (UNVERIFIED/SKIPPED excluded)
+UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.
+TEAM_CONTRACT_CSS_E2E_EXIT=0

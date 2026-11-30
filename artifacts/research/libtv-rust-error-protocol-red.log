@@ -1,0 +1,46 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling tokio v1.53.1
+   Compiling tokio-util v0.7.19
+   Compiling tower v0.5.3
+   Compiling tokio-stream v0.1.19
+   Compiling tokio-native-tls v0.3.1
+   Compiling tokio-tungstenite v0.29.0
+   Compiling tokio-tungstenite v0.24.0
+   Compiling deepseek-recipe v0.2.0
+   Compiling tokio-test v0.4.5
+   Compiling h2 v0.4.17
+   Compiling tower-http v0.6.11
+   Compiling hyper v1.11.0
+   Compiling hyper-util v0.1.20
+   Compiling hyper-tls v0.6.0
+   Compiling axum v0.8.9
+   Compiling reqwest v0.12.28
+   Compiling marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9m 15s
+     Running unittests src\lib.rs (E:/cargo-target-e2e\debug\deps\marguerite_core-d2c5c5835850cda7.exe)
+
+running 1 test
+FRAME 0: {"v":1,"type":"status","payload":{"kind":"psi_broadcast","session_key":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","key":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","strategy":"直接回应","mood":"neutral","phi_existence":0.5759356617927551,"psi_reason":{"cycle":1,"chosen":"直接回应","surprise":0.0,"novelty":0.6040000319480896,"emotion":{"valence":0.30000001192092896,"arousal":0.46391522884368896,"curiosity":0.7295960187911987,"confidence":0.5392000079154968,"connection":0.4000000059604645,"growth":0.6000000238418579,"certainty":0.44999998807907104,"existence":0.5759356617927551},"dominant_mood":"neutral","phi_existence":0.5759356617927551}},"ts":"2026-11-24T14:50:46.578484200Z","session":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","trace_id":"539e6e0f-5179-4609-9ec0-e1c426d976a5"}
+FRAME 1: {"v":1,"type":"sessions_changed","payload":{"session_key":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","key":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","run_status":"running","occasion":"turn_start"},"ts":"2026-11-24T14:50:46.784388600Z","session":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","trace_id":"0a76f72a-6f70-4c54-ae77-ecdba31ff124"}
+FRAME 2: {"v":1,"type":"thinking","payload":{"text":"> 自动编排决策：Solo Agent — 单一意图（Unknown），单 Agent 循环即可覆盖（标准 AI 助手 基线等价）","kind":"narration","session_key":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","key":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","task_id":"turn-deafa155-29c4-422e-949d-493acc6c1d43","turn_id":"turn-deafa155-29c4-422e-949d-493acc6c1d43"},"ts":"2026-11-24T14:50:48.083119900Z","session":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","trace_id":"0b14f4e5-e725-444f-a7b4-a37b6ccff8b8"}
+FRAME 3: {"v":1,"type":"step_start","payload":{"round":1,"session_key":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","key":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","task_id":"turn-deafa155-29c4-422e-949d-493acc6c1d43","turn_id":"turn-deafa155-29c4-422e-949d-493acc6c1d43"},"ts":"2026-11-24T14:50:49.662760900Z","session":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","trace_id":"cfa59f15-cd59-421d-b83f-5b433ffed7da"}
+FRAME 4: {"v":1,"type":"error","payload":{"message":"QUOTA_EXCEEDED: The model provider rejected the request because the account quota or balance is exhausted. Check billing or switch models. (HTTP 402)","code":"QUOTA_EXCEEDED","session_key":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","key":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","task_id":"turn-deafa155-29c4-422e-949d-493acc6c1d43","turn_id":"turn-deafa155-29c4-422e-949d-493acc6c1d43"},"ts":"2026-11-24T14:50:49.670110300Z","session":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","trace_id":"857cca40-d2ac-4ddd-8d44-c857431ebee5"}
+FRAME 5: {"v":1,"type":"error","payload":{"code":"QUOTA_EXCEEDED","message":"The model provider rejected the request because the account quota or balance is exhausted. Check billing or switch models. (HTTP 402)","retryable":false,"model":"deepseek-v4-pro","provider":"deepseek","http_status":402,"provider_code":"quota","request_id":"req-39b57fb7-4ea4-4dcf-bcc8-7ca4119595a5","occurred_at":"2026-11-24T14:50:49.669335100+00:00","error_class":"rate_limited_or_quota","attempt":1,"task_id":"turn-deafa155-29c4-422e-949d-493acc6c1d43","turn_id":"turn-deafa155-29c4-422e-949d-493acc6c1d43","raw_error":"QUOTA_EXCEEDED: The model provider rejected the request because the account quota or balance is exhausted. Check billing or switch models. (HTTP 402)","started_at":"2026-11-24T14:50:46.783515500+00:00","finished_at":"2026-11-24T14:50:49.673854800+00:00","terminal":true},"ts":"2026-11-24T14:50:49.673927300Z","session":"ws.err402-740f1a8f-8e58-4b09-8453-95d0681fb085","trace_id":"e465080e-54ce-46fc-8994-5706d3ec5ac3"}
+
+thread 'gateway::chat::tests::upstream_402_reaches_client_as_terminal_error_frame' (43988) panicked at core\src\gateway\chat.rs:8008:9:
+assertion `left == right` failed
+  left: Null
+ right: "crid-error-402"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test gateway::chat::tests::upstream_402_reaches_client_as_terminal_error_frame ... FAILED
+
+failures:
+
+failures:
+    gateway::chat::tests::upstream_402_reaches_client_as_terminal_error_frame
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6553 filtered out; finished in 3.14s
+
+error: test failed, to rerun pass `-p marguerite-core --lib`

@@ -1,0 +1,4 @@
+﻿admin_auth_ready=true
+license_signing_ready=true
+nginx_rendered=D:\temp\mg-site-audit-20261113\run\nginx-site.conf server_name=_
+server_started pid=4360 url=http://127.0.0.1:18800

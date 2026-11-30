@@ -81,6 +81,15 @@ def _publish(
     listing_id = created.json()["id"]
     submitted = client.post(f"/api/eco/listings/{listing_id}/submit")
     assert submitted.status_code == 200, submitted.text
+    if kind in {'app', 'design', 'work'} and price_cents:
+        review = f'/api/eco/admin/listings/{listing_id}/review'
+        assert client.post(review, headers=auth_headers, json={'decision': 'approve'}).status_code == 409
+        package = client.app.state.settings.market_upload_dir / 'eco-apps' / 'fixture.zip'
+        package.parent.mkdir(parents=True, exist_ok=True)
+        import zipfile
+        with zipfile.ZipFile(package, 'w') as archive:
+            archive.writestr('example.txt', 'fixture')
+        client.put(f'/api/eco/admin/listings/{listing_id}/package', headers=auth_headers, json={'filename': package.name}).raise_for_status()
     approved = client.post(
         f"/api/eco/admin/listings/{listing_id}/review",
         headers=auth_headers, json={"decision": "approve", "reason": "fixture"},
@@ -125,9 +134,11 @@ def test_catalog_and_bootstrap(client, auth_headers):
     bootstrap = client.get("/api/eco/bootstrap")
     assert bootstrap.status_code == 200, bootstrap.text
     baseline = bootstrap.json()
-    # 迁移会写入四件编辑精选（三件免费作品 + 一个源码包）；这里只验证真实目录基线。
-    assert baseline["stats"]["listings"] == 4
-    assert {item["code"] for item in baseline["kinds"]} == {"work", "design"}
+    # 迁移写入四件编辑精选，其中源码包 eitem_curated_vol1 的下载地址已失效、被下架；
+    # 对外目录基线因此是三件免费作品。
+    assert baseline["stats"]["listings"] == 3
+    # 唯一的 design 条目就是已下架的源码包，所以对外只剩 work 一类。
+    assert {item["code"] for item in baseline["kinds"]} == {"work"}
     assert baseline["rights"]["default_devices"] == 3
     assert all(item["sales_count"] == 0 and item["rating_count"] == 0 for item in baseline["featured"])
 
@@ -135,8 +146,8 @@ def test_catalog_and_bootstrap(client, auth_headers):
     _publish(client, auth_headers, kind="game", title="目录测试游戏")
 
     data = client.get("/api/eco/bootstrap").json()
-    assert data["stats"]["listings"] == 6
-    assert {item["code"] for item in data["kinds"]} == {"skill", "game", "work", "design"}
+    assert data["stats"]["listings"] == 5
+    assert {item["code"] for item in data["kinds"]} == {"skill", "game", "work"}
 
     catalog = client.get("/api/eco/catalog?kind=game&page_size=10")
     assert catalog.status_code == 200, catalog.text
@@ -146,7 +157,10 @@ def test_catalog_and_bootstrap(client, auth_headers):
 
     detail = client.get(f"/api/eco/listings/{items[0]['id']}")
     assert detail.status_code == 200, detail.text
-    assert detail.json()["external_url"].startswith("https://")
+    # 这件游戏是付费商品：详情页不暴露直链（service.listing_detail 对非免费商品清空 external_url），
+    # 交付走买家专属的 /download 私有链路。
+    assert detail.json()["external_url"] == ""
+    assert detail.json()["kind"] == "game"
 
 
 def test_purchase_requires_current_agreements_and_issues_install_plan(client, auth_headers):
@@ -189,6 +203,108 @@ def test_purchase_requires_current_agreements_and_issues_install_plan(client, au
     assert sync.status_code == 200, sync.text
     assert len(sync.json()["install_queue"]) == 1
     assert sync.json()["install_queue"][0]["auto_enable"] is True
+
+
+def test_public_router_package(client):
+    import hashlib
+    import io
+    from pathlib import Path
+    import zipfile
+
+    response = client.get('/assets/ecosystem/local-skill-router.zip')
+    assert response.status_code == 200
+    assert hashlib.sha256(response.content).hexdigest() in client.get('/ecosystem.html').text
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert archive.namelist() == ['local-skill-router/SKILL.md']
+        source = Path(__file__).resolve().parents[2] / 'pyengine/src/opensquilla/skills/bundled/local-skill-router/SKILL.md'
+        assert archive.read(archive.namelist()[0]).decode().splitlines() == source.read_text(encoding='utf-8').splitlines()
+
+
+def test_free_app_repository(client, auth_headers):
+    _register(client)
+    accepted = _accept(client, 'publish')
+    payload = {'kind': 'app', 'title': '免费应用', 'pricing_model': 'free', 'agreements': accepted,
+               'external_url': 'https://github.com/example/project/releases/download/package.zip'}
+    assert client.post('/api/eco/listings', json=payload).status_code == 422
+    payload['external_url'] = 'https://github.com/example/project'
+    response = client.post('/api/eco/listings', json=payload)
+    assert response.status_code == 201, response.text
+    listing = response.json()['id']
+    client.post(f'/api/eco/listings/{listing}/submit').raise_for_status()
+    review = f'/api/eco/admin/listings/{listing}/review'
+    assert client.post(review, headers=auth_headers, json={'decision': 'approve'}).status_code == 422
+    evidence = {'decision': 'approve', 'license_id': 'MIT', 'license_url': payload['external_url'] + '/blob/' + 'a' * 40 + '/LICENSE'}
+    assert client.post(review, json=evidence).status_code in (401, 403)
+    assert client.post(review, headers=auth_headers, json={**evidence, 'license_url': 'https://example.org/LICENSE'}).status_code == 422
+    client.post(review, headers=auth_headers, json=evidence).raise_for_status()
+    assert client.get(f'/api/eco/listings/{listing}').json()['external_url'] == payload['external_url']
+    _register(client, 'reader@example.com')
+    assert client.post('/api/eco/orders', json={'listing_id': listing}).json()['code'] == 'ECO_APP_REPOSITORY_ONLY'
+
+
+def test_paid_app_delivery(client, auth_headers):
+    import hashlib
+    import zipfile
+
+    listing = _publish(client, auth_headers, kind="app", title="私有下载")
+    key = listing['id']
+    config = f'/api/eco/admin/listings/{key}/package'
+    download = f'/api/eco/listings/{key}/download'
+    assert not listing['external_url']
+    package = client.app.state.settings.market_upload_dir / 'eco-apps' / 'app.zip'
+    package.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(package, 'w') as archive:
+        archive.writestr('sample.txt', 'delivery')
+    data = {'filename': package.name}
+    assert client.put(config, json=data).status_code in (401, 403)
+    assert client.put(config, headers=auth_headers, json={'filename': '../app.zip'}).status_code == 422
+    configured = client.put(config, headers=auth_headers, json=data)
+    assert configured.json()['sha256'] == hashlib.sha256(package.read_bytes()).hexdigest()
+    _register(client)
+    assert client.get(download).status_code == 403
+
+    accepted = _accept(client, 'purchase')
+    order = client.post('/api/eco/orders', json={
+        'listing_id': key,
+        'agreements': [{'code': item['code'], 'version': item['version']} for item in accepted],
+    }).json()['order']['id']
+    paid = client.post(f'/api/eco/orders/{order}/pay', json={'provider': 'sandbox'})
+    assert paid.json()['entitlement']['install_plan']['source']['url'] == download
+    assert client.get(download).content == package.read_bytes()
+    # internal_cdn 未接入反向代理，选项已停用：必须明确 422，不能静默降级。
+    rejected = client.put(config, headers=auth_headers, json={**data, 'delivery_mode': 'internal_cdn'})
+    assert rejected.status_code == 422, rejected.text
+    assert rejected.json()['code'] == 'ECO_DELIVERY_MODE_UNSUPPORTED'
+
+
+def test_paid_work_uses_private_delivery(client, auth_headers):
+    listing = _publish(client, auth_headers, kind="work", title="私有作品")
+    assert listing["external_url"] == ""
+    _register(client, "eco-work-buyer@example.com")
+    accepted = _accept(client, "purchase")
+    order = client.post("/api/eco/orders", json={
+        "listing_id": listing["id"],
+        "agreements": [{"code": item["code"], "version": item["version"]} for item in accepted],
+    }).json()["order"]["id"]
+    paid = client.post(f"/api/eco/orders/{order}/pay", json={"provider": "sandbox"})
+    assert paid.json()["entitlement"]["install_plan"]["source"]["url"] == f"/api/eco/listings/{listing['id']}/download"
+    download = f"/api/eco/listings/{listing['id']}/download"
+    assert paid.json()["entitlement"]["install_plan"]["source"]["url"] == download
+    assert client.get(download).status_code == 200
+    direct = client.get(download)
+    assert direct.status_code == 200
+    assert direct.headers['Cache-Control'] == 'private, no-store'
+    database = client.app.state.settings.database_url.removeprefix('sqlite:///')
+    with sqlite3.connect(database) as connection:
+        original = connection.execute('SELECT author_share_cents FROM eco_orders WHERE id=?', (order,)).fetchone()[0]
+        connection.execute('UPDATE eco_creators SET commission_bps=10000 WHERE id=?', (listing['creator_id'],))
+    payouts = client.get('/api/eco/admin/payouts', headers=auth_headers).json()['items']
+    assert next(p['net_cents'] for p in payouts if p['creator_id'] == listing['creator_id']) == original > 0
+    _register(client, 'other@example.com')
+    assert client.get(download).status_code == 403
+    _login(client, 'eco-work-buyer@example.com')
+    assert client.post(f'/api/eco/orders/{order}/refund', json={'reason': '不适用'}).status_code == 200
+    assert client.get(download).status_code == 403
 
 
 def test_refund_revokes_license(client, auth_headers):
@@ -453,11 +569,62 @@ def test_review_requires_own_paid_order_and_is_unique(client, auth_headers):
         "listing_id": listing["id"], "order_id": order_id, "rating": 5, "body": "确实好用",
     })
     assert first.status_code == 201, first.text
+    assert first.json()["status"] == "pending"
+    assert client.get(f"/api/eco/reviews?listing_id={listing['id']}").json()["reviews"] == []
+    review_id = first.json()["id"]
+    approved = client.post(
+        f"/api/eco/admin/reviews/{review_id}/moderate",
+        headers=auth_headers, json={"decision": "approve", "reason": "内容正常"},
+    )
+    assert approved.status_code == 200, approved.text
+    assert len(client.get(f"/api/eco/reviews?listing_id={listing['id']}").json()["reviews"]) == 1
     duplicate = client.post("/api/eco/reviews", json={
         "listing_id": listing["id"], "order_id": order_id, "rating": 5, "body": "再刷一次",
     })
     assert duplicate.status_code == 409, duplicate.text
     assert duplicate.json()["code"] == "ECO_REVIEW_DUPLICATE"
+
+
+def test_public_visibility_delist_withdraw_and_private_delivery(client, auth_headers):
+    listing = _publish(client, auth_headers, kind="app", title="状态与交付", price_cents=4900)
+    listing_id = listing["id"]
+    _register(client, "eco-lifecycle-buyer@example.com")
+    accepted = _accept(client, "purchase")
+    order = client.post("/api/eco/orders", json={
+        "listing_id": listing_id,
+        "agreements": [{"code": item["code"], "version": item["version"]} for item in accepted],
+    }).json()["order"]
+    paid = client.post(f"/api/eco/orders/{order['id']}/pay", json={"provider": "sandbox"})
+    assert paid.status_code == 200, paid.text
+    download = f"/api/eco/listings/{listing_id}/download"
+    assert client.get(download).status_code == 200
+
+    stopped = client.post(
+        f"/api/eco/admin/listings/{listing_id}/review", headers=auth_headers,
+        json={"decision": "delist", "reason": "普通停售"},
+    )
+    assert stopped.json()["status"] == "delisted"
+    assert client.get(f"/api/eco/listings/{listing_id}").status_code == 404
+    assert client.get(download).status_code == 200
+
+    restored = client.post(
+        f"/api/eco/admin/listings/{listing_id}/review", headers=auth_headers,
+        json={"decision": "approve", "reason": "恢复销售"},
+    )
+    assert restored.json()["status"] == "active"
+    withdrawn = client.post(
+        f"/api/eco/admin/listings/{listing_id}/review", headers=auth_headers,
+        json={"decision": "withdraw", "reason": "发现高风险内容"},
+    )
+    assert withdrawn.json()["status"] == "withdrawn"
+    assert client.get(f"/api/eco/listings/{listing_id}").status_code == 404
+    assert client.get(download).status_code == 403
+    purchases = client.get("/api/eco/purchases").json()["items"]
+    item = next(item for item in purchases if item["listing_id"] == listing_id)
+    assert item["delivery_available"] is False
+    assert item["external_url"] == ""
+    assert item["install_plan"] == {}
+    assert all(entry["listing_id"] != listing_id for entry in client.get("/api/eco/desktop/sync").json()["install_queue"])
 
 
 def test_refund_reverts_listing_and_creator_sales(client, auth_headers):

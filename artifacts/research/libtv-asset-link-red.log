@@ -1,0 +1,38 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/studio/components/StudioAssetLibrary.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/components/StudioAssetLibrary.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 47[2mms[22m[39m
+     [32m✓[39m 检索失败时如实报「检索失败」，不谎报「还没有资产」[32m 19[2mms[22m[39m
+     [32m✓[39m 真空库（无检索）才显示「还没有资产」[32m 4[2mms[22m[39m
+[31m     [31m×[31m 选中的真实资产可深链接到既有设计页，并携带项目与资产 id[39m[32m 10[2mms[22m[39m
+     [32m✓[39m 被选为成片的资产显示选片徽章[32m 4[2mms[22m[39m
+     [32m✓[39m 检索无结果报「No matches」，不谎报空库，也不给空库引导[32m 3[2mms[22m[39m
+     [32m✓[39m 真空库给可点的验收样例引导；卡片可键盘选中[32m 6[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioAssetLibrary.test.ts[2m > [22mStudioAssetLibrary 空态与选片徽章[2m > [22m选中的真实资产可深链接到既有设计页，并携带项目与资产 id
+[31m[1mAssertionError[22m: expected null not to be null[39m
+[36m [2m❯[22m src/studio/components/StudioAssetLibrary.test.ts:[2m87:24[22m[39m
+    [90m 85|[39m
+    [90m 86|[39m     const button = el.querySelector('[data-testid="studio-open-in-desi…
+    [90m 87|[39m     [34mexpect[39m(button)[33m.[39mnot[33m.[39m[34mtoBeNull[39m()
+    [90m   |[39m                        [31m^[39m
+    [90m 88|[39m     [34mexpect[39m(button[33m.[39mtextContent)[33m.[39m[34mtoContain[39m([32m'Open in Design'[39m)
+    [90m 89|[39m     button[33m.[39m[34mclick[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m5 passed[39m[22m[90m (6)[39m
+[2m   Start at [22m 17:27:14
+[2m   Duration [22m 1.06s[2m (transform 457ms, setup 0ms, import 590ms, tests 47ms, environment 270ms)[22m
+

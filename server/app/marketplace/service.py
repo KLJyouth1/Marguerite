@@ -1380,17 +1380,20 @@ def refund_order(connection: sqlite3.Connection, order_id: str, actor: dict, rea
     if order["status"] != "paid":
         raise ApiError(409, "ORDER_NOT_REFUNDABLE", "只有已支付订单可以退款")
     at = now_shanghai()
-    tier = connection.execute("SELECT * FROM market_tiers WHERE id=?", (order["tier_id"],)).fetchone()
-    if tier is None:
-        raise ApiError(409, "TIER_NOT_FOUND", "档位已不存在")
-    share_bps = tier["share_bps"]
-    author_share = order["amount_cents"] * share_bps // 10000
-    platform_fee = order["amount_cents"] - author_share
     connection.execute("BEGIN IMMEDIATE")
-    connection.execute(
-        "UPDATE market_orders SET status='refunded', refunded_at=?, refund_reason=? WHERE id=?",
+    sale = connection.execute(
+        "SELECT * FROM market_ledger_entries WHERE order_id=? AND entry_type='sale'", (order_id,)
+    ).fetchone()
+    if sale is None or sale['gross_cents'] != order['amount_cents']:
+        raise ApiError(409, 'SALE_LEDGER_MISMATCH', '原销售流水缺失或金额不符')
+    author_share = sale['author_share_cents']
+    platform_fee = sale['platform_fee_cents']
+    changed = connection.execute(
+        "UPDATE market_orders SET status='refunded', refunded_at=?, refund_reason=? WHERE id=? AND status='paid'",
         (at, (reason or "").strip(), order_id),
-    )
+    ).rowcount
+    if not changed:
+        raise ApiError(409, 'ORDER_NOT_REFUNDABLE', '只有已支付订单可以退款')
     connection.execute(
         """INSERT INTO market_ledger_entries
         (id, order_id, product_id, author_id, entry_type, gross_cents, platform_fee_cents,

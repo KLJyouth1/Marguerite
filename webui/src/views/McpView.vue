@@ -15,6 +15,15 @@
       </div>
     </header>
 
+    <details class="mcp-card">
+      <summary>{{ t('providerGuides.mcp') }}</summary>
+      <ul>
+        <li><a :href="guideLinks.didi" target="_blank" rel="noopener noreferrer">{{ t('providerGuides.didi') }}</a> — {{ t('providerGuides.didiSteps') }}</li>
+        <li><a :href="guideLinks.mcd" target="_blank" rel="noopener noreferrer">{{ t('providerGuides.mcd') }}</a> — {{ t('providerGuides.mcdSteps') }}</li>
+      </ul>
+      <p>{{ t('providerGuides.callEvidence') }}</p>
+    </details>
+
     <section v-if="serversError" class="mcp-error">{{ serversError }}</section>
 
     <div class="mcp-toolbar">
@@ -320,6 +329,7 @@
 </template>
 
 <script setup lang="ts">
+import guideLinks from '@/platform/provider-guide-links.json'
 import { onMounted, reactive, ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'

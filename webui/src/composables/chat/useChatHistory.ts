@@ -332,6 +332,8 @@ export interface UseChatHistoryOptions {
   autoScroll?: Ref<boolean>
   stripTimePrefix: (text: string) => string
   scrollToBottom: () => void
+  /** 阅读列是否正贴在底边（虚拟窗口的贴底标志）；缺省按「未贴底」处理。 */
+  isPinnedToBottom?: () => boolean
 }
 
 export interface ChatHistoryState {
@@ -911,7 +913,12 @@ export function useChatHistory(options: UseChatHistoryOptions) {
       }
 
       const prependContainer = params.prepend ? options.threadRef?.value ?? null : null
-      const prependAnchor = captureVisibleMessageAnchor(prependContainer)
+      // 贴底时加载更早分页：不锚定「第一条可见消息」——那是阅读历史时保持视口的语义；
+      // 首屏会自动补页，若按锚点恢复，会把刚贴到底的视图拽回首屏瞬间的中部位置
+      // （2026-11-29 Playwright 实测：48 条历史打开后停在中间，最后一条不在窗口里）。
+      // 贴底状态交给虚拟窗口的贴底标志自己保持。
+      const prependPinned = options.isPinnedToBottom?.() ?? false
+      const prependAnchor = prependPinned ? null : captureVisibleMessageAnchor(prependContainer)
       const prependFallbackHeight = prependAnchor ? 0 : prependContainer?.scrollHeight ?? 0
       if (params.prepend) {
         const existing = new Set(previousTranscript.map(messageKey))
@@ -956,7 +963,9 @@ export function useChatHistory(options: UseChatHistoryOptions) {
               && historySessionKey.value === key
               && historyRequestSeq === requestSeq,
           })
-        } else if (prependContainer) {
+        } else if (!prependPinned && prependContainer) {
+          // 贴底时连「按补页高度平移」也不做：它写出的 scrollTop 不是底边，
+          // 会派发一个非贴底 scroll 把虚拟窗口的贴底标志清掉（全量 e2e 实测）。
           prependContainer.scrollTop += Math.max(
             0,
             prependContainer.scrollHeight - prependFallbackHeight,

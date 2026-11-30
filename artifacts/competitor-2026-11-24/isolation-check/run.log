@@ -1,0 +1,23 @@
+gateway ready=1 after 1s on port 18896
+--- gw.log: 半隔离告警条数 ---
+0
+--- gw.log: upgrade-guard 行 ---
+--- 隔离备份目录 ---
+3
+  backup roots: {'config': 1, 'workbench': 1} | files: 2
+--- 侧车状态落点（隔离目录内的 db / sqlite）---
+.marguerite-upgrade-backups/upgrade-20261124T122537.303Z-39788-0/workbench/core_bridge.db
+.marguerite/schedule.db
+.marguerite/sessions.db
+.marguerite/task_queue.db
+.marguerite/trust.db
+.marguerite/turn-checkpoints.db
+.marguerite/usage.db
+AppData/Local/Marguerite/pyengine-home/default/state/agents/main/memory.db
+AppData/Local/Marguerite/pyengine-home/default/state/approval_queue.sqlite
+AppData/Local/Marguerite/pyengine-home/default/state/scheduler.db
+AppData/Local/Marguerite/pyengine-home/default/state/sessions.db
+--- 真实状态 -shm 修改时间（应与实验前一致）---
+before=2026-11-24 20:23:24 after=2026-11-24 20:23:24 SAME
+gateway pid=39788
+port 18896 listeners after cleanup: 0

@@ -1,0 +1,46 @@
+== disk-hygiene APPLY == 2026-11-11 08:58:39
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[PATH] 867.81 MB / 104836 files | D:\Downloads\Marguerite\_archive\marguerite-agent-web\node_modules
+[PATH] 342.43 MB / 7768 files | D:\Downloads\Marguerite\_archive\marguerite-desktop\node_modules
+[PATH] 33.28 MB / 303 files | D:\Downloads\Marguerite\_archive\pre-consolidation-20260824\.install-test\node_modules
+[PATH] 33.25 MB / 287 files | D:\Downloads\Marguerite\_archive\pre-consolidation-20260824\.install-test2\node_modules
+[PHASE] dedupe 4 -> 4 candidates in 0s
+[TEMP] -Paths 模式：跳过 TEMP 扫描（只处理点名路径，不删除任何未点名的文件）
+
+== TOP 50 占用（路径 | 大小 | 占用 | 归属 | 判定）==
+
+== 判定汇总 ==
+explicit: 候选 4 项 / 删除 4 项 / 1.25 GB
+temp_expired: 0 个文件 / 0.00 GB（判定 = 写入早于 7 天前 且 最近 1 天未被访问；其中严格「访问也早于 7 天」的 0 项）
+可回收合计: 1.25 GB
+
+== 保留清单（不删及原因）==
+plan=D:\Downloads\Marguerite\artifacts\disk-hygiene\APPLY-20261111-085839-plan.tsv
+
+== 即将删除（确认清单，模式：recycle）==
+[DEL]     867.81 MB |   104836 files | D:\Downloads\Marguerite\_archive\marguerite-agent-web\node_modules
+[DEL]     342.43 MB |     7768 files | D:\Downloads\Marguerite\_archive\marguerite-desktop\node_modules
+[DEL]      33.28 MB |      303 files | D:\Downloads\Marguerite\_archive\pre-consolidation-20260824\.install-test\node_modules
+[DEL]      33.25 MB |      287 files | D:\Downloads\Marguerite\_archive\pre-consolidation-20260824\.install-test2\node_modules
+合计 4 个目录 / 0 个文件 / 1.25 GB（计划值，来自删除前测量）
+[POLICY] D: 回收站：注册表 MaxCapacity=26466 MB；单次配额 25.85 GB
+[POLICY] D: 回收站：注册表 MaxCapacity=26466 MB；单次配额 25.85 GB
+[POLICY] D: 回收站：注册表 MaxCapacity=26466 MB；单次配额 25.85 GB
+[POLICY] D: 回收站：注册表 MaxCapacity=26466 MB；单次配额 25.85 GB
+[CONFIRM] 移入回收站已由 -Yes 显式授权
+
+== APPLY 开始（模式：recycle）==
+[OK]   D:\Downloads\Marguerite\_archive\marguerite-agent-web\node_modules | 已移入回收站 | 计划 0.85 GB / 104836 文件（删除前测量值）
+[OK]   D:\Downloads\Marguerite\_archive\marguerite-desktop\node_modules | 已移入回收站 | 计划 0.33 GB / 7768 文件（删除前测量值）
+[OK]   D:\Downloads\Marguerite\_archive\pre-consolidation-20260824\.install-test\node_modules | 已移入回收站 | 计划 0.03 GB / 303 文件（删除前测量值）
+[OK]   D:\Downloads\Marguerite\_archive\pre-consolidation-20260824\.install-test2\node_modules | 已移入回收站 | 计划 0.03 GB / 287 文件（删除前测量值）
+
+== 四个数 ==
+C: 总计 453.06 GB / 已用 410.42 GB / 可用 42.65 GB（前 42.65 GB）
+D: 总计 476.93 GB / 已用 349.23 GB / 可用 127.70 GB（前 127.72 GB）
+扫描: 1.25 GB / 113194 个文件
+可回收: 1.25 GB
+移入回收站: 1.25 GB / 4 个目录 / 113194 个文件（体积为删除前测量值）
+磁盘可用空间增量: -0.02 GB —— 移入回收站不释放空间，清空回收站后才释放（这是与永久删除的关键区别）。
+保留: 0 个目录 / 0.00 GB（删除阶段跳过 0 项，逐条原因见日志，0 项失败）
+log=D:\Downloads\Marguerite\artifacts\disk-hygiene\APPLY-20261111-085839.log

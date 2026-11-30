@@ -60,7 +60,7 @@ impl Dispatch {
             let name_pcwstr = PCWSTR::from_raw(bstr.as_ptr());
             let mut disp_id: i32 = 0;
             self.0.GetIDsOfNames(
-                std::ptr::null::<GUID>(),
+                &GUID::zeroed(),
                 &name_pcwstr as *const PCWSTR,
                 1,
                 LOCALE_USER_DEFAULT,
@@ -82,7 +82,7 @@ impl Dispatch {
             };
             self.0.Invoke(
                 id,
-                std::ptr::null::<GUID>(),
+                &GUID::zeroed(),
                 LOCALE_USER_DEFAULT,
                 DISPATCH_PROPERTYGET,
                 &mut params as *mut DISPPARAMS,
@@ -107,7 +107,7 @@ impl Dispatch {
             };
             self.0.Invoke(
                 id,
-                std::ptr::null::<GUID>(),
+                &GUID::zeroed(),
                 LOCALE_USER_DEFAULT,
                 DISPATCH_PROPERTYPUT,
                 &mut params as *mut DISPPARAMS,
@@ -134,7 +134,7 @@ impl Dispatch {
             let mut result = VARIANT::default();
             self.0.Invoke(
                 id,
-                std::ptr::null::<GUID>(),
+                &GUID::zeroed(),
                 LOCALE_USER_DEFAULT,
                 DISPATCH_METHOD,
                 &mut params as *mut DISPPARAMS,
@@ -279,26 +279,31 @@ impl ComDriver {
                 vec![(title.clone(), vec![])]
             };
 
-        let slides = pres.get_dispatch("Slides").map_err(com_err)?;
-        for (i, (st, bullets)) in slide_specs.iter().enumerate() {
-            // v3.3.1：逐页进度事件（artifact_progress）——前端实时渲染
-            // 「正在生成第 i/N 页」；网关总线未注册时 no-op。
+        let total = slide_specs.len();
+        let publish_progress = |step: usize, percent: u32, detail: String| {
             if let Some(bus) = crate::events::global_bus() {
-                let total = slide_specs.len();
                 bus.publish(crate::events::Envelope::new(
                     crate::events::envelope::EventType::Progress,
                     json!({
                         "kind": "artifact_progress",
                         "artifact": "deck",
                         "path": output_path,
-                        "step": i + 1,
+                        "step": step,
                         "stepsTotal": total,
-                        "percent": ((i as f64) / (total.max(1) as f64) * 100.0) as u32,
-                        "detail": format!("生成第 {}/{} 页：{}", i + 1, total, st),
+                        "percent": percent,
+                        "detail": detail,
                     }),
                     session,
                 ));
             }
+        };
+        let slides = pres.get_dispatch("Slides").map_err(com_err)?;
+        for (i, (st, bullets)) in slide_specs.iter().enumerate() {
+            publish_progress(
+                i + 1,
+                ((i as f64) / (total as f64) * 100.0) as u32,
+                format!("生成第 {}/{} 页：{}", i + 1, total, st),
+            );
             // 版式：首页标题版式(1)，其余标题+内容版式(2)
             let layout = vi32(if i == 0 { 1i32 } else { 2i32 });
             let index = vi32((i as i32) + 1);
@@ -362,6 +367,7 @@ impl ComDriver {
 
         // 登记为产物（deck）
         file_change::record_artifact_with_session(session, output_path, "deck");
+        publish_progress(total, 100, "演示文稿已保存".into());
 
         let snap = Recorder::record_step(
             session,

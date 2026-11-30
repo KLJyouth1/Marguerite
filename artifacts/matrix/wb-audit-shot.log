@@ -1,0 +1,16 @@
+﻿node.exe : FAILED page.waitForSelector: Timeout 15000ms exceeded.
+所在位置 行:3 字符: 1068
++ ... e_modules'; & node artifacts\workbench-shell\shot-audit.cjs 2>&1 | Ou ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (FAILED page.wai...000ms exceeded.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Call log:
+[2m  - waiting for locator('.aud__list, .aud__empty') to be visible[22m
+
+    at D:\Downloads\Marguerite\artifacts\workbench-shell\shot-audit.cjs:15:14 {
+  log: [
+    "  - waiting for locator('.aud__list, .aud__empty') to be visible"
+  ],
+  name: 'TimeoutError'
+}

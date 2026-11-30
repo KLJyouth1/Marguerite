@@ -1,0 +1,89 @@
+﻿[
+  {
+    "label": "Director",
+    "pageOverflow": 0,
+    "innerScrollers": [],
+    "bodyH": 742
+  },
+  {
+    "label": "资产库",
+    "pageOverflow": 0,
+    "innerScrollers": [
+      {
+        "cls": "ast__tablewrap",
+        "overflow": 465
+      }
+    ],
+    "bodyH": 738
+  },
+  {
+    "label": "场务巡检",
+    "pageOverflow": 0,
+    "innerScrollers": [
+      {
+        "cls": "aud__list",
+        "overflow": 361
+      }
+    ],
+    "bodyH": 738
+  },
+  {
+    "label": "Files",
+    "pageOverflow": 0,
+    "innerScrollers": [],
+    "bodyH": 744
+  },
+  {
+    "label": "Knowledge",
+    "pageOverflow": 0,
+    "innerScrollers": [],
+    "bodyH": 744
+  },
+  {
+    "label": "Orchestrate",
+    "pageOverflow": 0,
+    "innerScrollers": [],
+    "bodyH": 744
+  },
+  {
+    "label": "Experts",
+    "pageOverflow": 0,
+    "innerScrollers": [
+      {
+        "cls": "team-list",
+        "overflow": 46
+      }
+    ],
+    "bodyH": 744
+  },
+  {
+    "label": "Research",
+    "pageOverflow": 0,
+    "innerScrollers": [],
+    "bodyH": 742
+  },
+  {
+    "label": "Model Lab",
+    "pageOverflow": 0,
+    "innerScrollers": [],
+    "bodyH": 744
+  },
+  {
+    "label": "Memory",
+    "pageOverflow": 0,
+    "innerScrollers": [],
+    "bodyH": 744
+  },
+  {
+    "label": "Harness",
+    "pageOverflow": 5175,
+    "innerScrollers": [],
+    "bodyH": 744
+  },
+  {
+    "label": "Overview",
+    "pageOverflow": 166,
+    "innerScrollers": [],
+    "bodyH": 744
+  }
+]

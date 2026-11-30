@@ -1,0 +1,1 @@
+[UPGRADE_GUARD_READ_ONLY] UPGRADE_PREFLIGHT_FAILED: 已有文件存在但结构无效，禁止默认初始化 D:\Downloads\Marguerite\artifacts\attachment-evidence-2026-11-11\guard-scenarios\S6_corrupt_json\data\agents.json: EOF while parsing a value at line 1 column 0；已拒绝正常启动，migrate/seed/save 均未执行

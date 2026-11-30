@@ -1,0 +1,121 @@
+﻿marguerite-core.exe : [upgrade-guard] retention_plan 完整备份=11 计划删除=1 清单=C:\Users\Administrator\.marguerite-upgrade-backu
+ps\retention.log
+所在位置 行:3 字符: 34
++ ... erite; $o = & 'E:\cargo-target\debug\marguerite-core.exe' subagent te ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([upgrade-guard]...s\retention.log:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[upgrade-guard] retention_remove path="C:\Users\Administrator\.marguerite-upgrade-backups\upgrade-20261115T055302.462Z-
+25436-0" bytes=301928835 reason=超出保留份数
+[upgrade-guard] retention kept=10 removed=1 failed=0 orphans=0 freed_bytes=301928835
+[startup] 已恢复信任 1 条、队列任务 0 条
+[subagent] 分解任务 DAG（Build 形态）… trellis=默认（兼容忙轮询）
+[2m2026-11-15T06:43:12.934468Z[0m [33m WARN[0m [2mmarguerite_core::tools::file_change[0m[2m:[0m record_artifact
+: 无可用 SESSION，回退到传入 session_key（空），记录到默认会话 [3mpath[0m[2m=[0m"plans/assets-db-summary-arch.md"
+[2m2026-11-15T06:44:07.744870Z[0m [33m WARN[0m [2mmarguerite_core::model::llm[0m[2m:[0m model provider request 
+failed [3mstatus[0m[2m=[0m400 [3mcode[0m[2m=[0m"OTHER" [3merror_class[0m[2m=[0m"unknown" [3mprovider_code
+[0m[2m=[0m"invalid_request_error" [3mmodel[0m[2m=[0mdeepseek-flash [3mprovider[0m[2m=[0mdeepseek [3mrequest_
+id[0m[2m=[0mreq-688067dc-9634-4762-a10a-77237c210766 [3mdetail[0m[2m=[0m{"error":{"message":"This model's maximu
+m context length is 1048576 tokens. However, you requested 1490498 tokens (1457730 in the messages, 32768 in the comple
+tion). Please reduce the length of the messages or completion. (request_id: d402ea7e-3ed5-4651-b6ad-126b177cb54f)","typ
+e":"invalid_request_error","param":null,"code":"invalid_request_error"}}
+[subagent] 策略: Expert Team
+[subagent] 子代理产出 4 段:
+  [1/4] ## 架构设计 · t2
+## 先说核查结论（重要，避免误读）
+
+`artifacts/muse/assets.db` **在本会话工作区里不存在**，我做了四项核查：
+
+| 核查 | 结果 |
+|---|---|
+| 工作区根 `C:\...\Local\Marguerite` 下 `artifacts/` | **不存在**（`Test-Path` = False，`list_dir` 报 `NOT_DIR`）|
+| 全树扫描 `assets*.db / .sqlite` | **0 命中** |
+| 全树目录名含 `muse` | **0 命中**（仅 `drone-explode/tests/artifacts` 无关目录）|
+| 产物台账 `artifacts.list` 交叉确认 | 工具被 fail-closed 拒绝（当前无审批宿主）|
+
+所以：**任何具体的“类型分布 / 数量”我都能编得很像，但那是假的**。我交付的是方案本身（步骤、契约、依赖、权衡），加一份空跑也必须成立的降级输出；不交付假数字。方案已落盘 `plans/assets-db-summary-arch.md`（7.1KB）。
+
+## 一、执行步骤（S0→S5，串行主干，S2/S3 可并行）
+
+| 步骤 | 动作 | 失败语义 |
+|---|---|---|
+| S0 GATE | `file:...?mode=ro&immutable=1` 只读打开 + `PRAGMA quick_check` | 不存在→**BLOCKED**，直接走降级，不猜 |
+| S1 结构嗅探 | `sqlite_master` 取表/列/索引/行数估算 | 无资产表→BLOCKED |
+| S2 口径解析 | 定位「类型列」，抽 Top-N 取值做归一化字典 | 歧义→选基数 3~50 的列并记录裁决理由 |
+| S3 聚合 | 单条 `GROUP BY` 出 `type, cnt, bytes?` | 空表→UNKNOWN（**不是 0**）|
+| S4 折叠三行 | 排序 + Top2 + `其他` 合并 | 类型≤3 时按实际行数，缺位补 `—` |
+| S5 交付 | 写报告 + 回填 provenance（路径/sha256/时间/SQL）| 落盘失败→仅会话内输出并标注 |
+
+## 二、接口契约（关键三条）
+
+1. **唯一数据入口 `AssetSource`**：`open(uri, read_only=True)` / `inspect()→SchemaProfile` / `query()` 只放行 `SELECT|PRAGMA|WITH`（防上游误写证据文件）。
+2. **类型列绑定契约**（唯一有争议处，必须显式）：列名白名单 `type|kind|category|mime|ext|format` → 词表外键 → 扩展名派生（标 `derived=true`）；`NULL/''`→`unknown`；同义词合并 `jpg/jpeg/img→image`。
+3. **三行折叠契约**：排序 `cnt DESC, type ASC`（确定性 tie-break，杜绝两次跑出不同顺序）；Top-2 + 第 3 行=其余 N 类合计 → 恒满足「恰好 3 行」且「计数闭合可校验」。输出单行 ≤80 字，provenance 走旁路不占正文。
+
+## 三、依赖与权衡
+
+- **采用**：标准库 `sqlite3` + 单条 GROUP BY —— 零依赖、SQL 可审计、可复算。
+- **不采用**：pandas / DuckDB（体积与版本漂移，三行汇总量级不需要）；ORM（一次读不值迁移成本）。
+- **升级路径**：读库层 `AssetSource` 预留本地/HTTP/S3/多库 `UNION` 多实现，消费方只认 `AggRow[]`，换实现不动上层；>500 万行或需跨库 JOIN 再切 DuckDB，接口不变。
+
+## 四、本次真实的三行结论（降级态，非数据结论）
+
+```
+1 UNKNOWN：数据源 artifacts/muse/assets.db 不存在（DB_NOT_FOUND），无法统计
+2 UNKNOWN：已核查工作区根、artifacts/、全树 assets*.db、muse 目录，均 0 命中
+3 UNKNOWN：待提供正确路径或先产出该库，S0–S5 可一次跑通并回填真实三行
+```
+
+**铁律**：不把“查不到”写成“0 项”，不把“0 项”写成“无资产”——三者运维含义完全不同。
+
+## 五、解锁只需三句回答
+
+1. `assets.db` 真实路径？（别的机器 / 别的会话工作区 / 尚未生成？）
+2. “类型”以 `type` 列为准还是扩展名派生为准？
+3. 三行按**数量**取 Top-2+其余，还是按**体量(bytes)**？
+
+给我路径，我按 S0–S5 一次跑通并把真实三行回填进报告。
+  [2/4] ## 调研 · t1
+我先检查数据库文件，再汇总其中的资产。
+
+---
+（工具调用达到 32 轮上限，以上为阶段性结论；如仍缺证据，可提高 MARGUERITE_SUBAGENT_TOOL_ROUNDS 后重跑。）
+  [3/4] ## 编码实现 · t3
+[子专家执行失败] SubAgent 模型调用失败: OTHER: The model provider request failed. (HTTP 400)
+  [4/4] ## 测试验证 · t4
+[依赖失败：前置角色 编码实现 未成功，成员 测试验证 未执行]
+
+[subagent] lead 综合:
+## 结论：这条需求当前无法交付真实汇总，任务已阻塞（BLOCKED）
+
+`artifacts/muse/assets.db` **在这个会话的工作区里不存在**，因此在没有任何真实数据的情况下，任何“按类型汇总的三行”都只能靠编造得到。我不会编造数字。
+
+### 已完成的核查（均为空命中，不是“零资产”）
+- 工作区根 `C:\Users\Administrator\AppData\Local\Marguerite` 下没有 `artifacts/` 目录
+- 对整个目录树扫描 `assets*.db` / `*.sqlite`：0 命中
+- 对整个目录树扫描名字含 `muse` 的目录：0 命中
+- 一个调研子专家在 32 轮工具调用上限内没有定位到该库；另一个实现角色因模型调用错误（HTTP 400）直接失败，验证环节因此未执行（这是执行链故障，不是数据结论）
+
+因此，严格区分三种状态：**查不到路径 ≠ 0 项资产 ≠ 无资产**。当前是第一种。
+
+### 本次的三行交付（降级状态，明确标注非数据结论）
+```
+1  UNKNOWN  数据源 artifacts/muse/assets.db 不存在（DB_NOT_FOUND），未采集
+2  UNKNOWN  已核查工作区根 / artifacts/ / 全树 assets*.db / muse 目录，均 0 命中
+3  UNKNOWN  待提供正确路径，汇总流程可一次跑通并回填真实三行
+```
+
+### 路径确认后我会怎么跑（已定稿的方案）
+1. 以只读模式打开数据库（`mode=ro&immutable=1`）并执行 `PRAGMA quick_check`，失败即停，不回退猜测
+2. 用 `sqlite_master` 检查资产表结构，定位“类型”列
+3. 用单条 `GROUP BY` 执行聚合（零依赖、SQL 可复算、可审计）
+4. 折叠成恰好三行：取 Top-2，其余全部并入“其他”；排序用 `cnt DESC, type ASC` 保证两次跑出同一结果，且“三行计数之和 = 总行数”可校验
+5. 输出每行不超过 80 字，路径 / sha256 / 时间 / SQL 走旁路 provenance，不占正文
+
+### 需要你回答以下三个问题（回答后即可一次跑通）
+1. **`assets.db` 的真实路径？**（在别的机器或别的会话工作区？还是尚未生成？请把会话绑定到该项目目录，或直接给出绝对路径）
+2. **“类型”以哪个为准？** 以表里的 `type/kind/category/mime/ext` 列为准，还是从文件扩展名派生（派生会标注 `derived=true`）
+3. **三行排序依据？** 按**数量**取 Top-2+其余，还是按**体量（bytes）** 取？
+
+补充：实现环节需要重跑一次（本次是模型侧 400 错误，与本任务数据无关）。如果库确实尚未生成，请告诉我生成它的上游任务，我可以先把汇总脚本写好，等库保存到磁盘后直接执行。

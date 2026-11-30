@@ -322,6 +322,54 @@ fn registry_tool_catalog(registry: &ToolRegistry) -> Vec<ToolDef> {
         .collect()
 }
 
+/// 只替换本轮开始前的历史；后续工具轮仍从活跃回路取得原始回执。
+struct TurnHistory {
+    live_start: usize,
+    compact_prefix: Option<Vec<Message>>,
+}
+
+impl TurnHistory {
+    fn new(history: &[Message]) -> Self {
+        Self {
+            live_start: history.iter().rposition(|m| matches!(m, Message::User { .. })).unwrap_or(0),
+            compact_prefix: None,
+        }
+    }
+
+    fn rebuild(&mut self, history: &[Message], mut entries: Vec<crate::context::session::ContextEntry>) -> Result<()> {
+        if entries.is_empty() {
+            return Err(anyhow!("压缩后会话历史为空，无法重建本轮请求"));
+        }
+        if let (Some(last), Some(Message::User { content, .. })) = (entries.last(), history.get(self.live_start)) {
+            if last.role == "user" && last.text == *content {
+                entries.pop();
+            }
+        }
+        let mut prefix = leading_stable_prefix(&history[..self.live_start]).to_vec();
+        for entry in entries {
+            let timestamp = DateTime::from_timestamp_millis(entry.at_ms as i64).unwrap_or_default();
+            prefix.push(match entry.role.as_str() {
+                "summary" | "assistant" => Message::Assistant {
+                    content: if entry.role == "summary" { format!("【历史摘要】{}", entry.text) } else { entry.text },
+                    thinking: None,
+                    timestamp,
+                },
+                "user" => Message::User { content: entry.text, timestamp },
+                _ => continue,
+            });
+        }
+        self.compact_prefix = Some(prefix);
+        Ok(())
+    }
+
+    fn messages<'a>(&self, history: &'a [Message]) -> std::borrow::Cow<'a, [Message]> {
+        match &self.compact_prefix {
+            None => std::borrow::Cow::Borrowed(history),
+            Some(prefix) => std::borrow::Cow::Owned([prefix.as_slice(), &history[self.live_start..]].concat()),
+        }
+    }
+}
+
 /// Agent 运行时
 #[derive(Debug)]
 pub struct AgentRuntime {
@@ -822,6 +870,17 @@ impl AgentRuntime {
         tool_guide: Option<&str>,
         capability_brief: Option<&str>,
     ) -> Vec<Message> {
+        self.assemble_messages(history, tool_guide, capability_brief, &self.take_pending_steers(), true)
+    }
+
+    fn assemble_messages(
+        &self,
+        history: &[Message],
+        tool_guide: Option<&str>,
+        capability_brief: Option<&str>,
+        steers: &[String],
+        window_history: bool,
+    ) -> Vec<Message> {
         let intent_hint = history
             .iter()
             .rev()
@@ -917,7 +976,6 @@ impl AgentRuntime {
         // v3.3.1 运行中插话并入：作为 User 消息追加到历史末尾（先于当前输入），
         // 让模型把用户的补充/纠正视为对本次生成的实时指引——而非仅回合末附录。
         // 并入后清空缓冲；无插话时零开销。
-        let steers = self.take_pending_steers();
         if !steers.is_empty() {
             let joined = steers.join("\n");
             let content = format!("【运行中用户补充——请在后续生成中遵循】\n{joined}");
@@ -1000,7 +1058,7 @@ impl AgentRuntime {
         // 关键不变式：稳定前缀必须**逐字节、原位**保留在最前——服务端 KV-cache 前缀复用依赖它。
         // `compact_window` 直接取 `messages[..sink]`，故前缀天然原样保留；而动态区（记忆召回/
         // 经验提示/路由片段）位于末尾，落在 recent 段内亦被保留。
-        if model_messages.len() > WINDOW_MIN_MESSAGES {
+        if window_history && model_messages.len() > WINDOW_MIN_MESSAGES {
             let sink = leading_stable_prefix(&model_messages).len();
             return compact_window(&model_messages, sink, WINDOW_RECENT_MESSAGES);
         }
@@ -1057,18 +1115,48 @@ impl AgentRuntime {
         });
     }
 
-    fn enforce_context_budget(&self, session: &str, messages: &[Message], tools: &[ToolDef]) -> Result<()> {
-        let Some(ledger) = self.record_budget_ledger(session, messages, tools) else {
-            return Ok(());
-        };
-        match ledger.evaluate(crate::agent::turn_budget::context_window_tokens() as u64) {
-            crate::context::budget_ledger::BudgetAction::Fit => Ok(()),
-            crate::context::budget_ledger::BudgetAction::Reject { user_message } => {
-                Err(anyhow!(user_message))
+    fn budgeted_messages(
+        &self,
+        turn: &mut TurnHistory,
+        history: &[Message],
+        guide: Option<&str>,
+        brief: &str,
+        tools: &[ToolDef],
+        warn: Option<&str>,
+    ) -> Result<Vec<Message>> {
+        use crate::context::budget_ledger::BudgetAction;
+        let steers = self.take_pending_steers();
+        let assemble = |turn: &TurnHistory| {
+            let mut messages = self.assemble_messages(&turn.messages(history), guide, Some(brief), &steers, turn.compact_prefix.is_none());
+            if let Some(hint) = warn {
+                messages.push(Message::System { content: hint.to_owned(), timestamp: Utc::now() });
             }
-            crate::context::budget_ledger::BudgetAction::Compact { user_message, .. } => {
+            messages
+        };
+        let Some(session) = self.event_session.as_deref() else { return Ok(assemble(turn)); };
+        let evaluate = |mut messages: Vec<Message>| {
+            self.inject_context_budget_hint(session, &mut messages, tools);
+            let action = self.record_budget_ledger(session, &messages, tools)
+                .map_or(BudgetAction::Fit, |ledger| ledger.evaluate(crate::agent::turn_budget::context_window_tokens() as u64));
+            (messages, action)
+        };
+        let (messages, action) = evaluate(assemble(turn));
+        match action {
+            BudgetAction::Fit => return Ok(messages),
+            BudgetAction::Reject { user_message } => return Err(anyhow!(user_message)),
+            BudgetAction::Compact { user_message, .. } => {
                 let boundary = crate::context::session::turn_boundary(session, self.events.as_deref(), None);
-                Err(anyhow!("{user_message}；已执行上下文压缩，请重试本轮：{boundary}"))
+                if boundary["action"] != "compact" {
+                    return Err(anyhow!("{user_message}；未执行压缩：{}", boundary["reason"]));
+                }
+            }
+        }
+        turn.rebuild(history, crate::context::session::context_entries(session))?;
+        let (messages, action) = evaluate(assemble(turn));
+        match action {
+            BudgetAction::Fit => Ok(messages),
+            BudgetAction::Compact { user_message, .. } | BudgetAction::Reject { user_message } => {
+                Err(anyhow!("压缩后本轮仍超出上下文预算：{user_message}"))
             }
         }
     }
@@ -1346,6 +1434,7 @@ impl AgentRuntime {
             self.event_session.as_deref().unwrap_or("agent"),
             crate::agent::task_checkpoint::now_ms()
         ));
+        let mut turn_history = TurnHistory::new(history);
         for _round in 0..max_rounds {
             budget.record_step();
             if let Some(session) = self.event_session.as_deref() {
@@ -1395,20 +1484,10 @@ impl AgentRuntime {
             };
             // 统一装配：稳定前缀 → 工具指引 → 经验提示 → 路由片段 → 历史
             //（旧实现漏装配稳定前缀，与其余入口不一致，且工具指引非最前）
-            let mut model_messages =
-                self.build_model_messages(history, tool_guide.as_deref(), Some(&capability_brief));
-            if let Some(session) = self.event_session.as_deref() {
-                self.inject_context_budget_hint(session, &mut model_messages, &active_tools);
-                self.enforce_context_budget(session, &model_messages, &active_tools)?;
-            }
-            // A1-4：接近软上限但无进展时，给模型一次「该收口」的系统提示。
-            // 只注进本轮请求，不写进历史（一次性提醒不该固化成永久上下文）。
-            if let Some(hint) = pending_warn {
-                model_messages.push(Message::System {
-                    content: hint,
-                    timestamp: Utc::now(),
-                });
-            }
+            let model_messages = self.budgeted_messages(
+                &mut turn_history, history, tool_guide.as_deref(), &capability_brief,
+                &active_tools, pending_warn.as_deref(),
+            )?;
 
             // 锚定 bootstrap：首个请求注入 max_tokens 上限后立即剥离（一次性）
             let bootstrap_cap = self.take_bootstrap_max_tokens();
@@ -2024,6 +2103,8 @@ impl AgentRuntime {
             .clone()
             .unwrap_or_else(|| "__anonymous__".to_string());
         let guide_task = request_text.to_string();
+        // 流式回路可能先从断点恢复历史，以首次实际请求为准。
+        let mut turn_history = None;
         run_tool_loop_streaming_with_limits(
             history,
             StreamingLoopParams {
@@ -2056,18 +2137,13 @@ impl AgentRuntime {
                 // 同时天然落在 P-7 稳定前缀半区，利于 KV-cache 前缀复用。
                 // 统一装配：稳定前缀 → 工具指引 → 经验提示 → 路由片段 → 历史
                 //（修正：旧实现工具指引排在稳定前缀之前，违背 W-6「最前端」契约）
-                let mut model_messages = self.build_model_messages(
-                    &turn,
-                    tool_guide.as_deref(),
-                    Some(&capability_brief),
+                let model_messages = self.budgeted_messages(
+                    turn_history.get_or_insert_with(|| TurnHistory::new(&turn)), &turn, tool_guide.as_deref(), &capability_brief,
+                    &active_tools, None,
                 );
                 async move {
-                    if let Some(session) = self.event_session.as_deref() {
-                        self.inject_context_budget_hint(session, &mut model_messages, &active_tools);
-                        self.enforce_context_budget(session, &model_messages, &active_tools)?;
-                    }
                     router
-                        .chat_stream_with_tools(&model_messages, &active_tools)
+                        .chat_stream_with_tools(&model_messages?, &active_tools)
                         .await
                 }
             },
@@ -2224,6 +2300,48 @@ pub(crate) fn parse_tool_args(json: &str) -> HashMap<String, String> {
 mod tests {
     use super::*;
     use crate::persistence::config::Config;
+
+    #[tokio::test]
+    async fn compact_rebuilds_once_and_rechecks_the_live_tool_receipt() {
+        use crate::context::session::{note_provider_tokens, read_session_context, record_turn, set_budget};
+        for oversized_receipt in [false, true] {
+            let session = Uuid::new_v4().to_string();
+            let mut runtime = AgentRuntime::new(Config::default());
+            runtime.event_session = Some(session.clone());
+            runtime.config.context.compaction.output_reserve_tokens = 128;
+            set_budget(&session, 32_000);
+            let old = "旧".repeat(100_000);
+            let now = Utc::now();
+            let mut history = vec![Message::Assistant { content: old.clone(), timestamp: now, thinking: None }];
+            record_turn(&session, "assistant", &old);
+            for _ in 0..20 {
+                record_turn(&session, "assistant", "较近的记录");
+            }
+            record_turn(&session, "user", "继续");
+            note_provider_tokens(&session, 100_000);
+            history.push(Message::User { content: "继续".into(), timestamp: now });
+            let receipt = if oversized_receipt { "证".repeat(100_000) } else { "写入成功 #42".into() };
+            history.push(Message::Tool { name: "write_file".into(), input: "{}".into(), output: receipt.clone(), timestamp: now, elapsed_ms: Some(4) });
+            let mut turn = TurnHistory::new(&history);
+            runtime.push_pending_steer("保留备份".into());
+            crate::usage::SESSION.scope(session.clone(), async {
+                let result = runtime.budgeted_messages(&mut turn, &history, None, "能力", &[], None);
+                if oversized_receipt {
+                    assert!(result.unwrap_err().to_string().contains("压缩后本轮仍超出上下文预算"));
+                } else {
+                    let messages = result.unwrap();
+                    assert!(messages.iter().any(|m| matches!(m, Message::Assistant { content, .. } if content.starts_with("【历史摘要】"))));
+                    assert!(messages.iter().any(|m| matches!(m, Message::User { content, .. } if content.contains("保留备份"))));
+                    for request in [messages, runtime.budgeted_messages(&mut turn, &history, None, "能力", &[], None).unwrap()] {
+                        assert_eq!(request.iter().filter(|m| matches!(m, Message::Tool { name, output, .. } if name == "write_file" && output == &receipt)).count(), 1);
+                        assert_eq!(request.iter().filter(|m| matches!(m, Message::User { content, .. } if content == "继续")).count(), 1);
+                    }
+                }
+            }).await;
+            assert_eq!(read_session_context(&session).unwrap().compaction_count, 1);
+            crate::context::session::remove_session(&session);
+        }
+    }
 
     /// 负控：非法 JSON 不得被吞成空 map——原始文本必须留在保留键上，
     /// 否则工具只会收到"缺少参数"，模型永远不知道自己发了什么。

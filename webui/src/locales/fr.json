@@ -850,6 +850,15 @@
     "selectAll": "Tout sélectionner",
     "reload": "Recharger l'interface"
   },
+  "conversationNames": {
+    "edit": "Modifier les noms du chat",
+    "user": "Comment dois-je vous appeler ?",
+    "assistant": "Nom de l’assistant",
+    "note": "Les noms sont enregistrés dans ce navigateur, même sur un appareil partagé.",
+    "save": "Enregistrer les noms",
+    "hello": "Bonjour {user}, je suis {assistant}.",
+    "error": "Le stockage du navigateur est indisponible."
+  },
   "common": {
     "close": "Fermer",
     "save": "Enregistrer",
@@ -4186,6 +4195,18 @@
     }
   },
   "sessions": {
+    "phone": {
+      "title": "Assistant de projet mobile",
+      "task": "Tâche à partager",
+      "select": "Sélectionner une session",
+      "issue": "Générer un code d’association en lecture seule",
+      "close": "Révoquer l’accès mobile à cette tâche",
+      "open": "Ouvrir la vue mobile en lecture seule",
+      "issued": "Code d’association à usage unique : {code} (valable 5 minutes).",
+      "closed": "Appareils dont l’accès a été révoqué : {count}. Les codes d’association inutilisés ont été supprimés.",
+      "unexpected": "La passerelle a renvoyé un résultat inattendu.",
+      "failed": "Échec de la requête : {error}"
+    },
     "title": "Historique des tâches",
     "subtitle": "Démarrez une tâche, débloquez une exécution, ou reprenez là où vous vous êtes arrêté.",
     "refresh": "Actualiser",
@@ -5960,6 +5981,16 @@
       "sessionTokens": "Tokens de la session {n}",
       "rounds": "Tours {n}",
       "cacheHitRate": "Cache fournisseur : {pct} % de succès"
+    },
+    "sourceFetch": {
+      "fetched": "Page récupérée",
+      "indexed": "Index uniquement",
+      "failed": "Échec de récupération",
+      "hint": "Ces indications concernent la récupération de la page. La vérification des affirmations est distincte."
+    },
+    "daySep": {
+      "today": "Aujourd'hui",
+      "yesterday": "Hier"
     },
     "turnSummary": {
       "aria": "Résumé de ce tour",
@@ -8558,6 +8589,10 @@
     "subtitle": "Manifestes de plugins tiers, état d’adaptation et bascules en direct. Importer, modifier, supprimer et gérer les processus MCP.",
     "searchPlaceholder": "Rechercher des plugins…",
     "refresh": "Actualiser",
+    "officialPackage": "Importer un paquet officiel",
+    "packageConfirm": "Confirmer l’installation",
+    "packagePermissions": "Installation dans le répertoire local des compétences. Ce paquet de texte ne demande aucun outil.",
+    "packageInvalid": "Sélectionnez local-skill-router.zip depuis le site officiel.",
     "createSkill": "Créer une compétence",
     "openInWorkbench": "Ouvrir dans l'atelier",
     "empty": "Aucun plugin correspondant",
@@ -9574,6 +9609,16 @@
       "saved": "Enregistré",
       "saveFailed": "Échec de l’enregistrement"
     }
+  },
+  "providerGuides": {
+    "skills": "Plateformes de compétences · Guides officiels",
+    "skillSteps": "Choisissez une compétence dans le catalogue officiel. Vérifiez son éditeur, sa version et ses autorisations avant de suivre les instructions d’installation. Rechargez la liste et exécutez un exemple en lecture seule. Ouvrir le catalogue ne lance aucune installation.",
+    "mcp": "DiDi et McDonald’s · Guides officiels",
+    "didi": "Documentation de DiDi",
+    "mcd": "Documentation de McDonald’s Chine",
+    "didiSteps": "Demandez une clé MCP avec votre compte DiDi et configurez Streamable HTTP selon le guide. Testez une recherche de lieu dans le bac à sable. Les commandes en production sont facturées.",
+    "mcdSteps": "Demandez un jeton MCP sur le portail. Configurez le jeton Bearer dans un client compatible avec l’en-tête Authorization, puis consultez le calendrier des promotions.",
+    "callEvidence": "Ces liens donnent accès aux guides officiels. La liste des outils confirme leur découverte. Vérifiez le résultat d’un tools/call en lecture seule avec votre compte dans l’environnement cible."
   },
   "mcp": {
     "page": {
@@ -10876,62 +10921,34 @@
     },
     "image": {
       "name": "Design d'image",
-      "desc": "Affiches, logos, couvertures. Déclaré seulement jusqu'au branchement d'un fournisseur d'images.",
-      "action": {
-        "design": "Concevoir"
-      },
-      "degraded": "Le fournisseur d'images n'est pas branché.",
-      "blocker": {
-        "provider": "Le profil modèle doit déclarer une sortie image.",
-        "executor": "packs.execute n'a pas encore de branche image."
+      "desc": "Créer une couverture SVG.",
+      "field": {
+        "title": "Titre",
+        "size": "Taille"
       }
     },
     "database": {
       "name": "Conception de base de données",
-      "desc": "Conception de schéma/DDL/ER. Déclaré seulement jusqu'au branchement d'un connecteur réel.",
-      "action": {
-        "schema": "Schéma"
-      },
+      "desc": "Exporter le DDL SQLite d’une table.",
       "field": {
-        "engine": "Moteur",
-        "content": "Exigences"
-      },
-      "degraded": "Le connecteur de base de données n'est pas branché.",
-      "blocker": {
-        "driver": "Aucun pilote postgres/mysql/sqlite réel.",
-        "rollback": "Pas de retour arrière de migration ni de validation en base miroir."
+        "table": "Table",
+        "columns": "Colonnes (nom TYPE par ligne)"
       }
     },
     "backend": {
       "name": "Développement backend",
-      "desc": "Échafaudage de service et points d'entrée. Déclaré seulement.",
-      "action": {
-        "scaffold": "Échafauder"
-      },
+      "desc": "Exporter un contrat OpenAPI pour un point d’accès GET.",
       "field": {
-        "stack": "Pile technique",
-        "content": "Exigences"
-      },
-      "degraded": "Les modèles de backend ne sont pas branchés.",
-      "blocker": {
-        "template": "Pas de jeu de modèles compilables hors ligne.",
-        "recovery": "Pas de reprise pour conflits de port ou téléchargements échoués."
+        "title": "Titre",
+        "path": "Chemin GET"
       }
     },
     "frontend": {
       "name": "Développement frontend",
-      "desc": "Pages et composants. Déclaré seulement.",
-      "action": {
-        "page": "Page"
-      },
+      "desc": "Créer une page HTML statique avec titre et paragraphes.",
       "field": {
-        "framework": "Framework",
-        "content": "Exigences"
-      },
-      "degraded": "Les modèles frontend ne sont pas branchés.",
-      "blocker": {
-        "template": "Pas de modèles ni de cache de dépendances.",
-        "visual": "Acceptation visuelle (captures de référence) non branchée."
+        "title": "Titre",
+        "content": "Contenu"
       }
     }
   },

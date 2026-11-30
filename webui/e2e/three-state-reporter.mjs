@@ -52,7 +52,7 @@ class ThreeStateReporter {
     console.log(`SUMMARY PASS=${pass} FAILED=${failed} UNVERIFIED=${unverified} SKIPPED=${skipped}`)
     console.log(`PASS_RATE=${pass}/(${pass}+${failed})=${rate} (UNVERIFIED/SKIPPED excluded)`)
     console.log('UNVERIFIED is neither failure nor pass. SKIPPED never counts as pass.')
-    if (this.strict && (unverified > 0 || failed > 0)) process.exitCode = 1
+    if (this.strict && (unverified > 0 || failed > 0)) return { status: 'failed' }
   }
 }
 

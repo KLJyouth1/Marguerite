@@ -1,0 +1,14 @@
+[PASS] TOKEN_CONTRACT  (styles.css 的 :root 令牌与 var() 引用) · 已定义 85 个令牌，其中动态写入 7 个
+[PASS] CONTRAST_AA  (WCAG 2.1 AA 4.5:1；取现行语义色对) · --text/--bg=17.69:1 / --text-2/--bg=9.00:1 / --text-3/--bg=5.67:1 / --accent/--bg=7.60:1 / --on-accent/--accent=7.32:1
+[PASS] TYPE_READABLE  (body 正文 ≥16px；字阶必须可解析)
+[PASS] MOTION_FALLBACK  (prefers-reduced-motion: reduce 的静态降级)
+[PASS] SCROLL_NATIVE  (触摸/滚轮/滚动监听必须 passive，且不得 preventDefault)
+[PASS] SCROLL_UNLOCKED  (首屏不得用 overflow:hidden 锁死原生纵向滚动)
+[PASS] VISIBILITY_PAUSE  (visibilitychange → 媒体 .pause() 或 .is-hidden 暂停 CSS 动画)
+[PASS] RESOURCE_LOCAL  (脚本/样式/图片/视频/poster 不得引用第三方 CDN)
+[PASS] JS_BUDGET  (首屏 JS 合并 gzip ≤150 KiB) · gzip=41551B
+[PASS] RESPONSIVE  (viewport 与 768px 移动断点)
+[PASS] KEYBOARD  (#main skip link、:focus-visible、无正 tabindex)
+[PASS] MEDIA_INLINE  (video 必须 muted+playsinline+poster，preload=none/metadata)
+[PASS] HONEST_COPY  (禁用无支撑话术；用量口径/更新时间/未分项；横幅三态文案)
+WEBSITE_AUTHORITY_EXIT=0 hits=0 real=0 stale=0

@@ -4882,15 +4882,6 @@
     },
     {
       "file": "website/changelog.html",
-      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe",
-      "reason": "现存 url 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "website",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "website/changelog.html",
       "line_pattern": "https://schema.org",
       "reason": "JSON-LD 的 `@context` 必须是 Schema.org 规范的绝对 URI，既不能相对化也不能令牌化。",
       "owner": "website",
@@ -5026,15 +5017,6 @@
     },
     {
       "file": "website/download.html",
-      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe",
-      "reason": "现存 url 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "website",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "website/download.html",
       "line_pattern": "https://schema.org",
       "reason": "JSON-LD 的 `@context` 必须是 Schema.org 规范的绝对 URI，既不能相对化也不能令牌化。",
       "owner": "website",
@@ -5076,15 +5058,6 @@
       "owner": "website",
       "since": "2026-11-25",
       "expires": "2026-12-25",
-      "renew_count": 0
-    },
-    {
-      "file": "website/index.html",
-      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe",
-      "reason": "现存 url 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "website",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
       "renew_count": 0
     },
     {
@@ -8875,6 +8848,33 @@
       "since": "2026-11-04",
       "expires": "2026-12-04",
       "renew_count": 0
+    },
+    {
+      "file": "website/download.html",
+      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/download/v0.2.25/SHA256SUMS.txt",
+      "reason": "静态官网按发布版本锁定的下载/校验地址，随每次发版更新；不是部署配置。",
+      "owner": "website",
+      "since": "2026-11-29",
+      "expires": "2026-12-29",
+      "renew_count": 0
+    },
+    {
+      "file": "website/download.html",
+      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/download/v0.2.25/Marguerite_0.2.25_x64-setup-unsigned.exe",
+      "reason": "静态官网按发布版本锁定的下载/校验地址，随每次发版更新；不是部署配置。",
+      "owner": "website",
+      "since": "2026-11-29",
+      "expires": "2026-12-29",
+      "renew_count": 0
+    },
+    {
+      "file": "website/index.html",
+      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/download/v0.2.25/Marguerite_0.2.25_x64-setup-unsigned.exe",
+      "reason": "静态官网按发布版本锁定的下载/校验地址，随每次发版更新；不是部署配置。",
+      "owner": "website",
+      "since": "2026-11-29",
+      "expires": "2026-12-29",
+      "renew_count": 0
     }
   ],
   "change_log": [
@@ -10577,8 +10577,68 @@
       "evidence": "docs/design/2026-11-27-hardcoded-baseline-prune.md",
       "reviewer": "AutoClaw Agent（本轮恢复执行）",
       "date": "2026-11-27"
+    },
+    {
+      "action": "prune",
+      "file": "website/changelog.html",
+      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe",
+      "reason": "官网已改为按发布版本锁定的 releases/download/v0.2.25 链接，latest/download/MargueriteDownloader.exe 条目在代码里已无对应行，按 --prune-stale 清理",
+      "source_check": "scripts/check-hardcoded-values.py:815",
+      "evidence": "docs/design/2026-11-29-hardcoded-baseline-prune.md",
+      "reviewer": "Today 后台任务（Daddy 指令：修回去再打包）",
+      "date": "2026-11-29"
+    },
+    {
+      "action": "prune",
+      "file": "website/download.html",
+      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe",
+      "reason": "官网已改为按发布版本锁定的 releases/download/v0.2.25 链接，latest/download/MargueriteDownloader.exe 条目在代码里已无对应行，按 --prune-stale 清理",
+      "source_check": "scripts/check-hardcoded-values.py:815",
+      "evidence": "docs/design/2026-11-29-hardcoded-baseline-prune.md",
+      "reviewer": "Today 后台任务（Daddy 指令：修回去再打包）",
+      "date": "2026-11-29"
+    },
+    {
+      "action": "prune",
+      "file": "website/index.html",
+      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe",
+      "reason": "官网已改为按发布版本锁定的 releases/download/v0.2.25 链接，latest/download/MargueriteDownloader.exe 条目在代码里已无对应行，按 --prune-stale 清理",
+      "source_check": "scripts/check-hardcoded-values.py:815",
+      "evidence": "docs/design/2026-11-29-hardcoded-baseline-prune.md",
+      "reviewer": "Today 后台任务（Daddy 指令：修回去再打包）",
+      "date": "2026-11-29"
+    },
+    {
+      "action": "add",
+      "file": "website/download.html",
+      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/download/v0.2.25/SHA256SUMS.txt",
+      "reason": "静态官网的 Windows 安装包 / SHA256SUMS 下载地址按发布版本锁定，页面无法从配置读取，属于版本锁定字面量而非业务阈值",
+      "source_check": "scripts/check-hardcoded-values.py:815",
+      "evidence": "docs/design/2026-11-29-hardcoded-baseline-prune.md",
+      "reviewer": "Today 后台任务（Daddy 指令：修回去再打包）",
+      "date": "2026-11-29"
+    },
+    {
+      "action": "add",
+      "file": "website/download.html",
+      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/download/v0.2.25/Marguerite_0.2.25_x64-setup-unsigned.exe",
+      "reason": "静态官网的 Windows 安装包 / SHA256SUMS 下载地址按发布版本锁定，页面无法从配置读取，属于版本锁定字面量而非业务阈值",
+      "source_check": "scripts/check-hardcoded-values.py:815",
+      "evidence": "docs/design/2026-11-29-hardcoded-baseline-prune.md",
+      "reviewer": "Today 后台任务（Daddy 指令：修回去再打包）",
+      "date": "2026-11-29"
+    },
+    {
+      "action": "add",
+      "file": "website/index.html",
+      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/download/v0.2.25/Marguerite_0.2.25_x64-setup-unsigned.exe",
+      "reason": "静态官网的 Windows 安装包 / SHA256SUMS 下载地址按发布版本锁定，页面无法从配置读取，属于版本锁定字面量而非业务阈值",
+      "source_check": "scripts/check-hardcoded-values.py:815",
+      "evidence": "docs/design/2026-11-29-hardcoded-baseline-prune.md",
+      "reviewer": "Today 后台任务（Daddy 指令：修回去再打包）",
+      "date": "2026-11-29"
     }
   ],
-  "raised_by": "release-gate-2026-11-22",
-  "raised_reason": "逐条复核 45 个新命中（生态域业务阈值、页面动效、回环判定等非部署配置）并释放 5 个失效条目；净变 +40，cap=995。"
+  "raised_by": "release-gate-2026-11-29",
+  "raised_reason": "剪除 3 条已失效的 latest/download 官网条目，登记 3 条版本锁定的 v0.2.25 下载地址；净变 +3，cap=986。两处 server 新增命中（JS 属性误报、列表页大小）已改代码不进基线。"
 }

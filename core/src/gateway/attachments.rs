@@ -938,7 +938,9 @@ fn write_one(
         ));
         std::fs::write(&staging, bytes).map_err(write_failed)?;
         std::fs::rename(&staging, &target).map_err(|e| {
-            let _ = std::fs::remove_file(&staging);
+            if std::fs::remove_file(&staging).is_err() {
+                tracing::debug!(path = %staging.display(), "附件暂存文件清理失败，残留在暂存目录");
+            }
             write_failed(e)
         })?;
     }

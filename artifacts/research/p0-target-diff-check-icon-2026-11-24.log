@@ -1,0 +1,4 @@
+warning: in the working copy of 'README.md', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'README.zh-Hans.md', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'webui/src/components/chat/ChatComposer.vue', CRLF will be replaced by LF the next time Git touches it
+TARGET_DIFF_CHECK_EXIT=0

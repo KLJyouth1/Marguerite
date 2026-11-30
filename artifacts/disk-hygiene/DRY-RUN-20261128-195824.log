@@ -1,0 +1,8 @@
+== disk-hygiene DRY-RUN == 2026-11-28 19:58:24
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[PATH] 8,798.78 MB / 4256 files | D:\Downloads\Marguerite\artifacts\private-port-1207-target
+[PHASE] dedupe 1 -> 1 candidates in 0.1s
+
+== 硬拦截（保护名单）==
+[BLOCK] 8,798.78 MB / 4256 files | D:\Downloads\Marguerite\artifacts\private-port-1207-target | 硬拦截（显式路径命中保护名单）：受保护根：D:\Downloads\Marguerite\artifacts
+命中 1 项硬拦截 → 整轮终止，未删除任何文件（dry-run 与 -Apply 一致）。

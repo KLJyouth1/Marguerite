@@ -1,0 +1,1 @@
+[UPGRADE_GUARD_READ_ONLY] UPGRADE_PREFLIGHT_FAILED: 备份目录与被备份范围重叠，拒绝递归自吞: D:\Downloads\Marguerite\artifacts\attachment-evidence-2026-11-11\guard-scenarios\S5a_no_backup_overlap\data\backups ↔ D:\Downloads\Marguerite\artifacts\attachment-evidence-2026-11-11\guard-scenarios\S5a_no_backup_overlap\data；已拒绝正常启动，migrate/seed/save 均未执行

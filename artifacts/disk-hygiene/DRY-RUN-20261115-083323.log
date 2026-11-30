@@ -1,0 +1,65 @@
+== disk-hygiene DRY-RUN == 2026-11-15 08:33:23
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[ENGINE] C:\ NTFS-MFT（400.62 GB vs 已用 427.66 GB）
+[SCAN] C:\ 400.62 GB / 3750805 files / 653559 dirs / 14.5s
+[ENGINE] D:\ NTFS-MFT（424.95 GB vs 已用 432.75 GB）
+[SCAN] D:\ 424.95 GB / 2533573 files / 427900 dirs / 7.4s
+[PHASE] 丢弃同路径重复上报 405 行
+[PHASE] dedupe 22563 -> 14411 candidates in 1.8s
+[TEMP] D:\temp 命中 77136 个文件
+[TEMP] C:\windows\Temp 命中 2 个文件
+[TEMP] 受保护路径下剔除 36067 个候选文件（.git / third_party\external / 证据链 / 敏感目录等）
+[PHASE] temp scan 38635 files in 21.7s
+
+== TOP 50 占用（路径 | 大小 | 占用 | 归属 | 判定）==
+[ 1]   156.63 GB | C:\Users | 占用=否（子目录被 node.exe#39248 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 2]   156.55 GB | C:\Users\Administrator | 占用=否（子目录被 node.exe#39248 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 3]   117.73 GB | D:\Downloads | 占用=否（子目录被 node.exe#7636 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 4]    96.70 GB | C:\Users\Administrator\AppData | 占用=否（子目录被 node.exe#39248 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 5]    94.73 GB | D:\SteamLibrary | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 6]    94.73 GB | D:\SteamLibrary\steamapps | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 7]    93.33 GB | D:\SteamLibrary\steamapps\downloading | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 8]    93.33 GB | D:\SteamLibrary\steamapps\downloading\3240220 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 9]    91.67 GB | D:\Downloads\Marguerite | 占用=否（子目录被 node.exe#7636 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[10]    54.47 GB | C:\Users\Administrator\AppData\Local | 占用=否（子目录被 chrome.exe#33256 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[11]    45.03 GB | D:\Program Files | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[12]    42.18 GB | C:\Users\Administrator\AppData\Roaming | 占用=否（子目录被 node.exe#39248 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[13]    34.52 GB | D:\Program Files\Tencent | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[14]    28.58 GB | C:\Program Files | 占用=否（子目录被 node.exe#39248 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[15]    25.06 GB | D:\桌面 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[16]    24.68 GB | D:\Downloads\Marguerite\target-verify-ocr | 占用=否 | cargo 构建产物 | DELETE：未被任何进程占用、最近无写入的 cargo 构建产物，可由 cargo build 重建
+[17]    24.68 GB | D:\Downloads\Marguerite\target-verify-ocr\debug | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[18]    23.98 GB | D:\桌面\Wechat | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[19]    23.98 GB | D:\桌面\Wechat\WeChat Files | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[20]    23.17 GB | C:\Windows | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[21]    22.39 GB | D:\Downloads\Marguerite\target-verify | 占用=否 | cargo 构建产物 | DELETE：未被任何进程占用、最近无写入的 cargo 构建产物，可由 cargo build 重建
+[22]    22.39 GB | D:\Downloads\Marguerite\target-verify\debug | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[23]    20.72 GB | C:\Program Files (x86) | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[24]    19.71 GB | D:\桌面\Wechat\WeChat Files\wxid_usfth3sq6h0622 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[25]    18.19 GB | D:\temp | 占用=近 30 分钟内有写入 | 缓存/临时 | 保留：未命中白名单（不认识不删）
+[26]    17.63 GB | D:\Program Files\Tencent\MarvisData | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[27]    14.01 GB | D:\Program Files\Tencent\MarvisData\knowledgebase | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[28]    13.85 GB | C:\ProgramData | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[29]    12.99 GB | D:\Downloads\Marguerite\third_party | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[30]    10.43 GB | D:\Downloads\Marguerite\third_party\external | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[31]    10.34 GB | D:\Program Files\Microsoft Visual Studio\2022 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[32]    10.34 GB | D:\Program Files\Microsoft Visual Studio | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[33]    10.34 GB | D:\Program Files\Microsoft Visual Studio\2022\Community | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[34]    10.11 GB | C:\ProgramData\Microsoft | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[35]    10.05 GB | C:\ProgramData\Microsoft\VisualStudio | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[36]    10.05 GB | C:\ProgramData\Microsoft\VisualStudio\Packages | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[37]     8.73 GB | C:\Python314 | 占用=否（子目录被 python.exe#21544 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[38]     8.60 GB | D:\Documents | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[39]     8.57 GB | C:\Python314\Lib | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[40]     8.52 GB | C:\Python314\Lib\site-packages | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[41]     8.01 GB | C:\Windows\System32 | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[42]     7.85 GB | D:\$RECYCLE.BIN | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[43]     7.85 GB | D:\$RECYCLE.BIN\S-1-5-21-1084272627-2003631630-87189619-500 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[44]     7.54 GB | C:\Users\Administrator\Doubao | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[45]     7.51 GB | C:\Users\Administrator\Doubao\chats | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[46]     7.44 GB | D:\Downloads\Marguerite\target-wb-1113 | 占用=否 | cargo 构建产物 | DELETE：未被任何进程占用、最近无写入的 cargo 构建产物，可由 cargo build 重建
+[47]     7.44 GB | D:\Downloads\Marguerite\target-wb-1113\debug | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[48]     7.23 GB | D:\Documents\xwechat_files | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[49]     6.59 GB | D:\Documents\xwechat_files\wxid_usfth3sq6h0622_6590 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[50]     6.52 GB | D:\Program Files\Tencent\Marvis | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+report=C:\Users\Administrator\AppData\Local\Marguerite\disk-hygiene\latest.json

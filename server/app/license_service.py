@@ -58,13 +58,14 @@ def models_catalog(connection: sqlite3.Connection, tier_id: str | None) -> list[
     return items
 
 
-def issue_response(settings, connection: sqlite3.Connection, user_id: str, access_token: str | None = None) -> dict:
+def issue_response(settings, connection: sqlite3.Connection, user_id: str, access_token: str | None = None,
+                   *, tier_id: str | None = None) -> dict:
     row = connection.execute(
-        "SELECT u.id AS user_id, l.status, l.tier_id, t.feature_keys_json, r.revoked_at AS tier_revoked_at "
+        "SELECT u.id AS user_id, l.status, t.id AS tier_id, t.feature_keys_json, r.revoked_at AS tier_revoked_at "
         "FROM license_users u JOIN licenses l ON l.user_id=u.id "
-        "JOIN license_tiers t ON t.id=l.tier_id "
+        "JOIN license_tiers t ON t.id=COALESCE(?,l.tier_id) "
         "LEFT JOIN license_tier_revocations r ON r.tier_id=t.id WHERE u.id=?",
-        (user_id,),
+        (tier_id, user_id),
     ).fetchone()
     if row is None:
         raise ApiError(404, "LICENSE_NOT_FOUND", "账号尚未激活授权")

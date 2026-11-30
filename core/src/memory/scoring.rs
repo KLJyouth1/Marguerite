@@ -148,9 +148,7 @@ pub fn cutoff(scores: &[f64]) -> Option<f64> {
     }
     positive.sort_by(f64::total_cmp);
     let rank = (RELATIVE_KEEP_QUANTILE * positive.len() as f64).ceil() as usize;
-    positive
-        .get(rank.saturating_sub(1).min(positive.len() - 1))
-        .copied()
+    positive.get(rank.saturating_sub(1)).copied()
 }
 
 /// 一条候选是否该注入：本轮存在正证据分位线，且候选位于该线之上。

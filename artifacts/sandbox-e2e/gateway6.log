@@ -1,0 +1,8 @@
+﻿marguerite-core.exe : [UPGRADE_GUARD_READ_ONLY] UPGRADE_PREFLIGHT_FAILED: 读取已有 SQLite 存储失败 C:\Users\Administrator\AppDa
+ta\Local\Marguerite\pyengine-home\default\sandbox\setup_marker.json: 文件不存在；已拒绝正常启动，migrate/seed/save 均未执行
+所在位置 行:15 字符: 4048
++ ... ngine\src'; & 'D:\cargo-target-sandbox\debug\marguerite-core.exe' gat ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([UPGRADE_GUARD_.../seed/save 均未执行:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

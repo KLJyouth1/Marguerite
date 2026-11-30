@@ -1,0 +1,8 @@
+﻿============================================================
+ Marguerite 全量打包（Release v0.1.4）
+ 仓库 : D:\Downloads\Marguerite
+ Tauri: D:\Downloads\Marguerite\gui\src-tauri
+ 构建 : E:\cargo-target
+============================================================
+[ERROR] refusing to clean non-dedicated target dir: E:\cargo-target
+[ERROR] leaf name must contain warmup/package/internal/public

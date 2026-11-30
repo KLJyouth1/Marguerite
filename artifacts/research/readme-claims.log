@@ -1,0 +1,6 @@
+SCANNED=2
+  note: neither README states an N/N gate claim — there is no all-green claim to police (an N/N without a dated exit-0 record would still fail)
+comparing README.md vs README.zh-Hans.md
+GATE_SCANNED=3
+RULE_BOOK_COUNT=30
+[PASS] both READMEs agree on every hard fact; N/N gate claims have dated exit-0 records; verify.sh --all dispatches 61 checks and all 3 documents state it with the same dated measurement record; capability self-audit matches the registry (95 total / 91 implemented)

@@ -1,0 +1,36 @@
+
+== 1440px 1440x900
+must fix: none
+suppression markers honoured: aria-hidden="true" 2
+    aria-hidden="true": svg.stamp "海风速递 鲜 当日达" @406,37
+    aria-hidden="true": span.tally-icons "" @48,844
+contrast not computable (images, gradients, overlays, canvas labels): 3 text elements; check on the screenshot
+
+== 1024px 1024x900
+must fix: none
+suppression markers honoured: aria-hidden="true" 2
+    aria-hidden="true": svg.stamp "海风速递 鲜 当日达" @316,37
+    aria-hidden="true": span.tally-icons "" @35,844
+contrast not computable (images, gradients, overlays, canvas labels): 3 text elements; check on the screenshot
+
+== 768px 768x900
+must fix: none
+suppression markers honoured: aria-hidden="true" 2
+    aria-hidden="true": svg.stamp "海风速递 鲜 当日达" @307,37
+    aria-hidden="true": span.tally-icons "" @26,844
+contrast not computable (images, gradients, overlays, canvas labels): 3 text elements; check on the screenshot
+
+== 390px 390x844
+must fix: none
+suppression markers honoured: aria-hidden="true" 2
+    aria-hidden="true": svg.stamp "海风速递 鲜 当日达" @280,31
+    aria-hidden="true": span.tally-icons "" @16,795
+contrast not computable (images, gradients, overlays, canvas labels): 3 text elements; check on the screenshot
+
+screenshots: D:\temp\design-audit-8t0rCr
+must-fix total: 0 distinct (per viewport 1440: 0, 1024: 0, 768: 0, 390: 0; a finding both viewports show counts once)
+
+next:
+- must-fix is 0.
+- look at the screenshots; a capture you have not looked at is not a review. Say what it communicates and where the eye lands first, and fix what contradicts the brief.
+- operate it in an available browser tool with real pointer input at each control's centre (e.g. page.mouse.click). For each core click, toggle, filter and submit: evaluate C:\Users\Administrator\.zcode\cli\plugins\cache\zcode-plugins-official\design\0.8.0\skills\design\scripts\probe.js in the page once, await designProbe.watch(), act, await designProbe.changes(), and act on its hints. Without scripting, compare screenshots before and after.

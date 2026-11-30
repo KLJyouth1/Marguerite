@@ -1,0 +1,346 @@
+############################################################
+# Marguerite 完成前验证闸门  (2026-11-19 11:24:54)
+# 根: /d/Downloads/Marguerite
+# 模式: governance
+############################################################
+[WARN] 回收残留锁（持锁 PID 219 已不在运行）: D:/Downloads/Marguerite/.git/marguerite-verify.lock
+-- 选中的 Python 解释器: /c/Users/Administrator/AppData/Local/Qianwen/User Data/qwen-agent/resources/runtimes/python/3.14.6/python3
+
+=== [CHECK] 门禁覆盖审计 (check-gate-coverage.py) ===
+check-wallclock-assertions.py / yes / 1915,1916,1917,1918,1921,1922,1923,1924 / reachable
+check-website-authority.py / yes / 866,867,868,869,872,873,874,875 / reachable
+check-website-claims.py / no / - / orphan
+check-website-links.py / yes / 893,894 / reachable
+check-website-prices.py / yes / 898,899 / reachable
+check-website-publish-surface.py / yes / 879,880,881,882 / reachable
+check-website-runtime.cjs / no / - / orphan
+check-worktree-debt.py / yes / 2112,2113,2114,2115,2119,2123,2124,2125,2129,2132,2133,2136,2140 / reachable
+--- named guards (gate-guard-manifest.json) ---
+check_quality_gate.py / exec=yes / lines=2016 / all_dispatch=yes / reachable
+check_wiring_claims.py / exec=yes / lines=2027 / all_dispatch=yes / reachable
+calibrate_quality_gate.py / exec=yes / lines=2040 / all_dispatch=yes / reachable
+verify_multitenant_ddl.py / exec=yes / lines=2051 / all_dispatch=yes / reachable
+check-change-ownership.py / exec=yes / lines=940 / all_dispatch=yes / reachable
+audit_rpc_surface2.py / exec=yes / lines=578 / all_dispatch=yes / reachable
+audit-wiring.py / exec=yes / lines=587 / all_dispatch=yes / reachable
+audit-gate-strength.py / exec=yes / lines=756 / all_dispatch=yes / reachable
+check_gui_shell_config.py / exec=yes / lines=1363 / all_dispatch=yes / reachable
+check-wallclock-assertions.py / exec=yes / lines=1922,1924 / all_dispatch=yes / reachable
+check-universal-claims.py / exec=yes / lines=1937,1939 / all_dispatch=yes / reachable
+check-drive-policy.py / exec=yes / lines=2074 / all_dispatch=yes / reachable
+check-gate-facts.py / exec=yes / lines=695 / all_dispatch=yes / reachable
+check-action-evidence.py / exec=yes / lines=2096 / all_dispatch=yes / reachable
+check-mcp-honesty.py / exec=yes / lines=1957,1959 / all_dispatch=yes / reachable
+check-lfs-models.py / exec=yes / lines=1982 / all_dispatch=yes / reachable
+check-doc-quality.py / exec=yes / lines=1995 / all_dispatch=yes / reachable
+check-feature-regression.py / exec=yes / lines=663 / all_dispatch=yes / reachable
+UNREGISTERED_CANDIDATES total=9 (INFO only — a new guard must still be added to the manifest by a human)
+SUMMARY SCANNED=55 checkers=55 referenced=48 unreferenced=7
+NAMED_GUARDS total=18 reachable=18
+[PASS] 门禁覆盖审计 (check-gate-coverage.py)  (0s)
+-- 选中的 Python 解释器: /c/Users/Administrator/AppData/Local/Qianwen/User Data/qwen-agent/resources/runtimes/python/3.14.6/python3
+
+=== [CHECK] 质量守恒静态守卫 (check_quality_gate.py) ===
+[PASS] I1 provisioning never skippable :: is_skippable 恒 false + 复用企图有专门拒绝分支
+[PASS] I1 deployment + smoke are hard prerequisites :: 缺失即拒，且 require_smoke 参与判定
+[PASS] I1 enforced in storage :: DDL CHECK 禁止把部署标记为复用
+[PASS] I2 quality regression is a hard rejection :: 质量降 1bp 也拒绝，不与 token 节省交易
+[PASS] I2 verifier cannot be removed :: 独立裁判 + 置信度下限 + 断网禁止自动 bypass 三重在环
+[PASS] I2 storage rejects forged VerifiedReuse :: VerifiedReuse 四要件由 CHECK 强制
+[PASS] I3 verification budget is capped :: 验证实耗不得超预算，净节省仍为正
+[PASS] I3 append-only ledgers :: 账本与回执 UPDATE/DELETE 均被触发器阻断
+[PASS] no saving-only shortcut :: 加权求和被显式标为负例，不得作为生产目标函数
+[PASS] hard-constraint counterexample is tested :: 反例有单测覆盖，不是文档口号
+[PASS] schema requires all 15 fields :: required 恰为 15 个具名字段 / additionalProperties=false / 改名负控生效
+[PASS] schema mirrors DDL VerifiedReuse rule :: Schema allOf 覆盖 DDL VerifiedReuse 全部条件（含 verifier_kind / 冒烟）/ 缺项负控生效
+[PASS] module wired into harness :: harness/mod.rs 已声明模块
+[PASS] uncalibrated deployment blocks auto-reuse :: ρ 未实测标定前一律 RecommendOnly，杜绝假闭环上线
+[PASS] I4 baseline table is real and hard :: 基线快照表含评估者分离、样本下限、报告引用三重 CHECK
+[PASS] I4 synthetic data can never calibrate :: 合成基准只用于演示判定，永不获准切换自动复用
+[PASS] I4 VerifiedReuse requires a calibrated baseline :: DDL CHECK + Schema allOf + Rust 判定三层同时要求标定
+[PASS] I4 triple is present on all three sides :: Rust 判定层 / JSON Schema / DDL 任一缺列即漂移
+=== PASS: 18/18 项守卫通过 ===
+[PASS] 质量守恒静态守卫 (check_quality_gate.py)  (0s)
+-- 选中的 Python 解释器: /c/Users/Administrator/AppData/Local/Qianwen/User Data/qwen-agent/resources/runtimes/python/3.14.6/python3
+
+=== [CHECK] 接线声明对账 (check_wiring_claims.py) ===
+WIRING_CLAIMS_SELFTEST: PASS
+SCANNED=709
+[PASS] prompt_cache_audit: 文件与声明标记存在 :: core/src/model/prompt_cache_audit.rs 需含 '//! WIRING_STATE: wired|unwired' 头标记
+[PASS] prompt_cache_audit: 声明状态与契约表一致 :: 契约表 expect=wired / 实际 WIRING_STATE=wired
+[PASS] prompt_cache_audit: 生产引用与声明一致 :: expect=wired / 实际引用点 1 处: core/src/model/prompt_contract.rs
+[PASS] prompt_cache_audit: 锚点 core/src/model/prompt_contract.rs 仍引用 :: 登记的消费点被删除或改名，闸门会被看瞎
+[PASS] prompt_contract: 文件与声明标记存在 :: core/src/model/prompt_contract.rs 需含 '//! WIRING_STATE: wired|unwired' 头标记
+[PASS] prompt_contract: 声明状态与契约表一致 :: 契约表 expect=wired / 实际 WIRING_STATE=wired
+[PASS] prompt_contract: 生产引用与声明一致 :: expect=wired / 实际引用点 2 处: core/src/gateway/chat.rs, core/src/gateway/prompt_experiment.rs
+[PASS] prompt_contract: 锚点 core/src/gateway/chat.rs 仍引用 :: 登记的消费点被删除或改名，闸门会被看瞎
+=== PASS: 8/8 项接线声明对账通过 ===
+[PASS] 接线声明对账 (check_wiring_claims.py)  (1s)
+-- 选中的 Python 解释器: /c/Users/Administrator/AppData/Local/Qianwen/User Data/qwen-agent/resources/runtimes/python/3.14.6/python3
+
+=== [CHECK] 标定协议判据自检 (calibrate_quality_gate.py --selftest) ===
+CALIBRATION_SELFTEST: PASS  (构造数据仅验证判据，不代表真实测量)
+[PASS] 标定协议判据自检 (calibrate_quality_gate.py --selftest)  (0s)
+-- 选中的 Python 解释器: /c/Users/Administrator/AppData/Local/Qianwen/User Data/qwen-agent/resources/runtimes/python/3.14.6/python3
+
+=== [CHECK] 多租户 DDL 可执行验收 (verify_multitenant_ddl.py) ===
+[PASS] I4 拒绝：无标定报告 
+[PASS] I4 拒绝：确定性规则裁判 
+[PASS] I4 拒绝：Actor 自评基线 
+[PASS] 合法 VerifiedReuse 可写入 delta_q=250bp / 部署真 / 冒烟真 / 独立裁判 / 已标定基线 b1
+[PASS] I2 拒绝：质量下降 
+[PASS] I2 拒绝：delta 与分量不一致 
+[PASS] I2 拒绝：部署未执行 
+[PASS] I2 拒绝：冒烟失败 
+[PASS] I2 拒绝：确定性规则裁判 
+[PASS] I2 拒绝：无 token 节省 
+[PASS] I4 拒绝：未标定却签发 
+[PASS] I4 拒绝：无基线回执 ID 
+[PASS] I4 拒绝：观测质量低于下界 
+[PASS] 拒绝路径可留证 RejectToActor 不受 VerifiedReuse 四要件与 I4 限制
+[PASS] I1 合法：部署真实执行且冒烟通过 
+[PASS] I1 拒绝：部署被标记复用 
+[PASS] I1 拒绝：部署冒烟失败 
+[PASS] I3 合法：验证实耗在预算内 
+[PASS] I3 拒绝：验证实耗超预算 
+[PASS] I3 拒绝：验证预算超过节省额 
+[PASS] append-only 覆盖质量三表 mtq_quality_receipts,mtq_calibration_baselines,mtq_quality_budget_ledger
+[PASS] append-only 拒绝：账本 UPDATE 
+[PASS] append-only 拒绝：账本 DELETE 
+[PASS] append-only 拒绝：回执 UPDATE 
+[PASS] append-only 拒绝：回执 DELETE 
+[PASS] append-only 拒绝：基线 UPDATE 
+[PASS] append-only 拒绝：基线 DELETE 
+[PASS] mt_metering_report 可查询 rows=1
+SCANNED=4
+=== PASS: 33/33 项 DDL 验收通过 ===
+[PASS] 多租户 DDL 可执行验收 (verify_multitenant_ddl.py)  (0s)
+-- 选中的 Python 解释器: /c/Users/Administrator/AppData/Local/Qianwen/User Data/qwen-agent/resources/runtimes/python/3.14.6/python3
+  [PASS] bad fixture: target env on E is caught
+  [PASS] bad fixture: Drives default containing E is caught
+  [PASS] bad fixture: agent-work path on E is caught
+  [PASS] good fixture: D-drive guidance passes
+  [PASS] scope: historical docs/audit is not scanned
+  [PASS] scope: session record with Workspace banner is skipped
+  [PASS] scope: that record is not reported as a violation
+  [PASS] all three rules fire (R1/R2/R3)
+  [PASS] scanned surface is non-empty
+  [PASS] empty surface cannot pass (violations empty + count 0)
+[PASS] self-test: 10 条判据全部成立（坏 fixture 红、好 fixture 绿、历史快照不误伤）
+
+=== [CHECK] E 盘构建盘弃用 (check-drive-policy.py) ===
+
+[WARN] 2 处生效指引仍把构建盘/产物盘/缓存指向 E 盘；但 E 盘已于 2026-11-12T05:51+08:00 3 轮顺序/随机/写入 0 错误 复测通过，原「硬件层读不返回」判据过期，故只告警、不判红。默认构建盘仍应为 D；C 盘全量构建由 check-build-disk.py 永久拒绝。--strict 可恢复判红。
+SCANNED=365
+SKIPPED_RECORDS=11（会话记录，历史证据不扫）：
+  - docs/3D WebGL Agent Workspace.md
+  - docs/Fix Nav Routing and Plugin UI.md
+  - docs/修复并执行学校信息采集与展示.md
+  - docs/修复项目模型问题并运行.md
+  - docs/全面增强终端沙箱与CLI.md
+  - docs/分析智能体能力缺陷问题.md
+  - docs/多模态模型训练改进与优化.md
+  - docs/实现全功能AI Agent并打包.md
+  - docs/工作台启动界面设计与实现.md
+  - docs/继续未完成的任务.md
+  - docs/继续未完成的任务2.md
+  [WARN] scripts/probe-upgrade-retention.ps1:25:R2 policy_path_on_e: #   powershell ... -CoreExe E:\cargo-target\debug\marguerite-core.exe -KeepFixture
+  [WARN] scripts/probe-upgrade-retention.ps1:28:R2 policy_path_on_e: [string]$CoreExe = 'E:\cargo-target\debug\marguerite-core.exe',
+[PASS] E 盘构建盘弃用 (check-drive-policy.py)  (1s)
+-- 选中的 Python 解释器: /c/Users/Administrator/AppData/Local/Qianwen/User Data/qwen-agent/resources/runtimes/python/3.14.6/python3
+
+=== [CHECK] 构建磁盘闸 (check-build-disk.py) ===
+构建目标: E:\cargo-target
+目标盘: E:  可用 302.09 GB / 总计 931.50 GB  阈值 30.00 GB
+BUILD-DISK: PASS  E: 可用 302.09 GB >= 30.00 GB
+[PASS] 构建磁盘闸 (check-build-disk.py)  (0s)
+-- 选中的 Python 解释器: /c/Users/Administrator/AppData/Local/Qianwen/User Data/qwen-agent/resources/runtimes/python/3.14.6/python3
+ledger: verify_all_dispatch_items = 61 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 61 dispatched checks
+  ok DOC.md: states 61
+RESULT PASS dispatched=61 declarations=1 ledger == verify.sh == every document
+ledger: verify_all_dispatch_items = 61 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 61 dispatched checks
+RESULT FAIL problems=1
+  ! DOC.md: says 53, ledger says 61
+ledger: verify_all_dispatch_items = 62 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 61 dispatched checks
+RESULT FAIL problems=2
+  ! ledger says 62 but scripts/verify.sh dispatches 61 (update scripts/gate-facts.json and every claim site together)
+  ! DOC.md: says 61, ledger says 62
+ledger: verify_all_dispatch_items = 61 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 62 dispatched checks
+  ok DOC.md: states 61
+RESULT FAIL problems=1
+  ! ledger says 61 but scripts/verify.sh dispatches 62 (update scripts/gate-facts.json and every claim site together)
+ledger: verify_all_dispatch_items = 61 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 61 dispatched checks
+RESULT FAIL problems=1
+  ! DOC.md: claim sentence not found (pattern `\*\*(\d+) checks\*\*`) -- a removed claim is a lost fact, not a passing one
+ledger: verify_all_dispatch_items = 61 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 60 dispatched checks
+  ok DOC.md: states 61
+RESULT FAIL problems=2
+  ! ledger says 61 but scripts/verify.sh dispatches 60 (update scripts/gate-facts.json and every claim site together)
+  ! `check_gate_facts` is not dispatched in verify.sh's `--all` block -- the guard would be checking a number nobody enforces
+  [PASS] aligned fixtures: exit=0 expected=0
+  [PASS] document renumbered alone: exit=1 expected=1
+  [PASS] ledger renumbered alone: exit=1 expected=1
+  [PASS] verify.sh gained a dispatch alone: exit=1 expected=1
+  [PASS] claim sentence removed: exit=1 expected=1
+  [PASS] self dispatch removed: exit=1 expected=1
+SELFTEST PASS cases=6 mismatched=0
+
+=== [CHECK] 闸门调度项数台账 (check-gate-facts.py) ===
+ledger: verify_all_dispatch_items = 61 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 61 dispatched checks
+  ok README.md: states 61
+  ok README.zh-Hans.md: states 61
+  ok AGENTS.md: states 61
+  ok docs/agents/02-build-and-test.md: states 61
+  ok docs/agents/08-kickoff-contract.md: states 61
+  ok docs/agents/skills/marguerite-kickoff-contract/SKILL.md: states 61
+RESULT PASS dispatched=61 declarations=6 ledger == verify.sh == every document
+[PASS] 闸门调度项数台账 (check-gate-facts.py)  (0s)
+-- 选中的 Python 解释器: /c/Users/Administrator/AppData/Local/Qianwen/User Data/qwen-agent/resources/runtimes/python/3.14.6/python3
+  [PASS] 原始实现（只写标记）判红
+  [PASS] 真进程启停取证（spawn+try_wait+exit）判绿
+  [PASS] 摘掉取证 token 后由绿翻红
+  [PASS] handler 定位不到 -> exit 2（无法判定）
+  [PASS] 直接调用形态（裸调用、名字唯一）可绑定并判绿
+  [PASS] 同名多定义、dispatch 文件外也有定义 -> 拒绝猜并判红
+  [PASS] 取证只在 tokio::spawn 参数体里 -> 判红（不算成功路径）
+  [PASS] 扫描面为 0 -> exit 2
+  [PASS] 无动作类方法 -> exit 2
+  [PASS] 产物取证：非空 -> OK
+  [PASS] 产物取证：0 字节 -> NOT_DONE
+  [PASS] 产物取证：不存在 -> NOT_DONE
+  [PASS] 句柄取证：无二次查询接口 -> UNKNOWN(exit 2)
+  [PASS] 空台账：红判 [NEW-RED] 且 exit 1
+  [PASS] 台账命中：判 [KNOWN-RED]、无 [NEW-RED]、exit 1 不变
+  [PASS] 台账条目已修好：判 [FIXED] 且 exit 0
+  [PASS] 台账读不懂 -> exit 2（无法判定）
+  [PASS] 同名不同模块的取证链（定义点去重）判绿
+  [PASS] 诚实标记契约（带 managed:false 声明）判绿
+  [PASS] 标记契约夹带假 pid -> 判红
+  [PASS] 诚实拒绝契约（ok:false + 稳定码）判绿
+  [PASS] 拒绝契约夹带 ok:true -> 判红
+  [PASS] 侧车专属（无假臂 + 诚实降级）判绿
+  [PASS] 侧车专属加回假成功臂 -> 判红
+  [PASS] 下一层真回读（install_yaml + .len()）判绿
+SELFTEST PASS cases=25 mismatched=0
+
+=== [CHECK] 动作类 RPC 证据 (check-action-evidence.py) ===
+  [PASS] workspaces.open / verb=open / handler=open / tokens=read_to_string / core/src/gateway/workspaces.rs:207
+  [PASS] packs.execute / verb=execute / handler=packs_execute / tokens=status.success(),try_wait,.len() / core/src/gateway/packs.rs:143
+  [PASS] desktop.launch / verb=launch / handler=desktop_launch / tokens=.len() / core/src/gateway/desktop.rs:75
+  [PASS] desktop.attach / verb=attach / handler=desktop_attach / tokens=.len() / core/src/gateway/desktop.rs:110
+  [PASS] desktop.stop / verb=stop / handler=desktop_stop / tokens=contract:state / core/src/gateway/desktop.rs:306
+  [PASS] memory.import.start / verb=start / handler=start / tokens=.len() / core/src/gateway/memory_import.rs:539
+  [PASS] browser.open / verb=open / handler=open / tokens=spawn( / core/src/browser/gateway.rs:104
+  [PASS] models.local.download / verb=download / handler=local_download / tokens=is_file( / core/src/gateway/local_models.rs:1152
+  [PASS] models.local.deploy / verb=deploy / handler=local_deploy / tokens=.len() / core/src/gateway/local_models.rs:1343
+  [PASS] models.local.start / verb=start / handler=local_set_started / tokens=contract:mark / core/src/gateway/local_models.rs:1599
+  [PASS] models.local.stop / verb=stop / handler=local_set_started / tokens=contract:mark / core/src/gateway/local_models.rs:1599
+  [PASS] models.local.ollama.deploy / verb=deploy / handler=local_ollama_deploy / tokens=.len() / core/src/gateway/local_models.rs:1891
+  [PASS] plugins.mcp.start / verb=start / handler=start / tokens=spawn(,.spawn(),tools/list / core/src/gateway/plugins_mcp_rpc.rs:93
+  [PASS] plugins.mcp.stop / verb=stop / handler=stop / tokens=exit_code,.kill(),.wait() / core/src/gateway/plugins_mcp_rpc.rs:147
+  [PASS] queue.start / verb=start / handler=queue_start / tokens=contract:refusal / core/src/gateway/queue_rpc.rs:105
+  [PASS] poker.start / verb=start / handler=poker_start / tokens=.len() / core/src/gateway/native.rs:66
+  [PASS] collab.ssh.exec / verb=exec / handler=collab_ssh_exec / tokens=status.success() / core/src/gateway/collab.rs:368
+  [PASS] market.install / verb=install / handler=install_by_name / tokens=.len() / core/src/gateway/market_install.rs:1616
+  [PASS] sandbox.terminal.spawn / verb=spawn / handler=terminal_spawn_for_session / tokens=spawn_with( / core/src/tools/terminal.rs:677
+  [PASS] sandbox.terminal.kill / verb=kill / handler=terminal_kill / tokens=.kill() / core/src/tools/terminal.rs:838
+  [PASS] terminal.backend.exec / verb=exec / handler=backend_exec / tokens=exit_code / core/src/tools/terminal_backend.rs:75
+  [PASS] team.run / verb=run / handler=team_run_with / tokens=.len() / core/src/gateway/team.rs:685
+  [PASS] formation.run / verb=run / handler=run / tokens=settled,.len() / core/src/gateway/formation.rs:452
+  [PASS] orchestrate.run / verb=run / handler=run / tokens=.len() / core/src/gateway/orchestrate.rs:250
+  [PASS] cron.run / verb=run / handler=publish_delivery / tokens=publish_delivery / core/src/schedule/runner.rs:84
+  [PASS] skills.deps.install / verb=install / handler=<sidecar> / tokens=sidecar-delegated / core/src/gateway/methods.rs（侧车代理，离线诚实降级）
+  [PASS] meta.run / verb=run / handler=<sidecar> / tokens=sidecar-delegated / core/src/gateway/methods.rs（侧车代理，离线诚实降级）
+  [PASS] update.syncContent / verb=synccontent / handler=update_sync_content / tokens=is_file(,.len() / core/src/gateway/update.rs:788
+SUMMARY evidence=33 no_evidence=0 unknown=0 total=33 known_red=0 new_red=0 fixed=0
+RESULT PASS every action-class method carries at least one evidence token
+[PASS] 动作类 RPC 证据 (check-action-evidence.py)  (9s)
+-- 选中的 Python 解释器: /c/Users/Administrator/AppData/Local/Qianwen/User Data/qwen-agent/resources/runtimes/python/3.14.6/python3
+[SELFTEST] ok   负控1 新增欠账真红并点名  (rc=1)
+[SELFTEST] ok   负控1 只点名欠账，不点名干净/年轻/未合并副本  (clean/young/unmerged 未出现在 NEW)
+[SELFTEST] ok   副本/脏数量进入报告  (copies=5 dirty=4)
+[SELFTEST] ok   detached 且满 14 天的未提交改动同样判欠账  (detached 已覆盖)
+[SELFTEST] ok   负控2 PINNED 存在时 exit 0  (rc=0)
+[SELFTEST] ok   PINNED 不冒充 PASS  (报告明确标注)
+[SELFTEST] ok   负控3 基线外新增 → exit 1  (rc=1)
+[SELFTEST] ok   负控3 只点名新增那一条  (PINNED 未被误报为 NEW)
+[SELFTEST] ok   负控4 [FIXED] 残留台账 → exit 1  (rc=1)
+[SELFTEST] ok   负控5 pinned 与条目数不符 → exit 2  (rc=2)
+[SELFTEST] ok   负控6 判据被改松 → exit 2  (rc=2)
+[SELFTEST] summary checks=11 failed=0
+
+=== [CHECK] worktree 欠账棘轮 (check-worktree-debt.py) ===
+WORKTREES copies=54 dirty=50 repo=D:/Downloads/Marguerite
+MAIN D:/Downloads/Marguerite branch=master
+DEBT criteria=merged-into-master && uncommitted && oldest>14d total=1 pinned=1 new=0 fixed=0
+  [PINNED] age= 78.0d files= 459 branch=feat/context-trim-and-prompt-schedule oldest=2026-09-02 12:19 last=2101092 2026-11-09 fix: 修 check-test-baselines 参数被吞的门禁缺陷，扩展打包 manifest 的 gate/build 字段 (已知欠账，不计 PASS、不改变 exit)
+          D:/Downloads/Marguerite-wt-harness
+WATCH merged-dirty-but-under-14d=49 oldest=12.7d （跨过阈值后会变成 [NEW]）
+[OK] 无新增欠账；1 条 [PINNED] 为基线已知欠账，不计入 PASS、不改变 exit
+[PASS] worktree 欠账棘轮 (check-worktree-debt.py)  (11s)
+-- 选中的 Python 解释器: /c/Users/Administrator/AppData/Local/Qianwen/User Data/qwen-agent/resources/runtimes/python/3.14.6/python3
+
+=== [CHECK] 批处理行尾 (check-cmd-line-endings.py) ===
+[PASS] self-test: 11 条判据全部成立（裸 LF/BOM/裸 CR 会红，纯 CRLF 放行，vendor 不误伤）
+SCANNED=11
+EXCLUDED=104（第三方/归档/包体运行时，不归本仓管；--list-excluded 看全量）
+  - _archive/marguerite-agent-web/start.bat
+  - _archive/marguerite-desktop/release/win-unpacked/resources/server/native-modules/.bin/prebuild-install.cmd
+  - _archive/marguerite-desktop/release/win-unpacked/resources/server/native-modules/.bin/rc.cmd
+  - _archive/marguerite-desktop/release/win-unpacked/resources/server/native-modules/.bin/semver.cmd
+  - _archive/marguerite-desktop/resources/server/native-modules/.bin/prebuild-install.cmd
+  ... 其余 99 个略
+[PASS] 11 个受检批处理全为 CRLF、无 BOM、无裸 CR
+[PASS] 批处理行尾 (check-cmd-line-endings.py)  (7s)
+-- 选中的 Python 解释器: /c/Users/Administrator/AppData/Local/Qianwen/User Data/qwen-agent/resources/runtimes/python/3.14.6/python3
+SELFTEST blank_run_hits: PASS (hit=True, want=True)
+SELFTEST blank_run_clean: PASS (hit=False, want=False)
+SELFTEST inline_spaces_not_flagged: PASS (hit=False, want=False)
+SELFTEST vue_missing_template_hits: PASS (hit=True, want=True)
+SELFTEST vue_blocks_clean: PASS (hit=False, want=False)
+SELFTEST vue_template_half_hits: PASS (hit=True, want=True)
+SELFTEST vue_script_unclosed_hits: PASS (hit=True, want=True)
+SELFTEST vue_small_not_judged: PASS (hit=False, want=False)
+SELFTEST rust_clean: PASS (hit=False, want=False)
+SELFTEST css_clean: PASS (hit=False, want=False)
+[SELFTEST OK] 三条判据正反两侧读数均符合预期
+
+=== [CHECK] 掩码残留 (check-masked-artifacts.py) ===
+SCANNED=8353
+[PASS] 掩码残留：未见被掩码文本覆盖的源码
+[PASS] 掩码残留 (check-masked-artifacts.py)  (49s)
+日志保留: /d/Downloads/Marguerite/artifacts/verify-logs（保留 7 天）本次删除过期 .txt 0 个、空目录 0 个
+运行戳记: /d/Downloads/Marguerite/artifacts/verify-stamp.json
+
+==================== 验证汇总 ====================
+MODE= governance
+STARTED=2026-11-19T11:24:54+0800
+HEAD=2101092
+WORKTREE_DIRTY=1526
+STAMP=/d/Downloads/Marguerite/artifacts/verify-stamp.json
+LOGS=/d/Downloads/Marguerite/artifacts/verify-logs/20261119-112454-governance-845
+EVIDENCE: 交付与汇报只能引用上面这份戳记（含模式 / clean / HEAD / 逐项 exit code）；单看退出码分不清 --fast 与 --all。
+NOTE: 工作树有 1526 处未提交改动 —— 本次结果对应「工作树状态」，不对应任何提交（HEAD=2101092 只是基线）。
+通过 (12):
+  ✓ 门禁覆盖审计 (check-gate-coverage.py)
+  ✓ 质量守恒静态守卫 (check_quality_gate.py)
+  ✓ 接线声明对账 (check_wiring_claims.py)
+  ✓ 标定协议判据自检 (calibrate_quality_gate.py --selftest)
+  ✓ 多租户 DDL 可执行验收 (verify_multitenant_ddl.py)
+  ✓ E 盘构建盘弃用 (check-drive-policy.py)
+  ✓ 构建磁盘闸 (check-build-disk.py)
+  ✓ 闸门调度项数台账 (check-gate-facts.py)
+  ✓ 动作类 RPC 证据 (check-action-evidence.py)
+  ✓ worktree 欠账棘轮 (check-worktree-debt.py)
+  ✓ 批处理行尾 (check-cmd-line-endings.py)
+  ✓ 掩码残留 (check-masked-artifacts.py)
+
+SUMMARY PASS=12 FAILED=0 UNVERIFIED=0 NOT_RUN=0
+闸门结果: 治理层全绿 (12 项通过)。该档不含编译 / 测试 / 硬编码门禁，不得据此声称完成。

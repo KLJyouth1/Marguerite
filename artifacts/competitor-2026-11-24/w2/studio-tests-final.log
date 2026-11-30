@@ -1,0 +1,34 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [32m✓[39m src/studio/panel-default.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/views/KnowledgePagesView.interaction.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 112[2mms[22m[39m
+[90mstderr[2m | src/views/StudioView.degraded.test.ts[2m > [22m[2mStudioView explicit project link[2m > [22m[2mkeeps a failed deep link visible and retryable without selecting its asset
+[22m[39m[studio] explicit project link failed st_missing Error: project missing
+    at D:/Downloads/Marguerite/webui/src/views/StudioView.degraded.test.ts:214:30
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:302:11
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:1903:26
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel [90m(file:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2323:10[90m)[39m
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2272:10[90m)[39m
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2956:64
+
+[90mstderr[2m | src/views/StudioView.degraded.test.ts[2m > [22m[2mStudioView explicit project link[2m > [22m[2mrejects an asset that does not belong to the linked project
+[22m[39m[studio] explicit project link failed st_valid Error: Linked asset does not belong to the requested project
+    at openProjectLink (D:/Downloads/Marguerite/webui/src/views/StudioView.vue:216:15)
+    at D:/Downloads/Marguerite/webui/src/views/StudioView.vue:243:24
+
+ [32m✓[39m src/views/StudioView.degraded.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 372[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m30 passed[39m[22m[90m (30)[39m
+[2m   Start at [22m 21:30:18
+[2m   Duration [22m 1.46s[2m (transform 754ms, setup 0ms, import 1.23s, tests 489ms, environment 608ms)[22m
+
+VITEST_EXIT=0

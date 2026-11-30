@@ -70,6 +70,20 @@ function setInput(root: HTMLElement, ariaLabel: string, value: string) {
   input!.dispatchEvent(new Event('input'))
 }
 
+it('keeps official setup links separate from managed servers and tool calls', async () => {
+  const { root, calls } = await mountMcp({
+    'mcp.servers.list': () => ({ ok: true, servers: [], catalog: [] }),
+    'plugins.mcp.list': () => ({ ok: true, plugins: [] }),
+  })
+  const guide = root.querySelector('details')!
+  expect(Array.from(guide.querySelectorAll('a'), a => a.href)).toEqual([
+    'https://mcp.didichuxing.com/api', 'https://open.mcd.cn/mcp/doc',
+  ])
+  expect(guide.textContent).toContain('read-only tools/call')
+  expect(root.querySelector('[data-testid="mcp-servers-summary"]')?.textContent).toContain('Managed servers: 0')
+  expect(calls.some(c => c.method === 'plugins.mcp.call')).toBe(false)
+})
+
 describe('McpView 空态真相 · 已连接插件进程与服务器列表', () => {
   it('does not render the no-servers empty state when a plugin MCP process is connected', async () => {
     const { root } = await mountMcp({

@@ -312,7 +312,12 @@ def test_refund_revokes_license_and_model_unlocks(client: TestClient, auth_heade
     tier = create_tier(client, headers, product["id"])
     approve_and_publish(client, auth_headers, product["id"])
     bought = buy_and_activate(client, product["id"], tier["id"])
-    refunded = client.post(f"/api/market/admin/orders/{bought['order']['id']}/refund", headers=auth_headers, json={
+    import sqlite3
+    with sqlite3.connect(client.app.state.settings.database_url.removeprefix('sqlite:///')) as db:
+        db.execute('UPDATE market_tiers SET share_bps=0 WHERE id=?', (tier['id'],))
+    refund_url = f"/api/market/admin/orders/{bought['order']['id']}/refund"
+    assert client.post(refund_url, headers=headers, json={'reason': 'fixture'}).status_code in (401, 403)
+    refunded = client.post(refund_url, headers=auth_headers, json={
         "reason": "用户退款测试",
     })
     assert refunded.status_code == 200

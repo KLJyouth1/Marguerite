@@ -129,7 +129,7 @@ fn to_source(r: &crate::kb::RetrievalResult, query: &str) -> Source {
         title: r.title.clone(),
         summary: r.chunk.clone(),
         category: "kb".to_string(),
-        source_url: String::new(),
+        source_url: r.citation.clone(),
         importance: (r.score * IMPORTANCE_SCALE).round() as i64,
         query: query.to_string(),
     }
@@ -453,17 +453,17 @@ impl ResearchLlm for LlmResearch {
         let mut source_text = String::new();
         for (i, src) in sources.iter().enumerate().take(10) {
             source_text.push_str(&format!(
-                "\n{}. [{}] {}\n   {}\n",
+                "\n[S{}] [{}] {}\n  引用: {}\n",
                 i + 1,
-                src.category,
                 src.title,
-                src.summary
+                src.summary,
+                src.source_url
             ));
         }
         let prompt = format!(
             "基于以下研究来源，为查询生成结构化研究报告（Markdown）。\n查询：{query}\n\
              子问题：\n{}\n研究来源：\n{}\n\
-             请包含：概述 / 关键发现 / 分析与洞察 / 结论与建议 / 参考来源。",
+             请包含概述、关键发现、分析与洞察、结论与建议。在论断后标注对应的 [S编号]。",
             sub.iter()
                 .map(|s| format!("- {s}"))
                 .collect::<Vec<_>>()
@@ -478,7 +478,9 @@ impl ResearchLlm for LlmResearch {
             }])
             .await
         {
-            Ok(resp) if !resp.content.trim().is_empty() => Ok(resp.content),
+            Ok(resp) if !resp.content.trim().is_empty() => {
+                Ok(format!("{}\n\n### 参考原文\n{}", resp.content, source_text))
+            }
             Ok(_) => Err("上游返回空研究报告".to_string()),
             Err(error) => Err(error.to_string()),
         }
@@ -527,6 +529,9 @@ mod tests {
         let sources = search_and_extract(&["Rust 异步".to_string()], &kb);
         assert!(!sources.is_empty());
         assert!(sources[0].title.contains("Rust"));
+        let hit = &kb.retrieve("Rust 异步", 1)[0];
+        assert_eq!(sources[0].source_url, hit.citation);
+        assert_eq!(sources[0].summary, hit.chunk);
     }
 
     #[tokio::test]

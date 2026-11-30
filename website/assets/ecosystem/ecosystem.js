@@ -9,7 +9,7 @@
   'use strict';
 
   var KIND_LABELS = {
-    skill: '技能', tool: '工具', plugin: '插件', prompt: '提示词', theme: '桌面主题',
+    app: '应用', skill: '技能', tool: '工具', plugin: '插件', prompt: '提示词', theme: '桌面主题',
     agent: '智能体', workflow: '工作流', design: '设计稿', game: '游戏', work: '作品'
   };
   var PAGE = document.body.getAttribute('data-eco-page') || 'market';
@@ -550,6 +550,26 @@
     var item = state.items.filter(function (entry) { return entry.id === id; })[0];
     if (!item) return;
     state.activeListing = item;
+    if (item.id === 'eitem_curated_vol1' && item.kind !== 'app') {
+      modal(item.title, '<h2>' + esc(item.title) + '</h2><p>作品包正在迁移至私有下载，暂时停止销售。</p>');
+      return;
+    }
+    // catalog 不返回 external_url，详情必须走详情接口：免费商品取作者链接，收费商品服务端会清空。
+    api('/api/eco/listings/' + encodeURIComponent(item.id)).then(function (detail) {
+      renderListingDetail(mergeItem(item, detail));
+    }).catch(function () {
+      renderListingDetail(item);
+    });
+  }
+
+  function mergeItem(base, detail) {
+    var merged = {};
+    Object.keys(base || {}).forEach(function (key) { merged[key] = base[key]; });
+    Object.keys(detail || {}).forEach(function (key) { merged[key] = detail[key]; });
+    return normalizeItem(merged);
+  }
+
+  function renderListingDetail(item) {
     var html = '<div class="eco-detail__cover eco-cover--' + esc(item.cover_style) + '">'
       + '<div class="eco-cover__glyph">' + esc((item.kind_label || 'M').slice(0, 1)) + '</div>'
       + '<div class="eco-cover__tag">' + badge(item) + '</div></div>'
@@ -574,7 +594,14 @@
       + '<div class="eco-detail__foot"><p class="eco-detail__note">外部链接由作者托管。购买前请确认链接可访问；平台在链接失效或含恶意代码时可介入下架与退款。</p>'
       + '<a class="eco-btn eco-btn--ghost" href="' + esc(item.external_url || '#') + '" target="_blank" rel="noopener noreferrer nofollow">打开作者链接</a>'
       + '<button class="eco-btn eco-btn--primary" type="button" data-eco-buy>' + (item.pricing_model === 'free' ? '免费获取' : '购买并同步') + '</button></div>';
+    if (item.kind === 'app') {
+      var action = item.pricing_model === 'free'
+        ? '<a class="eco-btn eco-btn--primary" href="' + esc(item.external_url) + '" target="_blank" rel="noopener noreferrer">打开开源仓库</a>'
+        : '<button class="eco-btn eco-btn--primary" data-eco-buy>购买应用</button>';
+      html = '<h2>' + esc(item.title) + '</h2><p>' + esc(item.description || item.summary) + '</p><p>' + esc(priceText(item)) + '</p>' + action;
+    }
     var view = modal(item.title, html);
+    if (!$('[data-eco-buy]', view.node)) return;
     $('[data-eco-buy]', view.node).addEventListener('click', function () { openConsent(item); });
   }
 
@@ -688,6 +715,10 @@
   function showReceipt(item, entitlement) {
     entitlement = entitlement || {};
     var plan = entitlement.install_plan || {};
+    if (item.kind === 'app') {
+      modal('应用下载', '<h2>' + esc(item.title) + '</h2><a class="eco-btn eco-btn--primary" href="/api/eco/listings/' + encodeURIComponent(item.id) + '/download">下载已购应用</a>');
+      return;
+    }
     var html = '<div class="eco-kicker">订单已完成</div>'
       + '<h2 class="eco-detail__title" style="font-size:26px">已加入你的桌面端</h2>'
       + '<p class="eco-hint">许可已签发。桌面端下次同步会自动下载、安装并启用。</p>'
@@ -734,6 +765,7 @@
       if (!host) return;
       host.innerHTML = '<h4>我的作品库</h4>'
         + (items.length ? items.map(function (item) {
+          if (item.kind === 'app' && item.status === 'active') return '<div class="eco-rate"><span>' + esc(item.title) + '</span><a href="/api/eco/listings/' + encodeURIComponent(item.listing_id) + '/download">下载应用</a></div>';
           return '<div class="eco-rate"><span>' + esc(item.title) + ' · ' + esc(item.status) + '</span><b>' + esc(KIND_LABELS[item.kind] || item.kind) + '</b></div>';
         }).join('') : '<p class="eco-hint">还没有作品。购买后会出现在这里，并同步到桌面端安装队列。</p>')
         + '<div class="eco-rate" style="margin-top:10px"><span>积分 / 余额</span><b>' + (wallet.points || 0) + ' · ¥' + money(wallet.credits_cents || 0) + '</b></div>';
@@ -827,7 +859,7 @@
       + '<div class="eco-field"><label>作品名称</label><input name="title" required maxlength="80" placeholder="例如：证据链审查官"></div>'
       + '<div class="eco-field"><label>类型</label><select name="kind">' + Object.keys(KIND_LABELS).map(function (kind) { return '<option value="' + kind + '">' + KIND_LABELS[kind] + '</option>'; }).join('') + '</select></div>'
       + '<div class="eco-field"><label>价格（元，免费填 0）</label><input name="price" type="number" min="0" step="0.01" value="49"></div>'
-      + '<div class="eco-field"><label>外部交付链接（https）</label><input name="url" type="url" required placeholder="https://你的域名/作品.zip"></div>'
+      + '<div class="eco-field"><label>交付链接（免费应用填开源仓库，收费应用留空）</label><input name="url" type="url" placeholder="https://你的域名/作品.zip"></div>'
       + '<div class="eco-field"><label>一句话简介</label><input name="summary" required maxlength="120" placeholder="它解决什么问题"></div>'
       + '<label class="eco-agree"><input type="checkbox" data-eco-creator-agree><span>我已阅读并同意《创作者与卖家协议》《知识产权与侵权投诉规则》，并保证拥有完整权利或合法授权。</span></label>'
       + '<div class="eco-modal__actions"><button class="eco-btn eco-btn--primary" type="submit" data-eco-creator-submit disabled>提交审核</button></div>'

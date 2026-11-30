@@ -1,0 +1,6 @@
+[2m2026-11-11T02:25:04.250659Z[0m [32m INFO[0m [2mmarguerite_core::cli::program[0m[2m:[0m Marguerite 启动 (mode: Subcommand("gateway"))
+[2m2026-11-11T02:25:04.252423Z[0m [32m INFO[0m [2mmarguerite_core::cli::program[0m[2m:[0m 执行子命令: gateway
+[2m2026-11-11T02:25:04.256140Z[0m [32m INFO[0m [2mmarguerite_core::gateway::server[0m[2m:[0m 插件装配完成（仅状态展示；槽位执行未启用） [3mmanifests[0m[2m=[0m19 [3mpatches[0m[2m=[0m1 [3massembled[0m[2m=[0m1 [3mapplied[0m[2m=[0m1 [3mskipped[0m[2m=[0m1 [3merrors[0m[2m=[0m0
+[2m2026-11-11T02:25:04.258619Z[0m [32m INFO[0m [2mmarguerite_core::gateway::server[0m[2m:[0m Marguerite 网关已启动（仅回环 127.0.0.1，绝不暴露公网） [3maddr[0m[2m=[0m127.0.0.1:18791 [3mwebui[0m[2m=[0mD:\Downloads\Marguerite\webui/dist [3mpy_engine[0m[2m=[0mfalse
+[2m2026-11-11T02:25:04.259039Z[0m [32m INFO[0m [2mmarguerite_core::kb::gateway[0m[2m:[0m KB 启动自检：索引里没有文件来源记录，无法对账（不得当成已通过） [3mchecked[0m[2m=[0m0
+[2m2026-11-11T02:25:04.259537Z[0m [32m INFO[0m [2mmarguerite.schedule[0m[2m:[0m 独立调度器已启动（不依赖对话回合） [3minterval_ms[0m[2m=[0m30000

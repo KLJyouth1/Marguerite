@@ -1,0 +1,1682 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mRecentActivityPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.recentActivity.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.title' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.description' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.refresh' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.empty' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.empty' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mRecentActivityPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.recentActivity.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.title' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.description' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.refresh' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.loading' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.loading' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mRecentActivityPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.recentActivity.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.title' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.description' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.refresh' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventTaskInitiated' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventTaskInitiated' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventTaskInitiated' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventTaskInitiated' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailTaskStatus' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailTaskStatus' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailTaskStatus' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailTaskStatus' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventPlanConfirmed' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventPlanConfirmed' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventPlanConfirmed' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventPlanConfirmed' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailRevision' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailRevision' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailRevision' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailRevision' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventToolCall' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventToolCall' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventToolCall' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventToolCall' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailTool' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailTool' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailTool' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailTool' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventTaskCompleted' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventTaskCompleted' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventTaskCompleted' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventTaskCompleted' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailTask' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailTask' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailTask' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailTask' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventModeChanged' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventModeChanged' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventModeChanged' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventModeChanged' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailMode' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailMode' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailMode' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailMode' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventApprovalGranted' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventApprovalGranted' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventApprovalGranted' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventApprovalGranted' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailApproval' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailApproval' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailApproval' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailApproval' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventBudgetWarning' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventBudgetWarning' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventBudgetWarning' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventBudgetWarning' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailBudget' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailBudget' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailBudget' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailBudget' key with 'en' locale.
+
+[90mstdout[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mRecentActivityPanel 无 serious/critical WCAG 违规
+[22m[39mRecentActivityPanel incomplete: color-contrast (serious)
+
+[90mstderr[2m | src/components/settings/ModelAccessEditor.test.ts[2m > [22m[2mModelAccessEditor[2m > [22m[2mnever leaks raw i18n keys in any shipped locale
+[22m[39m[intlify] Not found 'settings.modelAccess.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.title' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.subtitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.subtitle' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.status.unverified' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.status.unverified' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.required' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.required' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.wireApi' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.wireApi' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.model' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.model' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.schemaVersion' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.schemaVersion' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.quantization' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.quantization' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.contextDefault' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.contextDefault' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.contextMax' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.contextMax' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.outputMax' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.outputMax' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.ttl' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.ttl' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.apiKey' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.apiKey' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.optional' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.optional' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.thinkingProtocol' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.thinkingProtocol' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.thinkingDisabled' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.thinkingDisabled' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.thinkingBilling' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.thinkingBilling' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.unknown' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.unknown' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.billingIncluded' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.billingIncluded' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.billingSeparate' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.billingSeparate' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.cacheSemantics' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.cacheSemantics' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.unknown' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.unknown' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.cacheAutomatic' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.cacheAutomatic' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.cacheExplicit' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.cacheExplicit' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.disabled' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.disabled' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.currency' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.currency' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceInput' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceInput' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceOutput' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceOutput' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceCacheRead' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceCacheRead' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceCacheWrite' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceCacheWrite' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceWindows' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceWindows' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.candidates' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.candidates' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.hint.candidates' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.hint.candidates' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.tool_calls.label' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.tool_calls.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.tool_calls.impact' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.tool_calls.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.parallel_tool_calls.label' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.parallel_tool_calls.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.parallel_tool_calls.impact' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.parallel_tool_calls.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.strict_schema.label' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.strict_schema.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.strict_schema.impact' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.strict_schema.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.cache_breakpoints.label' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.cache_breakpoints.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.cache_breakpoints.impact' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.cache_breakpoints.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.thinking.label' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.thinking.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.thinking.impact' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.thinking.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.action.probe' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.action.probe' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.action.save' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.action.save' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.aria.matrix' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.aria.matrix' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.matrix.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.matrix.title' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.matrix.hint' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.matrix.hint' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.capability.image_input' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.capability.image_input' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.state.untested' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.state.untested' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.evidence' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.evidence' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.evidence.none' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.evidence.none' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/ModelAccessEditor.test.ts[2m > [22m[2mModelAccessEditor[2m > [22m[2mnever leaks raw i18n keys in any shipped locale
+[22m[39m[intlify] Not found 'settings.modelAccess.title' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.title' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.subtitle' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.subtitle' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.status.unverified' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.status.unverified' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.required' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.required' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.wireApi' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.wireApi' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.model' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.model' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.schemaVersion' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.schemaVersion' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.quantization' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.quantization' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.contextDefault' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.contextDefault' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.contextMax' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.contextMax' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.outputMax' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.outputMax' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.ttl' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.ttl' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.apiKey' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.apiKey' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.optional' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.optional' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.thinkingProtocol' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.thinkingProtocol' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.thinkingDisabled' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.thinkingDisabled' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.thinkingBilling' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.thinkingBilling' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.unknown' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.unknown' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.billingIncluded' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.billingIncluded' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.billingSeparate' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.billingSeparate' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.cacheSemantics' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.cacheSemantics' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.unknown' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.unknown' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.cacheAutomatic' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.cacheAutomatic' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.cacheExplicit' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.cacheExplicit' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.disabled' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.disabled' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.currency' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.currency' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceInput' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceInput' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceOutput' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceOutput' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceCacheRead' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceCacheRead' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceCacheWrite' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceCacheWrite' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceWindows' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceWindows' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.candidates' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.candidates' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.hint.candidates' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.hint.candidates' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.tool_calls.label' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.tool_calls.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.tool_calls.impact' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.tool_calls.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.parallel_tool_calls.label' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.parallel_tool_calls.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.parallel_tool_calls.impact' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.parallel_tool_calls.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.strict_schema.label' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.strict_schema.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.strict_schema.impact' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.strict_schema.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.cache_breakpoints.label' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.cache_breakpoints.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.cache_breakpoints.impact' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.cache_breakpoints.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.thinking.label' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.thinking.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.thinking.impact' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.thinking.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.action.probe' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.action.probe' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.action.save' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.action.save' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.aria.matrix' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.aria.matrix' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.matrix.title' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.matrix.title' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.matrix.hint' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.matrix.hint' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.capability.image_input' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.capability.image_input' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.state.untested' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.state.untested' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.evidence' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.evidence' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.evidence.none' key in 'de' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.evidence.none' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/ModelAccessEditor.test.ts[2m > [22m[2mModelAccessEditor[2m > [22m[2mnever leaks raw i18n keys in any shipped locale
+[22m[39m[intlify] Not found 'settings.modelAccess.title' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.title' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.subtitle' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.subtitle' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.status.unverified' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.status.unverified' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.required' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.required' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.wireApi' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.wireApi' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.model' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.model' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.schemaVersion' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.schemaVersion' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.quantization' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.quantization' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.contextDefault' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.contextDefault' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.contextMax' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.contextMax' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.outputMax' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.outputMax' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.ttl' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.ttl' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.apiKey' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.apiKey' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.optional' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.optional' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.thinkingProtocol' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.thinkingProtocol' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.thinkingDisabled' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.thinkingDisabled' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.thinkingBilling' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.thinkingBilling' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.unknown' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.unknown' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.billingIncluded' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.billingIncluded' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.billingSeparate' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.billingSeparate' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.cacheSemantics' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.cacheSemantics' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.unknown' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.unknown' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.cacheAutomatic' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.cacheAutomatic' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.cacheExplicit' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.cacheExplicit' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.disabled' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.disabled' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.currency' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.currency' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceInput' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceInput' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceOutput' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceOutput' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceCacheRead' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceCacheRead' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceCacheWrite' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceCacheWrite' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceWindows' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceWindows' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.candidates' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.candidates' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.hint.candidates' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.hint.candidates' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.tool_calls.label' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.tool_calls.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.tool_calls.impact' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.tool_calls.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.parallel_tool_calls.label' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.parallel_tool_calls.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.parallel_tool_calls.impact' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.parallel_tool_calls.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.strict_schema.label' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.strict_schema.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.strict_schema.impact' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.strict_schema.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.cache_breakpoints.label' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.cache_breakpoints.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.cache_breakpoints.impact' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.cache_breakpoints.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.thinking.label' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.thinking.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.thinking.impact' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.thinking.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.action.probe' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.action.probe' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.action.save' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.action.save' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.aria.matrix' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.aria.matrix' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.matrix.title' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.matrix.title' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.matrix.hint' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.matrix.hint' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.capability.image_input' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.capability.image_input' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.state.untested' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.state.untested' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.evidence' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.evidence' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.evidence.none' key in 'es' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.evidence.none' key with 'en' locale.
+
+[90mstdout[2m | src/components/settings/LicensePanel.test.ts[2m > [22m[2mLicensePanel[2m > [22m[2mloads every registered locale without English fallback for the license title
+[22m[39mLICENSE_I18N en setup.runtime.license.title=Commercial license
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mBudgetPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.budget.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.title' key with 'en' locale.
+[intlify] Not found 'settings.budget.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.description' key with 'en' locale.
+[intlify] Not found 'settings.budget.tokensPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.tokensPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.budget.tokensAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.tokensAria' key with 'en' locale.
+[intlify] Not found 'settings.budget.usdPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.usdPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.budget.usdAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.usdAria' key with 'en' locale.
+[intlify] Not found 'settings.budget.save' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.save' key with 'en' locale.
+[intlify] Not found 'settings.budget.clear' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.clear' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mBudgetPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.budget.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.title' key with 'en' locale.
+[intlify] Not found 'settings.budget.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.description' key with 'en' locale.
+[intlify] Not found 'settings.budget.loading' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.loading' key with 'en' locale.
+[intlify] Not found 'settings.budget.tokensPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.tokensPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.budget.tokensAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.tokensAria' key with 'en' locale.
+[intlify] Not found 'settings.budget.usdPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.usdPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.budget.usdAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.usdAria' key with 'en' locale.
+[intlify] Not found 'settings.budget.save' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.save' key with 'en' locale.
+[intlify] Not found 'settings.budget.clear' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.clear' key with 'en' locale.
+
+ [32m✓[39m src/components/settings/TaskQueuePanel.drag.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1655[2mms[22m[39m
+     [33m[2m✓[22m[39m 第一个 queued 项标为「下一个执行」，running/paused 不标 [33m 1230[2mms[22m[39m
+[90mstderr[2m | src/components/settings/ModelAccessEditor.test.ts[2m > [22m[2mModelAccessEditor[2m > [22m[2mnever leaks raw i18n keys in any shipped locale
+[22m[39m[intlify] Not found 'settings.modelAccess.title' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.title' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.subtitle' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.subtitle' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.status.unverified' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.status.unverified' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.required' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.required' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.wireApi' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.wireApi' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.model' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.model' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.schemaVersion' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.schemaVersion' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.quantization' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.quantization' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.contextDefault' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.contextDefault' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.contextMax' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.contextMax' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.outputMax' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.outputMax' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.ttl' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.ttl' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.apiKey' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.apiKey' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.optional' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.optional' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.thinkingProtocol' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.thinkingProtocol' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.thinkingDisabled' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.thinkingDisabled' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.thinkingBilling' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.thinkingBilling' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.unknown' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.unknown' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.billingIncluded' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.billingIncluded' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.billingSeparate' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.billingSeparate' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.cacheSemantics' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.cacheSemantics' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.unknown' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.unknown' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.cacheAutomatic' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.cacheAutomatic' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.cacheExplicit' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.cacheExplicit' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.disabled' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.disabled' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.currency' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.currency' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceInput' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceInput' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceOutput' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceOutput' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceCacheRead' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceCacheRead' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceCacheWrite' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceCacheWrite' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceWindows' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceWindows' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.candidates' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.candidates' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.hint.candidates' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.hint.candidates' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.tool_calls.label' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.tool_calls.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.tool_calls.impact' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.tool_calls.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.parallel_tool_calls.label' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.parallel_tool_calls.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.parallel_tool_calls.impact' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.parallel_tool_calls.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.strict_schema.label' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.strict_schema.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.strict_schema.impact' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.strict_schema.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.cache_breakpoints.label' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.cache_breakpoints.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.cache_breakpoints.impact' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.cache_breakpoints.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.thinking.label' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.thinking.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.thinking.impact' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.thinking.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.action.probe' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.action.probe' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.action.save' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.action.save' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.aria.matrix' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.aria.matrix' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.matrix.title' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.matrix.title' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.matrix.hint' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.matrix.hint' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.capability.image_input' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.capability.image_input' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.state.untested' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.state.untested' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.evidence' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.evidence' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.evidence.none' key in 'fr' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.evidence.none' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mBudgetPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.budget.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.title' key with 'en' locale.
+[intlify] Not found 'settings.budget.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.description' key with 'en' locale.
+[intlify] Not found 'settings.budget.session' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.session' key with 'en' locale.
+[intlify] Not found 'settings.budget.usedTokens' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.usedTokens' key with 'en' locale.
+[intlify] Not found 'settings.budget.usedCost' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.usedCost' key with 'en' locale.
+[intlify] Not found 'settings.budget.threshold' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.threshold' key with 'en' locale.
+[intlify] Not found 'settings.budget.status' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.status' key with 'en' locale.
+[intlify] Not found 'settings.budget.exceeded' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.exceeded' key with 'en' locale.
+[intlify] Not found 'settings.budget.tokensPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.tokensPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.budget.tokensAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.tokensAria' key with 'en' locale.
+[intlify] Not found 'settings.budget.usdPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.usdPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.budget.usdAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.usdAria' key with 'en' locale.
+[intlify] Not found 'settings.budget.save' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.save' key with 'en' locale.
+[intlify] Not found 'settings.budget.clear' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.budget.clear' key with 'en' locale.
+
+ [32m✓[39m src/components/settings/TaskQueuePanel.keyboard.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1893[2mms[22m[39m
+     [33m[2m✓[22m[39m 所有交互控件均可键盘聚焦（≥16 个可聚焦点，无焦点陷阱） [33m 1447[2mms[22m[39m
+[90mstdout[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mBudgetPanel 无 serious/critical WCAG 违规
+[22m[39mBudgetPanel incomplete: color-contrast (serious)
+
+ [32m✓[39m src/components/settings/CustomProvidersSection.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 507[2mms[22m[39m
+ [32m✓[39m src/components/settings/SettingsAdvancedPanel.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1696[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps maintenance low in Advanced and emits navigation only after activation [33m 1426[2mms[22m[39m
+[90mstderr[2m | src/components/settings/ModelAccessEditor.test.ts[2m > [22m[2mModelAccessEditor[2m > [22m[2mnever leaks raw i18n keys in any shipped locale
+[22m[39m[intlify] Not found 'settings.modelAccess.title' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.title' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.subtitle' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.subtitle' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.status.unverified' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.status.unverified' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.required' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.required' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.wireApi' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.wireApi' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.model' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.model' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.schemaVersion' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.schemaVersion' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.quantization' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.quantization' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.contextDefault' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.contextDefault' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.contextMax' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.contextMax' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.outputMax' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.outputMax' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.ttl' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.ttl' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.apiKey' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.apiKey' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.optional' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.optional' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.thinkingProtocol' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.thinkingProtocol' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.thinkingDisabled' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.thinkingDisabled' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.thinkingBilling' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.thinkingBilling' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.unknown' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.unknown' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.billingIncluded' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.billingIncluded' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.billingSeparate' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.billingSeparate' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.cacheSemantics' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.cacheSemantics' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.unknown' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.unknown' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.cacheAutomatic' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.cacheAutomatic' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.cacheExplicit' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.cacheExplicit' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.option.disabled' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.option.disabled' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.currency' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.currency' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceInput' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceInput' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceOutput' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceOutput' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceCacheRead' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceCacheRead' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceCacheWrite' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceCacheWrite' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.field.priceWindows' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.field.priceWindows' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.candidates' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.candidates' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.hint.candidates' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.hint.candidates' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.tool_calls.label' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.tool_calls.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.tool_calls.impact' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.tool_calls.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.parallel_tool_calls.label' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.parallel_tool_calls.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.parallel_tool_calls.impact' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.parallel_tool_calls.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.strict_schema.label' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.strict_schema.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.strict_schema.impact' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.strict_schema.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.cache_breakpoints.label' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.cache_breakpoints.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.cache_breakpoints.impact' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.cache_breakpoints.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.thinking.label' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.thinking.label' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.candidate.thinking.impact' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.candidate.thinking.impact' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.action.probe' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.action.probe' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.action.save' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.action.save' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.aria.matrix' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.aria.matrix' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.matrix.title' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.matrix.title' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.matrix.hint' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.matrix.hint' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.capability.image_input' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.capability.image_input' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.state.untested' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.state.untested' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.section.evidence' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.section.evidence' key with 'en' locale.
+[intlify] Not found 'settings.modelAccess.evidence.none' key in 'ja' locale messages.
+[intlify] Fall back to translate 'settings.modelAccess.evidence.none' key with 'en' locale.
+
+[90mstdout[2m | src/components/settings/LicensePanel.test.ts[2m > [22m[2mLicensePanel[2m > [22m[2mloads every registered locale without English fallback for the license title
+[22m[39mLICENSE_I18N de setup.runtime.license.title=Kommerzielle Lizenz
+
+ [32m✓[39m src/components/settings/ModelAccessEditor.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 1988[2mms[22m[39m
+     [33m[2m✓[22m[39m stops before probing when local validation fails [33m 1282[2mms[22m[39m
+     [33m[2m✓[22m[39m never leaks raw i18n keys in any shipped locale [33m 457[2mms[22m[39m
+ [32m✓[39m src/components/settings/KnowledgeBasePanel.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 1929[2mms[22m[39m
+     [33m[2m✓[22m[39m loads kb.status statistics on mount [33m 1224[2mms[22m[39m
+ [32m✓[39m src/components/settings/SettingsUpdatePanel.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 2141[2mms[22m[39m
+     [33m[2m✓[22m[39m shows available version details and starts download from Settings [33m 1572[2mms[22m[39m
+ [32m✓[39m src/components/settings/DesktopRuntimePanel.preferences.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 2084[2mms[22m[39m
+     [33m[2m✓[22m[39m stays hidden when an older desktop shell does not expose the preference bridge [33m 1592[2mms[22m[39m
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTaskCostPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.taskCost.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskCost.title' key with 'en' locale.
+[intlify] Not found 'settings.taskCost.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskCost.description' key with 'en' locale.
+[intlify] Not found 'settings.taskCost.placeholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskCost.placeholder' key with 'en' locale.
+[intlify] Not found 'settings.taskCost.runAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskCost.runAria' key with 'en' locale.
+[intlify] Not found 'settings.taskCost.query' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskCost.query' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTaskCostPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.taskCost.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskCost.title' key with 'en' locale.
+[intlify] Not found 'settings.taskCost.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskCost.description' key with 'en' locale.
+[intlify] Not found 'settings.taskCost.placeholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskCost.placeholder' key with 'en' locale.
+[intlify] Not found 'settings.taskCost.runAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskCost.runAria' key with 'en' locale.
+[intlify] Not found 'settings.taskCost.query' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskCost.query' key with 'en' locale.
+[intlify] Not found 'settings.taskCost.recent' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskCost.recent' key with 'en' locale.
+
+ [32m✓[39m src/components/settings/UpdateSourcePanel.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 2172[2mms[22m[39m
+     [33m[2m✓[22m[39m shows the saved source plus live version and local content counts [33m 1414[2mms[22m[39m
+[90mstdout[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTaskCostPanel 无 serious/critical WCAG 违规
+[22m[39mTaskCostPanel incomplete: color-contrast (serious)
+
+[90mstdout[2m | src/components/settings/LicensePanel.test.ts[2m > [22m[2mLicensePanel[2m > [22m[2mloads every registered locale without English fallback for the license title
+[22m[39mLICENSE_I18N ja setup.runtime.license.title=商用ライセンス
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTaskQueuePanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.taskQueue.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.title' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.description' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueueTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueueTitle' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueueDesc' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueueDesc' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.titlePlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.titlePlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.titleAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.titleAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.goalPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.goalPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.goalAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.goalAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.priorityPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.priorityPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.priorityAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.priorityAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueue' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueue' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.refresh' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.empty' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.empty' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTaskQueuePanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.taskQueue.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.title' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.description' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueueTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueueTitle' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueueDesc' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueueDesc' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.titlePlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.titlePlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.titleAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.titleAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.goalPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.goalPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.goalAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.goalAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.priorityPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.priorityPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.priorityAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.priorityAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueue' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueue' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.refresh' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.loading' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.loading' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTaskQueuePanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.taskQueue.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.title' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.description' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueueTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueueTitle' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueueDesc' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueueDesc' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.titlePlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.titlePlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.titleAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.titleAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.goalPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.goalPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.goalAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.goalAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.priorityPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.priorityPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.priorityAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.priorityAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueue' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueue' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.refresh' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.dragHint' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.dragHint' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colStatus' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colStatus' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colTitle' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colMode' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colMode' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colPriority' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colPriority' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colCreated' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colCreated' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colUpdated' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colUpdated' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colActions' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colActions' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.statusQueued' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.statusQueued' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.statusRunning' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.statusRunning' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.statusPaused' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.statusPaused' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.statusCompleted' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.statusCompleted' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.statusFailed' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.statusFailed' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.statusCancelled' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.statusCancelled' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.opPause' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.opPause' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.nextUpHint' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.nextUpHint' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.nextUp' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.nextUp' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.dragHint' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.dragHint' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.dragAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.dragAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.opStart' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.opStart' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.upTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.upTitle' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.upAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.upAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.downTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.downTitle' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.downAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.downAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.opCancel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.opCancel' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.opResume' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.opResume' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.opCancel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.opCancel' key with 'en' locale.
+
+[90mstdout[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTaskQueuePanel 无 serious/critical WCAG 违规
+[22m[39mTaskQueuePanel incomplete: color-contrast (serious)
+
+[90mstdout[2m | src/components/settings/LicensePanel.test.ts[2m > [22m[2mLicensePanel[2m > [22m[2mloads every registered locale without English fallback for the license title
+[22m[39mLICENSE_I18N fr setup.runtime.license.title=Licence commerciale
+
+[90mstdout[2m | src/components/settings/LicensePanel.test.ts[2m > [22m[2mLicensePanel[2m > [22m[2mloads every registered locale without English fallback for the license title
+[22m[39mLICENSE_I18N es setup.runtime.license.title=Licencia comercial
+
+[90mstdout[2m | src/components/settings/LicensePanel.test.ts[2m > [22m[2mLicensePanel[2m > [22m[2mloads every registered locale without English fallback for the license title
+[22m[39mLICENSE_I18N zh-Hans setup.runtime.license.title=商业授权
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTrustCalibrationPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.trust.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.title' key with 'en' locale.
+[intlify] Not found 'settings.trust.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.description' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantTitle' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantDesc' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantDesc' key with 'en' locale.
+[intlify] Not found 'settings.trust.levelAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.levelAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.optLow' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optLow' key with 'en' locale.
+[intlify] Not found 'settings.trust.optMedium' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optMedium' key with 'en' locale.
+[intlify] Not found 'settings.trust.optHigh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optHigh' key with 'en' locale.
+[intlify] Not found 'settings.trust.toolPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.toolPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.trust.toolAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.toolAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.modePlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.modePlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.trust.modeAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.modeAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantAction' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantAction' key with 'en' locale.
+[intlify] Not found 'settings.trust.hintLow' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.hintLow' key with 'en' locale.
+[intlify] Not found 'settings.trust.hintMedium' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.hintMedium' key with 'en' locale.
+[intlify] Not found 'settings.trust.hintHigh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.hintHigh' key with 'en' locale.
+[intlify] Not found 'settings.trust.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.trust.revokeAll' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.revokeAll' key with 'en' locale.
+[intlify] Not found 'settings.trust.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.refresh' key with 'en' locale.
+[intlify] Not found 'settings.trust.empty' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.empty' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTrustCalibrationPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.trust.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.title' key with 'en' locale.
+[intlify] Not found 'settings.trust.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.description' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantTitle' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantDesc' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantDesc' key with 'en' locale.
+[intlify] Not found 'settings.trust.levelAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.levelAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.optLow' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optLow' key with 'en' locale.
+[intlify] Not found 'settings.trust.optMedium' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optMedium' key with 'en' locale.
+[intlify] Not found 'settings.trust.optHigh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optHigh' key with 'en' locale.
+[intlify] Not found 'settings.trust.toolPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.toolPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.trust.toolAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.toolAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.modePlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.modePlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.trust.modeAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.modeAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantAction' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantAction' key with 'en' locale.
+[intlify] Not found 'settings.trust.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.trust.revokeAll' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.revokeAll' key with 'en' locale.
+[intlify] Not found 'settings.trust.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.refresh' key with 'en' locale.
+[intlify] Not found 'settings.trust.loading' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.loading' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTrustCalibrationPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.trust.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.title' key with 'en' locale.
+[intlify] Not found 'settings.trust.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.description' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantTitle' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantDesc' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantDesc' key with 'en' locale.
+[intlify] Not found 'settings.trust.levelAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.levelAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.optLow' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optLow' key with 'en' locale.
+[intlify] Not found 'settings.trust.optMedium' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optMedium' key with 'en' locale.
+[intlify] Not found 'settings.trust.optHigh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optHigh' key with 'en' locale.
+[intlify] Not found 'settings.trust.toolPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.toolPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.trust.toolAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.toolAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.modePlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.modePlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.trust.modeAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.modeAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantAction' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantAction' key with 'en' locale.
+[intlify] Not found 'settings.trust.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.trust.revokeAll' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.revokeAll' key with 'en' locale.
+[intlify] Not found 'settings.trust.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.refresh' key with 'en' locale.
+[intlify] Not found 'settings.trust.colLevel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.colLevel' key with 'en' locale.
+[intlify] Not found 'settings.trust.colTool' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.colTool' key with 'en' locale.
+[intlify] Not found 'settings.trust.colMode' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.colMode' key with 'en' locale.
+[intlify] Not found 'settings.trust.colSession' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.colSession' key with 'en' locale.
+[intlify] Not found 'settings.trust.colGranted' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.colGranted' key with 'en' locale.
+[intlify] Not found 'settings.trust.all' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.all' key with 'en' locale.
+[intlify] Not found 'settings.trust.revoke' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.revoke' key with 'en' locale.
+
+[90mstdout[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTrustCalibrationPanel 无 serious/critical WCAG 违规
+[22m[39mTrustCalibrationPanel incomplete: color-contrast (serious)
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTierLedgerPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.tierLedger.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.title' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.description' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTierLedgerPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.tierLedger.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.title' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.description' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.loading' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.loading' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTierLedgerPanel 无 serious/critical WCAG 违规
+[22m[39m[intlify] Not found 'settings.tierLedger.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.title' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.description' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.effectiveTier' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.effectiveTier' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.tierFlagship' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.tierFlagship' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.tierBalanced' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.tierBalanced' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.tierTurbo' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.tierTurbo' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.autoSelect' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.autoSelect' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.thinking' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.thinking' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.stateHealthy' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.stateHealthy' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.stateDegraded' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.stateDegraded' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.stateEmergency' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.stateEmergency' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.stateDepleted' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.stateDepleted' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.budgetState' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.budgetState' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.remaining' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.remaining' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.remainingAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.remainingAria' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.tokenLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.tokenLabel' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.costLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.costLabel' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.remainingLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.remainingLabel' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.whyThisTier' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.whyThisTier' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.lockGroupAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.lockGroupAria' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.autoButton' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.autoButton' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.tierFlagship' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.tierFlagship' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.hintFlagship' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.hintFlagship' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.tierBalanced' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.tierBalanced' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.hintBalanced' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.hintBalanced' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.tierTurbo' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.tierTurbo' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.hintTurbo' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.hintTurbo' key with 'en' locale.
+[intlify] Not found 'settings.tierLedger.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.tierLedger.refresh' key with 'en' locale.
+
+[90mstdout[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mTierLedgerPanel 无 serious/critical WCAG 违规
+[22m[39mTierLedgerPanel incomplete: color-contrast (serious)
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2m队列与信任夹具走真实 RPC 并渲染非空表格
+[22m[39m[intlify] Not found 'settings.taskQueue.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.title' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.description' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueueTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueueTitle' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueueDesc' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueueDesc' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.titlePlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.titlePlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.titleAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.titleAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.goalPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.goalPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.goalAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.goalAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.priorityPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.priorityPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.priorityAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.priorityAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueue' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueue' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.refresh' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.empty' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.empty' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2m队列与信任夹具走真实 RPC 并渲染非空表格
+[22m[39m[intlify] Not found 'settings.taskQueue.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.title' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.description' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueueTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueueTitle' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueueDesc' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueueDesc' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.titlePlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.titlePlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.titleAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.titleAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.goalPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.goalPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.goalAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.goalAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.priorityPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.priorityPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.priorityAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.priorityAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueue' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueue' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.refresh' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.loading' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.loading' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2m队列与信任夹具走真实 RPC 并渲染非空表格
+[22m[39m[intlify] Not found 'settings.taskQueue.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.title' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.description' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueueTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueueTitle' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueueDesc' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueueDesc' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.titlePlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.titlePlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.titleAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.titleAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.goalPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.goalPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.goalAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.goalAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.priorityPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.priorityPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.priorityAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.priorityAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.enqueue' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.enqueue' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.refresh' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.dragHint' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.dragHint' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colStatus' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colStatus' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colTitle' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colMode' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colMode' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colPriority' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colPriority' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colCreated' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colCreated' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colUpdated' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colUpdated' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.colActions' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.colActions' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.statusQueued' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.statusQueued' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.statusRunning' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.statusRunning' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.statusPaused' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.statusPaused' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.statusCompleted' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.statusCompleted' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.statusFailed' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.statusFailed' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.statusCancelled' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.statusCancelled' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.opPause' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.opPause' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.nextUpHint' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.nextUpHint' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.nextUp' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.nextUp' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.dragHint' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.dragHint' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.dragAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.dragAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.opStart' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.opStart' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.upTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.upTitle' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.upAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.upAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.downTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.downTitle' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.downAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.downAria' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.opCancel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.opCancel' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.opResume' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.opResume' key with 'en' locale.
+[intlify] Not found 'settings.taskQueue.opCancel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.taskQueue.opCancel' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2m队列与信任夹具走真实 RPC 并渲染非空表格
+[22m[39m[intlify] Not found 'settings.trust.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.title' key with 'en' locale.
+[intlify] Not found 'settings.trust.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.description' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantTitle' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantDesc' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantDesc' key with 'en' locale.
+[intlify] Not found 'settings.trust.levelAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.levelAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.optLow' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optLow' key with 'en' locale.
+[intlify] Not found 'settings.trust.optMedium' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optMedium' key with 'en' locale.
+[intlify] Not found 'settings.trust.optHigh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optHigh' key with 'en' locale.
+[intlify] Not found 'settings.trust.toolPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.toolPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.trust.toolAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.toolAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.modePlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.modePlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.trust.modeAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.modeAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantAction' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantAction' key with 'en' locale.
+[intlify] Not found 'settings.trust.hintLow' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.hintLow' key with 'en' locale.
+[intlify] Not found 'settings.trust.hintMedium' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.hintMedium' key with 'en' locale.
+[intlify] Not found 'settings.trust.hintHigh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.hintHigh' key with 'en' locale.
+[intlify] Not found 'settings.trust.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.trust.revokeAll' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.revokeAll' key with 'en' locale.
+[intlify] Not found 'settings.trust.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.refresh' key with 'en' locale.
+[intlify] Not found 'settings.trust.empty' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.empty' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2m队列与信任夹具走真实 RPC 并渲染非空表格
+[22m[39m[intlify] Not found 'settings.trust.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.title' key with 'en' locale.
+[intlify] Not found 'settings.trust.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.description' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantTitle' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantDesc' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantDesc' key with 'en' locale.
+[intlify] Not found 'settings.trust.levelAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.levelAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.optLow' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optLow' key with 'en' locale.
+[intlify] Not found 'settings.trust.optMedium' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optMedium' key with 'en' locale.
+[intlify] Not found 'settings.trust.optHigh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optHigh' key with 'en' locale.
+[intlify] Not found 'settings.trust.toolPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.toolPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.trust.toolAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.toolAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.modePlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.modePlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.trust.modeAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.modeAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantAction' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantAction' key with 'en' locale.
+[intlify] Not found 'settings.trust.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.trust.revokeAll' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.revokeAll' key with 'en' locale.
+[intlify] Not found 'settings.trust.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.refresh' key with 'en' locale.
+[intlify] Not found 'settings.trust.loading' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.loading' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2m队列与信任夹具走真实 RPC 并渲染非空表格
+[22m[39m[intlify] Not found 'settings.trust.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.title' key with 'en' locale.
+[intlify] Not found 'settings.trust.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.description' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantTitle' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantTitle' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantDesc' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantDesc' key with 'en' locale.
+[intlify] Not found 'settings.trust.levelAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.levelAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.optLow' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optLow' key with 'en' locale.
+[intlify] Not found 'settings.trust.optMedium' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optMedium' key with 'en' locale.
+[intlify] Not found 'settings.trust.optHigh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.optHigh' key with 'en' locale.
+[intlify] Not found 'settings.trust.toolPlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.toolPlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.trust.toolAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.toolAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.modePlaceholder' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.modePlaceholder' key with 'en' locale.
+[intlify] Not found 'settings.trust.modeAria' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.modeAria' key with 'en' locale.
+[intlify] Not found 'settings.trust.grantAction' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.grantAction' key with 'en' locale.
+[intlify] Not found 'settings.trust.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.trust.revokeAll' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.revokeAll' key with 'en' locale.
+[intlify] Not found 'settings.trust.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.refresh' key with 'en' locale.
+[intlify] Not found 'settings.trust.colLevel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.colLevel' key with 'en' locale.
+[intlify] Not found 'settings.trust.colTool' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.colTool' key with 'en' locale.
+[intlify] Not found 'settings.trust.colMode' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.colMode' key with 'en' locale.
+[intlify] Not found 'settings.trust.colSession' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.colSession' key with 'en' locale.
+[intlify] Not found 'settings.trust.colGranted' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.colGranted' key with 'en' locale.
+[intlify] Not found 'settings.trust.all' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.all' key with 'en' locale.
+[intlify] Not found 'settings.trust.revoke' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.trust.revoke' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mM3 时间线组件渲染语义结构（ol + time + role=alert 错误提示）
+[22m[39m[intlify] Not found 'settings.recentActivity.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.title' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.description' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.refresh' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.empty' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.empty' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mM3 时间线组件渲染语义结构（ol + time + role=alert 错误提示）
+[22m[39m[intlify] Not found 'settings.recentActivity.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.title' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.description' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.refresh' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.loading' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.loading' key with 'en' locale.
+
+[90mstderr[2m | src/components/settings/a11y.axe.test.ts[2m > [22m[2mM3-E3 WebUI axe 合规扫描 (WCAG A/AA)[2m > [22m[2mM3 时间线组件渲染语义结构（ol + time + role=alert 错误提示）
+[22m[39m[intlify] Not found 'settings.recentActivity.title' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.title' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.description' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.description' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.countLabel' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.countLabel' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.refresh' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.refresh' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventTaskInitiated' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventTaskInitiated' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventTaskInitiated' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventTaskInitiated' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailTaskStatus' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailTaskStatus' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailTaskStatus' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailTaskStatus' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventPlanConfirmed' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventPlanConfirmed' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventPlanConfirmed' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventPlanConfirmed' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailRevision' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailRevision' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailRevision' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailRevision' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventToolCall' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventToolCall' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventToolCall' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventToolCall' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailTool' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailTool' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailTool' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailTool' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventTaskCompleted' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventTaskCompleted' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventTaskCompleted' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventTaskCompleted' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailTask' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailTask' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailTask' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailTask' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventModeChanged' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventModeChanged' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventModeChanged' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventModeChanged' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailMode' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailMode' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailMode' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailMode' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventApprovalGranted' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventApprovalGranted' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventApprovalGranted' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventApprovalGranted' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailApproval' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailApproval' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailApproval' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailApproval' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventBudgetWarning' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventBudgetWarning' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.eventBudgetWarning' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.eventBudgetWarning' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailBudget' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailBudget' key with 'en' locale.
+[intlify] Not found 'settings.recentActivity.detailBudget' key in 'zh' locale messages.
+[intlify] Fall back to translate 'settings.recentActivity.detailBudget' key with 'en' locale.
+
+ [32m✓[39m src/components/settings/a11y.axe.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 2786[2mms[22m[39m
+     [33m[2m✓[22m[39m RecentActivityPanel 无 serious/critical WCAG 违规 [33m 1214[2mms[22m[39m
+     [33m[2m✓[22m[39m BudgetPanel 无 serious/critical WCAG 违规 [33m 348[2mms[22m[39m
+     [33m[2m✓[22m[39m TaskCostPanel 无 serious/critical WCAG 违规 [33m 364[2mms[22m[39m
+     [33m[2m✓[22m[39m TrustCalibrationPanel 无 serious/critical WCAG 违规 [33m 336[2mms[22m[39m
+ [32m✓[39m src/components/settings/LicensePanel.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 3223[2mms[22m[39m
+     [33m[2m✓[22m[39m shows an unrestricted internal build without activation or upgrade controls [33m 1589[2mms[22m[39m
+     [33m[2m✓[22m[39m loads every registered locale without English fallback for the license title [33m 809[2mms[22m[39m
+ [32m✓[39m src/components/settings/SettingsMemoryPanel.test.ts [2m([22m[2m21 tests[22m[2m)[22m[33m 3303[2mms[22m[39m
+     [33m[2m✓[22m[39m feature-gates old gateways without calling an unavailable method [33m 1457[2mms[22m[39m
+ [32m✓[39m src/components/settings/SandboxSettingsPanel.test.ts [2m([22m[2m19 tests[22m[2m)[22m[33m 3476[2mms[22m[39m
+     [33m[2m✓[22m[39m starts with a quiet overview and keeps rule editors out of sight [33m 1696[2mms[22m[39m
+ [32m✓[39m src/components/settings/DataMigrationPanel.test.ts [2m([22m[2m18 tests[22m[2m)[22m[33m 3654[2mms[22m[39m
+     [33m[2m✓[22m[39m scans on panel mount, keeps paths in technical details, and previews through the Desktop bridge [33m 1558[2mms[22m[39m
+     [33m[2m✓[22m[39m uses read-only RPC, renders the safe summary, and never exposes a server path [33m 367[2mms[22m[39m
+ [32m✓[39m src/components/settings/AssistantPanel.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1014[2mms[22m[39m
+     [33m[2m✓[22m[39m renders empty states when nothing is pinned and nothing was learned [33m 538[2mms[22m[39m
+ [32m✓[39m src/components/settings/CrossProjectMemoryPanel.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 906[2mms[22m[39m
+     [33m[2m✓[22m[39m loads behavior summary and timeline on mount [33m 463[2mms[22m[39m
+[90mstderr[2m | src/components/settings/MultimodalCapabilitiesPanel.test.ts[2m > [22m[2mMultimodalCapabilitiesPanel[2m > [22m[2mblocks the save when the params textarea is not valid JSON
+[22m[39m[multimodal-panel] 参数不是合法 JSON 对象，探针忽略该字段 image_params { size: 1024 SyntaxError: Expected property name or '}' in JSON at position 2 (line 1 column 3)
+    at JSON.parse (<anonymous>)
+    at ComputedRefImpl.fn (D:/Downloads/Marguerite/webui/src/components/settings/MultimodalCapabilitiesPanel.vue:266:27)
+    at refreshComputed [90m(D:\Downloads\Marguerite\webui\[39mnode_modules\[4m@vue\reactivity[24m\dist\reactivity.cjs.js:422:28[90m)[39m
+    at get value [90m(D:\Downloads\Marguerite\webui\[39mnode_modules\[4m@vue\reactivity[24m\dist\reactivity.cjs.js:1745:5[90m)[39m
+    at unref [90m(D:\Downloads\Marguerite\webui\[39mnode_modules\[4m@vue\reactivity[24m\dist\reactivity.cjs.js:1570:45[90m)[39m
+    at Object.get [90m(D:\Downloads\Marguerite\webui\[39mnode_modules\[4m@vue\reactivity[24m\dist\reactivity.cjs.js:1576:64[90m)[39m
+    at Proxy._sfc_render (D:/Downloads/Marguerite/webui/src/components/settings/MultimodalCapabilitiesPanel.vue:116:15)
+    at renderComponentRoot [90m(D:\Downloads\Marguerite\webui\[39mnode_modules\[4m@vue\runtime-core[24m\dist\runtime-core.cjs.js:4663:16[90m)[39m
+    at ReactiveEffect.componentUpdateFn [as fn] [90m(D:\Downloads\Marguerite\webui\[39mnode_modules\[4m@vue\runtime-core[24m\dist\runtime-core.cjs.js:6281:26[90m)[39m
+    at ReactiveEffect.run [90m(D:\Downloads\Marguerite\webui\[39mnode_modules\[4m@vue\reactivity[24m\dist\reactivity.cjs.js:268:19[90m)[39m
+
+ [32m✓[39m src/components/settings/DesktopRuntimePanel.restart.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 552[2mms[22m[39m
+     [33m[2m✓[22m[39m announces restarting only when the desktop retry succeeds [33m 414[2mms[22m[39m
+ [32m✓[39m src/components/settings/CapabilityUsagePanel.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 470[2mms[22m[39m
+     [33m[2m✓[22m[39m separates "installed" from "actually called" and flags selected-never-called [33m 385[2mms[22m[39m
+ [32m✓[39m src/components/settings/MultimodalCapabilitiesPanel.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 1031[2mms[22m[39m
+     [33m[2m✓[22m[39m shows the auto-recognised capabilities so the user knows what was guessed [33m 559[2mms[22m[39m
+ [32m✓[39m src/components/settings/TrustCalibrationPanel.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 601[2mms[22m[39m
+     [33m[2m✓[22m[39m does not report a grant when the backend rejects it [33m 309[2mms[22m[39m
+ [32m✓[39m src/components/settings/SettingsPlanPanel.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 674[2mms[22m[39m
+     [33m[2m✓[22m[39m reads plan values from the engine config source [33m 421[2mms[22m[39m
+ [32m✓[39m src/components/settings/MemoryLayersPanel.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 796[2mms[22m[39m
+     [33m[2m✓[22m[39m shows the search error instead of an empty-result message [33m 537[2mms[22m[39m
+[90mstderr[2m | src/components/settings/SettingsExtensionsPanel.test.ts[2m > [22m[2mSettingsExtensionsPanel clipboard failures[2m > [22m[2mshows an error instead of leaving a copy click without feedback
+[22m[39m[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsExtensionsPanel sectionId="collabSsh" >
+[intlify] Detected HTML in 'ssh -L 18790:127.0.0.1:18790 <user>{'@'}<host>   # forward local port to the peer gateway' message. Recommend not using HTML messages to avoid XSS.
+
+[90mstderr[2m | src/components/settings/SettingsExtensionsPanel.test.ts[2m > [22m[2mSettingsExtensionsPanel clipboard failures[2m > [22m[2mshows an error instead of leaving a copy click without feedback
+[22m[39m[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsExtensionsPanel sectionId="collabSsh" >
+
+ [32m✓[39m src/components/settings/SettingsExtensionsPanel.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 307[2mms[22m[39m
+     [33m[2m✓[22m[39m shows an error instead of leaving a copy click without feedback [33m 305[2mms[22m[39m
+[90mstderr[2m | src/studio/api.spec.ts[2m > [22m[2mstudioApi.selectClip[2m > [22m[2m选片：POST 到该镜头的 selected-clip，body 只带 assetId
+[22m[39m[F10] swallowed error at webui/src/studio/api.ts:15
+
+[90mstderr[2m | src/studio/api.spec.ts[2m > [22m[2mstudioApi.selectClip[2m > [22m[2m清除：assetId 为 null 时发 clear:true（后端删字段，不写 null）
+[22m[39m[F10] swallowed error at webui/src/studio/api.ts:15
+
+[90mstderr[2m | src/studio/api.spec.ts[2m > [22m[2mstudioApi.selectClip[2m > [22m[2m错误：后端 400 时抛 StudioApiError 并保留状态码与后端文案
+[22m[39m[F10] swallowed error at webui/src/studio/api.ts:15
+
+[90mstderr[2m | src/studio/api.spec.ts[2m > [22m[2mstudioApi 失败归因[2m > [22m[2m501 → endpoint_unsupported，不再谎报「侧车未运行」
+[22m[39m[F10] swallowed error at webui/src/studio/api.ts:15
+
+[90mstderr[2m | src/studio/api.spec.ts[2m > [22m[2mstudioApi 失败归因[2m > [22m[2m401 → unauthorized，保留端点便于定位
+[22m[39m[F10] swallowed error at webui/src/studio/api.ts:15
+
+[90mstderr[2m | src/studio/api.spec.ts[2m > [22m[2mstudioApi 失败归因[2m > [22m[2m502 → sidecar_unreachable（侧车在线但网关没拿到有效响应）
+[22m[39m[F10] swallowed error at webui/src/studio/api.ts:15
+
+ [32m✓[39m src/studio/api.spec.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m src/studio/model.spec.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m src/components/settings/BudgetPanel.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 289[2mms[22m[39m
+ [32m✓[39m src/components/settings/TierLedgerPanel.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 254[2mms[22m[39m
+ [32m✓[39m src/studio/workflow.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/components/settings/settings-layering.contract.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/components/settings/SettingsAppearancePanel.sidebar-width.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 409[2mms[22m[39m
+ [32m✓[39m src/views/KnowledgePagesView.interaction.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 156[2mms[22m[39m
+ [32m✓[39m src/components/settings/RecentActivityPanel.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 73[2mms[22m[39m
+ [32m✓[39m src/studio/store.canvas-dedup.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/studio/store.generate.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m src/components/settings/SettingsAppearancePanel.composer-fx.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 125[2mms[22m[39m
+ [32m✓[39m src/studio/components/StudioAssetLibrary.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 63[2mms[22m[39m
+ [32m✓[39m src/studio/components/StudioContinuityPanel.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 48[2mms[22m[39m
+ [32m✓[39m src/components/settings/SettingsMemoryPanel.i18n.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+[90mstderr[2m | src/components/settings/SettingsDialog.save-pending.test.ts[2m > [22m[2mSettingsDialog save-all pending state[2m > [22m[2mshows local section feedback instead of a blank loading pane
+[22m[39m[Vue warn]: Failed to resolve component: RecentActivityPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: BudgetPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: TaskCostPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+
+[90mstderr[2m | src/components/settings/SettingsDialog.save-pending.test.ts[2m > [22m[2mSettingsDialog save-all pending state[2m > [22m[2mlocks settings edits and dirty-bar actions while showing progress
+[22m[39m[Vue warn]: Failed to resolve component: RecentActivityPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: BudgetPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: TaskCostPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+
+[90mstderr[2m | src/components/settings/SettingsDialog.dataMaintenance.test.ts[2m > [22m[2mSettingsDialog nested data maintenance focus[2m > [22m[2mmoves focus to the maintenance heading after explicit Advanced activation
+[22m[39m[Vue warn]: Failed to resolve component: RecentActivityPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: BudgetPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: TaskCostPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+
+[90mstderr[2m | src/components/settings/SettingsDialog.save-pending.test.ts[2m > [22m[2mSettingsDialog save-all pending state[2m > [22m[2mlocalizes the dirty section name instead of exposing its internal English label
+[22m[39m[Vue warn]: Failed to resolve component: RecentActivityPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: BudgetPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: TaskCostPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+
+[90mstderr[2m | src/components/settings/SettingsDialog.save-pending.test.ts[2m > [22m[2mSettingsDialog exit protection[2m > [22m[2mdoes not leave a keyboard focus ring on Settings after a pointer close
+[22m[39m[Vue warn]: Failed to resolve component: RecentActivityPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: BudgetPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: TaskCostPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+
+[90mstderr[2m | src/components/settings/SettingsDialog.save-pending.test.ts[2m > [22m[2mSettingsDialog exit protection[2m > [22m[2mrestores Settings focus for keyboard-style close activation
+[22m[39m[Vue warn]: Failed to resolve component: RecentActivityPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: BudgetPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: TaskCostPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+
+[90mstderr[2m | src/components/settings/SettingsDialog.save-pending.test.ts[2m > [22m[2mSettingsDialog exit protection[2m > [22m[2mguards provider-only drafts on close and external navigation without adding the dirty bar
+[22m[39m[Vue warn]: Failed to resolve component: RecentActivityPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: BudgetPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: TaskCostPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+
+[90mstderr[2m | src/components/settings/SettingsDialog.save-pending.test.ts[2m > [22m[2mSettingsDialog exit protection[2m > [22m[2mblocks external exit while a provider save is pending
+[22m[39m[Vue warn]: Failed to resolve component: RecentActivityPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: BudgetPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: TaskCostPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+
+[90mstderr[2m | src/components/settings/SettingsDialog.save-pending.test.ts[2m > [22m[2mSettingsDialog exit protection[2m > [22m[2mregisters beforeunload only while a draft or save can be lost
+[22m[39m[Vue warn]: Failed to resolve component: RecentActivityPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: BudgetPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: TaskCostPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+
+ [32m✓[39m src/components/settings/SettingsDialog.save-pending.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 196[2mms[22m[39m
+[90mstderr[2m | src/components/settings/SettingsDialog.dataMaintenance.test.ts[2m > [22m[2mSettingsDialog nested data maintenance focus[2m > [22m[2mkeeps initial modal focus on Close for a cold maintenance deep link
+[22m[39m[Vue warn]: Failed to resolve component: RecentActivityPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: BudgetPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: TaskCostPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <SettingsDialog>
+
+ [32m✓[39m src/components/settings/SettingsDialog.dataMaintenance.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 6740[2mms[22m[39m
+     [33m[2m✓[22m[39m moves focus to the maintenance heading after explicit Advanced activation [33m 6631[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m40 passed[39m[22m[90m (40)[39m
+[2m      Tests [22m [1m[32m238 passed[39m[22m[90m (238)[39m
+[2m   Start at [22m 18:56:00
+[2m   Duration [22m 8.64s[2m (transform 25.05s, setup 0ms, import 13.96s, tests 47.29s, environment 40.68s)[22m
+
+VITEST_EXIT=0

@@ -1,0 +1,19 @@
+PASS  合成素材 src.mp4
+      src: v=h264,1280,720,6.000000 a=aac,6.000000
+PASS  A copy: 时长 2.066667（落在关键帧上，与 2s 有偏差）
+PASS  A 重编码: 时长 2.000000
+PASS  B silencedetect: 识别出 1 段静音
+PASS  B silenceremove（纯音频，stop_duration=0.6）: 4.630000s（原 6s）
+      stop_silence=0.3 时: 4.930000s
+      stop_duration=0.2 时: 4.230000s
+      反例（只动音轨、画面 copy）: 画面 6.000000s / 声音 4.630000s
+PASS  B+D+G 视频：切段再拼 → 时长 4.021333s
+PASS  C 居中裁切: h264,1080,1920,6.000000
+PASS  C 模糊背景: h264,1080,1920,6.000000
+PASS  E 字幕烧录: h264,1080,1920,6.000000
+      E 烧录后与未烧录同参数重编码的 PSNR: average:26.041484（明显低于 40 才说明字幕真的画上了）
+PASS  E/C 抽帧供目检
+PASS  F 第一遍: input_i=-22.22 input_tp=-16.08 input_lra=3.20 input_thresh=-32.36 target_offset=-0.78
+PASS  F 第二遍: 时长 6.016000
+PASS  F 复测: input_i=-16.02 LUFS（目标 -16，容差 1）
+SUMMARY pass=13 fail=0

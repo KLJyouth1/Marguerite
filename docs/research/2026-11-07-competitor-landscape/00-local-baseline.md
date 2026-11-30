@@ -25,7 +25,7 @@
 | [Harness 机制计划](../2026-11-07-harness-mechanism-plan.md) | 优先统一 Schema/错误/重试、ContextLedger、记忆 scope 与 tombstone、稳定前缀与真实缓存覆盖、完整技能 L2/L3；真实模型对照仍为 NOT_RUN。 | 不重新编造效果数字，不把竞品更新日志当成 Marguerite 已提升的证明。 |
 | [工作台交互研究](../../../workbench-product-interaction-research-2026-11-07.md) | 机会在「意图→计划→执行→等待→恢复→副作用证据→交付回执」；审批与交付回执是长板，单 run/内存投影是中间断点。 | 不重复十款交互产品的机制研究，不建议用更多面板掩盖状态分裂。 |
 | [早期 Agent 工作台竞品研究](../2026-10-24-agent-workbench-competitive-research.md) | 多维预算、证据优先、worktree 隔离、远程执行端与 IDE 共存仍有价值。 | 不重复旧的 IDE/终端技术选型；价格与版本只采用本轮新抓页面。 |
-| [管理后台实现范式](../2026-11-03-admin-console-survey.md) | 现有站点可采用 FastAPI + SQLite + 模板；邀请码原子兑换、支付未配置/未实现、SMTP 失败与审计字段已有基础；产品 tier 与管理员 role 必须分离。 | 不重新比较 17 个 Admin 框架，不引入重型多服务后台。 |
+| 管理后台实现范式（历史标识 `b6ab2b6b:docs/research/2026-11-03-admin-console-survey.md`） | 现有站点可采用 FastAPI + SQLite + 模板；邀请码原子兑换、支付未配置/未实现、SMTP 失败与审计字段已有基础；产品 tier 与管理员 role 必须分离。 | 不重新比较 17 个 Admin 框架，不引入重型多服务后台。 |
 | 前沿机制研究的原始官方来源 | 长任务需要可归因的 harness、结构化交接、可撤销记忆、独立验证与受控多智能体；长上下文不等于可靠工作长度。 | 不引用内部工作记录作为公开交付链接，不重复论文综述。 |
 
 ## 3. 官网实际 IA 与转化角色
@@ -71,7 +71,7 @@
 | 桌面授权 | `public` 构建的 `LicenseManager` 支持本地快照与加密凭证读取、签名 entitlement 校验、激活、刷新、退出、私有资产列表与下载；激活使用密码或邀请码二选一。非 `public` 构建返回 `internal_unrestricted`，激活等接口为 `NOT_APPLICABLE`。 | **可复用的桌面授权底座**，不等于官网支付或组织后台已完成。[licensing.rs](../../../gui/src-tauri/src/licensing.rs#L142-L232)、[激活](../../../gui/src-tauri/src/licensing.rs#L409-L444)、[Tauri commands](../../../gui/src-tauri/src/licensing.rs#L942-L1036) |
 | 授权配置同源 | 桌面激活目标是编译期站点 `SITE_BASE_URL` 的 `/api/license/activate`；官网静态 `license-tiers.json` 是另一份展示配置。当前读取未发现桌面管理器消费该 JSON 的路径。 | **展示档位与运行时 entitlement 不是单一事实源**，后续需对账而非只改文案。[licensing.rs](../../../gui/src-tauri/src/licensing.rs#L409-L444)、[license-tiers.json](../../../website/license-tiers.json#L1-L50) |
 | 用量与预算 | `UsageLedger` 由真实台账事件计算 `tokens_used/usd_used`，`BudgetSnapshot` 含 tokens/USD 上限、已用、剩余比例与计量起点；可按会话取快照或取最紧预算。 | **真实计量与预算底座**，不是订阅积分、支付账单或推广返利。[usage/mod.rs](../../../core/src/usage/mod.rs#L852-L910) |
-| 邀请与站点后台 | 既有研究已读 `server`：邀请码有高熵、邮箱绑定、有效期、吊销与原子兑换；支付参数不全返回 503，占位实现返回 501；后台审计与邮件表已有基础。 | **服务端零件可复用**，支付和完整后台流程未闭环，不重写 Admin 框架。[管理后台研究 §3](../2026-11-03-admin-console-survey.md) |
+| 邀请与站点后台 | 既有研究已读 `server`：邀请码有高熵、邮箱绑定、有效期、吊销与原子兑换；支付参数不全返回 503，占位实现返回 501；后台审计与邮件表已有基础。 | **服务端零件可复用**，支付和完整后台流程未闭环，不重写 Admin 框架。管理后台研究 §3（历史标识 `b6ab2b6b:docs/research/2026-11-03-admin-console-survey.md`） |
 | 多租户服务端（默认关闭） | `MARGUERITE_MULTITENANT_ENABLED` 默认 false；开启后挂载注册/登录/会话、设备授权、组织资源、成员、订单、权益、配额与审计 API。成员有 owner/admin/member，资源读写按 membership 校验。 | **可选服务端底座存在，但默认未开放**，不能写成主站已提供组织后台。[config.py](../../../server/app/config.py#L22-L41)、[main.py](../../../server/app/main.py#L438-L443)、[multitenant/api.py](../../../server/app/multitenant/api.py#L287-L420) |
 | 沙箱订单与权益 | `PaymentService` 支持幂等订单、plan/campaign 快照、沙箱回调验签、paid/refunded、权益发放/撤销与审计；非 sandbox provider 返回 501。 | **订单状态机可复用，真实 PSP 未配置**；沙箱 paid 不是收入。[payments.py](../../../server/app/multitenant/payments.py#L57-L118)、[回调与权益](../../../server/app/multitenant/payments.py#L128-L234) |
 | 组织配额与超限 | `QuotaService` 有 token/edg_cache 周期配额、并发扣减、幂等计量、软/硬限制；超限策略可 `reject/throttle/degrade`，并区分 METERED 与多种未计量状态。 | **超额行为已有可复用合同**，尚未据此证明与桌面 UsageLedger 或公开套餐完全同源。[quota.py](../../../server/app/multitenant/quota.py#L42-L88)、[消费与超限](../../../server/app/multitenant/quota.py#L112-L212) |

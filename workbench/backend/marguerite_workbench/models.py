@@ -89,6 +89,9 @@ class ResearchResult(BaseModel):
     query: str
     results: list[dict] = Field(default_factory=list)  # {title,url,snippet}
     synthesized: str = ""
+    status: str = "ok"
+    sources: list[dict] = Field(default_factory=list)
+    portals: list[dict] = Field(default_factory=list)
 
 
 class LayerStatus(BaseModel):

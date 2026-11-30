@@ -1,0 +1,37 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+_____ test_recover_interrupted_jobs_skips_bad_json_and_invalid_project_id _____
+
+tmp_path = WindowsPath('D:/temp/pytest-of-Administrator/pytest-113/test_recover_interrupted_jobs_0')
+caplog = <_pytest.logging.LogCaptureFixture object at 0x000002B35A63B770>
+
+    def test_recover_interrupted_jobs_skips_bad_json_and_invalid_project_id(tmp_path: Path, caplog):
+        store = StudioStore(tmp_path)
+        project = _project_with_shot(store)
+        project["jobs"] = [{"id": "jb_queued", "shotId": "sh_1", "status": "queued", "log": []}]
+        store.save(project)
+        bad_json = store.projects / "st_deadbeef.json"
+        bad_json.write_text("{broken", encoding="utf-8")
+        invalid_id = store.projects / "st_not-hex.json"
+        invalid_id.write_text(
+            json.dumps({"id": "st_not-hex", "jobs": [{"status": "queued"}]}),
+            encoding="utf-8",
+        )
+        snapshots = {path: path.read_bytes() for path in (bad_json, invalid_id)}
+    
+        with caplog.at_level("WARNING", logger=studio_mod.__name__):
+            assert studio_mod.recover_interrupted_jobs(store) == 1
+    
+        assert store.load(project["id"])["jobs"][0]["status"] == "interrupted"
+        assert {path: path.read_bytes() for path in snapshots} == snapshots
+        recovery_warnings = [
+            record for record in caplog.records if "interrupted job recovery" in record.getMessage()
+        ]
+>       assert len(recovery_warnings) == 2
+E       assert 0 == 2
+E        +  where 0 = len([])
+
+tests\test_gateway\test_studio.py:620: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_gateway/test_studio.py::test_recover_interrupted_jobs_skips_bad_json_and_invalid_project_id
+1 failed in 2.42s

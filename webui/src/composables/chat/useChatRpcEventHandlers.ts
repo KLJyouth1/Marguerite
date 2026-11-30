@@ -274,6 +274,7 @@ export interface UseChatRpcEventHandlersOptions {
   refreshRunModePreference?: () => void | Promise<void>
   /** A1-4：预算用量快照（`session.event.status` `kind=budget.update`）。 */
   applyBudgetUpdate?: (payload: SessionEventPayload) => void
+  onProviderNetworkRecovery?: (payload: SessionEventPayload) => void
   /**
    * 「本轮小结」指标钩子：只观测现有事件流，不参与回合状态机。
    * 所有方法可选 —— 未接线的调用方保持零开销。
@@ -1742,6 +1743,10 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
       const kind = String((payload as Record<string, unknown>)?.kind || '')
       if (kind && !SESSION_STATUS_KIND_WHITELIST.has(kind)) {
         console.warn('[chat] unregistered session.event.status kind', kind)
+        return
+      }
+      if (kind === 'retry_scheduled' && (payload as SessionEventPayload).scope === 'provider') {
+        options.onProviderNetworkRecovery?.(payload)
         return
       }
       if (kind === 'schedule.due' || kind === 'schedule.missed') {

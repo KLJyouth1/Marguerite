@@ -1,0 +1,17 @@
+WEBSITE_CONFIG_SCHEMA PASS campaigns=1 tiers=5
+PRICING_LOADER PASS bytes=11320
+PASS window-start-00:00:00-is-inclusive
+PASS next-day-00:00:00-expired-produces-no-campaign
+PASS window-end-23:59:59-is-inclusive
+PASS scope-mismatch-organization-tier-skips-individual-only
+PASS visible-page-mismatch
+PASS personal_noncommercial-is-permanently-free-and-unaffected
+PASS organization-scope-and-amount-hit
+PASS non-stackable-picks-largest-discount
+PASS stackable-percent-then-amount
+PASS stackable-override-has-explicit-priority-over-percent
+PASS amount-discount-is-floored-at-zero
+PASS all-scope-override-zero-can-make-paid-tier-free
+PASS null-price-tier-is-pending-and-not-discounted
+NODE_CASES PASS=13 FAIL=0 TOTAL=13
+PRICING_GATE PASS errors=0

@@ -1,0 +1,193 @@
+== disk-hygiene DRY-RUN == 2026-11-10 01:29:11
+drives=C:\, D:\, E:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[SKIP] C:\ 设备无响应（TIMEOUT 20s（已强杀探测子进程 pid=16732））：本次不扫描、不删除该盘任何内容。设备恢复后可单独执行 -Drives C
+[ENGINE] D:\ NTFS-MFT（466.30 GB vs 已用 472.68 GB）
+[SCAN] D:\ 466.30 GB / 2037758 files / 330506 dirs / 36.4s
+[SKIP] E:\ 设备无响应（TIMEOUT 20s（已强杀探测子进程 pid=37276））：本次不扫描、不删除该盘任何内容。设备恢复后可单独执行 -Drives E
+[PHASE] dedupe 12048 -> 9055 candidates in 0.4s
+[PHASE] temp scan 0 files in 13.8s
+
+== TOP 50 占用（路径 | 大小 | 占用 | 归属 | 判定）==
+[ 1]   125.31 GB | D:\Downloads | 占用=否（子目录被 node.exe#10880 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 2]    94.73 GB | D:\SteamLibrary | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 3]    94.73 GB | D:\SteamLibrary\steamapps | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 4]    93.33 GB | D:\SteamLibrary\steamapps\downloading | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 5]    93.33 GB | D:\SteamLibrary\steamapps\downloading\3240220 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 6]    54.50 GB | D:\Downloads\Marguerite | 占用=否（子目录被 python.exe#1360 使用） | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 7]    45.00 GB | D:\Program Files | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 8]    34.48 GB | D:\Program Files\Tencent | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[ 9]    26.94 GB | D:\d | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[10]    25.06 GB | D:\桌面 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[11]    24.62 GB | D:\Downloads\Marguerite\third_party | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[12]    23.98 GB | D:\桌面\Wechat\WeChat Files | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[13]    23.98 GB | D:\桌面\Wechat | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[14]    22.69 GB | D:\d\Downloads | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[15]    22.05 GB | D:\Downloads\Marguerite\third_party\external | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[16]    19.71 GB | D:\桌面\Wechat\WeChat Files\wxid_usfth3sq6h0622 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[17]    19.32 GB | D:\d\Downloads\Marguerite | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[18]    17.63 GB | D:\Program Files\Tencent\MarvisData | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[19]    16.99 GB | D:\d\Downloads\Marguerite\marguerite | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[20]    14.01 GB | D:\Program Files\Tencent\MarvisData\knowledgebase | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[21]    12.55 GB | D:\Downloads\Marguerite-wt-survey-data | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[22]    11.96 GB | D:\Downloads\Marguerite-wt-survey-data\target-survey | 占用=否 | cargo 构建产物 | DELETE：未被任何进程占用、最近无写入的 cargo 构建产物，可由 cargo build 重建
+[23]    11.96 GB | D:\Downloads\Marguerite-wt-survey-data\target-survey\debug | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[24]    11.52 GB | D:\temp | 占用=近 30 分钟内有写入 | 缓存/临时 | 保留：未命中白名单（不认识不删）
+[25]    11.37 GB | D:\tp_check_d6 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[26]    11.37 GB | D:\tp_check_d6\debug | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[27]    10.34 GB | D:\Program Files\Microsoft Visual Studio | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[28]    10.34 GB | D:\Program Files\Microsoft Visual Studio\2022 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[29]    10.34 GB | D:\Program Files\Microsoft Visual Studio\2022\Community | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[30]     9.26 GB | D:\Downloads\cargo-target-logic | 占用=否 | cargo 构建产物 | DELETE：未被任何进程占用、最近无写入的 cargo 构建产物，可由 cargo build 重建
+[31]     9.26 GB | D:\Downloads\cargo-target-logic\debug | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[32]     8.56 GB | D:\Documents | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[33]     8.54 GB | D:\Downloads\Marguerite-wt-index-target | 占用=近 30 分钟内有写入 | cargo 构建产物 | KEEP：使用中，跳过：近 30 分钟内有写入
+[34]     8.54 GB | D:\Downloads\Marguerite-wt-index-target\debug | 占用=近 30 分钟内有写入 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[35]     8.17 GB | D:\Downloads\Marguerite-wt-survey-sys | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[36]     7.82 GB | D:\Downloads\Marguerite-wt-survey-sys\target | 占用=否 | cargo 构建产物 | DELETE：未被任何进程占用、最近无写入的 cargo 构建产物，可由 cargo build 重建
+[37]     7.82 GB | D:\Downloads\Marguerite-wt-survey-sys\target\debug | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[38]     7.72 GB | D:\Downloads\mgt-target-harness | 占用=否 | cargo 构建产物 | DELETE：未被任何进程占用、最近无写入的 cargo 构建产物，可由 cargo build 重建
+[39]     7.72 GB | D:\Downloads\mgt-target-harness\debug | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[40]     7.18 GB | D:\Documents\xwechat_files | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[41]     6.69 GB | D:\Downloads\mgt-target-harness\debug\deps | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[42]     6.54 GB | D:\Documents\xwechat_files\wxid_usfth3sq6h0622_6590 | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[43]     6.53 GB | D:\Program Files\Tencent\Marvis | 占用=近 30 分钟内有写入 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[44]     6.48 GB | D:\mgt-target-schedule | 占用=否 | cargo 构建产物 | DELETE：未被任何进程占用、最近无写入的 cargo 构建产物，可由 cargo build 重建
+[45]     6.48 GB | D:\mgt-target-schedule\debug | 占用=否 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[46]     6.41 GB | D:\tp_check_d6\debug\deps | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[47]     6.31 GB | D:\Documents\xwechat_files\wxid_usfth3sq6h0622_6590\msg | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+[48]     5.42 GB | D:\Downloads\Marguerite\target-verify-hidden-bug | 占用=近 30 分钟内有写入 | cargo 构建产物 | KEEP：使用中，跳过：近 30 分钟内有写入
+[49]     5.42 GB | D:\Downloads\Marguerite\target-verify-hidden-bug\debug | 占用=近 30 分钟内有写入 | cargo 构建产物 | 保留：未命中白名单（不认识不删）
+[50]     5.20 GB | D:\Downloads\Marguerite\release | 占用=否 | 未知 / 用户数据 | 保留：未命中白名单（不认识不删）
+
+== 判定汇总 ==
+pycache: 候选 8649 项 / 删除 7980 项 / 1.53 GB
+cargo_target: 候选 88 项 / 删除 29 项 / 84.51 GB
+web_dist: 候选 231 项 / 删除 83 项 / 0.11 GB
+node_modules: 候选 60 项 / 删除 0 项 / 0.00 GB
+pytest_cache: 候选 27 项 / 删除 27 项 / 0.00 GB
+temp_expired: 0 个文件 / 0.00 GB（判定 = 写入早于 7 天前 且 最近 1 天未被访问；其中严格「访问也早于 7 天」的 0 项）
+可回收合计: 86.15 GB
+
+== 保留清单（不删及原因）==
+[KEEP] 8.54 GB | D:\Downloads\Marguerite-wt-index-target | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 5.42 GB | D:\Downloads\Marguerite\target-verify-hidden-bug | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 3.42 GB | D:\cargo-target-guard-audit | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 3.28 GB | D:\cargo-target-audit-mutation | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 0.85 GB | D:\Downloads\Marguerite\_archive\marguerite-agent-web\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.68 GB | D:\Downloads\Marguerite\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.63 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\nexustar-api\desktop\src-tauri\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.39 GB | D:\Downloads\Marguerite\dsh-data\profiles\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.35 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\nexustar-api\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.33 GB | D:\Downloads\Marguerite\_archive\marguerite-desktop\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.32 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\nexustar-api\desktop\sidecar\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.28 GB | D:\Trae CN\resources\app\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.19 GB | D:\Downloads\Marguerite\webui\node_modules | 使用中，跳过：近 30 分钟内有写入
+[KEEP] 0.17 GB | D:\Downloads\Marguerite-wt-ui-bench\webui\node_modules | 使用中，跳过：进程占用：node.exe#10880
+[KEEP] 0.16 GB | D:\Downloads\Marguerite-wt-webui\webui\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.16 GB | D:\Downloads\Margerite-wt-e2e\webui\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.16 GB | D:\build-snap\2bcb415\webui\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.16 GB | D:\Downloads\Marguerite-wt-harness\webui\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.15 GB | D:\Downloads\Marguerite\.tmp\npmci\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.13 GB | D:\Downloads\Marguerite\workbench\frontend\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.13 GB | D:\douyin\8.8.0\game_desktop_widget\resources\app.asar.unpacked\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.13 GB | D:\Downloads\Marguerite\gui\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.10 GB | D:\caches\npm\_npx\fa0ce8a694828b63\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.09 GB | D:\douyin\8.8.0\resources\app.asar.unpacked\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.06 GB | D:\Downloads\Marguerite\.tmp\msi_extract_0217\PFiles\Marguerite\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.06 GB | D:\Downloads\Marguerite\.tmp\msi_extract_0217\PFiles\Marguerite\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.06 GB | D:\Trae CN\resources\app\extensions\byted-solo.builtin-mcp\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.05 GB | D:\Program Files\Microsoft Visual Studio\2022\Community\CoreCon\Binaries\Phone Tools\Debugger\target | 受保护：受保护根：D:\Program Files
+[KEEP] 0.05 GB | D:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\Extensions\Microsoft\Copilot\service\dist | 受保护：受保护根：D:\Program Files
+[KEEP] 0.05 GB | D:\tp_check_d6\debug\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.05 GB | D:\tp_check_d6\debug\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.05 GB | D:\Downloads\Marguerite\third_party\local\GUI_Agent\.mimocode\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.05 GB | D:\marg_backups\0.2.14\installed-app\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.05 GB | D:\temp\tmp.K68Q0oHyoj\AppData\Local\Marguerite\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.05 GB | D:\Microsoft VS Code\resources\app\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.04 GB | D:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\Extensions\Microsoft\Python\Core\pylance\dist | 受保护：受保护根：D:\Program Files
+[KEEP] 0.04 GB | D:\Program Files\Tencent\Marvis\Application\1.60.3200.327\resources\app.asar.unpacked\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.04 GB | D:\caches\npm\_npx\69c381f8ad94b576\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.04 GB | D:\Downloads\Marguerite-wt-survey-data\gui\src-tauri\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | D:\Downloads\Marguerite-wt-survey-data\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.04 GB | D:\Downloads\Marguerite-wt-survey-data\gui\src-tauri\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | D:\Downloads\Marguerite\gui\src-tauri\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | D:\Downloads\Marguerite\gui\src-tauri\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | D:\Downloads\Marguerite\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.04 GB | D:\temp\msi-extract\PFiles\Marguerite\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.04 GB | D:\temp\msi-extract\PFiles\Marguerite\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\caches\npm\_npx\e05028111420be70\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.03 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\nexusops\desktop\sidecar\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-handoff\gui\src-tauri\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-handoff\gui\src-tauri\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-handoff\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.03 GB | D:\Downloads\Margerite-wt-e2e\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-harness\gui\src-tauri\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-harness\gui\src-tauri\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-harness\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-baseline2101092\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.03 GB | D:\Downloads\Marguerite-wt-hidden-bugs\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.03 GB | D:\build-snap\2bcb415\gui\src-tauri\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\build-snap\2bcb415\gui\src-tauri\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\build-snap\2bcb415\webui\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.03 GB | D:\Downloads\Marguerite\_archive\pre-consolidation-20260824\.install-test2\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.03 GB | D:\temp\tmp.K68Q0oHyoj\AppData\Local\Marguerite\resources\pyengine\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.03 GB | D:\temp\tmp.K68Q0oHyoj\AppData\Local\Marguerite\drone-explode\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.03 GB | D:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Microsoft\VisualStudio\NodeJs\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.02 GB | D:\Downloads\Marguerite\.workbuddy-ai\tmp\dist_old2_145556\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | D:\Downloads\Marguerite\.workbuddy-ai\tmp\dist_old_143801\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | D:\Downloads\Marguerite\.workbuddy-ai\tmp\old-dist-2\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | D:\Downloads\Marguerite\.workbuddy-ai\tmp\old-dist-2026-10-13\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | D:\d\Downloads\Marguerite\marguerite\.ct_full_1786687665\debug\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | D:\d\Downloads\Marguerite\marguerite\tv2\debug\webui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | D:\Downloads\Marguerite\third_party\external\opensquilla\src\opensquilla\gateway\static\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.02 GB | D:\Microsoft VS Code\resources\app\extensions\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.02 GB | D:\Trae CN\resources\app\extensions\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | D:\douyin\8.8.0\tray\resources\app.asar.unpacked\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | D:\caches\npm\_npx\600081e5c584a85c\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | D:\Program Files\Tencent\Marvis\MarvisHost\1.60.3000.145\binaries\node\current\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | D:\Program Files\Tencent\Marvis\MarvisHost\1.60.3200.39\binaries\node\current\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | D:\douyin\8.8.0\tray\resources\lynx-douyin.asar.unpacked\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | D:\Program Files\Tencent\Marvis\Application\1.60.3000.228\marvisnode\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | D:\Program Files\Tencent\MarvisData\Component\Marvis\marvisnode\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | D:\Program Files\Tencent\Marvis\MarvisAgent\1.60.3000.716\skills\agent-browser\scripts\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | D:\Program Files\Tencent\Marvis\MarvisAgent\1.60.3200.29\skills\agent-browser\scripts\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | D:\Program Files\Tencent\MarvisData\Component\MarvisAgent\MarvisAgent\skills\agent-browser\scripts\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | D:\Trae CN\resources\app\extensions\byted-icube.python-enhance\out\client\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.01 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\nexustar-website.frozen-20260806\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.01 GB | D:\Program Files\Microsoft Visual Studio\2022\Community\VC\vcpkg\vcpkg-artifacts\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.01 GB | D:\Downloads\Marguerite\third_party\external\_GUI_Agent_archived_20260713\gwwc\web\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.01 GB | D:\Downloads\Marguerite\third_party\external\_GUI_Agent_archived_20260713\outputs\interactive-3d-avatar\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisAgent\1.60.3200.29\runtime\python311\Lib\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\Program Files\Tencent\MarvisData\Component\MarvisAgent\MarvisAgent\runtime\python311\Lib\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisAgent\1.60.3000.716\runtime\python311\Lib\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\_archive\marguerite-agent-web\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\_archive\marguerite-desktop\release\win-unpacked\resources\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\_archive\marguerite-desktop\resources\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | D:\Trae CN\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | D:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\Embedded\Content\ServiceHub\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\nexustar-ui.frozen-20260806\dist | 位于 git 工作树内，保留以免影响在跑的打包流程
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisHost\1.60.3000.145\binaries\python\current\Lib\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisHost\1.60.3200.39\binaries\python\current\Lib\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\kpubaigcbox\res\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\Application\1.60.3200.327\win32-native\agent-bridge\CodeAgent\node_modules | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\kpdfaigcbox\res\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\kmultcatalog\res\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\wpsbox\mui\default\html\wpsclouddisk\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | D:\Trae CN\resources\app\extensions\byted-icube.trae-tob-git-ai-vscode\node_modules | 依赖目录不属于「旧副本」判据，需人工确认后才删
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\karticlewebcloudsummary\mui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | D:\Program Files\Tencent\MarvisData\Component\MarvisAgent\MarvisAgent\runtime\python311\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisAgent\1.60.3000.716\runtime\python311\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisAgent\1.60.3200.29\runtime\python311\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\third_party\external\GUI_Agent\admin-backend.frozen-20260806\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\third_party\local\GUI_Agent\admin-backend.frozen-20260806\target | 名字含 target 但不具 cargo 构建产物结构（无 .rustc_info.json / debug|release\deps / 同级 Cargo.toml），归属不明不删
+[KEEP] 0.00 GB | D:\Downloads\Marguerite\workbench\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisHost\1.60.3200.39\binaries\python\current\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\Program Files\Tencent\Marvis\MarvisHost\1.60.3000.145\binaries\python\current\Lib\site-packages\pip\_vendor\rich\__pycache__ | 受保护：受保护根：D:\Program Files
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\docdiffcompare\mui\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\yunbox\mui\default\html\cloudsettingsdlg\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 0.00 GB | D:\WPS Office\12.1.0.29690\office6\addons\wpsbox\mui\default\html\cloudsettingsdlg\dist | 同名 dist 但同级无 package.json，归属不明不删
+[KEEP] 另有 819 项 <1 MB 的候选目录合计 62.88 MB，归属不明或无需处理，全部保留（明细见 plan TSV）
+plan=D:\Downloads\Marguerite\artifacts\disk-hygiene\DRY-RUN-20261110-012911-plan.tsv
+
+DRY-RUN 结束（未删除任何文件）。可回收 86.15 GB。确认后加 -Apply 执行。
+log=D:\Downloads\Marguerite\artifacts\disk-hygiene\DRY-RUN-20261110-012911.log

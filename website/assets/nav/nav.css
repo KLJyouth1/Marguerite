@@ -57,6 +57,11 @@
   outline: none;
 }
 
+.mg-host :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--mg-teal);
+  outline-offset: 2px;
+}
+
 .mg-nav__item.is-current {
   color: var(--mg-ink);
 }
@@ -395,7 +400,6 @@
 .mg-group__link:focus-visible {
   color: var(--mg-ink);
   padding-left: 5px;
-  outline: none;
 }
 
 .mg-group__link.is-current {

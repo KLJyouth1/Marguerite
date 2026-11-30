@@ -1,0 +1,3 @@
+错误: 未知选项 '--idle-tail'
+用法: marguerite [--help] [--version] [-p <指令>] [--pipe] [资源 动作]
+运行 'marguerite --help' 查看完整用法与可用资源。

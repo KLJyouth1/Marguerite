@@ -125,17 +125,93 @@ pub fn validate_office_container(path: &Path) -> Result<(), String> {
         "docx" => require_zip_entries(path, &["[Content_Types].xml", "word/document.xml"]),
         "xlsx" => require_zip_entries(path, &["[Content_Types].xml", "xl/workbook.xml"]),
         "pptx" => require_zip_entries(path, &["[Content_Types].xml", "ppt/presentation.xml"]),
-        "pdf" => {
-            let bytes = std::fs::read(path)
-                .map_err(|e| format!("无法读取 PDF 文件 {}: {e}", path.display()))?;
-            if bytes.starts_with(b"%PDF-") {
-                Ok(())
-            } else {
-                Err("not a valid PDF container: 缺少 %PDF- 文件头".to_string())
-            }
-        }
+        "pdf" => validate_pdf_container(path),
         _ => Ok(()),
     }
+}
+
+/// 校验 PDF 的文件头、最新 EOF 与 startxref 指向的交叉引用结构。
+fn validate_pdf_container(path: &Path) -> Result<(), String> {
+    let bytes = std::fs::read(path)
+        .map_err(|e| format!("无法读取 PDF 文件 {}: {e}", path.display()))?;
+    validate_pdf_bytes(&bytes)
+}
+
+fn validate_pdf_bytes(bytes: &[u8]) -> Result<(), String> {
+    if !bytes.starts_with(b"%PDF-") {
+        return Err("not a valid PDF container: 缺少 %PDF- 文件头".to_string());
+    }
+    let eof = rfind_bytes(bytes, b"%%EOF")
+        .ok_or_else(|| "not a valid PDF container: 缺少 %%EOF".to_string())?;
+    if !bytes[eof + 5..].iter().all(u8::is_ascii_whitespace) {
+        return Err("not a valid PDF container: %%EOF 后存在非空白内容".to_string());
+    }
+    let startxref = rfind_bytes(&bytes[..eof], b"startxref")
+        .ok_or_else(|| "not a valid PDF container: 缺少 startxref".to_string())?;
+    let (offset, next) = parse_pdf_number(bytes, startxref + 9)
+        .ok_or_else(|| "not a valid PDF container: startxref 缺少十进制偏移".to_string())?;
+    if !bytes[next..eof].iter().all(u8::is_ascii_whitespace) {
+        return Err("not a valid PDF container: startxref 偏移后存在非空白内容".to_string());
+    }
+    if offset == 0 || offset >= startxref {
+        return Err(format!(
+            "not a valid PDF container: xref 偏移越界 {offset}（startxref 位于 {startxref}）"
+        ));
+    }
+    let target = &bytes[offset..startxref];
+    if target.starts_with(b"xref")
+        && target.get(4).is_some_and(u8::is_ascii_whitespace)
+    {
+        return Ok(());
+    }
+    if has_indirect_object_header(target) && contains_xref_stream_marker(target) {
+        return Ok(());
+    }
+    Err("not a valid PDF container: startxref 未指向 xref 表或 xref-stream 对象".to_string())
+}
+
+fn rfind_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    if needle.is_empty() || haystack.len() < needle.len() {
+        return None;
+    }
+    haystack.windows(needle.len()).rposition(|part| part == needle)
+}
+
+fn skip_pdf_whitespace(bytes: &[u8], mut position: usize) -> usize {
+    while bytes.get(position).is_some_and(u8::is_ascii_whitespace) {
+        position += 1;
+    }
+    position
+}
+
+fn parse_pdf_number(bytes: &[u8], position: usize) -> Option<(usize, usize)> {
+    let mut position = skip_pdf_whitespace(bytes, position);
+    let start = position;
+    let mut value = 0usize;
+    while let Some(digit) = bytes.get(position).filter(|digit| digit.is_ascii_digit()) {
+        value = value.checked_mul(10)?.checked_add((digit - b'0') as usize)?;
+        position += 1;
+    }
+    (position > start).then_some((value, position))
+}
+
+fn has_indirect_object_header(bytes: &[u8]) -> bool {
+    let Some((_, object_id_end)) = parse_pdf_number(bytes, 0) else {
+        return false;
+    };
+    let Some((_, generation_end)) = parse_pdf_number(bytes, object_id_end) else {
+        return false;
+    };
+    let object = skip_pdf_whitespace(bytes, generation_end);
+    bytes[object..].starts_with(b"obj")
+}
+
+fn contains_xref_stream_marker(bytes: &[u8]) -> bool {
+    let Some(type_start) = rfind_bytes(bytes, b"/Type") else {
+        return false;
+    };
+    let name = skip_pdf_whitespace(bytes, type_start + 5);
+    bytes[name..].starts_with(b"/XRef")
 }
 
 /// 要求文件是 ZIP 容器且包含全部 `required` 条目名。
@@ -279,11 +355,22 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    fn minimal_pdf_bytes() -> Vec<u8> {
+        let mut pdf = b"%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n".to_vec();
+        let xref_offset = pdf.len();
+        pdf.extend_from_slice(
+            b"xref\n0 2\n0000000000 65535 f \n0000000009 00000 n \ntrailer\n<< /Size 2 /Root 1 0 R >>\nstartxref\n",
+        );
+        pdf.extend_from_slice(xref_offset.to_string().as_bytes());
+        pdf.extend_from_slice(b"\n%%EOF\n");
+        pdf
+    }
+
     #[test]
     fn pdf_header_is_required() {
         let d = tmp_dir("pdf");
         let good = d.join("a.pdf");
-        std::fs::write(&good, b"%PDF-1.7\n...").unwrap();
+        std::fs::write(&good, minimal_pdf_bytes()).unwrap();
         assert!(validate_office_container(&good).is_ok(), "%PDF- 头应通过");
         let bad = d.join("b.pdf");
         std::fs::write(&bad, "not a pdf").unwrap();

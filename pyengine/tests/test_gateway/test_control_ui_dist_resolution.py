@@ -73,8 +73,23 @@ def test_resolve_prefers_packaged_static_dist(tmp_path, monkeypatch) -> None:
     static_dir = tmp_path / "static"
     dist = static_dir / "dist"
     dist.mkdir(parents=True)
+    monkeypatch.setattr(control_ui, "__file__", str(tmp_path / "resources/pyengine/src/opensquilla/gateway/control_ui.py"))
     monkeypatch.setattr(control_ui, "_STATIC_DIR", static_dir)
     assert control_ui._resolve_dist_dir() == dist
+
+
+def test_checkout_prefers_built_console_over_old_sessions_bundle(tmp_path, monkeypatch):
+    gateway = tmp_path / "pyengine/src/opensquilla/gateway"
+    static = gateway / "static"
+    (static / "dist").mkdir(parents=True)
+    (static / "dist/index.html").write_text("old", encoding="utf-8")
+    current = tmp_path / "webui/dist"
+    current.mkdir(parents=True)
+    (current.parent / "package.json").write_text("{}", encoding="utf-8")
+    (current / "index.html").write_text("current", encoding="utf-8")
+    monkeypatch.setattr(control_ui, "__file__", str(gateway / "control_ui.py"))
+    monkeypatch.setattr(control_ui, "_STATIC_DIR", static)
+    assert control_ui._resolve_dist_dir() == current
 
 
 def test_resolve_falls_back_to_tauri_webui_dist(tmp_path, monkeypatch) -> None:

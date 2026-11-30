@@ -1,0 +1,17 @@
+﻿cargo : [1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test`
+ profile [unoptimized + debuginfo]]8;;\ target(s) in 0.36s
+所在位置 行:16 字符: 1
++ cargo test -p marguerite-core --lib cli::program::tests::test_direct_ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Fi...get(s) in 0.36s:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m     Running[0m unittests src\lib.rs (E:\cargo-target\debug\deps\marguerite_core-b4b27698ef9e481a.exe)
+
+running 1 test
+错误: 未提供指令，使用 -p "指令" 或 --pipe 从标准输入读取
+[1m[91merror[0m: test failed, to rerun pass `-p marguerite-core --lib`
+
+Caused by:
+  process didn't exit successfully: `E:\cargo-target\debug\deps\marguerite_core-b4b27698ef9e481a.exe cli::program::test
+s::test_direct_without_prompt_fails --exact --nocapture` (exit code: 2)

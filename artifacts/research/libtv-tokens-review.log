@@ -1,0 +1,159 @@
+=== design/tokens.json 端点同步校验（WebUI + TUI；GUI 已归档）===
+[PASS] WebUI(dark) --accent-secondary == tokens.brand.orange
+[PASS] WebUI(dark) --accent == tokens.webuiAdapted.dark.accent
+[PASS] WebUI(dark) --accent-hover == tokens.webuiAdapted.dark.accentHover
+[PASS] WebUI(dark) --accent-deep == tokens.webuiAdapted.dark.accentDeep
+[PASS] WebUI(dark) --accent-foreground == tokens.webuiAdapted.dark.accentForeground
+[PASS] WebUI(arctic) --ok == tokens.webuiAdapted.semanticByTheme.arctic.ok
+[PASS] WebUI(arctic) --ok 的 canonical 指向真实字段 (semantic.success)
+[PASS] WebUI(arctic) --warn == tokens.webuiAdapted.semanticByTheme.arctic.warn
+[PASS] WebUI(arctic) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(arctic) --warn-fill == tokens.webuiAdapted.semanticByTheme.arctic.warn-fill
+[PASS] WebUI(arctic) --danger == tokens.webuiAdapted.semanticByTheme.arctic.danger
+[PASS] WebUI(arctic) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(arctic) --info == tokens.webuiAdapted.semanticByTheme.arctic.info
+[PASS] WebUI(arctic) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(arctic) --queued == tokens.webuiAdapted.semanticByTheme.arctic.queued
+[PASS] WebUI(crt-green) --ok == tokens.webuiAdapted.semanticByTheme.crt-green.ok
+[PASS] WebUI(crt-green) --ok 的 canonical 指向真实字段 (semantic.success)
+[PASS] WebUI(crt-green) --warn == tokens.webuiAdapted.semanticByTheme.crt-green.warn
+[PASS] WebUI(crt-green) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(crt-green) --danger == tokens.webuiAdapted.semanticByTheme.crt-green.danger
+[PASS] WebUI(crt-green) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(crt-green) --info == tokens.webuiAdapted.semanticByTheme.crt-green.info
+[PASS] WebUI(crt-green) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(crt-green) --queued == tokens.webuiAdapted.semanticByTheme.crt-green.queued
+[PASS] WebUI(dark) --ok == tokens.webuiAdapted.semanticByTheme.dark.ok
+[PASS] WebUI(dark) --ok 的 canonical 指向真实字段 (semantic.success)
+[PASS] WebUI(dark) --warn == tokens.webuiAdapted.semanticByTheme.dark.warn
+[PASS] WebUI(dark) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(dark) --warn-fill == tokens.webuiAdapted.semanticByTheme.dark.warn-fill
+[PASS] WebUI(dark) --danger == tokens.webuiAdapted.semanticByTheme.dark.danger
+[PASS] WebUI(dark) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(dark) --info == tokens.webuiAdapted.semanticByTheme.dark.info
+[PASS] WebUI(dark) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(dark) --queued == tokens.webuiAdapted.semanticByTheme.dark.queued
+[PASS] WebUI(ember) --ok == tokens.webuiAdapted.semanticByTheme.ember.ok
+[PASS] WebUI(ember) --ok 的 canonical 指向真实字段 (semantic.success)
+[PASS] WebUI(ember) --warn == tokens.webuiAdapted.semanticByTheme.ember.warn
+[PASS] WebUI(ember) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(ember) --danger == tokens.webuiAdapted.semanticByTheme.ember.danger
+[PASS] WebUI(ember) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(ember) --info == tokens.webuiAdapted.semanticByTheme.ember.info
+[PASS] WebUI(ember) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(ember) --queued == tokens.webuiAdapted.semanticByTheme.ember.queued
+[PASS] WebUI(ink) --ok == tokens.webuiAdapted.semanticByTheme.ink.ok
+[PASS] WebUI(ink) --ok 的 canonical 指向真实字段 (semantic.success)
+[PASS] WebUI(ink) --warn == tokens.webuiAdapted.semanticByTheme.ink.warn
+[PASS] WebUI(ink) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(ink) --danger == tokens.webuiAdapted.semanticByTheme.ink.danger
+[PASS] WebUI(ink) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(ink) --info == tokens.webuiAdapted.semanticByTheme.ink.info
+[PASS] WebUI(ink) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(ink) --queued == tokens.webuiAdapted.semanticByTheme.ink.queued
+[PASS] WebUI(light) --ok == tokens.webuiAdapted.semanticByTheme.light.ok
+[PASS] WebUI(light) --ok 的 canonical 指向真实字段 (semantic.success)
+[PASS] WebUI(light) --ok-fill == tokens.webuiAdapted.semanticByTheme.light.ok-fill
+[PASS] WebUI(light) --warn == tokens.webuiAdapted.semanticByTheme.light.warn
+[PASS] WebUI(light) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(light) --warn-fill == tokens.webuiAdapted.semanticByTheme.light.warn-fill
+[PASS] WebUI(light) --danger == tokens.webuiAdapted.semanticByTheme.light.danger
+[PASS] WebUI(light) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(light) --danger-fill == tokens.webuiAdapted.semanticByTheme.light.danger-fill
+[PASS] WebUI(light) --info == tokens.webuiAdapted.semanticByTheme.light.info
+[PASS] WebUI(light) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(light) --info-fill == tokens.webuiAdapted.semanticByTheme.light.info-fill
+[PASS] WebUI(light) --queued == tokens.webuiAdapted.semanticByTheme.light.queued
+[PASS] WebUI(light) --queued-fill == tokens.webuiAdapted.semanticByTheme.light.queued-fill
+[PASS] WebUI(liquid-glass) --ok == tokens.webuiAdapted.semanticByTheme.liquid-glass.ok
+[PASS] WebUI(liquid-glass) --ok 的 canonical 指向真实字段 (semantic.success)
+[PASS] WebUI(liquid-glass) --warn == tokens.webuiAdapted.semanticByTheme.liquid-glass.warn
+[PASS] WebUI(liquid-glass) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(liquid-glass) --danger == tokens.webuiAdapted.semanticByTheme.liquid-glass.danger
+[PASS] WebUI(liquid-glass) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(liquid-glass) --info == tokens.webuiAdapted.semanticByTheme.liquid-glass.info
+[PASS] WebUI(liquid-glass) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(liquid-glass) --queued == tokens.webuiAdapted.semanticByTheme.liquid-glass.queued
+[PASS] WebUI(macaron) --ok == tokens.webuiAdapted.semanticByTheme.macaron.ok
+[PASS] WebUI(macaron) --ok 的 canonical 指向真实字段 (semantic.success)
+[PASS] WebUI(macaron) --warn == tokens.webuiAdapted.semanticByTheme.macaron.warn
+[PASS] WebUI(macaron) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(macaron) --danger == tokens.webuiAdapted.semanticByTheme.macaron.danger
+[PASS] WebUI(macaron) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(macaron) --info == tokens.webuiAdapted.semanticByTheme.macaron.info
+[PASS] WebUI(macaron) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(macaron) --queued == tokens.webuiAdapted.semanticByTheme.macaron.queued
+[PASS] WebUI(macaron) --ok-fill == tokens.webuiAdapted.semanticByTheme.macaron.ok-fill
+[PASS] WebUI(macaron) --warn-fill == tokens.webuiAdapted.semanticByTheme.macaron.warn-fill
+[PASS] WebUI(macaron) --danger-fill == tokens.webuiAdapted.semanticByTheme.macaron.danger-fill
+[PASS] WebUI(macaron) --info-fill == tokens.webuiAdapted.semanticByTheme.macaron.info-fill
+[PASS] WebUI(macaron) --queued-fill == tokens.webuiAdapted.semanticByTheme.macaron.queued-fill
+[PASS] WebUI(marguerite-night) --ok == tokens.webuiAdapted.semanticByTheme.marguerite-night.ok
+[PASS] WebUI(marguerite-night) --ok 的 canonical 指向真实字段 (semantic.success)
+[PASS] WebUI(marguerite-night) --warn == tokens.webuiAdapted.semanticByTheme.marguerite-night.warn
+[PASS] WebUI(marguerite-night) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(marguerite-night) --danger == tokens.webuiAdapted.semanticByTheme.marguerite-night.danger
+[PASS] WebUI(marguerite-night) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(marguerite-night) --info == tokens.webuiAdapted.semanticByTheme.marguerite-night.info
+[PASS] WebUI(marguerite-night) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(marguerite-night) --queued == tokens.webuiAdapted.semanticByTheme.marguerite-night.queued
+[PASS] WebUI(miami) --ok == tokens.webuiAdapted.semanticByTheme.miami.ok
+[PASS] WebUI(miami) --ok 的 canonical 指向真实字段 (semantic.success)
+[PASS] WebUI(miami) --warn == tokens.webuiAdapted.semanticByTheme.miami.warn
+[PASS] WebUI(miami) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(miami) --danger == tokens.webuiAdapted.semanticByTheme.miami.danger
+[PASS] WebUI(miami) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(miami) --info == tokens.webuiAdapted.semanticByTheme.miami.info
+[PASS] WebUI(miami) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(miami) --queued == tokens.webuiAdapted.semanticByTheme.miami.queued
+[PASS] WebUI(synthwave) --ok == tokens.webuiAdapted.semanticByTheme.synthwave.ok
+[PASS] WebUI(synthwave) --ok 的 canonical 指向真实字段 (semantic.success)
+[PASS] WebUI(synthwave) --warn == tokens.webuiAdapted.semanticByTheme.synthwave.warn
+[PASS] WebUI(synthwave) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(synthwave) --danger == tokens.webuiAdapted.semanticByTheme.synthwave.danger
+[PASS] WebUI(synthwave) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(synthwave) --info == tokens.webuiAdapted.semanticByTheme.synthwave.info
+[PASS] WebUI(synthwave) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(synthwave) --queued == tokens.webuiAdapted.semanticByTheme.synthwave.queued
+[PASS] WebUI(terminal) --ok == tokens.webuiAdapted.semanticByTheme.terminal.ok
+[PASS] WebUI(terminal) --ok 的 canonical 指向真实字段 (semantic.success)
+[PASS] WebUI(terminal) --warn == tokens.webuiAdapted.semanticByTheme.terminal.warn
+[PASS] WebUI(terminal) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(terminal) --danger == tokens.webuiAdapted.semanticByTheme.terminal.danger
+[PASS] WebUI(terminal) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(terminal) --info == tokens.webuiAdapted.semanticByTheme.terminal.info
+[PASS] WebUI(terminal) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(terminal) --queued == tokens.webuiAdapted.semanticByTheme.terminal.queued
+[PASS] WebUI(vapor) --ok == tokens.webuiAdapted.semanticByTheme.vapor.ok
+[PASS] WebUI(vapor) --ok 的 canonical 指向真实字段 (semantic.success)
+[PASS] WebUI(vapor) --warn == tokens.webuiAdapted.semanticByTheme.vapor.warn
+[PASS] WebUI(vapor) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(vapor) --danger == tokens.webuiAdapted.semanticByTheme.vapor.danger
+[PASS] WebUI(vapor) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(vapor) --info == tokens.webuiAdapted.semanticByTheme.vapor.info
+[PASS] WebUI(vapor) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(vapor) --queued == tokens.webuiAdapted.semanticByTheme.vapor.queued
+[PASS] 主题 arctic 已登记于 semanticByTheme
+[PASS] 主题 crt-green 已登记于 semanticByTheme
+[PASS] 主题 dark 已登记于 semanticByTheme
+[PASS] 主题 ember 已登记于 semanticByTheme
+[PASS] 主题 ink 已登记于 semanticByTheme
+[PASS] 主题 light 已登记于 semanticByTheme
+[PASS] 主题 liquid-glass 已登记于 semanticByTheme
+[PASS] 主题 macaron 已登记于 semanticByTheme
+[PASS] 主题 marguerite-night 已登记于 semanticByTheme
+[PASS] 主题 miami 已登记于 semanticByTheme
+[PASS] 主题 synthwave 已登记于 semanticByTheme
+[PASS] 主题 terminal 已登记于 semanticByTheme
+[PASS] 主题 vapor 已登记于 semanticByTheme
+[PASS] TUI theme.rs DEEP_SPACE.brand == tokens.brand.blue
+[PASS] WebUI foundation --font-sans-default == tokens.typography.fontFamily.webuiSans
+[PASS] WebUI foundation --font-display-default == tokens.typography.fontFamily.webuiDisplay
+[PASS] WebUI foundation --font-mono == tokens.typography.fontFamily.mono
+[PASS] guard: gui/src 前端源码不得重现（已归档至 docs/legacy/gui-react-2026-10-21/）
+
+[ARCHIVED] 以下真源字段当前**无运行时消费者**（GUI 归档所致），登记待办而非静默删除：
+  · tokens.typography.fontSize — 原 GUI px 绝对值独有；WebUI 用 rem 相对值，量纲不同
+SCANNED=152
+
+闸门通过：design/tokens.json 与 WebUI/TUI 派生值同步；GUI 段已按归档登记。

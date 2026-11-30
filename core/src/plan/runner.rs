@@ -394,6 +394,7 @@ fn stopped_reason_text(reason: &str) -> &'static str {
     match reason {
         "completed" => "计划已执行完毕，但没有产生可复述的结论。",
         "paused" => "目标已被暂停，计划随之停止。恢复目标后可继续。",
+        "pending_confirmation" => "计划已保留，请先核对外部动作的回执。",
         "blocked" => "目标已被标记为阻塞，计划随之停止。",
         "complete" => "目标已完成，计划随之停止。",
         "partial" => "计划部分完成：失败/阻塞的分支已保留，其余分支的结论仍可交付。",
@@ -1134,7 +1135,7 @@ pub async fn run_autonomous(
         // （产物不落盘 → 完成门禁阻断 → 终态 partial），非 Plan 档放行（产物真实落盘）。
         orch.set_solo_with_tools(true);
         // 计划子步骤：编排决策由方案卡一次性呈现，子步骤不再复述决策（A2/A3）。
-        orch.set_plan_step(true);
+        orch.bind_plan_step(&run_id, &sid);
         // v3.3 步骤开始进度事件：携带 stepIndex/stepsTotal/percent + taskKind 标签，
         // WebUI 据此渲染「第 n/N 步」进度条与任务类型徽章（编码/文档/对话…）。
         {
@@ -1184,6 +1185,9 @@ pub async fn run_autonomous(
         let step_deadline =
             tokio::time::Instant::now() + std::time::Duration::from_secs(step_budget);
         for attempt in 0..step_retries {
+            if attempt > 0 && plan::step_needs_confirmation(&run_id, &sid) {
+                break;
+            }
             let remaining = step_deadline.saturating_duration_since(tokio::time::Instant::now());
             if remaining.is_zero() {
                 last_err = Some(anyhow::anyhow!(
@@ -1447,6 +1451,7 @@ pub async fn run_autonomous(
         plan::settle_run(&run_id);
     }
     match plan::run_status(&run_id).as_deref() {
+        Some("paused") => stopped_reason = "pending_confirmation",
         Some("partial") => stopped_reason = "partial",
         Some("failed") if stopped_reason != "max_steps" => stopped_reason = "failed",
         Some("cancelled") => stopped_reason = "cancelled",
@@ -1617,6 +1622,7 @@ pub async fn run_autonomous(
         &run_id,
         match final_run_status.as_str() {
             "completed" if final_succeeded => "succeeded",
+            "paused" => "paused",
             "completed" | "partial" => "partial",
             "failed" => "failed",
             _ => "cancelled",
@@ -1821,7 +1827,7 @@ pub async fn run_plan_revision_steps(
         // 与自动计划路径同源：产物步骤必须真实调用写文件等工具，且写入本次会话的工作区。
         orch.set_solo_with_tools(true);
         // 计划子步骤：编排决策已由方案卡一次性呈现，子步骤只执行、不再复述决策（A2/A3）。
-        orch.set_plan_step(true);
+        orch.bind_plan_step(&run_id, &sid);
         // 跨项目记忆等提示随子步骤编排注入（空串自动跳过）
         if !experience_hint.is_empty() {
             orch.set_experience_hint(experience_hint.clone());
@@ -2000,6 +2006,7 @@ pub async fn run_plan_revision_steps(
     // 以运行快照的真实终态为准（partial / failed 不能被临时 stopped_reason 覆盖）。
     plan::settle_run(&run_id);
     match plan::run_status(&run_id).as_deref() {
+        Some("paused") => stopped_reason = "pending_confirmation",
         Some("partial") => stopped_reason = "partial",
         Some("failed") if stopped_reason != "max_steps" => stopped_reason = "failed",
         Some("cancelled") => stopped_reason = "cancelled",
@@ -2025,6 +2032,7 @@ pub async fn run_plan_revision_steps(
         &run_id,
         match stopped_reason {
             "completed" => "succeeded",
+            "pending_confirmation" => "paused",
             "partial" => "partial",
             "failed" => "failed",
             _ => "cancelled",
@@ -2115,7 +2123,7 @@ fn spawn_step(
         // 与串行计划路径同源：并行产物步骤也必须能真实写文件，且写入本次会话的工作区。
         orch.set_solo_with_tools(true);
         // 计划并行子步骤：编排决策由方案卡一次性呈现，子步骤不再复述决策（A2/A3）。
-        orch.set_plan_step(true);
+        orch.bind_plan_step(&run_id, &sid);
         // 单步**总**墙钟预算（与串行 runner 同一口径：显式配置 > 自适应分档）：
         // 并行批此前完全没有超时保护——一个卡死的子步骤会永久占住并发额度，
         // 使整批永远收不了口（`join_next` 永不返回），前端进度条就此凝固。
@@ -2128,6 +2136,9 @@ fn spawn_step(
         let mut timed_out = false;
         let mut last_err = String::new();
         for attempt in 0..retries {
+            if attempt > 0 && plan::step_needs_confirmation(&run_id, &sid) {
+                break;
+            }
             attempts = attempt + ATTEMPT_STEP;
             let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
             if remaining.is_zero() {

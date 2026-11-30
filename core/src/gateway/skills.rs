@@ -511,8 +511,55 @@ pub fn skills_create(ctx: &GatewayContext, params: &Value) -> Value {
     }
 }
 
+const ROUTER_SHA256: &str = "504360af66dae0bb747b32879e9bb49fc116b24732264dace0d4aa91aaad5373";
+
+fn official_package(ctx: &GatewayContext, params: &Value) -> anyhow::Result<Value> {
+    use base64::Engine;
+    use sha2::{Digest, Sha256};
+    use std::io::{Cursor, Read};
+
+    let encoded = params["package"].as_str().unwrap_or_default();
+    anyhow::ensure!(encoded.len() <= 8192, "技能包过大");
+    let bytes = base64::engine::general_purpose::STANDARD.decode(encoded)?;
+    anyhow::ensure!(
+        format!("{:x}", Sha256::digest(&bytes)) == ROUTER_SHA256,
+        "SHA-256 不匹配，仅接受官网发布的 local-skill-router.zip"
+    );
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes))?;
+    anyhow::ensure!(archive.len() == 1, "技能包只能包含 SKILL.md");
+    let member = "local-skill-router/SKILL.md";
+    let mut content = String::new();
+    archive.by_name(member)?.read_to_string(&mut content)?;
+    let skill = crate::skills::loader::parse_skill_md(member.as_ref(), &content, "".as_ref())?;
+    let action = params["action"].as_str().unwrap_or_default();
+    match action {
+        "preview" => Ok(
+            json!({"success": true, "name": skill.name, "description": skill.description, "sha256": ROUTER_SHA256, "tools": skill.tools}),
+        ),
+        "install" => {
+            // The pinned official manifest uses `triggers` instead of `intent`.
+            let (_, front_and_body) = content
+                .split_once("---\n")
+                .ok_or_else(|| anyhow::anyhow!("缺少技能声明"))?;
+            let (front, _) = front_and_body
+                .split_once("\n---")
+                .ok_or_else(|| anyhow::anyhow!("技能声明未闭合"))?;
+            let manifest: Value = serde_yaml::from_str(front)?;
+            Ok(skills_create(
+                ctx,
+                &json!({"name": skill.name, "description": skill.description, "prompt_template": skill.prompt_template, "triggers": manifest["triggers"]}),
+            ))
+        }
+        _ => anyhow::bail!("请选择预览或确认安装"),
+    }
+}
+
 /// 远程安装（async：真实下载 YAML 并注册到本地技能目录）
 pub async fn skills_install(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError> {
+    if params["source"] == "official-package" {
+        return Ok(official_package(ctx, params)
+            .unwrap_or_else(|e| json!({"success": false, "message": e.to_string()})));
+    }
     let identifier = params
         .get("identifier")
         .and_then(Value::as_str)
@@ -559,6 +606,48 @@ mod tests {
             started_at: Instant::now(),
             bus: Arc::new(EventBus::default()),
         }
+    }
+
+    #[tokio::test]
+    async fn official_package_preview_install_and_reopen() {
+        use base64::Engine;
+        let dir = std::env::temp_dir().join(format!("official-skill-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&dir).unwrap();
+        let ctx = ctx_with_skills_dir(&dir);
+        let bytes = std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../website/assets/ecosystem/local-skill-router.zip"),
+        )
+        .unwrap();
+        let mut request = json!({"source":"official-package", "action":"preview", "package":base64::engine::general_purpose::STANDARD.encode(&bytes)});
+        let preview = skills_install(&ctx, &request).await.unwrap();
+        assert_eq!(preview["sha256"], ROUTER_SHA256);
+        assert_eq!(preview["tools"], json!([]));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        request["action"] = json!("install");
+        let mut tampered = request.clone();
+        let mut changed = bytes;
+        changed[0] ^= 1;
+        tampered["package"] = json!(base64::engine::general_purpose::STANDARD.encode(changed));
+        let rejected = skills_install(&ctx, &tampered).await.unwrap();
+        assert_eq!(rejected["success"], false);
+        assert!(rejected["message"].as_str().unwrap().contains("SHA-256"));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        let installed = skills_install(&ctx, &request).await.unwrap();
+        assert_eq!(installed["success"], true, "{installed}");
+        assert_eq!(
+            skills_install(&ctx, &request).await.unwrap()["success"],
+            false
+        );
+        drop(ctx);
+        let reopened = ctx_with_skills_dir(&dir);
+        let saved = SkillLoader::new(&skills_dir(&reopened))
+            .load("local-skill-router")
+            .unwrap();
+        assert_eq!(saved.description, preview["description"].as_str().unwrap());
+        assert!(saved.intent.contains(&"WorkBuddy".to_owned()));
+        assert!(saved.prompt_template.contains("skills.extra_dirs"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

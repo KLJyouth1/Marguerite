@@ -1,0 +1,18 @@
+== disk-hygiene DRY-RUN == 2026-11-28 19:59:03
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[PATH] 674.77 MB / 25290 files | D:\Downloads\Marguerite\target-phone-assistant
+[PHASE] dedupe 1 -> 1 candidates in 0s
+[TEMP] -Paths 模式：跳过 TEMP 扫描（只处理点名路径，不删除任何未点名的文件）
+
+== TOP 50 占用（路径 | 大小 | 占用 | 归属 | 判定）==
+
+== 判定汇总 ==
+explicit: 候选 1 项 / 删除 1 项 / 0.66 GB
+temp_expired: 0 个文件 / 0.00 GB（判定 = 写入早于 7 天前 且 最近 1 天未被访问；其中严格「访问也早于 7 天」的 0 项）
+可回收合计: 0.66 GB
+
+== 保留清单（不删及原因）==
+plan=D:\Downloads\Marguerite\artifacts\disk-hygiene\DRY-RUN-20261128-195903-plan.tsv
+
+DRY-RUN 结束（未删除任何文件）。可回收 0.66 GB。确认后加 -Apply 执行（默认移入回收站）；永久删除需 -Apply -Permanent -ConfirmPermanent。
+log=D:\Downloads\Marguerite\artifacts\disk-hygiene\DRY-RUN-20261128-195903.log

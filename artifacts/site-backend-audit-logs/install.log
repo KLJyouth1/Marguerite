@@ -1,0 +1,29 @@
+﻿3.11.16 (main, Aug 14 2026, 15:34:35) [MSC v.1944 64 bit (AMD64)]
+Looking in links: d:/temp/mg-site-audit-20261113/run/wheels
+Processing d:\temp\mg-site-audit-20261113\run\wheels\fastapi-0.115.0-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 1))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\starlette-0.38.6-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 2))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\pydantic-2.12.5-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 3))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\pydantic_core-2.41.5-cp311-cp311-win_amd64.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 4))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\annotated_types-0.7.0-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 5))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\typing_extensions-4.15.0-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 6))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\typing_inspection-0.4.2-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 7))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\anyio-4.12.1-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 8))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\idna-3.20-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 9))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\sniffio-1.3.1-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 10))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\uvicorn-0.30.0-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 11))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\click-8.5.0-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 12))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\h11-0.16.0-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 13))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\python_multipart-0.0.32-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 14))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\cryptography-50.0.2-cp311-abi3-win_amd64.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 15))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\cffi-2.0.0-cp311-cp311-win_amd64.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 16))
+Processing d:\temp\mg-site-audit-20261113\run\wheels\pycparser-2.23-py3-none-any.whl (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 17))
+Installing collected packages: typing-extensions, sniffio, python-multipart, pycparser, idna, h11, click, annotated-types, uvicorn, typing-inspection, pydantic-core, cffi, anyio, starlette, pydantic, cryptography, fastapi
+Successfully installed annotated-types-0.7.0 anyio-4.12.1 cffi-2.0.0 click-8.5.0 cryptography-50.0.2 fastapi-0.115.0 h11-0.16.0 idna-3.20 pycparser-2.23 pydantic-2.12.5 pydantic-core-2.41.5 python-multipart-0.0.32 sniffio-1.3.1 starlette-0.38.6 typing-extensions-4.15.0 typing-inspection-0.4.2 uvicorn-0.30.0
+admin_auth_ready=true
+license_signing_ready=true
+database_ready=D:\temp\mg-site-audit-20261113\run\data\site.db
+nginx_rendered=D:\temp\mg-site-audit-20261113\run\nginx-site.conf server_name=_
+
+[PASS] 离线依赖与数据库已初始化。
+下一步：先运行 bash start.sh；首次启动会只打印一次后台管理员口令。
+随后运行 bash smoke.sh；生产域名与 COOKIE_SECURE=true 写入 .env。

@@ -1,0 +1,291 @@
+﻿cargo :     Checking marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 1656
++ ... OR='never'; cargo check --locked -p marguerite-core -p marguerite-gui ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (    Checking ma...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Checking webview2-com-sys v0.39.1
+    Checking tao v0.37.1
+    Checking tauri-winrt-notification v0.8.1
+   Compiling marguerite-gui v0.2.25 (D:\Downloads\Marguerite\gui\src-tauri)
+    Checking notify-rust v4.18.2
+    Checking webview2-com v0.39.1
+    Checking wry v0.57.0
+    Checking tauri-runtime v2.12.2
+    Checking tauri-runtime-wry v2.12.3
+    Checking tauri v2.12.5
+    Checking tauri-plugin-fs v2.5.1
+    Checking tauri-plugin-updater v2.14.1
+    Checking tauri-plugin-global-shortcut v2.3.2
+    Checking tauri-plugin-opener v2.5.4
+    Checking tauri-plugin-notification v2.7.0
+    Checking tauri-plugin-single-instance v2.4.3
+    Checking tauri-plugin-dialog v2.7.2
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\automation\task_queue.rs:688:18
+    |
+688 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\automation\task_queue.rs:717:18
+    |
+717 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\automation\task_queue.rs:746:18
+    |
+746 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\automation\task_queue.rs:786:18
+    |
+786 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\automation\task_queue.rs:828:18
+    |
+828 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\guard\trust.rs:558:18
+    |
+558 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0425]: cannot find function `lock_tests` in this scope
+   --> core\src\guard\trust.rs:573:18
+    |
+573 |         let _g = lock_tests();
+    |                  ^^^^^^^^^^ not found in this scope
+    |
+note: these functions exist but are inaccessible
+   --> core\src\automation\long_running.rs:861:5
+    |
+861 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::plan::runner::tests::long_running::tests::loc
+k_tests`: not accessible
+    |
+   ::: core\src\model\byok.rs:469:5
+    |
+469 |     fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::model::byok::tests::lock_tests`: not accessib
+le
+    |
+   ::: core\src\goal\mod.rs:424:5
+    |
+424 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::goal::tests::lock_tests`: not accessible
+    |
+   ::: core\src\schedule\mod.rs:948:5
+    |
+948 |     fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `crate::schedule::tests::lock_tests`: not accessible
+
+error[E0308]: mismatched types
+   --> core\src\automation\task_queue.rs:747:13
+    |
+747 |         let (path, _db_env) = with_temp_db("queue-reorder-persist");
+    |             ^^^^^^^^^^^^^^^   ------------------------------------- this expression has type `std::path::PathBuf`
+    |             |
+    |             expected `PathBuf`, found `(_, _)`
+    |
+    = note: expected struct `std::path::PathBuf`
+                found tuple `(_, _)`
+
+error[E0308]: mismatched types
+   --> core\src\automation\task_queue.rs:829:13
+    |
+829 |         let (path, _db_env) = with_temp_db("queue-unknown-status");
+    |             ^^^^^^^^^^^^^^^   ------------------------------------ this expression has type `std::path::PathBuf`
+    |             |
+    |             expected `PathBuf`, found `(_, _)`
+    |
+    = note: expected struct `std::path::PathBuf`
+                found tuple `(_, _)`
+
+warning: marguerite-gui@0.2.25: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在）—— 跳过 pyengi
+ne 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources.py 已在其后校验
+error[E0308]: mismatched types
+   --> core\src\guard\trust.rs:559:13
+    |
+559 |         let (_tdb, _path, _db_env) = with_temp_db("revoke-persist");
+    |             ^^^^^^^^^^^^^^^^^^^^^^   ------------------------------ this expression has type `(std::string::Strin
+g, std::path::PathBuf)`
+    |             |
+    |             expected a tuple with 2 elements, found one with 3 elements
+    |
+    = note: expected tuple `(std::string::String, std::path::PathBuf)`
+               found tuple `(_, _, _)`
+
+error[E0308]: mismatched types
+   --> core\src\guard\trust.rs:574:13
+    |
+574 |         let (_tdb, path, _db_env) = with_temp_db("unknown-level");
+    |             ^^^^^^^^^^^^^^^^^^^^^   ----------------------------- this expression has type `(std::string::String,
+ std::path::PathBuf)`
+    |             |
+    |             expected a tuple with 2 elements, found one with 3 elements
+    |
+    = note: expected tuple `(std::string::String, std::path::PathBuf)`
+               found tuple `(_, _, _)`
+
+error[E0433]: cannot find module or crate `rusqlite` in this scope
+   --> gui\src-tauri\src\recovery.rs:540:18
+    |
+540 |         let db = rusqlite::Connection::open(&path).unwrap();
+    |                  ^^^^^^^^ use of unresolved module or unlinked crate `rusqlite`
+    |
+    = help: if you wanted to use a crate named `rusqlite`, use `cargo add rusqlite` to add it to your `Cargo.toml`
+
+For more information about this error, try `rustc --explain E0433`.
+warning: marguerite-gui@0.2.25: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在）—— 跳过 pyengi
+ne 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources.py 已在其后校验
+error: could not compile `marguerite-gui` (lib test) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+Some errors have detailed explanations: E0308, E0425.
+For more information about an error, try `rustc --explain E0308`.
+error: could not compile `marguerite-core` (lib test) due to 11 previous errors

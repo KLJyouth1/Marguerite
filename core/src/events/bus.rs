@@ -102,7 +102,9 @@ impl EventBus {
                             Ok(handle) => {
                                 handle.spawn(async move {
                                     // 订阅者断开时 send 返回 Err，属正常回收，忽略即可。
-                                    let _ = tx.send(rejected).await;
+                                    if tx.send(rejected).await.is_err() {
+                                        tracing::debug!("终态事件投递失败：订阅方已断开，事件丢弃");
+                                    }
                                 });
                             }
                             Err(_) => {

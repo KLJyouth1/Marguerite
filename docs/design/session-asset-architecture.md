@@ -4,7 +4,7 @@
 > **权威基线变更（2026-11-06 · 用户拍板 · supersede）**：本文第 13 行「官网只消费公开投影；不据此新增公开页面，也不把静态 JSON 当成有登录、支付或订单能力的后端」与第 166 行「当前无支付通道」这两条**内部设计稿边界**，已被用户决策「把 Marguerite 从单机桌面 + 静态官网扩展为带登录 / 支付 / 配额的多租户后端」推翻。原文保留仅为历史可审计，**不再作为架构约束**。新权威入口见 [多租户工作台 · 质量守恒 Harness 架构设计](2026-11-06-multitenant-quality-harness.md) 第 0 节，可执行数据契约见 [multitenant-v1.sql](multitenant-v1.sql)。本文其余表设计未随本次拍板自动生效，仍按其原有状态标注。
 > 状态：**设计稿，未验证；全部目标表均为规划中 / 未落地。**  
 > 范围：只定义会话资产化、市场公开投影与接收者 fork 的边界。本文不创建表、不接 RPC、不修改 `website/`。  
-> 关联文档：[市场与分享 UI](market-and-share-ui-spec.md)、[发布与 fork 时序](publish-and-fork-sequence.md)。
+> 关联文档：市场与分享 UI（历史标识 `b6ab2b6b:docs/design/market-and-share-ui-spec.md`）、发布与 fork 时序（历史标识 `b6ab2b6b:docs/design/publish-and-fork-sequence.md`）。
 
 ## 1. 口径与硬边界
 
@@ -77,7 +77,7 @@
 | 回执 | `task.receipt` 在 [`protocol.rs:73`](../../core/src/gateway/protocol.rs#L73) 声明，在 [`methods.rs:2303`](../../core/src/gateway/methods.rs#L2303) 分派。 | 没有案例草稿、导出任务与发布契约。 |
 | 本机分支 | `sessions.fork / forkThroughTurn / resume` 见 [`protocol.rs:712-714`](../../core/src/gateway/protocol.rs#L712-L714)；本机分支可能复制上下文与 `CompactState`，见 [`session/fork.rs:210-375`](../../core/src/session/fork.rs#L210-L375)。 | `case.fork` 不能直接复用“复制父会话现场”的语义，只能借鉴失败回滚。 |
 | 回合断点 | `turn_checkpoints` 保存 messages/batch/effects，见 [`turn_checkpoint.rs:187-200`](../../core/src/agent/turn_checkpoint.rs#L187-L200)。 | 不是资产快照；fence 与副作用记录不得跨机搬运。 |
-| 包工具 | [`case_pack.py:29-83`](../../scripts/case_pack.py#L29-L83) 定义 schema、大小上限、扫描规则与密钥规则来源。 | 脚本是 CLI，不是七个目标 RPC，也不创建市场条目或 fork 会话。 |
+| 包工具 | `case_pack.py:29-83`（历史标识 `b6ab2b6b:scripts/case_pack.py#L29-L83`） 定义 schema、大小上限、扫描规则与密钥规则来源。 | 脚本是 CLI，不是七个目标 RPC，也不创建市场条目或 fork 会话。 |
 | 市场 | 本设计只有静态公开投影与审核流程。 | 无市场后端鉴权、无实时下载统计、无支付通道、无订单写入方。 |
 
 ## 4. 数据分类与复制规则
@@ -221,6 +221,6 @@
 
 - **v1 全部免费。**当前无支付通道，先付费会把最脆弱的支付/结算环节变成门槛；先证明“复跑”与“隔离 fork”成立再谈收费。付费也无法阻止已下载副本被复制，**不承诺 DRM**。
 - **v1 不写作者分成比例。**分成机制待有真实成交与结算能力后再定；`market_orders` 继续保持预留字段、无人写入。
-- **私有源门槛固定为：被接受贡献 + 受信复现 + 维护者复核 + 许可确认。**贡献接收与包摘要可机器登记/复算，作者或组织关系依赖人审；受信复现可复跑 checks、复算退出码和产物摘要，复现者身份与结果采信依赖人；维护者复核决定上架；许可字段与文本摘要可机器校验，授权充分性依赖人审。完整顺序见 [publish-and-fork-sequence.md](publish-and-fork-sequence.md)。
+- **私有源门槛固定为：被接受贡献 + 受信复现 + 维护者复核 + 许可确认。**贡献接收与包摘要可机器登记/复算，作者或组织关系依赖人审；受信复现可复跑 checks、复算退出码和产物摘要，复现者身份与结果采信依赖人；维护者复核决定上架；许可字段与文本摘要可机器校验，授权充分性依赖人审。完整顺序见 publish-and-fork-sequence.md（历史标识 `b6ab2b6b:docs/design/publish-and-fork-sequence.md`）。
 - **本次仅做静态代码/脚本核对与文档回读；未建表、未运行迁移、未做 RPC 调用、未做端到端验证。**
 - 表容量、索引选择性、JSON 查询、订单唯一键的 NULL 行为：**未测**。发布/商业服务物理数据库不在本稿选型范围内，不影响上述免费与隔离规则。

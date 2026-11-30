@@ -62,6 +62,8 @@
 
   报告时引用 `VERIFY_EXIT` 与汇总行，不引用管道尾部。
 
+  并行计划在仓库根运行 `python scripts/plan_verify.py status --plan 原计划.md`。阶段用 `stage --plan 原计划.md --task 原编号 --path 变更文件`（可重复 `--path`），按影响运行已有轴。`milestone --plan 原计划.md` 复核多轴。`status` 列出当前验证债。HEAD、计划或工作树输入变化后重算，历史戳记保留。指纹范围为 Git 可见源码，排除运行产物目录和忽略文件。日志和追加式 SQLite 台账在本工作树的 Git 元数据目录 `plan-verify/`。并行成员只跑阶段，协调者独占 `final --coordinator --plan 原计划.md`，调用原 `--clean --all`。中断按相同命令续跑，未确定退出的全量先查原日志。阶段与里程碑只提供局部证据。
+
 ### R3 `[SKIP]` 永不算通过
 
 - **触发**：汇总里出现 `SKIPPED`；本机缺 cargo / npm / python / ffmpeg 等工具。

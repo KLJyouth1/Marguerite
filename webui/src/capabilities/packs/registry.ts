@@ -4,7 +4,7 @@ import type { CapabilityPack } from './schema'
  * 能力包注册表（唯一真源）。
  *
  * 新增领域能力只改这里 + 执行器，不新增页面/路由/左栏入口。
- * 三个样板包（3D / 音频 / 办公文档）已真实接线；其余四个先声明并写清待接线清单。
+ * 各包只列出已接线的动作。
  */
 export const CAPABILITY_PACKS: CapabilityPack[] = [
   // ── 1. 3D 与高斯泼溅 ──────────────────────────────────────────────────
@@ -151,128 +151,81 @@ export const CAPABILITY_PACKS: CapabilityPack[] = [
     degradation: { mode: 'explicit-fail', reasonKey: 'packs.office.degraded' },
   },
 
-  // ── 4. 图像设计（仅声明）─────────────────────────────────────────────
   {
     id: 'image-design',
     nameKey: 'packs.image.name',
     descKey: 'packs.image.desc',
-    status: 'declared',
+    status: 'wired',
     domain: 'image',
-    intents: [
-      {
-        action: 'design',
-        phrases: ['做张海报', '设计 logo', '配图', '封面图', 'banner'],
-        keywords: ['海报', 'logo', '插画', '封面', '配图', 'poster', 'image design'],
-      },
-    ],
-    actions: [{ id: 'design', labelKey: 'packs.image.action.design', producesFiles: false }],
-    tools: ['image_generate', 'packs.execute'],
-    permissions: { approval: 'none', scopes: ['provider.image'] },
+    intents: [{ action: 'design', phrases: ['封面卡片', 'svg cover'], keywords: ['svg'] }],
+    actions: [{ id: 'design', label: 'SVG', producesFiles: true }],
+    tools: ['packs.execute'],
+    permissions: { approval: 'none', scopes: ['workspace.write'] },
     preview: { kind: 'none', inChat: true },
     params: [
-      { key: 'prompt', type: 'text', default: '', labelKey: 'packs.field.prompt' },
-      { key: 'size', type: 'select', default: '1024x1024', options: ['1024x1024', '1536x1024', '1024x1536'], labelKey: 'packs.field.size' },
+      { key: 'title', type: 'string', default: 'Cover', labelKey: 'packs.image.field.title' },
+      { key: 'size', type: 'select', default: '1024x1024', options: ['1024x1024', '1536x1024', '1024x1536'], labelKey: 'packs.image.field.size' },
     ],
-    defaults: { prompt: '', size: '1024x1024' },
-    acceptance: ['产出真实图片文件并登记产物'],
-    degradation: { mode: 'explicit-fail', reasonKey: 'packs.image.degraded' },
-    blockers: [
-      { missing: '图像 provider 路由（模型档案声明 image 输出）', reasonKey: 'packs.image.blocker.provider' },
-      { missing: 'packs.execute 的 image 动作分支', reasonKey: 'packs.image.blocker.executor' },
-    ],
+    defaults: { title: 'Cover', size: '1024x1024' },
+    acceptance: ['离线生成 SVG 文件'],
+    degradation: { mode: 'explicit-fail', reasonKey: 'packs.image.desc' },
   },
-
-  // ── 5. 数据库设计与开发（仅声明）──────────────────────────────────────
   {
     id: 'database-design',
     nameKey: 'packs.database.name',
     descKey: 'packs.database.desc',
-    status: 'declared',
+    status: 'wired',
     domain: 'database',
-    intents: [
-      {
-        action: 'schema',
-        phrases: ['设计数据库', '建表语句', '数据库 schema', 'er 图'],
-        keywords: ['数据库', '建表', 'sql', 'schema', 'erd', 'migration', '索引'],
-      },
-    ],
-    actions: [{ id: 'schema', labelKey: 'packs.database.action.schema', producesFiles: false }],
-    tools: ['file_write', 'shell_exec'],
-    permissions: { approval: 'ask', scopes: ['workspace.write', 'db.connect(未接线)'] },
-    preview: { kind: 'plan', inChat: true },
+    intents: [{ action: 'schema', phrases: ['建表语句', 'sqlite schema'], keywords: ['sqlite ddl'] }],
+    actions: [{ id: 'schema', label: 'SQLite DDL', producesFiles: true }],
+    tools: ['packs.execute'],
+    permissions: { approval: 'none', scopes: ['workspace.write'] },
+    preview: { kind: 'none', inChat: true },
     params: [
-      { key: 'engine', type: 'select', default: 'postgres', options: ['postgres', 'mysql', 'sqlite'], labelKey: 'packs.database.field.engine' },
-      { key: 'content', type: 'text', default: '', labelKey: 'packs.database.field.content' },
+      { key: 'table', type: 'string', default: 'items', labelKey: 'packs.database.field.table' },
+      { key: 'columns', type: 'text', default: 'id INTEGER\nname TEXT', labelKey: 'packs.database.field.columns' },
     ],
-    defaults: { engine: 'postgres', content: '' },
-    acceptance: ['产出可执行的 DDL 文件 + ER 描述'],
-    degradation: { mode: 'plan-only', reasonKey: 'packs.database.degraded' },
-    blockers: [
-      { missing: '真实数据库连接器（psql/mysql/sqlite 驱动）', reasonKey: 'packs.database.blocker.driver' },
-      { missing: '迁移回滚与影子库校验', reasonKey: 'packs.database.blocker.rollback' },
-    ],
+    defaults: { table: 'items', columns: 'id INTEGER\nname TEXT' },
+    acceptance: ['离线生成 SQLite DDL 文件'],
+    degradation: { mode: 'explicit-fail', reasonKey: 'packs.database.desc' },
   },
-
-  // ── 6. 后端开发（仅声明）──────────────────────────────────────────────
   {
     id: 'backend-dev',
     nameKey: 'packs.backend.name',
     descKey: 'packs.backend.desc',
-    status: 'declared',
+    status: 'wired',
     domain: 'backend',
-    intents: [
-      {
-        action: 'scaffold',
-        phrases: ['写个接口', '搭后端', 'rest api', 'graphql 服务'],
-        keywords: ['后端', '接口', 'api', 'server', 'endpoint', 'crud', '鉴权'],
-      },
-    ],
-    actions: [{ id: 'scaffold', labelKey: 'packs.backend.action.scaffold', producesFiles: false }],
-    tools: ['file_write', 'shell_exec', 'git'],
-    permissions: { approval: 'ask', scopes: ['workspace.write', 'process.exec'] },
-    preview: { kind: 'plan', inChat: true },
+    intents: [{ action: 'openapi', phrases: ['接口契约', 'openapi contract'], keywords: ['openapi 3.1 get'] }],
+    actions: [{ id: 'openapi', label: 'OpenAPI 3.1 GET', producesFiles: true }],
+    tools: ['packs.execute'],
+    permissions: { approval: 'none', scopes: ['workspace.write'] },
+    preview: { kind: 'none', inChat: true },
     params: [
-      { key: 'stack', type: 'select', default: 'rust-axum', options: ['rust-axum', 'node-fastify', 'python-fastapi'], labelKey: 'packs.backend.field.stack' },
-      { key: 'content', type: 'text', default: '', labelKey: 'packs.backend.field.content' },
+      { key: 'title', type: 'string', default: 'Items API', labelKey: 'packs.backend.field.title' },
+      { key: 'path', type: 'string', default: '/items', labelKey: 'packs.backend.field.path' },
     ],
-    defaults: { stack: 'rust-axum', content: '' },
-    acceptance: ['脚手架可编译 + 至少一个端点有集成测试'],
-    degradation: { mode: 'plan-only', reasonKey: 'packs.backend.degraded' },
-    blockers: [
-      { missing: '项目模板库与依赖预热（离线可编译）', reasonKey: 'packs.backend.blocker.template' },
-      { missing: '端口占用/依赖下载失败的恢复策略', reasonKey: 'packs.backend.blocker.recovery' },
-    ],
+    defaults: { title: 'Items API', path: '/items' },
+    acceptance: ['离线生成 OpenAPI 3.1 GET 文件'],
+    degradation: { mode: 'explicit-fail', reasonKey: 'packs.backend.desc' },
   },
-
-  // ── 7. 前端开发（仅声明）──────────────────────────────────────────────
   {
     id: 'frontend-dev',
     nameKey: 'packs.frontend.name',
     descKey: 'packs.frontend.desc',
-    status: 'declared',
+    status: 'wired',
     domain: 'frontend',
-    intents: [
-      {
-        action: 'page',
-        phrases: ['做个页面', '写个组件', '前端页面', 'landing page'],
-        keywords: ['前端', '页面', '组件', 'vue', 'react', 'css', 'layout'],
-      },
-    ],
-    actions: [{ id: 'page', labelKey: 'packs.frontend.action.page', producesFiles: false }],
-    tools: ['file_write', 'shell_exec', 'frontend-preview'],
-    permissions: { approval: 'ask', scopes: ['workspace.write', 'process.exec'] },
-    preview: { kind: 'plan', inChat: true },
+    intents: [{ action: 'page', phrases: ['静态页面', 'static page'], keywords: ['html'] }],
+    actions: [{ id: 'page', label: 'HTML', producesFiles: true }],
+    tools: ['packs.execute'],
+    permissions: { approval: 'none', scopes: ['workspace.write'] },
+    preview: { kind: 'none', inChat: true },
     params: [
-      { key: 'framework', type: 'select', default: 'vue3', options: ['vue3', 'react', 'static-html'], labelKey: 'packs.frontend.field.framework' },
-      { key: 'content', type: 'text', default: '', labelKey: 'packs.frontend.field.content' },
+      { key: 'title', type: 'string', default: 'Overview', labelKey: 'packs.frontend.field.title' },
+      { key: 'content', type: 'text', default: 'Hello', labelKey: 'packs.frontend.field.content' },
     ],
-    defaults: { framework: 'vue3', content: '' },
-    acceptance: ['产出可运行页面（typecheck 通过 + 预览不白屏）'],
-    degradation: { mode: 'plan-only', reasonKey: 'packs.frontend.degraded' },
-    blockers: [
-      { missing: '脚手架模板 + 依赖安装缓存', reasonKey: 'packs.frontend.blocker.template' },
-      { missing: '视觉验收（截图基线对比）未接入', reasonKey: 'packs.frontend.blocker.visual' },
-    ],
+    defaults: { title: 'Overview', content: 'Hello' },
+    acceptance: ['离线生成 HTML 文件'],
+    degradation: { mode: 'explicit-fail', reasonKey: 'packs.frontend.desc' },
   },
 ]
 

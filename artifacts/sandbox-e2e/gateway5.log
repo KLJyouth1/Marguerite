@@ -1,0 +1,33 @@
+﻿marguerite-core.exe : [2m2026-11-11T01:40:25.208066Z[0m [32m INFO[0m [2mmarguerite_core::cli::program[0m[2m:[0m
+ Marguerite 启动 (mode: Subcommand("gateway"))
+所在位置 行:15 字符: 4048
++ ... ngine\src'; & 'D:\cargo-target-sandbox\debug\marguerite-core.exe' gat ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([2m2026-11-11T...and("gateway")):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[2m2026-11-11T01:40:25.209441Z[0m [32m INFO[0m [2mmarguerite_core::cli::program[0m[2m:[0m 执行子命令: gateway
+[2m2026-11-11T01:40:25.242455Z[0m [32m INFO[0m [2mmarguerite_core::gateway::server[0m[2m:[0m 插件装配完成（仅状态展示；槽位执行未
+启用） [3mmanifests[0m[2m=[0m19 [3mpatches[0m[2m=[0m1 [3massembled[0m[2m=[0m1 [3mapplied[0m[2m=[0m1 [3msk
+ipped[0m[2m=[0m1 [3merrors[0m[2m=[0m0
+[2m2026-11-11T01:40:25.251858Z[0m [32m INFO[0m [2mmarguerite_core::gateway::server[0m[2m:[0m Marguerite 网关已启动（仅
+回环 127.0.0.1，绝不暴露公网） [3maddr[0m[2m=[0m127.0.0.1:18799 [3mwebui[0m[2m=[0mD:\Downloads\Marguerite\webui/dist [3m
+py_engine[0m[2m=[0mfalse
+[2m2026-11-11T01:40:25.256244Z[0m [32m INFO[0m [2mmarguerite.schedule[0m[2m:[0m 独立调度器已启动（不依赖对话回合） [3minterval_
+ms[0m[2m=[0m30000
+[2m2026-11-11T01:40:25.298121Z[0m [33m WARN[0m [2mmarguerite_core::kb::gateway[0m[2m:[0m KB 启动自检发现来源漂移：已写重建标记（本
+次不自动重建） [3mdrifts[0m[2m=[0m13 [3mneeds_rebuild[0m[2m=[0m13 [3mmissing[0m[2m=[0m0 [3mmarker[0m[2m=[0mC:\
+Users\Administrator\AppData\Local\Marguerite\kb\rebuild_required.json
+[2m2026-11-11T01:40:26.327500Z[0m [32m INFO[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m 侧车运行时事实（排障请对照这三行
+：改源 ≠ 改运行） [3mpython[0m[2m=[0mD:\cargo-target-sandbox\debug\resources\python\python.exe [3mpython_cfg[0m[2m=[0m
+D:\cargo-target-sandbox\debug\resources\python\python.exe [3mpyengine_src[0m[2m=[0md:\Downloads\Marguerite\pyengine
+\src
+[2m2026-11-11T01:40:26.327861Z[0m [33m WARN[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m 侧车缺 numpy：本地 ML 
+路由（V4 Phase 3）会被禁用并回退 default-tier；聊天可用但「本地智能路由」静默失效 [3mmodule[0m[2m=[0m"numpy" [3mpython[0m[2m=[0mD:\cargo-tar
+get-sandbox\debug\resources\python\python.exe
+[2m2026-11-11T01:40:26.333334Z[0m [32m INFO[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m Python 侧车已套用 Job
+ Object 内存围栏 [3mlimit_mb[0m[2m=[0m4096
+[2m2026-11-11T01:40:26.333370Z[0m [32m INFO[0m [2mmarguerite_core::pyengine::sidecar[0m[2m:[0m Python 侧车子进程已 sp
+awn [3mport[0m[2m=[0m55378 [3mpid[0m[2m=[0m27140 [3mpython[0m[2m=[0mD:\cargo-target-sandbox\debug\resources
+\python\python.exe [3mout[0m[2m=[0mD:\temp\marguerite-sidecar\sidecar-55378.out.log [3merr[0m[2m=[0mD:\temp\mar
+guerite-sidecar\sidecar-55378.err.log

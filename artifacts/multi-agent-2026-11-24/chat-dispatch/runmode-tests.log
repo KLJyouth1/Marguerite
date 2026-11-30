@@ -1,0 +1,162 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [32m✓[39m src/composables/chat/permissionTier.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/components/chat/ChatComposerPlanMode.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m src/components/chat/RunModePanel.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 179[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mstays in the document flow with no floating variant
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mrequests expansion before pointer, focus, and input interactions
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mprevents collapse while a composer control owns focus or a popover is open
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mretains attachment DOM while the visual region retracts
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= [
+  {
+    kind: [32m'inline'[39m,
+    local_id: [33m1[39m,
+    name: [32m'synthetic.txt'[39m,
+    mime: [32m'text/plain'[39m,
+    size: [33m12[39m,
+    data: [32m'c3ludGhldGlj'[39m
+  }
+]  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mshows an accessible Coding ON chip that requests disabling the global mode
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mhides the Coding mode chip while off and disables it during a pending update
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mhides the Coding mode chip while off and disables it during a pending update
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mpreserves the original single stop control while streaming
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses the more-actions menu on outside pointerdown
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses Run mode & routing on outside pointerdown
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mkeeps the more-actions menu open when clicking inside it
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mkeeps only one composer popover open at a time
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mkeeps orchestration panels mutually exclusive with run-mode and with each other
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mcloses every open popover when the composer collapses
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... > 
+  at <App>
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mshows a custom lock tooltip while the sandbox is locked (chip stays enabled for routing/plan)
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mexports from the more-actions menu and closes the menu
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLocked" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Missing required prop: "runModeLockMessage" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[Vue warn]: Invalid prop: type check failed for prop "runModeLockMessage". Expected String with value "undefined", got Undefined  
+  at <RunModePanel open=false onUpdate:open=fn run-mode="safe"  ... > 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mshows keepalive only when supported and enables it after the session is materialized
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mshows keepalive only when supported and enables it after the session is materialized
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mshows keepalive only when supported and enables it after the session is materialized
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.popovers.test.ts[2m > [22m[2mChatComposer popovers[2m > [22m[2mrefreshes and shows the current keepalive state inside the existing menu
+[22m[39m[Vue warn]: Missing required prop: "canStop" 
+  at <ChatComposer modelValue="" onUpdate:modelValue=fn<onUpdate:modelValue> attachments= []  ... >
+[RPC] No client for event subscription: models.changed
+
+ [32m✓[39m src/components/chat/ChatComposer.popovers.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 436[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[32m46 passed[39m[22m[90m (46)[39m
+[2m   Start at [22m 22:51:04
+[2m   Duration [22m 2.46s[2m (transform 1.47s, setup 0ms, import 2.45s, tests 646ms, environment 1.82s)[22m
+
+VITEST_EXIT=0

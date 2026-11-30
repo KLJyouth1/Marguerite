@@ -1,0 +1,1 @@
+[UPGRADE_GUARD_READ_ONLY] UPGRADE_PREFLIGHT_FAILED: 读取已有存储失败 D:\Downloads\Marguerite\artifacts\attachment-evidence-2026-11-11\guard-race\data\race-live.json: 系统找不到指定的文件。 (os error 2)；已拒绝正常启动，migrate/seed/save 均未执行

@@ -1,0 +1,16 @@
+﻿== run start 2026-11-11T09:55:25.6316283+08:00
+node : [client] FAILED: Error: 等待助手回复超时（240000ms）；最后历史页: {"type":"res","id":"124","ok":true,"payload":{"messages":[{"ro
+le":"user","text":"请阅读附件 probe-secret.txt，原样复述文件里的独有字符串（形如 MARGUERITE-PROBE-...）。","timestamp":1794362301839,"ts":17943
+62301839,"id":"hist-0","message_id":"hist-0","attachments":[{"name":"probe-secret.txt","mime":"text/plain","size":562,"
+sha256_ref":"9db7d1d13f92"}]},{"role":"assistant","text":"计划执行结束：计划执行失败：没有可交付的完成步骤。","timestamp":1794362344826,"ts":179
+4362344826,"id":"hist-1","message_id":"hist-1"}],"has_more":false,"hasMore":false,"oldest_cursor":"idx:0","oldestCursor
+":"idx:0","newest_cursor":"idx:1","newestCursor":"idx:1","canonical_available":true,"canonicalAvailable":true,"canonica
+l_complete":true,"canonicalComplete":true,"session_exists":true,"sessionExists":true,"returned":2,"total":2}}
+所在位置 D:\Downloads\Marguerite\artifacts\attachment-evidence-2026-11-11\run-real-machine.ps1:76 字符: 5
++     node (Join-Path $here 'chat-send-attachment.mjs') *>&1 |
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([client] FAILED...":2,"total":2}}:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+== run end 2026-11-11T10:02:23.4398905+08:00 exit=1

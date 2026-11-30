@@ -214,6 +214,46 @@ afterEach(() => {
 })
 
 describe('SkillsView stats navigation', () => {
+  it('requires preview and a separate confirmation for an official package', async () => {
+    const { app, el, rpcCall, loadData } = await mountSkillsView()
+    const input = el.querySelector<HTMLInputElement>('input[type=file]')!
+    const panel = input.closest('details')!
+    const select = (name: string) => {
+      Object.defineProperty(input, 'files', { configurable: true, value: [new File(['test'], name)] })
+      input.dispatchEvent(new Event('change'))
+    }
+    select('invalid.txt')
+    await vi.waitFor(() => expect(panel.querySelector('[role=status]')?.textContent).toContain('local-skill-router.zip'))
+    expect(panel.querySelector('button')).toBeNull()
+    rpcCall.mockResolvedValueOnce({ success: false, message: 'SHA-256 mismatch' })
+    select('changed.zip')
+    await vi.waitFor(() => expect(panel.textContent).toContain('SHA-256 mismatch'))
+    expect(panel.querySelector('button')).toBeNull()
+    rpcCall.mockResolvedValueOnce({ success: true, name: 'local-skill-router', sha256: 'verified-digest', description: 'Preview' })
+    select('local-skill-router.zip')
+    await vi.waitFor(() => expect(panel.textContent).toContain('verified-digest'))
+    expect(rpcCall).toHaveBeenLastCalledWith('skills.install', { source: 'official-package', action: 'preview', package: 'dGVzdA==' })
+    rpcCall.mockResolvedValueOnce({ success: true, message: 'installed on disk' })
+    loadData.mockClear()
+    panel.querySelector('button')!.click()
+    await vi.waitFor(() => expect(panel.textContent).toContain('installed on disk'))
+    expect(rpcCall).toHaveBeenLastCalledWith('skills.install', { source: 'official-package', action: 'install', package: 'dGVzdA==' })
+    expect(loadData).toHaveBeenCalled()
+    app.unmount()
+  })
+
+  it('shows official skill directories in the existing community tab', async () => {
+    const { app, el, nextTick } = await mountSkillsView()
+    el.querySelector<HTMLButtonElement>('#sk-tab-community')!.click()
+    await nextTick()
+    const guide = el.querySelector('#sk-panel-community details')!
+    expect(Array.from(guide.querySelectorAll('a'), a => a.href)).toEqual([
+      'https://skillhub.tencent.com/skills', 'https://skills.aliyun.com/',
+    ])
+    expect(guide.textContent).toContain('does not install a skill')
+    app.unmount()
+  })
+
   it('returns to Installed when a status tile is clicked from Community', async () => {
     const { app, el, nextTick, setStatusFilter } = await mountSkillsView()
     const installedPanel = el.querySelector<HTMLElement>('#sk-panel-skills')

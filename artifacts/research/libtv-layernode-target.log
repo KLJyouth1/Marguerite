@@ -1,0 +1,47 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/design/components/LayerNode.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+[90mstderr[2m | src/design/components/LayerNode.test.ts[2m > [22m[2mLayerNode Studio media[2m > [22m[2mshows a visible media error instead of a broken Studio URL
+[22m[39m[design-layer] media resolution failed studio://st_1/as_missing Error: Studio media 404: /api/studio/media/st_1/as_missing
+    at resolveLayerMedia (D:/Downloads/Marguerite/webui/src/design/media.ts:18:27)
+    at immediate (D:/Downloads/Marguerite/webui/src/design/components/LayerNode.vue:85:24)
+
+ [31m❯[39m src/design/components/LayerNode.test.ts [2m([22m[2m3 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 129[2mms[22m[39m
+     [32m✓[39m resolves a stable Studio reference before binding the image source[32m 68[2mms[22m[39m
+     [32m✓[39m shows a visible media error instead of a broken Studio URL[32m 55[2mms[22m[39m
+[31m     [31m×[31m keeps ordinary image URLs unchanged[39m[32m 5[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/design/components/LayerNode.test.ts[2m > [22mLayerNode Studio media[2m > [22mkeeps ordinary image URLs unchanged
+[31m[1mAssertionError[22m: expected undefined to be 'data:image/png;base64,AA==' // Object.is equality[39m
+
+[32m- Expected:[39m
+"data:image/png;base64,AA=="
+
+[31m+ Received:[39m
+undefined
+
+[36m [2m❯[22m src/design/components/LayerNode.test.ts:[2m83:60[22m[39m
+    [90m 81|[39m     [35mawait[39m [34mnextTick[39m()
+    [90m 82|[39m
+    [90m 83|[39m     expect(host.querySelector('img')?.getAttribute('src')).toBe('data:…
+    [90m   |[39m                                                            [31m^[39m
+    [90m 84|[39m     [34mexpect[39m(fetchMock)[33m.[39mnot[33m.[39m[34mtoHaveBeenCalled[39m()
+    [90m 85|[39m     app[33m.[39m[34munmount[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (3)[39m
+[2m   Start at [22m 17:24:27
+[2m   Duration [22m 811ms[2m (transform 162ms, setup 0ms, import 264ms, tests 129ms, environment 271ms)[22m
+

@@ -1,0 +1,14 @@
+[relay] RIFT STRIKE WebSocket relay on ws://0.0.0.0:3016/ws?room=ROOM&pid=ID
+[relay] health: http://localhost:3016/health
+[relay] RIFT-D-01: b76cb346-9c01-4bd4-945b-8ef6a2319a37 joined => 1 peers
+[relay] RIFT-D-01: 06b77cee-3eca-48ad-b844-6fcc3c1e5e76 joined => 1 peers
+[relay] RIFT-D-01: e23668fd-897c-4ad9-9ef1-2f8b22bc3295 joined => 1 peers
+[relay] RIFT-D-01: 5dffc483-c22e-499c-98fe-e0f443928a3f joined => 2 peers
+[relay] RIFT-PAUSE: a751fcb6-ada3-47c8-8cc1-d90ed9ae5cb2 joined => 1 peers
+[relay] RIFT-PAUSE: a751fcb6-ada3-47c8-8cc1-d90ed9ae5cb2 joined => 1 peers
+[relay] RIFT-PAUSE: 03bc9dec-3b00-4cd7-8dcd-23bea19dec66 joined => 1 peers
+[relay] RIFT-PAUSE: 03bc9dec-3b00-4cd7-8dcd-23bea19dec66 joined => 1 peers
+[relay] RIFT-PAUSE: 9d21df17-f283-49ee-b879-bb23d83c40aa joined => 1 peers
+[relay] RIFT-PAUSE: 9d21df17-f283-49ee-b879-bb23d83c40aa joined => 1 peers
+[relay] RIFT-PAUSE: 6ea68f03-1d81-4601-9521-bbb58c93eb1c joined => 1 peers
+[relay] RIFT-PAUSE: 6ea68f03-1d81-4601-9521-bbb58c93eb1c joined => 1 peers

@@ -1,0 +1,1 @@
+[UPGRADE_GUARD_READ_ONLY] UPGRADE_PREFLIGHT_FAILED: 创建备份根失败 D:\Downloads\Marguerite\artifacts\attachment-evidence-2026-11-11\guard-scenarios\S5b_backup_uncreatable\blocked-root\upgrade-20261111T024539.828Z-25076-0: 当文件已存在时，无法创建该文件。 (os error 183)；已拒绝正常启动，migrate/seed/save 均未执行

@@ -1,0 +1,26 @@
+W1122 16:22:02.953000 21804 site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
+[models] emilianJR/epiCRealism -> D:\Downloads\Marguerite\.cache\animatediff-models\emilianJR--epiCRealism
+Returning existing local_dir `D:\Downloads\Marguerite\.cache\animatediff-models\emilianJR--epiCRealism` as remote repo cannot be accessed in `snapshot_download` (429 Client Error: Too Many Requests for url: https://hf-mirror.com/api/models/emilianJR/epiCRealism/revision/main (Request ID: Root=1-6b02a62e-36d8dba641130b9c28ef0a3b;6e41b45c-f328-42d1-a688-0edbf25bf8b0)
+
+We had to rate limit you, you hit the quota of 10000 api requests per 5 minutes period. Enable "Higher Hub rate limits" in your organization's Network Security settings (https://huggingface.co/organizations/ci-org/settings/network-security) to get higher limits. See https://huggingface.co/docs/hub/rate-limits).
+[models] guoyww/animatediff-motion-adapter-v1-5-2 -> D:\Downloads\Marguerite\.cache\animatediff-models\guoyww--animatediff-motion-adapter-v1-5-2
+Returning existing local_dir `D:\Downloads\Marguerite\.cache\animatediff-models\guoyww--animatediff-motion-adapter-v1-5-2` as remote repo cannot be accessed in `snapshot_download` (429 Client Error: Too Many Requests for url: https://hf-mirror.com/api/models/guoyww/animatediff-motion-adapter-v1-5-2/revision/main (Request ID: Root=1-6b02a62e-06403f73501d2d095b2748c9;91660479-c639-49e6-8543-de19e870c929)
+
+We had to rate limit you, you hit the quota of 10000 api requests per 5 minutes period. Enable "Higher Hub rate limits" in your organization's Network Security settings (https://huggingface.co/organizations/ci-org/settings/network-security) to get higher limits. See https://huggingface.co/docs/hub/rate-limits).
+[models] ByteDance/AnimateDiff-Lightning -> D:\Downloads\Marguerite\.cache\animatediff-models\ByteDance--AnimateDiff-Lightning
+Returning existing local_dir `D:\Downloads\Marguerite\.cache\animatediff-models\ByteDance--AnimateDiff-Lightning` as remote repo cannot be accessed in `snapshot_download` (429 Client Error: Too Many Requests for url: https://hf-mirror.com/api/models/ByteDance/AnimateDiff-Lightning/revision/main (Request ID: Root=1-6b02a62f-0629b04d0b765fb47b815013;d2025619-0c78-4343-88d2-67f1135732de)
+
+We had to rate limit you, you hit the quota of 10000 api requests per 5 minutes period. Enable "Higher Hub rate limits" in your organization's Network Security settings (https://huggingface.co/organizations/ci-org/settings/network-security) to get higher limits. See https://huggingface.co/docs/hub/rate-limits).
+[load] motion adapter
+The config attributes {'motion_activation_fn': 'geglu', 'motion_attention_bias': False, 'motion_cross_attention_dim': None} were passed to MotionAdapter, but are not expected and will be ignored. Please verify your config.json configuration file.
+[load] lightning motion module
+[load] base pipeline
+Keyword arguments {'safety_checker': None, 'requires_safety_checker': False} are not expected by AnimateDiffPipeline and will be ignored.
+Loading pipeline components...:   0%|          | 0/6 [00:00<?, ?it/s]D:\Downloads\Marguerite\.venv-video14\Lib\site-packages\transformers\models\clip\feature_extraction_clip.py:30: FutureWarning: The class CLIPFeatureExtractor is deprecated and will be removed in version 5 of Transformers. Please use CLIPImageProcessor instead.
+  warnings.warn(
+`torch_dtype` is deprecated! Use `dtype` instead!
+You are using a model of type clip_text_model to instantiate a model of type clip. This is not supported for all configurations of models and can yield errors.
+Loading pipeline components...:  33%|███▎      | 2/6 [00:00<00:01,  3.36it/s]Loading pipeline components...:  50%|█████     | 3/6 [00:00<00:00,  4.10it/s]Loading pipeline components...:  67%|██████▋   | 4/6 [00:03<00:02,  1.28s/it]Loading pipeline components...: 100%|██████████| 6/6 [00:04<00:00,  1.42it/s]Loading pipeline components...: 100%|██████████| 6/6 [00:04<00:00,  1.46it/s]
+[generate] 640x360 frames=16 steps=4 guidance=1.0 seed=20261221
+  0%|          | 0/4 [00:00<?, ?it/s] 25%|██▌       | 1/4 [00:20<01:01, 20.38s/it] 50%|█████     | 2/4 [00:39<00:39, 19.67s/it] 75%|███████▌  | 3/4 [00:58<00:19, 19.40s/it]100%|██████████| 4/4 [01:15<00:00, 18.52s/it]100%|██████████| 4/4 [01:15<00:00, 18.95s/it]
+[OK] D:\Downloads\Marguerite\deliverables\media-1116\ai-series\shots\EP21.mp4 (85920 bytes, 84.5s)

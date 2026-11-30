@@ -12,6 +12,19 @@ from pathlib import Path
 from opensquilla.paths import default_opensquilla_home
 
 
+_LOCAL_SOURCES = {
+    "workbuddy": Path(".workbuddy/skills"),
+    "autoclaw": Path(".sclaw/agent/skills"),
+}
+
+
+def local_skill_source(root: Path) -> str | None:
+    for source, suffix in _LOCAL_SOURCES.items():
+        if root.match(str(suffix)):
+            return source
+    return None
+
+
 def default_managed_skills_dir() -> Path:
     """Return the default managed-skills directory.
 
@@ -119,5 +132,8 @@ def resolve_skill_layer_dirs(
         managed_dir=managed_dir,
         personal_agents_dir=personal_agents_dir,
         project_agents_dir=project_agents_dir,
-        extra_dirs=list(extra_dirs or []),
+        extra_dirs=[
+            project_root / path.expanduser() if local_skill_source(path) else path
+            for path in extra_dirs or []
+        ],
     )

@@ -423,9 +423,9 @@ gateway in the same job (tracked as follow-up, not silently claimed).
 
 | Gate | Result |
 |---|---|
-| `cargo test -p marguerite-core --lib` | 5594 passed / 7 failed / 38 ignored (measured 2026-11-06; ignored upper bound refreshed 2026-11-25) |
+| `cargo test -p marguerite-core --lib` | 6614 passed / 0 failed / 42 ignored (measured 2026-11-29) |
 | core integration tests (`core/tests/{e2e,plugin_manifest_gate,plugin_patch_gate,tui_model_panel}`) | offline and deterministic; `third_party_integration` is `[SKIP]` when `third_party/` is absent (a skip is never counted as a pass) |
-| `webui` unit tests (Vitest) | 6426 passed / 0 failed (685 files), full run measured 2026-11-24; 6,428 tests total with 2 skipped |
+| `webui` unit tests (Vitest) | 6531 passed / 0 failed (700 files), full run measured 2026-11-29; 6,533 tests total with 2 skipped |
 | `pyengine` unit tests (pytest, `tests/unit`) | 834 passed / 1 failed / 7 skipped (15.02s, measured 2026-11-06) |
 | `pyengine` gateway contracts (pytest, `tests/test_gateway`) | unverified in this run: progress stopped at 55% without a pytest summary; no current pass/fail/skip counts |
 | `pyengine` contract family (pytest, `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}`) | 4445 passed / 12 failed / 391 skipped (six suites measured separately, 2026-11-06) |

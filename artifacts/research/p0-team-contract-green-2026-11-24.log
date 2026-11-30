@@ -1,0 +1,80 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/components/chat/ChatComposer.delivery-squad.test.ts src/components/chat/ChatComposer.orchestration.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mrenders the four orchestration buttons
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mdismisses the team picker from trigger on Escape and restores focus
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mdismisses the team picker from option on Escape and restores focus
+[22m[39m[RPC] No client for event subscription: models.changed
+
+ [32m✓[39m src/components/chat/ChatComposer.delivery-squad.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 147[2mms[22m[39m
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mkeeps the team picker open for composing Escape and unrelated keys
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mshows the agent count badge when agents are selected
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mpicking an agent emits updateOrchestration with the subagent form
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mpicking an expert team emits updateOrchestration with the expert form
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mclicking a selected team again removes it (back to single)
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2msupports selecting multiple expert teams at once
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mopens orchestration panels mutually exclusively
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mswarm toggle emits updateOrchestration with the swarm form
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mswarm toggle emits updateOrchestration with the swarm form
+[22m[39m[RPC] No client for event subscription: session.event.step_start
+[RPC] No client for event subscription: session.event.step_finish
+[RPC] No client for event subscription: session.event.task_group.waiting
+[RPC] No client for event subscription: session.event.task_group.synthesizing
+[RPC] No client for event subscription: session.event.task_group.done
+[RPC] No client for event subscription: session.event.task_group.failed
+[RPC] No client for event subscription: session.event.subagent_completion
+[RPC] No client for event subscription: session.event.done
+[RPC] No client for event subscription: *
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mcapability panel toggles capabilities and no longer duplicates the mode matrix
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mcloses open popovers before submitting on send
+[22m[39m[RPC] No client for event subscription: models.changed
+
+[90mstderr[2m | src/components/chat/ChatComposer.orchestration.test.ts[2m > [22m[2mChatComposer orchestration wiring[2m > [22m[2mcloses open popovers before submitting on send
+[22m[39m[RPC] No client for event subscription: session.event.step_start
+[RPC] No client for event subscription: session.event.step_finish
+[RPC] No client for event subscription: session.event.task_group.waiting
+[RPC] No client for event subscription: session.event.task_group.synthesizing
+[RPC] No client for event subscription: session.event.task_group.done
+[RPC] No client for event subscription: session.event.task_group.failed
+[RPC] No client for event subscription: session.event.subagent_completion
+[RPC] No client for event subscription: session.event.done
+[RPC] No client for event subscription: *
+
+ [32m✓[39m src/components/chat/ChatComposer.orchestration.test.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 348[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m17 passed[39m[22m[90m (17)[39m
+[2m   Start at [22m 10:23:05
+[2m   Duration [22m 2.10s[2m (transform 1.77s, setup 0ms, import 2.56s, tests 495ms, environment 612ms)[22m
+
+TEAM_CONTRACT_GREEN_EXIT=0

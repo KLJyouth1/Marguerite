@@ -1,0 +1,10 @@
+ledger: verify_all_dispatch_items = 61 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 61 dispatched checks
+  ok README.md: states 61
+  ok README.zh-Hans.md: states 61
+  ok AGENTS.md: states 61
+  ok docs/agents/02-build-and-test.md: states 61
+  ok docs/agents/08-kickoff-contract.md: states 61
+  ok docs/agents/skills/marguerite-kickoff-contract/SKILL.md: states 61
+RESULT PASS dispatched=61 declarations=6 ledger == verify.sh == every document
+GATE_FACTS_EXIT=0

@@ -1,0 +1,26 @@
+﻿[
+  {
+    "text": "Director剧本 ·",
+    "cls": "nav__item ",
+    "border": "rgba(0, 0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "outline": "none 3px rgb(88, 100, 116)",
+    "boxShadow": "none",
+    "ariaCurrent": null,
+    "focused": false,
+    "activeTag": "BODY",
+    "activeClass": ""
+  },
+  {
+    "text": "资产库跨工程资产与落盘核",
+    "cls": "nav__item nav__item--active",
+    "border": "rgba(26, 86, 219, 0.16)",
+    "bg": "rgba(26, 86, 219, 0.09)",
+    "outline": "none 3px rgb(26, 86, 219)",
+    "boxShadow": "none",
+    "ariaCurrent": "page",
+    "focused": false,
+    "activeTag": "BODY",
+    "activeClass": ""
+  }
+]

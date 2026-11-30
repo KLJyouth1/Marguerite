@@ -1,0 +1,141 @@
+   Compiling marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6m 09s
+     Running unittests src\lib.rs (E:/cargo-target-e2e\debug\deps\marguerite_core-d2c5c5835850cda7.exe)
+
+running 1 test
+test gateway::chat::tests::upstream_402_reaches_client_as_terminal_error_frame ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6553 filtered out; finished in 2.48s
+
+     Running unittests src\main.rs (E:/cargo-target-e2e\debug\deps\marguerite_core-11d91a0c7bebed59.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests\animation_pipelines_e2e.rs (E:/cargo-target-e2e\debug\deps\animation_pipelines_e2e-9da4aa827a5f2038.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\auto_expand.rs (E:/cargo-target-e2e\debug\deps\auto_expand-23b918d8b02b6740.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\budget_ledger.rs (E:/cargo-target-e2e\debug\deps\budget_ledger-0847352a6c4864ae.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\capability_contract.rs (E:/cargo-target-e2e\debug\deps\capability_contract-9a7c1de8fbe4e344.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\capability_selection.rs (E:/cargo-target-e2e\debug\deps\capability_selection-972517fb2381862f.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests\chat_turn_panic.rs (E:/cargo-target-e2e\debug\deps\chat_turn_panic-cb1b8815ee9db832.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\cli_bench.rs (E:/cargo-target-e2e\debug\deps\cli_bench-d9ae3f44f0b26d4f.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests\device_authz.rs (E:/cargo-target-e2e\debug\deps\device_authz-7e940635bee0cf0d.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\e2e.rs (E:/cargo-target-e2e\debug\deps\e2e-2fc18b4ece8c1256.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\kb_shard_benchmark.rs (E:/cargo-target-e2e\debug\deps\kb_shard_benchmark-24a0a2a05ef9b2fd.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests\macro_live.rs (E:/cargo-target-e2e\debug\deps\macro_live-2d519ca3a2c982f9.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests\main_agent_capability_upgrade.rs (E:/cargo-target-e2e\debug\deps\main_agent_capability_upgrade-de9a07e28ce2e62f.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\openmotion_skill_bridge.rs (E:/cargo-target-e2e\debug\deps\openmotion_skill_bridge-85937b54ab7be6b3.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests\perf.rs (E:/cargo-target-e2e\debug\deps\perf-f8f28ab1fbf396be.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests\plugin_manifest_gate.rs (E:/cargo-target-e2e\debug\deps\plugin_manifest_gate-57a88202c1013dde.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+     Running tests\plugin_patch_gate.rs (E:/cargo-target-e2e\debug\deps\plugin_patch_gate-6c41ac4d4964d7a5.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests\process_turn_resume.rs (E:/cargo-target-e2e\debug\deps\process_turn_resume-9bf47608c2c58646.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\read_only_cli.rs (E:/cargo-target-e2e\debug\deps\read_only_cli-9893435174fb79cd.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\repo_map_live.rs (E:/cargo-target-e2e\debug\deps\repo_map_live-d7ad15436af26af8.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests\third_party_integration.rs (E:/cargo-target-e2e\debug\deps\third_party_integration-32cba7aca96fdf37.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests\tui_model_panel.rs (E:/cargo-target-e2e\debug\deps\tui_model_panel-92a5c48d175b722b.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+

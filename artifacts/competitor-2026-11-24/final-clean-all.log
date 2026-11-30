@@ -1,0 +1,1420 @@
+START 20:38:42
+############################################################
+# Marguerite 完成前验证闸门  (2026-11-24 20:38:42)
+# 根: /d/Downloads/Marguerite
+# 模式: all +clean
+############################################################
+=== 阶段A：来源可信与调度完整性 ===
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 提交一致性审计 (check-commit-consistency.py) ===
+[PENDING_TRACK] webui/src/composables/useDesktopUpdate.ts:37 frontend-import '@/lib/describeError' -> webui/src/lib/describeError.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/composables/useFreshTaskDraft.ts:2 frontend-import '@/utils/chat/draftSessionKey' -> webui/src/utils/chat/draftSessionKey.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/features/formation/api.ts:50 frontend-import '@/lib/describeError' -> webui/src/lib/describeError.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/main.ts:17 frontend-import './composables/desktopLicenseSync' -> webui/src/composables/desktopLicenseSync.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/router/index.ts:11 frontend-import './chatRoute' -> webui/src/router/chatRoute.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/router/sharedRoutes.ts:20 frontend-import '@/views/market/MarketShell.vue' -> webui/src/views/market/MarketShell.vue  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/router/sharedRoutes.ts:23 frontend-import '@/views/StudioView.vue' -> webui/src/views/StudioView.vue  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/router/sharedRoutes.ts:24 frontend-import '@/views/DesignView.vue' -> webui/src/views/DesignView.vue  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/stores/activeMode.ts:22 frontend-import '@/utils/modeNotice' -> webui/src/utils/modeNotice.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/AgentsView.vue:538 frontend-import '@/lib/describeError' -> webui/src/lib/describeError.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/ArtifactsView.vue:100 frontend-import '@/components/ContentSearchPanel.vue' -> webui/src/components/ContentSearchPanel.vue  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/ChatView.history-auto-retry.test.ts:4 frontend-import '@/utils/chat/historyAutoRetry' -> webui/src/utils/chat/historyAutoRetry.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/ChatView.vue:1272 frontend-import '@/lib/describeError' -> webui/src/lib/describeError.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/ChatView.vue:1412 frontend-import '@/utils/chat/historyAutoRetry' -> webui/src/utils/chat/historyAutoRetry.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/CronView.vue:210 frontend-import '@/lib/describeError' -> webui/src/lib/describeError.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/EngineHealthView.vue:456 frontend-import '@/api/mcpHostStatus' -> webui/src/api/mcpHostStatus.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/EngineHealthView.vue:457 frontend-import '@/api/reuseDecisions' -> webui/src/api/reuseDecisions.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/LogsView.vue:236 frontend-import '@/lib/describeError' -> webui/src/lib/describeError.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/MemoryView.vue:38 frontend-import '@/components/AgentMemoryPanel.vue' -> webui/src/components/AgentMemoryPanel.vue  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/PluginsView.vue:624 frontend-import '@/directives/rovingTabs' -> webui/src/directives/rovingTabs.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/PluginsView.vue:638 frontend-import '@/utils/pluginPresentation' -> webui/src/utils/pluginPresentation.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/ReviewReportView.vue:205 frontend-import '@/api/reviewBaseBranch' -> webui/src/api/reviewBaseBranch.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/SessionsView.vue:215 frontend-import '@/components/sessions/AgentWindowSummary.vue' -> webui/src/components/sessions/AgentWindowSummary.vue  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/SessionsView.vue:228 frontend-import '@/utils/ssh/probeMemory' -> webui/src/utils/ssh/probeMemory.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/SkillsView.vue:477 frontend-import '@/directives/rovingTabs' -> webui/src/directives/rovingTabs.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/SshCollabView.vue:159 frontend-import '@/utils/remoteGateway' -> webui/src/utils/remoteGateway.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/TerminalView.vue:113 frontend-import '@/lib/describeError' -> webui/src/lib/describeError.ts  (exists in worktree, not committed)
+[PENDING_TRACK] webui/src/views/ToolsView.vue:234 frontend-import '@/lib/describeError' -> webui/src/lib/describeError.ts  (exists in worktree, not committed)
+SUMMARY SCANNED=2372 references=5227 PENDING_TRACK=150 referenced_untracked=150 tracked_reference_missing=0 staged_empty=0 unique_untracked_targets=88
+[PASS] tracked source references are present and tracked (PENDING_TRACK=150: present in worktree, not committed)
+[PASS] 提交一致性审计 (check-commit-consistency.py)  (10s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 许可通道指纹与反例 (check-license-channel.py) ===
+SCANNED=12
+[PASS] license public/internal channel and private consumer fingerprints
+[PASS] negative rejected: internal fingerprint spoof: edition fingerprint must be compile-time cfg!(feature = "public")
+[PASS] negative rejected: raw-segment verifier removal: Ed25519 verification must consume signing_input
+[PASS] negative rejected: internal command bypass: internal license commands must return NOT_APPLICABLE
+[PASS] 许可通道指纹与反例 (check-license-channel.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 门禁覆盖审计 (check-gate-coverage.py) ===
+check-wallclock-assertions.py / yes / 1940,1941,1942,1943,1946,1947,1948,1949 / reachable
+check-website-authority.py / yes / 866,867,868,869,872,873,874,875 / reachable
+check-website-claims.py / no / - / orphan
+check-website-links.py / yes / 893,894 / reachable
+check-website-prices.py / yes / 898,899 / reachable
+check-website-publish-surface.py / yes / 879,880,881,882 / reachable
+check-website-runtime.cjs / no / - / orphan
+check-worktree-debt.py / yes / 2137,2138,2139,2140,2144,2148,2149,2150,2154,2157,2158,2161,2165 / reachable
+--- named guards (gate-guard-manifest.json) ---
+check_quality_gate.py / exec=yes / lines=2041 / all_dispatch=yes / reachable
+check_wiring_claims.py / exec=yes / lines=2052 / all_dispatch=yes / reachable
+calibrate_quality_gate.py / exec=yes / lines=2065 / all_dispatch=yes / reachable
+verify_multitenant_ddl.py / exec=yes / lines=2076 / all_dispatch=yes / reachable
+check-change-ownership.py / exec=yes / lines=940 / all_dispatch=yes / reachable
+audit_rpc_surface2.py / exec=yes / lines=578 / all_dispatch=yes / reachable
+audit-wiring.py / exec=yes / lines=587 / all_dispatch=yes / reachable
+audit-gate-strength.py / exec=yes / lines=756 / all_dispatch=yes / reachable
+check_gui_shell_config.py / exec=yes / lines=1374 / all_dispatch=yes / reachable
+check-wallclock-assertions.py / exec=yes / lines=1947,1949 / all_dispatch=yes / reachable
+check-universal-claims.py / exec=yes / lines=1962,1964 / all_dispatch=yes / reachable
+check-drive-policy.py / exec=yes / lines=2099 / all_dispatch=yes / reachable
+check-gate-facts.py / exec=yes / lines=695 / all_dispatch=yes / reachable
+check-action-evidence.py / exec=yes / lines=2121 / all_dispatch=yes / reachable
+check-mcp-honesty.py / exec=yes / lines=1982,1984 / all_dispatch=yes / reachable
+check-lfs-models.py / exec=yes / lines=2007 / all_dispatch=yes / reachable
+check-doc-quality.py / exec=yes / lines=2020 / all_dispatch=yes / reachable
+check-feature-regression.py / exec=yes / lines=663 / all_dispatch=yes / reachable
+UNREGISTERED_CANDIDATES total=9 (INFO only — a new guard must still be added to the manifest by a human)
+SUMMARY SCANNED=56 checkers=56 referenced=49 unreferenced=7
+NAMED_GUARDS total=18 reachable=18
+[PASS] 门禁覆盖审计 (check-gate-coverage.py)  (1s)
+=== 阶段B：独立静态检查（失败继续取证） ===
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 质量守恒静态守卫 (check_quality_gate.py) ===
+[PASS] I1 provisioning never skippable :: is_skippable 恒 false + 复用企图有专门拒绝分支
+[PASS] I1 deployment + smoke are hard prerequisites :: 缺失即拒，且 require_smoke 参与判定
+[PASS] I1 enforced in storage :: DDL CHECK 禁止把部署标记为复用
+[PASS] I2 quality regression is a hard rejection :: 质量降 1bp 也拒绝，不与 token 节省交易
+[PASS] I2 verifier cannot be removed :: 独立裁判 + 置信度下限 + 断网禁止自动 bypass 三重在环
+[PASS] I2 storage rejects forged VerifiedReuse :: VerifiedReuse 四要件由 CHECK 强制
+[PASS] I3 verification budget is capped :: 验证实耗不得超预算，净节省仍为正
+[PASS] I3 append-only ledgers :: 账本与回执 UPDATE/DELETE 均被触发器阻断
+[PASS] no saving-only shortcut :: 加权求和被显式标为负例，不得作为生产目标函数
+[PASS] hard-constraint counterexample is tested :: 反例有单测覆盖，不是文档口号
+[PASS] schema requires all 15 fields :: required 恰为 15 个具名字段 / additionalProperties=false / 改名负控生效
+[PASS] schema mirrors DDL VerifiedReuse rule :: Schema allOf 覆盖 DDL VerifiedReuse 全部条件（含 verifier_kind / 冒烟）/ 缺项负控生效
+[PASS] module wired into harness :: harness/mod.rs 已声明模块
+[PASS] uncalibrated deployment blocks auto-reuse :: ρ 未实测标定前一律 RecommendOnly，杜绝假闭环上线
+[PASS] I4 baseline table is real and hard :: 基线快照表含评估者分离、样本下限、报告引用三重 CHECK
+[PASS] I4 synthetic data can never calibrate :: 合成基准只用于演示判定，永不获准切换自动复用
+[PASS] I4 VerifiedReuse requires a calibrated baseline :: DDL CHECK + Schema allOf + Rust 判定三层同时要求标定
+[PASS] I4 triple is present on all three sides :: Rust 判定层 / JSON Schema / DDL 任一缺列即漂移
+=== PASS: 18/18 项守卫通过 ===
+[PASS] 质量守恒静态守卫 (check_quality_gate.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 接线声明对账 (check_wiring_claims.py) ===
+WIRING_CLAIMS_SELFTEST: PASS
+SCANNED=716
+[PASS] prompt_cache_audit: 文件与声明标记存在 :: core/src/model/prompt_cache_audit.rs 需含 '//! WIRING_STATE: wired|unwired' 头标记
+[PASS] prompt_cache_audit: 声明状态与契约表一致 :: 契约表 expect=wired / 实际 WIRING_STATE=wired
+[PASS] prompt_cache_audit: 生产引用与声明一致 :: expect=wired / 实际引用点 1 处: core/src/model/prompt_contract.rs
+[PASS] prompt_cache_audit: 锚点 core/src/model/prompt_contract.rs 仍引用 :: 登记的消费点被删除或改名，闸门会被看瞎
+[PASS] prompt_contract: 文件与声明标记存在 :: core/src/model/prompt_contract.rs 需含 '//! WIRING_STATE: wired|unwired' 头标记
+[PASS] prompt_contract: 声明状态与契约表一致 :: 契约表 expect=wired / 实际 WIRING_STATE=wired
+[PASS] prompt_contract: 生产引用与声明一致 :: expect=wired / 实际引用点 2 处: core/src/gateway/chat.rs, core/src/gateway/prompt_experiment.rs
+[PASS] prompt_contract: 锚点 core/src/gateway/chat.rs 仍引用 :: 登记的消费点被删除或改名，闸门会被看瞎
+=== PASS: 8/8 项接线声明对账通过 ===
+[PASS] 接线声明对账 (check_wiring_claims.py)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 标定协议判据自检 (calibrate_quality_gate.py --selftest) ===
+CALIBRATION_SELFTEST: PASS  (构造数据仅验证判据，不代表真实测量)
+[PASS] 标定协议判据自检 (calibrate_quality_gate.py --selftest)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 多租户 DDL 可执行验收 (verify_multitenant_ddl.py) ===
+[PASS] I4 拒绝：无标定报告 
+[PASS] I4 拒绝：确定性规则裁判 
+[PASS] I4 拒绝：Actor 自评基线 
+[PASS] 合法 VerifiedReuse 可写入 delta_q=250bp / 部署真 / 冒烟真 / 独立裁判 / 已标定基线 b1
+[PASS] I2 拒绝：质量下降 
+[PASS] I2 拒绝：delta 与分量不一致 
+[PASS] I2 拒绝：部署未执行 
+[PASS] I2 拒绝：冒烟失败 
+[PASS] I2 拒绝：确定性规则裁判 
+[PASS] I2 拒绝：无 token 节省 
+[PASS] I4 拒绝：未标定却签发 
+[PASS] I4 拒绝：无基线回执 ID 
+[PASS] I4 拒绝：观测质量低于下界 
+[PASS] 拒绝路径可留证 RejectToActor 不受 VerifiedReuse 四要件与 I4 限制
+[PASS] I1 合法：部署真实执行且冒烟通过 
+[PASS] I1 拒绝：部署被标记复用 
+[PASS] I1 拒绝：部署冒烟失败 
+[PASS] I3 合法：验证实耗在预算内 
+[PASS] I3 拒绝：验证实耗超预算 
+[PASS] I3 拒绝：验证预算超过节省额 
+[PASS] append-only 覆盖质量三表 mtq_quality_receipts,mtq_calibration_baselines,mtq_quality_budget_ledger
+[PASS] append-only 拒绝：账本 UPDATE 
+[PASS] append-only 拒绝：账本 DELETE 
+[PASS] append-only 拒绝：回执 UPDATE 
+[PASS] append-only 拒绝：回执 DELETE 
+[PASS] append-only 拒绝：基线 UPDATE 
+[PASS] append-only 拒绝：基线 DELETE 
+[PASS] mt_metering_report 可查询 rows=1
+SCANNED=4
+=== PASS: 33/33 项 DDL 验收通过 ===
+[PASS] 多租户 DDL 可执行验收 (verify_multitenant_ddl.py)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+  [PASS] bad fixture: target env on E is caught
+  [PASS] bad fixture: Drives default containing E is caught
+  [PASS] bad fixture: agent-work path on E is caught
+  [PASS] good fixture: D-drive guidance passes
+  [PASS] scope: historical docs/audit is not scanned
+  [PASS] scope: session record with Workspace banner is skipped
+  [PASS] scope: that record is not reported as a violation
+  [PASS] all three rules fire (R1/R2/R3)
+  [PASS] scanned surface is non-empty
+  [PASS] empty surface cannot pass (violations empty + count 0)
+[PASS] self-test: 10 条判据全部成立（坏 fixture 红、好 fixture 绿、历史快照不误伤）
+
+=== [CHECK] E 盘构建盘弃用 (check-drive-policy.py) ===
+
+[WARN] 2 处生效指引仍把构建盘/产物盘/缓存指向 E 盘；但 E 盘已于 2026-11-12T05:51+08:00 3 轮顺序/随机/写入 0 错误 复测通过，原「硬件层读不返回」判据过期，故只告警、不判红。默认构建盘仍应为 D；C 盘全量构建由 check-build-disk.py 永久拒绝。--strict 可恢复判红。
+SCANNED=378
+SKIPPED_RECORDS=11（会话记录，历史证据不扫）：
+  - docs/3D WebGL Agent Workspace.md
+  - docs/Fix Nav Routing and Plugin UI.md
+  - docs/修复并执行学校信息采集与展示.md
+  - docs/修复项目模型问题并运行.md
+  - docs/全面增强终端沙箱与CLI.md
+  - docs/分析智能体能力缺陷问题.md
+  - docs/多模态模型训练改进与优化.md
+  - docs/实现全功能AI Agent并打包.md
+  - docs/工作台启动界面设计与实现.md
+  - docs/继续未完成的任务.md
+  - docs/继续未完成的任务2.md
+  [WARN] scripts/probe-upgrade-retention.ps1:25:R2 policy_path_on_e: #   powershell ... -CoreExe E:\cargo-target\debug\marguerite-core.exe -KeepFixture
+  [WARN] scripts/probe-upgrade-retention.ps1:28:R2 policy_path_on_e: [string]$CoreExe = 'E:\cargo-target\debug\marguerite-core.exe',
+[PASS] E 盘构建盘弃用 (check-drive-policy.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 硬编码门禁自检 (check-hardcoded-values.py --self-test) ===
+SELFTEST lifetime_in_signature_then_body_is_scanned observed=['magic:9'] expected=['magic:9']
+SELFTEST char_literal_digit_is_not_magic observed=[] expected=[]
+SELFTEST escaped_quote_literal_closes_cleanly observed=['magic:15'] expected=['magic:15']
+SELFTEST string_after_lifetime_is_still_string observed=[] expected=[]
+SELFTEST loop_label_does_not_swallow observed=['magic:7'] expected=['magic:7']
+SELFTEST raw_string_payload_is_not_code observed=['magic:7'] expected=['magic:7']
+SELFTEST raw_string_hash_count_is_respected observed=['magic:42'] expected=['magic:42']
+SELFTEST byte_raw_string_is_recognised observed=['magic:42'] expected=['magic:42']
+SELFTEST raw_string_namespace_is_not_domain observed=[] expected=[]
+SELFTEST raw_string_real_domain_is_kept observed=['url:https://api.example.com/v1'] expected=['url:https://api.example.com/v1']
+SELFTEST svg_namespace_identifier_is_not_network_url observed=[] expected=[]
+SELFTEST namespace_shaped_image_source_remains_red observed=['url:http://www.w3.org/2000/svg'] expected=['url:http://www.w3.org/2000/svg']
+SELFTEST nonstandard_namespace_remains_red observed=['url:https://example.com/svg'] expected=['url:https://example.com/svg']
+SELFTEST lifetime_span_stays_on_one_line=PASS
+SELFTEST multiline_raw_string_is_not_flagged=PASS
+SELFTEST lifetime_opened_span_crossing_lines_is_red=PASS
+SELFTEST buggy_lifetime_lexer_trips_span_guard=PASS
+SELFTEST buggy_lifetime_lexer_loses_measured_coverage=PASS
+SELFTEST coverage_drop_is_red=PASS
+SELFTEST coverage_within_floor_is_ok=PASS
+SELFTEST coverage_missing_baseline_is_red=PASS
+SELFTEST valid_add_has_change_log=PASS
+SELFTEST add_without_change_log_is_red=PASS
+SELFTEST prune_without_change_log_is_red=PASS
+SELFTEST valid_prune_has_change_log=PASS
+SELFTEST extra_change_log_is_red=PASS
+SELFTEST valid_update_has_change_log=PASS
+SELFTEST history_is_preserved=PASS
+SELFTEST deleted_history_is_red=PASS
+[SELFTEST OK] semantic exemptions preserve real hardcoded detection
+[PASS] 硬编码门禁自检 (check-hardcoded-values.py --self-test)  (1s)
+
+=== [CHECK] 硬编码门禁 (check-hardcoded-values.py) ===
+webui/src/views/SessionsView.vue:575 / domain / sessions.io / baseline
+webui/src/views/SplashView.vue:141 / magic / 50 / baseline
+webui/src/views/SplashView.vue:143 / magic / 600 / baseline
+webui/src/views/SplashView.vue:189 / magic / 1000 / baseline
+webui/src/views/SplashView.vue:194 / magic / 200 / baseline
+webui/src/views/SplashView.vue:209 / magic / 60 / baseline
+webui/src/views/SplashView.vue:229 / magic / 800 / baseline
+webui/src/views/SshCollabView.vue:21 / domain / sshCollab.tabs.local / baseline
+webui/src/views/SshCollabView.vue:370 / magic / 8000 / baseline
+webui/src/views/TerminalView.vue:322 / magic / 250 / baseline
+webui/src/views/UsageView.vue:316 / magic / 30ms / baseline
+webui/src/views/UsageView.vue:661 / magic / 30ms / baseline
+webui/src/views/harness/insightsViewModel.ts:110 / magic / 8 / baseline
+webui/src/views/harness/insightsViewModel.ts:117 / magic / 0 / baseline
+webui/src/views/harness/insightsViewModel.ts:117 / magic / 1 / baseline
+webui/src/views/harness/insightsViewModel.ts:121 / magic / 10 / baseline
+webui/src/views/harness/insightsViewModel.ts:128 / magic / 0 / baseline
+webui/src/views/harness/insightsViewModel.ts:128 / magic / 1 / baseline
+webui/src/views/sandbox/textures.ts:22 / magic / 7 / baseline
+webui/src/views/sandbox/textures.ts:23 / magic / 512 / baseline
+webui/src/views/sandbox/textures.ts:56 / magic / 11 / baseline
+webui/src/views/sandbox/textures.ts:57 / magic / 384 / baseline
+webui/src/views/sandbox/textures.ts:57 / magic / 512 / baseline
+webui/src/views/sandbox/textures.ts:97 / magic / 13 / baseline
+webui/src/views/sandbox/textures.ts:98 / magic / 256 / baseline
+BASELINE_CAP entries=986 cap=995
+COVERAGE files=1852 chars=17168607 rust_files=705 rust_chars=7520734 floor=99%
+KIND url=120 domain=160 ip=73 port=25 magic=903
+DIRECTORY core=600 server=75 website=140 webui=466
+SUMMARY hits=1281 baseline=1280 new=1 fixture=173
+[FAIL] 硬编码门禁 (check-hardcoded-values.py)  (rc=1, 101s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 墙钟断言自检 (check-wallclock-assertions.py --self-test) ===
+[PASS] self-test: 墙钟断言被识别
+[PASS] self-test: pause() 放行
+[PASS] self-test: 非测试代码不误报
+[PASS] self-test: 跨行 assert 墙钟断言被识别（T01 形状）
+[PASS] self-test: 防挂死 timeout + 功能断言不误报
+[PASS] self-test: Instant::now() 当入参不误报
+[PASS] self-test: Instant::now() 比较式被识别
+[PASS] self-test: Python 墙钟断言被识别
+[PASS] self-test: WALLCLOCK-OK 放行
+[PASS] self-test: helper 内联超时被识别
+[PASS] self-test: 两跳 helper + 具名 Duration 被识别
+[PASS] self-test: 可读报错放行
+[PASS] self-test: 非测试可达 helper 不误报
+SELF_TEST=PASS
+[PASS] 墙钟断言自检 (check-wallclock-assertions.py --self-test)  (0s)
+
+=== [CHECK] 墙钟断言门禁 (check-wallclock-assertions.py) ===
+SCANNED_FILES=2652 TOTAL_FILES=2652
+[STOCK] 10 处真墙钟断言未处置（已登记为存量，不计入通过）：core/src/automation/audit.rs:1007, core/src/cli/pipe_input.rs:237, core/src/desktop_automation/uia_driver.rs:1446, core/src/desktop_automation/uia_driver.rs:1450, core/src/desktop_automation/uia_driver.rs:1475, core/src/gateway/chat.rs:7395, core/src/gateway/chat.rs:7659, core/src/harness/dsh_plugin_host.rs:442, core/src/pyengine/client.rs:739, core/src/sandbox/provider.rs:501
+[PASS] 墙钟断言：126 处已登记，无新增（基线 42 个文件）
+[PASS] 墙钟断言门禁 (check-wallclock-assertions.py)  (5s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 全称断言自检 (check-universal-claims.py --self-test) ===
+[PASS] self-test: 无边界 → 违规
+[PASS] self-test: 有边界 → 放行
+[PASS] self-test: 围栏代码不扫
+[PASS] self-test: 显式豁免放行
+[PASS] self-test: 禁止的引文不是结论 "命中率 100%"
+[PASS] self-test: 禁止的引文不是结论 “命中率 100%”
+[PASS] self-test: 禁止的引文不是结论 「命中率 100%」
+[PASS] self-test: 禁止引文不能掩盖同句断言
+[PASS] self-test: 肯定引文仍需边界
+[PASS] self-test: 禁止词不能豁免整行
+SELF_TEST=PASS
+[PASS] 全称断言自检 (check-universal-claims.py --self-test)  (0s)
+
+=== [CHECK] 全称断言门禁 (check-universal-claims.py) ===
+SCANNED_FILES=535 TOTAL_FILES=535
+[PASS] 全称断言：598 处已登记，无新增（基线 167 个文件）
+[PASS] 全称断言门禁 (check-universal-claims.py)  (2s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] MCP 就绪声明自检 (check-mcp-honesty.py --self-test) ===
+[CASE] ppt_latest_unpinned        expected=FAIL actual=RED   verdict=failed       codes=DECLARED_READY_BUT_PROBE_FAILED AS-EXPECTED
+       声明 verified，证据结论 failed；error=ModuleNotFoundError: No module named 'mcp.server.fastmcp'
+[CASE] ppt_pinned_verified        expected=PASS actual=GREEN verdict=verified     codes=- AS-EXPECTED
+       声明 verified，证据结论 verified；tools=37
+[CASE] ppt_stale_evidence         expected=FAIL actual=RED   verdict=verified     codes=STALE_EVIDENCE AS-EXPECTED
+       声明 verified，证据结论 verified；tools=37
+[CASE] postgres_nodb_needs_target expected=PASS actual=GREEN verdict=needs_target codes=- AS-EXPECTED
+       声明 needs_target，证据结论 needs_target；error=psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 5432 failed: Connection refused；needsTarget=database_unreachable
+[CASE] postgres_nodb_claimed_failed expected=FAIL actual=RED   verdict=needs_target codes=MISCLASSIFIED_NEEDS_TARGET_AS_FAILED AS-EXPECTED
+       声明 failed，证据结论 needs_target；error=psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 5432 failed: Connection refused；needsTarget=database_unreachable
+[WARN] UV_CACHE_DIR=E:\caches\uv 指向 E 盘（本机读不返回，uvx 会静默卡死），已改用 D:\temp\mcp-honesty-uv-cache
+[CASE] fake_ready_declared_verified expected=FAIL actual=RED   verdict=failed       codes=DECLARED_READY_BUT_CALL_FAILED,DECLARED_READY_BUT_PROBE_FAILED AS-EXPECTED
+       声明 verified，证据结论 failed；tools=3；error=fake_ready: 本 server 只伪装握手与工具列表，tools/call 未实现
+       LIVE tools=3 callOk=False error=fake_ready: 本 server 只伪装握手与工具列表，tools/call 未实现
+POSITIVE_CASES=2 PASS=2 NEGATIVE_CASES=4 RED=4
+[PASS] MCP 就绪声明自检 (check-mcp-honesty.py --self-test)  (0s)
+
+=== [CHECK] MCP 就绪声明门禁 (check-mcp-honesty.py) ===
+[NOTE] 证据目录不存在（C:\Users\Administrator\.marguerite\mcp\evidence）：本次未验证任何真实 server，只跑夹具自证。
+[WARN] UV_CACHE_DIR=E:\caches\uv 指向 E 盘（本机读不返回，uvx 会静默卡死），已改用 D:\temp\mcp-honesty-uv-cache
+POSITIVE_CASES=2 PASS=2 NEGATIVE_CASES=4 RED=4
+check-mcp-honesty: PASS (0 servers, 0 evidence；判据已自证)
+[PASS] MCP 就绪声明门禁 (check-mcp-honesty.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] LFS 模型清单 (check-lfs-models.py) ===
+[router-guard] bundle root: pyengine\src\opensquilla\squilla_router\models\v4.2_phase3_inference
+[router-guard]   manifest: artifact_manifest.json (18 verified)
+[router-guard]   OK — artifacts are real and match the manifest
+
+[router-guard] OK — bundle is complete and verified.
+[PASS] LFS 模型清单 (check-lfs-models.py)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 文档质量判据自检 (check-doc-quality.py --selftest) ===
+[PASS] selftest:ppt_good sections=6 chars=530
+[PASS] selftest:ppt_empty_section rejected
+[PASS] selftest:manual_good sections=5 chars=818
+[PASS] selftest:manual_empty_section rejected
+[PASS] selftest:plan_good sections=6 chars=907
+[PASS] selftest:plan_empty_section rejected
+[PASS] selftest:auto_kind:2026-11-10-lessons-two-days.md expected=generic actual=generic
+[PASS] selftest:auto_kind:quarterly-plan.md expected=plan actual=plan
+[PASS] selftest:auto_kind:slides-outline.md expected=ppt actual=ppt
+
+SELFTEST PASS — 0 failure(s)
+[PASS] 文档质量判据自检 (check-doc-quality.py --selftest)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 文档/代码 CLI 漂移 (check-doc-cli-drift.py) ===
+SCANNED=43
+OK: 22 routes consistent across argv.rs, program.rs and the authoritative tables.
+16 top-level + 28 nested documented CLI tokens all resolve to real CLI code (43 docs scanned).
+registered routes = ['browser', 'cache', 'capabilities', 'chat', 'deploy', 'dispatch', 'doctor', 'exec', 'export-diagnostics', 'games', 'gateway', 'goal', 'ledger', 'mcp', 'model', 'mouse', 'sandbox', 'serve', 'session', 'skills', 'subagent', 'team']
+verb-dispatchers = ['browser', 'cache', 'capabilities', 'chat', 'dispatch', 'exec', 'export-diagnostics', 'games', 'goal', 'ledger', 'mcp', 'model', 'mouse', 'sandbox', 'session', 'skills', 'subagent', 'team']
+[PASS] 文档/代码 CLI 漂移 (check-doc-cli-drift.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] RPC/事件契约对账 (audit_rpc_surface2.py) ===
+声明 537 个方法，分派面命中 498 个
+SCANNED=537
+
+[A] 有实现未声明（反向漂移，前端永远不调）: 0
+
+[B] 声明但无实现（孤儿声明，一调就失败）: 0
+
+[E] 侧车实现但未声明（控制台不可达，侧车/CLI 可达）: 98
+   - agent.identity.get
+   - agent.wait
+   - agents.files.get
+   - agents.files.list
+   - agents.files.set
+   - channels.get
+   - channels.logout
+   - chat.inject
+   - config.apply
+   - config.reload
+   - config.schema
+   - config.schema.lookup
+   ... 另有 86 个（按前缀分组，非缺陷清单）
+
+[C] 前端动态方法名（静态不可判定，需人工确认）: 0
+
+[D] 事件面：前端订阅 74 个名字，其中 2 个在 core/src 里找不到任何发射点
+    （事件没有单一权威声明表，这一节只是「有人听、没人喊」的反向对账）
+   - artifact.progress  ← webui/src/composables/chat/useChatPlans.ts:466
+   - chat.done  ← webui/src/composables/task/useTaskWorkspace.ts:416
+[PASS] RPC/事件契约对账 (audit_rpc_surface2.py)  (9s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 接线审计 (audit-wiring.py) ===
+WIRING_SELFTEST: PASS
+WIRING AUDIT  declared=536 rust_impl=785 py_impl=316 modules=79 webui_ship_files=943 webui_test_files=685
+SCANNED=536
+[PASS] A_ghost_declared: 0（与基线一致）
+[PASS] anchors: 17
+[PASS] B_implemented_no_shipped_consumer: 0（与基线一致）
+[PASS] C_implemented_test_only_consumer: 0（与基线一致）
+[PASS] D_orphan_rust_modules: 3（与基线一致）
+        [1] dev: dev
+        [1] recovery: recovery
+        [1] workflow: workflow
+[PASS] E1_adapter_never_registered: 0（与基线一致）
+[PASS] E2_entry_model_without_module: 0（与基线一致）
+[PASS] E3_registered_but_not_in_ui_order: 0（与基线一致）
+[PASS] E4_markdown_hint_without_module: 0（与基线一致）
+[PASS] E5_adapter_zero_references: 2（与基线一致）
+        [1] terminal: terminal
+        [1] websocket: websocket
+[PASS] F1_tui_rail_rendered_unreachable: 4（与基线一致）
+        [4] rail: rail.Context rail.Memory rail.Tasks rail.Tools
+[PASS] F2_tui_sidebar_rendered_unreachable: 0（与基线一致）
+[PASS] F3_cli_subcommand_without_help_arm: 1（与基线一致）
+        [1] cli: cli.browser
+[PASS] F4_tui_slash_stub_advertised: 0（与基线一致）
+[PASS] F5_tui_overlay_never_opened: 0（与基线一致）
+[PASS] G1_event_never_published: 0（与基线一致）
+[PASS] G2_event_published_unconsumed: 0（与基线一致）
+[INFO] 1-2 处引用（可疑装饰接通）: research(1) serve(2) vault(2)
+AUDIT_NAME=wiring OK
+[PASS] 接线审计 (audit-wiring.py)  (43s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 四端版本号一致 (check-version-sync.py) ===
+SCANNED=15
+[check-version-sync] OK — 15 处版本号与 core/Cargo.toml 一致（0.2.25），含 2 个 npm lockfile 的包自身条目与 README 正文声明
+[PASS] 四端版本号一致 (check-version-sync.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 仓库密钥扫描 (check-secrets.py) ===
+SCANNED=34271
+[PASS] no real-looking API key in 34297 shipping files (34271 files scanned) (SKIPPED_ARTIFACT=0, SKIPPED_IGNORED=8)
+[PASS] 仓库密钥扫描 (check-secrets.py)  (58s)
+-- 选中的 Python 解释器: /c/Python314/python
+  PASS annotated gitignored + ok link: exit=0 want=0
+  PASS missing, not ignored: exit=1 want=1
+  PASS gitignored without annotation: exit=1 want=1
+  PASS annotation cannot launder a dead link: exit=1 want=1
+  PASS tracked-but-missing stays red: exit=1 want=1
+  PASS annotation cannot launder a tracked-but-missing file: exit=1 want=1
+SELFTEST PASS cases=6 mismatched=0
+
+=== [CHECK] 文档相对链接 (check-doc-links.py) ===
+SCANNED=494
+SKIPPED_GITIGNORED=7
+       skip docs/design/website-authority.md:17  ->  docs/design/assets/website/original-verify-before-detach.log
+       skip docs/design/website-authority.md:18  ->  docs/design/assets/website/original-verify-after-detach.log
+       skip docs/design/website-authority.md:216  ->  docs/design/assets/website/verify-negative-playsinline.log
+       skip docs/design/website-authority.md:216  ->  docs/design/assets/website/verify-restored-playsinline.log
+       skip docs/design/website-authority.md:217  ->  docs/design/assets/website/verify-negative-lcp.log
+[PASS] 1773 relative links across 494 first-party docs all resolve (SKIPPED_GITIGNORED=7: gitignored targets, annotated)
+[PASS] 文档相对链接 (check-doc-links.py)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 能力声明·机制宣称·台账对账 (check-capability-claims.py) ===
+  [PASS] one manifest row without a matching section is caught
+  [PASS] a dsh row that sits above every ··· section is caught
+  [PASS] no ledger block at all reports unmeasurable, never green
+[PASS] ledger arithmetic self-test (6 fixtures)
+  [PASS] a hook claim that names no symbol is caught
+  [PASS] the same claim passes once it names the function on its real chain
+  [PASS] 「供渲染消费」with a field nobody reads is caught
+  [PASS] a negated mechanism clause is the honest shape and passes
+  [PASS] an external version pin of a directory that is not shipped is caught
+  [PASS] 二次校验 without a named checker is caught
+[PASS] mechanism-claim self-test (6 fixtures)
+  [PASS] unknown external symbol is rejected
+  [PASS] countable RPC symbol is accepted
+  [PASS] explained allowlist entry is accepted
+  [PASS] allowlist entry without a reason is rejected
+  [PASS] command name is a countable claim
+  [PASS] natural-language feature prose is not a symbol claim
+[PASS] F9 external-claim self-test (6 fixtures)
+  [PASS] matching routing contract passes
+  [PASS] core list drift is rejected
+  [PASS] top-k drift is rejected
+  [PASS] stale human explanation is rejected
+[PASS] P11 routing-contract self-test (4 fixtures)
+SCANNED=721
+registry: 95 capabilities across 721 sources; 11689 in-tree symbols; 131 named by prose
+[PASS] [P11] CORE_TOOL_NAMES / TOP_K_SKILLS / TOP_K_TOOLS 与宪章清单及说明同步
+[PASS] [F9] 对外符号宣称均有生产符号；claims=0, explained_allowlist=0
+[PASS] every in-tree symbol named by the registry has a production reference
+[PASS] every mechanism claim in the registry names a symbol that can be counted
+[PASS] DSH ledger: 34 dsh rows, and the table, 合计 and every `···` section agree
+[PASS] 能力声明·机制宣称·台账对账 (check-capability-claims.py)  (4s)
+-- 选中的 Python 解释器: /c/Python314/python
+  [PASS] reused parser extracts fixture cap-ids (rows=60)
+  ! missing baseline: scripts/feature-regression-baseline.json -- freeze it with `--update-baseline --reason <why> --approved-by <who>`
+baseline updated: 60 cap-ids (removed=0 added=60) approved_by=trae-main
+  newly frozen ids: 60
+baseline: 60 cap-ids (frozen 2026-11-24T20:42:41+08:00, source core/src/domain/capabilities.rs)
+registry: 60 cap!() rows, 60 unique cap-ids
+RESULT PASS removed=0 added=0 cap_ids=60 baseline==registry
+baseline: 60 cap-ids (frozen 2026-11-24T20:42:41+08:00, source core/src/domain/capabilities.rs)
+registry: 59 cap!() rows, 59 unique cap-ids
+RESULT FAIL removed=1 added=0 (unapproved capability regression)
+  ! cap-id disappeared from capabilities.rs: fixture.cap59 -- restore it, or approve the removal via `--update-baseline --reason <why> --approved-by <who>`
+baseline: 60 cap-ids (frozen 2026-11-24T20:42:41+08:00, source core/src/domain/capabilities.rs)
+registry: 61 cap!() rows, 61 unique cap-ids
+RESULT PASS removed=0 added=1 (growth is allowed)
+  + new cap-id (allowed): fixture.cap60
+  hint: refresh the frozen baseline with `--update-baseline --reason <why> --approved-by <who>` so the new ids are protected too
+  ! parsed only 0 cap!() rows (< 50) -- parser broke or wrong file, not a pass
+  ! missing baseline: scripts/feature-regression-baseline.json -- freeze it with `--update-baseline --reason <why> --approved-by <who>`
+  ! missing baseline: scripts/feature-regression-baseline.json -- freeze it with `--update-baseline --reason <why> --approved-by <who>`
+baseline updated: 60 cap-ids (removed=0 added=60) approved_by=trae-main
+  newly frozen ids: 60
+  ! --update-baseline requires --reason <why the change is approved>
+  ! --update-baseline requires --approved-by <who approved>
+baseline: 60 cap-ids (frozen 2026-11-24T20:42:41+08:00, source core/src/domain/capabilities.rs)
+registry: 59 cap!() rows, 59 unique cap-ids
+RESULT FAIL removed=1 added=0 (unapproved capability regression)
+  ! cap-id disappeared from capabilities.rs: fixture.cap59 -- restore it, or approve the removal via `--update-baseline --reason <why> --approved-by <who>`
+baseline updated: 59 cap-ids (removed=1 added=0) approved_by=trae-main
+  approved removals: fixture.cap59
+baseline: 59 cap-ids (frozen 2026-11-24T20:42:41+08:00, source core/src/domain/capabilities.rs)
+registry: 59 cap!() rows, 59 unique cap-ids
+RESULT PASS removed=0 added=0 cap_ids=59 baseline==registry
+  [PASS] aligned: no removal -> PASS: exit=0 expected=0
+  [PASS] one cap-id removed -> FAIL: exit=1 expected=1
+  [PASS] one cap-id added -> PASS (allowed): exit=0 expected=0
+  [PASS] registry unparsable -> exit 2 (not a false FAIL): exit=2 expected=2
+  [PASS] baseline missing -> exit 2: exit=2 expected=2
+  [PASS] update-baseline without reason/approved-by -> rejected: exit=1 expected=1
+  [PASS] update-baseline without approved-by -> rejected: exit=1 expected=1
+  [PASS] removal still red before approval: exit=1 expected=1
+  [PASS] approved --update-baseline writes baseline: exit=0 expected=0
+  [PASS] after approved re-freeze -> PASS: exit=0 expected=0
+SELFTEST PASS cases=11 mismatched=0
+
+=== [CHECK] 功能回归守卫 (check-feature-regression.py) ===
+baseline: 95 cap-ids (frozen 2026-11-17T18:54:41+08:00, source core/src/domain/capabilities.rs)
+registry: 95 cap!() rows, 95 unique cap-ids
+RESULT PASS removed=0 added=0 cap_ids=95 baseline==registry
+[PASS] 功能回归守卫 (check-feature-regression.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 设置页开关读取点 (check-setting-readpoints.py) ===
+  [wired       ] guard.contract                                readpoints=2 ui=config.yaml / config.patch.safe（无 WebUI 控件）
+  [wired       ] guard.fact                                    readpoints=2 ui=config.yaml / config.patch.safe（无 WebUI 控件）
+  [wired       ] guard.semantic                                readpoints=2 ui=config.yaml / config.patch.safe（无 WebUI 控件）
+  [wired       ] guard.syntax                                  readpoints=2 ui=config.yaml / config.patch.safe（无 WebUI 控件）
+  [wired       ] memory.auto_capture_enabled                   readpoints=1 ui=webui/src/composables/setup/useSettingsPromotedForm.ts
+  [wired       ] memory.dream.auto_schedule                    readpoints=1 ui=webui/src/composables/setup/useMemoryLearningSettings.ts
+  [wired       ] memory.dream.enabled                          readpoints=1 ui=webui/src/composables/setup/useMemoryLearningSettings.ts
+  [wired       ] memory.layers.behavior                        readpoints=2 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.layers.cross_project                   readpoints=2 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.layers.experience                      readpoints=1 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.layers.long_term                       readpoints=1 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.layers.recall                          readpoints=1 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.layers.sensory                         readpoints=1 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.layers.short_term                      readpoints=1 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [wired       ] memory.tiered_enabled                         readpoints=1 ui=webui/src/components/chat/MemoryFloorsPopover.vue
+  [mirror      ] model_routing.cross_provider_tiers            readpoints=0 ui=
+  [wired       ] naming.enabled                                readpoints=1 ui=webui/src/composables/setup/useSetupBehaviorForm.ts
+  [wired       ] plan.auto_decompose                           readpoints=1 ui=webui/src/components/settings/SettingsPlanPanel.vue
+  [wired       ] plan.require_approval                         readpoints=1 ui=webui/src/components/settings/SettingsPlanPanel.vue
+  [wired       ] privacy.disable_network_observability         readpoints=1 ui=webui/src/composables/setup/useSetupCatalog.ts
+  [wired       ] prompt.contract.enabled                       readpoints=1 ui=env MARGUERITE_FEATURE_PROMPT_CONTRACT（无 WebUI 控件）
+  [wired       ] prompt.contract.tailBudget                    readpoints=2 ui=env MARGUERITE_PROMPT_CONTRACT_TAIL_MAX_TOKENS*（无 WebUI 控件）
+  [ui_only     ] skills.coding_mode                            readpoints=1 ui=webui/src/composables/chat/useChatFeatureToggles.ts
+  [wired       ] squilla_router.cross_provider_tiers           readpoints=1 ui=webui/src/composables/setup/useSetupRouterForm.ts
+  [wired       ] squilla_router.self_learning.enabled          readpoints=1 ui=webui/src/composables/setup/useMemoryLearningSettings.ts
+  [ui_only     ] squilla_router.visual_mode                    readpoints=1 ui=webui/src/composables/setup/useSetupRouterForm.ts
+  [wired       ] team.debate.enabled                           readpoints=1 ui=env MARGUERITE_TEAM_DEBATE（无 WebUI 控件）
+  [wired       ] tui.legacy_ui.enabled                         readpoints=3 ui=env MARGUERITE_LEGACY_UI（无 WebUI 控件，仅排障）
+DELETED SYMBOL AUDIT symbols=22 dangling=0
+AUDIT_NAME=setting-readpoints OK
+[PASS] 设置页开关读取点 (check-setting-readpoints.py)  (82s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 文档硬宣称可执行合同 (check-doc-claim-contracts.py) ===
+SCANNED=10
+[PASS] DOC_CLAIMS 10 条文档宣称均与可执行事实一致
+[PASS] 文档硬宣称可执行合同 (check-doc-claim-contracts.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 门禁强度自审 (audit-gate-strength.py) ===
+[OK]   scripts/check-universal-claims.py
+[WARN] W1 scripts/check-version-sync.py —— 没有 --self-check，无法自证「故意违规时会红」
+[OK]   scripts/check-version-sync.py
+[WARN] W1 scripts/check-wallclock-assertions.py —— 没有 --self-check，无法自证「故意违规时会红」
+[OK]   scripts/check-wallclock-assertions.py
+[WARN] W1 scripts/check-website-authority.py —— 没有 --self-check，无法自证「故意违规时会红」
+[OK]   scripts/check-website-authority.py
+[WARN] W1 scripts/check-website-links.py —— 没有 --self-check，无法自证「故意违规时会红」
+[OK]   scripts/check-website-links.py
+[WARN] W1 scripts/check-website-prices.py —— 没有 --self-check，无法自证「故意违规时会红」
+[OK]   scripts/check-website-prices.py
+[WARN] W1 scripts/check-website-publish-surface.py —— 没有 --self-check，无法自证「故意违规时会红」
+[OK]   scripts/check-website-publish-surface.py
+[OK]   scripts/check-worktree-debt.py
+[OK]   scripts/check_gui_shell_config.py
+[WARN] W1 scripts/check_quality_gate.py —— 没有 --self-check，无法自证「故意违规时会红」
+[OK]   scripts/check_quality_gate.py
+[OK]   scripts/check_wiring_claims.py
+[WARN] W1 scripts/gen-website-tiers.py —— 没有 --self-check，无法自证「故意违规时会红」
+[OK]   scripts/gen-website-tiers.py
+[WARN] W1 scripts/test_main_agent_capability_upgrade.py —— 没有 --self-check，无法自证「故意违规时会红」
+[OK]   scripts/test_main_agent_capability_upgrade.py
+[OK]   scripts/verify.sh（非 Python，F3/F4 不适用）
+[WARN] W1 scripts/verify_multitenant_ddl.py —— 没有 --self-check，无法自证「故意违规时会红」
+[OK]   scripts/verify_multitenant_ddl.py
+[WARN] W1 scripts/webui_e2e_summary.py —— 没有 --self-check，无法自证「故意违规时会红」
+[OK]   scripts/webui_e2e_summary.py
+
+[INFO] 硬性发现 0 条；警告 34 条
+[OK] 所有被调度的门禁都具备可失败的路径
+[PASS] 门禁强度自审 (audit-gate-strength.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 设计权威棘轮 (check-design-authority.py) ===
+SCANNED=3965
+[TARGET] spacing_token_coverage_pct: 37.1% (baseline 36.0%, target >= 70.0%) — target not met
+[FAIL] font_size_levels: 10 (baseline 9, target <= 8) — font scale contract failed; expected 11/12/13/14/16/19/26/32; actual 9/10/11/12/13/14/16/19/26/32
+[FAIL] sub_11px_font_declarations: 2 (baseline 0, target <= 0) — regressed
+[PASS] font_unresolved_declarations: 27 (baseline 27, baseline-only) — ok
+[PASS] font_scale_families: 1 (baseline 1, target <= 1) — ok
+[PASS] undefined_font_token_usages: 0 (baseline 0, target <= 0) — ok
+[PASS] motion_over_limit: 0 (baseline 0, target <= 0) — ok
+[TARGET] important_count: 84 (baseline 84, target <= 0) — target not met
+[PASS] breakpoint_distinct: 4 (baseline 4, target <= 4) — ok
+[PASS] modal_overlay_files: 1 (baseline 1, target <= 1) — ok
+[PASS] patch_history_comments: 570 (baseline 570, baseline-only) — ok
+[PASS] rust_non_test_let_discard: 483 (baseline 483, baseline-only) — ok
+[PASS] rust_non_test_unwrap: 76 (baseline 76, baseline-only) — ok
+[FAIL] python_silent_catch: 549 (baseline 548, baseline-only) — regressed
+[PASS] gateway_hardcoded_timeout_consts: 14 (baseline 14, baseline-only) — ok
+[PASS] glass_threshold_consistency: docs ↔ tokens.css 一致
+
+RESULT: FAIL — 10 pass, 3 regression(s), 2 target(s) unmet, glass-thresholds ok
+NOTE: target misses are not regressions; rerun with --strict to gate them.
+[FAIL] 设计权威棘轮 (check-design-authority.py)  (rc=1, 10s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 文档规模与路径污染 (check-doc-size.py) ===
+[PASS] volume-size docs/agents/08-kickoff-contract.md bytes=31902 limit=32768
+[PASS] volume-size docs/agents/gotchas/01-toolchain-and-environment.md bytes=16228 limit=32768
+[PASS] volume-size docs/agents/gotchas/02-test-isolation-and-gate-coverage.md bytes=26622 limit=32768
+[PASS] volume-size docs/agents/gotchas/03-dual-engine-and-approval.md bytes=20482 limit=32768
+[PASS] volume-size docs/agents/gotchas/04-gateway-sidecar-and-engine-semantics.md bytes=25704 limit=32768
+[PASS] volume-size docs/agents/gotchas/05-release-hygiene-and-delivery.md bytes=26999 limit=32768
+[PASS] volume-size docs/agents/gotchas/06-frontend-and-doc-claims.md bytes=22788 limit=32768
+[PASS] volume-size docs/agents/gotchas/07-two-day-failure-modes.md bytes=12698 limit=32768
+[PASS] volume-size docs/agents/skills/failure-attribution/SKILL.md bytes=5086 limit=32768
+[PASS] volume-size docs/agents/skills/fixture-authenticity/SKILL.md bytes=4559 limit=32768
+[PASS] volume-size docs/agents/skills/gate-credibility-audit/SKILL.md bytes=5818 limit=32768
+[PASS] volume-size docs/agents/skills/hidden-bug-hunt/SKILL.md bytes=9626 limit=32768
+[PASS] volume-size docs/agents/skills/legacy-sdk-adaptation/SKILL.md bytes=5911 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-kickoff-contract/README.md bytes=1435 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-kickoff-contract/SKILL.md bytes=11066 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-ppt-craft/acceptance-loop.md bytes=2892 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-ppt-craft/anti-patterns.md bytes=1879 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-ppt-craft/checklist.md bytes=1338 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-ppt-craft/README.md bytes=2087 limit=32768
+[PASS] volume-size docs/agents/skills/marguerite-ppt-craft/SKILL.md bytes=3966 limit=32768
+[PASS] volume-size docs/agents/skills/README.md bytes=4464 limit=32768
+[PASS] volume-size docs/agents/skills/review-agent/SKILL.md bytes=8771 limit=32768
+[PASS] volume-size docs/agents/skills/universal-claim-boundary/SKILL.md bytes=4970 limit=32768
+[INFO] volume-scope files=30 root=docs/agents/**/*.md cap=32768 bytes (recursive, so gotchas/*.md is covered)
+[INFO] entry-doc AGENTS.md bytes=17166 scope=excluded-by-design (owned by the nav doc, not a volume)
+[PASS] volume-size ALL 30 agent handbook files within 32 KiB
+SCANNED=2228
+[PASS] path-substitution scanned 2228 tracked .md, no $1 glued to a path word (marguerite|home|workspace...)
+
+RESULT DOC_SIZE_GATE_OK
+[PASS] 文档规模与路径污染 (check-doc-size.py)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 技能清单自检 (check-skill-manifest.py) ===
+  [PASS] self-check: 干净样本放行
+  [PASS] self-check: 缺 description 判红
+  [PASS] self-check: 空 description 判红
+  [PASS] self-check: 无触发词判红
+  [PASS] self-check: 近重复描述判红
+  [PASS] self-check: 目录名与 name 不一致判红
+  [PASS] self-check: 幽灵技能引用判红
+  [PASS] self-check: 阈值可调（1.01 时 A3 不触发）
+SELF_CHECK=PASS (8/8)
+SKILL failure-attribution / name=failure-attribution / desc_words=291 / trigger=失败
+SKILL fixture-authenticity / name=fixture-authenticity / desc_words=329 / trigger=验证
+SKILL gate-credibility-audit / name=gate-credibility-audit / desc_words=412 / trigger=门禁
+SKILL hidden-bug-hunt / name=hidden-bug-hunt / desc_words=304 / trigger=排查
+SKILL legacy-sdk-adaptation / name=legacy-sdk-adaptation / desc_words=266 / trigger=文档
+SKILL marguerite-kickoff-contract / name=marguerite-kickoff-contract / desc_words=613 / trigger=门禁
+SKILL marguerite-ppt-craft / name=marguerite-ppt-craft / desc_words=305 / trigger=检查
+SKILL review-agent / name=review-agent / desc_words=291 / trigger=代码
+SKILL universal-claim-boundary / name=universal-claim-boundary / desc_words=276 / trigger=审计
+SCANNED skills=9 docs=536 refs=48 violations=0 max_similarity=0.069 (docs/agents/skills/failure-attribution/SKILL.md ~ docs/agents/skills/hidden-bug-hunt/SKILL.md)
+[PASS] 技能清单 9 个：frontmatter 完整、触发词命中、描述两两相似度 < 0.50、目录名一致、文档引用可达
+[PASS] 技能清单自检 (check-skill-manifest.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] README 事实与实测记录 (check-readme-claims.py) ===
+SCANNED=2
+  note: neither README states an N/N gate claim — there is no all-green claim to police (an N/N without a dated exit-0 record would still fail)
+comparing README.md vs README.zh-Hans.md
+GATE_SCANNED=3
+RULE_BOOK_COUNT=30
+[PASS] both READMEs agree on every hard fact; N/N gate claims have dated exit-0 records; verify.sh --all dispatches 61 checks and all 3 documents state it with the same dated measurement record; capability self-audit matches the registry (95 total / 91 implemented)
+[PASS] README 事实与实测记录 (check-readme-claims.py)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+ledger: verify_all_dispatch_items = 61 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 61 dispatched checks
+  ok DOC.md: states 61
+RESULT PASS dispatched=61 declarations=1 ledger == verify.sh == every document
+ledger: verify_all_dispatch_items = 61 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 61 dispatched checks
+RESULT FAIL problems=1
+  ! DOC.md: says 53, ledger says 61
+ledger: verify_all_dispatch_items = 62 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 61 dispatched checks
+RESULT FAIL problems=2
+  ! ledger says 62 but scripts/verify.sh dispatches 61 (update scripts/gate-facts.json and every claim site together)
+  ! DOC.md: says 61, ledger says 62
+ledger: verify_all_dispatch_items = 61 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 62 dispatched checks
+  ok DOC.md: states 61
+RESULT FAIL problems=1
+  ! ledger says 61 but scripts/verify.sh dispatches 62 (update scripts/gate-facts.json and every claim site together)
+ledger: verify_all_dispatch_items = 61 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 61 dispatched checks
+RESULT FAIL problems=1
+  ! DOC.md: claim sentence not found (pattern `\*\*(\d+) checks\*\*`) -- a removed claim is a lost fact, not a passing one
+ledger: verify_all_dispatch_items = 61 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 60 dispatched checks
+  ok DOC.md: states 61
+RESULT FAIL problems=2
+  ! ledger says 61 but scripts/verify.sh dispatches 60 (update scripts/gate-facts.json and every claim site together)
+  ! `check_gate_facts` is not dispatched in verify.sh's `--all` block -- the guard would be checking a number nobody enforces
+  [PASS] aligned fixtures: exit=0 expected=0
+  [PASS] document renumbered alone: exit=1 expected=1
+  [PASS] ledger renumbered alone: exit=1 expected=1
+  [PASS] verify.sh gained a dispatch alone: exit=1 expected=1
+  [PASS] claim sentence removed: exit=1 expected=1
+  [PASS] self dispatch removed: exit=1 expected=1
+SELFTEST PASS cases=6 mismatched=0
+
+=== [CHECK] 闸门调度项数台账 (check-gate-facts.py) ===
+ledger: verify_all_dispatch_items = 61 (measured 2026-11-17, source scripts/verify.sh)
+verify.sh --all: 61 dispatched checks
+  ok README.md: states 61
+  ok README.zh-Hans.md: states 61
+  ok AGENTS.md: states 61
+  ok docs/agents/02-build-and-test.md: states 61
+  ok docs/agents/08-kickoff-contract.md: states 61
+  ok docs/agents/skills/marguerite-kickoff-contract/SKILL.md: states 61
+RESULT PASS dispatched=61 declarations=6 ledger == verify.sh == every document
+[PASS] 闸门调度项数台账 (check-gate-facts.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+  [PASS] 原始实现（只写标记）判红
+  [PASS] 真进程启停取证（spawn+try_wait+exit）判绿
+  [PASS] 摘掉取证 token 后由绿翻红
+  [PASS] handler 定位不到 -> exit 2（无法判定）
+  [PASS] 直接调用形态（裸调用、名字唯一）可绑定并判绿
+  [PASS] 同名多定义、dispatch 文件外也有定义 -> 拒绝猜并判红
+  [PASS] 取证只在 tokio::spawn 参数体里 -> 判红（不算成功路径）
+  [PASS] 扫描面为 0 -> exit 2
+  [PASS] 无动作类方法 -> exit 2
+  [PASS] 产物取证：非空 -> OK
+  [PASS] 产物取证：0 字节 -> NOT_DONE
+  [PASS] 产物取证：不存在 -> NOT_DONE
+  [PASS] 句柄取证：无二次查询接口 -> UNKNOWN(exit 2)
+  [PASS] 空台账：红判 [NEW-RED] 且 exit 1
+  [PASS] 台账命中：判 [KNOWN-RED]、无 [NEW-RED]、exit 1 不变
+  [PASS] 台账条目已修好：判 [FIXED] 且 exit 0
+  [PASS] 台账读不懂 -> exit 2（无法判定）
+  [PASS] 同名不同模块的取证链（定义点去重）判绿
+  [PASS] 诚实标记契约（带 managed:false 声明）判绿
+  [PASS] 标记契约夹带假 pid -> 判红
+  [PASS] 诚实拒绝契约（ok:false + 稳定码）判绿
+  [PASS] 拒绝契约夹带 ok:true -> 判红
+  [PASS] 侧车专属（无假臂 + 诚实降级）判绿
+  [PASS] 侧车专属加回假成功臂 -> 判红
+  [PASS] 下一层真回读（install_yaml + .len()）判绿
+SELFTEST PASS cases=25 mismatched=0
+
+=== [CHECK] 动作类 RPC 证据 (check-action-evidence.py) ===
+  [PASS] workspaces.open / verb=open / handler=open / tokens=read_to_string / core/src/gateway/workspaces.rs:207
+  [PASS] packs.execute / verb=execute / handler=packs_execute / tokens=status.success(),try_wait,.len() / core/src/gateway/packs.rs:143
+  [PASS] desktop.launch / verb=launch / handler=desktop_launch / tokens=.len() / core/src/gateway/desktop.rs:75
+  [PASS] desktop.attach / verb=attach / handler=desktop_attach / tokens=.len() / core/src/gateway/desktop.rs:110
+  [PASS] desktop.stop / verb=stop / handler=desktop_stop / tokens=contract:state / core/src/gateway/desktop.rs:306
+  [PASS] memory.import.start / verb=start / handler=start / tokens=.len() / core/src/gateway/memory_import.rs:539
+  [PASS] browser.open / verb=open / handler=open / tokens=spawn( / core/src/browser/gateway.rs:104
+  [PASS] models.local.download / verb=download / handler=local_download / tokens=is_file( / core/src/gateway/local_models.rs:1152
+  [PASS] models.local.deploy / verb=deploy / handler=local_deploy / tokens=.len() / core/src/gateway/local_models.rs:1343
+  [PASS] models.local.start / verb=start / handler=local_set_started / tokens=contract:mark / core/src/gateway/local_models.rs:1599
+  [PASS] models.local.stop / verb=stop / handler=local_set_started / tokens=contract:mark / core/src/gateway/local_models.rs:1599
+  [PASS] models.local.ollama.deploy / verb=deploy / handler=local_ollama_deploy / tokens=.len() / core/src/gateway/local_models.rs:1891
+  [PASS] plugins.mcp.start / verb=start / handler=start / tokens=spawn(,.spawn(),tools/list / core/src/gateway/plugins_mcp_rpc.rs:93
+  [PASS] plugins.mcp.stop / verb=stop / handler=stop / tokens=exit_code,.kill(),.wait() / core/src/gateway/plugins_mcp_rpc.rs:147
+  [PASS] queue.start / verb=start / handler=queue_start / tokens=contract:refusal / core/src/gateway/queue_rpc.rs:105
+  [PASS] poker.start / verb=start / handler=poker_start / tokens=.len() / core/src/gateway/native.rs:66
+  [PASS] collab.ssh.exec / verb=exec / handler=collab_ssh_exec / tokens=status.success() / core/src/gateway/collab.rs:368
+  [PASS] market.install / verb=install / handler=install_by_name / tokens=.len() / core/src/gateway/market_install.rs:1616
+  [PASS] sandbox.terminal.spawn / verb=spawn / handler=terminal_spawn_for_session / tokens=spawn_with( / core/src/tools/terminal.rs:677
+  [PASS] sandbox.terminal.kill / verb=kill / handler=terminal_kill / tokens=.kill() / core/src/tools/terminal.rs:838
+  [PASS] terminal.backend.exec / verb=exec / handler=backend_exec / tokens=exit_code / core/src/tools/terminal_backend.rs:75
+  [PASS] team.run / verb=run / handler=team_run_with / tokens=.len() / core/src/gateway/team.rs:712
+  [PASS] formation.run / verb=run / handler=run / tokens=settled,.len() / core/src/gateway/formation.rs:452
+  [PASS] orchestrate.run / verb=run / handler=run / tokens=.len() / core/src/gateway/orchestrate.rs:250
+  [PASS] cron.run / verb=run / handler=publish_delivery / tokens=publish_delivery / core/src/schedule/runner.rs:84
+  [PASS] skills.deps.install / verb=install / handler=<sidecar> / tokens=sidecar-delegated / core/src/gateway/methods.rs（侧车代理，离线诚实降级）
+  [PASS] meta.run / verb=run / handler=<sidecar> / tokens=sidecar-delegated / core/src/gateway/methods.rs（侧车代理，离线诚实降级）
+  [PASS] update.syncContent / verb=synccontent / handler=update_sync_content / tokens=is_file(,.len() / core/src/gateway/update.rs:789
+SUMMARY evidence=33 no_evidence=0 unknown=0 total=33 known_red=0 new_red=0 fixed=0
+RESULT PASS every action-class method carries at least one evidence token
+[PASS] 动作类 RPC 证据 (check-action-evidence.py)  (8s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 批处理解析健康度 (check-batch-parse.py, 5 个脚本) ===
+SCANNED=5
+[OK]   scripts\build-target.cmd: parse clean (utf-8, 26 lines)
+[OK]   scripts\dev\tauri_build_local.cmd: parse clean (utf-8, 12 lines)
+[OK]   scripts\package_app.cmd: parse clean (utf-8, 286 lines)
+[OK]   scripts\package_channel.cmd: parse clean (utf-8, 6 lines)
+[OK]   scripts\package_full.cmd: parse clean (utf-8, 507 lines)
+[PASS] 批处理解析健康度 (check-batch-parse.py, 5 个脚本)  (1s)
+
+=== [CHECK] 断言强度守卫 (check-assertion-strength.mjs) ===
+[STOCK]     cases 11 → 10 (-1)
+[STOCK] core/src/tools/manim_video.rs [assertions] 当前 3（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     assertions 32 → 29 (-3)
+[STOCK] core/src/tools/manim_video.rs [cases] 当前 1（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     cases 8 → 7 (-1)
+[STOCK] core/src/tools/web_video.rs [assertions] 当前 3（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     assertions 30 → 27 (-3)
+[STOCK] core/src/tools/web_video.rs [cases] 当前 1（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     cases 8 → 7 (-1)
+[STOCK] webui/src/components/chat/FileExplorerPanel.test.ts [weak_assertion] 当前 2（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeTruthy() 2 → 4 (+2)
+[STOCK] webui/src/components/island/world3d/gdd/gddHotReload.test.ts [assertions] 当前 30（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     assertions 30 → 0 (-30) (文件被删除)
+[STOCK] webui/src/components/island/world3d/gdd/gddHotReload.test.ts [cases] 当前 7（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     cases 7 → 0 (-7) (文件被删除)
+[STOCK] webui/src/components/pet/pet3d/buildPet3D.test.ts [weak_assertion] 当前 2（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeDefined() 0 → 2 (+2)
+[STOCK] webui/src/components/settings/DataMigrationPanel.test.ts [weak_assertion] 当前 3（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeTruthy() 4 → 7 (+3)
+[STOCK] webui/src/components/settings/SandboxSettingsPanel.test.ts [weak_assertion] 当前 4（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeTruthy() 9 → 13 (+4)
+[STOCK] webui/src/components/settings/SettingsMemoryPanel.test.ts [weak_assertion] 当前 1（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeTruthy() 3 → 4 (+1)
+[STOCK] webui/src/platform/desktopBridge.test.ts [weak_assertion] 当前 1（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 expect.anything() 0 → 1 (+1)
+[STOCK] webui/src/views/LocalModelsView.test.ts [weak_assertion] 当前 2（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeDefined() 0 → 2 (+2)
+[STOCK] webui/src/views/TerminalView.test.ts [weak_assertion] 当前 1（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeTruthy() 0 → 1 (+1)
+[PASS] 本次改动无断言/用例减少、无新增 #[ignore]/skip/弱断言（比较 334 个本次变更测试文件；已提交历史存量 25 组（[STOCK] 逐条列出、只列不阻断，也不得写进基线洗白））
+[PASS] 断言强度守卫 (check-assertion-strength.mjs)  (14s)
+-- 选中的 Python 解释器: /c/Python314/python
+SELFTEST blank_run_hits: PASS (hit=True, want=True)
+SELFTEST blank_run_clean: PASS (hit=False, want=False)
+SELFTEST inline_spaces_not_flagged: PASS (hit=False, want=False)
+SELFTEST vue_missing_template_hits: PASS (hit=True, want=True)
+SELFTEST vue_blocks_clean: PASS (hit=False, want=False)
+SELFTEST vue_template_half_hits: PASS (hit=True, want=True)
+SELFTEST vue_script_unclosed_hits: PASS (hit=True, want=True)
+SELFTEST vue_small_not_judged: PASS (hit=False, want=False)
+SELFTEST rust_clean: PASS (hit=False, want=False)
+SELFTEST css_clean: PASS (hit=False, want=False)
+[SELFTEST OK] 三条判据正反两侧读数均符合预期
+
+=== [CHECK] 掩码残留 (check-masked-artifacts.py) ===
+SCANNED=9220
+[PASS] 掩码残留：未见被掩码文本覆盖的源码
+[PASS] 掩码残留 (check-masked-artifacts.py)  (85s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 页面/路由预算守卫 (check-page-budget.py) ===
+SCANNED=116
+[scan] views=55/53(+2 approved) routes=61/58(+3 approved)
+[PASS] 页面与路由未超预算，也没有未登记的新增
+[PASS] 页面/路由预算守卫 (check-page-budget.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 假数据守卫 (check-placeholder-data.py) ===
+SCANNED=3779
+[scan] 扫描 3436 个源文件；硬拦 0 处，仅报告 3 处
+[INFO] pyengine/tests/test_engine/test_agent_llm_budget.py [lorem] L5470: big_output = ("synthetic log line: lorem ipsum dolor sit amet 0123456789\n" * 700)[:40_000]
+[INFO] pyengine/tests/test_skills/test_office_automation.py [张三] L58: values={"{{NAME}}": "张三", "{{AMOUNT}}": "42.50"},
+[INFO] pyengine/tests/unit/test_artifact_acceptance.py [lorem] L539: target = _write_html(tmp_path, "<h1>标题</h1><p>Lorem ipsum dolor sit amet</p>")
+[PASS] 产品路径与文档未命中占位模式（测试夹具命中仅报告不拦）
+[PASS] 假数据守卫 (check-placeholder-data.py)  (6s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 许可证门禁 (check-license-headers.py) ===
+SCANNED=2621
+[scan] 根 LICENSE: LICENSE
+[scan] 外部目录: 8 个（基线 8，新增 0），忽略 6 个本地垃圾/日志目录
+[scan] THIRD_PARTY_NOTICES.md: 存在
+[scan] pyengine/THIRD_PARTY_NOTICES.md: 存在
+[INFO] 忽略本地非发布目录 third_party/_garbage_1786680938（垃圾/日志，不在第三方代码基线内）
+[INFO] 忽略本地非发布目录 third_party/_garbage_1786681115（垃圾/日志，不在第三方代码基线内）
+[INFO] 忽略本地非发布目录 third_party/_garbage_1786681791（垃圾/日志，不在第三方代码基线内）
+[INFO] 忽略本地非发布目录 third_party/_garbage_1786681969（垃圾/日志，不在第三方代码基线内）
+[INFO] 忽略本地非发布目录 third_party/_garbage_extra_71575（垃圾/日志，不在第三方代码基线内）
+[INFO] 忽略本地非发布目录 third_party/_logs（垃圾/日志，不在第三方代码基线内）
+[INFO] SPDX 头覆盖 10/2621 个源文件（0.4%），Copyright 头 2/2621
+[WARN] third_party/blender 缺许可证文件（历史基线债务，不阻断；基线只能减不能增）
+[WARN] third_party/deepseek-auto-evolving-harness 缺许可证文件（历史基线债务，不阻断；基线只能减不能增）
+[WARN] third_party/local 缺许可证文件（历史基线债务，不阻断；基线只能减不能增）
+[WARN] third_party/plugin-examples 缺许可证文件（历史基线债务，不阻断；基线只能减不能增）
+[WARN] third_party/skills 缺许可证文件（历史基线债务，不阻断；基线只能减不能增）
+[PASS] 根 LICENSE 存在；5 个历史第三方目录缺许可证（仅 WARN）；没有未登记的新增外部代码目录。兼容性仍需人工审阅。
+[PASS] 许可证门禁 (check-license-headers.py)  (0s)
+
+=== [CHECK] 设计令牌端点同步 (design/tokens.json) ===
+[PASS] WebUI(vapor) --warn 的 canonical 指向真实字段 (semantic.warning)
+[PASS] WebUI(vapor) --danger == tokens.webuiAdapted.semanticByTheme.vapor.danger
+[PASS] WebUI(vapor) --danger 的 canonical 指向真实字段 (semantic.error)
+[PASS] WebUI(vapor) --info == tokens.webuiAdapted.semanticByTheme.vapor.info
+[PASS] WebUI(vapor) --info 的 canonical 指向真实字段 (semantic.info)
+[PASS] WebUI(vapor) --queued == tokens.webuiAdapted.semanticByTheme.vapor.queued
+[PASS] 主题 arctic 已登记于 semanticByTheme
+[PASS] 主题 crt-green 已登记于 semanticByTheme
+[PASS] 主题 dark 已登记于 semanticByTheme
+[PASS] 主题 ember 已登记于 semanticByTheme
+[PASS] 主题 ink 已登记于 semanticByTheme
+[PASS] 主题 light 已登记于 semanticByTheme
+[PASS] 主题 liquid-glass 已登记于 semanticByTheme
+[PASS] 主题 macaron 已登记于 semanticByTheme
+[PASS] 主题 marguerite-night 已登记于 semanticByTheme
+[PASS] 主题 miami 已登记于 semanticByTheme
+[PASS] 主题 synthwave 已登记于 semanticByTheme
+[PASS] 主题 terminal 已登记于 semanticByTheme
+[PASS] 主题 vapor 已登记于 semanticByTheme
+[PASS] TUI theme.rs DEEP_SPACE.brand == tokens.brand.blue
+[PASS] WebUI foundation --font-sans-default == tokens.typography.fontFamily.webuiSans
+[PASS] WebUI foundation --font-display-default == tokens.typography.fontFamily.webuiDisplay
+[PASS] WebUI foundation --font-mono == tokens.typography.fontFamily.mono
+[PASS] guard: gui/src 前端源码不得重现（已归档至 docs/legacy/gui-react-2026-10-21/）
+
+[ARCHIVED] 以下真源字段当前**无运行时消费者**（GUI 归档所致），登记待办而非静默删除：
+  · tokens.typography.fontSize — 原 GUI px 绝对值独有；WebUI 用 rem 相对值，量纲不同
+SCANNED=152
+
+闸门通过：design/tokens.json 与 WebUI/TUI 派生值同步；GUI 段已按归档登记。
+[PASS] 设计令牌端点同步 (design/tokens.json)  (0s)
+
+=== [CHECK] webui lockfile 自洽 (npm ci --dry-run) ===
+
+[PASS] webui lockfile 自洽 (npm ci --dry-run)  (1s)
+
+=== [CHECK] webui 依赖审计 (npm audit --audit-level=moderate) ===
+security-audit: PASS — 0 未登记通告；0 条具名豁免在册
+[PASS] webui 依赖审计 (npm audit --audit-level=moderate)  (3s)
+
+=== [CHECK] gui 无前端源码守卫 (verify:no-frontend) ===
+OK — gui 为纯 Tauri 壳，无前端源码
+[PASS] gui 无前端源码守卫 (verify:no-frontend)  (0s)
+
+=== [CHECK] gui 壳架构不变量 (tauri.conf.json) ===
+[PASS] self-check: splash 缺停留上限常量（预期拒绝，实际失败项 1）
+[PASS] self-check: splash 停留上限超预算（预期拒绝，实际失败项 1）
+[PASS] self-check: splash 随机等待回潮（预期拒绝，实际失败项 1）
+[PASS] self-check: splash 就绪分支 sleep 回潮（预期拒绝，实际失败项 1）
+[PASS] self-check: 本地 dist 模式（预期拒绝，实际失败项 1）
+[PASS] self-check: Vite dev 端口（预期拒绝，实际失败项 1）
+[PASS] self-check: splash 页首帧可跳过（预期通过，实际失败项 0）
+[PASS] self-check: splash 页跳过入口被隐藏（预期拒绝，实际失败项 1）
+[PASS] self-check: splash 页跳过入口延迟 8s（预期拒绝，实际失败项 2）
+[PASS] self-check: splash 内联脚本必须拒绝（预期拒绝，实际失败项 1）
+[PASS] self-check: splash 内联事件属性必须拒绝（预期拒绝，实际失败项 1）
+[PASS] self-check: splash 外置脚本允许（预期通过，实际失败项 0）
+[PASS] self-check: splash 脚本经壳取地址（预期通过，实际失败项 0）
+[PASS] self-check: splash 脚本写死回环端口（预期拒绝，实际失败项 2）
+[PASS] self-check: splash 脚本写死 127.0.0.1 端口（预期拒绝，实际失败项 2）
+[PASS] self-check: splash 脚本缺少壳命令（预期拒绝，实际失败项 1）
+[PASS] self-check: CSP 同源脚本允许（预期通过，实际失败项 0）
+[PASS] self-check: CSP 内联脚本拒绝（预期拒绝，实际失败项 1）
+
+自检通过：23/23 条夹具均符合预期。
+=== gui 壳架构不变量 ===
+  主窗口 url      : splash.html
+  frontendDist    : webui/dist
+  bundle.resources: 9 项
+  splash 停留上限 : 1200ms
+
+[PASS] 主窗口经网关加载 webui，frontendDist = webui/dist，gui/src 不存在。
+[PASS] splash 跳过入口首帧可见；品牌额外停留上限 <= 1200ms，无 6–30s 随机等待。
+[PASS] splash.js 控制台地址经 app_control_url 由壳下发，未写死回环端口。
+闸门通过：单一前端架构成立。
+[PASS] gui 壳架构不变量 (tauri.conf.json)  (0s)
+
+=== [CHECK] gui lockfile 自洽 (npm ci --dry-run) ===
+
+[PASS] gui lockfile 自洽 (npm ci --dry-run)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] workbench 版本一致 (VERSION ↔ backend/frontend) ===
+[OK] backend api.py           1.1.0 (expected 1.1.0)
+[OK] frontend package.json    1.1.0 (expected 1.1.0)
+all versions in sync at 1.1.0
+[PASS] workbench 版本一致 (VERSION ↔ backend/frontend)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 专家定义自洽 (check-expert-parity.py) ===
+== 专家定义自洽性检查 ==
+  源文件：D:\Downloads\Marguerite\workbench\backend\marguerite_workbench\expert_teams.py
+
+-- 仓库内自洽 --
+  [PASS] A() 参数顺序符合假设：role, team, title, kind
+  [PASS] TEAM_DEFS = 8 个团队
+  [PASS] AGENT_SPECS = 43 个角色
+  [PASS] 全部角色都带 role / team / kind
+  [PASS] role 全局唯一
+  [PASS] 每个团队的 lead 唯一、lead_role 对齐、成员数 ≥ 2
+
+RESULT: PASS
+SCANNED=43
+[PASS] 专家定义自洽 (check-expert-parity.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 改动归属标记 (check-change-ownership.py) ===
+[PASS] 改动归属标记：16 个文件全部标注且与现实一致（本路修复 14 / 他人改动未动 2 / 已读无问题 0；base_ref=HEAD）
+[PASS] 改动归属标记 (check-change-ownership.py)  (1s)
+=== 阶段C：构建与测试（仅阶段A可阻断） ===
+--clean: cargo clean -p marguerite-core（破除增量缓存遮蔽）
+     Removed 1110 files, 13.2GiB total
+
+=== [CHECK] core 单元测试 (cargo test -p marguerite-core --lib) ===
+test workspace::tests::existing_file_workspace_guidance_does_not_claim_a_missing_directory ... ok
+test workspace::tests::explicit_existing_dir_is_bound ... ok
+test workspace::tests::guidance_is_byte_stable_for_the_same_root ... ok
+test workspace::tests::guidance_is_self_contained_for_both_states ... ok
+test workspace::tests::guidance_names_no_fabricated_rpc ... ok
+test tools::terminal::tests::terminal_blocks_l2_reverse_shell ... ok
+test workspace::tests::missing_explicit_dir_keeps_the_declared_root_and_says_so ... ok
+test workspace::tests::none_resolves_to_an_existing_root ... ok
+test workspace::tests::path_hint_names_the_root ... ok
+test workspace::tests::resolve_for_session_ignores_blank_paths ... ok
+test tools::terminal::tests::terminal_blocks_l3_sandbox_escape ... ok
+test workspace::tests::status_json_git_is_null_outside_a_repository ... ok
+test workspace::tests::status_json_is_honest_about_binding ... ok
+test workspace::tests::with_roots_dedups_and_keeps_primary_first ... ok
+test workspace::tests::status_json_reports_git_branch_without_spawning_git ... ok
+test tools::terminal::tests::terminal_spawn_multi_root_uses_extra_root_as_cwd ... ok
+test vault::tests::set_master_passphrase_then_encrypt_decrypt_works ... ok
+test tools::terminal::tests::terminal_writes_audit_records ... ok
+test workbench::agent::tests::parse_real_catalog_if_present ... ok
+test vault::tests::vault_state_never_stores_passphrase_plaintext ... ok
+test security::exec::tests::aborting_exec_kills_the_whole_process_tree ... ok
+test workflow::tests::engine_run_offline_reports_shape ... ok
+test vault::tests::resetting_master_passphrase_replaces_the_persisted_key ... ok
+test vault::tests::wrong_passphrase_key_fails_with_diagnostic ... ok
+test tools::terminal::tool_tests::terminal_tool_round_trip_captures_real_command_output ... ok
+test orchestration::tests::full_switch_matrix_combines_form_teams_agents_members has been running for over 60 seconds
+test security::exec::tests::new_spawner_matches_std_on_baseline_matrix ... ok
+test orchestration::tests::full_switch_matrix_combines_form_teams_agents_members ... ok
+
+test result: ok. 6505 passed; 0 failed; 35 ignored; 0 measured; 0 filtered out; finished in 529.65s
+证据:    test result: ok. 6505 passed; 0 failed; 35 ignored; 0 measured; 0 filtered out; finished in 529.65s
+[PASS] core 单元测试 (cargo test -p marguerite-core --lib)  (869s)
+
+=== [CHECK] core 集成测试 (e2e,plugin_manifest_gate,plugin_patch_gate,tui_model_panel,main_agent_capability_upgrade,third_party_integration) ===
+
+     Running tests\third_party_integration.rs (E:\cargo-target\debug\deps\third_party_integration-32cba7aca96fdf37.exe)
+
+running 2 tests
+test all_harness_manifests_load_register_and_wire ... ok
+test all_jit_skills_load_with_prompt_templates ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests\tui_model_panel.rs (E:\cargo-target\debug\deps\tui_model_panel-92a5c48d175b722b.exe)
+
+running 5 tests
+test cursor_opens_on_active_and_clamps_at_both_ends ... ok
+test enter_on_empty_panel_never_emits_activate ... ok
+test enter_on_other_profile_emits_activate_with_that_id ... ok
+test enter_on_active_profile_is_a_noop ... ok
+test arrow_keys_still_recall_history_outside_model_panel ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+test_all_mode_uses_stages_and_does_not_abort_on_hardcoded_failure (__main__.VerifyThreeStateTest.test_all_mode_uses_stages_and_does_not_abort_on_hardcoded_failure) ... ok
+test_default_rejects_unverified_even_when_checks_passed (__main__.VerifyThreeStateTest.test_default_rejects_unverified_even_when_checks_passed) ... ok
+test_default_rejects_zero_passed_checks (__main__.VerifyThreeStateTest.test_default_rejects_zero_passed_checks) ... ok
+test_not_run_is_visible_and_nonzero (__main__.VerifyThreeStateTest.test_not_run_is_visible_and_nonzero) ... ok
+test_zero_skips_is_the_only_all_green_exit_zero (__main__.VerifyThreeStateTest.test_zero_skips_is_the_only_all_green_exit_zero) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.144s
+
+OK
+[PASS] core 集成测试 (e2e,plugin_manifest_gate,plugin_patch_gate,tui_model_panel,main_agent_capability_upgrade,third_party_integration)  (215s)
+[PASS] 二进制新鲜：E:\cargo-target\debug\marguerite-core.exe（2026-11-24 21:04:20） 不旧于最新源码 D:\Downloads\Marguerite\core\src\tools\cli_anything.rs（2026-11-24 20:05:26）
+
+=== [CHECK] core CLI 构建 (cargo build -p marguerite-core --bin marguerite-core) ===
+   Compiling marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3m 21s
+[PASS] core CLI 构建 (cargo build -p marguerite-core --bin marguerite-core)  (202s)
+
+=== [CHECK] clippy L3 零警告 (--workspace --all-targets) ===
+    Checking marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+   Compiling marguerite-gui v0.2.25 (D:\Downloads\Marguerite\gui\src-tauri)
+warning: marguerite-gui@0.2.25: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在）—— 跳过 pyengine 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources.py 已在其后校验
+    Checking marguerite-tui v0.2.25 (D:\Downloads\Marguerite\tui)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3m 07s
+[PASS] clippy L3 零警告 (--workspace --all-targets)  (189s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] pyengine 单测 (tests/unit，无网络/无 LLM) ===
+                    ~~~~~~~^^
+    File "<frozen codecs>", line 325, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb4 in position 181: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/unit/cli/tui/test_runtime_adapters.py::test_standalone_revalidates_session_replaced_by_slash_command_before_execution
+  C:\Python314\Lib\site-packages\_pytest\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-29 (_readerthread)
+  
+  Traceback (most recent call last):
+    File "C:\Python314\Lib\threading.py", line 1081, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "C:\Python314\Lib\threading.py", line 1023, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Python314\Lib\subprocess.py", line 1613, in _readerthread
+      buffer.append(fh.read())
+                    ~~~~~~~^^
+    File "<frozen codecs>", line 325, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb4 in position 181: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+927 passed, 7 skipped, 16 deselected, 4 warnings in 18.68s
+[PASS] pyengine 单测 (tests/unit，无网络/无 LLM)  (21s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] pyengine 网关契约 (tests/test_gateway，无网络/无 LLM) ===
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "C:\Python314\Lib\threading.py", line 1023, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Python314\Lib\subprocess.py", line 1613, in _readerthread
+      buffer.append(fh.read())
+                    ~~~~~~~^^
+    File "<frozen codecs>", line 325, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb4 in position 181: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_gateway/test_studio_continuity.py::test_first_frame_data_uri_honors_none_mode
+SKIPPED [1] tests\test_gateway\test_config_secret_inheritance.py:298: Windows st_mode does not represent DACLs
+SKIPPED [1] tests\test_gateway\test_model_catalog_refresh.py:1442: symlink setup differs on Windows
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:485: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:787: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:1861: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:1999: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_project_workspace_execution.py:2538: native project sandbox proof is POSIX-only
+SKIPPED [1] tests\test_gateway\test_rpc_workspaces.py:266: requires POSIX directory permissions
+SKIPPED [1] tests\test_gateway\test_rpc_workspaces.py:290: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_rpc_workspaces.py:317: requires POSIX symlinks
+SKIPPED [1] tests\test_gateway\test_static_cache_header.py:259: 断言上游项目 docs/troubleshooting.md 的「Control UI Assets Are Unavailable」一节；该文档从未迁移到本仓，且其恢复说明（pip 从 VCS 安装 / official release wheel）与本仓分发方式不符。与 tests/conftest.py 的 _INHERITED_GROUPS 同类：列出来是为了给出具名原因，而不是让套件看起来是绿的。
+1 failed, 3133 passed, 11 skipped, 12 warnings in 266.57s (0:04:26)
+  --- 具名失败（自动补打）---
+  ! FAILED tests/test_gateway/test_studio_continuity.py::test_first_frame_data_uri_honors_none_mode
+[FAIL] pyengine 网关契约 (tests/test_gateway，无网络/无 LLM)  (rc=1, 269s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] pyengine 契约族 (test_ci/test_migrations/test_sandbox/test_onboarding/test_tools/test_recovery) ===
+  tests/test_ci: 37 passed, 1 skipped in 39.02s
+  tests/test_migrations: 59 passed in 19.91s
+  tests/test_sandbox: 1752 passed, 350 skipped, 10 warnings in 60.16s (0:01:00)
+  tests/test_onboarding: 957 passed, 8 skipped, 3 warnings in 29.45s
+  tests/test_tools: 1225 passed, 23 skipped in 83.83s (0:01:23)
+  tests/test_recovery: 445 passed, 9 skipped, 33 warnings in 103.41s (0:01:43)
+[PASS] pyengine 契约族 (test_ci/test_migrations/test_sandbox/test_onboarding/test_tools/test_recovery)  (347s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] workbench 单测 (离线，无 key) ===
+........................................................................ [ 80%]
+..................                                                       [100%]
+90 passed in 2.06s
+[PASS] workbench 单测 (离线，无 key)  (3s)
+-- 选中的 Python 解释器: /d/Downloads/Marguerite/server/.venv/Scripts/python.exe（server/.venv 锁文件环境）
+
+=== [CHECK] server 单测 (授权 + 多租户，离线) ===
+........................................................................ [ 19%]
+........................................................................ [ 39%]
+........................................................................ [ 59%]
+........................................................................ [ 79%]
+........................................................................ [ 99%]
+..                                                                       [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\Downloads\Marguerite\server\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+362 passed, 1 warning in 299.77s (0:04:59)
+[PASS] server 单测 (授权 + 多租户，离线)  (301s)
+
+=== [CHECK] webui 类型+架构+静默失败门禁 (typecheck + silent-failures) ===
+WebUI motion guard passed.
+WebUI radius guard passed.
+Theme contract check passed (13 value theme(s) satisfy 29 required roles).
+Theme differentiation check passed (13 themes, 13 distinct signatures).
+
+theme             radius c/card/panel/modal   density       edge    motion   accent-max
+arctic            6/10/14/18                  -1 tight      line    steady   4%
+crt-green         3/6/9/12                    -2 compact    line    snap     5%
+dark              10/14/18/24                 0 standard    line    steady   4%
+ember             0/0/0/0                     +1 roomy      shadow  spring   6%
+ink               2/4/6/8                     +1 roomy      line    glide    3%
+light             8/12/16/20                  -1 tight      line    crisp    4%
+liquid-glass      14/22/24/30                 +2 airy       shadow  soft     4%
+macaron           14/24/28/32                 +2 airy       shadow  soft     4%
+marguerite-night  12/16/22/28                 +1 roomy      shadow  glide    5%
+miami             2/6/10/14                   0 standard    line    crisp    8%
+synthwave         0/0/0/0                     0 standard    shadow  spring   9%
+terminal          0/0/0/0                     -2 compact    line    snap     5%
+vapor             16/20/26/32                 +2 airy       shadow  soft     8%
+Theme scope guard passed.
+Cross-surface accent guard passed.
+[check-i18n] 1 key(s) referenced in source but defined in NO locale (the UI renders the raw key):
+  studio.copilot.skillsLoading   <- studio/components/StudioCopilotPanel.vue
+[check-i18n] source scan: 7348 literal key(s) referenced, 1 undefined, 2238 en key(s) reached dynamically (informational)
+[check-i18n] hardcoded CJK in <template>: 43 line(s) in 5 file(s), baseline 43 — no growth
+[check-i18n] FAILED
+[F10] charter binding OK — docs/persona/master-charter.yaml -> scripts/check-silent-failures.mjs
+SCANNED=943
+[F10][silent-failures] OK — scanned 943 files; 537 existing silent catch(es) are in the baseline (537 recorded), 0 new, 0 already-fixed.
+[typecheck exit=1, silent-failures exit=0]
+[FAIL] webui 类型+架构+静默失败门禁 (typecheck + silent-failures)  (rc=1, 2s)
+
+=== [CHECK] webui 单测 (npm run test:unit) ===
+    [90m   |[39m                                                                [31m^[39m
+    [90m361|[39m     [34mexpect[39m(error)[33m.[39m[34mtoHaveBeenCalled[39m()
+    [90m362|[39m   })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioWorkflowPanel.test.ts[2m > [22mStudioWorkflowPanel[2m > [22mprovides separated keyboard-focusable edge removals and restores focus after deletion
+[31m[1mAssertionError[22m: expected [] to have a length of 8 but got +0[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 8[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m src/studio/components/StudioWorkflowPanel.test.ts:[2m86:23[22m[39m
+    [90m 84|[39m       const panel = document.querySelector<HTMLElement>('.flow-modal__…
+    [90m 85|[39m       const buttons = Array.from(panel.querySelectorAll<HTMLButtonElem…
+    [90m 86|[39m       [34mexpect[39m(buttons)[33m.[39m[34mtoHaveLength[39m([34m8[39m)
+    [90m   |[39m                       [31m^[39m
+    [90m 87|[39m       [34mexpect[39m(buttons[[34m0[39m][33m.[39mstyle[33m.[39mtop)[33m.[39mnot[33m.[39m[34mtoBe[39m(buttons[[34m1[39m][33m.[39mstyle[33m.[39mtop)
+    [90m 88|[39m       buttons[[34m0[39m][33m.[39m[34mfocus[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m681 passed[39m[22m[2m | [22m[33m2 skipped[39m[90m (685)[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m6393 passed[39m[22m[2m | [22m[33m2 skipped[39m[90m (6398)[39m
+[2m   Start at [22m 21:26:41
+[2m   Duration [22m 50.40s[2m (transform 57.16s, setup 0ms, import 123.57s, tests 115.00s, environment 270.24s)[22m
+[FAIL] webui 单测 (npm run test:unit)  (rc=1, 52s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 测试基线与文档对账 (check-test-baselines.py, core+webui 轴) ===
+[FAIL] 2 documented test baseline(s) drifted
+SCANNED=3
+[DRIFT] README.md:428: webui failed 3 above documented upper bound 0
+[DRIFT] README.zh-Hans.md:377: webui failed 3 above documented upper bound 0
+[FAIL] 测试基线与文档对账 (check-test-baselines.py, core+webui 轴)  (rc=1, 0s)
+-- 选中的 Python 解释器: /c/Python314/python
+-- 托管产物: cd webui && npm run build
+    arctic            6/10/14/18                  -1 tight      line    steady   4%
+    crt-green         3/6/9/12                    -2 compact    line    snap     5%
+    dark              10/14/18/24                 0 standard    line    steady   4%
+    ember             0/0/0/0                     +1 roomy      shadow  spring   6%
+    ink               2/4/6/8                     +1 roomy      line    glide    3%
+    light             8/12/16/20                  -1 tight      line    crisp    4%
+    liquid-glass      14/22/24/30                 +2 airy       shadow  soft     4%
+    macaron           14/24/28/32                 +2 airy       shadow  soft     4%
+    marguerite-night  12/16/22/28                 +1 roomy      shadow  glide    5%
+    miami             2/6/10/14                   0 standard    line    crisp    8%
+    synthwave         0/0/0/0                     0 standard    shadow  spring   9%
+    terminal          0/0/0/0                     -2 compact    line    snap     5%
+    vapor             16/20/26/32                 +2 airy       shadow  soft     8%
+    Theme scope guard passed.
+    Cross-surface accent guard passed.
+    [check-i18n] 1 key(s) referenced in source but defined in NO locale (the UI renders the raw key):
+      studio.copilot.skillsLoading   <- studio/components/StudioCopilotPanel.vue
+    [check-i18n] source scan: 7348 literal key(s) referenced, 1 undefined, 2238 en key(s) reached dynamically (informational)
+    [check-i18n] hardcoded CJK in <template>: 43 line(s) in 5 file(s), baseline 43 — no growth
+    [check-i18n] FAILED
+[FAIL] webui e2e (Playwright 确定性子集) — webui/dist 构建失败（e2e 拒绝跑陈旧产物）
+
+=== [CHECK] gui 壳编译 (cargo check -p marguerite-gui) ===
+   Compiling marguerite-gui v0.2.25 (D:\Downloads\Marguerite\gui\src-tauri)
+    Checking marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+warning: marguerite-gui@0.2.25: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在）—— 跳过 pyengine 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources.py 已在其后校验
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 20s
+[PASS] gui 壳编译 (cargo check -p marguerite-gui)  (80s)
+
+=== [CHECK] 全量构建门禁 (cargo build --workspace) ===
+   Compiling marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+   Compiling marguerite-gui v0.2.25 (D:\Downloads\Marguerite\gui\src-tauri)
+warning: unused import: `std::os::windows::process::CommandExt`
+   --> core\src\tools\cli_anything.rs:428:13
+    |
+428 |         use std::os::windows::process::CommandExt;
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: marguerite-gui@0.2.25: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在）—— 跳过 pyengine 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources.py 已在其后校验
+warning: `marguerite-core` (lib) generated 1 warning
+   Compiling marguerite-tui v0.2.25 (D:\Downloads\Marguerite\tui)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3m 56s
+[PASS] 全量构建门禁 (cargo build --workspace)  (237s)
+日志保留: /d/Downloads/Marguerite/artifacts/verify-logs（保留 7 天）本次删除过期 .txt 17 个、空目录 0 个
+运行戳记: /d/Downloads/Marguerite/artifacts/verify-stamp.json
+
+==================== 验证汇总 ====================
+MODE= all +clean
+STARTED=2026-11-24T20:38:42+0800
+HEAD=2101092
+WORKTREE_DIRTY=1796
+STAMP=/d/Downloads/Marguerite/artifacts/verify-stamp.json
+LOGS=/d/Downloads/Marguerite/artifacts/verify-logs/20261124-203842-all_clean-2017
+EVIDENCE: 交付与汇报只能引用上面这份戳记（含模式 / clean / HEAD / 逐项 exit code）；单看退出码分不清 --fast 与 --all。
+NOTE: 工作树有 1796 处未提交改动 —— 本次结果对应「工作树状态」，不对应任何提交（HEAD=2101092 只是基线）。
+通过 (58):
+  ✓ 提交一致性审计 (check-commit-consistency.py)
+  ✓ 许可通道指纹与反例 (check-license-channel.py)
+  ✓ 门禁覆盖审计 (check-gate-coverage.py)
+  ✓ 质量守恒静态守卫 (check_quality_gate.py)
+  ✓ 接线声明对账 (check_wiring_claims.py)
+  ✓ 标定协议判据自检 (calibrate_quality_gate.py --selftest)
+  ✓ 多租户 DDL 可执行验收 (verify_multitenant_ddl.py)
+  ✓ E 盘构建盘弃用 (check-drive-policy.py)
+  ✓ 硬编码门禁自检 (check-hardcoded-values.py --self-test)
+  ✓ 墙钟断言自检 (check-wallclock-assertions.py --self-test)
+  ✓ 墙钟断言门禁 (check-wallclock-assertions.py)
+  ✓ 全称断言自检 (check-universal-claims.py --self-test)
+  ✓ 全称断言门禁 (check-universal-claims.py)
+  ✓ MCP 就绪声明自检 (check-mcp-honesty.py --self-test)
+  ✓ MCP 就绪声明门禁 (check-mcp-honesty.py)
+  ✓ LFS 模型清单 (check-lfs-models.py)
+  ✓ 文档质量判据自检 (check-doc-quality.py --selftest)
+  ✓ 文档/代码 CLI 漂移 (check-doc-cli-drift.py)
+  ✓ RPC/事件契约对账 (audit_rpc_surface2.py)
+  ✓ 接线审计 (audit-wiring.py)
+  ✓ 四端版本号一致 (check-version-sync.py)
+  ✓ 仓库密钥扫描 (check-secrets.py)
+  ✓ 文档相对链接 (check-doc-links.py)
+  ✓ 能力声明·机制宣称·台账对账 (check-capability-claims.py)
+  ✓ 功能回归守卫 (check-feature-regression.py)
+  ✓ 设置页开关读取点 (check-setting-readpoints.py)
+  ✓ 文档硬宣称可执行合同 (check-doc-claim-contracts.py)
+  ✓ 门禁强度自审 (audit-gate-strength.py)
+  ✓ 文档规模与路径污染 (check-doc-size.py)
+  ✓ 技能清单自检 (check-skill-manifest.py)
+  ✓ README 事实与实测记录 (check-readme-claims.py)
+  ✓ 闸门调度项数台账 (check-gate-facts.py)
+  ✓ 动作类 RPC 证据 (check-action-evidence.py)
+  ✓ 批处理解析健康度 (check-batch-parse.py, 5 个脚本)
+  ✓ 断言强度守卫 (check-assertion-strength.mjs)
+  ✓ 掩码残留 (check-masked-artifacts.py)
+  ✓ 页面/路由预算守卫 (check-page-budget.py)
+  ✓ 假数据守卫 (check-placeholder-data.py)
+  ✓ 许可证门禁 (check-license-headers.py)
+  ✓ 设计令牌端点同步 (design/tokens.json)
+  ✓ webui lockfile 自洽 (npm ci --dry-run)
+  ✓ webui 依赖审计 (npm audit --audit-level=moderate)
+  ✓ gui 无前端源码守卫 (verify:no-frontend)
+  ✓ gui 壳架构不变量 (tauri.conf.json)
+  ✓ gui lockfile 自洽 (npm ci --dry-run)
+  ✓ workbench 版本一致 (VERSION ↔ backend/frontend)
+  ✓ 专家定义自洽 (check-expert-parity.py)
+  ✓ 改动归属标记 (check-change-ownership.py)
+  ✓ core 单元测试 (cargo test -p marguerite-core --lib)
+  ✓ core 集成测试 (e2e,plugin_manifest_gate,plugin_patch_gate,tui_model_panel,main_agent_capability_upgrade,third_party_integration)
+  ✓ core CLI 构建 (cargo build -p marguerite-core --bin marguerite-core)
+  ✓ clippy L3 零警告 (--workspace --all-targets)
+  ✓ pyengine 单测 (tests/unit，无网络/无 LLM)
+  ✓ pyengine 契约族 (test_ci/test_migrations/test_sandbox/test_onboarding/test_tools/test_recovery)
+  ✓ workbench 单测 (离线，无 key)
+  ✓ server 单测 (授权 + 多租户，离线)
+  ✓ gui 壳编译 (cargo check -p marguerite-gui)
+  ✓ 全量构建门禁 (cargo build --workspace)
+失败 (7):
+  ✗ 硬编码门禁 (check-hardcoded-values.py)
+  ✗ 设计权威棘轮 (check-design-authority.py)
+  ✗ pyengine 网关契约 (tests/test_gateway，无网络/无 LLM)
+  ✗ webui 类型+架构+静默失败门禁 (typecheck + silent-failures)
+  ✗ webui 单测 (npm run test:unit)
+  ✗ 测试基线与文档对账 (check-test-baselines.py, core+webui 轴)
+  ✗ webui e2e (Playwright 确定性子集)
+
+SUMMARY PASS=58 FAILED=7 UNVERIFIED=0 NOT_RUN=0
+闸门结果: 未通过 —— 禁止声称「完成/通过/已修复」。先修复上述失败项。
+VERIFY_EXIT=1 END 21:32:55

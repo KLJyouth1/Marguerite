@@ -3298,7 +3298,7 @@ pub(crate) fn session_history_messages(
     }
     let entries = crate::context::session::context_entries(session);
     let now = chrono::Utc::now();
-    entries
+    let mut history = entries
         .iter()
         .rev()
         .take(60) // 最多 60 条（30 轮）
@@ -3327,7 +3327,18 @@ pub(crate) fn session_history_messages(
                 },
             })
         })
-        .collect()
+        .collect::<Vec<_>>();
+    if let Some(plan) = crate::plan::handoff_summary(session) {
+        history.push(Message::Assistant {
+            content: format!("【本会话计划快照】{}", serde_json::json!({
+                "planId": plan.plan_id, "title": plan.title, "next": plan.current_step,
+                "pending": plan.pending, "blocked": plan.blocked,
+            })),
+            timestamp: now,
+            thinking: None,
+        });
+    }
+    history
 }
 
 /// 会话 → 项目根目录**集合**（workspaceId(s) 绑定，进程内生命周期；重启后由台账/DB 恢复）
@@ -5448,6 +5459,30 @@ fn send_response(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn continuity_reopen_history_includes_plan_after_compaction() {
+        use crate::tests::test_serialization::{lock, unique_temp_path, EnvVarGuard};
+        let _lock = lock().await;
+        let root = unique_temp_path("plan-history");
+        let _config = EnvVarGuard::set("MARGUERITE_CONFIG_DIR", root.join("config"));
+        let _data = EnvVarGuard::set("MARGUERITE_DATA_DIR", root.join("data"));
+        let session = format!("history-{}", uuid::Uuid::new_v4());
+        let created = crate::plan::plans_create(&json!({"prompt":"解释什么是闭包", "session": session}));
+        let rev = &created["revision"];
+        crate::plan::plans_run(&json!({"session": session, "revisionId": rev["revisionId"]}));
+        for i in 0..64 {
+            crate::context::session::record_turn(&session, "user", &format!("记录 {i}"));
+        }
+        crate::context::session::context_compact(&session, None);
+        let history = session_history_messages(&session, "继续");
+        assert!(history.iter().any(|m| matches!(m, Message::Assistant { content, .. } if content.starts_with("【历史摘要】"))));
+        let Some(Message::Assistant { content, .. }) = history.last() else { panic!("缺计划快照") };
+        let plan: Value = serde_json::from_str(content.strip_prefix("【本会话计划快照】").unwrap()).unwrap();
+        assert_eq!(plan["planId"], rev["planId"]);
+        assert_eq!(plan["next"], rev["steps"][0]["title"]);
+        assert!(plan["pending"].as_array().unwrap().contains(&rev["steps"][1]["title"]));
+    }
 
     /// 测试用的"全开"楼层快照：不读盘，避免用例受本机真实配置影响。
     fn all_on_layers() -> ResolvedLayers {
@@ -7836,6 +7871,13 @@ mod tests {
     #[tokio::test]
     async fn memory_hooks_real_chat_send_redacts_keys_and_private_pem() {
         let _serial = crate::tests::test_serialization::lock().await;
+        let root = crate::tests::test_serialization::unique_temp_path("chat-hooks-redaction");
+        let _config = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_CONFIG_DIR", root.join("config"),
+        );
+        let _data = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_DATA_DIR", root.join("data"),
+        );
         let _env = crate::tests::test_serialization::EnvVarGuard::set(
             crate::gateway::chat_memory_hooks::MEMORY_HOOKS_ENV,
             "true",
@@ -7875,7 +7917,8 @@ mod tests {
         assert!(!content.contains(fake_key), "sk- key 不得明文落盘");
         assert!(!content.contains("FAKE_PRIVATE_KEY_BODY"), "PEM 私钥正文不得落盘");
         assert!(!content.contains("BEGIN PRIVATE KEY"), "PEM 边界也不得保留");
-        assert!(content.contains("\"redacted\":true"), "脱敏事件必须显式标记: {content}");
+        assert!(content.contains("\"redacted\":true"), "脱敏事件必须显式标记");
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]

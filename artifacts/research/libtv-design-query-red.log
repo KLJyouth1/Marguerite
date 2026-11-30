@@ -1,0 +1,75 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/views/DesignView.spec.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/views/DesignView.spec.ts [2m([22m[2m4 tests[22m[2m | [22m[31m4 failed[39m[2m)[22m[33m 4094[2mms[22m[39m
+[31m     [31m×[31m 设计文档打开后读取真实 Studio 资产，插入引用并消费查询参数[39m[33m 1029[2mms[22m[39m
+[31m     [31m×[31m 查询参数不完整时显示可见错误，不请求项目或伪造图层[39m[33m 1004[2mms[22m[39m
+[31m     [31m×[31m 真实项目缺少目标资产时显示失败，不创建假图层或吞掉查询参数[39m[33m 1005[2mms[22m[39m
+[31m     [31m×[31m keepAlive 页面已打开时，新查询参数仍会触发同页资产引用[39m[33m 1055[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 4 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/views/DesignView.spec.ts[2m > [22mDesignView · Studio asset deep link[2m > [22m设计文档打开后读取真实 Studio 资产，插入引用并消费查询参数
+[31m[1mAssertionError[22m: expected "vi.fn()" to be called with arguments: [ Array(1) ][90m
+
+Number of calls: [1m0[22m
+[31m[39m
+[36m [2m❯[22m src/views/DesignView.spec.ts:[2m116:40[22m[39m
+    [90m114|[39m
+    [90m115|[39m     [35mawait[39m vi[33m.[39m[34mwaitFor[39m(() [33m=>[39m {
+    [90m116|[39m       [34mexpect[39m(mocks[33m.[39maddStudioReference)[33m.[39m[34mtoHaveBeenCalledWith[39m({
+    [90m   |[39m                                        [31m^[39m
+    [90m117|[39m         projectId[33m:[39m project[33m.[39mid[33m,[39m
+    [90m118|[39m         assetId[33m:[39m asset[33m.[39mid[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/views/DesignView.spec.ts[2m > [22mDesignView · Studio asset deep link[2m > [22m查询参数不完整时显示可见错误，不请求项目或伪造图层
+[31m[1mAssertionError[22m: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string[39m
+[36m [2m❯[22m src/views/DesignView.spec.ts:[2m138:75[22m[39m
+    [90m136|[39m
+    [90m137|[39m     [35mawait[39m vi[33m.[39m[34mwaitFor[39m(() [33m=>[39m {
+    [90m138|[39m       expect(host.querySelector('[data-studio-link-error]')?.textConte…
+    [90m   |[39m                                                                           [31m^[39m
+    [90m139|[39m     })
+    [90m140|[39m     [34mexpect[39m(mocks[33m.[39mgetProject)[33m.[39mnot[33m.[39m[34mtoHaveBeenCalled[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/views/DesignView.spec.ts[2m > [22mDesignView · Studio asset deep link[2m > [22m真实项目缺少目标资产时显示失败，不创建假图层或吞掉查询参数
+[31m[1mAssertionError[22m: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string[39m
+[36m [2m❯[22m src/views/DesignView.spec.ts:[2m154:75[22m[39m
+    [90m152|[39m
+    [90m153|[39m     [35mawait[39m vi[33m.[39m[34mwaitFor[39m(() [33m=>[39m {
+    [90m154|[39m       expect(host.querySelector('[data-studio-link-error]')?.textConte…
+    [90m   |[39m                                                                           [31m^[39m
+    [90m155|[39m     })
+    [90m156|[39m     [34mexpect[39m(mocks[33m.[39maddStudioReference)[33m.[39mnot[33m.[39m[34mtoHaveBeenCalled[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/views/DesignView.spec.ts[2m > [22mDesignView · Studio asset deep link[2m > [22mkeepAlive 页面已打开时，新查询参数仍会触发同页资产引用
+[31m[1mAssertionError[22m: expected "vi.fn()" to be called 1 times, but got 0 times[39m
+[36m [2m❯[22m src/views/DesignView.spec.ts:[2m171:61[22m[39m
+    [90m169|[39m     route[33m.[39mquery [33m=[39m { project[33m:[39m project[33m.[39mid[33m,[39m asset[33m:[39m [32m'as_design'[39m }
+    [90m170|[39m
+    [90m171|[39m     await vi.waitFor(() => expect(mocks.addStudioReference).toHaveBeen…
+    [90m   |[39m                                                             [31m^[39m
+    [90m172|[39m     [34mexpect[39m(mocks[33m.[39mreplace)[33m.[39m[34mtoHaveBeenCalledWith[39m({ query[33m:[39m {} })
+    [90m173|[39m   })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[90m (4)[39m
+[2m   Start at [22m 17:28:48
+[2m   Duration [22m 4.84s[2m (transform 195ms, setup 0ms, import 312ms, tests 4.09s, environment 267ms)[22m
+

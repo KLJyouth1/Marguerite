@@ -724,6 +724,10 @@ struct ApprovalDecisionView {
     resolved: bool,
 }
 
+/// 裁决一条挂起审批（M2-C1）：前端 Intent Preview 动作确认卡的直接裁决入口。
+///
+/// 与 `approval_approve` / `approval_deny` 同语义，单独注册供前端按需传参调用。
+#[tauri::command]
 fn approval_decide(id: String, approve: bool) -> ApprovalDecisionView {
     let resolved = match global_registry().decide(&id, approve) {
         DecisionResult::Decided(_) => true,
@@ -1163,12 +1167,12 @@ struct TaskOverlayOp {
     label: String,
 }
 
-/// 创建任务悬浮球窗口（同步实现，供 async 命令与 core 的 `TaskBallHost` 复用）。
+/// 创建任务悬浮球窗口的同步实现（供 async 命令与 core 的 `TaskBallHost` 复用）。
 ///
 /// 注意：**不要把这个函数直接暴露成同步 Tauri 命令** —— Windows 上同步命令建
 /// WebView2 会死锁（与 pet-overlay 同因）。命令层必须走 async；trait 调用方在
 /// 网关线程上，允许直接调用本函数。
-fn task_overlay_create(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
+fn task_overlay_create_sync(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
     use tauri::Manager;
     use tauri::WebviewWindowBuilder;
 
@@ -1225,7 +1229,14 @@ fn task_overlay_create(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
 /// 创建 / 显示任务悬浮球（幂等：已存在则 show + 置前）。
 #[tauri::command]
 async fn task_overlay_show(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
-    task_overlay_create(app)
+    task_overlay_create_sync(app)
+}
+
+/// 创建任务悬浮球窗口（async 命令层：Windows 上同步命令建 WebView2 会死锁，
+/// 命令层必须走 async，内部复用同步实现）。
+#[tauri::command]
+async fn task_overlay_create(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
+    task_overlay_create_sync(app)
 }
 
 /// 隐藏任务悬浮球（存在则 hide，不存在静默跳过，保持幂等）。
@@ -1254,7 +1265,7 @@ async fn task_overlay_toggle(app: tauri::AppHandle) -> Result<(), String> {
                 win.hide().map_err(|e| format!("任务悬浮球隐藏失败: {e}"))?;
                 Ok(())
             } else {
-                task_overlay_create(app).map(|_| ())
+                task_overlay_create_sync(app).map(|_| ())
             }
         }
         None => task_overlay_show(app).await.map(|_| ()),
@@ -1468,7 +1479,7 @@ impl marguerite_core::gateway::task_ball::TaskBallHost for TauriTaskBallHost {
         // 复用既有 task-overlay 窗口（label 不新增第二个球），created 由壳如实回答。
         // 这里在非主线程（core 网关线程）调用同步创建实现；主线程同步建 WebView2 会死锁，
         // 所以任何命令层入口一律 async。
-        task_overlay_create(self.app.clone()).map(|op| op.created)
+        task_overlay_create_sync(self.app.clone()).map(|op| op.created)
     }
 
     fn hide(&self) -> Result<bool, String> {
@@ -6643,6 +6654,7 @@ pub fn run() {
             run_turn,
             approval_approve,
             approval_deny,
+            approval_decide,
             toggle_window,
             show_window,
             hide_window,
@@ -6655,6 +6667,7 @@ pub fn run() {
             pet_overlay_reset_background,
             // P0-4：任务悬浮球（与桌宠同构的独立命令组）
             task_overlay_show,
+            task_overlay_create,
             task_overlay_hide,
             task_overlay_toggle,
             task_overlay_move,

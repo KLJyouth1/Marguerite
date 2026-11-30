@@ -1,0 +1,25 @@
+W1122 16:00:20.845000 20824 site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
+[models] emilianJR/epiCRealism -> D:\Downloads\Marguerite\.cache\animatediff-models\emilianJR--epiCRealism
+D:\Downloads\Marguerite\.venv-video14\Lib\site-packages\huggingface_hub\file_download.py:942: FutureWarning: `resume_download` is deprecated and will be removed in version 1.0.0. Downloads always resume when possible. If you want to force a new download, use `force_download=True`.
+  warnings.warn(
+Fetching 13 files:   0%|          | 0/13 [00:00<?, ?it/s]D:\Downloads\Marguerite\.venv-video14\Lib\site-packages\huggingface_hub\file_download.py:979: UserWarning: `local_dir_use_symlinks` parameter is deprecated and will be ignored. The process to download files to a local folder has been updated and do not rely on symlinks anymore. You only need to pass a destination folder as`local_dir`.
+For more details, check out https://huggingface.co/docs/huggingface_hub/main/en/guides/download#download-files-to-local-folder.
+  warnings.warn(
+Fetching 13 files: 100%|██████████| 13/13 [00:00<00:00, 1401.66it/s]
+[models] guoyww/animatediff-motion-adapter-v1-5-2 -> D:\Downloads\Marguerite\.cache\animatediff-models\guoyww--animatediff-motion-adapter-v1-5-2
+Fetching 2 files:   0%|          | 0/2 [00:00<?, ?it/s]Fetching 2 files: 100%|██████████| 2/2 [00:00<00:00, 1234.71it/s]
+[models] ByteDance/AnimateDiff-Lightning -> D:\Downloads\Marguerite\.cache\animatediff-models\ByteDance--AnimateDiff-Lightning
+Fetching 1 files:   0%|          | 0/1 [00:00<?, ?it/s]Fetching 1 files: 100%|██████████| 1/1 [00:00<00:00, 584.41it/s]
+[load] motion adapter
+The config attributes {'motion_activation_fn': 'geglu', 'motion_attention_bias': False, 'motion_cross_attention_dim': None} were passed to MotionAdapter, but are not expected and will be ignored. Please verify your config.json configuration file.
+[load] lightning motion module
+[load] base pipeline
+Keyword arguments {'safety_checker': None, 'requires_safety_checker': False} are not expected by AnimateDiffPipeline and will be ignored.
+Loading pipeline components...:   0%|          | 0/6 [00:00<?, ?it/s]Loading pipeline components...:  33%|███▎      | 2/6 [00:00<00:00, 10.73it/s]D:\Downloads\Marguerite\.venv-video14\Lib\site-packages\transformers\models\clip\feature_extraction_clip.py:30: FutureWarning: The class CLIPFeatureExtractor is deprecated and will be removed in version 5 of Transformers. Please use CLIPImageProcessor instead.
+  warnings.warn(
+Loading pipeline components...:  67%|██████▋   | 4/6 [00:03<00:01,  1.03it/s]Loading pipeline components...:  83%|████████▎ | 5/6 [00:03<00:00,  1.15it/s]`torch_dtype` is deprecated! Use `dtype` instead!
+You are using a model of type clip_text_model to instantiate a model of type clip. This is not supported for all configurations of models and can yield errors.
+Loading pipeline components...: 100%|██████████| 6/6 [00:04<00:00,  1.36it/s]Loading pipeline components...: 100%|██████████| 6/6 [00:04<00:00,  1.36it/s]
+[generate] 640x360 frames=16 steps=4 guidance=1.0 seed=20261210
+  0%|          | 0/4 [00:00<?, ?it/s] 25%|██▌       | 1/4 [00:19<00:59, 19.67s/it] 50%|█████     | 2/4 [00:36<00:36, 18.19s/it] 75%|███████▌  | 3/4 [00:56<00:18, 18.67s/it]100%|██████████| 4/4 [01:16<00:00, 19.40s/it]100%|██████████| 4/4 [01:16<00:00, 19.14s/it]
+[OK] D:\Downloads\Marguerite\deliverables\media-1116\ai-series\shots\EP10.mp4 (173583 bytes, 82.7s)

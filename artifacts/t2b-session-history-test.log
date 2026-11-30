@@ -1,0 +1,174 @@
+﻿cargo : [1m[92m   Compiling[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 4012
++ ... fix-beta2'; cargo test -p marguerite-core --lib -- missing_session_ke ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m   Com...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[91merror[E0432][0m[1m[97m: unresolved import `crate::e::ambiguity`[0m
+    [1m[96m--> [0mcore\src\orchestration\mod.rs:1247:23
+     [1m[96m|[0m
+[1m[96m1247[0m [1m[96m|[0m         use crate::e::ambiguity::Preflight;
+     [1m[96m|[0m                       [1m[91m^^^^^^^^^[0m [1m[91mcould not find `ambiguity` in `e`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `ambiguity` in `e`[0m
+    [1m[96m--> [0mcore\src\orchestration\mod.rs:1244:31
+     [1m[96m|[0m
+[1m[96m1244[0m [1m[96m|[0m         preflight: &crate::e::ambiguity::Preflight,
+     [1m[96m|[0m                               [1m[91m^^^^^^^^^[0m [1m[91mcould not find `ambiguity` in `e`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `ambiguity` in `e`[0m
+    [1m[96m--> [0mcore\src\orchestration\mod.rs:1354:23
+     [1m[96m|[0m
+[1m[96m1354[0m [1m[96m|[0m             crate::e::ambiguity::preflight(text, &crate::e::ambiguity::AmbiguityContex
+t::default());
+     [1m[96m|[0m                       [1m[91m^^^^^^^^^[0m [1m[91mcould not find `ambiguity` in `e`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `ambiguity` in `e`[0m
+    [1m[96m--> [0mcore\src\orchestration\mod.rs:1354:61
+     [1m[96m|[0m
+[1m[96m1354[0m [1m[96m|[0m             crate::e::ambiguity::preflight(text, &crate::e::ambiguity::AmbiguityContex
+t::default());
+     [1m[96m|[0m                                                             [1m[91m^^^^^^^^^[0m [1m[91mcould n
+ot find `ambiguity` in `e`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `ambiguity` in `e`[0m
+    [1m[96m--> [0mcore\src\orchestration\mod.rs:1976:23
+     [1m[96m|[0m
+[1m[96m1976[0m [1m[96m|[0m             crate::e::ambiguity::preflight(text, &crate::e::ambiguity::AmbiguityContex
+t::default());
+     [1m[96m|[0m                       [1m[91m^^^^^^^^^[0m [1m[91mcould not find `ambiguity` in `e`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `ambiguity` in `e`[0m
+    [1m[96m--> [0mcore\src\orchestration\mod.rs:1976:61
+     [1m[96m|[0m
+[1m[96m1976[0m [1m[96m|[0m             crate::e::ambiguity::preflight(text, &crate::e::ambiguity::AmbiguityContex
+t::default());
+     [1m[96m|[0m                                                             [1m[91m^^^^^^^^^[0m [1m[91mcould n
+ot find `ambiguity` in `e`[0m
+
+[1m[91merror[E0433][0m[1m[97m: cannot find `ambiguity` in `e`[0m
+    [1m[96m--> [0mcore\src\orchestration\mod.rs:1357:23
+     [1m[96m|[0m
+[1m[96m1357[0m [1m[96m|[0m             crate::e::ambiguity::Preflight::Annotate {
+     [1m[96m|[0m                       [1m[91m^^^^^^^^^[0m [1m[91mcould not find `ambiguity` in `e`[0m
+     [1m[96m|[0m
+[1m[96mhelp[0m: consider importing one of these structs
+     [1m[96m|[0m
+[1m[96m  22[0m [92m+ use crate::line::Preflight;[0m
+     [1m[96m|[0m
+[1m[96m  22[0m [92m+ use crate::security::Preflight;[0m
+     [1m[96m|[0m
+[1m[96mhelp[0m: if you import `Preflight`, refer to it directly
+     [1m[96m|[0m
+[1m[96m1357[0m [91m- [0m            [91mcrate::e::ambiguity::[0mPreflight::Annotate {
+[1m[96m1357[0m [92m+ [0m            Preflight::Annotate {
+     [1m[96m|[0m
+
+[1m[91merror[E0599][0m[1m[97m: no method named `set_chief_mode` found for struct `agent::runtime::AgentRuntime` in
+ the current scope[0m
+   [1m[96m--> [0mcore\src\orchestration\mod.rs:756:19
+    [1m[96m|[0m
+[1m[96m756[0m [1m[96m|[0m         this.lead.set_chief_mode(collaborative);
+    [1m[96m|[0m                   [1m[91m^^^^^^^^^^^^^^[0m [1m[91mmethod not found in `agent::runtime::AgentRun
+time`[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\agent\runtime.rs:301:1
+    [1m[96m|[0m
+[1m[96m301[0m [1m[96m|[0m pub struct AgentRuntime {
+    [1m[96m|[0m [1m[96m-----------------------[0m [1m[96mmethod `set_chief_mode` not found for this struct[0m
+
+[1m[91merror[E0599][0m[1m[97m: no method named `set_chief_mode` found for struct `agent::runtime::AgentRuntime` in
+ the current scope[0m
+   [1m[96m--> [0mcore\src\orchestration\mod.rs:804:19
+    [1m[96m|[0m
+[1m[96m804[0m [1m[96m|[0m         self.lead.set_chief_mode(collaborative);
+    [1m[96m|[0m                   [1m[91m^^^^^^^^^^^^^^[0m [1m[91mmethod not found in `agent::runtime::AgentRun
+time`[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\agent\runtime.rs:301:1
+    [1m[96m|[0m
+[1m[96m301[0m [1m[96m|[0m pub struct AgentRuntime {
+    [1m[96m|[0m [1m[96m-----------------------[0m [1m[96mmethod `set_chief_mode` not found for this struct[0m
+
+[1m[91merror[E0599][0m[1m[97m: no method named `set_chief_mode` found for struct `agent::runtime::AgentRuntime` in
+ the current scope[0m
+   [1m[96m--> [0mcore\src\orchestration\mod.rs:814:19
+    [1m[96m|[0m
+[1m[96m814[0m [1m[96m|[0m         self.lead.set_chief_mode(collaborative);
+    [1m[96m|[0m                   [1m[91m^^^^^^^^^^^^^^[0m [1m[91mmethod not found in `agent::runtime::AgentRun
+time`[0m
+    [1m[96m|[0m
+   [1m[96m::: [0mcore\src\agent\runtime.rs:301:1
+    [1m[96m|[0m
+[1m[96m301[0m [1m[96m|[0m pub struct AgentRuntime {
+    [1m[96m|[0m [1m[96m-----------------------[0m [1m[96mmethod `set_chief_mode` not found for this struct[0m
+
+[1m[91merror[E0599][0m[1m[97m: no method named `chief_mode` found for struct `agent::runtime::AgentRuntime` in the
+ current scope[0m
+    [1m[96m--> [0mcore\src\orchestration\mod.rs:5362:25
+     [1m[96m|[0m
+[1m[96m5362[0m [1m[96m|[0m         assert!(!o.lead.chief_mode(), "默认 Agent 档是单干，主管段必须关闭");
+     [1m[96m|[0m                         [1m[91m^^^^^^^^^^[0m [1m[91mmethod not found in `agent::runtime::Agent
+Runtime`[0m
+     [1m[96m|[0m
+    [1m[96m::: [0mcore\src\agent\runtime.rs:301:1
+     [1m[96m|[0m
+[1m[96m 301[0m [1m[96m|[0m pub struct AgentRuntime {
+     [1m[96m|[0m [1m[96m-----------------------[0m [1m[96mmethod `chief_mode` not found for this struct[0m
+
+[1m[91merror[E0599][0m[1m[97m: no method named `chief_mode` found for struct `agent::runtime::AgentRuntime` in the
+ current scope[0m
+    [1m[96m--> [0mcore\src\orchestration\mod.rs:5366:24
+     [1m[96m|[0m
+[1m[96m5366[0m [1m[96m|[0m                 o.lead.chief_mode(),
+     [1m[96m|[0m                        [1m[91m^^^^^^^^^^[0m [1m[91mmethod not found in `agent::runtime::AgentR
+untime`[0m
+     [1m[96m|[0m
+    [1m[96m::: [0mcore\src\agent\runtime.rs:301:1
+     [1m[96m|[0m
+[1m[96m 301[0m [1m[96m|[0m pub struct AgentRuntime {
+     [1m[96m|[0m [1m[96m-----------------------[0m [1m[96mmethod `chief_mode` not found for this struct[0m
+
+[1m[91merror[E0599][0m[1m[97m: no method named `chief_mode` found for struct `agent::runtime::AgentRuntime` in the
+ current scope[0m
+    [1m[96m--> [0mcore\src\orchestration\mod.rs:5372:24
+     [1m[96m|[0m
+[1m[96m5372[0m [1m[96m|[0m         assert!(o.lead.chief_mode(), "Bloom 是多智能体档，主管段必须在场");
+     [1m[96m|[0m                        [1m[91m^^^^^^^^^^[0m [1m[91mmethod not found in `agent::runtime::AgentR
+untime`[0m
+     [1m[96m|[0m
+    [1m[96m::: [0mcore\src\agent\runtime.rs:301:1
+     [1m[96m|[0m
+[1m[96m 301[0m [1m[96m|[0m pub struct AgentRuntime {
+     [1m[96m|[0m [1m[96m-----------------------[0m [1m[96mmethod `chief_mode` not found for this struct[0m
+
+[1m[91merror[E0599][0m[1m[97m: no method named `chief_mode` found for struct `agent::runtime::AgentRuntime` in the
+ current scope[0m
+    [1m[96m--> [0mcore\src\orchestration\mod.rs:5375:21
+     [1m[96m|[0m
+[1m[96m5375[0m [1m[96m|[0m             !o.lead.chief_mode(),
+     [1m[96m|[0m                     [1m[91m^^^^^^^^^^[0m [1m[91mmethod not found in `agent::runtime::AgentRunt
+ime`[0m
+     [1m[96m|[0m
+    [1m[96m::: [0mcore\src\agent\runtime.rs:301:1
+     [1m[96m|[0m
+[1m[96m 301[0m [1m[96m|[0m pub struct AgentRuntime {
+     [1m[96m|[0m [1m[96m-----------------------[0m [1m[96mmethod `chief_mode` not found for this struct[0m
+
+[1m[91merror[E0599][0m[1m[97m: no method named `chief_mode` found for struct `agent::runtime::AgentRuntime` in the
+ current scope[0m
+    [1m[96m--> [0mcore\src\orchestration\mod.rs:5379:24
+     [1m[96m|[0m
+[1m[96m5379[0m [1m[96m|[0m         assert!(o.lead.chief_mode(), "恢复协作后主管段必须回来");
+     [1m[96m|[0m                        [1m[91m^^^^^^^^^^[0m [1m[91mmethod not found in `agent::runtime::AgentR
+untime`[0m
+     [1m[96m|[0m
+    [1m[96m::: [0mcore\src\agent\runtime.rs:301:1
+     [1m[96m|[0m
+[1m[96m 301[0m [1m[96m|[0m pub struct AgentRuntime {
+     [1m[96m|[0m [1m[96m-----------------------[0m [1m[96mmethod `chief_mode` not found for this struct[0m
+
+[1m[97mSome errors have detailed explanations: E0432, E0433, E0599.[0m
+[1m[97mFor more information about an error, try `rustc --explain E0432`.[0m
+[1m[91merror[0m: could not compile `marguerite-core` (lib test) due to 15 previous errors

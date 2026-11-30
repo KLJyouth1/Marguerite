@@ -1,0 +1,66 @@
+[scan] 测试文件: TS 752 / Python 1351 / Rust 660
+[scan] 断言: TS 20654 / Python 63994 / Rust 23009
+[scan] 用例: TS 6805 / Python 17455 / Rust 6754
+SCANNED=28612
+[mode] 分叉归因模式：origin/master 与 HEAD 已分叉，共同祖先 2b54346（HEAD 领先 13 / 落后 4）
+[mode]   blocking = 工作树 vs HEAD（本次未提交改动，必须阻断）
+[mode]   stock    = 共同祖先 vs HEAD（已提交历史，逐条列出、不阻断、不入基线）
+[change] 未跟踪新测试文件 136 个
+[INFO] core/src/tools/cli_anything.rs: 新增测试文件含 #[ignore] × 3（新文件无基线，仅报告）
+[INFO] core/src/vision/system_ocr.rs: 新增测试文件含 #[ignore] × 1（新文件无基线，仅报告）
+[INFO] core/tests/kb_shard_benchmark.rs: 新增测试文件含 #[ignore] × 1（新文件无基线，仅报告）
+[INFO] core/tests/repo_map_live.rs: 新增测试文件含 #[ignore] × 1（新文件无基线，仅报告）
+[INFO] pyengine/tests/test_gateway/test_studio_assembly.py: 新增测试文件含 skip × 1（新文件无基线，仅报告）
+[blocking] HEAD → 工作树：比较 337 个测试文件（删除 1）
+[stock] 2b54346cb3b5039b46e30d76a9eba4638030c462 → HEAD：比较 491 个测试文件（删除 2）
+[STOCK] core/src/gateway/chat.rs [ignored] 当前 1 <= 基线 1（已提交历史，只列不阻断）
+[STOCK]     #[ignore] 0 → 1 (+1)
+[STOCK] core/src/tools/media.rs [ignored] 当前 1 <= 基线 1（已提交历史，只列不阻断）
+[STOCK]     #[ignore] 1 → 2 (+1)
+[STOCK] webui/src/components/chat/RightSidebar.test.ts [weak_assertion] 当前 5 <= 基线 5（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeTruthy() 11 → 16 (+5)
+[STOCK] webui/src/components/shell/topbarStructure.test.ts [weak_assertion] 当前 1 <= 基线 1（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeTruthy() 0 → 1 (+1)
+[STOCK] webui/src/composables/chat/useChatSidebarPanels.buildSidebarTasks.test.ts [assertions] 当前 17 <= 基线 17（已提交历史，只列不阻断）
+[STOCK]     assertions 17 → 0 (-17) (文件被删除)
+[STOCK] webui/src/composables/chat/useChatSidebarPanels.buildSidebarTasks.test.ts [cases] 当前 7 <= 基线 7（已提交历史，只列不阻断）
+[STOCK]     cases 7 → 0 (-7) (文件被删除)
+[STOCK] webui/src/views/ExpertCenterView.test.ts [weak_assertion] 当前 3 <= 基线 3（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeTruthy() 1 → 4 (+3)
+[STOCK] core/src/memory/compact.rs [assertions] 当前 8（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     assertions 29 → 21 (-8)
+[STOCK] core/src/memory/compact.rs [cases] 当前 3（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     cases 12 → 9 (-3)
+[STOCK] core/src/tools/code_video.rs [assertions] 当前 3（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     assertions 57 → 54 (-3)
+[STOCK] core/src/tools/code_video.rs [cases] 当前 1（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     cases 11 → 10 (-1)
+[STOCK] core/src/tools/manim_video.rs [assertions] 当前 3（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     assertions 32 → 29 (-3)
+[STOCK] core/src/tools/manim_video.rs [cases] 当前 1（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     cases 8 → 7 (-1)
+[STOCK] core/src/tools/web_video.rs [assertions] 当前 3（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     assertions 30 → 27 (-3)
+[STOCK] core/src/tools/web_video.rs [cases] 当前 1（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     cases 8 → 7 (-1)
+[STOCK] webui/src/components/chat/FileExplorerPanel.test.ts [weak_assertion] 当前 2（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeTruthy() 2 → 4 (+2)
+[STOCK] webui/src/components/island/world3d/gdd/gddHotReload.test.ts [assertions] 当前 30（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     assertions 30 → 0 (-30) (文件被删除)
+[STOCK] webui/src/components/island/world3d/gdd/gddHotReload.test.ts [cases] 当前 7（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     cases 7 → 0 (-7) (文件被删除)
+[STOCK] webui/src/components/pet/pet3d/buildPet3D.test.ts [weak_assertion] 当前 2（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeDefined() 0 → 2 (+2)
+[STOCK] webui/src/components/settings/DataMigrationPanel.test.ts [weak_assertion] 当前 3（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeTruthy() 4 → 7 (+3)
+[STOCK] webui/src/components/settings/SandboxSettingsPanel.test.ts [weak_assertion] 当前 4（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeTruthy() 9 → 13 (+4)
+[STOCK] webui/src/components/settings/SettingsMemoryPanel.test.ts [weak_assertion] 当前 1（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeTruthy() 3 → 4 (+1)
+[STOCK] webui/src/platform/desktopBridge.test.ts [weak_assertion] 当前 1（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 expect.anything() 0 → 1 (+1)
+[STOCK] webui/src/views/LocalModelsView.test.ts [weak_assertion] 当前 2（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeDefined() 0 → 2 (+2)
+[STOCK] webui/src/views/TerminalView.test.ts [weak_assertion] 当前 1（基线无此条目）（已提交历史，只列不阻断）
+[STOCK]     弱断言 .toBeTruthy() 0 → 1 (+1)
+[PASS] 本次改动无断言/用例减少、无新增 #[ignore]/skip/弱断言（比较 337 个本次变更测试文件；已提交历史存量 25 组（[STOCK] 逐条列出、只列不阻断，也不得写进基线洗白））

@@ -1,0 +1,3 @@
+== disk-hygiene DRY-RUN == 2026-11-10 00:54:20
+drives=C:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30
+[WARN] C:\ MFT 自检不通过：合计 3,852,154,252.00 GB vs 已用 426.38 GB，回退目录遍历

@@ -1,0 +1,41 @@
+  [PASS] cfg(test) on a use statement must not swallow later code
+  [PASS] cfg(test) module body is blanked
+  [PASS] char literal double-quote keeps quote parity
+  [PASS] line comment prose is not a reference
+  [PASS] multi-line use tree is not a reference
+  [PASS] braces inside a raw string do not confuse block scanning
+  [PASS] string contents are blanked, code is not
+[PASS] mask layer self-test (7 fixtures)
+  [PASS] a ledger whose numbers all agree passes
+  [PASS] a row registered without bumping the counts is named, twice
+  [PASS] 合计 disagreeing with its own table rows is caught even when the registry agrees
+  [PASS] one manifest row without a matching section is caught
+  [PASS] a dsh row that sits above every ··· section is caught
+  [PASS] no ledger block at all reports unmeasurable, never green
+[PASS] ledger arithmetic self-test (6 fixtures)
+  [PASS] a hook claim that names no symbol is caught
+  [PASS] the same claim passes once it names the function on its real chain
+  [PASS] 「供渲染消费」with a field nobody reads is caught
+  [PASS] a negated mechanism clause is the honest shape and passes
+  [PASS] an external version pin of a directory that is not shipped is caught
+  [PASS] 二次校验 without a named checker is caught
+[PASS] mechanism-claim self-test (6 fixtures)
+  [PASS] unknown external symbol is rejected
+  [PASS] countable RPC symbol is accepted
+  [PASS] explained allowlist entry is accepted
+  [PASS] allowlist entry without a reason is rejected
+  [PASS] command name is a countable claim
+  [PASS] natural-language feature prose is not a symbol claim
+[PASS] F9 external-claim self-test (6 fixtures)
+  [PASS] matching routing contract passes
+  [PASS] core list drift is rejected
+  [PASS] top-k drift is rejected
+  [PASS] stale human explanation is rejected
+[PASS] P11 routing-contract self-test (4 fixtures)
+SCANNED=721
+registry: 95 capabilities across 721 sources; 11690 in-tree symbols; 131 named by prose
+[PASS] [P11] CORE_TOOL_NAMES / TOP_K_SKILLS / TOP_K_TOOLS 与宪章清单及说明同步
+[PASS] [F9] 对外符号宣称均有生产符号；claims=0, explained_allowlist=0
+[PASS] every in-tree symbol named by the registry has a production reference
+[PASS] every mechanism claim in the registry names a symbol that can be counted
+[PASS] DSH ledger: 34 dsh rows, and the table, 合计 and every `···` section agree

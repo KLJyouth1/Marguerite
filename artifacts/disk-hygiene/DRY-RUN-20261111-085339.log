@@ -1,0 +1,3 @@
+== 护栏自检（只读，不删除任何东西）==
+[BLOCK] D:\Downloads\Marguerite\third_party\external\vendor-demo,D:\Downloads\Marguerite\证据链\2026-11-11\proof,D:\Downloads\Marguerite\.git\objects,D:\Downloads\Marguerite\core\src,D:\Downloads\Marguerite\_archive\marguerite-agent-web\node_modules :: git 对象库
+护栏自检结束：1 项被拒 / 0 项放行（未删除任何文件）

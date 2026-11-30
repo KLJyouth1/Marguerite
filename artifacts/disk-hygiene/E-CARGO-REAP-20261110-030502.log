@@ -1,0 +1,216 @@
+﻿=== E-DRIVE CARGO REAP ===
+STAMP=20261110-030502
+MODE=APPLY (terminate allowed)
+SAMPLE_SECONDS=6
+RULES: kill only if target-drive=E: AND cpu-delta=0 AND name in {cargo,rustc,cargo-mutants}
+HARD RULE: target drive C: or D: -> never touched; no evidence -> unknown -> never touched
+
+SCAN total_processes=368 matched_name_set=23
+
+CPU sample #1 taken for 23 processes; sampling 1 x 6 s ...
+  round 1/1 done: processes that burned CPU this window = 5
+CPU sampling finished
+
+PID=34764 NAME=cargo.exe PARENT=19908
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\cargo.exe" test -p marguerite-core --lib uia_driver::tests::wait_for_a_node_that_never_appears_times_out_without_audit -- --exact
+  TARGET_EVIDENCE=(cmdline 无 target 证据)
+  CLASS=E DRIVES=E:(inherited) VIA=descendant(s) of 34764
+  CPU before=0.23 after=0.23 delta=0
+  WAIT_STATE=Unknownx2, EventPairLowx1
+  VERDICT=KILL -- target=E: 且 cpu delta=0（注意：子进程仍在烧 CPU 38804(+0.19 s)）
+
+PID=15656 NAME=cargo.exe PARENT=8276
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\cargo.exe" check -p marguerite-core --all-targets
+  TARGET_EVIDENCE=(cmdline 无 target 证据)
+  CLASS=E DRIVES=E:(inherited) VIA=descendant(s) of 15656
+  CPU before=3.2 after=3.22 delta=0.02
+  VERDICT=KEEP -- cpu delta=0.02 s/6 s (>0) -> 仍在跑，不杀
+
+PID=1144 NAME=cargo.exe PARENT=22460
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\cargo.exe" test -p marguerite-core --lib uia_driver::tests::wait_for_a_node_that_never_appears_times_out_without_audit -- --exact
+  TARGET_EVIDENCE=(cmdline 无 target 证据)
+  CLASS=unknown DRIVES= VIA=cmdline
+  CPU before=0.41 after=0.41 delta=0
+  WAIT_STATE=Executivex1
+  VERDICT=KEEP -- 无正向 target 证据 -> 判 unknown，不杀
+
+PID=19364 NAME=cargo.exe PARENT=4928
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\cargo.exe" check -p marguerite-core --all-targets
+  TARGET_EVIDENCE=(cmdline 无 target 证据)
+  CLASS=unknown DRIVES= VIA=cmdline
+  CPU before=0.59 after=0.59 delta=0
+  WAIT_STATE=Executivex1
+  VERDICT=KEEP -- 无正向 target 证据 -> 判 unknown，不杀
+
+PID=38804 NAME=rustc.exe PARENT=34764
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name marguerite_core --edition=2021 core\src\lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitc ...(truncated)
+  TARGET_EVIDENCE=E:\cargo-target-wt-guard\debug\deps | E:\cargo-target-wt-guard\debug\incremental | E:\cargo-target-wt-guard\debug\deps\libab_glyph-1354ce5cfbb0db74.rlib | E:\cargo-target-wt-guard\debug\deps\libaes_gcm-b247e3649962d10e.rlib | E:\cargo-target-wt-guard\debug\deps\libanyhow-838f21ce53020717.rlib | E:\cargo-target-wt-guard\debug\deps\async_trait-096bc1cbbe3fd004.dll | E:\cargo-target-wt-guard\debug\deps\libaxum-7c6514e538308cfe.rlib | E:\cargo-target-wt-guard\debug\deps\libbase64-510c46cac5003158.rlib | E:\cargo-target-wt-guard\debug\deps\libchrono-47c988c91f1f46b0.rlib | E:\cargo-target-wt-guard\debug\deps\libcrossterm-b4fd2182c72fbdab.rlib | E:\cargo-target-wt-guard\debug\deps\libdeepseek_recipe-956bbc6914d4a7c6.rlib | E:\cargo-target-wt-guard\debug\deps\libdeepseek_recipe_encoding-d479d3900aa0e6ac.rlib | E:\cargo-target-wt-guard\debug\deps\libdirs-10c0104069087cf0.rlib | E:\cargo-target-wt-guard\debug\deps\libfutures_util-f499b2966d0ae6b0.rlib | E:\cargo-target-wt-guard\debug\deps\libmd5-54b365f34fee72c3.rlib | E:\cargo-target-wt-guard\debug\deps\libnotify-99e4a7f2f61b86c6.rlib | E:\cargo-target-wt-guard\debug\deps\libpbkdf2-948a2f0590a00ec8.rlib | E:\cargo-target-wt-guard\debug\deps\libpng-e2ee5f36e5e15b07.rlib | E:\cargo-target-wt-guard\debug\deps\libportable_pty-2690e0c061373af2.rlib | E:\cargo-target-wt-guard\debug\deps\librand-58d19a530e9cf6de.rlib | E:\cargo-target-wt-guard\debug\deps\libratatui-193a51aef20efd41.rlib | E:\cargo-target-wt-guard\debug\deps\libregex-494eaf41da0462bf.rlib | E:\cargo-target-wt-guard\debug\deps\libreqwest-5688a6e67876e86a.rlib | E:\cargo-target-wt-guard\debug\deps\librusqlite-a14411c959c74490.rlib | E:\cargo-target-wt-guard\debug\deps\libruzstd-72830eb5f1654d6b.rlib | E:\cargo-target-wt-guard\debug\deps\libserde-8ab626cb752efceb.rlib | E:\cargo-target-wt-guard\debug\deps\libserde_json-6e20edefeb98b1a8.rlib | E:\cargo-target-wt-guard\debug\deps\libserde_yaml-d1250f8dc0a31ed8.rlib | E:\cargo-target-wt-guard\debug\deps\libsha2-e1938ee7c3944daa.rlib | E:\cargo-target-wt-guard\debug\deps\libtar-3b40e41c27cfd5bc.rlib | E:\cargo-target-wt-guard\debug\deps\libthiserror-02b0e31ace89fc70.rlib | E:\cargo-target-wt-guard\debug\deps\libtokenizers-1724a2eac3c1ffde.rlib | E:\cargo-target-wt-guard\debug\deps\libtokio-aa3514c96d095625.rlib | E:\cargo-target-wt-guard\debug\deps\libtokio_stream-31b9ea3c1b1cabe4.rlib | E:\cargo-target-wt-guard\debug\deps\libtokio_test-5c23fca746fcbc7e.rlib | E:\cargo-target-wt-guard\debug\deps\libtokio_tungstenite-486d488760cfad5f.rlib | E:\cargo-target-wt-guard\debug\deps\libtracing-9e4cf8e1426c371a.rlib | E:\cargo-target-wt-guard\debug\deps\libtracing_appender-a60d76b31770786e.rlib | E:\cargo-target-wt-guard\debug\deps\libtracing_subscriber-bcbf98813b509ae4.rlib | E:\cargo-target-wt-guard\debug\deps\libtree_sitter-84f4743ff328af30.rlib | E:\cargo-target-wt-guard\debug\deps\libtree_sitter_go-7f0c8fbf055dec97.rlib | E:\cargo-target-wt-guard\debug\deps\libtree_sitter_javascript-2ca493fc593636fc.rlib | E:\cargo-target-wt-guard\debug\deps\libtree_sitter_python-353d65d5a38a4e82.rlib | E:\cargo-target-wt-guard\debug\deps\libtree_sitter_rust-d70df374c0aa3dd5.rlib | E:\cargo-target-wt-guard\debug\deps\libtree_sitter_typescript-2b148fcba07cd4ee.rlib | E:\cargo-target-wt-guard\debug\deps\libunicode_width-727c8c7047cd524a.rlib | E:\cargo-target-wt-guard\debug\deps\libureq-061e0a5aea9e394a.rlib | E:\cargo-target-wt-guard\debug\deps\libuuid-72ce7872938528ae.rlib | E:\cargo-target-wt-guard\debug\deps\libwindows-ec29666e3852499f.rlib | E:\cargo-target-wt-guard\debug\deps\libwinreg-70b8f36293c0c0b4.rlib | E:\cargo-target-wt-guard\debug\deps\libyrs-aa2d7871631e38c3.rlib | E:\cargo-target-wt-guard\debug\build\esaxx-rs-02067da714e2d883\out | E:\cargo-target-wt-guard\debug\build\ring-0142b2d8f56e7b03\out | E:\cargo-target-wt-guard\debug\build\onig_sys-dc32a1a76a3bea2a\out | E:\cargo-target-wt-guard\debug\build\libsqlite3-sys-a495f568f1ebc05d\out | E:\cargo-target-wt-guard\debug\build\tree-sitter-e44e76b5ef2aa4e8\out | E:\cargo-target-wt-guard\debug\build\tree-sitter-go-9dda106cc1ca5742\out | E:\cargo-target-wt-guard\debug\build\tree-sitter-javascript-02e8450cfb921e4c\out | E:\cargo-target-wt-guard\debug\build\tree-sitter-python-1985726efc50fdb3\out | E:\cargo-target-wt-guard\debug\build\tree-sitter-rust-806cc554b601b105\out | E:\cargo-target-wt-guard\debug\build\tree-sitter-typescript-88664162eee7a0b5\out
+  CLASS=E DRIVES=E VIA=cmdline
+  CPU before=13.7 after=13.89 delta=0.19
+  VERDICT=KEEP -- cpu delta=0.19 s/6 s (>0) -> 仍在跑，不杀
+
+PID=33728 NAME=cargo.exe PARENT=33940
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\cargo.exe" mutants --in-place --file core/src/memory/short_term.rs -F short_term\.rs:(7[5-9][0-9]|8[0-9][0-9]|9[0-9][0-9]|1[01][0-9][0-9]|1200): -p marguerite-core --test-package marg ...(truncated)
+  TARGET_EVIDENCE=(cmdline 无 target 证据)
+  CLASS=unknown DRIVES= VIA=cmdline
+  CPU before=0 after=0 delta=0
+  WAIT_STATE=UserRequestx1
+  VERDICT=KEEP -- 无正向 target 证据 -> 判 unknown，不杀
+
+PID=30500 NAME=cargo-mutants.exe PARENT=33728
+  CMD="C:\Users\Administrator\.cargo\bin\cargo-mutants.exe" mutants --in-place --file core/src/memory/short_term.rs -F short_term\.rs:(7[5-9][0-9]|8[0-9][0-9]|9[0-9][0-9]|1[01][0-9][0-9]|1200): -p marguerite-core --test-package marguerite-core -C --lib --cargo-test- ...(truncated)
+  TARGET_EVIDENCE=(cmdline 无 target 证据)
+  CLASS=unknown DRIVES= VIA=cmdline
+  CPU before=1.73 after=1.73 delta=0
+  WAIT_STATE=UserRequestx3
+  VERDICT=KEEP -- 无正向 target 证据 -> 判 unknown，不杀
+
+PID=11480 NAME=cargo.exe PARENT=31296
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\cargo.exe" test -j 1 -p marguerite-core --lib
+  TARGET_EVIDENCE=(cmdline 无 target 证据)
+  CLASS=unknown DRIVES= VIA=cmdline
+  CPU before=0.09 after=0.09 delta=0
+  WAIT_STATE=UserRequestx1
+  VERDICT=KEEP -- 无正向 target 证据 -> 判 unknown，不杀
+
+PID=35388 NAME=cargo.exe PARENT=22932
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\cargo.exe" test -p marguerite-core --lib security::exec::tests::aborting_exec_kills_the_whole_process_tree -- --nocapture
+  TARGET_EVIDENCE=(cmdline 无 target 证据)
+  CLASS=other DRIVES=(inherited) VIA=descendant(s) of 35388
+  CPU before=0.19 after=0.19 delta=0
+  WAIT_STATE=Unknownx2, EventPairLowx1
+  VERDICT=KEEP -- 目标盘为 (inherited) -> 不碰（可能是别人的活）
+
+PID=8628 NAME=rustc.exe PARENT=35388
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name marguerite_core --edition=2021 core\src\lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitc ...(truncated)
+  TARGET_EVIDENCE=D:\cz-corebench-target\debug\deps
+  CLASS=other DRIVES=D VIA=cmdline
+  CPU before=39.03 after=39.62 delta=0.59
+  VERDICT=KEEP -- 目标盘为 D -> 不碰（可能是别人的活）
+
+PID=23768 NAME=cargo.exe PARENT=31052
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\cargo.exe" test -p marguerite-core --lib --offline harness:: -- --test-threads=4
+  TARGET_EVIDENCE=(cmdline 无 target 证据)
+  CLASS=other DRIVES=(inherited) VIA=descendant(s) of 23768
+  CPU before=0.09 after=0.09 delta=0
+  WAIT_STATE=Unknownx2, EventPairLowx1
+  VERDICT=KEEP -- 目标盘为 (inherited) -> 不碰（可能是别人的活）
+
+PID=5344 NAME=rustc.exe PARENT=23768
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name marguerite_core --edition=2021 core\src\lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitc ...(truncated)
+  TARGET_EVIDENCE=C:\cargo-target-hollow\debug\deps | C:\cargo-target-hollow\debug\incremental | C:\cargo-target-hollow\debug\deps\libab_glyph-1354ce5cfbb0db74.rlib | C:\cargo-target-hollow\debug\deps\libaes_gcm-b247e3649962d10e.rlib | C:\cargo-target-hollow\debug\deps\libanyhow-838f21ce53020717.rlib | C:\cargo-target-hollow\debug\deps\async_trait-096bc1cbbe3fd004.dll | C:\cargo-target-hollow\debug\deps\libaxum-7c6514e538308cfe.rlib | C:\cargo-target-hollow\debug\deps\libbase64-510c46cac5003158.rlib | C:\cargo-target-hollow\debug\deps\libchrono-47c988c91f1f46b0.rlib | C:\cargo-target-hollow\debug\deps\libcrossterm-b4fd2182c72fbdab.rlib | C:\cargo-target-hollow\debug\deps\libdeepseek_recipe-956bbc6914d4a7c6.rlib | C:\cargo-target-hollow\debug\deps\libdeepseek_recipe_encoding-d479d3900aa0e6ac.rlib | C:\cargo-target-hollow\debug\deps\libdirs-bd951cf5527ab1c4.rlib | C:\cargo-target-hollow\debug\deps\libfutures_util-f499b2966d0ae6b0.rlib | C:\cargo-target-hollow\debug\deps\libmd5-54b365f34fee72c3.rlib | C:\cargo-target-hollow\debug\deps\libnotify-f1db8e0a80900287.rlib | C:\cargo-target-hollow\debug\deps\libpbkdf2-948a2f0590a00ec8.rlib | C:\cargo-target-hollow\debug\deps\libpng-e2ee5f36e5e15b07.rlib | C:\cargo-target-hollow\debug\deps\libportable_pty-2690e0c061373af2.rlib | C:\cargo-target-hollow\debug\deps\librand-58d19a530e9cf6de.rlib | C:\cargo-target-hollow\debug\deps\libratatui-193a51aef20efd41.rlib | C:\cargo-target-hollow\debug\deps\libregex-494eaf41da0462bf.rlib | C:\cargo-target-hollow\debug\deps\libreqwest-5688a6e67876e86a.rlib | C:\cargo-target-hollow\debug\deps\librusqlite-a14411c959c74490.rlib | C:\cargo-target-hollow\debug\deps\libruzstd-72830eb5f1654d6b.rlib | C:\cargo-target-hollow\debug\deps\libserde-8ab626cb752efceb.rlib | C:\cargo-target-hollow\debug\deps\libserde_json-6e20edefeb98b1a8.rlib | C:\cargo-target-hollow\debug\deps\libserde_yaml-d1250f8dc0a31ed8.rlib | C:\cargo-target-hollow\debug\deps\libsha2-e1938ee7c3944daa.rlib | C:\cargo-target-hollow\debug\deps\libtar-3b40e41c27cfd5bc.rlib | C:\cargo-target-hollow\debug\deps\libthiserror-02b0e31ace89fc70.rlib | C:\cargo-target-hollow\debug\deps\libtokenizers-1724a2eac3c1ffde.rlib | C:\cargo-target-hollow\debug\deps\libtokio-aa3514c96d095625.rlib | C:\cargo-target-hollow\debug\deps\libtokio_stream-31b9ea3c1b1cabe4.rlib | C:\cargo-target-hollow\debug\deps\libtokio_test-5c23fca746fcbc7e.rlib | C:\cargo-target-hollow\debug\deps\libtokio_tungstenite-486d488760cfad5f.rlib | C:\cargo-target-hollow\debug\deps\libtracing-9e4cf8e1426c371a.rlib | C:\cargo-target-hollow\debug\deps\libtracing_appender-a60d76b31770786e.rlib | C:\cargo-target-hollow\debug\deps\libtracing_subscriber-bcbf98813b509ae4.rlib | C:\cargo-target-hollow\debug\deps\libtree_sitter-84f4743ff328af30.rlib | C:\cargo-target-hollow\debug\deps\libtree_sitter_go-7f0c8fbf055dec97.rlib | C:\cargo-target-hollow\debug\deps\libtree_sitter_javascript-2ca493fc593636fc.rlib | C:\cargo-target-hollow\debug\deps\libtree_sitter_python-353d65d5a38a4e82.rlib | C:\cargo-target-hollow\debug\deps\libtree_sitter_rust-d70df374c0aa3dd5.rlib | C:\cargo-target-hollow\debug\deps\libtree_sitter_typescript-2b148fcba07cd4ee.rlib | C:\cargo-target-hollow\debug\deps\libunicode_width-727c8c7047cd524a.rlib | C:\cargo-target-hollow\debug\deps\libureq-061e0a5aea9e394a.rlib | C:\cargo-target-hollow\debug\deps\libuuid-72ce7872938528ae.rlib | C:\cargo-target-hollow\debug\deps\libwindows-ec29666e3852499f.rlib | C:\cargo-target-hollow\debug\deps\libwinreg-70b8f36293c0c0b4.rlib | C:\cargo-target-hollow\debug\deps\libyrs-aa2d7871631e38c3.rlib | C:\cargo-target-hollow\debug\build\esaxx-rs-02067da714e2d883\out | C:\cargo-target-hollow\debug\build\ring-0142b2d8f56e7b03\out | C:\cargo-target-hollow\debug\build\onig_sys-dc32a1a76a3bea2a\out | C:\cargo-target-hollow\debug\build\libsqlite3-sys-a495f568f1ebc05d\out | C:\cargo-target-hollow\debug\build\tree-sitter-e44e76b5ef2aa4e8\out | C:\cargo-target-hollow\debug\build\tree-sitter-go-9dda106cc1ca5742\out | C:\cargo-target-hollow\debug\build\tree-sitter-javascript-02e8450cfb921e4c\out | C:\cargo-target-hollow\debug\build\tree-sitter-python-1985726efc50fdb3\out | C:\cargo-target-hollow\debug\build\tree-sitter-rust-806cc554b601b105\out | C:\cargo-target-hollow\debug\build\tree-sitter-typescript-88664162eee7a0b5\out
+  CLASS=other DRIVES=C VIA=cmdline
+  CPU before=17.55 after=17.73 delta=0.18
+  VERDICT=KEEP -- 目标盘为 C -> 不碰（可能是别人的活）
+
+PID=8188 NAME=cargo.exe PARENT=29284
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\cargo.exe" test -p marguerite-core --lib -- brief::tests attribution::tests agent::team::tests
+  TARGET_EVIDENCE=(cmdline 无 target 证据)
+  CLASS=other DRIVES=(inherited) VIA=descendant(s) of 8188
+  CPU before=0.23 after=0.23 delta=0
+  WAIT_STATE=Unknownx2, EventPairLowx1
+  VERDICT=KEEP -- 目标盘为 (inherited) -> 不碰（可能是别人的活）
+
+PID=22376 NAME=rustc.exe PARENT=8188
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name marguerite_core --edition=2021 core\src\lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitc ...(truncated)
+  TARGET_EVIDENCE=D:\cargo-target-agent-bench\debug\deps | D:\cargo-target-agent-bench\debug\incremental | D:\cargo-target-agent-bench\debug\deps\libab_glyph-1354ce5cfbb0db74.rlib | D:\cargo-target-agent-bench\debug\deps\libaes_gcm-b247e3649962d10e.rlib | D:\cargo-target-agent-bench\debug\deps\libanyhow-838f21ce53020717.rlib | D:\cargo-target-agent-bench\debug\deps\async_trait-096bc1cbbe3fd004.dll | D:\cargo-target-agent-bench\debug\deps\libaxum-7c6514e538308cfe.rlib | D:\cargo-target-agent-bench\debug\deps\libbase64-510c46cac5003158.rlib | D:\cargo-target-agent-bench\debug\deps\libchrono-47c988c91f1f46b0.rlib | D:\cargo-target-agent-bench\debug\deps\libcrossterm-b4fd2182c72fbdab.rlib | D:\cargo-target-agent-bench\debug\deps\libdeepseek_recipe-956bbc6914d4a7c6.rlib | D:\cargo-target-agent-bench\debug\deps\libdeepseek_recipe_encoding-d479d3900aa0e6ac.rlib | D:\cargo-target-agent-bench\debug\deps\libdirs-bd951cf5527ab1c4.rlib | D:\cargo-target-agent-bench\debug\deps\libfutures_util-f499b2966d0ae6b0.rlib | D:\cargo-target-agent-bench\debug\deps\libmd5-54b365f34fee72c3.rlib | D:\cargo-target-agent-bench\debug\deps\libnotify-f1db8e0a80900287.rlib | D:\cargo-target-agent-bench\debug\deps\libpbkdf2-948a2f0590a00ec8.rlib | D:\cargo-target-agent-bench\debug\deps\libpng-e2ee5f36e5e15b07.rlib | D:\cargo-target-agent-bench\debug\deps\libportable_pty-2690e0c061373af2.rlib | D:\cargo-target-agent-bench\debug\deps\librand-58d19a530e9cf6de.rlib | D:\cargo-target-agent-bench\debug\deps\libratatui-193a51aef20efd41.rlib | D:\cargo-target-agent-bench\debug\deps\libregex-494eaf41da0462bf.rlib | D:\cargo-target-agent-bench\debug\deps\libreqwest-5688a6e67876e86a.rlib | D:\cargo-target-agent-bench\debug\deps\librusqlite-a14411c959c74490.rlib | D:\cargo-target-agent-bench\debug\deps\libruzstd-72830eb5f1654d6b.rlib | D:\cargo-target-agent-bench\debug\deps\libserde-8ab626cb752efceb.rlib | D:\cargo-target-agent-bench\debug\deps\libserde_json-6e20edefeb98b1a8.rlib | D:\cargo-target-agent-bench\debug\deps\libserde_yaml-d1250f8dc0a31ed8.rlib | D:\cargo-target-agent-bench\debug\deps\libsha2-e1938ee7c3944daa.rlib | D:\cargo-target-agent-bench\debug\deps\libtar-3b40e41c27cfd5bc.rlib | D:\cargo-target-agent-bench\debug\deps\libthiserror-02b0e31ace89fc70.rlib | D:\cargo-target-agent-bench\debug\deps\libtokenizers-1724a2eac3c1ffde.rlib | D:\cargo-target-agent-bench\debug\deps\libtokio-aa3514c96d095625.rlib | D:\cargo-target-agent-bench\debug\deps\libtokio_stream-31b9ea3c1b1cabe4.rlib | D:\cargo-target-agent-bench\debug\deps\libtokio_test-5c23fca746fcbc7e.rlib | D:\cargo-target-agent-bench\debug\deps\libtokio_tungstenite-486d488760cfad5f.rlib | D:\cargo-target-agent-bench\debug\deps\libtracing-9e4cf8e1426c371a.rlib | D:\cargo-target-agent-bench\debug\deps\libtracing_appender-a60d76b31770786e.rlib | D:\cargo-target-agent-bench\debug\deps\libtracing_subscriber-bcbf98813b509ae4.rlib | D:\cargo-target-agent-bench\debug\deps\libtree_sitter-84f4743ff328af30.rlib | D:\cargo-target-agent-bench\debug\deps\libtree_sitter_go-7f0c8fbf055dec97.rlib | D:\cargo-target-agent-bench\debug\deps\libtree_sitter_javascript-2ca493fc593636fc.rlib | D:\cargo-target-agent-bench\debug\deps\libtree_sitter_python-353d65d5a38a4e82.rlib | D:\cargo-target-agent-bench\debug\deps\libtree_sitter_rust-d70df374c0aa3dd5.rlib | D:\cargo-target-agent-bench\debug\deps\libtree_sitter_typescript-2b148fcba07cd4ee.rlib | D:\cargo-target-agent-bench\debug\deps\libunicode_width-727c8c7047cd524a.rlib | D:\cargo-target-agent-bench\debug\deps\libureq-061e0a5aea9e394a.rlib | D:\cargo-target-agent-bench\debug\deps\libuuid-72ce7872938528ae.rlib | D:\cargo-target-agent-bench\debug\deps\libwindows-ec29666e3852499f.rlib | D:\cargo-target-agent-bench\debug\deps\libwinreg-70b8f36293c0c0b4.rlib | D:\cargo-target-agent-bench\debug\deps\libyrs-aa2d7871631e38c3.rlib | D:\cargo-target-agent-bench\debug\build\esaxx-rs-02067da714e2d883\out | D:\cargo-target-agent-bench\debug\build\ring-0142b2d8f56e7b03\out | D:\cargo-target-agent-bench\debug\build\onig_sys-dc32a1a76a3bea2a\out | D:\cargo-target-agent-bench\debug\build\libsqlite3-sys-a495f568f1ebc05d\out | D:\cargo-target-agent-bench\debug\build\tree-sitter-e44e76b5ef2aa4e8\out | D:\cargo-target-agent-bench\debug\build\tree-sitter-go-9dda106cc1ca5742\out | D:\cargo-target-agent-bench\debug\build\tree-sitter-javascript-02e8450cfb921e4c\out | D:\cargo-target-agent-bench\debug\build\tree-sitter-python-1985726efc50fdb3\out | D:\cargo-target-agent-bench\debug\build\tree-sitter-rust-806cc554b601b105\out | D:\cargo-target-agent-bench\debug\build\tree-sitter-typescript-88664162eee7a0b5\out
+  CLASS=other DRIVES=D VIA=cmdline
+  CPU before=7.86 after=7.98 delta=0.12
+  VERDICT=KEEP -- 目标盘为 D -> 不碰（可能是别人的活）
+
+PID=31500 NAME=cargo.exe PARENT=30764
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\cargo.exe" clippy --message-format=json -q
+  TARGET_EVIDENCE=(cmdline 无 target 证据)
+  CLASS=unknown DRIVES= VIA=cmdline
+  CPU before=0 after= delta=n/a
+  VERDICT=KEEP -- CPU 采样失败（进程已退出或不可访问）
+
+PID=21244 NAME=cargo.exe PARENT=38432
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\cargo.exe" check --message-format=json -q
+  TARGET_EVIDENCE=(cmdline 无 target 证据)
+  CLASS=unknown DRIVES= VIA=cmdline
+  CPU before=0.02 after= delta=n/a
+  VERDICT=KEEP -- CPU 采样失败（进程已退出或不可访问）
+
+PID=38384 NAME=rustc.exe PARENT=15656
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name serde_json --edition=2021 C:\Users\Administrator\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde_json-1.0.151\src\lib.rs --error-format=json --json= ...(truncated)
+  TARGET_EVIDENCE=E:\cargo-target-cli\debug\deps | E:\cargo-target-cli\debug\deps\libindexmap-0821a7aef6f45ce7.rmeta | E:\cargo-target-cli\debug\deps\libitoa-010594ad2d661cb5.rmeta | E:\cargo-target-cli\debug\deps\libmemchr-b84d47303c757972.rmeta | E:\cargo-target-cli\debug\deps\libserde_core-e57e07d18cfb2232.rmeta | E:\cargo-target-cli\debug\deps\libzmij-ecc24f63585cfd6b.rmeta
+  CLASS=E DRIVES=E VIA=cmdline
+  CPU before=0.14 after= delta=n/a
+  VERDICT=KEEP -- CPU 采样失败（进程已退出或不可访问）
+
+PID=20032 NAME=rustc.exe PARENT=15656
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name darling_macro --edition=2021 C:\Users\Administrator\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\darling_macro-0.20.11\src\lib.rs --error-format=json - ...(truncated)
+  TARGET_EVIDENCE=E:\cargo-target-cli\debug\deps | E:\cargo-target-cli\debug\deps\libdarling_core-bff0d0ed2b9dfa8b.rlib | E:\cargo-target-cli\debug\deps\libquote-cfec27121bf178ee.rlib | E:\cargo-target-cli\debug\deps\libsyn-f6bb275634ce58c3.rlib
+  CLASS=E DRIVES=E VIA=cmdline
+  CPU before=0 after= delta=n/a
+  VERDICT=KEEP -- CPU 采样失败（进程已退出或不可访问）
+
+PID=31660 NAME=cargo.exe PARENT=30500
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\cargo.exe" test --verbose --package=marguerite-core@0.2.23 --lib short_term::tests
+  TARGET_EVIDENCE=(cmdline 无 target 证据)
+  CLASS=unknown DRIVES= VIA=cmdline
+  CPU before=0.2 after=0.2 delta=0
+  WAIT_STATE=EventPairLowx3, UserRequestx1
+  VERDICT=KEEP -- 无正向 target 证据 -> 判 unknown，不杀
+
+PID=37020 NAME=rustc.exe PARENT=15656
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name tokio_stream --edition=2021 C:\Users\Administrator\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-stream-0.1.19\src\lib.rs --error-format=json --js ...(truncated)
+  TARGET_EVIDENCE=E:\cargo-target-cli\debug\deps | E:\cargo-target-cli\debug\deps\libfutures_core-229002979af4876c.rmeta | E:\cargo-target-cli\debug\deps\libpin_project_lite-8884b8def7d7f864.rmeta | E:\cargo-target-cli\debug\deps\libtokio-d912fd5903382d0e.rmeta
+  CLASS=E DRIVES=E VIA=cmdline
+  CPU before= after= delta=n/a
+  VERDICT=KEEP -- CPU 采样失败（进程已退出或不可访问）
+
+PID=3480 NAME=rustc.exe PARENT=15656
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name sharded_slab --edition=2018 C:\Users\Administrator\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\sharded-slab-0.1.7\src\lib.rs --error-format=json --jso ...(truncated)
+  TARGET_EVIDENCE=E:\cargo-target-cli\debug\deps | E:\cargo-target-cli\debug\deps\liblazy_static-f3e84649837d3573.rmeta
+  CLASS=E DRIVES=E VIA=cmdline
+  CPU before=0.34 after= delta=n/a
+  VERDICT=KEEP -- CPU 采样失败（进程已退出或不可访问）
+
+PID=26244 NAME=rustc.exe PARENT=15656
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name tungstenite --edition=2021 C:\Users\Administrator\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tungstenite-0.29.0\src\lib.rs --error-format=json --json ...(truncated)
+  TARGET_EVIDENCE=E:\cargo-target-cli\debug\deps | E:\cargo-target-cli\debug\deps\libbytes-bd024febfc11570a.rmeta | E:\cargo-target-cli\debug\deps\libdata_encoding-f5895ede3c46210a.rmeta | E:\cargo-target-cli\debug\deps\libhttp-b385983cde1e5c86.rmeta | E:\cargo-target-cli\debug\deps\libhttparse-90f31d91bdb30080.rmeta | E:\cargo-target-cli\debug\deps\liblog-8d10e4eea201d08f.rmeta | E:\cargo-target-cli\debug\deps\librand-db6ff2ef8f64a276.rmeta | E:\cargo-target-cli\debug\deps\libsha1-915b281d9b5372c2.rmeta | E:\cargo-target-cli\debug\deps\libthiserror-a2be913aaead241e.rmeta
+  CLASS=E DRIVES=E VIA=cmdline
+  CPU before=0.05 after= delta=n/a
+  VERDICT=KEEP -- CPU 采样失败（进程已退出或不可访问）
+
+PID=38612 NAME=rustc.exe PARENT=15656
+  CMD="C:\Users\Administrator\.rustup\toolchains\1.95.0-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name matchers --edition=2018 C:\Users\Administrator\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\matchers-0.2.0\src\lib.rs --error-format=json --json=diagno ...(truncated)
+  TARGET_EVIDENCE=E:\cargo-target-cli\debug\deps | E:\cargo-target-cli\debug\deps\libregex_automata-8c135871dbf519ea.rmeta
+  CLASS=E DRIVES=E VIA=cmdline
+  CPU before=0 after= delta=n/a
+  VERDICT=KEEP -- CPU 采样失败（进程已退出或不可访问）
+
+--- TERMINATING 1 process(es) ---
+KILLED PID=34764 name=cargo
+
+=== SUMMARY ===
+MATCHED=23
+SELECTED=1
+TERMINATED=1
+TERMINATE_FAILED=0
+KEPT=22
+  KEEP PID=15656 name=cargo.exe class=E reason=cpu delta=0.02 s/6 s (>0) -> 仍在跑，不杀
+  KEEP PID=1144 name=cargo.exe class=unknown reason=无正向 target 证据 -> 判 unknown，不杀
+  KEEP PID=19364 name=cargo.exe class=unknown reason=无正向 target 证据 -> 判 unknown，不杀
+  KEEP PID=38804 name=rustc.exe class=E reason=cpu delta=0.19 s/6 s (>0) -> 仍在跑，不杀
+  KEEP PID=33728 name=cargo.exe class=unknown reason=无正向 target 证据 -> 判 unknown，不杀
+  KEEP PID=30500 name=cargo-mutants.exe class=unknown reason=无正向 target 证据 -> 判 unknown，不杀
+  KEEP PID=11480 name=cargo.exe class=unknown reason=无正向 target 证据 -> 判 unknown，不杀
+  KEEP PID=35388 name=cargo.exe class=other reason=目标盘为 (inherited) -> 不碰（可能是别人的活）
+  KEEP PID=8628 name=rustc.exe class=other reason=目标盘为 D -> 不碰（可能是别人的活）
+  KEEP PID=23768 name=cargo.exe class=other reason=目标盘为 (inherited) -> 不碰（可能是别人的活）
+  KEEP PID=5344 name=rustc.exe class=other reason=目标盘为 C -> 不碰（可能是别人的活）
+  KEEP PID=8188 name=cargo.exe class=other reason=目标盘为 (inherited) -> 不碰（可能是别人的活）
+  KEEP PID=22376 name=rustc.exe class=other reason=目标盘为 D -> 不碰（可能是别人的活）
+  KEEP PID=31500 name=cargo.exe class=unknown reason=CPU 采样失败（进程已退出或不可访问）
+  KEEP PID=21244 name=cargo.exe class=unknown reason=CPU 采样失败（进程已退出或不可访问）
+  KEEP PID=38384 name=rustc.exe class=E reason=CPU 采样失败（进程已退出或不可访问）
+  KEEP PID=20032 name=rustc.exe class=E reason=CPU 采样失败（进程已退出或不可访问）
+  KEEP PID=31660 name=cargo.exe class=unknown reason=无正向 target 证据 -> 判 unknown，不杀
+  KEEP PID=37020 name=rustc.exe class=E reason=CPU 采样失败（进程已退出或不可访问）
+  KEEP PID=3480 name=rustc.exe class=E reason=CPU 采样失败（进程已退出或不可访问）
+  KEEP PID=26244 name=rustc.exe class=E reason=CPU 采样失败（进程已退出或不可访问）
+  KEEP PID=38612 name=rustc.exe class=E reason=CPU 采样失败（进程已退出或不可访问）
+LOG=artifacts\disk-hygiene\E-CARGO-REAP-20261110-030502.log

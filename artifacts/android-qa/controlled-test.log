@@ -1,0 +1,44 @@
+﻿APK SHA256 48d9c0b4fc8110984cc2f4ada68b211a1d3b40a9d1e46ea2a73bb65beb7e5ae2
+python : * daemon not running; starting now at tcp:5037
+所在位置 行:15 字符: 1673
++ ... NG='utf-8'; python -u artifacts/android-qa/device-run.py *> artifacts ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (* daemon not ru...now at tcp:5037:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+* daemon started successfully
+sys.boot_completed=1 emulator-5584 elapsed 26 API 36
+Performing Streamed Install
+
+Success
+
+ package:/data/app/~~0SYnFtHCty15tcZdKQepHw==/app.marguerite.phone-JD7c023GTolJAcxLwfGgiw==/base.apk
+Starting: Intent { cmp=app.marguerite.phone/.MainActivity }
+
+Status: ok
+
+LaunchState: COLD
+
+Activity: app.marguerite.phone/.MainActivity
+
+TotalTime: 1426
+
+WaitTime: 1468
+
+Complete
+controlled-saved     RiverQA，你好 你的助手 · DaisyQA 未连上手机配对页。请检查桌面网关和 USB 端口转发，再重新连接。 重新连接桌面 
+after back 
+Starting: Intent { cmp=app.marguerite.phone/.MainActivity }
+
+Status: ok
+
+LaunchState: WARM
+
+Activity: app.marguerite.phone/.MainActivity
+
+TotalTime: 432
+
+WaitTime: 442
+
+Complete
+controlled-reopen     RiverQA，你好 你的助手 · DaisyQA 未连上手机配对页。请检查桌面网关和 USB 端口转发，再重新连接。 重新连接桌面 

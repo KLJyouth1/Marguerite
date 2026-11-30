@@ -187,16 +187,30 @@ export interface KBChunk {
   source: string;
 }
 
+export const researchModes = ['layered', 'academic', 'code', 'offline', 'outline', 'legacy'] as const;
+export type ResearchMode = typeof researchModes[number];
+
 export interface ResearchEntry {
+  selected?: boolean;
   title: string;
   url: string;
   snippet: string;
+  source?: string;
+  layer?: string;
+  content_kind?: string;
+  evidence_kind?: string;
+  reference_id?: string;
+  locator?: string | Record<string, unknown>;
+  quality?: { decision?: string; reason?: string };
 }
 
 export interface ResearchResult {
+  portals?: { title: string; url?: string; access?: string }[];
   query: string;
   results: ResearchEntry[];
   synthesized: string;
+  status?: string;
+  sources?: { source: string; layer?: string; status: string; count: number; error?: string; http_status?: number }[];
 }
 
 export interface KBIngestInput {

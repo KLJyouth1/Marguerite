@@ -1,0 +1,113 @@
+﻿node.exe : [33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned t
+o become the default in a future major version of Vite:
+所在位置 行:1 字符: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Administrator\AppData\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([33m(!) Your V...ersion of Vite::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [32m✓[39m src/views/ChannelsView.router.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 15488[2mms[22m[39m
+     [33m[2m✓[22m[39m drill-in lands as a real history push and Back returns to the dashboard [33m 12099[2mms[22m[39m
+     [33m[2m✓[22m[39m compose entry lands as a real history push [33m 521[2mms[22m[39m
+     [33m[2m✓[22m[39m leaving /channels with the editor open succeeds on the first attempt [33m 412[2mms[22m[39m
+     [33m[2m✓[22m[39m guards a dirty editor when the Skills hub tab is selected [33m 384[2mms[22m[39m
+     [33m[2m✓[22m[39m browser Back out of a dirty compose draft raises the discard confirm and can restore [33m 968[2mms[22m[39m
+     [33m[2m✓[22m[39m keep-editing after browser Back restores the drill entry from history forward [33m 663[2mms[22m[39m
+     [33m[2m✓[22m[39m a superseded discard guard does not cancel the pending navigation [33m 438[2mms[22m[39m
+[90mstderr[2m | src/components/settings/SettingsDialog.dataMaintenance.test.ts[2m > [22m[2mSettingsDialog nested d
+ata maintenance focus[2m > [22m[2mkeeps initial modal focus on Close for a cold maintenance deep link
+[22m[39m[Vue warn]: Failed to resolve component: RecentActivityPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomEleme
+nt. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: BudgetPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomEleme
+nt. 
+  at <SettingsDialog>
+[Vue warn]: Failed to resolve component: TaskCostPanel
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomEleme
+nt. 
+  at <SettingsDialog>
+
+ [31m❯[39m src/components/settings/SettingsDialog.dataMaintenance.test.ts [2m([22m[2m2 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 23985[2mms[22m[39m
+[31m     [31m×[31m moves focus to the maintenance heading after explicit Advanced activation[39m[33m 15011[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps initial modal focus on Close for a cold maintenance deep link [33m 8972[2mms[22m[39m
+ [32m✓[39m src/views/ChannelsView.test.ts [2m([22m[2m62 tests[22m[2m)[22m[33m 46566[2mms[22m[39m
+     [33m[2m✓[22m[39m renders configured channels as cards with real member facts [33m 13875[2mms[22m[39m
+     [33m[2m✓[22m[39m runs Test and Restart from the card without drilling in [33m 436[2mms[22m[39m
+     [33m[2m✓[22m[39m approves a pending pairing on the card without asAdmin when unchecked [33m 537[2mms[22m[39m
+     [33m[2m✓[22m[39m passes asAdmin through when the card checkbox is ticked [33m 361[2mms[22m[39m
+     [33m[2m✓[22m[39m defaults the card checkbox to admin for a channel with no members or admins [33m 461[2mms[22m[39m
+     [33m[2m✓[22m[39m rejects a pending pairing right on the card [33m 635[2mms[22m[39m
+     [33m[2m✓[22m[39m offers Enable on a disabled channel card [33m 530[2mms[22m[39m
+     [33m[2m✓[22m[39m shows the error banner on a failed channel and drills into credentials [33m 459[2mms[22m[39m
+     [33m[2m✓[22m[39m presents a startup-failed stopped channel as danger with its error [33m 610[2mms[22m[39m
+     [33m[2m✓[22m[39m refreshes the open members panel when status reports a new pairing [33m 313[2mms[22m[39m
+     [33m[2m✓[22m[39m resets the as-admin override when the banner moves to the next pairing [33m 320[2mms[22m[39m
+     [33m[2m✓[22m[39m surfaces a failed admin grant after an as-admin card approve [33m 411[2mms[22m[39m
+     [33m[2m✓[22m[39m middle-truncates a long bot id in the header and copies the full id [33m 397[2mms[22m[39m
+     [33m[2m✓[22m[39m holds the scrollspy during a section jump and re-arms after the window [33m 428[2mms[22m[39m
+     [33m[2m✓[22m[39m returns home through the breadcrumb [33m 463[2mms[22m[39m
+     [33m[2m✓[22m[39m hydrates the editor on a cold tab=configuration deep link [33m 358[2mms[22m[39m
+     [33m[2m✓[22m[39m lands editable from a cold edit deep link [33m 416[2mms[22m[39m
+     [33m[2m✓[22m[39m administers channel-local pairing access with confirmations and refreshes [33m 1022[2mms[22m[39m
+     [33m[2m✓[22m[39m ignores stale pairing loads when switching channels [33m 454[2mms[22m[39m
+     [33m[2m✓[22m[39m promotes an approved member to channel admin [33m 863[2mms[22m[39m
+     [33m[2m✓[22m[39m shows the Admin pill and demotes a channel admin [33m 506[2mms[22m[39m
+     [33m[2m✓[22m[39m approves a pending member as admin from the panel when ticked [33m 730[2mms[22m[39m
+     [33m[2m✓[22m[39m single-sources the as-admin override between the drill banner and the members row [33m 815[2mms[22m[39m
+     [33m[2m✓[22m[39m routes the drill banner approve through the members confirmation gate [33m 1403[2mms[22m[39m
+     [33m[2m✓[22m[39m surfaces a failed admin grant after an as-admin approve from the panel [33m 559[2mms[22m[39m
+     [33m[2m✓[22m[39m anchors the bootstrap default to the unfiltered first request, not the search match [33m 1361[2mms[22m[39m
+     [33m[2m✓[22m[39m flips read → edit onto the same field skeleton, name locked [33m 1030[2mms[22m[39m
+     [33m[2m✓[22m[39m owns the edit=1 query contract: enter, two-stage Esc exit, never carries across channels [33m 534[2mms[22m[39m
+     [33m[2m✓[22m[39m names the changed fields in the floating dirty bar and probes the current draft [33m 585[2mms[22m[39m
+     [33m[2m✓[22m[39m saves via probe → upsert, resets the baseline, and drops edit mode [33m 993[2mms[22m[39m
+     [33m[2m✓[22m[39m blocks Save on a failed probe with inline rows and offers Save anyway [33m 710[2mms[22m[39m
+     [33m[2m✓[22m[39m guards leaving the drill-in page behind the inline discard confirm [33m 1329[2mms[22m[39m
+     [33m[2m✓[22m[39m never round-trips the redaction sentinel through secret Replace/Cancel [33m 704[2mms[22m[39m
+     [33m[2m✓[22m[39m 0 channels: the inline platform gallery is the page, no ledger or enroll strip [33m 648[2mms[22m[39m
+     [33m[2m✓[22m[39m 0 channels: a gallery tile enters compose pre-picked (?compose=1&type=) [33m 348[2mms[22m[39m
+     [33m[2m✓[22m[39m fleet (1..3 channels): the enroll strip is the add entry and skips used platforms [33m 479[2mms[22m[39m
+     [33m[2m✓[22m[39m fleet: an enroll chip enters compose pre-picked [33m 949[2mms[22m[39m
+     [33m[2m✓[22m[39m fleet (>=4 channels): the enroll strip stays the add entry, never an add-card [33m 676[2mms[22m[39m
+     [33m[2m✓[22m[39m enters compose with history PUSH and exits clean via back [33m 376[2mms[22m[39m
+     [33m[2m✓[22m[39m moves focus into the takeover on open and returns it to the invoker on exit [33m 677[2mms[22m[39m
+     [33m[2m✓[22m[39m renders a recognition-first gallery: brand-mark cards with credential footnotes [33m 724[2mms[22m[39m
+     [33m[2m✓[22m[39m orders the gallery for zh locales with the CN platforms first, names localized [33m 1146[2mms[22m[39m
+     [33m[2m✓[22m[39m collapses the gallery to a receipt chip on pick and restores it via Change [33m 1419[2mms[22m[39m
+     [33m[2m✓[22m[39m saves a new channel sentinel-free and selects it on success [33m 580[2mms[22m[39m
+     [33m[2m✓[22m[39m offers Save anyway inline when the compose probe fails [33m 301[2mms[22m[39m
+     [33m[2m✓[22m[39m direct-lands in the picked-type form from ?compose=1&type=feishu [33m 501[2mms[22m[39m
+     [33m[2m✓[22m[39m stays hidden when 'transport evidence is false' [33m 333[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/components/settings/SettingsDialog.dataMaintenance.test.ts[2m > [22mSettingsDialog nest
+ed data maintenance focus[2m > [22mmoves focus to the maintenance heading after explicit Advanced activation
+[31m[1mError[22m: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+[39m
+[36m [2m❯[22m src/components/settings/SettingsDialog.dataMaintenance.test.ts:[2m161:3[22m[39m
+    [90m159|[39m
+    [90m160|[39m [34mdescribe[39m([32m'SettingsDialog nested data maintenance focus'[39m[33m,[39m () [33m=>[3
+9m {
+    [90m161|[39m   it('moves focus to the maintenance heading after explicit Advanced a…
+    [90m   |[39m   [31m^[39m
+    [90m162|[39m     [35mconst[39m { el[33m,[39m router } [33m=[39m [35mawait[39m [34mmountDialog[39m([32m
+'/settings/advanced'[39m)
+    [90m163|[39m     const activate = el.querySelector<HTMLButtonElement>('[data-testid…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m70 passed[39m[22m[90m (71)[39m
+[2m   Start at [22m 22:33:52
+[2m   Duration [22m 48.58s[2m (transform 46.49s, setup 0ms, import 1.52s, tests 86.04s, environment 2.67s)[22m
+

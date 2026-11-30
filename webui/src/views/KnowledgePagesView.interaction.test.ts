@@ -74,6 +74,7 @@ describe('KnowledgePagesView recovery and list scale', () => {
     })
     const retry = el.querySelector<HTMLButtonElement>('.error-state__retry')
     expect(retry).toBeTruthy()
+    expect(retry!.closest('section')!.textContent).not.toContain(i18n.global.t('knowledgePages.all.empty'))
     retry!.click()
     await flush()
     expect(attempts).toBe(2)
@@ -85,6 +86,7 @@ describe('KnowledgePagesView recovery and list scale', () => {
     const el = await mountView(async () => ({ pages }))
     const allSection = [...el.querySelectorAll('section.kb-card')].find(section => section.textContent?.includes(i18n.global.t('knowledgePages.all.title', { count: pages.length })))!
     expect(allSection.querySelectorAll('li')).toHaveLength(20)
+    expect(allSection.querySelector('li code')?.textContent).toBe('p1')
     const loadMore = [...allSection.querySelectorAll('button')].find(button => button.textContent?.trim() === i18n.global.t('artifacts.loadMore'))
     expect(loadMore).toBeTruthy()
     loadMore!.click()

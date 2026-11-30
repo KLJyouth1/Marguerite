@@ -1,0 +1,30 @@
+############################################################
+# Marguerite 完成前验证闸门  (2026-11-24 20:06:42)
+# 根: /d/Downloads/Marguerite
+# 模式: e2e
+############################################################
+-- 选中的 Python 解释器: /c/Python314/python
+-- 托管产物: cd webui && npm run build
+-- 预置网关二进制: cargo build -p marguerite-core --bin marguerite-core
+[STALE] 二进制过期，结果不可信：E:\cargo-target-e2e\debug\marguerite-core.exe（2026-11-23 23:10:00） 落后于源码 D:\Downloads\Marguerite\core\src\tools\cli_anything.rs（2026-11-24 20:05:26）
+        更新于 2026-11-24 20:05:26: core\src\tools\cli_anything.rs
+        本检查只报告、不重建；请先重新构建该二进制，再采信任何运行结果。
+[FAIL] webui e2e (Playwright 确定性子集) — 二进制过期，结果不可信（拒绝跑陈旧二进制；请先重新构建）
+日志保留: /d/Downloads/Marguerite/artifacts/verify-logs（保留 7 天）本次删除过期 .txt 0 个、空目录 0 个
+运行戳记: /d/Downloads/Marguerite/artifacts/verify-stamp.json
+
+==================== 验证汇总 ====================
+MODE= e2e
+STARTED=2026-11-24T20:06:42+0800
+HEAD=2101092
+WORKTREE_DIRTY=1795
+STAMP=/d/Downloads/Marguerite/artifacts/verify-stamp.json
+LOGS=/d/Downloads/Marguerite/artifacts/verify-logs/20261124-200643-e2e-852
+EVIDENCE: 交付与汇报只能引用上面这份戳记（含模式 / clean / HEAD / 逐项 exit code）；单看退出码分不清 --fast 与 --all。
+NOTE: 工作树有 1795 处未提交改动 —— 本次结果对应「工作树状态」，不对应任何提交（HEAD=2101092 只是基线）。
+失败 (1):
+  ✗ webui e2e (Playwright 确定性子集)
+
+SUMMARY PASS=0 FAILED=1 UNVERIFIED=1 NOT_RUN=0
+闸门结果: 未通过 —— 禁止声称「完成/通过/已修复」。先修复上述失败项。
+LIBTV_E2E_REVIEW_FINAL_2_EXIT=1

@@ -1,0 +1,237 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run --run src/views/StudioView.degraded.test.ts src/studio/stageMap.spec.ts src/design/store.spec.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/stageMap.spec.ts [2m([22m[2m6 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 8[2mms[22m[39m
+     [32m✓[39m maps framing thirds and facing directions to normalized coordinates[32m 2[2mms[22m[39m
+     [32m✓[39m moves the camera with distance and applies yaw around the subject[32m 0[2mms[22m[39m
+[31m     [31m×[31m keeps camera distance visible at an edge framing and side yaw[39m[32m 3[2mms[22m[39m
+     [32m✓[39m places the key light from azimuth and elevation[32m 0[2mms[22m[39m
+     [32m✓[39m keeps projected points bounded and blocking distance ordered[32m 1[2mms[22m[39m
+     [32m✓[39m uses stable blocking ids and labels the real camera and light parameters[32m 0[2mms[22m[39m
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 画板与 op 提交路径[2m > [22m[2m新建图层立刻出现在画布（乐观渲染），并落到画板子节点里
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 画板与 op 提交路径[2m > [22m[2mStudio 资产引用使用稳定 id，重复打开不产生重复图层或 token URL
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 画板与 op 提交路径[2m > [22m[2m非图片 Studio 资产生成真实引用卡，不伪造缩略图
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 画板与 op 提交路径[2m > [22m[2m改属性 / 拖动 / 调整尺寸都产生字段级 set op，且本地立即生效
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 画板与 op 提交路径[2m > [22m[2m文本块走 tins/tdel 最小 diff，不是整段 set
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 画板与 op 提交路径[2m > [22m[2m撤销/重做：撤销只回退我自己的 op，重做能回来
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 乐观渲染与回滚[2m > [22m[2m服务端 409 拒绝：乐观图层被回滚，原因写进 rejectedOps
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 乐观渲染与回滚[2m > [22m[2m网络失败不滚：op 留在本地等重试（断线不丢改动）
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · document lifecycle[2m > [22m[2mdoes not restart sync when close happens while open is awaiting the listing
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · document lifecycle[2m > [22m[2mdoes not restart sync when close happens while open is awaiting the listing
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · document lifecycle[2m > [22m[2mignores an older open that finishes after a newer document
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · document lifecycle[2m > [22m[2mignores an older open that finishes after a newer document
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · document lifecycle[2m > [22m[2mdoes not carry CRDT operations into a newly opened document
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · document lifecycle[2m > [22m[2mdoes not carry CRDT operations into a newly opened document
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · document lifecycle[2m > [22m[2mignores presence and version responses from a previous document
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · document lifecycle[2m > [22m[2mignores presence and version responses from a previous document
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · document lifecycle[2m > [22m[2mdoes not revive sync when join resolves after close
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · document lifecycle[2m > [22m[2mdoes not revive sync when join resolves after close
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 昵称[2m > [22m[2m默认昵称是「用户-短id」，不会和别的客户端都叫「我」
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 昵称[2m > [22m[2mignores a rename response after another document becomes active
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 昵称[2m > [22m[2mignores a rename response after another document becomes active
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:140
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 昵称[2m > [22m[2mignores a rename response after another document becomes active
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:140
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 昵称[2m > [22m[2mignores a rename response after another document becomes active
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:140
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 昵称[2m > [22m[2mignores a rename response after another document becomes active
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:140
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 昵称[2m > [22m[2m改昵称会重新 join 并以服务端返回的名称为准；空名回落默认
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 昵称[2m > [22m[2m改昵称会重新 join 并以服务端返回的名称为准；空名回落默认
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:140
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 昵称[2m > [22m[2m改昵称会重新 join 并以服务端返回的名称为准；空名回落默认
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:140
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 昵称[2m > [22m[2m改昵称会重新 join 并以服务端返回的名称为准；空名回落默认
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:140
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 昵称[2m > [22m[2m改昵称会重新 join 并以服务端返回的名称为准；空名回落默认
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:140
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 光标锚定与软锁提示[2m > [22m[2m指针落在图层上时带锚上报，离开画布清空
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 光标锚定与软锁提示[2m > [22m[2m别人正在编辑某图层字段时，softLock/softLocks 能指名道姓
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+[90mstderr[2m | src/design/store.spec.ts[2m > [22m[2mdesign store · 光标锚定与软锁提示[2m > [22m[2m被暂停的智能体仍然占着软锁，但标记 paused（画布据此半透明）
+[22m[39m[F10] swallowed error at webui/src/design/store.ts:117
+[F10] swallowed error at webui/src/design/store.ts:132
+
+ [31m❯[39m src/design/store.spec.ts [2m([22m[2m19 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 39[2mms[22m[39m
+     [32m✓[39m 新建图层立刻出现在画布（乐观渲染），并落到画板子节点里[32m 8[2mms[22m[39m
+     [32m✓[39m Studio 资产引用使用稳定 id，重复打开不产生重复图层或 token URL[32m 2[2mms[22m[39m
+     [32m✓[39m 非图片 Studio 资产生成真实引用卡，不伪造缩略图[32m 1[2mms[22m[39m
+     [32m✓[39m 改属性 / 拖动 / 调整尺寸都产生字段级 set op，且本地立即生效[32m 2[2mms[22m[39m
+     [32m✓[39m 文本块走 tins/tdel 最小 diff，不是整段 set[32m 1[2mms[22m[39m
+     [32m✓[39m 撤销/重做：撤销只回退我自己的 op，重做能回来[32m 1[2mms[22m[39m
+     [32m✓[39m 服务端 409 拒绝：乐观图层被回滚，原因写进 rejectedOps[32m 3[2mms[22m[39m
+     [32m✓[39m 网络失败不滚：op 留在本地等重试（断线不丢改动）[32m 1[2mms[22m[39m
+     [32m✓[39m does not restart sync when close happens while open is awaiting the listing[32m 1[2mms[22m[39m
+     [32m✓[39m ignores an older open that finishes after a newer document[32m 2[2mms[22m[39m
+     [32m✓[39m does not carry CRDT operations into a newly opened document[32m 1[2mms[22m[39m
+     [32m✓[39m ignores presence and version responses from a previous document[32m 1[2mms[22m[39m
+     [32m✓[39m does not revive sync when join resolves after close[32m 1[2mms[22m[39m
+     [32m✓[39m 默认昵称是「用户-短id」，不会和别的客户端都叫「我」[32m 1[2mms[22m[39m
+[31m     [31m×[31m ignores a rename response after another document becomes active[39m[32m 6[2mms[22m[39m
+     [32m✓[39m 改昵称会重新 join 并以服务端返回的名称为准；空名回落默认[32m 2[2mms[22m[39m
+     [32m✓[39m 指针落在图层上时带锚上报，离开画布清空[32m 1[2mms[22m[39m
+     [32m✓[39m 别人正在编辑某图层字段时，softLock/softLocks 能指名道姓[32m 1[2mms[22m[39m
+     [32m✓[39m 被暂停的智能体仍然占着软锁，但标记 paused（画布据此半透明）[32m 1[2mms[22m[39m
+[90mstderr[2m | src/views/StudioView.degraded.test.ts[2m > [22m[2mStudioView explicit project link[2m > [22m[2mkeeps a failed deep link visible and retryable without selecting its asset
+[22m[39m[studio] explicit project link failed st_missing Error: project missing
+    at D:/Downloads/Marguerite/webui/src/views/StudioView.degraded.test.ts:214:30
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:302:11
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:1903:26
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel [90m(file:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2323:10[90m)[39m
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2272:10[90m)[39m
+    at [90mfile:///D:/Downloads/Marguerite/webui/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2956:64
+
+ [31m❯[39m src/views/StudioView.degraded.test.ts [2m([22m[2m17 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 377[2mms[22m[39m
+     [32m✓[39m says an identical failure once, in the empty state, not in a top banner[32m 47[2mms[22m[39m
+     [32m✓[39m disables backend-dependent actions and points to the engine page[32m 14[2mms[22m[39m
+     [32m✓[39m lists two different failures side by side, each once[32m 20[2mms[22m[39m
+     [32m✓[39m keeps a single alert banner when a project is open[32m 18[2mms[22m[39m
+     [32m✓[39m selects the linked asset when boot already opened the requested project[32m 11[2mms[22m[39m
+     [32m✓[39m keeps a failed deep link visible and retryable without selecting its asset[32m 23[2mms[22m[39m
+[31m     [31m×[31m rejects an asset that does not belong to the linked project[39m[32m 13[2mms[22m[39m
+     [32m✓[39m opens the prompt inspector for generate[32m 29[2mms[22m[39m
+     [32m✓[39m opens the prompt inspector for asset[32m 25[2mms[22m[39m
+     [32m✓[39m opens the prompt inspector for canvas[32m 26[2mms[22m[39m
+     [32m✓[39m opens the stage inspector for continuity[32m 23[2mms[22m[39m
+     [32m✓[39m opens the stage inspector for sound[32m 26[2mms[22m[39m
+     [32m✓[39m opens on a wide screen once a project is open and the API answers[32m 14[2mms[22m[39m
+     [32m✓[39m stays closed on a narrow screen[32m 13[2mms[22m[39m
+     [32m✓[39m stays closed while the project API is failing[32m 13[2mms[22m[39m
+     [32m✓[39m still opens when the user asks for it despite the failing API[32m 23[2mms[22m[39m
+     [32m✓[39m remembers a manual close for the rest of the session[32m 36[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 3 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/design/store.spec.ts[2m > [22mdesign store · 昵称[2m > [22mignores a rename response after another document becomes active
+[31m[1mAssertionError[22m: expected 'stale-server-name' to be 'new-name' // Object.is equality[39m
+
+Expected: [32m"[7mnew[27m-name"[39m
+Received: [31m"[7mstale-server[27m-name"[39m
+
+[36m [2m❯[22m src/design/store.spec.ts:[2m414:37[22m[39m
+    [90m412|[39m       [35mawait[39m renaming
+    [90m413|[39m
+    [90m414|[39m       [34mexpect[39m(store[33m.[39mselfLabel[33m.[39mvalue)[33m.[39m[34mtoBe[39m([32m'new-name'[39m)
+    [90m   |[39m                                     [31m^[39m
+    [90m415|[39m       expect(api.sendPresence).not.toHaveBeenCalledWith('doc-new', exp…
+    [90m416|[39m     } [35mfinally[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/stageMap.spec.ts[2m > [22mprojectStageMap[2m > [22mkeeps camera distance visible at an edge framing and side yaw
+[31m[1mAssertionError[22m: expected 0 to be less than 0[39m
+[36m [2m❯[22m src/studio/stageMap.spec.ts:[2m40:26[22m[39m
+    [90m 38|[39m     const far = projectStageMap({ ...stage, cameraDistanceM: 12, camer…
+    [90m 39|[39m
+    [90m 40|[39m     [34mexpect[39m(far[33m.[39mcamera[33m.[39mx)[33m.[39m[34mtoBeLessThan[39m(near[33m.[39mcamera[33m.[39mx)
+    [90m   |[39m                          [31m^[39m
+    [90m 41|[39m     [34mexpect[39m(far[33m.[39mcamera[33m.[39mx)[33m.[39m[34mtoBeGreaterThanOrEqual[39m([34m0[39m)
+    [90m 42|[39m     [34mexpect[39m(near[33m.[39mcamera[33m.[39my)[33m.[39m[34mtoBeCloseTo[39m(far[33m.[39mcamera[33m.[39my)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/views/StudioView.degraded.test.ts[2m > [22mStudioView explicit project link[2m > [22mrejects an asset that does not belong to the linked project
+[31m[1mAssertionError[22m: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string[39m
+[36m [2m❯[22m src/views/StudioView.degraded.test.ts:[2m241:32[22m[39m
+    [90m239|[39m
+    [90m240|[39m     const alert = el.querySelector('[data-testid="studio-project-link-…
+    [90m241|[39m     [34mexpect[39m(alert[33m?.[39mtextContent)[33m.[39m[34mtoContain[39m([32m'as_foreign'[39m)
+    [90m   |[39m                                [31m^[39m
+    [90m242|[39m     [34mexpect[39m(alert[33m?.[39mtextContent)[33m.[39m[34mtoContain[39m(project[33m.[39mid)
+    [90m243|[39m     [34mexpect[39m(store[33m.[39mselectedAssetId)[33m.[39m[34mtoBe[39m([32m''[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m3 failed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m39 passed[39m[22m[90m (42)[39m
+[2m   Start at [22m 20:18:59
+[2m   Duration [22m 1.41s[2m (transform 619ms, setup 0ms, import 863ms, tests 424ms, environment 286ms)[22m
+

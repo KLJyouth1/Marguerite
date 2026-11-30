@@ -1,0 +1,43 @@
+﻿WIRING_SELFTEST: PASS
+WIRING AUDIT  declared=540 rust_impl=806 py_impl=316 modules=78 webui_ship_files=964 webui_test_files=699
+SCANNED=540
+[PASS] A_ghost_declared: 0（与基线一致）
+[PASS] anchors: 17
+[PASS] B_implemented_no_shipped_consumer: 0（与基线一致）
+[PASS] C_implemented_test_only_consumer: 0（与基线一致）
+[PASS] D_orphan_rust_modules: 3（与基线一致）
+        [1] dev: dev
+        [1] recovery: recovery
+        [1] workflow: workflow
+[PASS] E1_adapter_never_registered: 0（与基线一致）
+[PASS] E2_entry_model_without_module: 0（与基线一致）
+[PASS] E3_registered_but_not_in_ui_order: 0（与基线一致）
+[PASS] E4_markdown_hint_without_module: 0（与基线一致）
+[PASS] E5_adapter_zero_references: 2（与基线一致）
+        [1] terminal: terminal
+        [1] websocket: websocket
+[PASS] F1_tui_rail_rendered_unreachable: 4（与基线一致）
+        [4] rail: rail.Context rail.Memory rail.Tasks rail.Tools
+[FAIL] F2_tui_sidebar_rendered_unreachable: 0 -> 3 新增 3 项
+        + sidebar.LeftSidebarCommands
+        + sidebar.LeftSidebarSearch
+        + sidebar.LeftSidebarSkills
+        [3] sidebar: sidebar.LeftSidebarCommands sidebar.LeftSidebarSearch sidebar.LeftSidebarSkills
+[PASS] F3_cli_subcommand_without_help_arm: 1（与基线一致）
+        [1] cli: cli.browser
+[FAIL] F4_tui_slash_stub_advertised: 0 -> 7 新增 7 项
+        + slash.automation
+        + slash.compact
+        + slash.doctor
+        + slash.export
+        + slash.mcp
+        + slash.skills
+        + slash.status
+        [7] slash: slash.automation slash.compact slash.doctor slash.export slash.mcp slash.skills slash.status
+[FAIL] F5_tui_overlay_never_opened: 0 -> 1 新增 1 项
+        + overlay.palette_open
+        [1] overlay: overlay.palette_open
+[PASS] G1_event_never_published: 0（与基线一致）
+[PASS] G2_event_published_unconsumed: 0（与基线一致）
+[INFO] 1-2 处引用（可疑装饰接通）: node(2) research(1) serve(2) vault(2)
+AUDIT_NAME=wiring FAIL

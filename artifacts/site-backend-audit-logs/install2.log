@@ -1,0 +1,27 @@
+﻿3.11.16 (main, Aug 14 2026, 15:34:35) [MSC v.1944 64 bit (AMD64)]
+Looking in links: d:/temp/mg-site-audit-20261113/run/wheels
+Requirement already satisfied: fastapi==0.115.0 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 1)) (0.115.0)
+Requirement already satisfied: starlette==0.38.6 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 2)) (0.38.6)
+Requirement already satisfied: pydantic==2.12.5 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 3)) (2.12.5)
+Requirement already satisfied: pydantic-core==2.41.5 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 4)) (2.41.5)
+Requirement already satisfied: annotated-types==0.7.0 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 5)) (0.7.0)
+Requirement already satisfied: typing-extensions==4.15.0 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 6)) (4.15.0)
+Requirement already satisfied: typing-inspection==0.4.2 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 7)) (0.4.2)
+Requirement already satisfied: anyio==4.12.1 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 8)) (4.12.1)
+Requirement already satisfied: idna==3.20 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 9)) (3.20)
+Requirement already satisfied: sniffio==1.3.1 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 10)) (1.3.1)
+Requirement already satisfied: uvicorn==0.30.0 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 11)) (0.30.0)
+Requirement already satisfied: click==8.5.0 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 12)) (8.5.0)
+Requirement already satisfied: h11==0.16.0 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 13)) (0.16.0)
+Requirement already satisfied: python-multipart==0.0.32 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 14)) (0.0.32)
+Requirement already satisfied: cryptography==50.0.2 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 15)) (50.0.2)
+Requirement already satisfied: cffi==2.0.0 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 16)) (2.0.0)
+Requirement already satisfied: pycparser==2.23 in d:\temp\mg-site-audit-20261113\run\.venv\lib\site-packages (from -r D:/temp/mg-site-audit-20261113/run/requirements.txt (line 17)) (2.23)
+admin_auth_ready=true
+license_signing_ready=true
+database_ready=D:\temp\mg-site-audit-20261113\run\data\site.db
+nginx_rendered=D:\temp\mg-site-audit-20261113\run\nginx-site.conf server_name=_
+
+[PASS] 离线依赖与数据库已初始化。
+下一步：先运行 bash start.sh；首次启动会只打印一次后台管理员口令。
+随后运行 bash smoke.sh；生产域名与 COOKIE_SECURE=true 写入 .env。

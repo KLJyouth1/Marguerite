@@ -1,0 +1,12 @@
+﻿cargo : [1m[92m    Blocking[0m waiting for file lock on build directory
+所在位置 行:15 字符: 3979
++ ... M = 'dumb'; cargo clippy --workspace --all-targets -- -D warnings > a ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Bl...build directory:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m    Checking[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+[1m[92m   Compiling[0m marguerite-gui v0.2.24 (D:\Downloads\Marguerite\gui\src-tauri)
+[1m[92m    Checking[0m marguerite-tui v0.2.24 (D:\Downloads\Marguerite\tui)
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`dev` profile 
+[unoptimized + debuginfo]]8;;\ target(s) in 3m 59s

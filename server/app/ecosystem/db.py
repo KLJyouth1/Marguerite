@@ -46,6 +46,9 @@ def _ensure_columns(connection: sqlite3.Connection) -> None:
         ).fetchall()
     }
     additions = (
+        ("eco_orders", "author_share_cents", "INTEGER"),
+        ("eco_listings", "delivery_mode", "TEXT NOT NULL DEFAULT 'local'"),
+        ("eco_listings", "package_name", "TEXT NOT NULL DEFAULT ''"),
         ("eco_listings", "is_demo", "INTEGER NOT NULL DEFAULT 0"),
         ("eco_listings", "sha256", "TEXT NOT NULL DEFAULT ''"),
         ("eco_listings", "size_bytes", "INTEGER NOT NULL DEFAULT 0"),
@@ -66,6 +69,12 @@ def _ensure_columns(connection: sqlite3.Connection) -> None:
         connection.execute(
             "UPDATE eco_wallet_ledger SET amount_minor=ABS(credits_delta_cents) "
             "WHERE kind='exchange_credits' AND amount_minor=0 AND credits_delta_cents<0"
+        )
+    if "eco_listings" in tables:
+        connection.execute(
+            "UPDATE eco_listings SET status='delisted', delivery_mode='local' "
+            "WHERE delivery_mode<>'local' AND kind IN ('app','design','work') "
+            "AND pricing_model<>'free'"
         )
 
 

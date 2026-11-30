@@ -1,0 +1,48 @@
+﻿cargo : [1m[92m   Compiling[0m marguerite-core v0.2.23 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 3608
++ ... M = 'dumb'; cargo test -p marguerite-core --lib gateway::local_models ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m   Com...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test` profile
+ [unoptimized + debuginfo]]8;;\ target(s) in 2m 02s
+[1m[92m     Running[0m unittests src\lib.rs (E:\cargo-target\debug\deps\marguerite_core-9f8843790678cce1.exe)
+
+running 33 tests
+test gateway::local_models::tests::catalog_has_shipped_gate_six_elements ... ok
+test gateway::local_models::tests::gpu_flag_not_flipped_by_integrated_display ... ok
+test gateway::local_models::tests::normalize_ollama_root_strips_version_suffix ... ok
+test gateway::local_models::tests::intent_steers_recommendation ... ok
+test gateway::local_models::tests::parse_ollama_tags_extracts_fields ... ok
+test gateway::local_models::tests::recommendation_respects_tier_budget ... ok
+test gateway::local_models::tests::deploy_activation_failure_rolls_back_selector_store_and_effective_config ... ok
+test gateway::local_models::tests::rocm_product_multi_gpu_takes_first_named ... ok
+test gateway::local_models::tests::rocm_product_reads_card_series_value ... ok
+test gateway::local_models::tests::rocm_product_skips_banner_and_header ... ok
+test gateway::local_models::tests::sanitize_ollama_id_collapses_non_alnum ... ok
+test gateway::local_models::tests::download_is_explicitly_unmanaged_instead_of_fake_downloading ... ok
+test gateway::local_models::tests::finetune_cancel_failure_keeps_job_running ... ok
+test gateway::local_models::tests::download_records_intent_without_side_effect ... ok
+test gateway::local_models::tests::finetune_rejects_missing_inputs ... ok
+test gateway::local_models::tests::finetune_without_backend_is_queued_and_flagged ... ok
+test gateway::local_models::tests::video_controller_names_read_wmic_list ... ok
+test gateway::local_models::tests::video_controller_names_skip_microsoft_basic ... ok
+test gateway::local_models::tests::remove_reports_profile_save_failure_and_restores_local_entry ... ok
+test gateway::local_models::tests::deploy_reconcile_failure_rolls_back_selector_without_marking_ready ... ok
+test gateway::local_models::tests::start_requires_deploy_first ... ok
+test gateway::local_models::tests::start_stop_are_explicitly_unmanaged_markers ... ok
+test gateway::local_models::tests::started_save_failure_is_reported ... ok
+test gateway::local_models::tests::upsert_ollama_profile_without_activate_leaves_active_untouched ... ok
+test gateway::local_models::tests::upsert_ollama_profile_writes_local_profile_and_activates ... ok
+test gateway::local_models::tests::deploy_missing_tag_keeps_storage_and_effective_config_unchanged ... ok
+test gateway::local_models::tests::deploy_registers_local_profile_and_marks_source ... ok
+test gateway::local_models::tests::deploy_tags_request_failure_keeps_storage_and_effective_config_unchanged ... ok
+test gateway::local_models::tests::local_deploy_activates_and_reconciles_candidates ... ok
+test gateway::local_models::tests::local_system_rpc_returns_host_spec ... ok
+test gateway::local_models::tests::host_system_spec_returns_real_values ... ok
+test gateway::local_models::tests::recommend_without_params_uses_host_spec ... ok
+test gateway::local_models::tests::local_ollama_list_offline_returns_online_false_not_error ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 5877 filtered out; finished in 3.01s
+

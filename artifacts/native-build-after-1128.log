@@ -1,0 +1,154 @@
+﻿cargo :    Compiling marguerite-core v0.2.25 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 1656
++ ... OR='never'; cargo build --locked -p marguerite-gui *> artifacts\nativ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling ma...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   Compiling marguerite-gui v0.2.25 (D:\Downloads\Marguerite\gui\src-tauri)
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `ProviderError` in the cu
+rrent scope
+    --> core\src\model\llm.rs:2361:73
+     |
+2361 |                 return Err(crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                         ^^^^^^^^^^^^^^^^^^^^^^^ function or asso
+ciated item not found in `ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `ProviderError` consider using one of the following associated functions:
+      ProviderError::new
+      ProviderError::from_status
+      ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `preflight_scope` found for struct `std::sync::Arc<ToolRegistry>` in the current scope
+    --> core\src\agent\tool_cycle.rs:1088:41
+     |
+1088 |         if let Some(blocked) = registry.preflight_scope(name, args) {
+     |                                         ^^^^^^^^^^^^^^^ method not found in `std::sync::Arc<ToolRegistry>`
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `ProviderError` in the cu
+rrent scope
+    --> core\src\model\llm.rs:1711:73
+     |
+1711 |                 return Err(crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                         ^^^^^^^^^^^^^^^^^^^^^^^ function or asso
+ciated item not found in `ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `ProviderError` consider using one of the following associated functions:
+      ProviderError::new
+      ProviderError::from_status
+      ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `ProviderError` in the cu
+rrent scope
+    --> core\src\model\llm.rs:2582:72
+     |
+2582 |                 let err = crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                        ^^^^^^^^^^^^^^^^^^^^^^^ function or assoc
+iated item not found in `ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `ProviderError` consider using one of the following associated functions:
+      ProviderError::new
+      ProviderError::from_status
+      ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no function or associated item named `sandbox_network_blocked` found for struct `ProviderError` in the cu
+rrent scope
+    --> core\src\model\llm.rs:2102:72
+     |
+2102 |                 let err = crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+     |                                                                        ^^^^^^^^^^^^^^^^^^^^^^^ function or assoc
+iated item not found in `ProviderError`
+     |
+    ::: core\src\model\error_taxonomy.rs:171:1
+     |
+ 171 | pub struct ProviderError {
+     | ------------------------ function or associated item `sandbox_network_blocked` not found for this struct
+     |
+note: if you're trying to build a new `ProviderError` consider using one of the following associated functions:
+      ProviderError::new
+      ProviderError::from_status
+      ProviderError::from_http_response
+    --> core\src\model\error_taxonomy.rs:185:5
+     |
+ 185 |     pub fn new(class: ProviderErrorClass, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 200 |     pub fn from_status(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 218 |     pub fn from_http_response(status: u16, detail: impl Into<String>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: marguerite-gui@0.2.25: 原生加固树已就位（env MARGUERITE_NATIVE_BUILD=1 或 resources/pyengine/NATIVE.json 存在）—— 跳过 pyengi
+ne 明文重拷：resources/pyengine 必须是 scripts/compile_pyengine_native.py 产出的原生树，且 scripts/check-shipped-resources.py 已在其后校验
+error[E0599]: no function or associated item named `not_configured` found for struct `ResearchCapability` in the curren
+t scope
+   --> core\src\orchestration\mod.rs:953:42
+    |
+953 |             Arc::new(ResearchCapability::not_configured())
+    |                                          ^^^^^^^^^^^^^^ function or associated item not found in `ResearchCapabil
+ity`
+    |
+   ::: core\src\research\mod.rs:23:1
+    |
+ 23 | pub struct ResearchCapability {
+    | ----------------------------- function or associated item `not_configured` not found for this struct
+    |
+note: if you're trying to build a new `ResearchCapability` consider using one of the following associated functions:
+      ResearchCapability::new
+      ResearchCapability::offline_default
+   --> core\src\research\mod.rs:30:5
+    |
+ 30 |     pub fn new(kb: KnowledgeBase, llm: Arc<dyn ResearchLlm>) -> Self {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 38 |     pub fn offline_default() -> Self {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `marguerite-core` (lib) due to 6 previous errors

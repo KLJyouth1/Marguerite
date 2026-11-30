@@ -1,0 +1,4 @@
+﻿[NOTE] 证据目录不存在（C:\Users\Administrator\.marguerite\mcp\evidence）：本次未验证任何真实 server，只跑夹具自证。
+[WARN] UV_CACHE_DIR=E:\caches\uv 指向 E 盘（本机读不返回，uvx 会静默卡死），已改用 D:\temp\mcp-honesty-uv-cache
+POSITIVE_CASES=2 PASS=2 NEGATIVE_CASES=3 RED=3
+check-mcp-honesty: PASS (0 servers, 0 evidence；判据已自证)

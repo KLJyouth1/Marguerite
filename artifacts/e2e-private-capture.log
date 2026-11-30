@@ -1,0 +1,22 @@
+﻿python : confirmed port collision
+所在位置 行:15 字符: 1586
++ ... LOG='info'; python -B -c "import tempfile,runpy,sys; orig=tempfile.Te ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (confirmed port collision:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import tempfile,runpy,sys; orig=tempfile.TemporaryDirectory; tempfile.TemporaryDirectory=lambda **kw: orig(delete=F
+alse,**kw); sys.argv=sys.argv[1:]; runpy.run_path(sys.argv[0],run_name='__main__')
+                                                                                                                       
+                                   ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen runpy>", line 287, in run_path
+  File "<frozen runpy>", line 98, in _run_module_code
+  File "<frozen runpy>", line 88, in _run_code
+  File "scripts/webui_e2e_gateway.py", line 108, in <module>
+    sys.exit(run(binary, int(sys.argv[2]), sys.argv[3:]))
+             ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "scripts/webui_e2e_gateway.py", line 52, in run
+    raise RuntimeError('private sidecar not ready in 120 seconds')
+RuntimeError: private sidecar not ready in 120 seconds

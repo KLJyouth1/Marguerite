@@ -1,0 +1,8 @@
+﻿ordinary port=0 exit 2
+private pid 6960 loopback port 55655
+/api/health 200 application/json
+/control/ 200 text/html; charset=utf-8
+/api/config 501 application/json
+browser smoke exit 1
+parent EOF exit 0
+connect after shutdown 10061

@@ -1,0 +1,214 @@
+############################################################
+# Marguerite 完成前验证闸门  (2026-11-10 03:25:20)
+# 根: /d/Downloads/Marguerite
+# 模式: governance
+############################################################
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 门禁覆盖审计 (check-gate-coverage.py) ===
+check-simple-task-latency.mjs / no / - / orphan
+check-skill-manifest.py / yes / 686,687 / reachable
+check-test-baselines.py / yes / 633,634 / reachable
+check-tokens-sync.mjs / yes / 813,815,826 / reachable
+check-universal-claims.py / yes / 1675,1676,1677,1678,1681,1682,1683,1684 / reachable
+check-version-sync.py / yes / 584,585 / reachable
+check-wallclock-assertions.py / yes / 1660,1661,1662,1663,1666,1667,1668,1669 / reachable
+check-website-authority.py / yes / 756,757,758,759,762,763,764,765 / reachable
+check-website-claims.py / no / - / orphan
+check-website-links.py / yes / 783,784 / reachable
+check-website-prices.py / yes / 788,789 / reachable
+check-website-publish-surface.py / yes / 769,770,771,772 / reachable
+check-website-runtime.cjs / no / - / orphan
+--- named guards (gate-guard-manifest.json) ---
+check_quality_gate.py / exec=yes / lines=1705 / all_dispatch=yes / reachable
+check_wiring_claims.py / exec=yes / lines=1716 / all_dispatch=yes / reachable
+calibrate_quality_gate.py / exec=yes / lines=1729 / all_dispatch=yes / reachable
+verify_multitenant_ddl.py / exec=yes / lines=1740 / all_dispatch=yes / reachable
+check-change-ownership.py / exec=yes / lines=803 / all_dispatch=yes / reachable
+audit_rpc_surface2.py / exec=yes / lines=571 / all_dispatch=yes / reachable
+audit-wiring.py / exec=yes / lines=580 / all_dispatch=yes / reachable
+audit-gate-strength.py / exec=yes / lines=665 / all_dispatch=yes / reachable
+check_gui_shell_config.py / exec=yes / lines=1190 / all_dispatch=yes / reachable
+check-wallclock-assertions.py / exec=yes / lines=1667,1669 / all_dispatch=yes / reachable
+check-universal-claims.py / exec=yes / lines=1682,1684 / all_dispatch=yes / reachable
+check-drive-policy.py / exec=yes / lines=1763 / all_dispatch=yes / reachable
+check-gate-facts.py / exec=yes / lines=626 / all_dispatch=yes / reachable
+UNREGISTERED_CANDIDATES total=8 (INFO only — a new guard must still be added to the manifest by a human)
+SUMMARY SCANNED=46 checkers=46 referenced=37 unreferenced=9
+NAMED_GUARDS total=13 reachable=13
+[PASS] 门禁覆盖审计 (check-gate-coverage.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 质量守恒静态守卫 (check_quality_gate.py) ===
+[PASS] I1 provisioning never skippable :: is_skippable 恒 false + 复用企图有专门拒绝分支
+[PASS] I1 deployment + smoke are hard prerequisites :: 缺失即拒，且 require_smoke 参与判定
+[PASS] I1 enforced in storage :: DDL CHECK 禁止把部署标记为复用
+[PASS] I2 quality regression is a hard rejection :: 质量降 1bp 也拒绝，不与 token 节省交易
+[PASS] I2 verifier cannot be removed :: 独立裁判 + 置信度下限 + 断网禁止自动 bypass 三重在环
+[PASS] I2 storage rejects forged VerifiedReuse :: VerifiedReuse 四要件由 CHECK 强制
+[PASS] I3 verification budget is capped :: 验证实耗不得超预算，净节省仍为正
+[PASS] I3 append-only ledgers :: 账本与回执 UPDATE/DELETE 均被触发器阻断
+[PASS] no saving-only shortcut :: 加权求和被显式标为负例，不得作为生产目标函数
+[PASS] hard-constraint counterexample is tested :: 反例有单测覆盖，不是文档口号
+[PASS] schema requires all 15 fields :: required=15（含离线基线三元组）/ additionalProperties=false
+[PASS] schema mirrors DDL VerifiedReuse rule :: Schema allOf 与 DDL CHECK 同条件
+[PASS] module wired into harness :: harness/mod.rs 已声明模块
+[PASS] uncalibrated deployment blocks auto-reuse :: ρ 未实测标定前一律 RecommendOnly，杜绝假闭环上线
+[PASS] I4 baseline table is real and hard :: 基线快照表含评估者分离、样本下限、报告引用三重 CHECK
+[PASS] I4 synthetic data can never calibrate :: 合成基准只用于演示判定，永不获准切换自动复用
+[PASS] I4 VerifiedReuse requires a calibrated baseline :: DDL CHECK + Schema allOf + Rust 判定三层同时要求标定
+[PASS] I4 triple is present on all three sides :: Rust 判定层 / JSON Schema / DDL 任一缺列即漂移
+=== PASS: 18/18 项守卫通过 ===
+[PASS] 质量守恒静态守卫 (check_quality_gate.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 接线声明对账 (check_wiring_claims.py) ===
+WIRING_CLAIMS_SELFTEST: PASS
+SCANNED=675
+[PASS] prompt_cache_audit: 文件与声明标记存在 :: core/src/model/prompt_cache_audit.rs 需含 '//! WIRING_STATE: wired|unwired' 头标记
+[PASS] prompt_cache_audit: 声明状态与契约表一致 :: 契约表 expect=wired / 实际 WIRING_STATE=wired
+[PASS] prompt_cache_audit: 生产引用与声明一致 :: expect=wired / 实际引用点 1 处: core/src/model/prompt_contract.rs
+[PASS] prompt_cache_audit: 锚点 core/src/model/prompt_contract.rs 仍引用 :: 登记的消费点被删除或改名，闸门会被看瞎
+[PASS] prompt_contract: 文件与声明标记存在 :: core/src/model/prompt_contract.rs 需含 '//! WIRING_STATE: wired|unwired' 头标记
+[PASS] prompt_contract: 声明状态与契约表一致 :: 契约表 expect=wired / 实际 WIRING_STATE=wired
+[PASS] prompt_contract: 生产引用与声明一致 :: expect=wired / 实际引用点 2 处: core/src/gateway/chat.rs, core/src/gateway/prompt_experiment.rs
+[PASS] prompt_contract: 锚点 core/src/gateway/chat.rs 仍引用 :: 登记的消费点被删除或改名，闸门会被看瞎
+=== PASS: 8/8 项接线声明对账通过 ===
+[PASS] 接线声明对账 (check_wiring_claims.py)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 标定协议判据自检 (calibrate_quality_gate.py --selftest) ===
+CALIBRATION_SELFTEST: PASS  (构造数据仅验证判据，不代表真实测量)
+[PASS] 标定协议判据自检 (calibrate_quality_gate.py --selftest)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 多租户 DDL 可执行验收 (verify_multitenant_ddl.py) ===
+[PASS] I4 拒绝：无标定报告 
+[PASS] I4 拒绝：确定性规则裁判 
+[PASS] I4 拒绝：Actor 自评基线 
+[PASS] 合法 VerifiedReuse 可写入 delta_q=250bp / 部署真 / 冒烟真 / 独立裁判 / 已标定基线 b1
+[PASS] I2 拒绝：质量下降 
+[PASS] I2 拒绝：delta 与分量不一致 
+[PASS] I2 拒绝：部署未执行 
+[PASS] I2 拒绝：冒烟失败 
+[PASS] I2 拒绝：确定性规则裁判 
+[PASS] I2 拒绝：无 token 节省 
+[PASS] I4 拒绝：未标定却签发 
+[PASS] I4 拒绝：无基线回执 ID 
+[PASS] I4 拒绝：观测质量低于下界 
+[PASS] 拒绝路径可留证 RejectToActor 不受 VerifiedReuse 四要件与 I4 限制
+[PASS] I1 合法：部署真实执行且冒烟通过 
+[PASS] I1 拒绝：部署被标记复用 
+[PASS] I1 拒绝：部署冒烟失败 
+[PASS] I3 合法：验证实耗在预算内 
+[PASS] I3 拒绝：验证实耗超预算 
+[PASS] I3 拒绝：验证预算超过节省额 
+[PASS] append-only 覆盖质量三表 mtq_quality_receipts,mtq_calibration_baselines,mtq_quality_budget_ledger
+[PASS] append-only 拒绝：账本 UPDATE 
+[PASS] append-only 拒绝：账本 DELETE 
+[PASS] append-only 拒绝：回执 UPDATE 
+[PASS] append-only 拒绝：回执 DELETE 
+[PASS] append-only 拒绝：基线 UPDATE 
+[PASS] append-only 拒绝：基线 DELETE 
+[PASS] mt_metering_report 可查询 rows=1
+SCANNED=1
+=== PASS: 33/33 项 DDL 验收通过 ===
+[PASS] 多租户 DDL 可执行验收 (verify_multitenant_ddl.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+  [PASS] bad fixture: target env on E is caught
+  [PASS] bad fixture: Drives default containing E is caught
+  [PASS] bad fixture: agent-work path on E is caught
+  [PASS] good fixture: D-drive guidance passes
+  [PASS] scope: historical docs/audit is not scanned
+  [PASS] scope: session record with Workspace banner is skipped
+  [PASS] scope: that record is not reported as a violation
+  [PASS] all three rules fire (R1/R2/R3)
+  [PASS] scanned surface is non-empty
+  [PASS] empty surface cannot pass (violations empty + count 0)
+[PASS] self-test: 10 条判据全部成立（坏 fixture 红、好 fixture 绿、历史快照不误伤）
+
+=== [CHECK] E 盘构建盘弃用 (check-drive-policy.py) ===
+SCANNED=318
+SKIPPED_RECORDS=11（会话记录，历史证据不扫）：
+  - docs/3D WebGL Agent Workspace.md
+  - docs/Fix Nav Routing and Plugin UI.md
+  - docs/修复并执行学校信息采集与展示.md
+  - docs/修复项目模型问题并运行.md
+  - docs/全面增强终端沙箱与CLI.md
+  - docs/分析智能体能力缺陷问题.md
+  - docs/多模态模型训练改进与优化.md
+  - docs/实现全功能AI Agent并打包.md
+  - docs/工作台启动界面设计与实现.md
+  - docs/继续未完成的任务.md
+  - docs/继续未完成的任务2.md
+[PASS] 318 个生效文件均未把 CARGO_TARGET_DIR / 产物 / 缓存默认指向 E 盘，disk-hygiene 的 -Drives 默认集合也不含 E
+[PASS] E 盘构建盘弃用 (check-drive-policy.py)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+ledger: verify_all_dispatch_items = 55 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 55 dispatched checks
+  ok DOC.md: states 55
+RESULT PASS dispatched=55 declarations=1 ledger == verify.sh == every document
+ledger: verify_all_dispatch_items = 55 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 55 dispatched checks
+RESULT FAIL problems=1
+  ! DOC.md: says 53, ledger says 55
+ledger: verify_all_dispatch_items = 56 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 55 dispatched checks
+RESULT FAIL problems=2
+  ! ledger says 56 but scripts/verify.sh dispatches 55 (update scripts/gate-facts.json and every claim site together)
+  ! DOC.md: says 55, ledger says 56
+ledger: verify_all_dispatch_items = 55 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 56 dispatched checks
+  ok DOC.md: states 55
+RESULT FAIL problems=1
+  ! ledger says 55 but scripts/verify.sh dispatches 56 (update scripts/gate-facts.json and every claim site together)
+ledger: verify_all_dispatch_items = 55 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 55 dispatched checks
+RESULT FAIL problems=1
+  ! DOC.md: claim sentence not found (pattern `\*\*(\d+) checks\*\*`) -- a removed claim is a lost fact, not a passing one
+ledger: verify_all_dispatch_items = 55 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 54 dispatched checks
+  ok DOC.md: states 55
+RESULT FAIL problems=2
+  ! ledger says 55 but scripts/verify.sh dispatches 54 (update scripts/gate-facts.json and every claim site together)
+  ! `check_gate_facts` is not dispatched in verify.sh's `--all` block -- the guard would be checking a number nobody enforces
+  [PASS] aligned fixtures: exit=0 expected=0
+  [PASS] document renumbered alone: exit=1 expected=1
+  [PASS] ledger renumbered alone: exit=1 expected=1
+  [PASS] verify.sh gained a dispatch alone: exit=1 expected=1
+  [PASS] claim sentence removed: exit=1 expected=1
+  [PASS] self dispatch removed: exit=1 expected=1
+SELFTEST PASS cases=6 mismatched=0
+
+=== [CHECK] 闸门调度项数台账 (check-gate-facts.py) ===
+ledger: verify_all_dispatch_items = 55 (measured 2026-11-10, source scripts/verify.sh)
+verify.sh --all: 55 dispatched checks
+  ok README.md: states 55
+  ok README.zh-Hans.md: states 55
+  ok AGENTS.md: states 55
+  ok docs/agents/02-build-and-test.md: states 55
+  ok docs/agents/08-kickoff-contract.md: states 55
+  ok docs/agents/skills/marguerite-kickoff-contract/SKILL.md: states 55
+RESULT PASS dispatched=55 declarations=6 ledger == verify.sh == every document
+[PASS] 闸门调度项数台账 (check-gate-facts.py)  (0s)
+运行戳记: /d/Downloads/Marguerite/artifacts/verify-stamp.json
+
+==================== 验证汇总 ====================
+MODE= governance
+STARTED=2026-11-10T03:25:20+0800
+HEAD=2101092
+WORKTREE_DIRTY=73
+STAMP=/d/Downloads/Marguerite/artifacts/verify-stamp.json
+EVIDENCE: 交付与汇报只能引用上面这份戳记（含模式 / clean / HEAD / 逐项 exit code）；单看退出码分不清 --fast 与 --all。
+NOTE: 工作树有 73 处未提交改动 —— 本次结果对应「工作树状态」，不对应任何提交（HEAD=2101092 只是基线）。
+通过 (7):
+  ✓ 门禁覆盖审计 (check-gate-coverage.py)
+  ✓ 质量守恒静态守卫 (check_quality_gate.py)
+  ✓ 接线声明对账 (check_wiring_claims.py)
+  ✓ 标定协议判据自检 (calibrate_quality_gate.py --selftest)
+  ✓ 多租户 DDL 可执行验收 (verify_multitenant_ddl.py)
+  ✓ E 盘构建盘弃用 (check-drive-policy.py)
+  ✓ 闸门调度项数台账 (check-gate-facts.py)
+
+SUMMARY PASS=7 FAILED=0 UNVERIFIED=0 NOT_RUN=0
+闸门结果: 治理层全绿 (7 项通过)。该档不含编译 / 测试 / 硬编码门禁，不得据此声称完成。

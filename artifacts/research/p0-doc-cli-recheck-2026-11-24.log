@@ -1,0 +1,6 @@
+SCANNED=43
+OK: 22 routes consistent across argv.rs, program.rs and the authoritative tables.
+16 top-level + 28 nested documented CLI tokens all resolve to real CLI code (43 docs scanned).
+registered routes = ['browser', 'cache', 'capabilities', 'chat', 'deploy', 'dispatch', 'doctor', 'exec', 'export-diagnostics', 'games', 'gateway', 'goal', 'ledger', 'mcp', 'model', 'mouse', 'sandbox', 'serve', 'session', 'skills', 'subagent', 'team']
+verb-dispatchers = ['browser', 'cache', 'capabilities', 'chat', 'dispatch', 'exec', 'export-diagnostics', 'games', 'goal', 'ledger', 'mcp', 'model', 'mouse', 'sandbox', 'session', 'skills', 'subagent', 'team']
+DOC_CLI_EXIT=0

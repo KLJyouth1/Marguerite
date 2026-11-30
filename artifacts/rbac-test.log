@@ -1,0 +1,10 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.90s
+     Running unittests src\lib.rs (E:\cargo-target\debug\deps\marguerite_core-d2c5c5835850cda7.exe)
+
+running 2 tests
+test rbac::policy::tests::admin_methods_are_exact_not_prefixes ... ok
+test rbac::policy::tests::memory_and_kb_writes_require_developer ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 6530 filtered out; finished in 0.00s
+
+RBAC_EXIT=0

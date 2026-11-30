@@ -1,0 +1,23 @@
+﻿{
+  "assets": {
+    "pageScrolls": false,
+    "mainScrollH": 834,
+    "mainClientH": 834,
+    "tableScrolls": true,
+    "wrapClientH": 658,
+    "wrapScrollH": 1123,
+    "scrolledTo": 465,
+    "barVisibleAfterScroll": true,
+    "filtersVisibleAfterScroll": true,
+    "stickyHeaderAtTop": true
+  },
+  "audit": {
+    "pageScrolls": false,
+    "listScrolls": true,
+    "listClientH": 658,
+    "listScrollH": 1019,
+    "scrolledTo": 361,
+    "filtersVisibleAfterScroll": true
+  },
+  "errors": []
+}

@@ -352,6 +352,7 @@ struct PlanWriteRequest {
     session: String,
     path: PathBuf,
     raw: String,
+    ack: Option<std::sync::mpsc::Sender<Result<(), String>>>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -423,14 +424,24 @@ fn plan_write_tx() -> Option<&'static std::sync::mpsc::Sender<PlanWriteRequest>>
             .spawn(move || {
                 while let Ok(first) = rx.recv() {
                     // 合并连续快照：同一文件只落最后一份，更早的中间态已被后续状态覆盖。
-                    let mut pending: HashMap<PathBuf, (String, String)> = HashMap::new();
-                    pending.insert(first.path, (first.session, first.raw));
-                    while let Ok(request) = rx.try_recv() {
-                        pending.insert(request.path, (request.session, request.raw));
+                    let mut pending = HashMap::new();
+                    for request in std::iter::once(first).chain(rx.try_iter()) {
+                        let barrier = request.ack.is_some();
+                        pending.insert(request.path.clone(), request);
+                        if barrier {
+                            break;
+                        }
                     }
-                    for (path, (session, raw)) in pending {
-                        if let Err(error) = write_plan_snapshot(&session, &path, &raw) {
+                    for (path, request) in pending {
+                        let session = request.session;
+                        let result = write_plan_snapshot(&session, &path, &request.raw);
+                        if let Err(error) = &result {
                             tracing::warn!(session = %session, error = %error, "计划快照异步落盘失败");
+                        }
+                        if let Some(ack) = request.ack {
+                            if ack.send(result).is_err() {
+                                tracing::debug!("计划写入确认通道已关闭，等待方收不到本次结果");
+                            }
                         }
                     }
                 }
@@ -807,6 +818,13 @@ impl PlanStore {
             if run.status == RunStatus::Running {
                 run.status = RunStatus::Paused;
                 run.terminal_reason = Some("interrupted".to_string());
+                for step in &mut run.steps {
+                    if step["dispatchedTool"].is_string() && step["status"] != "completed" {
+                        step["status"] = json!("pending_confirmation");
+                        step["reason"] = json!("外部动作回执待确认");
+                        run.terminal_reason = Some("pending_confirmation".into());
+                    }
+                }
                 bump_state(run);
                 count += 1;
             }
@@ -942,6 +960,7 @@ impl PlanStore {
                     session: session.clone(),
                     path,
                     raw,
+                    ack: None,
                 };
                 if let Err(error) = tx.send(request) {
                     let message = format!("计划快照写入任务投递失败: {error}");
@@ -1308,7 +1327,11 @@ impl PlanStore {
                 .steps
                 .iter_mut()
                 .find(|st| st["stepId"].as_str() == Some(step_id))?;
-            st["status"] = json!("failed");
+            st["status"] = if st["dispatchedTool"].is_string() {
+                json!("pending_confirmation")
+            } else {
+                json!("failed")
+            };
             st["reason"] = json!(reason);
         }
         let downstream_blocked = block_downstream(run, &deps, step_id, reason);
@@ -1339,6 +1362,7 @@ impl PlanStore {
             self.runs[idx].status,
             RunStatus::Paused | RunStatus::Partial | RunStatus::Failed
         );
+        let deps = self.dep_map(&self.runs[idx]);
         let run = &mut self.runs[idx];
         let mut restored = 0usize;
         let mut orphaned = 0usize;
@@ -1359,6 +1383,16 @@ impl PlanStore {
         }
         // 修复后重试：把首个 failed 步骤重新打开（下游仍 blocked，等它真正完成再解锁）。
         let mut reopened = None;
+        let mut uncertain = Vec::new();
+        for st in &mut run.steps {
+            if st["dispatchedTool"].is_string() && st["status"] != "completed" {
+                st["status"] = json!("pending_confirmation");
+                st["reason"] = json!("外部动作回执待确认");
+                if let Some(sid) = st["stepId"].as_str() {
+                    uncertain.push(sid.to_owned());
+                }
+            }
+        }
         if was_interrupted {
             for st in run.steps.iter_mut() {
                 if st["status"].as_str() == Some("failed") {
@@ -1370,6 +1404,10 @@ impl PlanStore {
                     break;
                 }
             }
+        }
+        unblock_satisfied(run, &deps);
+        for sid in uncertain {
+            block_downstream(run, &deps, &sid, "外部动作回执待确认");
         }
         run.status = RunStatus::Running;
         run.finished_at = None;
@@ -1617,52 +1655,38 @@ impl PlanStore {
             return None;
         }
         let previous_revision_id = run.revision_id.clone();
+        if run.steps.iter().any(|s| s["dispatchedTool"].is_string() && s["status"] != "completed") {
+            return None;
+        }
         let observation = format!(
             "{prompt}\n\n【自动重规划触发：{reason_code}】{detail}\n\
              请保留已完成的成果，重新规划剩余步骤；不要重复已经完成的步骤。"
         );
-        let outcome = self.replan_run(run_id, &observation, prompt, title, true)?;
-        let mut new_rev = match outcome.revision {
-            Some(rev) => rev,
-            None => self.create_revision_in(
-                &observation,
-                title,
-                Some(&previous_revision_id),
-                &run.session_id,
-            ),
+        // 先在内存中核对候选步骤。自动恢复不能用同一个位置 ID 指代另一件事，
+        // 否则旧 checkpoint 会把新任务误判为已完成，原待办也会从恢复视图消失。
+        let parent = self.find_revision(&previous_revision_id)?;
+        let mut candidate = parent.clone();
+        candidate.steps = decompose(&observation).steps;
+        sanitize_replan_revision(&mut candidate);
+        let preserves_steps = run.steps.iter().all(|old| {
+            candidate.steps.iter().any(|new| {
+                new["stepId"] == old["stepId"] && new["title"] == old["title"]
+            })
+        });
+        let steps = if preserves_steps {
+            candidate.steps
+        } else {
+            parent.steps.clone()
         };
-        // 重规划观测里带有「自动重规划触发」说明；旧实现让规划器把整段观测
-        // （含原始 prompt 与失败原因）塞进每个步骤标题。一次重规划标题就翻倍，
-        // 第二次再把失败原因嵌套进去——既撑爆上下文，又让产物路径重复出现。
-        // 原因码/详情已单独记录在 run.replan，标题只需保留任务本身。
-        sanitize_replan_revision(&mut new_rev);
-        if let Some(stored) = self
-            .revisions
-            .iter_mut()
-            .find(|r| r.revision_id == new_rev.revision_id)
-        {
-            sanitize_replan_revision(stored);
-        }
+        let title = title.unwrap_or(&parent.title).to_string();
+        let new_rev = self.spawn_child(&previous_revision_id, title, steps)?;
 
         let old_steps = run.steps.clone();
         let old_ids: HashSet<String> = old_steps
             .iter()
             .filter_map(|st| st["stepId"].as_str().map(str::to_string))
             .collect();
-        // 只按**标题**结算已完成步骤：stepId 是位置性的（`step-1`/`step-2`），
-        // 重新拆解后同 id 可能对应完全不同的任务，按 id 结算会把没做过的活标成完成。
-        let completed_by_title: HashMap<String, Value> = old_steps
-            .iter()
-            .filter(|st| st["status"].as_str() == Some("completed"))
-            .filter_map(|st| {
-                st["title"].as_str().map(|t| {
-                    (
-                        t.to_string(),
-                        st.get("result").cloned().unwrap_or(Value::Null),
-                    )
-                })
-            })
-            .collect();
+        // 步骤身份和标题都相同才继承完成记录，同名的另一步仍然待办。
 
         let mut carried_over_steps = 0usize;
         let mut new_ids: HashSet<String> = HashSet::new();
@@ -1671,7 +1695,10 @@ impl PlanStore {
             let sid = s["stepId"].as_str().unwrap_or_default().to_string();
             let title = s["title"].as_str().unwrap_or("").to_string();
             new_ids.insert(sid.clone());
-            let carried_result = completed_by_title.get(&title).cloned();
+            let carried_result = old_steps
+                .iter()
+                .find(|old| old["stepId"] == sid && old["title"] == title && old["status"] == "completed")
+                .map(|old| old["result"].clone());
             let carried = carried_result.is_some();
             if carried {
                 carried_over_steps += 1;
@@ -1989,6 +2016,16 @@ impl PlanStore {
         }
 
         let requested = step_ids.to_vec();
+        let check_confirmation = |ids: &[String]| -> Result<(), Value> {
+            if let Some(step) = snapshot.steps.iter().find(|s| {
+                s["dispatchedTool"].is_string() && s["status"] != "completed"
+                    && ids.iter().any(|id| s["stepId"] == *id)
+            }) {
+                return Err(json!({"error":"外部动作回执待确认", "code":"PENDING_CONFIRMATION", "stepId":step["stepId"]}));
+            }
+            Ok(())
+        };
+        check_confirmation(&requested)?;
         let unknown: Vec<String> = requested
             .iter()
             .filter(|step_id| target(step_id).is_none())
@@ -2073,6 +2110,7 @@ impl PlanStore {
             .filter(|step_id| !requested.contains(step_id))
             .cloned()
             .collect();
+        check_confirmation(&selected)?;
 
         let mut completed: HashSet<String> = snapshot
             .steps
@@ -2239,7 +2277,11 @@ impl PlanStore {
                 .iter_mut()
                 .find(|st| st["stepId"].as_str() == Some(sid))
             {
-                st["status"] = json!(status);
+                st["status"] = if status != "completed" && st["dispatchedTool"].is_string() {
+                    json!("pending_confirmation")
+                } else {
+                    json!(status)
+                };
                 if !r["summary"].as_str().unwrap_or("").is_empty() {
                     st["result"] = r["summary"].clone();
                 }
@@ -2277,6 +2319,61 @@ impl PlanStore {
 fn store() -> &'static Mutex<PlanStore> {
     static S: OnceLock<Mutex<PlanStore>> = OnceLock::new();
     S.get_or_init(|| Mutex::new(PlanStore::load()))
+}
+
+pub(crate) struct StepDispatch {
+    pub run_id: String,
+    pub step_id: String,
+    pub attempt: Uuid,
+}
+
+pub(crate) fn step_needs_confirmation(run_id: &str, sid: &str) -> bool {
+    store().lock().unwrap_or_else(|e| e.into_inner()).runs.iter()
+        .find(|r| r.run_id == run_id)
+        .and_then(|r| r.steps.iter().find(|s| s["stepId"] == sid))
+        .is_some_and(|s| s["dispatchedTool"].is_string() && s["status"] != "completed")
+}
+
+impl StepDispatch {
+    pub fn before_write(&self, tool: &str) -> anyhow::Result<()> {
+        let mut s = store().lock().unwrap_or_else(|e| e.into_inner());
+        let run = s.runs.iter_mut().find(|r| r.run_id == self.run_id)
+            .ok_or_else(|| anyhow::anyhow!("计划运行不存在"))?;
+        let step = run.steps.iter_mut().find(|st| st["stepId"] == self.step_id)
+            .ok_or_else(|| anyhow::anyhow!("计划步骤不存在"))?;
+        anyhow::ensure!(run.status == RunStatus::Running && matches!(step["status"].as_str(), Some("pending" | "in_progress")), "计划步骤不可派发");
+        let attempt = self.attempt.to_string();
+        if step["dispatchedTool"].is_string() {
+            anyhow::ensure!(step["dispatchAttempt"] == attempt, "外部动作回执待确认");
+            return Ok(());
+        }
+        step["dispatchedTool"] = json!(tool);
+        step["dispatchAttempt"] = json!(attempt);
+        let session = run.session_id.clone();
+        let persist = || -> anyhow::Result<()> {
+            let (tx, rx) = std::sync::mpsc::channel();
+            plan_write_tx().ok_or_else(|| anyhow::anyhow!("计划快照不可用"))?
+                .send(PlanWriteRequest {
+                    path: PlanStore::session_path(&session),
+                    raw: serde_json::to_string_pretty(&s.snapshot_for(&session))?,
+                    session: session.clone(),
+                    ack: Some(tx),
+                })?;
+            rx.recv()?.map_err(anyhow::Error::msg)
+        };
+        if let Err(error) = persist() {
+            if let Some(step) = s.runs.iter_mut().find(|r| r.run_id == self.run_id)
+                .and_then(|r| r.steps.iter_mut().find(|st| st["stepId"] == self.step_id))
+            {
+                if let Some(obj) = step.as_object_mut() {
+                    obj.remove("dispatchedTool");
+                    obj.remove("dispatchAttempt");
+                }
+            }
+            return Err(error);
+        }
+        Ok(())
+    }
 }
 
 fn now_ms() -> u64 {
@@ -2491,6 +2588,13 @@ fn settle_run_status(run: &mut PlanRun) {
         return;
     }
     let completed = count_status(run, "completed");
+    if count_status(run, "pending_confirmation") > 0 {
+        run.status = RunStatus::Paused;
+        run.terminal_reason = Some("pending_confirmation".into());
+        run.current_step_id = None;
+        run.finished_at = None;
+        return;
+    }
     let failed = count_status(run, "failed");
     let blocked = count_status(run, "blocked");
     run.current_step_id = None;
@@ -3458,7 +3562,10 @@ pub struct PlanHandoff {
 
 /// 读取本会话最近一条可续跑计划的交接快照；没有计划返回 `None`。
 pub fn handoff_summary(session: &str) -> Option<PlanHandoff> {
-    let s = store().lock().unwrap_or_else(|e| e.into_inner());
+    handoff_for(&store().lock().unwrap_or_else(|e| e.into_inner()), session)
+}
+
+fn handoff_for(s: &PlanStore, session: &str) -> Option<PlanHandoff> {
     let run = s
         .runs
         .iter()
@@ -3488,7 +3595,7 @@ pub fn handoff_summary(session: &str) -> Option<PlanHandoff> {
         }
         match step["status"].as_str() {
             Some("completed") => out.completed.push(title.to_string()),
-            Some("failed" | "blocked") => out.blocked.push(title.to_string()),
+            Some("failed" | "blocked" | "pending_confirmation") => out.blocked.push(title.to_string()),
             Some("pending" | "in_progress") => out.pending.push(title.to_string()),
             // skipped 是「明确不做」，既不是待办也不是失败。
             _ => {}
@@ -5330,6 +5437,31 @@ mod tests {
         let raw = "[架构设计] 产出设计稿\n\n【自动重规划触发：artifact_missing】缺失 design-spec.md\n请重新规划";
         assert_eq!(strip_replan_annotation(raw), "[架构设计] 产出设计稿");
         assert_eq!(strip_replan_annotation("普通标题"), "普通标题");
+    }
+
+    #[tokio::test]
+    async fn continuity_reopen_after_replan_keeps_open_work() {
+        use crate::tests::test_serialization::{lock, unique_temp_path, EnvVarGuard};
+        let _lock = lock().await;
+        let root = unique_temp_path("continuity-reopen");
+        let _config = EnvVarGuard::set("MARGUERITE_CONFIG_DIR", root.join("config"));
+        let _data = EnvVarGuard::set("MARGUERITE_DATA_DIR", root.join("data"));
+        let (mut s, run) = store_with_steps(vec![
+            step("step-1", "核对原始输入", vec![]),
+            step("step-2", "复测未闭环项", vec!["step-1"]),
+        ]);
+        s.advance_run(&run.run_id, None, None, true, false).unwrap();
+        let report = s.auto_replan(&run.run_id, "artifact_missing", "缺少报告", "生成图表", None).unwrap();
+        assert_ne!(report.revision_id, run.revision_id);
+        assert!(s.persist_session_file(&root.join("data/plans"), &run.session_id));
+        drop(s);
+        let reopened = PlanStore::load_from(&root.join("data"));
+        let snapshot = handoff_for(&reopened, &run.session_id).unwrap();
+        assert_eq!(snapshot.plan_id, run.plan_id);
+        assert_eq!(snapshot.completed, ["核对原始输入"]);
+        assert_eq!(snapshot.pending, ["复测未闭环项"]);
+        assert_eq!(snapshot.current_step.as_deref(), Some("复测未闭环项"));
+        assert!(handoff_for(&reopened, "other-session").is_none());
     }
 
     /// 产物缺失触发自动重规划：记录原因码 + 旧计划 diff + 旧修订可回滚。

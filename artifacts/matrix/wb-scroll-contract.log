@@ -1,0 +1,123 @@
+﻿{
+  "panels": [
+    {
+      "label": "Director",
+      "mainOverflow": 0,
+      "bodyOverflow": 0,
+      "bodyScrolledTo": 0,
+      "headFixedAfterScroll": true,
+      "innerScrollers": [],
+      "doubleScroll": false
+    },
+    {
+      "label": "资产库",
+      "mainOverflow": 0,
+      "bodyOverflow": 0,
+      "bodyScrolledTo": 0,
+      "headFixedAfterScroll": true,
+      "innerScrollers": [
+        "ast__tablewrap"
+      ],
+      "doubleScroll": false
+    },
+    {
+      "label": "场务巡检",
+      "mainOverflow": 0,
+      "bodyOverflow": 0,
+      "bodyScrolledTo": 0,
+      "headFixedAfterScroll": true,
+      "innerScrollers": [
+        "aud__list"
+      ],
+      "doubleScroll": false
+    },
+    {
+      "label": "Files",
+      "mainOverflow": 0,
+      "bodyOverflow": 0,
+      "bodyScrolledTo": 0,
+      "headFixedAfterScroll": true,
+      "innerScrollers": [],
+      "doubleScroll": false
+    },
+    {
+      "label": "Knowledge",
+      "mainOverflow": 0,
+      "bodyOverflow": 0,
+      "bodyScrolledTo": 0,
+      "headFixedAfterScroll": true,
+      "innerScrollers": [],
+      "doubleScroll": false
+    },
+    {
+      "label": "Orchestrate",
+      "mainOverflow": 0,
+      "bodyOverflow": 0,
+      "bodyScrolledTo": 0,
+      "headFixedAfterScroll": true,
+      "innerScrollers": [],
+      "doubleScroll": false
+    },
+    {
+      "label": "Experts",
+      "mainOverflow": 0,
+      "bodyOverflow": 0,
+      "bodyScrolledTo": 0,
+      "headFixedAfterScroll": true,
+      "innerScrollers": [
+        "team-list"
+      ],
+      "doubleScroll": false
+    },
+    {
+      "label": "Research",
+      "mainOverflow": 0,
+      "bodyOverflow": 0,
+      "bodyScrolledTo": 0,
+      "headFixedAfterScroll": true,
+      "innerScrollers": [],
+      "doubleScroll": false
+    },
+    {
+      "label": "Model Lab",
+      "mainOverflow": 0,
+      "bodyOverflow": 0,
+      "bodyScrolledTo": 0,
+      "headFixedAfterScroll": true,
+      "innerScrollers": [],
+      "doubleScroll": false
+    },
+    {
+      "label": "Memory",
+      "mainOverflow": 0,
+      "bodyOverflow": 0,
+      "bodyScrolledTo": 0,
+      "headFixedAfterScroll": true,
+      "innerScrollers": [],
+      "doubleScroll": false
+    },
+    {
+      "label": "Harness",
+      "mainOverflow": 0,
+      "bodyOverflow": 5190,
+      "bodyScrolledTo": 5190,
+      "headFixedAfterScroll": true,
+      "innerScrollers": [
+        "main__body"
+      ],
+      "doubleScroll": true
+    },
+    {
+      "label": "Overview",
+      "mainOverflow": 0,
+      "bodyOverflow": 181,
+      "bodyScrolledTo": 181,
+      "headFixedAfterScroll": true,
+      "innerScrollers": [
+        "main__body"
+      ],
+      "doubleScroll": true
+    }
+  ],
+  "errors": []
+}

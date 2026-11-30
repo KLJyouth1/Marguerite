@@ -1,0 +1,76 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/studio/components/StudioCopilotPanel.test.ts src/studio/components/StudioWorkflowPanel.test.ts src/studio/components/StudioAssetLibrary.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/components/StudioCopilotPanel.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 66[2mms[22m[39m
+     [32m✓[39m keeps the skill search and empty state visible after a successful empty result[32m 30[2mms[22m[39m
+     [32m✓[39m discovers real skills, filters them, and inserts an instruction into the draft[32m 14[2mms[22m[39m
+     [32m✓[39m shows skills and history load failures as visible alerts[32m 7[2mms[22m[39m
+[31m     [31m×[31m retries failed skills and history requests without hiding the errors first[39m[32m 8[2mms[22m[39m
+     [32m✓[39m ignores a history response from a previously selected project[32m 6[2mms[22m[39m
+ [31m❯[39m src/studio/components/StudioWorkflowPanel.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 99[2mms[22m[39m
+     [32m✓[39m offers a real retry for failed jobs[32m 34[2mms[22m[39m
+[31m     [31m×[31m offers a real retry for interrupted jobs[39m[32m 12[2mms[22m[39m
+     [32m✓[39m emits the real node target and closes when inspecting without connect mode[32m 22[2mms[22m[39m
+     [32m✓[39m traps focus and restores the opener when Escape closes the editor[32m 14[2mms[22m[39m
+     [32m✓[39m lets only the topmost dialog consume Escape[32m 15[2mms[22m[39m
+ [31m❯[39m src/studio/components/StudioAssetLibrary.test.ts [2m([22m[2m7 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 1066[2mms[22m[39m
+     [32m✓[39m 检索失败时如实报「检索失败」，不谎报「还没有资产」[32m 22[2mms[22m[39m
+     [32m✓[39m 真空库（无检索）才显示「还没有资产」[32m 4[2mms[22m[39m
+     [32m✓[39m 选中的真实资产可深链接到既有设计页，并携带项目与资产 id[32m 14[2mms[22m[39m
+[31m     [31m×[31m shows a visible error when Design navigation fails[39m[33m 1010[2mms[22m[39m
+     [32m✓[39m 被选为成片的资产显示选片徽章[32m 5[2mms[22m[39m
+     [32m✓[39m 检索无结果报「No matches」，不谎报空库，也不给空库引导[32m 2[2mms[22m[39m
+     [32m✓[39m 真空库给可点的验收样例引导；卡片可键盘选中[32m 7[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 3 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioAssetLibrary.test.ts[2m > [22mStudioAssetLibrary 空态与选片徽章[2m > [22mshows a visible error when Design navigation fails
+[31m[1mAssertionError[22m: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string[39m
+[36m [2m❯[22m src/studio/components/StudioAssetLibrary.test.ts:[2m114:89[22m[39m
+    [90m112|[39m     el.querySelector<HTMLButtonElement>('[data-testid="studio-open-in-…
+    [90m113|[39m     [35mawait[39m vi[33m.[39m[34mwaitFor[39m(() [33m=>[39m {
+    [90m114|[39m       expect(el.querySelector('[data-testid="studio-design-link-error"…
+    [90m   |[39m                                                                                         [31m^[39m
+    [90m115|[39m     })
+    [90m116|[39m     expect(el.querySelector('[data-testid="studio-design-link-error"]'…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioCopilotPanel.test.ts[2m > [22mStudioCopilotPanel skills and history[2m > [22mretries failed skills and history requests without hiding the errors first
+[31m[1mTypeError[22m: Cannot read properties of null (reading 'click')[39m
+[36m [2m❯[22m src/studio/components/StudioCopilotPanel.test.ts:[2m130:81[22m[39m
+    [90m128|[39m     [35mawait[39m [34mflush[39m()
+    [90m129|[39m
+    [90m130|[39m     host.querySelector<HTMLButtonElement>('[data-testid="studio-skills…
+    [90m   |[39m                                                                                 [31m^[39m
+    [90m131|[39m     [35mawait[39m vi[33m.[39m[34mwaitFor[39m(() [33m=>[39m {
+    [90m132|[39m       expect(host.querySelector('[data-testid="studio-skill-retry-skil…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioWorkflowPanel.test.ts[2m > [22mStudioWorkflowPanel[2m > [22moffers a real retry for interrupted jobs
+[31m[1mAssertionError[22m: expected null not to be null[39m
+[36m [2m❯[22m src/studio/components/StudioWorkflowPanel.test.ts:[2m57:24[22m[39m
+    [90m 55|[39m     [35mconst[39m retry [33m=[39m vi[33m.[39m[34mspyOn[39m(store[33m,[39m [32m'retry'[39m)[33m.[39m[34mmockResolvedValue[39m(undefined)
+    [90m 56|[39m     const button = host.querySelector<HTMLButtonElement>('[data-testid…
+    [90m 57|[39m     [34mexpect[39m(button)[33m.[39mnot[33m.[39m[34mtoBeNull[39m()
+    [90m   |[39m                        [31m^[39m
+    [90m 58|[39m     button[33m.[39m[34mclick[39m()
+    [90m 59|[39m     [34mexpect[39m(retry)[33m.[39m[34mtoHaveBeenCalledWith[39m([32m'job_retry'[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m3 failed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m14 passed[39m[22m[90m (17)[39m
+[2m   Start at [22m 17:40:44
+[2m   Duration [22m 2.34s[2m (transform 1.31s, setup 0ms, import 2.15s, tests 1.23s, environment 1.10s)[22m
+
+RECOVERY_RETRY_RED_EXIT=1

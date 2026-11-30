@@ -1,0 +1,17 @@
+== disk-hygiene DRY-RUN == 2026-11-18 08:40:37
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[SKIP] -Paths 项不存在或不是目录：D:\Downloads\Marguerite\target-verify-ocr,D:\cargo-target-retention,D:\Downloads\Marguerite\temp\target-a2,D:\Downloads\Marguerite\target-wb-1113,D:\cargo-target-port,D:\Downloads\Marguerite\target-qa-1116,D:\cargo-target-skillfix,C:\Temp\mg-target-core,D:\Downloads\Marguerite\target-t2,C:\Users\Administrator\.marguerite-upgrade-backups
+[PHASE] dedupe 0 -> 0 candidates in 0s
+[TEMP] -Paths 模式：跳过 TEMP 扫描（只处理点名路径，不删除任何未点名的文件）
+
+== TOP 50 占用（路径 | 大小 | 占用 | 归属 | 判定）==
+
+== 判定汇总 ==
+temp_expired: 0 个文件 / 0.00 GB（判定 = 写入早于 7 天前 且 最近 1 天未被访问；其中严格「访问也早于 7 天」的 0 项）
+可回收合计: 0.00 GB
+
+== 保留清单（不删及原因）==
+plan=D:\Downloads\Marguerite\artifacts\disk-hygiene\DRY-RUN-20261118-084037-plan.tsv
+
+DRY-RUN 结束（未删除任何文件）。可回收 0.00 GB。确认后加 -Apply 执行（默认移入回收站）；永久删除需 -Apply -Permanent -ConfirmPermanent。
+log=D:\Downloads\Marguerite\artifacts\disk-hygiene\DRY-RUN-20261118-084037.log

@@ -1,0 +1,18 @@
+﻿cargo : [1m[92m    Checking[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+所在位置 行:15 字符: 3978
++ ... M = 'dumb'; cargo check -p marguerite-core --message-format short *>  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Ch...arguerite\core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+core\src\persistence\upgrade_guard.rs:1669:1: [1m[93mwarning[0m: unused doc comment
+core\src\gateway\chat.rs:1022:49: [1m[91merror[E0061][0m: this method takes 7 arguments but 6 arguments were supplie
+d
+core\src\gateway\chat.rs:1100:49: [1m[91merror[E0061][0m: this method takes 7 arguments but 6 arguments were supplie
+d
+core\src\gateway\chat.rs:1250:29: [1m[91merror[E0061][0m: this method takes 7 arguments but 6 arguments were supplie
+d
+core\src\gateway\chat.rs:1406:37: [1m[91merror[E0061][0m: this method takes 7 arguments but 6 arguments were supplie
+d
+[1m[93mwarning[0m: `marguerite-core` (lib) generated 1 warning
+[1m[91merror[0m: could not compile `marguerite-core` (lib) due to 4 previous errors; 1 warning emitted

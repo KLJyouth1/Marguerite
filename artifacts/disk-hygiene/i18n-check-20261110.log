@@ -1,0 +1,4 @@
+﻿[check-i18n] source scan: 6390 literal key(s) referenced, 0 undefined, 2024 en key(s) reached dynamically (informational)
+[check-i18n] hardcoded CJK in <template>: 43 line(s) in 5 file(s), baseline 46 — below baseline (PASS); run `node scripts/check-i18n.mjs --update-baseline` to lock it in
+  src/components/chat/ComposerMentionPopover.vue: baseline 3 -> current 0 (-3)
+[check-i18n] OK — zh-Hans, ja, fr, de, es at full key parity with en, no English leakage

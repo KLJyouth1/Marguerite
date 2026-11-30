@@ -75,25 +75,12 @@ fn render_file_tree(frame: &mut Frame, area: Rect, _state: &WorkbenchState) {
     frame.render_widget(p, area);
 }
 
-fn render_search(frame: &mut Frame, area: Rect, _state: &WorkbenchState) {
-    let t = Theme::effective();
-    let p = Paragraph::new(Line::from(vec![
-        Span::styled("搜索 ", title_style()),
-        Span::styled(
-            "输入关键字以检索代码与记忆",
-            Style::default().fg(t.text_muted),
-        ),
-    ]));
-    frame.render_widget(p, area);
+fn render_search(frame: &mut Frame, area: Rect, state: &WorkbenchState) {
+    frame.render_widget(Paragraph::new(state.sidebar_result.as_str()), area);
 }
 
-fn render_skills(frame: &mut Frame, area: Rect, _state: &WorkbenchState) {
-    let t = Theme::effective();
-    let p = Paragraph::new(Line::from(Span::styled(
-        "（无已安装技能）",
-        Style::default().fg(t.text_muted),
-    )));
-    frame.render_widget(p, area);
+fn render_skills(frame: &mut Frame, area: Rect, state: &WorkbenchState) {
+    frame.render_widget(Paragraph::new(state.sidebar_result.as_str()), area);
 }
 
 fn render_sessions(frame: &mut Frame, area: Rect, _state: &WorkbenchState) {
@@ -106,10 +93,7 @@ fn render_sessions(frame: &mut Frame, area: Rect, _state: &WorkbenchState) {
 }
 
 fn render_commands(frame: &mut Frame, area: Rect, _state: &WorkbenchState) {
-    let t = Theme::effective();
-    let p = Paragraph::new(Line::from(vec![
-        Span::styled("/help ", title_style()),
-        Span::styled("查看全部命令", Style::default().fg(t.text_muted)),
-    ]));
-    frame.render_widget(p, area);
+    let mut lines = vec![Line::styled("Tab 选择命令", title_style())];
+    lines.extend(super::super::command::all_commands().into_iter().map(|cmd| Line::from(cmd.name())));
+    frame.render_widget(Paragraph::new(lines), area);
 }

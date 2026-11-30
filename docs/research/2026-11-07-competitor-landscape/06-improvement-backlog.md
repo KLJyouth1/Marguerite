@@ -163,7 +163,7 @@
 
 - **来源与访问日期**：[Trae 邀请规则](https://docs.trae.cn/ide_invite-new-users-to-earn-credits-for-traecode)、[Bolt Referral](https://support.bolt.new/external-resources/referral-program)、[Replit Referral](https://replit.com/refer)、[Cursor Referral](https://cursor.com/help/account-and-billing/referral-program)，均 **2026-11-07**；证据等级：**官方口径**。
 - **原文摘录**：Trae“**邀请人与被邀请人双方各得 500 通用积分**”，邀请人上限 3500、积分 31 天；Bolt“**you earn 15%… up to $50 per referral**”，奖励冻结 30 天；Replit“**Earn $20 in credits for you & a friend**”。Cursor 则明确“**Cursor ended the referral program due to increased levels of fraud**”，说明反作弊不是上线后的补丁。
-- **Marguerite 当前现状**：[licensing.rs](../../../gui/src-tauri/src/licensing.rs#L409-L444) 的邀请码用于激活，不是推荐归因；[server 邀请码研究](../2026-11-03-admin-console-survey.md) 证明一次性兑换、有效期、吊销与原子兑换可复用，但没有推广关系、奖励账本或反作弊。
+- **Marguerite 当前现状**：[licensing.rs](../../../gui/src-tauri/src/licensing.rs#L409-L444) 的邀请码用于激活，不是推荐归因；server 邀请码研究（历史标识 `b6ab2b6b:docs/research/2026-11-03-admin-console-survey.md`） 证明一次性兑换、有效期、吊销与原子兑换可复用，但没有推广关系、奖励账本或反作弊。
 - **差距类型 / 量级 / 优先级**：商业机制；**M–L / P1**。
 - **是否正面撞车**：**部分**。积分只是获客成本，不是护城河；现金比例不预设，先算清单位经济。
 - **排期依赖与退出证据**：依赖 BILL-01/02/06。先做消费积分而非现金：定义首购归因、双方奖励、有效期、封顶、退款 clawback、自邀/批量注册/设备与 IP 风险、人工复核；奖励不可提现，和现金伙伴账完全分离。

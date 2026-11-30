@@ -1,0 +1,2 @@
+[mouse] overlay 开始：3 个指针，15s（置顶/不抢焦点；点气泡=停该 agent，长按 600ms=全停，Esc=退出）
+[mouse] overlay 结束：3 个指针

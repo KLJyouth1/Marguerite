@@ -1011,6 +1011,49 @@ mod tests {
         assert!(msg.contains("ModuleNotFoundError"), "{msg}");
     }
 
+    /// 端到端：真跑一次 Manim 渲染（默认忽略，需要本机 Python + manim）。
+    ///
+    /// 用 `cargo test --lib -- --ignored real_manim_end_to_end` 显式执行。
+    #[tokio::test]
+    #[ignore = "需要本机 Python + manim；用 --ignored 显式运行"]
+    async fn real_manim_end_to_end() {
+        let dir = std::env::temp_dir().join(format!(
+            "mq-manim-e2e-{}-{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).expect("建工作区");
+        let tool = ManimVideoTool::new(dir.clone());
+        let mut args = HashMap::new();
+        args.insert(
+            "scene".to_string(),
+            "from manim import *\n\nclass Hello(Scene):\n    def construct(self):\n        \
+             self.play(Write(Text(\"Hi\").scale(0.6)), run_time=0.6)\n"
+                .to_string(),
+        );
+        args.insert("out".to_string(), "e2e.mp4".to_string());
+        args.insert("quality".to_string(), "low".to_string());
+        args.insert("timeout_seconds".to_string(), "420".to_string());
+        let result = tool.execute(&args).await.expect("execute 不应 panic");
+        let out = dir.join("e2e.mp4");
+        let bytes = std::fs::read(&out).unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&dir);
+        match result {
+            ToolResult::Success { data, .. } => {
+                assert!(bytes.len() > 1024, "mp4 太小，疑似空壳: {} 字节", bytes.len());
+                assert!(
+                    bytes.len() >= 8 && &bytes[4..8] == b"ftyp",
+                    "不是合法 mp4 容器（缺 ftyp）"
+                );
+                assert!(data.contains("Hello"), "返回体应含识别到的场景类: {data}");
+            }
+            ToolResult::Error { code, message } => {
+                panic!("Manim 端到端失败（{code}）：{message}")
+            }
+            other => panic!("端到端返回了非预期结果：{other:?}"),
+        }
+    }
+
     // 真实出片的端到端取证见 `core/tests/animation_pipelines_e2e.rs`
     // （`manim_video_produces_real_mp4`：真跑 Manim 并用 ffprobe 独立读回容器信息；
     // 缺 Python / Manim 时如实跳过并给安装指引）。

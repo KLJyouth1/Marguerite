@@ -1,0 +1,24 @@
+﻿cargo : [1m[92m   Compiling[0m tokio v1.53.1
+所在位置 行:15 字符: 4189
++ ... de-backup"; cargo build -p marguerite-core --bin marguerite-core 2>&1 ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m   Compiling[0m tokio v1.53.1:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m   Compiling[0m tokio-util v0.7.19
+[1m[92m   Compiling[0m tower v0.5.3
+[1m[92m   Compiling[0m tokio-native-tls v0.3.1
+[1m[92m   Compiling[0m tokio-stream v0.1.19
+[1m[92m   Compiling[0m tokio-tungstenite v0.29.0
+[1m[92m   Compiling[0m tokio-tungstenite v0.24.0
+[1m[92m   Compiling[0m deepseek-recipe v0.2.0
+[1m[92m   Compiling[0m tower-http v0.6.11
+[1m[92m   Compiling[0m h2 v0.4.17
+[1m[92m   Compiling[0m hyper v1.11.0
+[1m[92m   Compiling[0m hyper-util v0.1.20
+[1m[92m   Compiling[0m hyper-tls v0.6.0
+[1m[92m   Compiling[0m axum v0.8.9
+[1m[92m   Compiling[0m reqwest v0.12.28
+[1m[92m   Compiling[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`dev` profile 
+[unoptimized + debuginfo]]8;;\ target(s) in 3m 56s

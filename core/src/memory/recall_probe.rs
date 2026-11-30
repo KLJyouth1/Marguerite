@@ -107,7 +107,7 @@ impl Strategy {
                 // progressive_retrieve 会 touch()，每条查询都从同一份干净副本出发，
                 // 免得「前一条查询的访问计数」影响后一条（旧实现正是这个毛病）。
                 let mut m = base.clone();
-                m.progressive_retrieve(query, TOP_K)
+                m.injection_hits(query, TOP_K)
                     .into_iter()
                     // 长时层的 id 就是 doc 下标 + 1（见 build_library）。
                     .map(|h| (h.entry.id - 1) as usize)
@@ -441,7 +441,8 @@ fn d1_quantile_cutoff_measurement_matches_production() {
             let ranked = ranked_candidates(&query.text, &docs);
             let ratio = ratio_cut(ranked.clone());
             let quantile = quantile_cut(ranked.clone());
-            let production = Strategy::Tiered.retrieve(&query.text, &docs, &base);
+            let production: Vec<_> = base.clone().progressive_retrieve(&query.text, TOP_K)
+                .into_iter().map(|hit| (hit.entry.id - 1) as usize).collect();
             if production != quantile {
                 mismatches.push(format!("{} / {}", fam.id, query.text));
             }
@@ -478,6 +479,51 @@ fn d1_quantile_cutoff_measurement_matches_production() {
         );
     }
     assert!(mismatches.is_empty(), "生产截断不是 P25：{mismatches:?}");
+}
+
+/// Compare the original cosine-tied P25 with the actual injection path. Use the
+/// integer nearest rank here so a bug in production cutoff cannot move the baseline.
+#[test]
+fn original_p25_budget_and_eligibility() {
+    let fixture = load_fixture();
+    let (docs, base) = build_library(&fixture);
+    let mut metrics = [CutMetric::default(); 3];
+    let mut failures = Vec::new();
+    for (family, fam) in fixture.families.iter().enumerate() {
+        for q in &fam.queries {
+            let ranked = ranked_candidates(&q.text, &docs);
+            let original = quantile_cut_at(ranked.clone(), 25);
+            let mut positive: Vec<_> = ranked.iter().map(|r| r.rank).filter(|r| *r > 0.0).collect();
+            positive.sort_by(f64::total_cmp);
+            let line = positive.get(positive.len().div_ceil(4).saturating_sub(1));
+            let mut eligible: Vec<_> = ranked.iter().filter(|r| line.is_some_and(|v| r.rank >= *v)).map(|r| r.doc).collect();
+            let all = base.clone().progressive_retrieve(&q.text, docs.len());
+            let mut actual: Vec<_> = all.iter().map(|h| (h.entry.id - 1) as usize).collect();
+            actual.sort_unstable();
+            eligible.sort_unstable();
+            if actual != eligible {
+                failures.push(format!("{} {} eligibility", fam.id, q.kind));
+            }
+            let production = Strategy::Tiered.retrieve(&q.text, &docs, &base);
+            // Label-aware upper bound for diagnosis only, never used by retrieval.
+            eligible.sort_by_key(|i| docs[*i].family != family);
+            eligible.truncate(TOP_K);
+            eprintln!("P25_QUERY {} {} old={original:?} current={production:?}", fam.id, q.kind);
+            let tp = |ids: &[usize]| ids.iter().filter(|i| docs[**i].family == family).count();
+            eprintln!("P25_DELTA {} {} tp={} -> {} rows={} -> {}", fam.id, q.kind,
+                tp(&original), tp(&production), original.len(), production.len());
+            for (m, ids) in metrics.iter_mut().zip([&original, &production, &eligible]) {
+                m.add(ids, &docs, family, fam.corpus.len());
+            }
+        }
+    }
+    for (name, m) in ["original", "current", "oracle"].iter().zip(metrics) {
+        eprintln!("P25_TOTAL {name} hit={} tp={} precision={:.5} recall={:.5} fill={:.5}", m.hits, m.true_positives, m.precision(), m.recall(), m.true_positives as f64 / (TOP_K * m.queries) as f64);
+    }
+    assert!(failures.is_empty(), "{failures:?}");
+    assert!(metrics[1].true_positives >= metrics[0].true_positives);
+    assert!(metrics[1].hits >= metrics[0].hits);
+    assert!(metrics[1].precision() >= metrics[0].precision());
 }
 
 /// 真实语料分布：直接读取随仓库发布的中文 README，不把构造夹具称为线上数据。
@@ -933,7 +979,6 @@ fn tiered_misses_vs_loose(fixture: &Fixture) -> Vec<String> {
                     .collect();
                 ranked.sort_by(|a, b| {
                     scoring::lexical_first(a.2, a.0, b.2, b.0)
-                        .then(b.3.total_cmp(&a.3))
                         .then(a.1.cmp(&b.1))
                 });
                 let scores: Vec<f64> = ranked.iter().map(|r| r.0).collect();

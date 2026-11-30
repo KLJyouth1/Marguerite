@@ -1,0 +1,135 @@
+############################################################
+# Marguerite 完成前验证闸门  (2026-11-24 18:11:56)
+# 根: /d/Downloads/Marguerite
+# 模式: website
+############################################################
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 官网外观与移动开屏证据 (check-website-authority.py --require-evidence) ===
+[PASS] TOKEN_CONTRACT  (styles.css 的 :root 令牌与 var() 引用) · 已定义 85 个令牌，其中动态写入 7 个
+[PASS] CONTRAST_AA  (WCAG 2.1 AA 4.5:1；取现行语义色对) · --text/--bg=17.69:1 / --text-2/--bg=9.00:1 / --text-3/--bg=5.67:1 / --accent/--bg=7.60:1 / --on-accent/--accent=7.32:1
+[PASS] TYPE_READABLE  (body 正文 ≥16px；字阶必须可解析)
+[PASS] MOTION_FALLBACK  (prefers-reduced-motion: reduce 的静态降级)
+[PASS] SCROLL_NATIVE  (触摸/滚轮/滚动监听必须 passive，且不得 preventDefault)
+[PASS] SCROLL_UNLOCKED  (首屏不得用 overflow:hidden 锁死原生纵向滚动)
+[PASS] VISIBILITY_PAUSE  (visibilitychange → 媒体 .pause() 或 .is-hidden 暂停 CSS 动画)
+[PASS] RESOURCE_LOCAL  (脚本/样式/图片/视频/poster 不得引用第三方 CDN)
+[PASS] JS_BUDGET  (首屏 JS 合并 gzip ≤150 KiB) · gzip=41551B
+[PASS] RESPONSIVE  (viewport 与 768px 移动断点)
+[PASS] KEYBOARD  (#main skip link、:focus-visible、无正 tabindex)
+[PASS] MEDIA_INLINE  (video 必须 muted+playsinline+poster，preload=none/metadata)
+[PASS] HONEST_COPY  (禁用无支撑话术；用量口径/更新时间/未分项；横幅三态文案)
+[PASS] EVIDENCE_FRESH  (证据文件必须存在且新于被测量的页面（--require-evidence）)
+WEBSITE_AUTHORITY_EXIT=0 hits=0 real=0 stale=0
+[PASS] 官网外观与移动开屏证据 (check-website-authority.py --require-evidence)  (1s)
+
+=== [CHECK] 官网门禁反例自测 (check-website-authority.py --self-test) ===
+[PASS] inject undefined-token -> 命中 TOKEN_CONTRACT
+[FAIL] inject low-contrast -> 命中 CONTRAST_AA
+[PASS] inject tiny-body -> 命中 TYPE_READABLE
+[PASS] inject no-reduced-motion -> 命中 MOTION_FALLBACK
+[PASS] inject blocking-wheel -> 命中 SCROLL_NATIVE
+[PASS] inject body-scroll-lock -> 命中 SCROLL_UNLOCKED
+[PASS] inject missing-visibility-pause -> 命中 VISIBILITY_PAUSE
+[PASS] inject cdn-script -> 命中 RESOURCE_LOCAL
+[PASS] inject js-budget -> 命中 JS_BUDGET
+[PASS] inject bad-viewport -> 命中 RESPONSIVE
+[PASS] inject broken-skip-link -> 命中 KEYBOARD
+[PASS] inject video-autoplay-preload -> 命中 MEDIA_INLINE
+[PASS] inject unsourced-usage -> 命中 HONEST_COPY
+WEBSITE_AUTHORITY_SELF_TEST_EXIT=1 cases=13
+[FAIL] 官网门禁反例自测 (check-website-authority.py --self-test)  (rc=1, 1s)
+
+=== [CHECK] 官网发布面审计 (check-website-publish-surface.py) ===
+[PASS] 官网发布面 —— 已跟踪 126 个文件全部过审（编号 2610.32813 / 数字出处 / 站内链接 / 远端脚本 / 极限话术 / 未跟踪候选）
+[PASS] 官网发布面审计 (check-website-publish-surface.py)  (0s)
+
+=== [CHECK] 官网发布面门禁反例自测 (check-website-publish-surface.py --self-test) ===
+  [PASS] 未跟踪的原型被放过、其它未跟踪文件被抓
+  [PASS] 被跟踪的原型被抓
+  [PASS] 勘误前的论文编号被抓
+  [PASS] 正确编号被放过
+  [PASS] 无来源的论文图被抓住
+  [PASS] 有出处标记的同类数字被放过
+  [PASS] 只说「论文里的」而没给出处的数字被抓住
+  [PASS] CSS 百分比不被误判
+  [PASS] 极限话术被抓
+  [PASS] 站内死链被抓
+  [PASS] 存在的站内链接与外链被放过
+  [PASS] 站内资源死链被抓
+  [PASS] 远端脚本被抓
+  [PASS] 本地脚本被放过
+SELF_TEST website-publish-surface checks=14 failed=0
+[PASS] 官网发布面门禁反例自测 (check-website-publish-surface.py --self-test)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 官网站内链接与锚点 (check-website-links.py) ===
+LINK_CHECK PASS files=20 internal_links=498 broken=0
+[PASS] 官网站内链接与锚点 (check-website-links.py)  (1s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 官网价格硬编码 (check-website-prices.py) ===
+PRICE_HARDCODE_CHECK PASS files=20 matches=0
+[PASS] 官网价格硬编码 (check-website-prices.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 官网定价配置与解析器 (check-pricing-config.py) ===
+WEBSITE_CONFIG_SCHEMA PASS campaigns=1 tiers=5
+PRICING_LOADER PASS bytes=11320
+PASS window-start-00:00:00-is-inclusive
+PASS next-day-00:00:00-expired-produces-no-campaign
+PASS window-end-23:59:59-is-inclusive
+PASS scope-mismatch-organization-tier-skips-individual-only
+PASS visible-page-mismatch
+PASS personal_noncommercial-is-permanently-free-and-unaffected
+PASS organization-scope-and-amount-hit
+PASS non-stackable-picks-largest-discount
+PASS stackable-percent-then-amount
+PASS stackable-override-has-explicit-priority-over-percent
+PASS amount-discount-is-floored-at-zero
+PASS all-scope-override-zero-can-make-paid-tier-free
+PASS null-price-tier-is-pending-and-not-discounted
+NODE_CASES PASS=13 FAIL=0 TOTAL=13
+PRICING_GATE PASS errors=0
+[PASS] 官网定价配置与解析器 (check-pricing-config.py)  (0s)
+-- 选中的 Python 解释器: /c/Python314/python
+
+=== [CHECK] 官网档位文件由真值生成 (gen-website-tiers.py --check) ===
+GEN_TIERS_OK D:\Downloads\Marguerite\website\license-tiers.json 与真值一致（5 档）
+[PASS] 官网档位文件由真值生成 (gen-website-tiers.py --check)  (1s)
+
+=== [CHECK] 档位一致性（真值/导出物/官网） (check-tier-consistency.py) ===
+TIER_CONSISTENCY truth=db:server\data\site.db tiers=5 export=license-tiers.json tiers=5 website=license-tiers.json tiers=5
+比较口径：档位集合/顺序、价格（null=待定，折成分比较）、成员边界、逐档逐字段存在性与取值；无容差。
+[INFO] API_NOT_CHECKED: 未给 --api：接口投影本次不参与核对（真值来自 --db）。官网副本已直接与真值核对，不依赖接口。
+
+差异合计：red=0 warn=0 info=1
+结论：三处一致。
+TIER_CONSISTENCY_EXIT=0 red=0 warn=0 info=1
+[PASS] 档位一致性（真值/导出物/官网） (check-tier-consistency.py)  (0s)
+日志保留: /d/Downloads/Marguerite/artifacts/verify-logs（保留 7 天）本次删除过期 .txt 0 个、空目录 0 个
+运行戳记: /d/Downloads/Marguerite/artifacts/verify-stamp.json
+
+==================== 验证汇总 ====================
+MODE= website
+STARTED=2026-11-24T18:11:56+0800
+HEAD=2101092
+WORKTREE_DIRTY=1791
+STAMP=/d/Downloads/Marguerite/artifacts/verify-stamp.json
+LOGS=/d/Downloads/Marguerite/artifacts/verify-logs/20261124-181156-website-35
+EVIDENCE: 交付与汇报只能引用上面这份戳记（含模式 / clean / HEAD / 逐项 exit code）；单看退出码分不清 --fast 与 --all。
+NOTE: 工作树有 1791 处未提交改动 —— 本次结果对应「工作树状态」，不对应任何提交（HEAD=2101092 只是基线）。
+通过 (8):
+  ✓ 官网外观与移动开屏证据 (check-website-authority.py --require-evidence)
+  ✓ 官网发布面审计 (check-website-publish-surface.py)
+  ✓ 官网发布面门禁反例自测 (check-website-publish-surface.py --self-test)
+  ✓ 官网站内链接与锚点 (check-website-links.py)
+  ✓ 官网价格硬编码 (check-website-prices.py)
+  ✓ 官网定价配置与解析器 (check-pricing-config.py)
+  ✓ 官网档位文件由真值生成 (gen-website-tiers.py --check)
+  ✓ 档位一致性（真值/导出物/官网） (check-tier-consistency.py)
+失败 (1):
+  ✗ 官网门禁反例自测 (check-website-authority.py --self-test)
+
+SUMMARY PASS=8 FAILED=1 UNVERIFIED=0 NOT_RUN=0
+闸门结果: 未通过 —— 禁止声称「完成/通过/已修复」。先修复上述失败项。

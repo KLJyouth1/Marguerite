@@ -1,0 +1,27 @@
+﻿cargo : [1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`test`
+ profile [unoptimized + debuginfo]]8;;\ target(s) in 0.37s
+所在位置 行:15 字符: 3979
++ ... M = 'dumb'; cargo test -p marguerite-core --lib gateway::attachments  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Fi...get(s) in 0.37s:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m     Running[0m unittests src\lib.rs (E:\cargo-target\debug\deps\marguerite_core-b4b27698ef9e481a.exe)
+
+running 13 tests
+test gateway::attachments::tests::parse_rejects_more_than_the_per_turn_cap ... ok
+test gateway::attachments::tests::render_for_turn_is_silent_for_empty_input ... ok
+test gateway::attachments::tests::parse_accepts_staged_uuid_and_skips_pending_entries ... ok
+test gateway::attachments::tests::safe_segment_neutralises_dot_only_and_empty_sessions ... ok
+test gateway::attachments::tests::parse_decodes_inline_base64_and_keeps_mime ... ok
+test gateway::attachments::tests::parse_rejects_invalid_base64_instead_of_silently_dropping ... ok
+test gateway::attachments::tests::render_for_turn_reports_non_utf8_text_instead_of_silently_skipping ... ok
+test gateway::attachments::tests::render_for_turn_injects_text_content_and_labels_binary_without_extraction ... ok
+test gateway::attachments::tests::write_one_strips_directory_components_from_untrusted_names ... ok
+test gateway::attachments::tests::write_one_is_content_addressed_and_reuses_existing_file ... ok
+test gateway::attachments::tests::render_for_turn_truncates_with_explicit_remaining_char_count ... ok
+test gateway::attachments::tests::session_attachment_root_reads_attachments_but_not_outside_paths ... ok
+test gateway::attachments::tests::render_for_turn_enforces_total_budget_across_files ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 6077 filtered out; finished in 0.01s
+

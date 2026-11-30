@@ -304,13 +304,13 @@ mod tests {
         }
     }
 
-    /// RPC `doctor.status` 必须与 CLI `--json` 同源（复用 run_doctor 的完整 10 项报告），
+    /// RPC `doctor.status` 必须与 CLI `--json` 同源（复用 run_doctor 的完整 12 项报告），
     /// 而不是另一套 3 项简化版——否则 WebUI 拿到的诊断信息远少于 CLI。
     ///
     /// 用 `#[tokio::test]`：这正是生产路径的语境（跑在 runtime 上 await），
     /// 若探针内部再 `block_on` 就会 panic，因此本测试同时是嵌套 runtime 的护栏。
     #[tokio::test]
-    async fn doctor_status_returns_full_eleven_item_report() {
+    async fn doctor_status_returns_full_twelve_item_report() {
         let value = doctor_status(&ctx(), &json!({})).await;
         let items = value
             .get("items")
@@ -318,9 +318,10 @@ mod tests {
             .expect("doctor.status must carry an items array");
         assert_eq!(
             items.len(),
-            11,
-            "doctor.status must report 11 items like CLI --json"
+            12,
+            "doctor.status must report 12 items like CLI --json"
         );
+        assert!(items.iter().any(|item| item["id"] == "bot_scope"));
         // 每项都带 id/label/status/detail/fix_hint
         for item in items {
             for field in ["id", "label", "status", "detail", "fix_hint"] {

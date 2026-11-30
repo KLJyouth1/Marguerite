@@ -1,0 +1,19 @@
+﻿cargo : [1m[92m    Blocking[0m waiting for file lock on artifact directory
+所在位置 行:15 字符: 3979
++ ... M = 'dumb'; cargo run -p marguerite-core --example dump_attachment_re ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[92m    Bl...ifact directory:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[1m[92m   Compiling[0m marguerite-core v0.2.24 (D:\Downloads\Marguerite\core)
+[1m[92m    Finished[0m ]8;;https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles\`dev` profile 
+[unoptimized + debuginfo]]8;;\ target(s) in 2m 53s
+[1m[92m     Running[0m `E:\cargo-target\debug\examples\dump_attachment_render.exe`
+DUMP_PATH=d:\Downloads\Marguerite\artifacts\attachment-evidence-2026-11-11\2026-11-11-render-block.txt
+DUMP_CHARS=13191
+HAS_CONTENT_START=true
+HAS_SECRET=true
+HAS_TRUNCATION_LABEL=true
+HAS_EXACT_REMAINING=true
+HAS_BINARY_LABEL=true
+HAS_NON_UTF8_LABEL=true

@@ -1,0 +1,8 @@
+﻿SCANNED_FILES=453 TOTAL_FILES=453
+[FAIL] 全称断言缺边界说明：
+  docs/audit/2026-11-09-cli-capability-benchmark.md: 1 处（基线 0）
+      L4: > 不与已验证项混排。外部代码一律只借鉴设计（GPL/AGPL 一行未抄；本仓无新增第三方源码）。
+  docs/research/2026-11-10-orchestration-field-contract.md: 1 处（基线 0）
+      L154: - **D. 分母诚实**：`memberEstimate` 与实际人数一致时 `data-progress="determinate"` 且有 `aria-valuenow`；不一致时必须是 `indeterminate` 且**没有**
+修复方向：写清不覆盖什么，或把「已覆盖/已受控」降级为「部分验证/未验证」。
+不得删掉证据句、用同义词绕开或重写 scripts/universal-claims-baseline.json。

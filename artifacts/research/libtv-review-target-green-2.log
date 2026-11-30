@@ -1,0 +1,46 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run --run src/studio/components/StudioCopilotPanel.test.ts src/studio/components/StudioWorkflowPanel.test.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/studio/components/StudioWorkflowPanel.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 87[2mms[22m[39m
+     [32m✓[39m offers a real retry for failed jobs[32m 27[2mms[22m[39m
+     [32m✓[39m offers a real retry for interrupted jobs[32m 5[2mms[22m[39m
+     [32m✓[39m emits the real node target and closes when inspecting without connect mode[32m 17[2mms[22m[39m
+[31m     [31m×[31m provides separated keyboard-focusable edge removals and restores focus after deletion[39m[32m 9[2mms[22m[39m
+     [32m✓[39m traps focus and restores the opener when Escape closes the editor[32m 16[2mms[22m[39m
+     [32m✓[39m lets only the topmost dialog consume Escape[32m 11[2mms[22m[39m
+ [32m✓[39m src/studio/components/StudioCopilotPanel.test.ts [2m([22m[2m15 tests[22m[2m)[22m[33m 460[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/studio/components/StudioWorkflowPanel.test.ts[2m > [22mStudioWorkflowPanel[2m > [22mprovides separated keyboard-focusable edge removals and restores focus after deletion
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m src/studio/components/StudioWorkflowPanel.test.ts:[2m80:56[22m[39m
+    [90m 78|[39m     [35mtry[39m {
+    [90m 79|[39m       store[33m.[39m[34mplanWorkflow[39m([32m'all'[39m)
+    [90m 80|[39m       [34mexpect[39m(store[33m.[39m[34mconnectWorkflow[39m([32m'prompt'[39m[33m,[39m [32m'asset'[39m))[33m.[39m[34mtoBe[39m([35mtrue[39m)
+    [90m   |[39m                                                        [31m^[39m
+    [90m 81|[39m       [35mconst[39m disconnect [33m=[39m vi[33m.[39m[34mspyOn[39m(store[33m,[39m [32m'disconnectWorkflow'[39m)
+    [90m 82|[39m       host.querySelector<HTMLButtonElement>('[data-testid="studio-work…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m20 passed[39m[22m[90m (21)[39m
+[2m   Start at [22m 21:51:07
+[2m   Duration [22m 1.30s[2m (transform 488ms, setup 0ms, import 811ms, tests 546ms, environment 548ms)[22m
+

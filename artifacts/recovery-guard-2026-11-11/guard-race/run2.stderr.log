@@ -1,0 +1,1 @@
+[UPGRADE_GUARD_READ_ONLY] UPGRADE_PREFLIGHT_FAILED: 读取已有 SQLite 存储失败 D:\Downloads\Marguerite\artifacts\attachment-evidence-2026-11-11\guard-race\data\race-live.json: 文件不存在；已拒绝正常启动，migrate/seed/save 均未执行

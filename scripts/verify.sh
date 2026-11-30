@@ -32,8 +32,7 @@
 #       每项 check 的 id + 状态 + exit code / 汇总计数）。交付与汇报只引用这份戳记——
 #       退出码不携带模式信息，`--fast` 的 0 和 `--all` 的 0 完全相同。
 # 并发：workspace 单例锁（.git/marguerite-verify.lock）。第二份实例直接 exit 2 并打印
-#       持锁者 PID / 起始时间 / 模式；否则两份 verify.sh 会互相 taskkill /T 掉对方的
-#       e2e 网关，红的是先跑那次。
+#       持锁者 PID / 起始时间 / 模式，避免并发覆盖工作区产物。
 # 管道：经 `| tail` / `| grep` 查看的验证命令一律套 bash scripts/run-rc.sh <cmd...>，
 #       它把真实退出码打成 EXIT=n（管道尾部状态不是你被测命令的状态）。
 # =============================================================================
@@ -43,6 +42,16 @@ set -o pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT" || { echo "[FAIL] 无法进入项目根 $ROOT"; exit 1; }
+
+# --- 回环请求不走系统代理（2026-11-30 根治） ---
+# 真实事故：本机系统代理（WinINET ProxyServer=127.0.0.1:12000）开启后，reqwest 的
+# Windows 系统代理探测把 127.0.0.1 的回环请求也送进代理，38 个「对本地 mock 服务器
+# 发 HTTP」的 core 用例集体 502（对照组：`NO_PROXY=127.0.0.1,localhost` 置上后同用例
+# 立即转绿）。ProxyOverride 里的 Windows 通配格式 `127.*` reqwest 不认，不能指望它。
+# 这里显式钉死回环旁路：闸门测试永不依赖「用户代理开关」这种环境运气。
+NO_PROXY="127.0.0.1,localhost,[::1]"
+export NO_PROXY
+export no_proxy="$NO_PROXY"
 
 # --- 工具链 PATH（Cargo 默认位于当前用户的 ~/.cargo/bin） ---
 #
@@ -383,7 +392,7 @@ fail_check() {
 # 拿到 0，在 shell 里完全一样 —— 只引用退出码，就能被「跑几项就收工」绕过。
 # 戳记里带 mode / clean / HEAD / 工作区脏 / 逐项 exit code / 汇总计数，交付只能引用它。
 write_stamp() {
-  STAMP_PATH="$ROOT/artifacts/verify-stamp.json"
+  STAMP_PATH="${MARGUERITE_VERIFY_STAMP:-$ROOT/artifacts/verify-stamp.json}"
   if ! mkdir -p "$ROOT/artifacts" 2>/dev/null; then
     echo "${C_FAIL}[WARN]${C_RST} 无法创建 artifacts/，运行戳记未落盘 —— 本次结果不可被外部引用"
     return 0
@@ -1071,8 +1080,7 @@ check_webui_test() {
 # **待修复清单**记在 WEBUI_E2E_BACKLOG，不假装它们通过（skip ≠ pass）。
 # 修复一个文件就把它从 BACKLOG 挪到 GREEN 并把基线抬高 —— 覆盖只会单向增长。
 #
-# 环境自足：自起**隔离**网关（临时 HOME/LOCALAPPDATA + 专用端口），跑完 `taskkill /T`
-# 连 Python 侧车一起收掉 —— 绝不碰用户真实 ~/.marguerite 配置与 AppData 数据。
+# 环境自足：网关使用独立档案和回环监听器，由父进程关闭私有管道发起正常退出。
 WEBUI_E2E_GREEN=(
   e2e/approval-card.spec.ts
   e2e/artifact-preview.spec.ts
@@ -1114,7 +1122,7 @@ WEBUI_E2E_BASELINE=111
 # preview-origin-csp 的 openssl 缺失分支。
 WEBUI_E2E_MAX_SKIP="${WEBUI_E2E_MAX_SKIP:-2}"
 WEBUI_E2E_BACKLOG=17
-WEBUI_E2E_PORT="${WEBUI_E2E_PORT:-18877}"
+WEBUI_E2E_PORT="${WEBUI_E2E_PORT:-0}"
 # 并发度：4 worker 在 12 核机上仍会偶发「菜单点击时组件重渲染 → URL 未变」。
 # 棘轮要的是确定性，不是最快；默认 2，可用 WEBUI_E2E_WORKERS 覆盖（仅在确认更高并发稳定时）。
 # ⚠️ 另一半原因（「实时快照重置 turn → 审批卡消失」）已于 2026-10-28 修复并钉住
@@ -1184,116 +1192,9 @@ check_webui_e2e() {
     return 1
   fi
 
-  local home
-  home="$(mktemp -d)"
-  mkdir -p "$home/AppData/Local"
-  # 隔离档案必须显式播种「已配置本地推理」：全新空档案会让 onboarding.status
-  # 如实返回 needsOnboarding=true，App 级引导层（OnboardingOverlay）随即全屏
-  # 浮现并拦截所有点击 —— 那是「新装机器」的另一条 UX，不是各 spec 断言的行为。
-  # ollama 属本地运行时，llm_readiness 判定免密钥即就绪（与 onboarding.status
-  # 同一判据），因此这里只是把隔离环境声明成「已配置的机器」，不伪造密钥。
-  mkdir -p "$home/.marguerite"
-  cat > "$home/.marguerite/config.yaml" <<'E2E_SEED_YAML'
-model:
-  provider: ollama
-  model_name: "qwen2.5:3b"
-  base_url: "http://127.0.0.1:11434"
-E2E_SEED_YAML
-  # 起进程用 bash 自己的 `&`：**不用** PowerShell Start-Process + $( ) 取 PID ——
-  # 实测那样会把命令替换挂住（子进程继承管道句柄，$( ) 永不 EOF），网关起来了但整个
-  # 检查永远不返回。PID 稍后按「监听端口 → OwningProcess」反查，比记 bash 的 $!（MSYS
-  # PID，taskkill 不认）更可靠。
-  #
-  # `MARGUERITE_CONFIG_DIR` 是**必须**的：Windows 上 `dirs::home_dir()` 走 Known Folder
-  # API，不认 USERPROFILE/HOME —— 只改 HOME 时隔离网关仍会读写真实 ~/.marguerite
-  # （污染用户配置，并与常驻 daemon 争抢同一份 config.yaml，制造并发写丢更新）。
-  # `MARGUERITE_DATA_DIR` 同样必须显式给：config_dir() 只覆盖 config.yaml，
-  # sessions/audit/cache/gateway-token 全走 data_dir()，只依赖 LOCALAPPDATA 的隐式
-  # 回退会在任何策略改动的机器上重新穿透真实用户数据（P6-2）。
-  # `OPENSQUILLA_STATE_DIR` 是第三处（2026-11-24 实测）：只给前两个属于「半隔离」，
-  # 网关启动时的升级预检（core/src/persistence/upgrade_guard.rs 的 default_paths）仍把
-  # Python 状态源定位到真实 ~/.opensquilla/state，于是每跑一次 e2e 就对它做一次冷备，
-  # 并刷新两个记忆库的 -wal / -shm；真实侧车正在写入时预检还会失败关闭，门禁结果便
-  # 取决于本机真实状态而不是被测代码。取值与侧车实际使用的 profile 主目录逐字相同
-  # （<data_dir>/pyengine-home/default，见 core/src/pyengine/sidecar.rs 的 py_home），侧车继承
-  # 该变量后解析出的路径不变。
-  USERPROFILE="$home" HOME="$home" LOCALAPPDATA="$home/AppData/Local" \
-    MARGUERITE_CONFIG_DIR="$home/.marguerite" \
-    MARGUERITE_DATA_DIR="$home/AppData/Local/Marguerite" \
-    OPENSQUILLA_STATE_DIR="$home/AppData/Local/Marguerite/pyengine-home/default" \
-    "$bin" gateway --port "$WEBUI_E2E_PORT" >"$home/gw.log" 2>&1 &
-  local gw_job=$!
-
-  local ready=0 i
-  for i in $(seq 1 40); do
-    # 端口探活走 bash 内建 /dev/tcp：不依赖 curl（本机 Git Bash 里 curl 曾不可见，
-    # 会让就绪判定永远为假）
-    if (exec 3<>"/dev/tcp/127.0.0.1/$WEBUI_E2E_PORT") 2>/dev/null; then
-      exec 3<&- 3>&- 2>/dev/null
-      ready=1
-      break
-    fi
-    sleep 1
-  done
-  [ "$ready" -eq 1 ] && sleep 2
-
-  # 侧车（pyengine）比 Rust 网关晚得多才就绪（冷启动曾到 ~90s），而 logs-detail
-  # 的用例依赖 logs.tail → pyengine 的 debug.log：等不到日志就按「环境没日志」
-  # 跳过，棘轮随之掉到 94 < 95（2026-10-26 W0 实测同一份代码跑出 95/2、94/3、
-  # 93+1/3 三种结果）。这里在起 Playwright 前等侧车真正接管：带网关 token 请求
-  # /api/config，在线时由侧车回 200，离线时 Rust 回 501；不带 token 会先被鉴权层
-  # 拦成 401（无法区分在线/离线）。
-  # token 路径优先级：MARGUERITE_DATA_DIR → 实例指针（instances/<port>.json）→ 旧路径。
-  # 数据目录被改到别处时，旧路径的 gateway-token 是另一份凭据（读它必然 401，
-  # 重试也不会消失）。这里只换取 token 的路径，不改任何断言 / 阈值 / 判定逻辑。
-  local token_file="" token=""
-  if [ -n "${MARGUERITE_DATA_DIR:-}" ]; then
-    token_file="$MARGUERITE_DATA_DIR/gateway-token"
-  else
-    local pointer="$home/AppData/Local/Marguerite/instances/$WEBUI_E2E_PORT.json"
-    if [ -f "$pointer" ]; then
-      token_file="$(node -e "const j=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));process.stdout.write(j.tokenPath||'')" "$pointer" 2>/dev/null || true)"
-    fi
-    if [ -z "$token_file" ] || [ ! -f "$token_file" ]; then
-      token_file="$home/AppData/Local/Marguerite/gateway-token"
-    fi
-  fi
-  [ -f "$token_file" ] && token="$(tr -d '\r\n' < "$token_file")"
-  local sidecar_ready=0 status_line i
-  for i in $(seq 1 120); do
-    if exec 3<>"/dev/tcp/127.0.0.1/$WEBUI_E2E_PORT" 2>/dev/null; then
-      printf 'GET /api/config HTTP/1.1\r\nHost: 127.0.0.1:%s\r\nAuthorization: Bearer %s\r\nConnection: close\r\n\r\n' \
-        "$WEBUI_E2E_PORT" "$token" >&3
-      IFS= read -r -t 3 status_line <&3
-      exec 3<&- 3>&- 2>/dev/null
-      case "$status_line" in
-        *" 200 "*) sidecar_ready=1; break ;;
-      esac
-    fi
-    sleep 1
-  done
-  [ "$sidecar_ready" -eq 1 ] || echo \
-    "${C_HEAD}-- 警告: 侧车 120s 内未接管 /api/config（logs-detail 将按环境跳过，棘轮会因此判红）${C_RST}"
-
   local out rc
-  if [ "$ready" -eq 1 ]; then
-    out="$(cd webui && OPENSQUILLA_WEBUI_BASE_URL="http://127.0.0.1:$WEBUI_E2E_PORT" \
-      npx playwright test "${WEBUI_E2E_GREEN[@]}" --retries=0 --workers="$WEBUI_E2E_WORKERS" 2>&1)"; rc=$?
-  else
-    out="隔离网关 40s 内未就绪（$WEBUI_E2E_PORT）$(tail -n 5 "$home/gw.log" 2>/dev/null)"
-    rc=1
-  fi
-
-  # 收尾：按监听端口反查 Windows PID，再 taskkill /T 连 Python 侧车一起收。
-  # MSYS 会把 `/F` 当路径改写，必须 MSYS_NO_PATHCONV=1（否则静默失败、网关留在端口上）。
-  local gw_pid
-  gw_pid="$(powershell -NoProfile -Command \
-    "(Get-NetTCPConnection -LocalPort $WEBUI_E2E_PORT -State Listen -ErrorAction SilentlyContinue).OwningProcess" \
-    2>/dev/null | tr -d '[:space:]')"
-  [ -n "$gw_pid" ] && MSYS_NO_PATHCONV=1 taskkill /F /T /PID "$gw_pid" >/dev/null 2>&1
-  kill "$gw_job" 2>/dev/null
-  wait "$gw_job" 2>/dev/null
-  rm -rf "$home"
+  out="$("$PY" -B scripts/webui_e2e_gateway.py "$bin" "$WEBUI_E2E_PORT" \
+    "${WEBUI_E2E_GREEN[@]}" --retries=0 --workers="$WEBUI_E2E_WORKERS" 2>&1)"; rc=$?
 
   # 失败详情行必须无条件回显：PLAYWRIGHT 输出按 spec 顺序排列，只 tail 尾部行会
   # 把中部的 FAILED 及其后 5 行错误原因一起截掉（2026-11-18 实例：一条 e2e 红在
@@ -1719,8 +1620,7 @@ fi
 # ---------------------------------------------------------------------------
 # workspace 单例锁
 # ---------------------------------------------------------------------------
-# 并发跑两份 verify.sh 会互相 `taskkill /T` 掉对方的 e2e 网关进程，红的往往是先跑那次，
-# 而且原因看起来毫不相干。锁文件里写清持锁者（PID / 起始时间 / 模式），第二份实例
+# 并发跑两份 verify.sh 会争用工作区产物。锁文件里写清持锁者（PID / 起始时间 / 模式），第二份实例
 # 直接 exit 2 并打印持锁者信息 —— 比「随机红一个」便宜得多。
 # mkdir 在 POSIX 与 Windows 上都是原子的，不需要 flock。
 LOCK_ROOT="$(git rev-parse --absolute-git-dir 2>/dev/null || printf '%s' "$ROOT")"
@@ -1736,7 +1636,7 @@ if ! mkdir "$VERIFY_LOCK" 2>/dev/null; then
     echo "        起始时间  : ${HOLDER_STARTED:-unknown}"
     echo "        模式      : ${HOLDER_MODE:-unknown}"
     echo "        锁目录    : $VERIFY_LOCK"
-    echo "        等它跑完再跑；强行并发会让两份 e2e 互相 taskkill /T，红的是先跑那次。"
+    echo "        等它跑完再跑，避免并发覆盖工作区产物。"
     exit 2
   fi
   # 持锁进程已不在（被 kill / 崩溃时 trap 没来得及执行）：按残留锁回收，不阻塞后续运行。

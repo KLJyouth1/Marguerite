@@ -1,0 +1,9 @@
+SCANNED=489
+SKIPPED_GITIGNORED=7
+       skip docs/design/website-authority.md:17  ->  docs/design/assets/website/original-verify-before-detach.log
+       skip docs/design/website-authority.md:18  ->  docs/design/assets/website/original-verify-after-detach.log
+       skip docs/design/website-authority.md:216  ->  docs/design/assets/website/verify-negative-playsinline.log
+       skip docs/design/website-authority.md:216  ->  docs/design/assets/website/verify-restored-playsinline.log
+       skip docs/design/website-authority.md:217  ->  docs/design/assets/website/verify-negative-lcp.log
+[PASS] 1773 relative links across 489 first-party docs all resolve (SKIPPED_GITIGNORED=7: gitignored targets, annotated)
+DOC_LINKS_EXIT=0

@@ -1,32 +1,83 @@
-import { useState } from 'react';
-import type { ResearchResult } from '../types/contract';
+import { useEffect, useState } from 'react';
+import { researchModes, type ResearchMode, type ResearchResult } from '../types/contract';
 import { api } from '../api/client';
 import { useAsync } from '../hooks/useAsync';
-import { useWorkbenchStore } from '../store/workbenchStore';
 import { Button } from '../components/ui/Button';
-import { Icon } from '../components/ui/icons';
+import { ResearchReport } from './ResearchReport';
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/States';
 
 export function ResearchPanel(): JSX.Element {
-  const [q, setQ] = useState('');
-  const researchState = useAsync<ResearchResult>();
-  const pushToast = useWorkbenchStore((s) => s.pushToast);
+  const [project, setProject] = useState('');
+  const projects = useAsync<Awaited<ReturnType<typeof api.getStudioProjects>>>();
+  const { run } = projects;
+  const load = () => run(api.getStudioProjects).catch(() => undefined);
+  useEffect(() => { void run(api.getStudioProjects).catch(() => undefined); }, [run]);
+  return <div className="feature"><label>Project{' '}
+    <select aria-label="Research project" value={project} onChange={e => setProject(e.target.value)}>
+      <option value="">No project</option>
+      {projects.data?.projects.map(p => <option key={p.id} value={p.id}>{p.title || p.id}</option>)}
+    </select></label>
+    {projects.loading && <LoadingState label="Loading projects…" />}
+    {projects.error && <><ErrorState title="Could not load projects" message={projects.error} /><Button onClick={load}>Retry projects</Button></>}
+    {projects.data?.errors?.map(e => <p role="alert" key={e.file}>{e.file}: {e.message}</p>)}
+    {projects.data?.projects.length === 0 && <p>No projects available.</p>}
+    <ProjectResearch key={project} project={project} />
+  </div>;
+}
 
-  const runResearch = async () => {
-    if (!q.trim()) return;
+function ProjectResearch({ project }: { project: string }) {
+  const [q, setQ] = useState('');
+  const [mode, setMode] = useState<ResearchMode>('layered');
+  const [report, setReport] = useState<ResearchResult | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [useHistory, setUseHistory] = useState(false);
+  const [openId, setOpenId] = useState('');
+  const [pending, setPending] = useState('');
+  const [error, setError] = useState('');
+  const history = useAsync<Awaited<ReturnType<typeof api.researchHistory>>>();
+  const { run: list } = history;
+  const reload = () => list(() => api.researchHistory(project)).catch(() => undefined);
+  useEffect(() => {
+    if (project) void list(() => api.researchHistory(project)).catch(() => undefined);
+  }, [project, list]);
+
+  const perform = async (label: string, action: () => Promise<void>) => {
+    if (pending) return;
+    setError('');
+    setPending(label);
     try {
-      const res = await researchState.run(() => api.research(q.trim()));
-      pushToast('success', `Researched "${res.query}"`);
+      await action();
     } catch (err) {
-      pushToast('error', err instanceof Error ? err.message : 'Research failed');
+      setError(`${label}: ${err instanceof Error ? err.message : 'Request failed'}`);
+    } finally {
+      setPending('');
     }
   };
+  const runResearch = () => q.trim() && perform('Research', async () => {
+    setReport(null);
+    setOpenId('');
+    const result = await api.research(q.trim(), mode, project || undefined, useHistory);
+    setReport(result);
+    setSelected(result.results.flatMap((r, i) => r.selected === true ? [i] : []));
+  });
 
   return (
     <div className="feature">
-      <p className="feature__lede">
-        Online research (联网). Attempts a real network call when a provider key is configured; otherwise falls back to the local knowledge base.
-      </p>
+      {project && <section aria-label="Project history"><h3>Project history</h3>
+        {history.loading ? <LoadingState label="Loading history…" /> : history.error ? <><ErrorState title="Could not load history" message={history.error} /><Button onClick={reload}>Retry history</Button></> : history.data?.length === 0 ? <p>No saved research in this project.</p> : history.data?.map(h => <div key={h.id}>
+          <span>{h.query}</span>{' '}
+          <Button disabled={!!pending} aria-label={`Restore ${h.query}`} onClick={() => perform('Read history', async () => {
+            const record = await api.restoreResearch(project, h.id);
+            setOpenId(h.id); setReport(record.result); setSelected(record.selected_indices); setQ(record.result.query);
+          })}>Read</Button>{' '}
+          <Button disabled={!!pending} aria-label={`Delete ${h.query}`} onClick={() => perform('Delete history', async () => {
+            await api.deleteResearch(project, h.id);
+            if (openId === h.id) { setOpenId(''); setReport(null); setSelected([]); }
+            await reload();
+          })}>Delete</Button>
+        </div>)}
+        <label><input type="checkbox" aria-label="Use project history" checked={useHistory} onChange={e => setUseHistory(e.target.checked)} /> Include previously selected evidence in this research</label>
+      </section>}
 
       <div className="filecard__form--inline">
         <input
@@ -39,45 +90,26 @@ export function ResearchPanel(): JSX.Element {
           }}
           aria-label="Research query"
         />
-        <Button variant="primary" icon="globe" onClick={runResearch} disabled={researchState.loading || !q.trim()} aria-label="Run research">
+        <label className="filecard__muted">Mode{' '}
+          <select value={mode} onChange={(e) => setMode(e.target.value as ResearchMode)} aria-label="Research mode">
+            {researchModes.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </label>
+        <Button variant="primary" icon="globe" onClick={runResearch} disabled={!!pending || !q.trim()} aria-label="Run research">
           Research
         </Button>
       </div>
 
-      {researchState.loading ? <LoadingState label="Researching the web…" /> : null}
-      {researchState.error ? <ErrorState title="Research failed" message={researchState.error} /> : null}
-
-      {researchState.data ? (
-        <div className="research">
-          {researchState.data.synthesized ? (
-            <section className="research__synthesis" aria-label="Synthesized answer">
-              <h3 className="research__title">Synthesis</h3>
-              <p className="research__text">{researchState.data.synthesized}</p>
-            </section>
-          ) : null}
-
-          <section aria-label="Sources">
-            <h3 className="research__title">Sources</h3>
-            {researchState.data.results.length === 0 ? (
-              <p className="filecard__muted">No sources returned (likely local fallback).</p>
-            ) : (
-              <ul className="research__list">
-                {researchState.data.results.map((r, i) => (
-                  <li key={i} className="research__item">
-                    <a className="research__link" href={r.url} target="_blank" rel="noopener noreferrer">
-                      <Icon name="globe" size={14} />
-                      {r.title}
-                    </a>
-                    <p className="research__snippet">{r.snippet}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
-      ) : (
-        <EmptyState icon="globe" title="No research yet" hint="Run a query to synthesize results from the web or the local fallback." />
-      )}
+      {pending && <LoadingState label={`${pending}…`} />}
+      {error && <ErrorState title="Request failed" message={error} />}
+      {report && <><ResearchReport report={report} selected={selected} toggle={(i, checked) => setSelected(previous => checked ? [...previous, i] : previous.filter(x => x !== i))} />
+        {project && <Button aria-label="Save research" disabled={!!pending || history.loading} onClick={() => perform('Save history', async () => {
+          const saved = await api.saveResearch(project, report, selected);
+          setOpenId(saved.id);
+          await reload();
+        })}>Save report · {selected.length} selected</Button>}
+      </>}
+      {!report && !pending && !error && <EmptyState icon="globe" title="No research yet" hint="Run a query or read a saved report." />}
     </div>
   );
 }

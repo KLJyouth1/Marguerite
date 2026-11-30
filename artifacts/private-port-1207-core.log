@@ -1,0 +1,10 @@
+﻿cargo : [1m[91merror[0m: failed to open: D:\Downloads\Marguerite\target\debug\.cargo-lock
+所在位置 行:15 字符: 1646
++ ... li/argv.rs; cargo build -p marguerite-core --bin marguerite-core *> a ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([1m[91merror...bug\.cargo-lock:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Caused by:
+  拒绝访问。 (os error 5)

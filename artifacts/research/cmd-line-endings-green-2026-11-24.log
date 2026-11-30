@@ -1,0 +1,11 @@
+[PASS] self-test: 12 条判据全部成立（裸 LF/BOM/裸 CR 会红，纯 CRLF 放行，vendor 不误伤）
+SCANNED=17
+EXCLUDED=84（第三方/归档/包体运行时，不归本仓管；--list-excluded 看全量）
+  - artifacts/gate-probe/python.cmd
+  - artifacts/gate-probe/t.cmd
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/docs/known-issues/win-orphan-descendants-repro/plan-probes/build-pipe.bat
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/docs/known-issues/win-orphan-descendants-repro/plan-probes/build.bat
+  - artifacts/harness-watch/snapshots/20261114-130803/research__Tianshu-harness/native/build-windows.bat
+  ... 其余 79 个略
+[PASS] 17 个受检批处理全为 CRLF、无 BOM、无裸 CR
+CMD_LINE_ENDINGS_EXIT=0

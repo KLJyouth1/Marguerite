@@ -1,0 +1,16 @@
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+@DOMAIN@ {
+	@static path /sitemap.xml /site.webmanifest
+	handle @static {
+		root * website
+		file_server
+	}
+	handle {
+		reverse_proxy 127.0.0.1:@PORT@
+	}
+}

@@ -1691,6 +1691,9 @@ async fn plans_implement(ctx: &GatewayContext, params: &Value) -> Result<Value, 
         crate::plan::runner::publish_plan(&ctx.bus, &session_key, EventType::Progress, payload);
     }
     let run_id = run["runId"].as_str().unwrap_or("").to_string();
+    if run["status"] == "paused" {
+        return Ok(json!({"sessionKey":session_key, "planRevision":publish_rev, "planRun":run}));
+    }
     let bus = ctx.bus.clone();
     let config = ctx.config.clone();
     let sk = session_key.clone();
@@ -1771,6 +1774,9 @@ async fn plans_resume_dispatch(ctx: &GatewayContext, params: &Value) -> Result<V
         let mut payload = info.clone();
         payload["kind"] = json!("plan_resume");
         crate::plan::runner::publish_plan(&ctx.bus, &session_key, EventType::Progress, payload);
+    }
+    if run["status"] == "paused" {
+        return Ok(json!({"sessionKey":session_key, "run":run, "resume":resume_info}));
     }
     let bus = ctx.bus.clone();
     let config = ctx.config.clone();
@@ -5395,6 +5401,10 @@ mod review_taskball_contract_tests {
     #[test]
     fn all_new_methods_are_reachable_through_dispatch_sync() {
         let _g = gate();
+        // 宿主槽是全局单例：task_ball::tests 的无宿主/坏宿主用例会 clear_host()，
+        // 并发时会把下面刚装的哑宿主拆掉（HOST_UNAVAILABLE 假红）。
+        // 持同一把 task_ball 闸锁把「装宿主 → 逐个派发」变成原子段。锁序：methods 闸 → task_ball 闸。
+        let _host_gate = crate::gateway::task_ball::tests::gate();
         let c = ctx();
         let session = format!("agent:main:webchat:revball-{}", std::process::id());
         let cases: Vec<(&str, Value)> = vec![

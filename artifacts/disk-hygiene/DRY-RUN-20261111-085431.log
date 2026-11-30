@@ -1,0 +1,23 @@
+== disk-hygiene DRY-RUN == 2026-11-11 08:54:31
+drives=C:\, D:\ temp_keep_days=7 log_keep_days=30 idle_minutes=30 temp_access_grace_days=1
+[PATH] 867.81 MB / 104836 files | D:\Downloads\Marguerite\_archive\marguerite-agent-web\node_modules
+[PATH] 342.43 MB / 7768 files | D:\Downloads\Marguerite\_archive\marguerite-desktop\node_modules
+[PATH] 33.28 MB / 303 files | D:\Downloads\Marguerite\_archive\pre-consolidation-20260824\.install-test\node_modules
+[PATH] 33.25 MB / 287 files | D:\Downloads\Marguerite\_archive\pre-consolidation-20260824\.install-test2\node_modules
+[PHASE] dedupe 4 -> 4 candidates in 0s
+[TEMP] D:\temp 命中 958 个文件
+[TEMP] C:\windows\Temp 命中 0 个文件
+[PHASE] temp scan 947 files in 15.3s
+
+== TOP 50 占用（路径 | 大小 | 占用 | 归属 | 判定）==
+
+== 判定汇总 ==
+explicit: 候选 4 项 / 删除 4 项 / 1.25 GB
+temp_expired: 947 个文件 / 0.14 GB（判定 = 写入早于 7 天前 且 最近 1 天未被访问；其中严格「访问也早于 7 天」的 0 项）
+可回收合计: 1.39 GB
+
+== 保留清单（不删及原因）==
+plan=D:\Downloads\Marguerite\artifacts\disk-hygiene\DRY-RUN-20261111-085431-plan.tsv
+
+DRY-RUN 结束（未删除任何文件）。可回收 1.39 GB。确认后加 -Apply 执行（默认移入回收站）；永久删除需 -Apply -Permanent -ConfirmPermanent。
+log=D:\Downloads\Marguerite\artifacts\disk-hygiene\DRY-RUN-20261111-085431.log

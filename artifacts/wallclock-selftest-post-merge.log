@@ -1,0 +1,14 @@
+﻿[PASS] self-test: 墙钟断言被识别
+[PASS] self-test: pause() 放行
+[PASS] self-test: 非测试代码不误报
+[PASS] self-test: 跨行 assert 墙钟断言被识别（T01 形状）
+[PASS] self-test: 防挂死 timeout + 功能断言不误报
+[PASS] self-test: Instant::now() 当入参不误报
+[PASS] self-test: Instant::now() 比较式被识别
+[PASS] self-test: Python 墙钟断言被识别
+[PASS] self-test: WALLCLOCK-OK 放行
+[PASS] self-test: helper 内联超时被识别
+[PASS] self-test: 两跳 helper + 具名 Duration 被识别
+[PASS] self-test: 可读报错放行
+[PASS] self-test: 非测试可达 helper 不误报
+SELF_TEST=PASS

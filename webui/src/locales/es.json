@@ -850,6 +850,15 @@
     "selectAll": "Seleccionar todo",
     "reload": "Recargar interfaz"
   },
+  "conversationNames": {
+    "edit": "Cambiar los nombres del chat",
+    "user": "¿Cómo quieres que te llame?",
+    "assistant": "Nombre del asistente",
+    "note": "Los nombres se guardan en este navegador, incluso en dispositivos compartidos.",
+    "save": "Guardar nombres",
+    "hello": "Hola, {user}. Soy {assistant}.",
+    "error": "El almacenamiento del navegador no está disponible."
+  },
   "common": {
     "close": "Cerrar",
     "save": "Guardar",
@@ -4186,6 +4195,18 @@
     }
   },
   "sessions": {
+    "phone": {
+      "title": "Asistente de proyectos para móviles",
+      "task": "Tarea para compartir",
+      "select": "Seleccionar una sesión",
+      "issue": "Generar código de vinculación de solo lectura",
+      "close": "Revocar el acceso móvil a esta tarea",
+      "open": "Abrir la vista móvil de solo lectura",
+      "issued": "Código de vinculación de un solo uso: {code} (válido durante 5 minutos).",
+      "closed": "Dispositivos con acceso revocado: {count}. Se han eliminado los códigos de vinculación sin usar.",
+      "unexpected": "La pasarela devolvió un resultado inesperado.",
+      "failed": "Error en la solicitud: {error}"
+    },
     "title": "Historial de tareas",
     "subtitle": "Inicia una tarea, desbloquea una ejecución o retoma donde lo dejaste.",
     "refresh": "Actualizar",
@@ -5960,6 +5981,16 @@
       "sessionTokens": "Tokens de la sesión {n}",
       "rounds": "Turnos {n}",
       "cacheHitRate": "Aciertos de caché del proveedor {pct} %"
+    },
+    "sourceFetch": {
+      "fetched": "Página recuperada",
+      "indexed": "Solo índice",
+      "failed": "Error de recuperación",
+      "hint": "Las etiquetas indican si se recuperó la página. Las afirmaciones se verifican por separado."
+    },
+    "daySep": {
+      "today": "Hoy",
+      "yesterday": "Ayer"
     },
     "turnSummary": {
       "aria": "Resumen de este turno",
@@ -8558,6 +8589,10 @@
     "subtitle": "Manifiestos de plugins de terceros, estado de adaptación y conmutadores en vivo. Importa, edita, elimina y gestiona procesos MCP.",
     "searchPlaceholder": "Buscar complementos…",
     "refresh": "Actualizar",
+    "officialPackage": "Importar paquete oficial",
+    "packageConfirm": "Confirmar instalación",
+    "packagePermissions": "Se guardará en el directorio local de habilidades. Este paquete de texto no solicita herramientas.",
+    "packageInvalid": "Selecciona local-skill-router.zip del sitio oficial.",
     "createSkill": "Crear habilidad",
     "openInWorkbench": "Abrir en el banco de trabajo",
     "empty": "No hay complementos coincidentes",
@@ -9574,6 +9609,16 @@
       "saved": "Guardado",
       "saveFailed": "Error al guardar"
     }
+  },
+  "providerGuides": {
+    "skills": "Plataformas de habilidades · Guías oficiales",
+    "skillSteps": "Elige una habilidad del directorio oficial. Revisa su editor, versión y permisos antes de seguir las instrucciones de instalación. Recarga la lista y ejecuta un ejemplo de solo lectura. Abrir el directorio no instala habilidades.",
+    "mcp": "DiDi y McDonald’s · Guías oficiales",
+    "didi": "Documentación de DiDi",
+    "mcd": "Documentación de McDonald’s China",
+    "didiSteps": "Solicita una clave MCP con tu cuenta de DiDi y configura Streamable HTTP según la guía. Prueba una búsqueda de lugares en el entorno de pruebas. Los pedidos en producción generan cargos reales.",
+    "mcdSteps": "Solicita un token MCP en el portal. Configura la credencial Bearer en un cliente compatible con la cabecera Authorization y consulta el calendario de promociones.",
+    "callEvidence": "Estos enlaces ofrecen orientación oficial. La lista de herramientas solo confirma su detección. Verifica el resultado de una llamada tools/call de solo lectura con tu cuenta en el entorno de destino."
   },
   "mcp": {
     "page": {
@@ -10876,62 +10921,34 @@
     },
     "image": {
       "name": "Diseño de imagen",
-      "desc": "Carteles, logos, portadas. Solo declarado hasta conectar un proveedor de imágenes.",
-      "action": {
-        "design": "Diseñar"
-      },
-      "degraded": "El proveedor de imágenes no está conectado.",
-      "blocker": {
-        "provider": "El perfil del modelo debe declarar salida de imagen.",
-        "executor": "packs.execute aún no tiene rama de imagen."
+      "desc": "Crear una portada SVG.",
+      "field": {
+        "title": "Título",
+        "size": "Tamaño"
       }
     },
     "database": {
       "name": "Diseño de bases de datos",
-      "desc": "Diseño de esquema/DDL/ER. Solo declarado hasta conectar un conector real.",
-      "action": {
-        "schema": "Esquema"
-      },
+      "desc": "Exportar DDL SQLite de una tabla.",
       "field": {
-        "engine": "Motor",
-        "content": "Requisitos"
-      },
-      "degraded": "El conector de base de datos no está conectado.",
-      "blocker": {
-        "driver": "Sin driver real de postgres/mysql/sqlite.",
-        "rollback": "Sin reversión de migraciones ni validación en base espejo."
+        "table": "Tabla",
+        "columns": "Columnas (nombre TIPO por línea)"
       }
     },
     "backend": {
       "name": "Desarrollo backend",
-      "desc": "Andamiaje de servicios y endpoints. Solo declarado.",
-      "action": {
-        "scaffold": "Andamiaje"
-      },
+      "desc": "Exportar el contrato OpenAPI de un endpoint GET.",
       "field": {
-        "stack": "Stack",
-        "content": "Requisitos"
-      },
-      "degraded": "Las plantillas de backend no están conectadas.",
-      "blocker": {
-        "template": "Sin conjunto de plantillas compilables sin conexión.",
-        "recovery": "Sin recuperación ante conflictos de puerto o descargas fallidas."
+        "title": "Título",
+        "path": "Ruta GET"
       }
     },
     "frontend": {
       "name": "Desarrollo frontend",
-      "desc": "Páginas y componentes. Solo declarado.",
-      "action": {
-        "page": "Página"
-      },
+      "desc": "Crear HTML estático con título y párrafos.",
       "field": {
-        "framework": "Framework",
-        "content": "Requisitos"
-      },
-      "degraded": "Las plantillas de frontend no están conectadas.",
-      "blocker": {
-        "template": "Sin plantillas ni caché de dependencias.",
-        "visual": "Aceptación visual (capturas de referencia) no conectada."
+        "title": "Título",
+        "content": "Contenido"
       }
     }
   },

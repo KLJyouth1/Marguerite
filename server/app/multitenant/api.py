@@ -208,11 +208,12 @@ def clear_session_cookies(response: Response) -> None:
 
 def current_identity(request: Request) -> dict:
     scheme, _, bearer_token = request.headers.get("authorization", "").partition(" ")
-    access = bearer_token if scheme.lower() == "bearer" and bearer_token else request.cookies.get(ACCESS_COOKIE, "")
+    from_bearer = scheme.lower() == "bearer" and bool(bearer_token)
+    access = bearer_token if from_bearer else request.cookies.get(ACCESS_COOKIE, "")
     if not access:
         raise ApiError(status.HTTP_401_UNAUTHORIZED, "UNAUTHORIZED", "需要登录")
     identity = auth_service(request).authenticate(access, client_ip(request))
-    identity["auth_source"] = "bearer" if bearer_token else "cookie"
+    identity["auth_source"] = "bearer" if from_bearer else "cookie"
     return identity
 
 

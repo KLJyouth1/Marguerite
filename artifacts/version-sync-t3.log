@@ -1,0 +1,2 @@
+﻿SCANNED=15
+[check-version-sync] OK — 15 处版本号与 core/Cargo.toml 一致（0.2.24），含 2 个 npm lockfile 的包自身条目与 README 正文声明

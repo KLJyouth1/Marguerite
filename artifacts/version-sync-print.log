@@ -1,0 +1,18 @@
+﻿SCANNED=15
+单一事实源 core/Cargo.toml = 0.2.24
+  ok    tui/Cargo.toml                                 0.2.24
+  ok    gui/src-tauri/Cargo.toml                       0.2.24
+  ok    gui/src-tauri/tauri.conf.json                  0.2.24
+  ok    webui/package.json                             0.2.24
+  ok    gui/package.json                               0.2.24
+  ok    webui/package-lock.json                        0.2.24
+  ok    gui/package-lock.json                          0.2.24
+  ok    webui/package-lock.json  packages[""]          0.2.24
+  ok    gui/package-lock.json  packages[""]            0.2.24
+  ok    website/index.html data-ver                    0.2.24
+  ok    website/index.en.html data-ver                 0.2.24
+  ok    README.md [currently#1]                        0.2.24
+  ok    README.md [engine's#1]                         0.2.24
+  ok    README.zh-Hans.md [当前#1]                       0.2.24
+  ok    README.zh-Hans.md [引擎的#1]                      0.2.24
+[check-version-sync] OK — 15 处版本号与 core/Cargo.toml 一致（0.2.24），含 2 个 npm lockfile 的包自身条目与 README 正文声明

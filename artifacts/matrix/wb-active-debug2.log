@@ -1,0 +1,23 @@
+﻿{
+  "cardCount": 8,
+  "cards": [
+    {
+      "cls": "dir__card ",
+      "text": "流水线自测 · 单镜双候选failed1 镜 · 0 资产 · rev 2420"
+    },
+    {
+      "cls": "dir__card ",
+      "text": "未命名制片项目无任务0 镜 · 0 资产 · rev 12026-11-15 2"
+    },
+    {
+      "cls": "dir__card ",
+      "text": "未命名制片项目无任务0 镜 · 0 资产 · rev 12026-11-15 2"
+    },
+    {
+      "cls": "dir__card is-active",
+      "text": "渡轮十秒 · 验收succeeded3 镜 · 7 资产 · rev 36202"
+    }
+  ],
+  "activeByAria": 1,
+  "headId": "st_a24eeeb4ba"
+}

@@ -463,12 +463,15 @@ def org_devices(org_id: str, request: Request, _: dict = Depends(require_roles(*
             FROM desktop_devices WHERE org_id=? ORDER BY created_at_ms DESC,id DESC LIMIT 500""",
             (org_id,),
         ).fetchall()
+        bound = connection.execute(
+            "SELECT COUNT(*) AS n FROM desktop_devices WHERE org_id=? AND revoked_at_ms IS NULL", (org_id,),
+        ).fetchone()["n"]
     devices = [dict(row) for row in rows]
     return {
         "org_id": org_id,
         "limit": int(tier.get("plan", {}).get("max_devices", DEFAULT_DEVICE_LIMIT) or NON_NEGATIVE),
         "policy": tier.get("plan", {}).get("device_limit_policy", "reject"),
-        "bound": sum(1 for row in devices if row["revoked_at_ms"] is None),
+        "bound": bound,
         "devices": devices,
     }
 

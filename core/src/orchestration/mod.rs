@@ -1166,6 +1166,16 @@ impl Orchestrator {
         self.plan_step = on;
     }
 
+    pub(crate) fn bind_plan_step(&mut self, run_id: &str, step_id: &str) {
+        self.set_plan_step(true);
+        *self.tool_registry.plan_step.write().unwrap_or_else(|e| e.into_inner()) =
+            Some(Arc::new(crate::plan::StepDispatch {
+                run_id: run_id.to_owned(),
+                step_id: step_id.to_owned(),
+                attempt: uuid::Uuid::new_v4(),
+            }));
+    }
+
     /// 当前运行模式。
     pub fn mode(&self) -> ModeKind {
         self.mode
@@ -6466,7 +6476,15 @@ mod tests {
         let pipeline = orchestrator.research("Rust 异步").await;
 
         assert_eq!(pipeline.status, "done");
-        assert_eq!(pipeline.final_report, "真实研究报告");
+        // 综合稿之后必须附上「参考原文」，引用编号 [S1] 要能对回知识库命中的那条。
+        // 这里比旧断言更严：只拿到裸报告（没有参考原文）同样判红。
+        assert!(
+            pipeline.final_report.starts_with("真实研究报告\n\n### 参考原文\n"),
+            "{}",
+            pipeline.final_report
+        );
+        assert!(pipeline.final_report.contains("[S1] [Rust Async]"), "{}", pipeline.final_report);
+        assert!(pipeline.final_report.contains("引用: kb://"), "{}", pipeline.final_report);
         assert_eq!(server.hits(), 2, "真实研究应调用分解与综合两次 LLM");
     }
 

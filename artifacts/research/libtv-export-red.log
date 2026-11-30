@@ -1,0 +1,59 @@
+
+> marguerite-webui@0.2.25 test:unit
+> vitest run src/design/export.spec.ts
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:8:35). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mD:/Downloads/Marguerite/webui[39m
+
+ [31m❯[39m src/design/export.spec.ts [2m([22m[2m3 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[32m 17[2mms[22m[39m
+[31m     [31m×[31m 认证解析 Studio 媒体，绘制 blob，并在导出后释放[39m[32m 10[2mms[22m[39m
+[31m     [31m×[31m Studio 媒体解析失败时计入跳过，不把稳定引用直接交给 Image[39m[32m 4[2mms[22m[39m
+     [32m✓[39m 普通图片地址保持原样，不触发 Studio 认证请求或 blob 回收[32m 1[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/design/export.spec.ts[2m > [22mDesign PNG export · Studio media[2m > [22m认证解析 Studio 媒体，绘制 blob，并在导出后释放
+[31m[1mAssertionError[22m: expected "vi.fn()" to be called with arguments: [ '/api/studio/media/st_1/as_1', …(1) ][90m
+
+Number of calls: [1m0[22m
+[31m[39m
+[36m [2m❯[22m src/design/export.spec.ts:[2m105:23[22m[39m
+    [90m103|[39m     const result = await renderArtboardPng(doc, 'artboard:main', { sca…
+    [90m104|[39m
+    [90m105|[39m     expect(fetchMock).toHaveBeenCalledWith('/api/studio/media/st_1/as_…
+    [90m   |[39m                       [31m^[39m
+    [90m106|[39m       credentials[33m:[39m [32m'same-origin'[39m[33m,[39m
+    [90m107|[39m       headers[33m:[39m { [33mAuthorization[39m[33m:[39m [32m'Bearer export-token'[39m }[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/design/export.spec.ts[2m > [22mDesign PNG export · Studio media[2m > [22mStudio 媒体解析失败时计入跳过，不把稳定引用直接交给 Image
+[31m[1mAssertionError[22m: expected [ 'studio://st_1/as_missing' ] to deeply equal [][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [][39m
+[31m+ [[39m
+[31m+   "studio://st_1/as_missing",[39m
+[31m+ ][39m
+
+[36m [2m❯[22m src/design/export.spec.ts:[2m123:21[22m[39m
+    [90m121|[39m     const result = await renderArtboardPng(doc, 'artboard:main', { sca…
+    [90m122|[39m
+    [90m123|[39m     [34mexpect[39m(sources)[33m.[39m[34mtoEqual[39m([])
+    [90m   |[39m                     [31m^[39m
+    [90m124|[39m     [34mexpect[39m(drawImage)[33m.[39mnot[33m.[39m[34mtoHaveBeenCalled[39m()
+    [90m125|[39m     [34mexpect[39m(result[33m.[39mskippedImages)[33m.[39m[34mtoBe[39m([34m1[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (3)[39m
+[2m   Start at [22m 17:24:29
+[2m   Duration [22m 486ms[2m (transform 34ms, setup 0ms, import 48ms, tests 17ms, environment 267ms)[22m
+
