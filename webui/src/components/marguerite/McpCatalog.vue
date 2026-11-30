@@ -1,14 +1,11 @@
 <template>
   <div class="mcp-catalog">
     <header class="mcp-catalog__header">
-      <h1>预置 MCP</h1>
-      <p>
-        出厂即内置的服务目录。每个服务默认都是<strong>未授权</strong>状态，
-        只有你逐项同意后才会调用；写操作（下单、发消息、付款）每次都要你再确认一次。
-      </p>
+      <h1>{{ t('mcp.catalog.title') }}</h1>
+      <p>{{ t('mcp.catalog.intro') }}</p>
     </header>
 
-    <div class="mcp-catalog__filters" role="group" aria-label="筛选">
+    <div class="mcp-catalog__filters" role="group" :aria-label="t('mcp.catalog.filtersLabel')">
       <button
         v-for="c in categories"
         :key="c.id"
@@ -17,7 +14,7 @@
         :aria-pressed="activeCategory === c.id"
         @click="activeCategory = c.id"
       >
-        {{ c.label }} ({{ countByCategory(c.id) }})
+        {{ t(c.labelKey) }} ({{ countByCategory(c.id) }})
       </button>
       <button
         v-for="r in regions"
@@ -27,16 +24,25 @@
         :aria-pressed="activeRegion === r.id"
         @click="activeRegion = r.id"
       >
-        {{ r.label }}
+        {{ t(r.labelKey) }}
       </button>
-      <input v-model="query" type="search" placeholder="搜索服务…" aria-label="搜索服务" />
+      <input
+        v-model="query"
+        type="search"
+        :placeholder="t('mcp.catalog.searchPlaceholder')"
+        :aria-label="t('mcp.catalog.searchPlaceholder')"
+      />
     </div>
 
     <p class="mcp-catalog__summary" aria-live="polite">
-      共 {{ filtered.length }} 项：
-      已核实官方入口 {{ verifiedCount }} 项 ·
-      指南 {{ guideCount }} 项 ·
-      待核实 {{ pendingCount }} 项
+      {{
+        t('mcp.catalog.summary', {
+          total: filtered.length,
+          verified: verifiedCount,
+          guide: guideCount,
+          pending: pendingCount,
+        })
+      }}
     </p>
 
     <ul class="mcp-catalog__list">
@@ -47,47 +53,48 @@
         </div>
         <p class="mcp-card__meta">{{ item.categoryLabel }} · {{ item.regionLabel }}</p>
         <p class="mcp-card__desc">{{ item.description }}</p>
-        <p class="mcp-card__scopes">权限范围：{{ item.scopes }}</p>
+        <p class="mcp-card__scopes">{{ t('mcp.catalog.scopesLabel') }}{{ item.scopes }}</p>
         <p class="mcp-card__auth">
-          认证：{{ item.auth }}
-          <span v-if="item.status === 'pending'">—— 未核实官方入口，暂不提供连接。</span>
+          {{ t('mcp.catalog.authLabel') }}{{ item.auth }}
+          <span v-if="item.status === 'pending'">—— {{ t('mcp.catalog.pendingNote') }}</span>
         </p>
         <div class="mcp-card__actions">
-          <a v-if="item.docsUrl" :href="item.docsUrl" target="_blank" rel="noopener">官方文档</a>
+          <a v-if="item.docsUrl" :href="item.docsUrl" target="_blank" rel="noopener">{{
+            t('mcp.catalog.docsLink')
+          }}</a>
           <button
             v-if="item.status !== 'pending'"
             type="button"
             @click="emit('request-authorization', item.id)"
           >
-            请求授权
+            {{ t('mcp.catalog.requestAuthorization') }}
           </button>
           <button
             v-if="item.status === 'pending'"
             type="button"
             disabled
-            title="未核实官方入口，暂不提供连接"
+            :title="t('mcp.catalog.pendingNote')"
           >
-            暂不可连接
+            {{ t('mcp.catalog.notConnectable') }}
           </button>
         </div>
       </li>
     </ul>
 
-    <p v-if="filtered.length === 0" class="mcp-catalog__empty">没有匹配的服务。</p>
+    <p v-if="filtered.length === 0" class="mcp-catalog__empty">{{ t('mcp.catalog.empty') }}</p>
 
     <footer class="mcp-catalog__footer">
-      <p>
-        授权说明：分服务、分权限、可撤销。撤销后立即停用，凭据只保存在系统钥匙串里，
-        不会出现在聊天记录或日志中。详情见
-        <code>AUTHORIZATION-FLOW.md</code>。
-      </p>
+      <p>{{ t('mcp.catalog.footer', { file: 'AUTHORIZATION-FLOW.md' }) }}</p>
     </footer>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { DEFAULT_ITEMS, type McpCatalogItem, type McpCategory, type McpRegion, type McpStatus } from './mcpCatalogData'
+
+const { t } = useI18n()
 
 const props = withDefaults(
   defineProps<{ items?: McpCatalogItem[] }>(),
@@ -98,19 +105,19 @@ const emit = defineEmits<{
   (e: 'request-authorization', id: string): void
 }>()
 
-const categories: Array<{ id: McpCategory | 'all'; label: string }> = [
-  { id: 'all', label: '全部' },
-  { id: 'social', label: '社交' },
-  { id: 'office', label: '效率办公' },
-  { id: 'email', label: '邮箱' },
-  { id: 'food', label: '点餐外卖' },
-  { id: 'ride', label: '打车出行' },
+const categories: Array<{ id: McpCategory | 'all'; labelKey: string }> = [
+  { id: 'all', labelKey: 'mcp.catalog.categoryAll' },
+  { id: 'social', labelKey: 'mcp.catalog.categorySocial' },
+  { id: 'office', labelKey: 'mcp.catalog.categoryOffice' },
+  { id: 'email', labelKey: 'mcp.catalog.categoryEmail' },
+  { id: 'food', labelKey: 'mcp.catalog.categoryFood' },
+  { id: 'ride', labelKey: 'mcp.catalog.categoryRide' },
 ]
 
-const regions: Array<{ id: McpRegion | 'all'; label: string }> = [
-  { id: 'all', label: '中美全部' },
-  { id: 'cn', label: '中国' },
-  { id: 'us', label: '美国' },
+const regions: Array<{ id: McpRegion | 'all'; labelKey: string }> = [
+  { id: 'all', labelKey: 'mcp.catalog.regionAll' },
+  { id: 'cn', labelKey: 'mcp.catalog.regionCn' },
+  { id: 'us', labelKey: 'mcp.catalog.regionUs' },
 ]
 
 const activeCategory = ref<McpCategory | 'all'>('all')
@@ -118,7 +125,11 @@ const activeRegion = ref<McpRegion | 'all'>('all')
 const query = ref('')
 
 function statusLabel(status: McpStatus): string {
-  return status === 'verified' ? '已核实官方入口' : status === 'guide' ? '指南' : '待核实'
+  return status === 'verified'
+    ? t('mcp.catalog.statusVerified')
+    : status === 'guide'
+      ? t('mcp.catalog.statusGuide')
+      : t('mcp.catalog.statusPending')
 }
 
 function countByCategory(id: McpCategory | 'all'): number {

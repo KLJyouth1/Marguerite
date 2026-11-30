@@ -9691,7 +9691,37 @@
       "callFailedReason": "Appel échoué : {reason}",
       "callFailedResult": "Échec de l'appel de l'outil du plugin : {reason}",
       "callUnknownError": "aucun détail d'erreur renvoyé",
-      "retryCall": "Réessayer l'appel"
+      "retryCall": "Réessayer l'appel",
+      "catalogTitle": "Catalogue de services préconfiguré",
+      "catalogHint": "Parcourez le répertoire MCP préconfiguré (réseaux sociaux, bureautique, e-mail, livraison de repas, VTC ; Chine et États-Unis). Les statuts correspondent à la vérification du 2026-11-29 : « vérifié » signifie qu'une entrée officielle a été trouvée ; « en attente » signifie qu'il n'y a pas d'entrée officielle — ces services ne sont pas connectables et ne sont jamais affichés comme autorisés.",
+      "catalogRequestRecorded": "Demande d'autorisation pour {id} enregistrée. Le flux d'autorisation n'est pas encore branché : rien n'a été envoyé au service et l'état d'autorisation n'a pas changé. Voir docs/design/mcp-authorization-flow-2026-11-29.md."
+    },
+    "catalog": {
+      "title": "MCP préconfiguré",
+      "intro": "Un répertoire de services intégré dès la sortie d'usine. Chaque service est non autorisé par défaut et n'est appelé qu'après votre approbation, élément par élément ; les opérations d'écriture (commande, message, paiement) demandent une confirmation à chaque fois.",
+      "filtersLabel": "Filtres",
+      "searchPlaceholder": "Rechercher un service…",
+      "summary": "{total} services : {verified} vérifiés · {guide} guides · {pending} en attente",
+      "categoryAll": "Toutes",
+      "categorySocial": "Réseaux sociaux",
+      "categoryOffice": "Bureautique",
+      "categoryEmail": "E-mail",
+      "categoryFood": "Livraison de repas",
+      "categoryRide": "VTC",
+      "regionAll": "Chine et États-Unis",
+      "regionCn": "Chine",
+      "regionUs": "États-Unis",
+      "statusVerified": "Entrée officielle vérifiée",
+      "statusGuide": "Guide",
+      "statusPending": "En attente de vérification",
+      "scopesLabel": "Périmètres : ",
+      "authLabel": "Authentification : ",
+      "pendingNote": "Aucune entrée officielle vérifiée, connexion indisponible pour le moment.",
+      "docsLink": "Documentation officielle",
+      "requestAuthorization": "Demander l'autorisation",
+      "notConnectable": "Non connectable",
+      "empty": "Aucun service correspondant.",
+      "footer": "L'autorisation est accordée par service et par périmètre, et elle est révocable. La révocation prend effet immédiatement ; les identifiants restent dans le trousseau système, jamais dans l'historique des conversations ni dans les journaux. Voir {file} pour en savoir plus."
     }
   },
   "memory": {

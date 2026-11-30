@@ -9691,7 +9691,37 @@
       "callFailedReason": "Aufruf fehlgeschlagen: {reason}",
       "callFailedResult": "Plugin-Tool-Aufruf fehlgeschlagen: {reason}",
       "callUnknownError": "keine Fehlerdetails zurückgegeben",
-      "retryCall": "Aufruf wiederholen"
+      "retryCall": "Aufruf wiederholen",
+      "catalogTitle": "Vorkonfigurierter Dienstkatalog",
+      "catalogHint": "Durchsuchen Sie das vorkonfigurierte MCP-Verzeichnis (Soziales, Büro, E-Mail, Essenslieferung, Fahrdienste; China und USA). Die Statusangaben stammen aus der Prüfung vom 29.11.2026: „verifiziert\" bedeutet, dass ein offizieller Eintrag gefunden wurde; „ausstehend\" bedeutet, dass es keinen offiziellen Eintrag gibt — diese Dienste sind nicht verbindbar und werden nie als autorisiert angezeigt.",
+      "catalogRequestRecorded": "Autorisierungsanfrage für {id} erfasst. Der Autorisierungsablauf ist noch nicht verdrahtet: Es wurde nichts an den Dienst gesendet und der Autorisierungsstatus hat sich nicht geändert. Siehe docs/design/mcp-authorization-flow-2026-11-29.md."
+    },
+    "catalog": {
+      "title": "Vorkonfiguriertes MCP",
+      "intro": "Ein ab Werk integriertes Dienstverzeichnis. Jeder Dienst startet ohne Autorisierung und wird erst nach Ihrer Zustimmung zu jedem einzelnen Punkt aufgerufen; Schreibvorgänge (Bestellen, Nachrichten, Bezahlen) fragen jedes Mal um Bestätigung.",
+      "filtersLabel": "Filter",
+      "searchPlaceholder": "Dienste suchen…",
+      "summary": "{total} Dienste: {verified} verifiziert · {guide} Anleitungen · {pending} ausstehend",
+      "categoryAll": "Alle",
+      "categorySocial": "Soziales",
+      "categoryOffice": "Büro",
+      "categoryEmail": "E-Mail",
+      "categoryFood": "Essenslieferung",
+      "categoryRide": "Fahrdienste",
+      "regionAll": "China und USA",
+      "regionCn": "China",
+      "regionUs": "USA",
+      "statusVerified": "Verifizierter offizieller Eintrag",
+      "statusGuide": "Anleitung",
+      "statusPending": "Ausstehende Prüfung",
+      "scopesLabel": "Berechtigungsumfang: ",
+      "authLabel": "Authentifizierung: ",
+      "pendingNote": "Kein offizieller Eintrag verifiziert, vorerst nicht verbindbar.",
+      "docsLink": "Offizielle Doku",
+      "requestAuthorization": "Autorisierung anfordern",
+      "notConnectable": "Noch nicht verbindbar",
+      "empty": "Keine passenden Dienste.",
+      "footer": "Die Autorisierung erfolgt pro Dienst und pro Berechtigungsumfang und ist widerrufbar. Ein Widerruf wirkt sofort; Anmeldedaten liegen nur im System-Schlüsselbund, nie im Chatverlauf oder in Protokollen. Details siehe {file}."
     }
   },
   "memory": {

@@ -9694,6 +9694,33 @@
       "catalogTitle": "预置服务目录",
       "catalogHint": "浏览预置 MCP 目录（社交、效率办公、邮箱、点餐外卖、打车出行；中国与美国）。状态为 2026-11-29 的核查记录：“已核实”表示找到了官方入口；“待核实”表示没有官方入口——这些服务暂不可连接，也绝不会显示为已授权。",
       "catalogRequestRecorded": "已记录 {id} 的授权请求。授权流程尚未接线：未向该服务发送任何请求，授权状态也没有变化。详见 docs/design/mcp-authorization-flow-2026-11-29.md。"
+    },
+    "catalog": {
+      "title": "预置 MCP",
+      "intro": "出厂即内置的服务目录。每个服务默认都是未授权状态，只有你逐项同意后才会调用；写操作（下单、发消息、付款）每次都要你再确认一次。",
+      "filtersLabel": "筛选",
+      "searchPlaceholder": "搜索服务…",
+      "summary": "共 {total} 项：已核实官方入口 {verified} 项 · 指南 {guide} 项 · 待核实 {pending} 项",
+      "categoryAll": "全部",
+      "categorySocial": "社交",
+      "categoryOffice": "效率办公",
+      "categoryEmail": "邮箱",
+      "categoryFood": "点餐外卖",
+      "categoryRide": "打车出行",
+      "regionAll": "中美全部",
+      "regionCn": "中国",
+      "regionUs": "美国",
+      "statusVerified": "已核实官方入口",
+      "statusGuide": "指南",
+      "statusPending": "待核实",
+      "scopesLabel": "权限范围：",
+      "authLabel": "认证：",
+      "pendingNote": "未核实官方入口，暂不提供连接。",
+      "docsLink": "官方文档",
+      "requestAuthorization": "请求授权",
+      "notConnectable": "暂不可连接",
+      "empty": "没有匹配的服务。",
+      "footer": "授权说明：分服务、分权限、可撤销。撤销后立即停用，凭据只保存在系统钥匙串里，不会出现在聊天记录或日志中。详情见 {file}。"
     }
   },
   "memory": {

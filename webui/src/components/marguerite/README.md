@@ -13,7 +13,7 @@
 
 ## 尚未接线（诚实说明）
 
-- `ModesView.vue` 尚未注册到 `webui/src/router/sharedRoutes.ts`，也没有加入左侧导航。这是下一步，需要单独改路由并跑 `npm run typecheck` 与架构守卫。
+- `ModesView.vue` 已接线（提交 `71878a1b`，2026-11-30）：`webui/src/router/sharedRoutes.ts` 加了 `/modes/:mode?` 路由，Work 组，`navOrder 37.6` 紧贴 `/design`；左侧导航由路由 meta 驱动，路由条目本身即是导航入口。补丁版含 `initialMode` prop（`/modes/coding`、`/modes/office` 可直达对应模式，非法值回落到视频），`ModesView.test.ts` 11 个测试。
 - 没有新增 Tauri 命令、没有新增 RPC、没有改动 Rust 核心、没有改动 `master`。
 - 本次推送只含新文件，不修改任何已有文件。
 - 仓库全量门禁 `scripts/verify.sh --clean --release` 未在本机跑过（约 65 分钟，且本环境没有 Rust 工具链与 Windows 构建条件），不要把本次推送当作“全绿”。
@@ -24,4 +24,4 @@
 - 编程 + 办公：vitest 10/10 通过，`vue-tsc --noEmit` 干净。
 - 娃娃：测试文件已随附，尚未在仓库内跑过 `test:unit`。
 
-下一步：在 `muse-bridge` 上把这些文件放入 webui 后，跑 `npm run typecheck` 与 `npm run test:unit`，再做路由接线。
+下一步：路由接线已完成（见上）。在完整检出上跑 `npm run typecheck` 与 `npm run test:unit`（仓库级尚未跑过，见 Windows 清单），再做架构守卫。

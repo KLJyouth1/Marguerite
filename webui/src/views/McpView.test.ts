@@ -14,6 +14,12 @@
  * no RPC calls); Icon / EmptyState / ControlSwitch are inert harness stubs.
  * McpCatalog itself is the REAL component, so the wiring is exercised end to
  * end at the view level.
+ *
+ * NOTE (A2, 2026-11-30): McpCatalog renders its labels through vue-i18n, and
+ * this file mocks vue-i18n so t() returns the key itself. Button/label
+ * assertions therefore match keys (e.g. 'mcp.catalog.requestAuthorization'),
+ * not the Chinese copy. The real copy lives in webui/src/locales/*.json
+ * and is covered by McpCatalog.test.ts's locale-files block.
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
@@ -59,7 +65,7 @@ async function mountView() {
 function requestAuthButton(wrapper: ReturnType<typeof mount>, itemName: string) {
   const card = wrapper.findAll('li.mcp-card').find((c) => c.find('strong').text() === itemName)
   if (!card) throw new Error(`catalog card not found: ${itemName}`)
-  const btn = card.findAll('button').find((b) => b.text() === '请求授权')
+  const btn = card.findAll('button').find((b) => b.text() === 'mcp.catalog.requestAuthorization')
   if (!btn) throw new Error(`request-authorization button not found for: ${itemName}`)
   return btn
 }
@@ -85,7 +91,7 @@ describe('McpView + McpCatalog wiring', () => {
     expect(text).toContain('mcp.page.catalogHint')
     expect(text).toContain('滴滴出行')
     expect(text).toContain('麦当劳中国')
-    expect(wrapper.findAll('li.mcp-card')).toHaveLength(12)
+    expect(wrapper.findAll('li.mcp-card')).toHaveLength(44)
   })
 
   it('places the catalog section after the tools section in DOM order', async () => {
@@ -115,13 +121,13 @@ describe('McpView + McpCatalog wiring', () => {
     const card = wrapper.findAll('li.mcp-card').find((c) => c.find('strong').text() === 'DoorDash')!
     const disabled = card.find('button[disabled]')
     expect(disabled.exists()).toBe(true)
-    expect(disabled.text()).toContain('暂不可连接')
+    expect(disabled.text()).toContain('mcp.catalog.notConnectable')
   })
 
-  it('the catalog filter still works inside McpView (社交 → 2 items)', async () => {
+  it('the catalog filter still works inside McpView (社交 → 10 items)', async () => {
     const wrapper = await mountView()
-    const btn = wrapper.findAll('.mcp-catalog__filters button').find((b) => b.text().startsWith('社交'))!
+    const btn = wrapper.findAll('.mcp-catalog__filters button').find((b) => b.text().startsWith('mcp.catalog.categorySocial'))!
     await btn.trigger('click')
-    expect(wrapper.findAll('li.mcp-card')).toHaveLength(2)
+    expect(wrapper.findAll('li.mcp-card')).toHaveLength(10)
   })
 })

@@ -9691,7 +9691,37 @@
       "callFailedReason": "呼び出し失敗：{reason}",
       "callFailedResult": "プラグインツールの呼び出しに失敗しました：{reason}",
       "callUnknownError": "エラー詳細が返されませんでした",
-      "retryCall": "呼び出しを再試行"
+      "retryCall": "呼び出しを再試行",
+      "catalogTitle": "プリセットサービスカタログ",
+      "catalogHint": "プリセット MCP ディレクトリ（ソーシャル、オフィス、メール、フードデリバリー、配車；中国と米国）を参照してください。ステータスは 2026-11-29 時点の検証記録です。「検証済み」は公式エントリが見つかったこと、「未検証」は公式エントリがないことを示します。未検証のサービスは接続できず、承認済みとして表示されることはありません。",
+      "catalogRequestRecorded": "{id} の承認リクエストを記録しました。承認フローは未接続です：サービスへは何も送信されておらず、承認状態も変わっていません。詳細は docs/design/mcp-authorization-flow-2026-11-29.md を参照してください。"
+    },
+    "catalog": {
+      "title": "プリセット MCP",
+      "intro": "出荷時に組み込まれたサービスディレクトリ。各サービスは初期状態では未承認で、項目ごとに同意した場合にのみ呼び出されます。書き込み操作（注文、メッセージ送信、支払い）は毎回確認が必要です。",
+      "filtersLabel": "フィルター",
+      "searchPlaceholder": "サービスを検索…",
+      "summary": "全 {total} 件：公式エントリ検証済み {verified} 件 · ガイド {guide} 件 · 未検証 {pending} 件",
+      "categoryAll": "すべて",
+      "categorySocial": "ソーシャル",
+      "categoryOffice": "オフィス",
+      "categoryEmail": "メール",
+      "categoryFood": "フードデリバリー",
+      "categoryRide": "配車",
+      "regionAll": "中国と米国",
+      "regionCn": "中国",
+      "regionUs": "米国",
+      "statusVerified": "公式エントリ検証済み",
+      "statusGuide": "ガイド",
+      "statusPending": "未検証",
+      "scopesLabel": "権限範囲：",
+      "authLabel": "認証：",
+      "pendingNote": "公式エントリ未検証のため、接続できません。",
+      "docsLink": "公式ドキュメント",
+      "requestAuthorization": "承認をリクエスト",
+      "notConnectable": "接続できません",
+      "empty": "一致するサービスがありません。",
+      "footer": "承認はサービスごと・権限ごとに分けられ、取り消し可能です。取り消しは即時有効で、認証情報はシステムキーチェーンにのみ保存され、チャット履歴やログには現れません。詳細は {file} を参照してください。"
     }
   },
   "memory": {

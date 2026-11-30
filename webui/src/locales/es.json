@@ -9691,7 +9691,37 @@
       "callFailedReason": "Llamada fallida: {reason}",
       "callFailedResult": "Falló la llamada a la herramienta del plugin: {reason}",
       "callUnknownError": "no se devolvieron detalles del error",
-      "retryCall": "Reintentar llamada"
+      "retryCall": "Reintentar llamada",
+      "catalogTitle": "Catálogo de servicios preconfigurados",
+      "catalogHint": "Explora el directorio MCP preconfigurado (redes sociales, oficina, correo, comida a domicilio, viajes; China y EE. UU.). Los estados corresponden a la verificación del 29-11-2026: «verificado» significa que se encontró una entrada oficial; «pendiente» significa que no hay entrada oficial; esos servicios no se pueden conectar y nunca se muestran como autorizados.",
+      "catalogRequestRecorded": "Solicitud de autorización para {id} registrada. El flujo de autorización aún no está conectado: no se envió nada al servicio y el estado de autorización no cambió. Véase docs/design/mcp-authorization-flow-2026-11-29.md."
+    },
+    "catalog": {
+      "title": "MCP preconfigurado",
+      "intro": "Un directorio de servicios integrado de fábrica. Cada servicio empieza sin autorización y solo se usa después de que lo apruebes elemento por elemento; las operaciones de escritura (pedidos, mensajes, pagos) piden confirmación cada vez.",
+      "filtersLabel": "Filtros",
+      "searchPlaceholder": "Buscar servicios…",
+      "summary": "{total} servicios: {verified} verificados · {guide} guías · {pending} pendientes",
+      "categoryAll": "Todas",
+      "categorySocial": "Redes sociales",
+      "categoryOffice": "Oficina",
+      "categoryEmail": "Correo",
+      "categoryFood": "Comida a domicilio",
+      "categoryRide": "Viajes",
+      "regionAll": "China y EE. UU.",
+      "regionCn": "China",
+      "regionUs": "Estados Unidos",
+      "statusVerified": "Entrada oficial verificada",
+      "statusGuide": "Guía",
+      "statusPending": "Pendiente de verificación",
+      "scopesLabel": "Ámbitos: ",
+      "authLabel": "Autenticación: ",
+      "pendingNote": "Sin entrada oficial verificada, no se puede conectar por ahora.",
+      "docsLink": "Documentación oficial",
+      "requestAuthorization": "Solicitar autorización",
+      "notConnectable": "No conectable por ahora",
+      "empty": "No hay servicios coincidentes.",
+      "footer": "La autorización es por servicio y por ámbito, y es revocable. La revocación surte efecto de inmediato; las credenciales solo se guardan en el llavero del sistema, nunca en el historial de chat ni en los registros. Véase {file} para más detalles."
     }
   },
   "memory": {

@@ -9695,6 +9695,33 @@
       "catalogTitle": "Preconfigured service catalog",
       "catalogHint": "Browse the preconfigured MCP directory (social, office, email, food, ride-hailing; China and the US). Statuses are the 2026-11-29 verification record: verified means an official entry was found; pending means no official entry — those services are not connectable and are never shown as authorized.",
       "catalogRequestRecorded": "Authorization request for {id} recorded. The authorization flow is not wired yet: nothing was sent to the service and no authorization state changed. See docs/design/mcp-authorization-flow-2026-11-29.md."
+    },
+    "catalog": {
+      "title": "Preconfigured MCP",
+      "intro": "A service directory built in at the factory. Every service starts unauthorized and is only called after you approve it item by item; write operations (ordering, messaging, paying) ask you to confirm each time.",
+      "filtersLabel": "Filters",
+      "searchPlaceholder": "Search services…",
+      "summary": "{total} services: {verified} verified · {guide} guides · {pending} pending",
+      "categoryAll": "All",
+      "categorySocial": "Social",
+      "categoryOffice": "Office & productivity",
+      "categoryEmail": "Email",
+      "categoryFood": "Food delivery",
+      "categoryRide": "Ride-hailing",
+      "regionAll": "China & US",
+      "regionCn": "China",
+      "regionUs": "United States",
+      "statusVerified": "Verified official entry",
+      "statusGuide": "Guide",
+      "statusPending": "Pending verification",
+      "scopesLabel": "Scopes: ",
+      "authLabel": "Authentication: ",
+      "pendingNote": "No official entry verified; not connectable yet.",
+      "docsLink": "Official docs",
+      "requestAuthorization": "Request authorization",
+      "notConnectable": "Not connectable yet",
+      "empty": "No matching services.",
+      "footer": "Authorization is per service and per scope, and revocable. Revocation takes effect immediately; credentials live only in the system keychain, never in chat history or logs. See {file} for details."
     }
   },
   "memory": {
