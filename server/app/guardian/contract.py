@@ -5,6 +5,14 @@
 
 能力矩阵不是路由表，是调用前校验的依据（设计稿 §4.2）。
 成本优先自动路由不采用（设计稿 §4.5）：本模块不含任何按价选模型的逻辑。
+
+Staging 版（Fara-7B 对接，基于桥上 muse-bridge 2050b2c 的 contract.py）：
+新增 ``computer_use`` 能力标志（见 CapabilityFlags 与 CapabilityNeed）：
+Fara-7B 的工具调用是文本内嵌的 ``computer_use`` JSON（XML 包裹），不是
+标准 OpenAI function calling——因此 ``tool_use`` 必须为 False，同时用
+``computer_use=True`` 单独标明它能走文本内嵌动作。调用方绝不能因为
+``tool_use=False`` 就把 Fara-7B 当成“不能操作电脑”的模型，也绝不能因为
+``computer_use=True`` 就给它发标准 function calling 参数。
 """
 
 from __future__ import annotations
@@ -43,6 +51,8 @@ class CapabilityNeed:
     vision: bool = False
     streaming: bool = False
     thinking: bool = False
+    # Fara-7B 新增：需要文本内嵌 computer_use 动作（不是标准 function calling）。
+    computer_use: bool = False
     min_context_tokens: int = 0
     max_output_tokens: int = 0
 
@@ -59,6 +69,8 @@ class CapabilityNeed:
             missing.append("streaming")
         if self.thinking and not caps.thinking:
             missing.append("thinking")
+        if self.computer_use and not caps.computer_use:
+            missing.append("computer_use")
         if self.min_context_tokens and caps.context_window < self.min_context_tokens:
             missing.append("context_window")
         if self.max_output_tokens and caps.max_output_tokens < self.max_output_tokens:
@@ -79,6 +91,12 @@ class CapabilityFlags:
     json_mode: Optional[bool] = None
     streaming: Optional[bool] = None
     thinking: Optional[bool] = None
+    # 文本内嵌 computer_use 动作（Fara-7B）：模型在回复文本里用 XML 包裹
+    # 一个 computer_use JSON，下达 key / type / mouse_move / left_click /
+    # scroll / visit_url / web_search / history_back / pause_and_memorize_fact /
+    # wait / terminate 共 11 个动作。不是标准 OpenAI function calling——
+    # ``tool_use`` 与 ``computer_use`` 是两个独立标志，不可互相推断。
+    computer_use: Optional[bool] = None
     context_window: int = 0
     max_output_tokens: int = 0
     # 计费粒度（设计稿 §4.7）：usage 是否区分缓存 token / 推理 token。

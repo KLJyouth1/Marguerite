@@ -12,6 +12,11 @@
 本模块只做定义与注册，不实现子智能体的执行逻辑（阶段 4 逐个上线）。
 最高风险动作（必须 Noah 批）见各定义；管控口径只引用不重复：
 G0 观察 → G1 警告 → G2 限流 → G3 冻结 → G4 封禁；N1/N2/N3 舆情分级。
+
+2026-11-30 实施员 F 改动（新模型与开源工具评估集成）：
+agent-security 的 tools 增加 "strix-pentest"（tools_strix.py 的 CLI 包装，
+只构造命令、不执行；范围守卫只放行 Noah 拥有或获授权的目标），
+tools_excluded 增加“未授权目标扫描”。其余 8 个子智能体一字未动。
 """
 
 from __future__ import annotations
@@ -157,8 +162,10 @@ AGENTS: tuple[AgentDefinition, ...] = (
         inputs="各处日志（集中、可搜索）、检测信号（未授权访问、横向移动、恶意执行、数据外泄、错误配置）、密钥台账、审计日志、威胁情报（MISP 为以后评估项，初期不上）",
         outputs="告警（page / ticket / info 三档，带足上下文：runbook 链接、负责人、自动恢复条件）、密钥轮换单（Create → Set → Test → Finish）、审计日志校验结果、事故时间线与复盘草稿",
         tools=("log-read", "alert-write-to-console",
-               "key-ledger-read-write-no-plaintext", "audit-log-append"),
-        tools_excluded=("封 IP 执行工具", "隔离主机执行工具", "吊销密钥执行工具（这些须 Noah 批后由监督者另行执行，或按预批 runbook 执行）"),
+               "key-ledger-read-write-no-plaintext", "audit-log-append",
+               "strix-pentest"),
+        tools_excluded=("封 IP 执行工具", "隔离主机执行工具", "吊销密钥执行工具（这些须 Noah 批后由监督者另行执行，或按预批 runbook 执行）",
+                        "未授权目标扫描（strix-pentest 只扫 Noah 拥有或获授权的目标，见 tools_strix.py 范围守卫）"),
         triggers="检测规则命中、密钥到期 / 泄露 / 离职 / 迁移、审计日志校验失败、事故报告到达",
         workflow="轻量 SOC 四件事（可见 → 检测 → 告警分流 → 响应）；最小可行版是“日志集中 + 规则告警 + 人工分流”，第一阶段不上 Wazuh；新规则先只记日志跑 1–2 周，出基线再定阈值；每月留固定时间做规则复盘；NIST 四阶段循环（准备 → 检测与分析 → 遏制、清除与恢复 → 事后活动）；每类危机（C-1 至 C-7）一页 runbook（只写前 30 分钟、只写一个指挥官 + 一个备份、只写三条首查、写清升级条件与回滚命令、附状态消息模板）；角色四件套（指挥官 / 技术负责人 / 通讯负责人 / 记录员）；“先遏制、别急着清理”（隔离不断电，内存是证据）",
         escalation="SEV 分级按“用户能不能完成核心操作”定义；SEV-1（大范围加密或域管失陷或确认数据被盗）→ 全员响应，通知 Noah + 外部顾问（法务 / 保险 / 通道方按实际映射）；密钥疑似泄露 → 立即轮换（Create → Set → Test → Finish，新旧共存，金丝雀先行，留 24–48 小时观察期再吊销旧密钥）",

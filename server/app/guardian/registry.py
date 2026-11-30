@@ -9,6 +9,12 @@
 （设计稿 §4.6：凭证存入安全存储，后台只显示掩码与“最后验证时间”）。
 本模块不读、不写任何真实密钥；``credential_ref`` 只是一个引用字符串
 （如 ``vault://guardian/providers/<id>/api-key``），由部署方的安全存储解析。
+
+Staging 版（Fara-7B 对接，基于桥上 muse-bridge 2050b2c 的 registry.py）：
+新增本地模型注册项（见文末 ``register_fara_7b_local``）：
+provider ``local-fara``（OpenAI 兼容协议，本机 vLLM 端点）+ model
+``fara-7b``。本地 vLLM 无需 API 密钥，``credential_ref`` 留空（不是
+“缺失”，是本地部署的正常状态）；绝不往这里填任何密钥或占位密钥。
 """
 
 from __future__ import annotations
@@ -136,6 +142,8 @@ class ModelRecord:
             missing.append("streaming")
         if needs.thinking and flags.thinking is not True:
             missing.append("thinking")
+        if needs.computer_use and flags.computer_use is not True:
+            missing.append("computer_use")
         if needs.min_context_tokens and flags.context_window < needs.min_context_tokens:
             missing.append("context_window")
         if needs.max_output_tokens and flags.max_output_tokens < needs.max_output_tokens:
@@ -233,3 +241,125 @@ class ModelRegistry:
     @property
     def version(self) -> int:
         return self._version
+
+
+# ---------------------------------------------------------------------------
+# Fara-7B 本地模型注册（staging 新增）
+# ---------------------------------------------------------------------------
+# 事实口径（评估 lane 已核实，本模块只照此登记，不复核、不改数字）：
+# - 微软 Fara-7B：面向 computer use 的 7B 视觉模型，MIT 许可（代码仓
+#   LICENSE 已亲读全文；权重 MIT 见于博客 + HF 元数据 + 模型卡，但权重仓内
+#   无独立 LICENSE 文件，商用前留档确认）。
+# - 官方明确标注实验性；须沙箱运行；关键点（购买、付款、发邮件、登录、
+#   提交申请等）必须停下等用户确认。
+# - WebVoyager 73.5% 是厂商自述（含重试；独立复核仅 62%；对照是提示词版
+#   GPT-4o），不可对外引用——本模块不登记任何基准分数。
+# - 本地部署官方路线是 vLLM + GPU（torch>=2.7.1、transformers>=4.53.3、
+#   vLLM>=0.10.0；实测 A6000/A100/H100；BF16 权重约 16.58 GB；
+#   ``vllm serve "microsoft/Fara-7B" --port 5000`` 提供 OpenAI 兼容端点）；
+#   Ollama / llama.cpp 非官方；显存具体数官方未给，不登记。
+# - 工具调用是文本内嵌的 ``computer_use`` JSON（XML 包裹，11 个动作），
+#   不是标准 OpenAI function calling；推理要求 ChatML 模板 + 指定 system
+#   prompt、上下文 >=15000 tokens、temperature 0、上下文 128k。
+# - Fara1.5 已发布（4B/9B/27B），Fara-7B 是上一代；不要把 Fara1.5 的数字混进来。
+# - 计费口径：本地推理不消耗积分（不改已推送的计费文档，见设计节
+#   docs/design/sections/fara-7b.md §5）。因此 price_snapshot 留空——
+#   留空是“本地无上游价”，不是数据缺失。
+
+#: 本地 Fara-7B 的 provider / model / 角色 id（注册表内唯一）。
+FARA_7B_PROVIDER_ID = "local-fara"
+FARA_7B_MODEL_ID = "fara-7b"
+FARA_7B_GROUP_ROLE = "computer-use"
+
+#: 本机 vLLM 端点（官方部署命令的默认端口；仅回环地址，不走外网）。
+FARA_7B_BASE_URL = "http://127.0.0.1:5000"
+
+#: 能力快照来源：官方博客与模型卡（2026-11-30 亲读链接，非转述）。
+FARA_7B_SNAPSHOT_SOURCE = (
+    "Microsoft Research 博客 "
+    "https://www.microsoft.com/en-us/research/blog/fara-7b-an-efficient-agentic-model-for-computer-use/ "
+    "；模型卡 https://huggingface.co/microsoft/Fara-7B "
+    "；代码仓 https://github.com/microsoft/fara "
+    "（实验性发布，须沙箱运行；权重仓内无独立 LICENSE 文件，商用前留档确认）"
+)
+
+#: 能力快照时间（ISO 日期；30 天过期规则见 CAPABILITY_SNAPSHOT_STALE_DAYS）。
+FARA_7B_SNAPSHOT_AT = "2026-11-30"
+
+#: Fara-7B 的 computer_use 动作表（文本内嵌 JSON，XML 包裹；共 11 个）。
+FARA_7B_COMPUTER_USE_ACTIONS: tuple[str, ...] = (
+    "key", "type", "mouse_move", "left_click", "scroll", "visit_url",
+    "web_search", "history_back", "pause_and_memorize_fact", "wait",
+    "terminate",
+)
+
+
+def build_fara_7b_records() -> tuple[ProviderRecord, ModelRecord]:
+    """构造本地 Fara-7B 的 provider 与 model 记录（不写注册表，只构造）。
+
+    能力快照：vision=True、thinking=True、json_mode=True、
+    tool_use=False（非标准 function calling，见 computer_use 说明）、
+    streaming=False、context_window=128000、max_output_tokens 留空即未知
+    （按本模块约定，未知写 0，不编造数字）、computer_use=True。
+    """
+    provider = ProviderRecord(
+        id=FARA_7B_PROVIDER_ID,
+        display_name="本地 Fara-7B（vLLM）",
+        protocol=Protocol.OPENAI_COMPATIBLE,
+        base_url=FARA_7B_BASE_URL,
+        # 本地 vLLM 无需 API 密钥：credential_ref 留空是正常状态。
+        # 绝不往这里填任何密钥、占位密钥或 "sk-..." 字串。
+        credential_ref="",
+    )
+    model = ModelRecord(
+        id=FARA_7B_MODEL_ID,
+        provider_id=FARA_7B_PROVIDER_ID,
+        model_name="microsoft/Fara-7B",
+        display_name="Fara-7B（本地实验性）",
+        capabilities=CapabilitySnapshot(
+            flags=CapabilityFlags(
+                vision=True,
+                # 非标准 function calling：文本内嵌 computer_use JSON。
+                tool_use=False,
+                json_mode=True,
+                streaming=False,
+                thinking=True,
+                computer_use=True,
+                context_window=128000,
+                # max_output_tokens 未知：按约定写 0，不编造。
+                max_output_tokens=0,
+            ),
+            snapshot_at=FARA_7B_SNAPSHOT_AT,
+            source=FARA_7B_SNAPSHOT_SOURCE,
+        ),
+        # 本地推理不消耗积分、无上游价：price_snapshot 留空。
+        price_snapshot={},
+        price_snapshot_at="",
+    )
+    return provider, model
+
+
+def register_fara_7b_local(registry: ModelRegistry) -> ModelRecord:
+    """把本地 Fara-7B 注册进注册表（幂等）。
+
+    已存在则不重复注册、不抛错、不覆盖已有记录：直接返回已有的
+    ``fara-7b`` 记录。调用方若在已存在时仍想刷新快照，应走
+    ``record_change`` 记一条变更再显式更新，不要静默覆盖。
+
+    同时把 ``computer-use`` 角色指向 ``fara-7b``（仅当该角色尚未指向
+    其他模型时；已指向别的模型时不动，调用方自行决定是否切换）。
+
+    返回注册（或已存在）的 ModelRecord。调用方应在首次注册成功后自行
+    ``record_change``（changed_by 写操作人，summary 写“注册本地 Fara-7B”，
+    probe_result 写端点探测结果）；本函数不记变更记录，因为它不知道
+    操作人是谁。
+    """
+    provider, model = build_fara_7b_records()
+    if provider.id not in registry.providers:
+        registry.add_provider(provider)
+    if model.id not in registry.models:
+        registry.add_model(model)
+    if FARA_7B_GROUP_ROLE not in registry.groups:
+        registry.set_group(ModelGroup(role=FARA_7B_GROUP_ROLE,
+                                      model_id=FARA_7B_MODEL_ID))
+    return registry.models[FARA_7B_MODEL_ID]
