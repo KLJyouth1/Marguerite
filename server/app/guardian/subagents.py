@@ -269,6 +269,17 @@ _TOOL_SPECS: dict[str, dict] = {
         "when_to_use": "每次动作留痕时",
         "when_not_to_use": "修改或删除已有审计记录时",
         "risk": RiskTier.REVERSIBLE_WRITE, "posture": Posture.IN_COMMAND},
+    # 第 4 批：安全守护（strix 渗透测试）
+    # 2026-11-30 闭环审计补：agent-security 早已把 "strix-pentest" 列进
+    # tools（agents.py），但本表一直缺这一项，register_all_tools 在
+    # 此处抛 ValueError，自检脚本跑不到头——“68/68”无出处就是这么来
+    # 的。规格只放行“构造命令 + 范围守卫”，执行本身只由 tools_strix.py
+    # 的 CLI 包装做，且须 Noah 另行批准后由监督者手动跑（见该模块头）。
+    "strix-pentest": {
+        "purpose": "渗透测试扫描（strix CLI 包装，只构造命令、不直接执行；只扫 Noah 拥有或获授权的目标）",
+        "when_to_use": "Noah 批准后对自有 / 已授权目标做渗透测试时",
+        "when_not_to_use": "未授权目标、他人系统、未配置 LLM key 或未批 runbook 时；代替人工复核下安全结论时",
+        "risk": RiskTier.EXTERNAL_OR_MONEY, "posture": Posture.IN_THE_LOOP},
 }
 
 

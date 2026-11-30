@@ -194,6 +194,9 @@
       <p v-if="attachNote" class="modes__composer-note" data-testid="composer-attach-note" role="status">
         {{ attachNote }}
       </p>
+      <p v-if="composerNote" class="modes__composer-note" data-testid="composer-note" role="status">
+        {{ composerNote }}
+      </p>
     </footer>
   </div>
 </template>
@@ -218,10 +221,11 @@ import { resolveVideoExport } from '../../composables/useVideoExportHonesty'
  * `<ModesView initial-mode="coding" />`. Without it, every route entry
  * would always land on Video and the nav could not link to Coding/Office
  * directly. Invalid values fall back to 'video' at runtime.
+ * 未传 initialMode 时（路由 /modes 无参数）恢复上次模式（见
+ * loadStoredMode，A-11）；所以这里不给 'video' 默认值——给了默认值
+ * 就分不清“路由显式要 video”还是“路由没给”，恢复逻辑永远走不到。
  */
-const props = withDefaults(defineProps<{ initialMode?: ModeId }>(), {
-  initialMode: 'video',
-})
+const props = defineProps<{ initialMode?: ModeId }>()
 
 const emit = defineEmits<{
   (e: 'composer-send', payload: { text: string; mode: ModeId }): void
@@ -248,13 +252,36 @@ interface ModeRequest {
   at: string
 }
 
-const mode = ref<ModeId>(isModeId(props.initialMode) ? props.initialMode : 'video')
+/* ── Mode persistence (A-11, 2026-11-30 闭环审计）────────────── */
+/** 上次切到的模式存在本机；路由显式给模式（/modes/coding）时路由优先，
+ * 否则恢复上次模式；非法值回落 video。只读 localStorage，不上传。 */
+const MODE_STORAGE_KEY = 'marguerite.modes.mode.v1'
+function loadStoredMode(): ModeId | null {
+  try {
+    const raw = window.localStorage.getItem(MODE_STORAGE_KEY)
+    return isModeId(raw) ? raw : null
+  } catch {
+    return null
+  }
+}
+function saveStoredMode(next: ModeId): void {
+  try {
+    window.localStorage.setItem(MODE_STORAGE_KEY, next)
+  } catch {
+    /* 本机存储不可用时模式只留在内存里，不报错。 */
+  }
+}
+
+const mode = ref<ModeId>(
+  isModeId(props.initialMode) ? props.initialMode : (loadStoredMode() ?? 'video'),
+)
 const dollState = ref<DollState>('idle')
 const tasksOpen = ref(false)
 const requests = ref<ModeRequest[]>([])
 const messages = ref<ChatMessage[]>([])
 const composerText = ref('')
 const attachNote = ref('')
+const composerNote = ref('')
 const copiedId = ref<string | null>(null)
 
 const cssVars = computed(() => modeCssVars(mode.value))
@@ -343,28 +370,12 @@ onBeforeUnmount(flushProjectSave)
 
 function switchMode(next: ModeId): void {
   mode.value = next
+  saveStoredMode(next)
   clearWorkTimers()
-  dollState.value = 'working'
-  workTimers.push(
-    window.setTimeout(() => {
-      dollState.value = 'idle'
-    }, 900),
-  )
-}
-
-function onWorking(): void {
-  clearWorkTimers()
-  dollState.value = 'working'
-  workTimers.push(
-    window.setTimeout(() => {
-      dollState.value = 'done'
-    }, 1200),
-  )
-  workTimers.push(
-    window.setTimeout(() => {
-      dollState.value = 'idle'
-    }, 2400),
-  )
+  /* A-01（2026-11-30 闭环审计）：切模式只换视觉与内容，不动娃娃状态。
+   * 旧代码每次切模式都把娃娃置 working、900ms 后回 idle——没有任何真实
+   * Agent 事件，违反“思考/工作/完成/出错只接真实 Agent 事件，绝不伪造”。 */
+  dollState.value = 'idle'
 }
 
 function toggleTasks(): void {
@@ -461,7 +472,12 @@ function onVideoExport(payload: { readyShotIds: string[] }): void {
 
 function onCodingRun(payload: { kind: 'run' | 'test'; projectId: string }): void {
   addRequest(`编程 · 请求${payload.kind === 'run' ? '运行' : '测试'}（${payload.projectId}）`)
-  onWorking()
+  /* A-03（2026-11-30 闭环审计）：旧 onWorking() 在 1200ms 后无条件闪
+   * done——与真实运行结果无关，一次失败的测试也会闪“完成了”。
+   * Run/Test 的娃娃状态必须等真实结果回调（成功→done，失败→error，
+   * 无后端→保持 idle 并出诚实横幅）。本层未接后端（CodingWorkspace 的
+   * Run/Test 按钮已禁用并标“未接通”），这里只记请求，不动娃娃状态；
+   * 接线后再按真实结果驱动。onWorking 已删除。 */
 }
 
 function onCodingProjectSwitch(payload: { id: string }): void {
@@ -493,29 +509,12 @@ function sendComposer(): void {
   composerText.value = ''
   emit('composer-send', { text, mode: mode.value })
   addRequest(`消息 · ${text.length > 18 ? `${text.slice(0, 18)}…` : text}`)
-  dollState.value = 'thinking'
-  workTimers.push(
-    window.setTimeout(() => {
-      dollState.value = 'working'
-    }, 600),
-  )
-  workTimers.push(
-    window.setTimeout(() => {
-      msgCounter += 1
-      messages.value.push({
-        id: `msg-${msgCounter}`,
-        role: 'assistant',
-        text: '收到啦 —— 本层没有接后端，这条消息已交给宿主处理，真正的回复要等后端接线后才会有。',
-        time: nowTime(),
-      })
-      dollState.value = 'done'
-    }, 1500),
-  )
-  workTimers.push(
-    window.setTimeout(() => {
-      dollState.value = 'idle'
-    }, 2600),
-  )
+  /* A-02（2026-11-30 闭环审计）：旧代码无后端却演完整状态机
+   * thinking→working→凭空追加一条 assistant 回复→done，是定时器
+   * 驱动的假链路。未接后端时只追加用户消息 + 一条诚实提示，娃娃
+   * 保持 idle，绝不伪造 thinking/working/done 与回复；等后端接线后
+   * 再按真实事件驱动。 */
+  composerNote.value = '未接后端：消息未发送。Composer 尚未接后端，这条消息只记在本地，未交给任何模型；娃娃不演思考 / 工作 / 完成。'
 }
 
 function stopWorking(): void {
@@ -553,7 +552,6 @@ defineExpose({
   toggleTasks,
   sendComposer,
   stopWorking,
-  onWorking,
 })
 </script>
 

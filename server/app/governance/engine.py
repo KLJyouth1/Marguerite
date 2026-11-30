@@ -376,6 +376,31 @@ class GovernanceEngine:
                 "decided_at_ms", "decided_by")
         return dict(zip(keys, row))
 
+    def list_reports(self, status: str | None = None,
+                     limit: int = 100) -> list[dict]:
+        """后台举报队列（只读列表）：供指挥台“待处理举报数”卡片与
+        审核页按举报查条目。状态只有 pending（待处理）与复核结论
+        confirmed / rejected / malicious；respond 只写 responded_at_ms，
+        不改 status（见 respond_report）。"""
+        if status is not None and status not in (
+                "pending", "confirmed", "rejected", "malicious"):
+            raise GovernanceError("BAD_STATE", f"未知举报状态：{status}")
+        where = "1=1"
+        args: list = []
+        if status:
+            where += " AND status=?"
+            args.append(status)
+        rows = self.conn.execute(
+            "SELECT id, item_id, item_kind, category, reporter_id, detail,"
+            " status, created_at_ms, responded_at_ms, decided_at_ms, decided_by"
+            " FROM gv_reports WHERE " + where +
+            " ORDER BY created_at_ms DESC, id DESC LIMIT ?",
+            (*args, limit)).fetchall()
+        keys = ("id", "item_id", "item_kind", "category", "reporter_id",
+                "detail", "status", "created_at_ms", "responded_at_ms",
+                "decided_at_ms", "decided_by")
+        return [dict(zip(keys, r)) for r in rows]
+
     def respond_report(self, report_id: str, actor: str,
                        actor_role: str | None) -> dict:
         """举报响应（1 个工作日内）：响应并冻结，不是出结论。"""

@@ -1,6 +1,6 @@
 // useMallowPet.ts — Mallow 桌宠的状态机与窗口行为（纯逻辑层，不依赖 Tauri）。
 //
-// 状态：staged，未推送，未在真实桌面跑过；Rust 侧见 gui/src-tauri/src/mallow_pet.rs（未编译）。
+// 状态：已上桥；未在真实桌面跑过；Rust 侧见 gui/src-tauri/src/mallow_pet.rs（已合入 lib.rs，未编译）。
 // 设计见 `mallow-pet-design-2026-11-30.md`。
 //
 // Mallow 升级（2026-11-30，第 4 路：桌宠与聊天页集成）：

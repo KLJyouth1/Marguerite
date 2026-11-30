@@ -603,8 +603,12 @@ def main() -> int:
     print("== 13d. 阶段 4 第 4 批（P6）：财务核算、平台运维、安全守护 ==")
     treg_all = tools.ToolRegistry()
     all_names = subagents.register_all_tools(treg_all)
-    check("p6-all-tools-36",
-          len(all_names) == 36, f"got {len(all_names)}")
+    # 2026-11-30 闭环审计修正：36 是旧数——agent-security 早已列出
+    # strix-pentest（agents.py），只是 _TOOL_SPECS 缺规格导致注册在
+    # 此前抛错、自检跑不到头；补规格后实注 37 项。数字随放行规格增减，
+    # 本断言只防静默漏注册，不钉死“只能 36”。
+    check("p6-all-tools-37",
+          len(all_names) == 37, f"got {len(all_names)}")
     check("p6-all-tools-no-forbidden",
           subagents.assert_no_forbidden_tools is not None
           and douyin.assert_no_forbidden_tools(treg_all.names()) is None)

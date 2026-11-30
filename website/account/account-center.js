@@ -354,7 +354,7 @@
       setStatus('接口不可达：当前环境不支持 fetch，无法确认发布状态。');
       return;
     }
-    setStatus('正在读取我发布的 Skill…');
+    setStatus('正在读取我发布的' + (kind === 'demo' ? '作品' : 'Skill') + '…');
     fetch('/api/v1/account/governance/review?kind=' + encodeURIComponent(kind),
       { credentials: 'same-origin' })
       .then(function (r) {
@@ -378,7 +378,7 @@
         var items = data.items || [];
         if (items.length === 0) {
           body.innerHTML = '<tr><td colspan="5">暂无记录：接口返回空数组。</td></tr>';
-          setStatus('已接通：暂无已发布的 Skill。');
+          setStatus('已接通：暂无已发布的' + (kind === 'demo' ? '作品。' : 'Skill。'));
           return;
         }
         var html = '';

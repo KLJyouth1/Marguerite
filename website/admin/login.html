@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>管理员登录 — Marguerite 运营后台</title>
-<meta name="description" content="运营后台登录入口：与个人中心同一套登录。后台没有真实管理员账号体系，本页只做结构、守卫与未接通说明。">
+<meta name="description" content="运营后台登录入口：与个人中心同一套登录（POST /api/v1/auth/login）。后台角色表与权限 enforcement 需后端角色接口，本页只做结构、守卫与未接通说明。">
 <link rel="canonical" href="login.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Marguerite">
@@ -88,27 +88,27 @@
 </header>
 <section class="admin-alert" aria-labelledby="unconnTitle">
   <h2 id="unconnTitle">未接通：管理员身份未验证</h2>
-  <p>后台<strong>没有真实管理员账号体系</strong>：服务器端是否有管理员接口尚未核实，角色表是纯设计，权限 enforcement 需后端接口。本页是“结构 + 守卫 + 未接通说明”，<strong>不得伪装成“已能登录”</strong>——提交后进入现有账户入口 <code>/account/?mode=login</code> 或 <code>/account/?mode=register</code>，不保存密码、不做假登录成功。</p>
+  <p>登录本身已接通：凭据以 JSON POST 到 <code>POST /api/v1/auth/login</code>（与个人中心同一套登录），成功后凭会话进后台总览；<strong>管理员角色校验未接通</strong>——角色表是纯设计，权限 enforcement 需后端角色接口，登录后各分区仍按“未接通”展示。本页<strong>不得伪装成“已能登录”</strong>：接口不可达或报错时当场明示，不保存密码、不做假登录成功。</p>
 </section>
 <div class="admin-login" role="tablist" aria-label="登录 / 注册">
   <button type="button" role="tab" aria-selected="true" data-admin-tab="login" id="tab-login">登录</button>
   <button type="button" role="tab" aria-selected="false" data-admin-tab="register" id="tab-register">注册</button>
 </div>
-<form id="panel-login" role="tabpanel" aria-labelledby="tab-login" action="/account/" method="get" data-admin-panel="login">
-  <p><label>邮箱 <input type="email" name="email" required autocomplete="email" placeholder="管理员邮箱"></label></p>
-  <p><label>密码 <input type="password" name="password" required autocomplete="current-password" placeholder="密码"></label></p>
-  <input type="hidden" name="mode" value="login">
+<form id="panel-login" role="tabpanel" aria-labelledby="tab-login" method="post" data-admin-panel="login">
+  <p><label>邮箱 <input type="email" id="adminLoginEmail" name="email" required autocomplete="email" placeholder="管理员邮箱"></label></p>
+  <p><label>密码 <input type="password" id="adminLoginPassword" required autocomplete="current-password" placeholder="密码"></label></p>
   <p><button class="btn btn--solid" type="submit">登录后台</button></p>
-  <p class="form-note">静态托管（*.github.io）上提交会被守卫拦截并当场说明原因，不发请求、不丢表单；正式域名上原样放行，进入现有账户入口。</p>
+  <p class="form-note">凭据以 JSON POST 到 <code>/api/v1/auth/login</code>，不进 URL；静态托管（*.github.io）上登录接口不可达，提交会如实报错，不发请求、不丢表单。</p>
 </form>
-<form id="panel-register" role="tabpanel" aria-labelledby="tab-register" action="/account/" method="get" data-admin-panel="register" hidden>
-  <p><label>邮箱 <input type="email" name="email" required autocomplete="email" placeholder="邮箱"></label></p>
-  <p><label>密码 <input type="password" name="password" required autocomplete="new-password" placeholder="密码"></label></p>
-  <input type="hidden" name="mode" value="register">
+<form id="panel-register" role="tabpanel" aria-labelledby="tab-register" method="post" data-admin-panel="register" hidden>
+  <p><label>邮箱 <input type="email" id="adminRegEmail" name="email" required autocomplete="email" placeholder="邮箱"></label></p>
+  <p><label>组织名 <input type="text" id="adminRegOrg" name="org_name" required autocomplete="organization" placeholder="注册后归属的组织（必填）" maxlength="200"></label></p>
+  <p><label>密码 <input type="password" id="adminRegPassword" required autocomplete="new-password" placeholder="至少 12 位" minlength="12"></label></p>
   <p><button class="btn btn--solid" type="submit">注册账号</button></p>
-  <p class="form-note">注册只走现有账户入口；后台角色不是注册出来的，须由所有者授角色（见 <a href="settings.html">后台设置 · 角色表</a>）。</p>
+  <p class="form-note">注册走 <code>POST /api/v1/auth/register</code>；后台角色不是注册出来的，须由所有者授角色（见 <a href="settings.html">后台设置 · 角色表</a>）。</p>
 </form>
-<p class="admin-note">未登录访问任何 <code>admin/*.html</code> → 整页显示登录引导（401 口径），不渲染空表格。登录态由 <code>GET /api/v1/auth/session</code> 判定（部署状态待核实）。</p>
+<p class="admin-note">未登录访问任何 <code>admin/*.html</code> → 整页显示登录引导，不渲染空表格。登录态由 <code>GET /api/v1/auth/session</code> 判定：未登录返回 200 + <code>{authenticated:false}</code>（不是 401，见 admin.js）。</p>
+<noscript><p class="admin-note">登录需要启用 JavaScript：凭据以 JSON POST 到同源登录接口，不进 URL；未启用时无法登录。</p></noscript>
 <p><a href="../login.html">去官网登录 / 注册页</a> · <a href="../account.html">我的订单、许可与设备</a></p>
 
       </div>

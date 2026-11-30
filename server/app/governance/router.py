@@ -156,6 +156,24 @@ def list_demo_queue(state: str | None = Query(default=None),
     return {"items": items}
 
 
+# ---------------------------------------------------------------- 后台：举报队列
+@router.get("/review/reports")
+def list_reports(status: str | None = Query(default=None),
+                 limit: int = Query(default=100, ge=1, le=200),
+                 engine: GovernanceEngine = Depends(_engine_dep),
+                 _: dict = Depends(require_roles(*REVIEW_ROLES))):
+    """举报队列（只读）：指挥台“待处理举报数”卡片的数据来源
+    （2026-11-30 闭环审计 D-05：此前卡片误指 Skill 队列接口）。
+    本路由写在 /review/{kind}/{item_id} 之前是防御性顺序：详情路由
+    的 kind 是 Literal["skill", "demo"]，"reports" 本就会被 422 拒绝，
+    不会误匹配；但显式路由先注册仍是更稳妥的写法。"""
+    try:
+        items = engine.list_reports(status=status, limit=limit)
+    except GovernanceError as exc:
+        _raise(exc)
+    return {"items": items}
+
+
 @router.get("/review/{kind}/{item_id}")
 def review_detail(kind: Literal["skill", "demo"], item_id: str,
                   engine: GovernanceEngine = Depends(_engine_dep),

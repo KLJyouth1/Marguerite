@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>超级智能监管守护大管家 — Marguerite 运营后台</title>
-<meta name="description" content="大管家指挥台：晨报、审批队列、九个子智能体名册、审计日志、模型配置、抖音分区、安全运维、财务接线。无真实数据源的卡片一律标“未接通”。">
+<meta name="description" content="大管家指挥台：晨报、审批队列、九个子智能体名册、审计日志、模型配置、抖音分区、安全运维、财务核对。无真实数据源的卡片一律标“未接通”。">
 <link rel="canonical" href="guardian.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Marguerite">
@@ -69,7 +69,7 @@
   </nav>
   <div class="admin-nav__steward" aria-label="超级智能监管守护大管家">
     <a class="admin-nav__steward-link is-current" href="guardian.html" aria-current="page">超级智能监管守护大管家</a>
-    <p>大管家指挥台：晨报、审批队列、九个子智能体名册、审计日志、模型配置、抖音分区、安全运维、财务接线。它的每一次自动操作都要像人一样进审计日志，不得有无日志的自动操作。</p>
+    <p>大管家指挥台：晨报、审批队列、九个子智能体名册、审计日志、模型配置、抖音分区、安全运维、财务核对。它的每一次自动操作都要像人一样进审计日志，不得有无日志的自动操作。</p>
   </div>
   <p class="admin-nav__rbac">无权限的分区在导航里不显示；直接访问无权限的分区显示“无权限”，不返回空列表冒充“暂无数据”。当前管理员身份未验证，无法按角色过滤导航；权限 enforcement 需后端，静态页面的隐藏导航不是安全边界。</p>
 </aside>
@@ -86,13 +86,13 @@
   <h1 class="sec-title">超级智能监管守护大管家</h1>
   <p class="sec-take">Noah 指挥、它配合：大管家是执行者，不是决策者。凡是涉及价值判断、对外承诺、动钱、剥夺他人分发与收入的决定，最终由 Noah 拍板或由申诉通道兜底。</p>
 </header>
-<p class="admin-src">数据来源：<strong>未接通</strong>：大管家后端（监督者、记忆系统、模型无关层）处于骨架阶段，指挥台分区暂无真实数据源；本页所有卡片、队列、名册、日志视图在接通前一律标“未接通”，不编数字、不做假执行。模型配置、抖音分区、安全运维、财务接线见本页下方各分区。服务端已落地阶段 3–6 的模块（<code>server/app/guardian/douyin.py</code> 三段式、<code>subagents.py</code> 九子智能体分批上线、<code>security_ops.py</code> 安全运维闭环、<code>finance.py</code> 财务接线），未部署到服务器，指挥台接口仍待部署。</p>
+<p class="admin-src">数据来源：<strong>未接通</strong>：大管家后端（监督者、记忆系统、模型无关层）处于骨架阶段，指挥台分区暂无真实数据源；本页所有卡片、队列、名册、日志视图在接通前一律标“未接通”，不编数字、不做假执行。模型配置、抖音分区、安全运维、财务核对见本页下方各分区。服务端阶段 3–6 的纯函数模块已写（<code>server/app/guardian/douyin.py</code> 三段式、<code>subagents.py</code> 九子智能体分批上线、<code>security_ops.py</code> 安全运维闭环、<code>finance.py</code> 财务核对函数），未接路由、未部署到服务器、未接入运行链，指挥台接口仍待部署。</p>
 <p class="admin-src">可见角色：仅所有者（Noah）可见；RBAC 四层骨架（所有者唯一 → 管理员 → 单职能窄角色 → 只读），权限 enforcement 需后端。</p>
 
 <h2>总览：只放异常与待决</h2>
 <p class="admin-note">正常状态折叠；死掉的任务显示为失败，不显“ok”。</p>
 <div class="admin-grid">
-<section class="admin-card" aria-label="待审核 Skill 数"><h3>待审核 Skill 数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/skills</code></p><p><a href="review-skills.html">去 Skill 上架审核队列</a></p></section><section class="admin-card" aria-label="待处理举报数"><h3>待处理举报数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/skills</code></p><p><a href="review-skills.html">去审核队列</a></p></section><section class="admin-card" aria-label="待结算分成笔数"><h3>待结算分成笔数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/finance</code></p><p><a href="finance.html">去财务总览</a></p></section><section class="admin-card" aria-label="待复核舆情数"><h3>待复核舆情数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/guardian/opinion</code>（待部署）</p><p class="admin-note">舆情分级 N1/N2/N3 按管控稿 §7；舆情本身不是证据，舆情触发的是“复核”，不是“处置”。</p></section><section class="admin-card" aria-label="大管家待决"><h3>大管家待决</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">审批队列数、未完成领域数、告警数。需要的接口：<code>/api/v1/admin/guardian/pending</code>（待部署）</p><p><a href="#approval">去审批队列</a></p></section>
+<section class="admin-card" aria-label="待审核 Skill 数"><h3>待审核 Skill 数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/skills</code></p><p><a href="review-skills.html">去 Skill 上架审核队列</a></p></section><section class="admin-card" aria-label="待处理举报数"><h3>待处理举报数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/reports</code>（举报队列；此前误写为 Skill 队列接口，2026-11-30 闭环审计 D-05 已修正）</p><p><a href="review-skills.html">去审核队列（举报关联的条目在该队列中处理）</a></p></section><section class="admin-card" aria-label="待结算分成笔数"><h3>待结算分成笔数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/finance</code></p><p><a href="finance.html">去财务总览</a></p></section><section class="admin-card" aria-label="待复核舆情数"><h3>待复核舆情数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/guardian/opinion</code>（待部署）</p><p class="admin-note">舆情分级 N1/N2/N3 按管控稿 §7；舆情本身不是证据，舆情触发的是“复核”，不是“处置”。</p></section><section class="admin-card" aria-label="大管家待决"><h3>大管家待决</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">审批队列数、未完成领域数、告警数。需要的接口：<code>/api/v1/admin/guardian/pending</code>（待部署）</p><p><a href="#approval">去审批队列</a></p></section>
 </div>
 
 <h2>晨报</h2>
@@ -176,7 +176,7 @@
 
 <h2>财务核算摘要入口</h2>
 <p class="admin-note">支付可视化接口已在 <a href="finance.html">财务总览</a>（渠道管理、结算总览、对账视图、提现管理，全部诚实标“未接通/待接入”），指挥台不重建支付页。财务核算子智能体只做只读核对、不动钱；财务数据口径按财务数据模型（17 张表、金额整数分、幂等键 <code>business_type:business_id:provider_order_id</code>）。记账主体已确定为公司；税目与发票口径等其余 17 项待会计 / 法务确认，在确认前不写税率数字。</p>
-<p class="admin-note">阶段 6 接线（服务端实现见 <code>server/app/guardian/finance.py</code>，只读核对、不动钱；无真实商户号、无真实交易时全部标“未接通”）：</p>
+<p class="admin-note">阶段 6 核对函数已写（服务端实现见 <code>server/app/guardian/finance.py</code>，只读核对、不动钱；未接路由、未接入结算流程；无真实商户号、无真实交易时全部标“未接通”）：</p>
 <ul class="admin-todos">
   <li>每日对账：每日 09:00 对上一日账（订单—渠道账单—银行到账三方勾稽）；差异清单 + 差异告警；差异超过阈值直升 G2；差异未解决前相关订单结算冻结（G3，建议、不执行）— 状态：未接通</li>
   <li>收入确认核对：收到的钱先是负债（积分充值记预收账款、订阅费记递延收入），消耗时才确认为收入；40 元/2000 积分算例（消耗 1000 积分确认 20 元）— 状态：未接通</li>

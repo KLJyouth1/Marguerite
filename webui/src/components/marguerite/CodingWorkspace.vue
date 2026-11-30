@@ -4,7 +4,7 @@
      passes `targets`) the component calls the Tauri `toolchain_probe`
      command via useToolchainProbe and maps real results into the target
      cards (see docs/design/toolchain-probe-implementation-2026-11-30.md).
-     Until a probe runs, every card reads "Not checked" — unknown, not
+     Until a probe runs, every card reads "Not checked yet" — unknown, not
      missing — and a failed / timed-out probe keeps it that way. A host
      that supplies real probe results via props can still show detected /
      partial / missing / unsupported. This layer never invents a result
@@ -193,17 +193,19 @@
         <p class="coding__run-note">
           Run and test are requested from here. Nothing is executed by this
           layer — there is no backend wired in, so no build or test result
-          is faked.
+          is faked.（2026-11-30 闭环审计 B1/B2：两个按钮已禁用——点下去只
+          会发一个本地事件、没有任何真实执行，留着可点是假执行；接线后
+          再启用。审批卡与 requestRun / requestTest 逻辑保留，供接线后恢复。）
         </p>
         <div class="coding__run-actions">
-          <button type="button" data-testid="run-btn" class="coding__btn coding__btn--primary" @click="requestRun">
+          <button type="button" data-testid="run-btn" class="coding__btn coding__btn--primary" disabled title="运行后端未接线：按钮已禁用，接线后启用" @click="requestRun">
             ▶ Run
           </button>
-          <button type="button" data-testid="test-btn" class="coding__btn" @click="requestTest">
+          <button type="button" data-testid="test-btn" class="coding__btn" disabled title="测试后端未接线：按钮已禁用，接线后启用" @click="requestTest">
             ✓ Test
           </button>
         </div>
-        <p v-if="fullAuthEnabled" class="coding__full-auth-note" data-testid="full-auth-notice" role="status">完全授权已开启：Run / Test 不再弹出审批卡，直接执行；每次执行都会记入本地审批记录。</p>
+        <p v-if="fullAuthEnabled" class="coding__full-auth-note" data-testid="full-auth-notice" role="status">完全授权已开启：审批卡已跳过；但运行 / 测试后端未接线，执行待接线后才生效——现在点 Run / Test 不会执行任何东西。</p>
         <dl class="coding__run-meta">
           <div>
             <dt>Active target</dt>
@@ -274,8 +276,10 @@
           data-testid="terminal-input"
           class="coding__terminal-input"
           type="text"
-          placeholder="Type a command — noted, not executed in this layer"
+          disabled
+          placeholder="终端未接通：本层不执行命令（只读日志）"
           aria-label="Terminal input"
+          title="终端未接通：本层不执行命令，接线后启用"
           @keyup.enter="runCommand(terminalInput)"
         />
       </div>
@@ -441,7 +445,7 @@ function defaultTargets(): TargetStatus[] {
       label: 'Android',
       subtitle: 'Gradle · emulator AVD · APK build',
       toolchain: 'unchecked',
-      toolchainDetail: 'Not checked — no toolchain probe is wired in this layer. Gradle / emulator status is unknown, not missing.',
+      toolchainDetail: 'Not checked yet — toolchain probe runs on mount via the Tauri toolchain_probe command; status unknown until it returns. Gradle / emulator status is unknown, not missing.',
       checklist: [
         { label: 'Gradle installed', done: false },
         { label: 'Emulator AVD configured', done: false },
@@ -455,7 +459,7 @@ function defaultTargets(): TargetStatus[] {
       label: 'WeChat Mini Program',
       subtitle: 'Project config · preview QR · DevTools',
       toolchain: 'unchecked',
-      toolchainDetail: 'Not checked — no toolchain probe is wired in this layer. DevTools status is unknown, not missing.',
+      toolchainDetail: 'Not checked yet — toolchain probe runs on mount via the Tauri toolchain_probe command; status unknown until it returns. DevTools status is unknown, not missing.',
       checklist: [
         { label: 'project.config.json present', done: false },
         { label: 'WeChat DevTools installed', done: false },
@@ -469,7 +473,7 @@ function defaultTargets(): TargetStatus[] {
       label: 'iOS Simulator',
       subtitle: 'Simulator list · build / run',
       toolchain: 'unchecked',
-      toolchainDetail: 'Not checked — no toolchain probe is wired in this layer. iOS Simulator needs macOS + Xcode; on other platforms it is unsupported, not missing.',
+      toolchainDetail: 'Not checked yet — toolchain probe runs on mount via the Tauri toolchain_probe command; status unknown until it returns. iOS Simulator needs macOS + Xcode; on other platforms it is unsupported, not missing.',
       checklist: [
         { label: 'Simulator runtime available', done: false },
         { label: 'Xcode build', done: false },
@@ -483,7 +487,7 @@ function defaultTargets(): TargetStatus[] {
       label: 'Web / Desktop',
       subtitle: 'Tauri webui · existing desktop shell',
       toolchain: 'unchecked',
-      toolchainDetail: 'Not checked — no toolchain probe is wired in this layer. Node / npm / webui presence is unknown, not missing.',
+      toolchainDetail: 'Not checked yet — toolchain probe runs on mount via the Tauri toolchain_probe command; status unknown until it returns. Node / npm / webui presence is unknown, not missing.',
       checklist: [
         { label: 'Node / npm available', done: false },
         { label: 'WebUI source present', done: false },
@@ -613,6 +617,12 @@ function openFile(path: string): void {
     project.fileContents?.[path] ?? `// ${path}\n// No preview content bundled in this layer.\n`
 }
 
+/**
+ * Retained for wiring: the terminal input is disabled until a real
+ * execution channel exists (B2, 2026-11-30 闭环审计), so this is
+ * currently unreachable from the UI. Do not re-enable the input
+ * without replacing the echo below with a real invoke.
+ */
 function runCommand(command: string): void {
   const cmd = command.trim()
   if (!cmd) return

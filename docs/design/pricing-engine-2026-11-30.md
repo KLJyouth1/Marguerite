@@ -108,8 +108,9 @@
 ## §6 与既有计费模型/接线的关系
 
 - 计费模型文档（1498d4a）与计算器是**口径源头**：数字只在那里定，本引擎只实现、不改口径；回归对照见 §9。
-- P3 接线（`server/app/relay_credits.py`，正在上桥）：它是积分计费的纯计算层，接口与文件**本次未动**。关系：
+- P3 接线（`server/app/relay_credits.py`，已上桥 cdbeb37）：它是积分计费的纯计算层。关系：
   - `CREDIT_RATES` 应由价格卡推导：`rates_for_card(deepseek-flash-v1)` = flash 行（8000/400000/2000），以此类推；推导关系写进 `server/app/pricing/__init__.py` 模块文档。
+  - 运行时扣费不调本引擎（2026-11-30 闭环审计 C-B2 定稿，二选一已定）：relay 只读 `relay_credits.CREDIT_RATES`，本引擎只用于成本分析、截图定价提案与自检对照。价格卡改了，扣费不变；改扣费须按重定价流程（提前 7 天公告）改表。两套换算率不得并存：`rates_for_card` 必须逐项等于 `CREDIT_RATES` 对应行，由 `server/app/pricing/selfcheck.py` §1 锁死（自检直接读 live 的 `CREDIT_RATES` 做对照，不是抄字面值）。之所以不选“运行时查价格卡推导”：`relay_credits.py` 必须保持只依赖标准库（`relay.py` 会按文件路径独立加载它），而价格卡注册表是纯内存、未做持久化，运行时无唯一事实来源可查。
   - 预检（`decide_precheck`）、熔断（`RelayCircuitBreaker`）、重定价公告校验（`validate_repricing_notice`）继续用 P3 的实现；本引擎的 `repricing_review` 只做“是否须复核”的判断，不重复实现公告机制。
   - 底层账本仍是 token（`mt_quota_balances` / `mt_metering_ledger`），积分只活在兑换层，不进底层账本（口径不变）。
 - 汇率（`server/app/pricing/fx.py`）：只存数值 + 来源标注 + 截至日期；**不抓实时汇率**（Marguerite 不联网取价）；默认 7.00 元/美元，来源待定时诚实写清，不得编造“实时价”；换汇率时改配置重算即可。汇率源待定（见 §10）。

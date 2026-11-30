@@ -54,13 +54,11 @@ OTHER_MODEL_PRICES = {
     "qwen3.7-plus-sg": {"input_miss": 0.40, "input_hit": 0.08, "output": 1.60},
     "qwen-max-intl": {"input_miss": 1.60, "input_hit": 0.32, "output": 6.40},
 }
-# relay_credits.CREDIT_RATES 对照值（P3 接线已定表，见 relay_credits.py）。
-EXPECTED_RATES = {
-    "deepseek-flash": {"in_miss": 8000, "in_hit": 400000, "out": 2000},
-    "deepseek-v4-pro": {"in_miss": 1800, "in_hit": 54000, "out": 600},
-    "qwen3.7-plus-sg": {"in_miss": 6000, "in_hit": 30000, "out": 1500},
-    "qwen-max-intl": {"in_miss": 1500, "in_hit": 7500, "out": 370},
-}
+# 换算率对照值：直接读运行时接线层 relay_credits.CREDIT_RATES
+#（2026-11-30 闭环审计 C-B2：此前这里抄了一份字面值，表改了自检
+# 也不会红，锁是假的。现在对照源就是扣费用的那张表本身）。
+# 其余三模型参考价（计算器 PRICING 原样照抄）见 OTHER_MODEL_PRICES。
+from app.relay_credits import CREDIT_RATES as EXPECTED_RATES
 
 RESULTS: list[tuple[str, bool, str]] = []
 
@@ -94,6 +92,11 @@ def main() -> int:
             card = PriceCard(provider=provider, model=model, **prices)
         got = rates_for_card(card)
         check(f"{model} 换算率", got == expected, f"得 {got}，期望 {expected}")
+    # 绝对值锚点：flash 行必须逐字等于已定数字（防“表与卡一起改错、
+    # 对照仍通过”的共同漂移；包经济性算例另有 33.84/6.16 等锁）。
+    check("flash 换算率绝对值 8000/400000/2000",
+          EXPECTED_RATES["deepseek-flash"] == {"in_miss": 8000, "in_hit": 400000, "out": 2000},
+          f"得 {EXPECTED_RATES['deepseek-flash']}")
 
     # --- 2. 回归算例：40 元包 ---
     print("\n【2】40 元 / 2000 积分包回归算例")

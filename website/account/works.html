@@ -95,6 +95,16 @@
       <p class="ac-need">数据来源：<code>GET /api/v1/account/governance/review?kind=skill</code>（P5 管控闭环规则引擎；服务器未部署前显示“未接通”）</p>
     </div>
     <div class="ac-card">
+      <h2>我发布的作品 <span class="ac-tag">P5 已接通</span></h2>
+      <p>状态：草稿 / 已提交 / 待人工 / 已发布 / 已拒绝 / 被举报 / 恢复 / 移除 / 申诉。与后台审核队列是同一套状态机的不同视图，只读、不写状态。</p>
+      <div class="ac-table-wrap"><table class="ac-table">
+      <thead><tr><th scope="col">名称</th><th scope="col">状态</th><th scope="col">提交时间</th><th scope="col">处理人</th><th scope="col">处理时间</th></tr></thead>
+      <tbody data-gov-my-review-body data-gov-kind="demo"><tr><td colspan="5">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>GET /api/v1/account/governance/review?kind=demo</code></td></tr></tbody>
+      </table></div>
+      <p class="ac-state" data-gov-my-review-status role="status" aria-live="polite"></p>
+      <p class="ac-need">数据来源：<code>GET /api/v1/account/governance/review?kind=demo</code>（P5 管控闭环规则引擎；服务器未部署前显示“未接通”。2026-11-30 闭环审计 D-14：此前本页无渲染钩子，即使接口返回 200 也不渲染。）</p>
+    </div>
+    <div class="ac-card">
       <h2>我安装的 Skill <span class="ac-tag">未接通</span></h2>
       <p>版本与更新状态。</p>
       <p class="ac-empty">暂无数据（接口未接通）。</p>

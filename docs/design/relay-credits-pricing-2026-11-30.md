@@ -281,19 +281,30 @@ credits = max(1, ceil(in_miss / R_in_miss + in_hit / R_in_hit + out / R_out))
 
 ## §10 接线计划（按顺序，只列计划，不改代码）
 
-现状（直读原文）：`server/app/relay.py` 709 行，默认全关（`enabled=False`，
-`upstream_base_url=""`，`allowed_models=[]`，`monthly_token_limit=0`）；
-`record_usage_hook`（`:373-394`）是占位，返回 `{"recorded": False, "reason": "metering-not-wired"}`，
-不写 `mt_quota_balances`、不调 `QuotaService.consume`；预算 `monthly_token_limit` 只是“已批”门禁，
-不是实时限流（`budget_approved` 即 `monthly_token_limit > 0`，`:291-292`）；
-无重试、无熔断（docstring `:77`）；L2/L3 默认全关。`GET /api/v1/account/usage` 已实现
-（`account_api.py:93-177`），只读，不写账；`totals.unit` 恒为 `"tokens"`；台账无 `model` 字段。
+现状（2026-11-30 闭环审计 C-B1 修正：下段旧现状已过时，见本段）：
+`record_usage_hook` 已真接线（P3，提交 cdbeb37）：`server/app/relay.py`
+1399 行，`_LiveMetering`（`:485-487`）调 `QuotaService.consume`；
+每请求唯一的 `usage_id = relay:<request_id>`（`:767`，幂等）；
+结算点在 `relay_chat_completions`（`:1349`）；失败请求 0 扣（无上游
+usage 即不结算，`:755-757`）；`QUOTA_EXCEEDED` 时封顶扣余额、缺口记
+递延（`:860` 起，调 `record_deferred_debt`）。`GET /api/v1/account/usage`
+已实现（`account_api.py:93-177`），只读，不写账；`totals.unit` 恒为
+`"tokens"`；台账无 `model` 字段。旧现状（relay.py 709 行、hook 是占位、
+返回 `metering-not-wired`）是接线前的快照，已作废。
+
+> 旧现状原文（已作废，留档备查）：`server/app/relay.py` 709 行，默认全关
+> （`enabled=False`，`upstream_base_url=""`，`allowed_models=[]`，
+> `monthly_token_limit=0`）；`record_usage_hook`（`:373-394`）是占位，返回
+> `{"recorded": False, "reason": "metering-not-wired"}`，不写
+> `mt_quota_balances`、不调 `QuotaService.consume`；预算 `monthly_token_limit`
+> 只是“已批”门禁，不是实时限流（`budget_approved` 即 `monthly_token_limit > 0`，
+> `:291-292`）；无重试、无熔断（docstring `:77`）；L2/L3 默认全关。
 
 1. **先定口径（Noah / 后端定夺）**：换算表（§3.2）、计费时点（响应后结算，§3.3）、
    失败不扣费规则（§8）、relay 用哪个 `overage_policy`。其中“订阅内用量与中转调用
    是否分开算”已定（见 §13 决定 1：订阅额度先扣、超出走积分、账本分开记）。
    口径不定，后面都接不上。
-2. **`server/app/relay.py:373-394` `record_usage_hook`**——改占位为真接线：从 `identity` 取 `user_id`
+2. ~~**`server/app/relay.py:373-394` `record_usage_hook`**——改占位为真接线~~（已完成，P3 cdbeb37；见本节现状段）：从 `identity` 取 `user_id`
    后经 `mt_memberships` 查组织归属（`account_api.py:122-129` 有现成写法可复用），按模型查换算表
    把上游 `usage.total_tokens` 换算成扣减量，调 `QuotaService.consume`
    （`server/app/multitenant/quota.py:122-127`，签名

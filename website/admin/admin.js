@@ -2,13 +2,20 @@
  *
  * 只做三件纯前端的事，不写业务逻辑、不写假数据、不调任何写接口：
  *   1. 登录态探针：同源 GET /api/v1/auth/session（只读），按诚实口径
- *      （401 → 登录引导；404 → 接口未部署；其他失败 → 显示状态码；
- *      网络不可达 → 接口不可达；字段缺失 → “接口未返回该字段”）写横幅。
+ *      写横幅。注意该接口对匿名永远返回 200 + {authenticated:false}
+ *      （见 server/app/multitenant/api.py session_snapshot），不抛 401，
+ *      所以守卫按响应里的 authenticated 字段判定，不靠 401 分支
+ *      （2026-11-30 闭环审计 D-03：旧的“只有 401 才隐藏数据区”不可达）。
+ *      401 分支保留作兜底（代理或将来服务端改口径时仍生效）。
+ *      角色从 memberships 的 role 推导，缺失时明示，不编角色。
  *      探针只决定横幅与登录引导的显隐；所有数据卡片、列表、按钮的
  *      “未接通”状态写死在 HTML 里，不由探针结果改变。
  *   2. 全局搜索：只搜页面名与分区名直达（纯前端）；对象搜索未接通。
  *   3. 快捷区：最近访问与已固定页面只存本机 localStorage，不上传。
- * 登录页的登录 / 注册 tab 切换也在此文件里（只切显隐，不做假登录）。
+ * 登录页的登录 / 注册 tab 切换也在此文件里；登录页表单提交走
+ * wireLoginForms：凭据以 JSON POST 到 /api/v1/auth/login（登录）与
+ * /api/v1/auth/register（注册），成功后进后台总览，失败当场明示，
+ * 密码绝不进 URL（2026-11-30 闭环审计 E-W-01/D-04）。
  */
 (function () {
   'use strict';
@@ -166,7 +173,79 @@
     });
   }
 
-  /* 登录态探针：只决定横幅文案与 401 时的登录引导显隐。 */
+  /* 登录页表单提交：真实登录（JSON POST），只在 login.html 上接线。
+   * 成功后进后台总览 index.html；失败当场写横幅，不导航、不伪造。 */
+  function authErrorText(r, body) {
+    if (body && typeof body === 'object') {
+      var d = body.detail;
+      if (d && typeof d === 'object') return (d.message || d.code || '') + (d.code ? '（' + d.code + '）' : '');
+      if (typeof d === 'string' && d) return d;
+      if (body.message) return body.message;
+      if (body.code) return String(body.code);
+    }
+    return '接口返回 HTTP ' + (r && r.status ? r.status : '错误');
+  }
+  function wireLoginForms() {
+    var loginForm = document.getElementById('panel-login');
+    var registerForm = document.getElementById('panel-register');
+    if (!loginForm && !registerForm) return;
+    if (typeof fetch !== 'function') return;
+    function submit(mode, form, url, body) {
+      var btn = form.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      setAuth('loading', mode === 'login' ? '正在登录…' : '正在注册…');
+      fetch(url, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(body)
+      }).then(function (r) {
+        if (!r.ok) {
+          return r.json().catch(function () { return null; }).then(function (parsed) {
+            throw new Error(authErrorText(r, parsed));
+          });
+        }
+        return r.json().catch(function () { return {}; });
+      }).then(function () {
+        setAuth('ok', '登录成功，正在进入后台总览…');
+        window.location.href = 'index.html';
+      }).catch(function (err) {
+        if (err && err.message && err.message.indexOf('Failed to fetch') !== -1) {
+          setAuth('error', '登录接口未接通：后端不可达（未部署或网络不可达），凭据未发送、未保存。');
+        } else {
+          setAuth('error', (mode === 'login' ? '登录失败：' : '注册失败：') + (err && err.message ? err.message : '接口返回错误。') + '未登录。');
+        }
+        if (btn) btn.disabled = false;
+      });
+    }
+    if (loginForm) {
+      loginForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        submit('login', loginForm, '/api/v1/auth/login', {
+          email: document.getElementById('adminLoginEmail').value.trim(),
+          password: document.getElementById('adminLoginPassword').value,
+          device_name: 'browser'
+        });
+      });
+    }
+    if (registerForm) {
+      registerForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var pw = document.getElementById('adminRegPassword').value;
+        if (pw.length < 12) {
+          setAuth('error', '注册失败：密码至少 12 位。未注册。');
+          return;
+        }
+        submit('register', registerForm, '/api/v1/auth/register', {
+          email: document.getElementById('adminRegEmail').value.trim(),
+          password: pw,
+          org_name: document.getElementById('adminRegOrg').value.trim(),
+          device_name: 'browser', display_name: '', agreements: []
+        });
+      });
+    }
+  }
+
+  /* 登录态探针：只决定横幅文案与登录引导的显隐。 */
   function setAuth(state, message) {
     var el = $('[data-admin-auth]');
     if (!el) return;
@@ -208,8 +287,26 @@
       })
       .then(function (session) {
         if (session == null) return;
-        var role = session.role || session.role_name || session.user_role || null;
-        setAuth('ok', '会话接口返回成功；当前角色：' + text(role) + '。角色过滤与权限 enforcement 需后端角色接口，未接通前导航按全部角色展示结构。');
+        /* D-03：session 端点对匿名永远返回 200 + {authenticated:false}，
+         * 不抛 401，所以守卫按 authenticated 字段判定（401 分支只是兜底）。
+         * 角色从 memberships 推导；接口不返回 role 字段时明示，不编造。 */
+        if (session.authenticated !== true) {
+          if (isLoginPage) {
+            setAuth('unauthenticated', '当前未登录；请在下方使用与个人中心同一套登录。');
+          } else {
+            setAuth('unauthenticated', '未登录：请先登录后再查看。');
+            if (login) login.hidden = false;
+            if (data) data.hidden = true;
+          }
+          return;
+        }
+        var roles = [];
+        (session.memberships || []).forEach(function (m) {
+          var r = m && (m.role || m.role_name || m.user_role);
+          if (r && roles.indexOf(r) === -1) roles.push(r);
+        });
+        var who = session.user && (session.user.email || session.user.display_name || session.user.name);
+        setAuth('ok', '已登录' + (who ? '（' + who + '）' : '') + '；角色：' + (roles.length ? roles.join('、') : text(null)) + '。角色过滤与权限 enforcement 需后端角色接口，未接通前导航按全部角色展示结构。');
       })
       .catch(function () {
         setAuth('error', '登录态接口不可达：请检查网络或稍后再试；本页只展示页面结构，所有数据标“未接通”。');
@@ -221,6 +318,7 @@
     renderShortcuts();
     wireSearch();
     wireLoginTabs();
+    wireLoginForms();
     probeSession();
   }
 

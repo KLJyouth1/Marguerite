@@ -95,9 +95,12 @@ export const sharedRoutes: RouteRecordRaw[] = [
   { path: '/chat/new',  name: 'chat-new',  component: ChatView,      meta: { title: 'Chat', icon: 'chat', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'chat' } },
   // Task workspace: the delivery-pipeline surface (steps + deliverables +
   // quality gate). It is a first-class Work destination (primary rail) so it is
-  // discoverable exactly like /skills, /cron and /usage — a URL-only route was
-  // effectively unreachable (no rail row, no push('/task') anywhere). It never
-  // becomes the landing page: defaultRootRedirect() still returns /chat.
+  // discoverable exactly like /skills, /cron and /usage. It is reachable via
+  // mode switch: Work 模式的 defaultRoute 就是 '/task'（workspaceMode.ts），
+  // WorkspaceModeSwitcher 会 router.push 到它。（2026-11-30 闭环审计 B-03：
+  // 旧注释“a URL-only route was effectively unreachable (no rail row, no
+  // push('/task') anywhere)”已过时。）It never becomes the landing page:
+  // defaultRootRedirect() still returns /chat.
   { path: '/task',      name: 'task',      component: TaskWorkspaceView, meta: { title: 'Task', titleKey: 'task.title', group: 'Work', icon: 'listChecks', nav: 'primary', navOrder: 35, navLabelKey: 'task.title', platforms: ['web', 'desktop'] } },
   // Task ledger: 一等 Work 目的地（navOrder 12，紧跟在顶部「新建任务」之后）。
   // 2026-11-02 A6：此前它只挂在折叠「工作」组里且标签叫「会话」，页面 H1 却是

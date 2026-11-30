@@ -22,6 +22,8 @@ import { useRouterVisualEffectsPreference } from '@/composables/useRouterVisualE
 import { useComposerFloatingPreference } from '@/composables/useComposerFloatingPreference'
 import { ambience, ambienceState } from '@/composables/useAmbience'
 import GlassLab from '@/components/settings/GlassLab.vue'
+import { invoke as tauriInvoke } from '@tauri-apps/api/core'
+import MallowSettingsToggle from '@/components/marguerite/MallowSettingsToggle.vue'
 import {
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
@@ -639,6 +641,12 @@ onBeforeUnmount(stopCustomStepRepeat)
         />
       </div>
     </div>
+
+    <!-- Mallow 桌宠开关（A-04，2026-11-30 闭环审计）：组件本身早已接线
+         正确（读写偏好键 marguerite.mallow-pet.prefs.v1），设置页 0 引用
+         是唯一断点；这里只做一行挂载。无 invoke 时组件只写偏好并明示
+         下次启动生效，桌面端传 tauriInvoke 即时生效。 -->
+    <MallowSettingsToggle :invoke="tauriInvoke" />
   </section>
 </template>
 

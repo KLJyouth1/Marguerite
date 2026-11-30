@@ -17,6 +17,9 @@
 与 ``relay_credits.py``（P3 接线纯计算层）的关系：
 - 本引擎是通用化层，``relay_credits.py`` 是已落地的专用接线层；
   **本引擎不改 ``relay_credits.py`` 的任何接口与文件。**
+- 运行时扣费不调本引擎（2026-11-30 闭环审计 C-B2 定稿）：relay 只
+  读 ``relay_credits.CREDIT_RATES``；本引擎只用于成本分析、截图定价
+  提案与自检对照。价格卡改了，扣费不变；改扣费须按重定价流程改表。
 - ``relay_credits.CREDIT_RATES`` 应能由价格卡推导：对任意价格卡，
   ``tokens_per_credit(参考价)``（参考价 = 有峰谷时取峰时价、无峰谷时
   取 flat 价）算出的换算率，与 ``CREDIT_RATES`` 的对应值一致

@@ -9,9 +9,12 @@
   Marguerite 官网登录 / 注册页（新增，2026-11-29 官网改版）。
   官网此前没有独立登录页：登录/注册是页头挂件，由 website/site-auth.js 渲染，
   入口是 /account/?mode=login 与 /account/?mode=register；登录态只由
-  GET /api/v1/auth/session 判定。本页是“视觉稿 + 真实入口”：表单
-  action="/account/" method="get"，带 mode=login / register 隐藏字段，
-  与 site-auth.js 的链接一致。没有新造登录接口、没有假登录、没有写死账号。
+  GET /api/v1/auth/session 判定。本页是真实入口：表单不再走 GET 提交
+  （2026-11-30 闭环审计 E-W-01/D-04：GET 会把密码放进 URL 查询串），
+  改为 JS 以 JSON POST 到真实接口 POST /api/v1/auth/login（登录）与
+  POST /api/v1/auth/register（注册，见 server/app/multitenant/api.py），
+  成功后凭会话 Cookie 进 /account/；接口不可达或报错时当场明示原因，
+  不做假登录、不保存密码。密码框不带 name，任何情况下都不进 URL。
   页脚雏菊：assets/brand-bloom.js 全文原样内嵌；黑色小屋未在 website/ 代码里
   定位到，本页没有凭空造一个（见 WEBSITE-AUDIT.md §2.5 / CABIN-FINDING.md）。
 -->
@@ -117,8 +120,7 @@ a:hover{text-decoration:underline}
     <p class="status" data-auth-status role="status" aria-live="polite">正在确认登录状态…（由同源会话接口判定；后端不可达时不谎报已登录。）</p>
 
     <p data-login-host-note role="status" hidden></p>
-    <form id="panel-login" role="tabpanel" aria-labelledby="tab-login" action="/account/" method="get" novalidate>
-      <input type="hidden" name="mode" value="login">
+    <form id="panel-login" role="tabpanel" aria-labelledby="tab-login" method="post" novalidate>
       <div class="field">
         <label for="loginEmail">邮箱</label>
         <input id="loginEmail" name="email" type="email" autocomplete="email" placeholder="name@example.com" required>
@@ -127,7 +129,7 @@ a:hover{text-decoration:underline}
       <div class="field">
         <label for="loginPassword">密码</label>
         <div class="pw">
-          <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="输入密码" required minlength="8">
+          <input id="loginPassword" type="password" autocomplete="current-password" placeholder="输入密码" required minlength="8">
           <button type="button" data-toggle-pw="loginPassword" aria-label="显示或隐藏密码">显示</button>
         </div>
         <p class="err" data-err="loginPassword" hidden></p>
@@ -136,8 +138,7 @@ a:hover{text-decoration:underline}
       <div class="meta"><span>还没有账户？<a href="#" data-goto-tab="register">去注册</a></span><a href="/account/?mode=login">忘记密码</a></div>
     </form>
 
-    <form id="panel-register" role="tabpanel" aria-labelledby="tab-register" action="/account/" method="get" novalidate hidden>
-      <input type="hidden" name="mode" value="register">
+    <form id="panel-register" role="tabpanel" aria-labelledby="tab-register" method="post" novalidate hidden>
       <div class="field">
         <label for="regName">称呼</label>
         <input id="regName" name="name" type="text" autocomplete="nickname" placeholder="别人怎么称呼你" required maxlength="40">
@@ -150,23 +151,30 @@ a:hover{text-decoration:underline}
         <p class="err" data-err="regEmail" hidden></p>
       </div>
       <div class="field">
+        <label for="regOrg">组织名</label>
+        <input id="regOrg" name="org_name" type="text" autocomplete="organization" placeholder="注册后归属的组织（必填）" required maxlength="200">
+        <p class="hint">注册接口必填：新账号归属该组织，配额由组织管理员配置。</p>
+        <p class="err" data-err="regOrg" hidden></p>
+      </div>
+      <div class="field">
         <label for="regPassword">密码</label>
         <div class="pw">
-          <input id="regPassword" name="password" type="password" autocomplete="new-password" placeholder="至少 8 位" required minlength="8">
+          <input id="regPassword" type="password" autocomplete="new-password" placeholder="至少 12 位" required minlength="12">
           <button type="button" data-toggle-pw="regPassword" aria-label="显示或隐藏密码">显示</button>
         </div>
         <p class="err" data-err="regPassword" hidden></p>
       </div>
       <div class="field">
         <label for="regPassword2">确认密码</label>
-        <input id="regPassword2" type="password" autocomplete="new-password" placeholder="再输入一次密码" required minlength="8">
+        <input id="regPassword2" type="password" autocomplete="new-password" placeholder="再输入一次密码" required minlength="12">
         <p class="err" data-err="regPassword2" hidden></p>
       </div>
       <button class="btn" type="submit">注册账户</button>
       <div class="meta"><span>已有账户？<a href="#" data-goto-tab="login">去登录</a></span><span>注册即表示同意服务条款与隐私说明</span></div>
     </form>
 
-    <p class="form-note">提交后进入现有账户入口 <code>/account/?mode=login</code> 或 <code>/account/?mode=register</code>；登录态由 <code>GET /api/v1/auth/session</code> 判定。本页不保存密码、不做假登录。</p>
+    <p class="form-note">提交后凭据以 JSON POST 到 <code>/api/v1/auth/login</code> 或 <code>/api/v1/auth/register</code>（同源，不进 URL、不进浏览器历史）；成功后凭会话 Cookie 进入 <code>/account/</code>，登录态由 <code>GET /api/v1/auth/session</code> 判定。本页不保存密码、不做假登录。未启用 JavaScript 时表单无法提交登录——请启用后重试。</p>
+    <noscript><p class="form-note">登录需要启用 JavaScript：凭据以 JSON POST 到同源登录接口，不进 URL；未启用时无法登录。</p></noscript>
   </section>
 </main>
 
@@ -177,8 +185,11 @@ a:hover{text-decoration:underline}
 </footer>
 
 <script>
-/* 登录/注册页行为：仅限本页交互（切签、密码可见、表单校验）。
-   会话判定仍由 GET /api/v1/auth/session 负责，本页不伪造登录态。 */
+/* 登录/注册页行为：切签、密码可见、表单校验，以及凭据提交。
+   提交是真实登录：JSON POST 到同源接口（登录 /api/v1/auth/login，
+   注册 /api/v1/auth/register），成功后进 /account/；接口不可达或
+   报错时当场明示原因，不导航、不伪造已登录。密码只在请求体里，
+   绝不进 URL 查询串。会话判定仍由 GET /api/v1/auth/session 负责。 */
 (function () {
   'use strict';
   var status = document.querySelector('[data-auth-status]');
@@ -218,18 +229,71 @@ a:hover{text-decoration:underline}
     var email = form.querySelector('input[type="email"]');
     if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email.value.trim())) { setErr(email.id, '请输入有效的邮箱地址。'); ok = false; } else if (email) setErr(email.id, '');
     var pw = form.querySelector('#loginPassword, #regPassword');
-    if (pw && pw.value.length < 8) { setErr(pw.id, '密码至少 8 位。'); ok = false; } else if (pw) setErr(pw.id, '');
+    var minPw = mode === 'register' ? 12 : 8;
+    if (pw && pw.value.length < minPw) { setErr(pw.id, '密码至少 ' + minPw + ' 位。'); ok = false; } else if (pw) setErr(pw.id, '');
     if (mode === 'register') {
       var name = document.getElementById('regName');
       if (!name.value.trim()) { setErr('regName', '请填写称呼。'); ok = false; } else setErr('regName', '');
+      var org = document.getElementById('regOrg');
+      if (!org.value.trim()) { setErr('regOrg', '请填写组织名。'); ok = false; } else setErr('regOrg', '');
       var pw2 = document.getElementById('regPassword2');
       if (pw2.value !== document.getElementById('regPassword').value) { setErr('regPassword2', '两次输入的密码不一致。'); ok = false; } else setErr('regPassword2', '');
     }
     return ok;
   }
+  function authErrorText(r, body) {
+    if (body && typeof body === 'object') {
+      var d = body.detail;
+      if (d && typeof d === 'object') return (d.message || d.code || '') + (d.code ? '（' + d.code + '）' : '');
+      if (typeof d === 'string' && d) return d;
+      if (body.message) return body.message;
+      if (body.code) return String(body.code);
+    }
+    return '接口返回 HTTP ' + (r && r.status ? r.status : '错误');
+  }
+  /* 真实提交：凭据只走 JSON 请求体。任何失败都不导航、不写已登录。 */
+  function submitAuth(mode) {
+    var form = panels[mode];
+    if (!validate(form, mode)) { if (status) status.textContent = '请先修正表单里标红的问题。'; return; }
+    var btn = form.querySelector('button[type="submit"]');
+    var email = form.querySelector('input[type="email"]').value.trim();
+    var body, url;
+    if (mode === 'login') {
+      url = '/api/v1/auth/login';
+      body = { email: email, password: document.getElementById('loginPassword').value, device_name: 'browser' };
+    } else {
+      url = '/api/v1/auth/register';
+      body = { email: email, password: document.getElementById('regPassword').value, org_name: document.getElementById('regOrg').value.trim(), device_name: 'browser', display_name: document.getElementById('regName').value.trim(), agreements: [] };
+    }
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = mode === 'login' ? '正在登录…' : '正在注册…';
+    fetch(url, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      if (!r.ok) {
+        return r.json().catch(function () { return null; }).then(function (parsed) {
+          throw new Error(authErrorText(r, parsed));
+        });
+      }
+      return r.json().catch(function () { return {}; });
+    }).then(function () {
+      if (status) status.textContent = '登录成功，正在进入账户中心…';
+      location.href = '/account/';
+    }).catch(function (err) {
+      if (err && err.message && err.message.indexOf('Failed to fetch') !== -1) {
+        if (status) status.textContent = '登录接口未接通：后端不可达（未部署或网络不可达），凭据未发送、未保存。';
+      } else if (status) {
+        status.textContent = (mode === 'login' ? '登录失败：' : '注册失败：') + (err && err.message ? err.message : '接口返回错误。') + '未登录。';
+      }
+      if (btn) btn.disabled = false;
+    });
+  }
   Object.keys(panels).forEach(function (mode) {
     panels[mode].addEventListener('submit', function (e) {
-      if (!validate(panels[mode], mode)) { e.preventDefault(); if (status) status.textContent = '请先修正表单里标红的问题。'; }
+      e.preventDefault();
+      submitAuth(mode);
     });
   });
   /* 初始签：?mode=register 打开注册；否则登录。登录态只读接口，不写结论。 */
@@ -244,7 +308,7 @@ a:hover{text-decoration:underline}
     if (user && (user.email || user.name)) status.textContent = '你已登录（' + (user.email || user.name) + '），可直接进入账户中心。';
     else status.textContent = '未登录。请登录或注册后查看你的订单与许可。';
   }).catch(function () {
-    if (status) status.textContent = '暂时无法确认登录状态（接口不可达）。表单仍可提交到现有账户入口，不谎报已登录。';
+    if (status) status.textContent = '暂时无法确认登录状态（接口不可达）。登录需调用同源登录接口；接口不可达时提交会如实报错，不谎报已登录。';
   });
 })();
 </script>
