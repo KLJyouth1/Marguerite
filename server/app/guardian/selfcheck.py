@@ -476,6 +476,78 @@ def main() -> int:
     check("p6-weekly-review-no-data",
           douyin.weekly_review([], own_median={})["archived"] is False)
 
+    print("== 13a. 阶段 4 第 1 批（P6）：日常运营、数媒运营 ==")
+    from guardian import subagents  # noqa: E402
+    check("p6-batches-1-4",
+          subagents.batch_agents(1) == ("agent-daily-ops", "agent-media-ops")
+          and subagents.batch_agents(2) == ("agent-opinion", "agent-risk")
+          and subagents.batch_agents(3) == ("agent-eco", "agent-user")
+          and subagents.batch_agents(4) == ("agent-finance", "agent-platform",
+                                            "agent-security"))
+    check("p6-batch-of-finance", subagents.batch_of("agent-finance") == 4)
+    try:
+        subagents.batch_agents(5)
+        check("p6-batch-unknown-blocked", False, "未抛错")
+    except ValueError:
+        check("p6-batch-unknown-blocked", True)
+    # 第 1 批工具 allow-list：逐项放行、默认谁都不能调、禁止清单过检。
+    treg4 = tools.ToolRegistry()
+    names1 = subagents.register_batch_tools(treg4, 1)
+    check("p6-batch1-tools-registered",
+          set(names1) == {"content-library-read", "schedule-read-write-reversible",
+                          "analytics-read", "review-feed-read", "reply-draft-write",
+                          "local-spec-check", "share-handoff", "video-data-read",
+                          "publish-state-write"})
+    ok_call, _ = treg4.check_call(tools.ToolCallRequest(
+        caller="agent-media-ops", tool_name="share-handoff", arguments={}))
+    check("p6-allow-list-owner-only", ok_call)
+    ok_call2, _ = treg4.check_call(tools.ToolCallRequest(
+        caller="agent-daily-ops", tool_name="share-handoff", arguments={}))
+    check("p6-allow-list-other-denied", not ok_call2)
+    # share-handoff 是对外动作：风险档 EXTERNAL，姿态 IN_THE_LOOP。
+    rec = treg4.get("share-handoff")
+    check("p6-share-handoff-risk-posture",
+          rec is not None and rec.risk == tools.RiskTier.EXTERNAL_OR_MONEY
+          and rec.posture == tools.Posture.IN_THE_LOOP)
+    # 任务单模板：四要素齐全；缺要素不得派发。
+    sup4 = orchestrator.Supervisor()
+    sheet4 = subagents.build_agent_task_sheet(
+        sup4, "agent-media-ops",
+        goal="为一条已批准视频生成发布准备包并递交",
+        output_format="发布准备包 + 递交记录（share_id、递交时间）",
+        boundary="只准备与递交；点发布永远是 Noah 在抖音内亲自做")
+    check("p6-agent-task-sheet-valid",
+          orchestrator.validate_task_sheet(sheet4) == []
+          and "video.create" in sheet4.tools_and_sources)
+    # 影子跑 → 启用：kill-switch 未验证不能启用；无观察记录不能启用；非 Noah 不能批。
+    rt = subagents.SubagentRuntime()
+    check("p6-runtime-default-disabled",
+          rt.state("agent-daily-ops").status == subagents.AgentStatus.DISABLED)
+    rt.activate_shadow("agent-daily-ops", run_id="run-shadow-1")
+    check("p6-shadow-start",
+          rt.state("agent-daily-ops").status == subagents.AgentStatus.SHADOW)
+    try:
+        rt.promote_from_shadow("agent-daily-ops", approved_by="noah")
+        check("p6-promote-blocked-no-killswitch", False, "未抛错")
+    except ValueError:
+        check("p6-promote-blocked-no-killswitch", True)
+    rt.verify_kill_switch("agent-daily-ops", drill_note="停用开关演练一次")
+    try:
+        rt.promote_from_shadow("agent-daily-ops", approved_by="noah")
+        check("p6-promote-blocked-no-observation", False, "未抛错")
+    except ValueError:
+        check("p6-promote-blocked-no-observation", True)
+    rt.record_shadow_observation("agent-daily-ops", "影子跑观察：排期 1 条，无写操作")
+    try:
+        rt.promote_from_shadow("agent-daily-ops", approved_by="someone")
+        check("p6-promote-blocked-non-noah", False, "未抛错")
+    except ValueError:
+        check("p6-promote-blocked-non-noah", True)
+    rt.promote_from_shadow("agent-daily-ops", approved_by="noah")
+    check("p6-promote-ok",
+          rt.state("agent-daily-ops").status == subagents.AgentStatus.RUNNING
+          and rt.state("agent-daily-ops").kill_switch_verified)
+
     print(f"\n通过 {len(PASSES)} 项，失败 {len(FAILURES)} 项")
     if FAILURES:
         print("失败项：" + ", ".join(FAILURES))
