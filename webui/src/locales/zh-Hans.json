@@ -10876,6 +10876,74 @@
         "template": "缺脚手架模板与依赖缓存。",
         "visual": "视觉验收（截图基线）未接入。"
       }
+    },
+    "ark": {
+      "field": {
+        "projectSlug": "项目 slug",
+        "projectName": "项目名",
+        "input": "想法 / 需求 / 任务",
+        "arkRoot": "方舟目录"
+      }
+    },
+    "arkDirection": {
+      "name": "方舟：方向制定",
+      "desc": "把模糊想法变成“做还是不做、做成什么样”的书面决定。",
+      "action": {
+        "decide": "方向决策"
+      },
+      "degraded": "方舟方向制定仅声明，未接通执行器。",
+      "blocker": {
+        "executor": "packs.execute 的 ark-direction 执行器未接线（阶段 4 联调）。",
+        "files": "本地 ark/ 文件读写链路未接线（面板只读自选文件）。"
+      }
+    },
+    "arkRequirements": {
+      "name": "方舟：需求分析",
+      "desc": "把方向决定拆成可验收的需求清单与范围边界。",
+      "action": {
+        "specify": "需求拆解"
+      },
+      "degraded": "方舟需求分析仅声明，未接通执行器。",
+      "blocker": {
+        "executor": "packs.execute 的 ark-requirements 执行器未接线（阶段 4 联调）。",
+        "files": "本地 ark/ 文件读写链路未接线（面板只读自选文件）。"
+      }
+    },
+    "arkDevelop": {
+      "name": "方舟：开发",
+      "desc": "按任务拆解推进实现，边做边记日志、边更新进度。",
+      "action": {
+        "build": "按任务开发"
+      },
+      "degraded": "方舟开发仅声明，未接通执行器。",
+      "blocker": {
+        "executor": "packs.execute 的 ark-develop 执行器未接线（阶段 4 联调）。",
+        "files": "本地 ark/ 文件读写链路未接线（面板只读自选文件）。"
+      }
+    },
+    "arkTest": {
+      "name": "方舟：测试",
+      "desc": "按检查清单验证功能与质量门，不合格不进入验收。",
+      "action": {
+        "verify": "质量门验证"
+      },
+      "degraded": "方舟测试仅声明，未接通执行器。",
+      "blocker": {
+        "executor": "packs.execute 的 ark-test 执行器未接线（阶段 4 联调）。",
+        "files": "本地 ark/ 文件读写链路未接线（面板只读自选文件）。"
+      }
+    },
+    "arkAccept": {
+      "name": "方舟：验收",
+      "desc": "对照需求逐项验收，决定发布、返工或归档，收尾成档。",
+      "action": {
+        "accept": "验收归档"
+      },
+      "degraded": "方舟验收仅声明，未接通执行器。",
+      "blocker": {
+        "executor": "packs.execute 的 ark-accept 执行器未接线（阶段 4 联调）。",
+        "files": "本地 ark/ 文件读写链路未接线（面板只读自选文件）。"
+      }
     }
   },
   "studio": {
@@ -11598,5 +11666,93 @@
       "errorUnauthenticated": "未登录：请先登录后再查看许可。",
       "errorUnavailable": "许可接口不可用，暂无法显示。"
     }
+  },
+  "arkPanel": {
+    "title": "协作方舟",
+    "subtitle": "方向 → 需求 → 开发 → 测试 → 验收 · 本地 Markdown 是唯一事实来源",
+    "loadLabel": "读取本地 ark/ 文件",
+    "ignored": "已忽略 {count} 个非方舟文件（{files}）",
+    "sourceHost": "数据来源：宿主传入的本地 ark/ 快照。",
+    "sourcePicked": "数据来源：你刚选中的 {count} 个项目的本地 Markdown 文件（本机解析，未上传）。",
+    "emptyTitle": "还没有读到任何方舟项目。",
+    "emptyBody1": "把模板（docs/design/ark-skills/templates/）复制到本地 ark/projects/<项目-slug>/，按模板填好 01-direction.md、02-requirements.md、03-tasks.md 与 worklog.md，再用上面入口选中这些 .md 文件即可看到面板。",
+    "emptyBody2": "自动发现你机器上的 ark/ 目录尚未接线（没有这条后端接口），也不会替你猜项目在哪；选中文件前这里一直是空的，这是真实状态，不是故障。",
+    "viewsLabel": "面板视图",
+    "views": {
+      "overview": "总览",
+      "project": "单项目",
+      "log": "日志"
+    },
+    "stage": "阶段",
+    "status": "状态",
+    "progress": "进度",
+    "noTasks": "未知（无任务）",
+    "lastActive": "最后活跃",
+    "idleDays": "停滞 {days} 天",
+    "unknown": "未知",
+    "mallow": "Mallow 娃娃",
+    "noSignal": "未接信号",
+    "tier": {
+      "ok": "正常",
+      "remind": "提醒",
+      "warn": "警告",
+      "risk": "烂尾风险"
+    },
+    "mallowState": {
+      "working": "工作中",
+      "done": "完成",
+      "celebrate": "庆祝",
+      "error": "出错",
+      "thinking": "思考",
+      "idle": "未接信号"
+    },
+    "openProject": "打开项目",
+    "halfDone": "半成品区",
+    "noStalled": "没有停滞项目：全部项目 7 天内都有更新。",
+    "nextStep": "下一步",
+    "notRecorded": "（日志中未记录）",
+    "today": "今日事项",
+    "noToday": "今日无进行中任务。",
+    "weekly": "半成品周报",
+    "weeklyMoved": "本周动了：{items}",
+    "weeklyMovedNone": "本周动了：无",
+    "weeklyStalled": "又停了一周：{items}",
+    "weeklyStalledNone": "又停了一周：无上周档位记录，暂不显示",
+    "weeklyRescue": "本周建议先救哪一个（只救一个）：{name}",
+    "weeklyRescueNone": "本周建议先救哪一个（只救一个）：本周无停滞项目，不用救",
+    "projectLabel": "项目",
+    "pipelineLabel": "阶段流水线",
+    "stageName": {
+      "direction": "方向",
+      "requirements": "需求",
+      "develop": "开发",
+      "test": "测试",
+      "accept": "验收"
+    },
+    "boardLabel": "任务看板",
+    "column": {
+      "todo": "待办",
+      "inProgress": "进行中",
+      "toVerify": "待验证",
+      "done": "已完成"
+    },
+    "columnEmpty": "无",
+    "estimate": "预计 {estimate}",
+    "notFilled": "未填",
+    "risks": "风险与阻塞",
+    "noRisks": "无阻塞，档位正常。",
+    "blockedItem": "阻塞：{task}",
+    "idleTier": "停滞 {days} 天，档位：{tier}",
+    "resume": "断点续做摘要",
+    "resumeWhere": "上次做到哪",
+    "resumeNext": "下一步是什么",
+    "resumeBlockers": "阻塞是什么",
+    "resumeFiles": "关键文件",
+    "resumeDecisions": "关键决策",
+    "noBlockedRecord": "暂无记录的阻塞",
+    "logNote": "下面是 worklog.md 的只读渲染。写回日志未接线：要追加日志请在编辑器里改 ark/projects/{slug}/worklog.md，改完重新选文件读取。",
+    "noLog": "该项目还没有日志条目。",
+    "loadErrorNoArk": "选中的文件里没有可识别的方舟文件（需要 01-direction.md / 03-tasks.md / worklog.md 其中之一，且放在项目文件夹下）。",
+    "loadErrorRead": "读取文件失败：{error}"
   }
 }

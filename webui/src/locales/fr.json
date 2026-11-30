@@ -10876,6 +10876,74 @@
         "template": "Pas de modèles ni de cache de dépendances.",
         "visual": "Acceptation visuelle (captures de référence) non branchée."
       }
+    },
+    "ark": {
+      "field": {
+        "projectSlug": "Slug du projet",
+        "projectName": "Nom du projet",
+        "input": "Idée / exigences / tâche",
+        "arkRoot": "Dossier Ark"
+      }
+    },
+    "arkDirection": {
+      "name": "Arche : Direction",
+      "desc": "Transforme une idée vague en une décision écrite : lancer, différer ou abandonner.",
+      "action": {
+        "decide": "Décider la direction"
+      },
+      "degraded": "Arche Direction est seulement déclarée — aucun exécuteur connecté.",
+      "blocker": {
+        "executor": "Aucun exécuteur packs.execute pour ark-direction (intégration à l'étape 4).",
+        "files": "Aucun lien de lecture/écriture des fichiers ark/ locaux (le panneau lit uniquement les fichiers choisis)."
+      }
+    },
+    "arkRequirements": {
+      "name": "Arche : Exigences",
+      "desc": "Décompose la décision de direction en une liste d'exigences vérifiables et un périmètre.",
+      "action": {
+        "specify": "Décomposer les exigences"
+      },
+      "degraded": "Arche Exigences est seulement déclarée — aucun exécuteur connecté.",
+      "blocker": {
+        "executor": "Aucun exécuteur packs.execute pour ark-requirements (intégration à l'étape 4).",
+        "files": "Aucun lien de lecture/écriture des fichiers ark/ locaux (le panneau lit uniquement les fichiers choisis)."
+      }
+    },
+    "arkDevelop": {
+      "name": "Arche : Développement",
+      "desc": "Fait avancer l'implémentation par tâches, en journalisant et en mettant à jour la progression.",
+      "action": {
+        "build": "Développer par tâches"
+      },
+      "degraded": "Arche Développement est seulement déclarée — aucun exécuteur connecté.",
+      "blocker": {
+        "executor": "Aucun exécuteur packs.execute pour ark-develop (intégration à l'étape 4).",
+        "files": "Aucun lien de lecture/écriture des fichiers ark/ locaux (le panneau lit uniquement les fichiers choisis)."
+      }
+    },
+    "arkTest": {
+      "name": "Arche : Tests",
+      "desc": "Vérifie selon la liste de contrôle et la grille qualité ; rien d'insuffisant n'entre en acceptation.",
+      "action": {
+        "verify": "Vérifier la grille qualité"
+      },
+      "degraded": "Arche Tests est seulement déclarée — aucun exécuteur connecté.",
+      "blocker": {
+        "executor": "Aucun exécuteur packs.execute pour ark-test (intégration à l'étape 4).",
+        "files": "Aucun lien de lecture/écriture des fichiers ark/ locaux (le panneau lit uniquement les fichiers choisis)."
+      }
+    },
+    "arkAccept": {
+      "name": "Arche : Acceptation",
+      "desc": "Vérifie chaque exigence, décide de publier, reprendre ou archiver, puis clôt le projet.",
+      "action": {
+        "accept": "Accepter et clôturer"
+      },
+      "degraded": "Arche Acceptation est seulement déclarée — aucun exécuteur connecté.",
+      "blocker": {
+        "executor": "Aucun exécuteur packs.execute pour ark-accept (intégration à l'étape 4).",
+        "files": "Aucun lien de lecture/écriture des fichiers ark/ locaux (le panneau lit uniquement les fichiers choisis)."
+      }
     }
   },
   "studio": {
@@ -11598,5 +11666,93 @@
       "errorUnauthenticated": "Non connecté : connectez-vous pour voir votre licence.",
       "errorUnavailable": "Service de licence indisponible."
     }
+  },
+  "arkPanel": {
+    "title": "Arche collaborative",
+    "subtitle": "Direction → Exigences → Développement → Tests → Acceptation · Le Markdown local est la seule source de vérité",
+    "loadLabel": "Lire les fichiers ark/ locaux",
+    "ignored": "{count} fichier(s) non-Ark ignoré(s) ({files})",
+    "sourceHost": "Source : instantané des fichiers ark/ locaux fourni par l'hôte.",
+    "sourcePicked": "Source : {count} projet(s) de fichiers Markdown locaux que vous venez de choisir (analysés sur cette machine, non envoyés).",
+    "emptyTitle": "Aucun projet Ark lu pour l'instant.",
+    "emptyBody1": "Copiez les modèles (docs/design/ark-skills/templates/) dans ark/projects/<slug-du-projet>/ en local, remplissez 01-direction.md, 02-requirements.md, 03-tasks.md et worklog.md, puis choisissez ces fichiers .md avec l'entrée ci-dessus pour voir le panneau.",
+    "emptyBody2": "La découverte automatique du dossier ark/ sur votre machine n'est pas branchée (il n'existe pas d'interface pour cela), et il ne devine pas où sont vos projets ; ceci reste vide tant que vous ne choisissez pas de fichiers. C'est l'état réel, pas un bug.",
+    "viewsLabel": "Vues du panneau",
+    "views": {
+      "overview": "Vue d'ensemble",
+      "project": "Projet",
+      "log": "Journal"
+    },
+    "stage": "Étape",
+    "status": "Statut",
+    "progress": "Progression",
+    "noTasks": "Inconnue (aucune tâche)",
+    "lastActive": "Dernière activité",
+    "idleDays": "{days} jour(s) sans activité",
+    "unknown": "Inconnu",
+    "mallow": "Mallow",
+    "noSignal": "Aucun signal",
+    "tier": {
+      "ok": "Normal",
+      "remind": "Rappel",
+      "warn": "Avertissement",
+      "risk": "Risque d'abandon"
+    },
+    "mallowState": {
+      "working": "En travail",
+      "done": "Terminé",
+      "celebrate": "Célébration",
+      "error": "Erreur",
+      "thinking": "Réflexion",
+      "idle": "Aucun signal"
+    },
+    "openProject": "Ouvrir le projet",
+    "halfDone": "Projets inachevés",
+    "noStalled": "Aucun projet en pause : tous ont été mis à jour dans les 7 derniers jours.",
+    "nextStep": "Prochaine étape",
+    "notRecorded": "(non consigné dans le journal)",
+    "today": "Aujourd'hui",
+    "noToday": "Aucune tâche en cours aujourd'hui.",
+    "weekly": "Rapport hebdomadaire des inachevés",
+    "weeklyMoved": "Ont bougé cette semaine : {items}",
+    "weeklyMovedNone": "Ont bougé cette semaine : aucun",
+    "weeklyStalled": "En pause une semaine de plus : {items}",
+    "weeklyStalledNone": "En pause une semaine de plus : pas d'enregistrement de la semaine dernière, non affiché",
+    "weeklyRescue": "Un seul à sauver cette semaine : {name}",
+    "weeklyRescueNone": "Un seul à sauver cette semaine : aucun projet en pause, rien à sauver",
+    "projectLabel": "Projet",
+    "pipelineLabel": "Pipeline des étapes",
+    "stageName": {
+      "direction": "Direction",
+      "requirements": "Exigences",
+      "develop": "Développement",
+      "test": "Tests",
+      "accept": "Acceptation"
+    },
+    "boardLabel": "Tableau des tâches",
+    "column": {
+      "todo": "À faire",
+      "inProgress": "En cours",
+      "toVerify": "À vérifier",
+      "done": "Terminé"
+    },
+    "columnEmpty": "Aucune",
+    "estimate": "estimé {estimate}",
+    "notFilled": "non renseigné",
+    "risks": "Risques et blocages",
+    "noRisks": "Aucun blocage, niveau normal.",
+    "blockedItem": "Bloqué : {task}",
+    "idleTier": "{days} jour(s) sans activité, niveau : {tier}",
+    "resume": "Résumé de reprise",
+    "resumeWhere": "Où cela s'était arrêté",
+    "resumeNext": "Quelle est la prochaine étape",
+    "resumeBlockers": "Qu'est-ce qui bloque",
+    "resumeFiles": "Fichiers clés",
+    "resumeDecisions": "Décisions clés",
+    "noBlockedRecord": "Aucun blocage enregistré",
+    "logNote": "Ci-dessous, un rendu en lecture seule de worklog.md. La réécriture n'est pas branchée : pour ajouter au journal, modifiez ark/projects/{slug}/worklog.md dans votre éditeur, puis choisissez à nouveau les fichiers.",
+    "noLog": "Ce projet n'a pas encore d'entrée de journal.",
+    "loadErrorNoArk": "Aucun fichier Ark reconnaissable parmi les fichiers choisis (il faut l'un de 01-direction.md / 03-tasks.md / worklog.md dans un dossier de projet).",
+    "loadErrorRead": "Échec de lecture des fichiers : {error}"
   }
 }

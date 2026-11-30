@@ -10876,6 +10876,74 @@
         "template": "Keine Gerüstvorlagen + Abhängigkeitscache.",
         "visual": "Visuelle Abnahme (Screenshot-Baselines) nicht verdrahtet."
       }
+    },
+    "ark": {
+      "field": {
+        "projectSlug": "Projekt-Slug",
+        "projectName": "Projektname",
+        "input": "Idee / Anforderungen / Aufgabe",
+        "arkRoot": "Ark-Ordner"
+      }
+    },
+    "arkDirection": {
+      "name": "Arche: Richtung",
+      "desc": "Verwandelt eine vage Idee in eine schriftliche Entscheidung: umsetzen, zurückstellen oder verwerfen.",
+      "action": {
+        "decide": "Richtung festlegen"
+      },
+      "degraded": "Ark Richtung ist nur deklariert — kein Executor angebunden.",
+      "blocker": {
+        "executor": "Kein packs.execute-Executor für ark-direction (Integration in Stufe 4).",
+        "files": "Keine lokale Lese-/Schreibanbindung für ark/-Dateien (Panel liest nur ausgewählte Dateien)."
+      }
+    },
+    "arkRequirements": {
+      "name": "Arche: Anforderungen",
+      "desc": "Zerlegt die Richtungsentscheidung in eine prüfbare Anforderungsliste mit Umfang.",
+      "action": {
+        "specify": "Anforderungen aufschlüsseln"
+      },
+      "degraded": "Ark Anforderungen ist nur deklariert — kein Executor angebunden.",
+      "blocker": {
+        "executor": "Kein packs.execute-Executor für ark-requirements (Integration in Stufe 4).",
+        "files": "Keine lokale Lese-/Schreibanbindung für ark/-Dateien (Panel liest nur ausgewählte Dateien)."
+      }
+    },
+    "arkDevelop": {
+      "name": "Arche: Entwicklung",
+      "desc": "Treibt die Umsetzung aufgabenweise voran und protokolliert Fortschritt laufend.",
+      "action": {
+        "build": "Aufgabenweise entwickeln"
+      },
+      "degraded": "Ark Entwicklung ist nur deklariert — kein Executor angebunden.",
+      "blocker": {
+        "executor": "Kein packs.execute-Executor für ark-develop (Integration in Stufe 4).",
+        "files": "Keine lokale Lese-/Schreibanbindung für ark/-Dateien (Panel liest nur ausgewählte Dateien)."
+      }
+    },
+    "arkTest": {
+      "name": "Arche: Test",
+      "desc": "Prüft anhand von Checkliste und Qualitätsgate; nichts Unzureichendes gelangt in die Abnahme.",
+      "action": {
+        "verify": "Qualitätsgate prüfen"
+      },
+      "degraded": "Ark Test ist nur deklariert — kein Executor angebunden.",
+      "blocker": {
+        "executor": "Kein packs.execute-Executor für ark-test (Integration in Stufe 4).",
+        "files": "Keine lokale Lese-/Schreibanbindung für ark/-Dateien (Panel liest nur ausgewählte Dateien)."
+      }
+    },
+    "arkAccept": {
+      "name": "Arche: Abnahme",
+      "desc": "Prüft jede Anforderung, entscheidet über Veröffentlichung, Nacharbeit oder Archivierung und schließt ab.",
+      "action": {
+        "accept": "Abnehmen und abschließen"
+      },
+      "degraded": "Ark Abnahme ist nur deklariert — kein Executor angebunden.",
+      "blocker": {
+        "executor": "Kein packs.execute-Executor für ark-accept (Integration in Stufe 4).",
+        "files": "Keine lokale Lese-/Schreibanbindung für ark/-Dateien (Panel liest nur ausgewählte Dateien)."
+      }
     }
   },
   "studio": {
@@ -11598,5 +11666,93 @@
       "errorUnauthenticated": "Nicht angemeldet: Bitte melden Sie sich an, um Ihre Lizenz zu sehen.",
       "errorUnavailable": "Lizenzdienst nicht verfügbar."
     }
+  },
+  "arkPanel": {
+    "title": "Kollaborations-Arche",
+    "subtitle": "Richtung → Anforderungen → Entwicklung → Test → Abnahme · Lokales Markdown ist die einzige Quelle der Wahrheit",
+    "loadLabel": "Lokale ark/-Dateien lesen",
+    "ignored": "{count} Nicht-Ark-Datei(en) ignoriert ({files})",
+    "sourceHost": "Quelle: vom Host übergebener Schnappschuss der lokalen ark/-Dateien.",
+    "sourcePicked": "Quelle: {count} Projekt(e) lokaler Markdown-Dateien, die Sie gerade ausgewählt haben (auf diesem Gerät geparst, nicht hochgeladen).",
+    "emptyTitle": "Noch kein Ark-Projekt gelesen.",
+    "emptyBody1": "Kopieren Sie die Vorlagen (docs/design/ark-skills/templates/) lokal nach ark/projects/<projekt-slug>/, füllen Sie 01-direction.md, 02-requirements.md, 03-tasks.md und worklog.md aus und wählen Sie diese .md-Dateien über den Eingang oben, um das Panel zu sehen.",
+    "emptyBody2": "Die automatische Erkennung des ark/-Ordners auf Ihrem Gerät ist nicht angebunden (es gibt keine solche Backend-Schnittstelle), und sie errät nicht, wo Ihre Projekte liegen; dies bleibt leer, bis Sie Dateien auswählen. Das ist der tatsächliche Zustand, kein Fehler.",
+    "viewsLabel": "Panelansichten",
+    "views": {
+      "overview": "Übersicht",
+      "project": "Projekt",
+      "log": "Protokoll"
+    },
+    "stage": "Phase",
+    "status": "Status",
+    "progress": "Fortschritt",
+    "noTasks": "Unbekannt (keine Aufgaben)",
+    "lastActive": "Zuletzt aktiv",
+    "idleDays": "Seit {days} Tag(en) inaktiv",
+    "unknown": "Unbekannt",
+    "mallow": "Mallow",
+    "noSignal": "Kein Signal",
+    "tier": {
+      "ok": "Normal",
+      "remind": "Hinweis",
+      "warn": "Warnung",
+      "risk": "Abbruchrisiko"
+    },
+    "mallowState": {
+      "working": "In Arbeit",
+      "done": "Fertig",
+      "celebrate": "Feier",
+      "error": "Fehler",
+      "thinking": "Nachdenken",
+      "idle": "Kein Signal"
+    },
+    "openProject": "Projekt öffnen",
+    "halfDone": "Unfertige Projekte",
+    "noStalled": "Keine pausierten Projekte: Alle wurden innerhalb von 7 Tagen aktualisiert.",
+    "nextStep": "Nächster Schritt",
+    "notRecorded": "(nicht im Protokoll vermerkt)",
+    "today": "Heute",
+    "noToday": "Heute keine Aufgabe in Arbeit.",
+    "weekly": "Wochenbericht der unfertigen Projekte",
+    "weeklyMoved": "Diese Woche bewegt: {items}",
+    "weeklyMovedNone": "Diese Woche bewegt: keine",
+    "weeklyStalled": "Eine weitere Woche pausiert: {items}",
+    "weeklyStalledNone": "Eine weitere Woche pausiert: keine Vorwochen-Daten, nicht angezeigt",
+    "weeklyRescue": "Diese Woche nur eines retten: {name}",
+    "weeklyRescueNone": "Diese Woche nur eines retten: kein pausiertes Projekt, nichts zu retten",
+    "projectLabel": "Projekt",
+    "pipelineLabel": "Phasen-Pipeline",
+    "stageName": {
+      "direction": "Richtung",
+      "requirements": "Anforderungen",
+      "develop": "Entwicklung",
+      "test": "Test",
+      "accept": "Abnahme"
+    },
+    "boardLabel": "Aufgabenboard",
+    "column": {
+      "todo": "Offen",
+      "inProgress": "In Arbeit",
+      "toVerify": "Zu prüfen",
+      "done": "Fertig"
+    },
+    "columnEmpty": "Keine",
+    "estimate": "geschätzt {estimate}",
+    "notFilled": "nicht angegeben",
+    "risks": "Risiken und Blockaden",
+    "noRisks": "Keine Blockaden, Stufe normal.",
+    "blockedItem": "Blockiert: {task}",
+    "idleTier": "Seit {days} Tag(en) inaktiv, Stufe: {tier}",
+    "resume": "Wiederaufnahme-Zusammenfassung",
+    "resumeWhere": "Wo es stehen geblieben ist",
+    "resumeNext": "Was der nächste Schritt ist",
+    "resumeBlockers": "Was blockiert",
+    "resumeFiles": "Wichtige Dateien",
+    "resumeDecisions": "Wichtige Entscheidungen",
+    "noBlockedRecord": "Keine Blockade vermerkt",
+    "logNote": "Unten ist eine Nur-Lesen-Ansicht von worklog.md. Rückschreiben ist nicht angebunden: Um das Protokoll zu ergänzen, bearbeiten Sie ark/projects/{slug}/worklog.md in Ihrem Editor und wählen Sie die Dateien erneut.",
+    "noLog": "Dieses Projekt hat noch keine Protokolleinträge.",
+    "loadErrorNoArk": "Unter den ausgewählten Dateien ist keine erkennbare Ark-Datei (eine von 01-direction.md / 03-tasks.md / worklog.md in einem Projektordner ist nötig).",
+    "loadErrorRead": "Lesen der Dateien fehlgeschlagen: {error}"
   }
 }

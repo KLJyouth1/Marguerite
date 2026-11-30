@@ -1,4 +1,5 @@
 import type { CapabilityPack } from './schema'
+import { ARK_PACKS } from './ark'
 
 /**
  * 能力包注册表（唯一真源）。
@@ -7,6 +8,10 @@ import type { CapabilityPack } from './schema'
  * 三个样板包（3D / 音频 / 办公文档）已真实接线；其余四个先声明并写清待接线清单。
  */
 export const CAPABILITY_PACKS: CapabilityPack[] = [
+  // ── 协作方舟（阶段 1 落地）：5 个 ark-* Skill，全部 declared（只出定义，
+  // 执行器与检查点自动判定在阶段 4 联调；定义见 ./ark.ts）。───────────────
+  ...ARK_PACKS,
+
   // ── 1. 3D 与高斯泼溅 ──────────────────────────────────────────────────
   {
     id: 'three-d-gaussian',

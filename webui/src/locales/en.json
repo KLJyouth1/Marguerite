@@ -10876,6 +10876,74 @@
         "template": "No scaffold templates + dependency cache.",
         "visual": "Visual acceptance (screenshot baselines) not wired."
       }
+    },
+    "ark": {
+      "field": {
+        "projectSlug": "Project slug",
+        "projectName": "Project name",
+        "input": "Idea / requirements / task",
+        "arkRoot": "Ark folder"
+      }
+    },
+    "arkDirection": {
+      "name": "Ark: Direction",
+      "desc": "Turn a vague idea into a written go / hold / no-go decision.",
+      "action": {
+        "decide": "Decide direction"
+      },
+      "degraded": "Ark Direction is declared only — no executor wired yet.",
+      "blocker": {
+        "executor": "No packs.execute executor for ark-direction yet (stage 4 integration).",
+        "files": "No local ark/ file read/write link yet (panel reads user-picked files only)."
+      }
+    },
+    "arkRequirements": {
+      "name": "Ark: Requirements",
+      "desc": "Break the direction decision into a verifiable requirements list and scope.",
+      "action": {
+        "specify": "Specify requirements"
+      },
+      "degraded": "Ark Requirements is declared only — no executor wired yet.",
+      "blocker": {
+        "executor": "No packs.execute executor for ark-requirements yet (stage 4 integration).",
+        "files": "No local ark/ file read/write link yet (panel reads user-picked files only)."
+      }
+    },
+    "arkDevelop": {
+      "name": "Ark: Develop",
+      "desc": "Drive implementation by task breakdown, logging progress as you go.",
+      "action": {
+        "build": "Build by tasks"
+      },
+      "degraded": "Ark Develop is declared only — no executor wired yet.",
+      "blocker": {
+        "executor": "No packs.execute executor for ark-develop yet (stage 4 integration).",
+        "files": "No local ark/ file read/write link yet (panel reads user-picked files only)."
+      }
+    },
+    "arkTest": {
+      "name": "Ark: Test",
+      "desc": "Verify against the checklist and quality gate; nothing unqualified enters acceptance.",
+      "action": {
+        "verify": "Verify quality gate"
+      },
+      "degraded": "Ark Test is declared only — no executor wired yet.",
+      "blocker": {
+        "executor": "No packs.execute executor for ark-test yet (stage 4 integration).",
+        "files": "No local ark/ file read/write link yet (panel reads user-picked files only)."
+      }
+    },
+    "arkAccept": {
+      "name": "Ark: Acceptance",
+      "desc": "Check every requirement, decide ship / rework / archive, and close the project.",
+      "action": {
+        "accept": "Accept & close"
+      },
+      "degraded": "Ark Acceptance is declared only — no executor wired yet.",
+      "blocker": {
+        "executor": "No packs.execute executor for ark-accept yet (stage 4 integration).",
+        "files": "No local ark/ file read/write link yet (panel reads user-picked files only)."
+      }
     }
   },
   "studio": {
@@ -11598,5 +11666,93 @@
       "errorUnauthenticated": "Not signed in: sign in to view your license.",
       "errorUnavailable": "License service unavailable."
     }
+  },
+  "arkPanel": {
+    "title": "Collaboration Ark",
+    "subtitle": "Direction → Requirements → Develop → Test → Acceptance · Local Markdown is the single source of truth",
+    "loadLabel": "Read local ark/ files",
+    "ignored": "Ignored {count} non-Ark file(s) ({files})",
+    "sourceHost": "Source: host-supplied snapshot of local ark/ files.",
+    "sourcePicked": "Source: {count} project(s) of local Markdown files you just picked (parsed on this machine, not uploaded).",
+    "emptyTitle": "No Ark project read yet.",
+    "emptyBody1": "Copy the templates (docs/design/ark-skills/templates/) to local ark/projects/<project-slug>/, fill in 01-direction.md, 02-requirements.md, 03-tasks.md and worklog.md, then pick those .md files with the entry above to see the panel.",
+    "emptyBody2": "Auto-discovering the ark/ folder on your machine is not wired (there is no such backend interface), and it will not guess where your projects are; this stays empty until you pick files. That is the real state, not a bug.",
+    "viewsLabel": "Panel views",
+    "views": {
+      "overview": "Overview",
+      "project": "Project",
+      "log": "Log"
+    },
+    "stage": "Stage",
+    "status": "Status",
+    "progress": "Progress",
+    "noTasks": "Unknown (no tasks)",
+    "lastActive": "Last active",
+    "idleDays": "{days} day(s) idle",
+    "unknown": "Unknown",
+    "mallow": "Mallow",
+    "noSignal": "No signal",
+    "tier": {
+      "ok": "Normal",
+      "remind": "Reminder",
+      "warn": "Warning",
+      "risk": "At-risk"
+    },
+    "mallowState": {
+      "working": "Working",
+      "done": "Done",
+      "celebrate": "Celebrating",
+      "error": "Error",
+      "thinking": "Thinking",
+      "idle": "No signal"
+    },
+    "openProject": "Open project",
+    "halfDone": "Half-done area",
+    "noStalled": "No stalled projects: every project updated within 7 days.",
+    "nextStep": "Next step",
+    "notRecorded": "(not recorded in the log)",
+    "today": "Today",
+    "noToday": "No in-progress task today.",
+    "weekly": "Half-done weekly report",
+    "weeklyMoved": "Moved this week: {items}",
+    "weeklyMovedNone": "Moved this week: none",
+    "weeklyStalled": "Stalled another week: {items}",
+    "weeklyStalledNone": "Stalled another week: no last-week tier record, not shown",
+    "weeklyRescue": "Rescue one this week (only one): {name}",
+    "weeklyRescueNone": "Rescue one this week (only one): no stalled project, nothing to rescue",
+    "projectLabel": "Project",
+    "pipelineLabel": "Stage pipeline",
+    "stageName": {
+      "direction": "Direction",
+      "requirements": "Requirements",
+      "develop": "Develop",
+      "test": "Test",
+      "accept": "Acceptance"
+    },
+    "boardLabel": "Task board",
+    "column": {
+      "todo": "To do",
+      "inProgress": "In progress",
+      "toVerify": "To verify",
+      "done": "Done"
+    },
+    "columnEmpty": "None",
+    "estimate": "est. {estimate}",
+    "notFilled": "not set",
+    "risks": "Risks & blockers",
+    "noRisks": "No blockers, tier normal.",
+    "blockedItem": "Blocked: {task}",
+    "idleTier": "{days} day(s) idle, tier: {tier}",
+    "resume": "Resume summary",
+    "resumeWhere": "Where it stopped",
+    "resumeNext": "What is next",
+    "resumeBlockers": "What is blocking",
+    "resumeFiles": "Key files",
+    "resumeDecisions": "Key decisions",
+    "noBlockedRecord": "No recorded blocker",
+    "logNote": "Below is a read-only rendering of worklog.md. Write-back is not wired: to append to the log, edit ark/projects/{slug}/worklog.md in your editor, then pick the files again.",
+    "noLog": "This project has no log entries yet.",
+    "loadErrorNoArk": "No recognizable Ark file among the picked files (need one of 01-direction.md / 03-tasks.md / worklog.md inside a project folder).",
+    "loadErrorRead": "Failed to read files: {error}"
   }
 }

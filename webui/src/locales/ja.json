@@ -10876,6 +10876,74 @@
         "template": "足場テンプレートと依存キャッシュが無い。",
         "visual": "視覚検収（スクリーンショット基準）が未接続。"
       }
+    },
+    "ark": {
+      "field": {
+        "projectSlug": "プロジェクトスラッグ",
+        "projectName": "プロジェクト名",
+        "input": "アイデア / 要件 / タスク",
+        "arkRoot": "Ark フォルダー"
+      }
+    },
+    "arkDirection": {
+      "name": "方舟：方向の決定",
+      "desc": "漠然としたアイデアを、進めるか・保留するか・やめるかの文書化された決定にする。",
+      "action": {
+        "decide": "方向を決める"
+      },
+      "degraded": "方舟「方向の決定」は宣言のみで、実行機能は未接続。",
+      "blocker": {
+        "executor": "packs.execute の ark-direction 実行機能は未接続（ステージ 4 で統合）。",
+        "files": "ローカルの ark/ ファイル読み書きリンクは未接続（パネルはユーザーが選んだファイルのみ読む）。"
+      }
+    },
+    "arkRequirements": {
+      "name": "方舟：要件分析",
+      "desc": "方向の決定を、検証可能な要件リストとスコープに分解する。",
+      "action": {
+        "specify": "要件を分解する"
+      },
+      "degraded": "方舟「要件分析」は宣言のみで、実行機能は未接続。",
+      "blocker": {
+        "executor": "packs.execute の ark-requirements 実行機能は未接続（ステージ 4 で統合）。",
+        "files": "ローカルの ark/ ファイル読み書きリンクは未接続（パネルはユーザーが選んだファイルのみ読む）。"
+      }
+    },
+    "arkDevelop": {
+      "name": "方舟：開発",
+      "desc": "タスク分解に沿って実装を進め、ログと進捗を更新しながら進める。",
+      "action": {
+        "build": "タスクごとに開発する"
+      },
+      "degraded": "方舟「開発」は宣言のみで、実行機能は未接続。",
+      "blocker": {
+        "executor": "packs.execute の ark-develop 実行機能は未接続（ステージ 4 で統合）。",
+        "files": "ローカルの ark/ ファイル読み書きリンクは未接続（パネルはユーザーが選んだファイルのみ読む）。"
+      }
+    },
+    "arkTest": {
+      "name": "方舟：テスト",
+      "desc": "チェックリストと品質ゲートで検証する。不合格のものは受け入れに入れない。",
+      "action": {
+        "verify": "品質ゲートを検証する"
+      },
+      "degraded": "方舟「テスト」は宣言のみで、実行機能は未接続。",
+      "blocker": {
+        "executor": "packs.execute の ark-test 実行機能は未接続（ステージ 4 で統合）。",
+        "files": "ローカルの ark/ ファイル読み書きリンクは未接続（パネルはユーザーが選んだファイルのみ読む）。"
+      }
+    },
+    "arkAccept": {
+      "name": "方舟：受け入れ",
+      "desc": "要件を一つずつ確認し、公開・手戻り・保管を決めて締めくくる。",
+      "action": {
+        "accept": "受け入れて締めくくる"
+      },
+      "degraded": "方舟「受け入れ」は宣言のみで、実行機能は未接続。",
+      "blocker": {
+        "executor": "packs.execute の ark-accept 実行機能は未接続（ステージ 4 で統合）。",
+        "files": "ローカルの ark/ ファイル読み書きリンクは未接続（パネルはユーザーが選んだファイルのみ読む）。"
+      }
     }
   },
   "studio": {
@@ -11598,5 +11666,93 @@
       "errorUnauthenticated": "未ログイン：ライセンスを確認するにはログインしてください。",
       "errorUnavailable": "ライセンスサービスを利用できません。"
     }
+  },
+  "arkPanel": {
+    "title": "協働方舟",
+    "subtitle": "方向 → 要件 → 開発 → テスト → 受け入れ · ローカル Markdown が唯一の事実源",
+    "loadLabel": "ローカルの ark/ ファイルを読み込む",
+    "ignored": "{count} 件の非 Ark ファイルを無視しました（{files}）",
+    "sourceHost": "データ源：ホストから渡されたローカル ark/ のスナップショット。",
+    "sourcePicked": "データ源：いま選んだ {count} 件のプロジェクトのローカル Markdown ファイル（この端末で解析、アップロードなし）。",
+    "emptyTitle": "まだ Ark プロジェクトが読み込まれていません。",
+    "emptyBody1": "テンプレート（docs/design/ark-skills/templates/）をローカルの ark/projects/<プロジェクト slug>/ にコピーし、01-direction.md、02-requirements.md、03-tasks.md、worklog.md を記入してから、上の入口でそれらの .md ファイルを選ぶとパネルが表示されます。",
+    "emptyBody2": "端末上の ark/ フォルダーの自動検出は未接続です（そのようなバックエンド接口はありません）。プロジェクトの場所を推測することもありません。ファイルを選ぶまでここは空のままです。これは実際の状態であり、不具合ではありません。",
+    "viewsLabel": "パネル表示",
+    "views": {
+      "overview": "概要",
+      "project": "プロジェクト",
+      "log": "ログ"
+    },
+    "stage": "段階",
+    "status": "状態",
+    "progress": "進捗",
+    "noTasks": "不明（タスクなし）",
+    "lastActive": "最終更新",
+    "idleDays": "{days} 日停止中",
+    "unknown": "不明",
+    "mallow": "Mallow",
+    "noSignal": "信号なし",
+    "tier": {
+      "ok": "正常",
+      "remind": "注意",
+      "warn": "警告",
+      "risk": "放置リスク"
+    },
+    "mallowState": {
+      "working": "作業中",
+      "done": "完了",
+      "celebrate": "お祝い",
+      "error": "エラー",
+      "thinking": "考え中",
+      "idle": "信号なし"
+    },
+    "openProject": "プロジェクトを開く",
+    "halfDone": "未完プロジェクト",
+    "noStalled": "停止中のプロジェクトはありません。すべてのプロジェクトが 7 日以内に更新されています。",
+    "nextStep": "次の手順",
+    "notRecorded": "（ログに記録なし）",
+    "today": "今日の予定",
+    "noToday": "今日は進行中のタスクがありません。",
+    "weekly": "未完プロジェクト週報",
+    "weeklyMoved": "今週動いたもの：{items}",
+    "weeklyMovedNone": "今週動いたもの：なし",
+    "weeklyStalled": "さらに 1 週間止まったもの：{items}",
+    "weeklyStalledNone": "さらに 1 週間止まったもの：先週の記録がないため表示しません",
+    "weeklyRescue": "今週救うのは 1 件だけ：{name}",
+    "weeklyRescueNone": "今週救うのは 1 件だけ：停止中のプロジェクトはありません",
+    "projectLabel": "プロジェクト",
+    "pipelineLabel": "段階パイプライン",
+    "stageName": {
+      "direction": "方向",
+      "requirements": "要件",
+      "develop": "開発",
+      "test": "テスト",
+      "accept": "受け入れ"
+    },
+    "boardLabel": "タスクボード",
+    "column": {
+      "todo": "未着手",
+      "inProgress": "進行中",
+      "toVerify": "検証待ち",
+      "done": "完了"
+    },
+    "columnEmpty": "なし",
+    "estimate": "予定 {estimate}",
+    "notFilled": "未記入",
+    "risks": "リスクと障害",
+    "noRisks": "障害はなく、段階は正常です。",
+    "blockedItem": "障害：{task}",
+    "idleTier": "{days} 日停止中、段階：{tier}",
+    "resume": "再開サマリー",
+    "resumeWhere": "前回どこまで進んだか",
+    "resumeNext": "次は何か",
+    "resumeBlockers": "何が止まっているか",
+    "resumeFiles": "重要なファイル",
+    "resumeDecisions": "重要な決定",
+    "noBlockedRecord": "記録された障害はありません",
+    "logNote": "以下は worklog.md の読み取り専用表示です。書き戻しは未接続です。ログに追記するには、エディターで ark/projects/{slug}/worklog.md を編集し、ファイルを選び直してください。",
+    "noLog": "このプロジェクトにはまだログがありません。",
+    "loadErrorNoArk": "選んだファイルに認識できる Ark ファイルがありません（プロジェクトフォルダー内の 01-direction.md / 03-tasks.md / worklog.md のいずれかが必要です）。",
+    "loadErrorRead": "ファイルの読み込みに失敗しました：{error}"
   }
 }

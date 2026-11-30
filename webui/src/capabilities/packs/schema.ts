@@ -90,7 +90,7 @@ export interface CapabilityPack {
   descKey: string
   status: PackStatus
   /** 领域分类（用于按意图归组，不用于导航）。 */
-  domain: 'three-d' | 'audio' | 'office' | 'image' | 'database' | 'backend' | 'frontend'
+  domain: 'three-d' | 'audio' | 'office' | 'image' | 'database' | 'backend' | 'frontend' | 'ark'
   /** 智能体可识别的触发意图。 */
   intents: PackIntent[]
   actions: PackAction[]
@@ -107,6 +107,12 @@ export interface CapabilityPack {
   defaults: Record<string, string | number>
   /** 验收标准（人可读；门禁测的是产出文件真实存在）。 */
   acceptance: string[]
+  /** 方舟 Skill 的 AI 任务清单（设计稿 §2–§6 的「交给 AI 的任务」）。 */
+  aiTasks?: string[]
+  /** 阶段产物文件清单（设计稿的「输出」）。 */
+  outputs?: string[]
+  /** 必须人拍板的决策点（AI 不代决）。 */
+  humanDecisions?: string[]
   degradation: PackDegradation
   /** 仅 `declared` 包：待接线清单。 */
   blockers?: PackWiringBlocker[]
