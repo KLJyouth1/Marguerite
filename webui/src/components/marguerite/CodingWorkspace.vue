@@ -8,7 +8,14 @@
      missing — and a failed / timed-out probe keeps it that way. A host
      that supplies real probe results via props can still show detected /
      partial / missing / unsupported. This layer never invents a result
-     of its own. See README.md in this directory. -->
+     of its own. See README.md in this directory.
+     iOS card visibility is the user's choice (Noah: "要不要隐藏用户定"):
+     it is shown by default — on Windows the probe reports it
+     `unsupported`, honestly — and a "Show iOS card" checkbox next to the
+     re-check button lets the user hide it. Hiding is display-only: the
+     probe still runs and the result is kept, so re-showing needs no
+     re-probe. Preference lives in useToolchainDisplayPrefs
+     (localStorage `marguerite.toolchain.display.v1`). -->
 <template>
   <section class="coding" data-testid="coding-workspace" aria-label="Coding workspace">
     <!-- ── Header: project switcher ─────────────────────────────── -->
@@ -70,7 +77,7 @@
     <!-- ── Target cards ─────────────────────────────────────────── -->
     <div class="coding__targets" data-testid="target-cards" aria-label="Build targets">
       <article
-        v-for="target in targets"
+        v-for="target in visibleTargets"
         :key="target.id"
         :data-testid="`target-card-${target.id}`"
         :class="['target', `target--${target.toolchain}`]"
@@ -125,6 +132,15 @@
         >
           {{ probing ? 'Checking…' : 'Re-check toolchains' }}
         </button>
+        <label class="coding__targets-display-toggle">
+          <input
+            type="checkbox"
+            data-testid="toolchain-show-ios"
+            :checked="showIosCard"
+            @change="setShowIosCard(($event.target as HTMLInputElement).checked)"
+          />
+          Show iOS card
+        </label>
         <span v-if="probeError" data-testid="target-probe-error" class="coding__targets-probe-error">{{ probeError }}</span>
         <span v-else-if="probedAt" data-testid="target-probed-at" class="coding__targets-probe-at">Last checked {{ probedAt }}</span>
       </div>
@@ -269,6 +285,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { applyProbeToTargets, probeToolchains } from '../../composables/useToolchainProbe'
+import { useToolchainDisplayPrefs } from '../../composables/useToolchainDisplayPrefs'
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
@@ -491,6 +508,15 @@ const probedAt = ref<string | null>(null)
 /** Resolved props: caller-supplied values, or the honest defaults. */
 const projects = computed(() => props.projects ?? defaultProjects())
 const targets = computed(() => probedTargets.value ?? props.targets ?? defaultTargets())
+
+/* iOS card visibility is the user's choice, default shown. Display-only:
+   hiding removes the card from the DOM but leaves `targets` (and the
+   probe that fills it) untouched, so re-showing restores the last
+   probed state without a re-probe. */
+const { showIosCard, setShowIosCard } = useToolchainDisplayPrefs()
+const visibleTargets = computed(() =>
+  targets.value.filter((target) => target.id !== 'ios' || showIosCard.value),
+)
 const initialProjectId = computed(() => props.initialProjectId ?? 'android')
 
 const emit = defineEmits<{
@@ -721,6 +747,8 @@ defineExpose({
   revokeRemembered,
   dismissCapsule,
   reprobeToolchain,
+  showIosCard,
+  setShowIosCard,
   probing,
   probeError,
   probedAt,
@@ -905,6 +933,8 @@ defineExpose({
 .coding__targets-note { color: var(--slate-400); font-size: 11px; margin: 8px 0 0; }
 .coding__targets-probe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; grid-column: 1 / -1; }
 .coding__targets-probe-error { color: var(--amber-warn); font-size: 11px; }
+.coding__targets-display-toggle { display: inline-flex; gap: 6px; align-items: center; color: var(--slate-400); font-size: 11px; cursor: pointer; }
+.coding__targets-display-toggle input { accent-color: var(--mint); cursor: pointer; }
 .coding__targets-probe-at { color: var(--slate-400); font-size: 11px; }
 .target__meta { margin: 0; display: flex; gap: 16px; color: var(--slate-400); font-size: 11px; }
 .target__meta dt { display: inline; }

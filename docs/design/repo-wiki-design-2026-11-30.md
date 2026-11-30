@@ -7,7 +7,7 @@ Repo Wiki / knowledge-plan / knowledge-edit 命令名。
 ## 1. 解决什么问题
 
 接手一个陌生仓库，人要花时间熟悉架构，Agent 也要重新查找代码和约定。
-Marguerite 现在没有这一层：CodingWorkspace 工具链检测是写死默认值，
+Marguerite 现在没有这一层：CodingWorkspace 工具链检测原先是写死默认值，现已改为默认 `unchecked` + Tauri `toolchain_probe` 自动探测（`a28da4c6` + `a6197c77`，未编译，Windows 实测待做）；
 Agent 动手前没有“这项目由什么组成、业务怎么运转、代码之间怎么关联”的地图。
 项目地图把这些知识提前整理好：**Wiki 给人看，知识卡给 Agent 用，两者同时生成**。
 
@@ -57,7 +57,7 @@ Agent 动手前没有“这项目由什么组成、业务怎么运转、代码�
 ## 6. 与现有工作的关系
 
 - 前置依赖：CodingWorkspace 的工具链检测要先从写死默认值改成真实检测，
-  否则地图里的“环境与工具链”一节就是错的。
+  否则地图里的“环境与工具链”一节就是错的——该依赖已部分满足（`toolchain_probe` 已实现推送，`a6197c77`；Rust 未编译，Windows 实测待做，见 `toolchain-probe-implementation-2026-11-30.md` §7）。
 - 与 Harness 的关系：项目地图是 Harness 的知识输入；多工程拆解时，
   Agent 先检索工程索引（地图）再读代码验证关系，再做调用链校验。
 - 与记忆系统的关系：地图是项目级知识，记忆是用户级知识（习惯、偏好、待办）；

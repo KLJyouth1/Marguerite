@@ -323,7 +323,10 @@
          docs/design/mcp-authorization-flow-2026-11-29.md §4）：
          请求只记录请求本身（时间 + 范围），不向任何服务发请求；
          没有真实核查调用，就永远不显示“已授权”；滴滴 / 麦当劳可走
-         沙箱指引，终点是 sandbox-pending（沙箱，未接真实 OAuth）。 -->
+         沙箱指引，终点是 sandbox-pending（沙箱，未接真实 OAuth）。
+         2026-11-30 新增（mcp-oauth）：sandbox-pending 行有“开始沙箱授权”入口，
+         点下后只走到 awaiting-provider 并显示待 Noah 提供沙箱账号的说明，
+         不发任何请求（见 docs/design/mcp-oauth-flow-2026-11-30.md §10）。 -->
     <section class="mcp-card">
       <div class="mcp-card__head">
         <div class="mcp-card__title">{{ t('mcp.page.catalogTitle') }}</div>
@@ -347,6 +350,11 @@
           <p v-if="record.status === 'sandbox-pending'" class="mcp-note" data-testid="mcp-auth-sandbox-note">
             {{ t('mcp.auth.sandboxNote') }}
           </p>
+          <!-- 2026-11-30 新增（mcp-oauth）：沙箱授权已开始，待 Noah 提供沙箱账号。
+               只做状态流转与说明，不发任何请求、不打开外部页面。 -->
+          <p v-if="record.status === 'awaiting-provider' && record.sandbox" class="mcp-note" data-testid="mcp-auth-sandbox-oauth-note">
+            {{ t('mcp.auth.sandboxOAuthPending') }}
+          </p>
           <div class="mcp-auth__actions">
             <a
               v-if="record.docsUrl && (record.status === 'requested' || record.status === 'awaiting-provider')"
@@ -361,6 +369,13 @@
               class="btn btn--sm btn--ghost"
               @click="openSandbox(record.serviceId)"
             >{{ t('mcp.auth.openSandbox') }}</button>
+            <button
+              v-if="MCP_SANDBOX_GUIDES[record.serviceId] && record.status === 'sandbox-pending'"
+              type="button"
+              class="btn btn--sm btn--ghost"
+              data-testid="mcp-auth-start-sandbox-oauth"
+              @click="startSandboxOAuth(record.serviceId)"
+            >{{ t('mcp.auth.startSandboxOAuth') }}</button>
             <button
               v-if="record.status === 'requested' || record.status === 'awaiting-provider' || record.status === 'sandbox-pending'"
               type="button"
@@ -1050,6 +1065,15 @@ function openProvider(serviceId: string): void {
 
 function openSandbox(serviceId: string): void {
   mcpAuth.markSandboxPending(serviceId)
+}
+
+/**
+ * 2026-11-30 新增（mcp-oauth）：sandbox-pending 行的“开始沙箱授权”入口。
+ * 只做状态流转（sandbox-pending → awaiting-provider）并显示待提供沙箱账号的说明；
+ * 不发任何请求、不打开外部页面、不触碰凭证。
+ */
+function startSandboxOAuth(serviceId: string): void {
+  mcpAuth.markSandboxOAuthStarted(serviceId)
 }
 
 function denyAuth(serviceId: string): void {

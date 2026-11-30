@@ -1,7 +1,9 @@
 # 编程模式工具链检测：缺的后端接口与接线方案
 
-日期：2026-11-30；状态：设计稿 + 前端诚实修复已做（见 §1），后端接口未实现。
+日期：2026-11-30；状态：设计稿 + 前端诚实修复已做（见 §1），后端接口已实现（见纠错注）。
 分支头：`muse-bridge` `836e8f64`（2026-11-30 核查时）。
+
+> 纠错注（2026-11-30，核查头 `e6b8157d`）：后端接口已落地——Tauri 命令 `toolchain_probe`（方案 A）已实现并推送（`a6197c77`），前端诚实修复已推送（`a28da4c6`）。§2 的“仓库里不存在可用的检测通道”是写稿时（`836e8f64`）的核查结论，现已被 `toolchain_probe` 取代；§6 第 1、3 项已定（见各条内注），第 2 项（Windows 实测）仍待做。
 
 ## 1. 已做的事（本批，方案 B）
 
@@ -112,10 +114,8 @@ interface ToolchainProbeResult {
 
 ## 6. 仍需 Noah / Windows 做的事
 
-1. 定方案 A 还是方案 B（建议 A：改动面小，复用 Tauri 命令形态）。
+1. 定方案 A 还是方案 B——已定方案 A（Noah，2026-11-29 18:29 PST），并已实现推送（`a6197c77`）。
 2. Windows 本机实测 §4 的每条探测命令（含微信开发者工具的实际
    安装路径），确认后再写进后端代码。
-3. 若选方案 A，确认是否接受给 webui 增加 `@tauri-apps/api` 依赖，
-   以及 capability allowlist 的补法。
-4. iOS 目标在 Windows 上永远是 `unsupported`——这是平台事实，
-   不是缺陷；是否在 Windows 版里隐藏 iOS 卡片，由 Noah 定。
+3. 若选方案 A，确认是否接受给 webui 增加 `@tauri-apps/api` 依赖，以及 capability allowlist 的补法——已接受并已落地（`webui/package.json` 加 `@tauri-apps/api: ^2`，`capabilities/default.json` 加 `allow-toolchain-probe`，`build.rs` 加 `toolchain_probe`，均在 `a6197c77`）。
+4. iOS 目标在 Windows 上永远是 `unsupported`——这是平台事实，不是缺陷；是否在 Windows 版里隐藏 iOS 卡片，由 Noah 定——Noah 原话是“用户定”，Muse 按此理解为交给最终用户决定（加设置开关，默认显示、用户自己能隐藏），如 Noah 意思是他本人定、请他纠正（2026-11-29 晚授权记录）。

@@ -1,0 +1,26 @@
+diff --git a/webui/src/capabilities/packs/packs.test.ts b/webui/src/capabilities/packs/packs.test.ts
+index 32d9976..28aaaca 100644
+--- a/webui/src/capabilities/packs/packs.test.ts
++++ b/webui/src/capabilities/packs/packs.test.ts
+@@ -28,11 +28,18 @@ describe('capability pack schema', () => {
+     ])
+   })
+ 
+-  it('marks exactly three packs as wired and four as declared', () => {
++  it('marks exactly four packs as wired and three as declared', () => {
+     const wired = CAPABILITY_PACKS.filter(pack => pack.status === 'wired').map(pack => pack.id)
+     const declared = CAPABILITY_PACKS.filter(pack => pack.status === 'declared').map(pack => pack.id)
+-    expect(wired).toEqual(['three-d-gaussian', 'audio-editing', 'office-docs'])
+-    expect(declared).toEqual(['image-design', 'database-design', 'backend-dev', 'frontend-dev'])
++    expect(wired).toEqual(['three-d-gaussian', 'audio-editing', 'office-docs', 'image-design'])
++    expect(declared).toEqual(['database-design', 'backend-dev', 'frontend-dev'])
++  })
++
++  it('image-design is wired and its design action produces files', () => {
++    const pack = findPack('image-design')
++    expect(pack?.status).toBe('wired')
++    expect(pack?.actions[0].producesFiles).toBe(true)
++    expect(pack?.blockers).toBeUndefined()
+   })
+ 
+   it('gives every declared pack an explicit blockers list', () => {

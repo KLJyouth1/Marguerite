@@ -3,11 +3,11 @@
 ## 0. 结论
 
 三路（A 批持久化、设计视觉升级、video-gen 真实生成）已合并为一个可推送的
-`ModesView.vue`（894 行），三路行为全部保留且互不丢。独立 harness 实测
+`ModesView.vue`（桥上 892 行；staged 文件本身 893 行，推送时按 §4.2 改了办公文案、少 1 行），三路行为全部保留且互不丢。独立 harness 实测
 **vitest 33/33 通过（跑两遍均通过）**，**vue-tsc 0 报错**（阴性对照验证过
 检查本身有效：注入一个非法 DollState 后报出 6 处错误）。
 
-**未推送，未克隆，未改仓库，未碰凭据。** 交付在
+**已推送（`45076210`，2026-11-30 01:43 UTC）。** 交付在
 `~/workspace/marguerite-sprint-7h/merged/`：`ModesView.vue`、
 `ModesView.merged.test.ts`、本报告。原有的三方合并尝试
 `ModesView.merged.vue`（git merge-file 产物，3 处冲突未解）已废弃，不采用。
@@ -124,7 +124,7 @@ git merge-file（设计版 × 生成版）的 3 处冲突全部手工解掉；�
    的 `办公 · 请求导出 .docx（office pack，未接线）`——**“未接线”三字已
    经是旧说法**：A5 已把 office-docs 接线。两批一起落地时，须把后缀改掉
    （建议改为 `（office-docs）` 或直接去掉括号）。合并版刻意没有擅自改
-   文案，只在代码注释里标了出来；合并测试里对这一条也只断言了稳定的
+   文案，只在代码注释里标了出来；**已在推送时改掉：桥上 `ModesView.vue:471-472`，文案现为 `办公 · 请求导出 .${format}（office-docs）`（纠错，2026-11-30）。**合并测试里对这一条也只断言了稳定的
    `.docx` 部分，没有把“未接线”锁进测试。
 
 ## 5. 测试：33 项，哪些断言改过
@@ -187,7 +187,7 @@ emit，但 vue-tsc 对未声明的组件事件按透传处理，不报错——�
 
 ## 7. 未验证项与待办（推送前必须处理）
 
-1. **VideoCanvas 仍需一次三方合并——合并版 ModesView 只有配上它才完整。**
+1. **VideoCanvas 的三方合并已完成（`45076210`，与本文件同批）——合并版 ModesView 配上它才完整；以下为合并前的分析（历史记录）。**
    三个画布版本的能力各缺一块：
    - 设计版：有 `initialNodes` / `initialLinks` 与 `export-requested`，
      暴露 `nodes` / `markNodeReady` / `markNodeFailed`，但**不发
@@ -204,20 +204,18 @@ emit，但 vue-tsc 对未声明的组件事件按透传处理，不报错——�
 2. **仓库级 `npm run typecheck` / `test:unit` / 架构守卫一次都没跑过**
    （无完整检出）。harness 的 0 报错用的是 stub store 与各批 staging
    文件，不等于仓库级。推送前必须在完整检出上跑。
-3. **仓库既有 `ModesView.test.ts`（11 项）与合并版不兼容，须同步更新。**
+3. **仓库既有 `ModesView.test.ts`（11 项）已同步更新（`45076210`，现为 33 项的合并版测试）。**
    它是 A 批 16 项测试文件的前身；其中“regenerate drives doll working
    → done → idle”一条在合并版下必失败（旧定时已不存在，且桩画布缺
-   `nodes` / `markNode*`、缺 store mock）。更新方法：用本交付的
+   `nodes` / `markNode*`、缺 store mock）。更新方法（已执行）：用本交付的
    `ModesView.merged.test.ts` 替换它（33 项已覆盖全部 11 项的意图），
    而不是在旧文件上打补丁。另两处行为变更（§4）若接受，相关测试也须
    同步更新。
-4. **§4 第 2 条的“未接线”文案**：两批一起落地时改掉后缀（见 §4）。
+4. **§4 第 2 条的“未接线”文案**：已在推送时改掉（桥上 `ModesView.vue:471-472`，`（office-docs）`）。
 5. **真实图像生成一次都没跑过**（无 provider、无密钥）；`useVideoGeneration`
    本身未在此合并中改动，其 honest 规则（成功无文件按失败算等）由生成
    版测试锁定，合并测试复用了其中 7 项。
-6. **A 批的 17 个文件与设计版、生成版的其他文件不在本次交付内。**
+6. **A 批的 17 个文件与设计版、生成版的其他文件不在本次交付内（依赖文件现已全部上桥：`tokens.ts`、`DollCompanion.vue`、`modesProjectStorage.ts`、`useVideoGeneration.ts`、三方合并后的 `VideoCanvas.vue` 均已在桥上核实，纠错，2026-11-30）。**
    合并版 ModesView 依赖它们：`tokens.ts`（设计版）、`DollCompanion.vue`
    （设计版）、`modesProjectStorage.ts`（A 批）、`useVideoGeneration.ts`
-   （生成版）、`VideoCanvas.vue`（待三方合并，§7.1）。推送时须按
-   SPRINT-REPORT 的建议顺序成批推，ModesView 合并版应与这些文件同批，
-   不可单独推。
+   （生成版）、`VideoCanvas.vue`（三方合并已完成，§7.1）。已随 `45076210` 同批推送。

@@ -1,0 +1,39 @@
+diff --git a/webui/src/capabilities/packs/registry.ts b/webui/src/capabilities/packs/registry.ts
+index 9fd01dc..3eb2233 100644
+--- a/webui/src/capabilities/packs/registry.ts
++++ b/webui/src/capabilities/packs/registry.ts
+@@ -151,12 +151,12 @@ export const CAPABILITY_PACKS: CapabilityPack[] = [
+     degradation: { mode: 'explicit-fail', reasonKey: 'packs.office.degraded' },
+   },
+ 
+-  // ── 4. 图像设计（仅声明）─────────────────────────────────────────────
++  // ── 4. 图像设计（已接线：见 docs/design/packs-execute-2026-11-30.md）──────
+   {
+     id: 'image-design',
+     nameKey: 'packs.image.name',
+     descKey: 'packs.image.desc',
+-    status: 'declared',
++    status: 'wired',
+     domain: 'image',
+     intents: [
+       {
+@@ -165,7 +165,7 @@ export const CAPABILITY_PACKS: CapabilityPack[] = [
+         keywords: ['海报', 'logo', '插画', '封面', '配图', 'poster', 'image design'],
+       },
+     ],
+-    actions: [{ id: 'design', labelKey: 'packs.image.action.design', producesFiles: false }],
++    actions: [{ id: 'design', labelKey: 'packs.image.action.design', producesFiles: true }],
+     tools: ['image_generate', 'packs.execute'],
+     permissions: { approval: 'none', scopes: ['provider.image'] },
+     preview: { kind: 'none', inChat: true },
+@@ -176,10 +176,6 @@ export const CAPABILITY_PACKS: CapabilityPack[] = [
+     defaults: { prompt: '', size: '1024x1024' },
+     acceptance: ['产出真实图片文件并登记产物'],
+     degradation: { mode: 'explicit-fail', reasonKey: 'packs.image.degraded' },
+-    blockers: [
+-      { missing: '图像 provider 路由（模型档案声明 image 输出）', reasonKey: 'packs.image.blocker.provider' },
+-      { missing: 'packs.execute 的 image 动作分支', reasonKey: 'packs.image.blocker.executor' },
+-    ],
+   },
+ 
+   // ── 5. 数据库设计与开发（仅声明）──────────────────────────────────────

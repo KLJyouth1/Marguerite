@@ -15,11 +15,25 @@
  * `useMcpAuthorization.test.ts` 的“绝不伪造已授权”一组断言。
  * 未来接通真实 OAuth + 一次只读核查后，再由核查函数写入 authorized。
  *
+ * —— 2026-11-30 补丁（mcp-oauth）：上述“未来”到了第一步。
+ * 新增唯一合法写入入口 `markAuthorizedAfterVerification()`（见
+ * docs/design/mcp-oauth-flow-2026-11-30.md §0 / §8）：
+ * 只有同时满足（1）凭证已在 OS keyring 里、（2）一次只读核查调用成功，
+ * 且当前状态是 `awaiting-provider` 或 `sandbox-pending`，才写 `authorized`；
+ * 其余任何跃迁一律拒绝（返回 null，不改状态、不追加历史）。
+ * 除此入口外，仍没有任何代码路径能写入 `authorized`。
+ * 新增 `markSandboxOAuthStarted()`：`sandbox-pending → awaiting-provider`，
+ * 只做 UI 与状态流转，不发任何请求。
+ *
  * 不碰真实 OAuth 凭证、不注册任何真实服务、不发起网络请求。
  * 状态只存在本地 localStorage（键见 MCP_AUTHORIZATION_STORAGE_KEY），
  * 每条记录带时间戳、请求时的范围文案与完整流转历史（审计用）。
+ * localStorage 只存元数据：token / Key / secret 绝不进 localStorage，
+ * 只进 OS keyring（见 mcp_oauth_keyring.rs）。
  */
 import { computed, ref } from 'vue'
+import type { McpPermission, VerificationEvidence } from './useMcpOAuth'
+import { MCP_SERVICE_ENDPOINTS } from './useMcpOAuth'
 
 export const MCP_AUTHORIZATION_STORAGE_KEY = 'marguerite.mcp.authorization.v1'
 
@@ -47,6 +61,10 @@ export interface McpAuthRecord {
   scopes: string
   /** 是否走了沙箱流程（滴滴 / 麦当劳）。沙箱 ≠ 真实授权，见下。 */
   sandbox: boolean
+  /** 当前环境：默认 sandbox；切 production 须用户显式确认（设计文档 §9）。 */
+  environment: 'sandbox' | 'production'
+  /** 已授予的 Marguerite 权限项（设计文档 §4.1）；未核查前为空。只存权限名，不存凭证。 */
+  grantedPermissions: McpPermission[]
   docsUrl: string | null
   updatedAt: string
   history: McpAuthEvent[]
@@ -182,6 +200,8 @@ export function useMcpAuthorization() {
       status: target.status === 'pending' ? 'not-wired' : 'requested',
       scopes: target.scopes,
       sandbox: false,
+      environment: 'sandbox',
+      grantedPermissions: [],
       docsUrl: target.docsUrl ?? null,
       updatedAt: now,
       history: [
@@ -225,6 +245,89 @@ export function useMcpAuthorization() {
     record.status = 'sandbox-pending'
     record.sandbox = true
     appendHistory(record, 'sandbox-pending', '沙箱指引已打开，未接真实 OAuth')
+    recordsRef.value = { ...recordsRef.value }
+    persist()
+    return record
+  }
+
+  /**
+   * 2026-11-30 新增：用户在 sandbox-pending 行点“开始沙箱授权”。
+   * 只做 UI 与状态流转：`sandbox-pending → awaiting-provider`，
+   * 同时 UI 显示“待 Noah 提供沙箱账号”的说明。
+   * 不发任何请求、不打开任何外部页面、不改凭证状态。
+   * 只允许从 `sandbox-pending` 进入，其他状态返回 null。
+   */
+  function markSandboxOAuthStarted(serviceId: string): McpAuthRecord | null {
+    const record = recordsRef.value[serviceId]
+    if (!record || record.status !== 'sandbox-pending') return null
+    if (!(serviceId in MCP_SANDBOX_GUIDES)) return null
+    record.status = 'awaiting-provider'
+    appendHistory(
+      record,
+      'awaiting-provider',
+      '沙箱授权已开始，待提供沙箱账号；未发任何请求',
+    )
+    recordsRef.value = { ...recordsRef.value }
+    persist()
+    return record
+  }
+
+  /**
+   * 2026-11-30 新增：`authorized` 唯一的合法写入入口。
+   * 合法条件（设计文档 §0 / §8，缺一不可，否则返回 null，不改状态、不追加历史）：
+   * 1. 当前状态是 `awaiting-provider` 或 `sandbox-pending`；
+   * 2. evidence.method 必须是 'read-only-probe'（只有只读核查能写 authorized）；
+   * 3. evidence.endpoint 必须是该服务核实过的 MCP 服务器地址
+   *   （MCP_SERVICE_ENDPOINTS 里 2026-11-30 核实过的地址）；
+   * 4. evidence.permissions 非空（核查通过的权限项）。
+   * 凭证本身是否在 keyring 里由调用方（核查函数）在调本函数前保证，
+   * 本函数只校验“核查证据”的形状与来源，不碰凭证。
+   * 非法跃迁（not-requested / requested / denied / revoked / not-wired →
+   * authorized）一律拒绝。
+   */
+  function markAuthorizedAfterVerification(
+    serviceId: string,
+    evidence: VerificationEvidence,
+  ): McpAuthRecord | null {
+    const record = recordsRef.value[serviceId]
+    if (!record) return null
+    if (record.status !== 'awaiting-provider' && record.status !== 'sandbox-pending') {
+      return null
+    }
+    if (evidence.method !== 'read-only-probe') return null
+    if (!evidence.permissions.length) return null
+    const endpoints = MCP_SERVICE_ENDPOINTS[serviceId as keyof typeof MCP_SERVICE_ENDPOINTS]
+    if (!endpoints) return null
+    const knownEndpoints: readonly string[] = [endpoints.production, endpoints.sandbox]
+    if (!knownEndpoints.includes(evidence.endpoint)) return null
+    record.status = 'authorized'
+    record.environment = evidence.endpoint === endpoints.production ? 'production' : 'sandbox'
+    record.grantedPermissions = [...evidence.permissions]
+    appendHistory(
+      record,
+      'authorized',
+      `只读核查通过（${evidence.endpoint}），授予：${evidence.permissions.join('、')}`,
+    )
+    recordsRef.value = { ...recordsRef.value }
+    persist()
+    return record
+  }
+
+  /**
+   * 2026-11-30 新增：撤销某一项权限（分权限可撤销，设计文档 §4.3）。
+   * 只在 `authorized` 状态下可用；撤销后该权限项立即不可用，
+   * 其余权限项不受影响；全部撤完不自动改状态（整服务撤销请用 revoke()）。
+   * 撤销只改本地记录与门禁，不追回已发出的调用。
+   */
+  function revokePermission(
+    serviceId: string,
+    permission: McpPermission,
+  ): McpAuthRecord | null {
+    const record = recordsRef.value[serviceId]
+    if (!record || record.status !== 'authorized') return null
+    if (!record.grantedPermissions.includes(permission)) return null
+    record.grantedPermissions = record.grantedPermissions.filter((p) => p !== permission)
+    appendHistory(record, 'authorized', `已撤销权限项：${permission}（其余权限不受影响）`)
     recordsRef.value = { ...recordsRef.value }
     persist()
     return record
@@ -285,6 +388,9 @@ export function useMcpAuthorization() {
     requestAuthorization,
     markAwaitingProvider,
     markSandboxPending,
+    markSandboxOAuthStarted,
+    markAuthorizedAfterVerification,
+    revokePermission,
     deny,
     revoke,
     canCallService,

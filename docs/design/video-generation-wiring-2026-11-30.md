@@ -2,7 +2,7 @@
 
 - 日期：2026-11-30（七小时冲刺，Noah 睡眠窗口至约 09:43 CST）
 - 基准：`muse-bridge` 分支头 `b6b06c4e`（McpCatalog 接线）
-- 状态：**未推送、未改仓库。**全部产出只在 staging：`~/workspace/marguerite-sprint-7h/video-gen/`。
+- 状态：**已推送（`d4a9c159`，2026-11-30 01:02 UTC）。** 写稿时全部产出只在 staging：`~/workspace/marguerite-sprint-7h/video-gen/`；现已上桥。另：本稿的 220 行 ModesView / 1134 行 VideoCanvas 已随后被三方合并版（`45076210`，ModesView 892 行、VideoCanvas 1328 行）取代（纠错，2026-11-30，核查头 `e6b8157d`）。
 - 核查方式：GitHub 连接器 `get_file_contents` 只读直读（VideoCanvas.vue、
   ModesView.vue、registry.ts、store.ts、schema.ts 全文）；`search_code`
   对本仓库返回 `total_count: 0, incomplete_results: true`，无法全仓检索，
@@ -89,7 +89,7 @@ blockers: [
 
 ---
 
-## 2. 本次接通的部分（staging，未推送）
+## 2. 本次接通的部分（staging，已推送 `d4a9c159`）
 
 ### 2.1 改动清单
 
@@ -339,7 +339,7 @@ npm run test:unit -- src/components/marguerite/
 
 ## 6. 交接给主 agent 的话
 
-- 推送时（Noah 醒后确认）：本目录按仓库相对路径替换/新增 6 个文件
+- 已推送（`d4a9c159`）：本目录按仓库相对路径替换/新增 6 个文件
   （ModesView.vue、VideoCanvas.vue、useVideoGeneration.ts、3 个测试），
   外加 `docs/design/` 下的本文件。不要把 harness 用的 stub
   （tokens.ts / store.ts 的 harness 版）带进仓库——它们只在

@@ -1,0 +1,543 @@
+=== 1. 修正副本清单（应为 16 个文件） ===
+ci-desktop-installer-2026-11-30.md
+fourth-video-checklist-2026-11-30.md
+gap-fix-webui-2026-11-30.md
+harness-design-2026-11-30.md
+login-deployment-checklist-2026-11-30.md
+mcp-authorization-flow-2026-11-29.md
+model-forwarding-design-2026-11-30.md
+modes-wiring-2026-11-29.md
+modesview-merge-2026-11-30.md
+repo-wiki-design-2026-11-30.md
+toolchain-detection-2026-11-30.md
+toolchain-probe-implementation-2026-11-30.md
+usage-api-mcp-authorization-2026-11-30.md
+video-generation-wiring-2026-11-30.md
+video-pipeline-design-2026-11-30.md
+videocanvas-merge-2026-11-30.md
+count=16
+PASS: 16 files
+
+=== 2. 确认无误的 4 份稿子必须不在输出目录 ===
+PASS: marguerite-modes-2026-11-29.md absent (verified clean)
+PASS: mcp-catalog-2026-11-29.md absent (verified clean)
+PASS: commerce-i18n-keys-2026-11-30.md absent (verified clean)
+PASS: script-batch-design-2026-11-30.md absent (verified clean)
+
+=== 3. 每份修正副本 vs 桥上原文的 diff --stat（改动行数） ===
+ci-desktop-installer-2026-11-30.md: +3 -3
+fourth-video-checklist-2026-11-30.md: +3 -3
+gap-fix-webui-2026-11-30.md: +1 -1
+harness-design-2026-11-30.md: +2 -2
+login-deployment-checklist-2026-11-30.md: +5 -5
+mcp-authorization-flow-2026-11-29.md: +1 -1
+model-forwarding-design-2026-11-30.md: +6 -6
+modes-wiring-2026-11-29.md: +5 -5
+modesview-merge-2026-11-30.md: +9 -11
+repo-wiki-design-2026-11-30.md: +2 -2
+toolchain-detection-2026-11-30.md: +6 -6
+toolchain-probe-implementation-2026-11-30.md: +1 -1
+usage-api-mcp-authorization-2026-11-30.md: +1 -1
+video-generation-wiring-2026-11-30.md: +3 -3
+video-pipeline-design-2026-11-30.md: +1 -2
+videocanvas-merge-2026-11-30.md: +10 -15
+TOTAL: +59 -67
+
+=== 4. 全部 diff（逐条对照 CORRECTIONS.md） ===
+----- ci-desktop-installer-2026-11-30.md -----
+--- /tmp/dd/ci-desktop-installer-2026-11-30.md	2026-11-30 04:18:56.888163376 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/ci-desktop-installer-2026-11-30.md	2026-11-30 04:31:22.020446784 +0000
+@@ -1,6 +1,7 @@
+ # Windows 桌面安装包 CI 工作流：设计文档
+ 
+-> 状态：**设计稿 + 工作流文件已写，未推送，未在真实 runner 上跑过。**
++> 状态：**设计稿已推送（`9be086c5`）；工作流文件已由 Noah 从本机推上桥（`e6b8157d`，220 行，`workflow_dispatch`）；未在真实 runner 上跑过。**
++> 纠错注（2026-11-30）：写稿时 GitHub App 403 挡住了工作流文件的推送（`9be086c5` 的提交信息亦如此写）；2026-11-29 晚 Noah 从本机把 `desktop-installer.yml` 推上桥，头变为 `e6b8157d`，403 不再挡事。
+ > 日期：2026-11-30；分支：`muse-bridge`（核查时头提交 `836e8f64`，即 lib.rs 第 9 批之后）。
+ > 文件：`.github/workflows/desktop-installer.yml`（本设计稿的配套产物，同批推送）。
+ > 依据：只读核查——`~/workspace/marguerite-windows-checklist.md` 附录 A（桌面出包
+@@ -168,8 +169,7 @@
+ 
+ ## 10. 仍需 Noah 在 GitHub 上做的事
+ 
+-1. **合并本文件**：把 `.github/workflows/desktop-installer.yml` 合并进
+-   `muse-bridge`（随其他批次一起推即可；合并本身不触发任何构建）。
++1. **合并本文件**：已完成——Noah 已从本机把 `.github/workflows/desktop-installer.yml` 推上桥（`e6b8157d`）；合并本身不触发任何构建。
+ 2. **点触发**：Actions → “Desktop installer (manual)” → Run workflow，
+    选 `muse-bridge` 分支运行；首轮预期需要看日志调试。
+ 3. **补 Secrets（可选，见 §5）**：如需签名更新产物，配
+----- fourth-video-checklist-2026-11-30.md -----
+--- /tmp/dd/fourth-video-checklist-2026-11-30.md	2026-11-30 04:18:56.888455325 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/fourth-video-checklist-2026-11-30.md	2026-11-30 04:31:22.021038750 +0000
+@@ -1,6 +1,6 @@
+ # 第 4 支宣传视频：加法清单（无素材，不做）
+ 
+-> 状态：**不做**。仓库 `assets/video/` 里只有开屏 + 现有三支，没有第 4 支素材；本次冲刺不编造不存在的视频链接占位、不加文件、不改 `main.js`。
++> 状态：**不做**。仓库 `website/assets/video/` 里只有开屏 + 现有三支，没有第 4 支素材；本次冲刺不编造不存在的视频链接占位、不加文件、不改 `main.js`。
+ > 本文件只写“以后 Noah 给了素材，要同步改哪四处”，以及改完如何验证。
+ > 红线：现有三支不得替换、删除、打乱顺序；视频开屏（`assets/video/splash.mp4`）不在此清单内，绝不动。
+ 
+@@ -18,7 +18,7 @@
+ 
+ ## 2. 以后要加第 4 支，必须同步改 `main.js` 的四处
+ 
+-**四处都在 `website/main.js`，缺一处就会坏**（自检断言失败或计数/名称错位）。改动前 Noah 需先提供：第 4 支 mp4 文件本身 + 它的正式名称（如“XX”）+ 海报（如需）。
++**四处都在 `website/main.js`，缺一处就会坏**（自检断言失败或计数/名称错位）。改动前需先有：第 4 支 mp4 文件本身 + 它的正式名称（如“XX”）+ 海报（如需）——Noah 已交 Muse 生成第 4 支素材（2026-11-29 晚授权），素材到位后再按本清单改四处。
+ 
+ | # | 位置 | 现状原文 | 改法 |
+ |---|---|---|---|
+@@ -44,4 +44,4 @@
+ 
+ - 不编造第 4 支的文件名、名称、海报或时长占位；没有素材就不加。
+ - 不动三支旧视频的顺序、文件与名称；不动开屏视频与海报。
+-- 不碰页脚雏菊与山间小屋（小屋未定位，等 Noah 指认）。
++- 不碰页脚雏菊与山间小屋（小屋已定位：品牌片约 11–23 秒“山顶加冕”段；视频本身绝不能动）。
+----- gap-fix-webui-2026-11-30.md -----
+--- /tmp/dd/gap-fix-webui-2026-11-30.md	2026-11-30 04:18:56.888837646 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/gap-fix-webui-2026-11-30.md	2026-11-30 04:31:22.019069499 +0000
+@@ -3,7 +3,7 @@
+ - 日期：2026-11-30（UTC 2026-11-29 18:xx）
+ - 基准：`muse-bridge` 分支头 `b6b06c4e`（McpCatalog 接线）
+ - 来源：`~/workspace/marguerite-gap-audit/GAP-AUDIT.md` 的 A1、A2、A3、A6
+-- 状态：**已完成，未推送、未改仓库。** 推送仍需 Noah 一句话（7 小时冲刺期间先放着，09:43 CST 后再问）。
++- 状态：**已完成，已推送（`6d5065fa`，2026-11-30 00:44 UTC）。** 原文“未推送、推送仍需 Noah 一句话”是写稿时的状态，已过时（纠错，2026-11-30，核查头 `e6b8157d`）。
+ - 语言：全程中文。分支只动 `muse-bridge`，不动 `master`。
+ 
+ ## 推送文件清单（17 个文件）
+----- harness-design-2026-11-30.md -----
+--- /tmp/dd/harness-design-2026-11-30.md	2026-11-30 04:18:56.889273129 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/harness-design-2026-11-30.md	2026-11-30 04:31:22.021142316 +0000
+@@ -49,7 +49,7 @@
+ - 上下文里只放一份简要目录：有哪些服务、各有哪些工具、大致用途。
+ - 模型根据任务在目录里找到要用的工具，再取回这一个工具的完整说明，然后调用。
+ - 没被用到的工具，完整说明不进上下文。Marguerite 前提：MCP 真实授权先接线
+-  （现在只有“已记录”提示），按需加载是第二步；44 项目录先按 L0–L4 分级，
++  （诚实状态机已落地，`04471bd8`：授权状态面板 + `useMcpAuthorization`，`canCallService` 全 false；“已记录”提示仍保留为其中一步；真实 OAuth 仍未接线），按需加载是第二步；44 项目录先按 L0–L4 分级，
+   敏感工具默认不进目录。
+ - 效果度量：实现后统计每任务进上下文的工具说明 Token 数，不得引用 Qoder 的 −19%。
+ 
+@@ -119,7 +119,7 @@
+   不对每个工具调用都弹窗。design 批已有的“Run/Test 与导出先审批”是其中两处，
+   要并进这四个关口，不要另起一套。
+ 
+-## 8. 实现顺序（建议，09:43 问 Noah）
++## 8. 实现顺序（建议；09:43 节点已过——推送已改由 Noah 直接下令进行，09:43 CST 的冲刺汇报不再单独发）
+ 
+ 1. 提示词优化（并行调用 + 已确认不再推导）→ 2. 高频工具去重（读文件三查 +
+    抓网页存原文）→ 3. MCP 按需加载（等真实授权接线后）→ 4. CodeMode 设计 +
+----- login-deployment-checklist-2026-11-30.md -----
+--- /tmp/dd/login-deployment-checklist-2026-11-30.md	2026-11-30 04:18:56.889446699 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/login-deployment-checklist-2026-11-30.md	2026-11-30 04:31:22.020717439 +0000
+@@ -9,10 +9,10 @@
+ 
+ | 项 | 结论（以分支原文为准） |
+ |---|---|
+-| `website/login.html` 在分支上存在 | 是。292 行，SHA `cf8852f07f12959da137cefea5ebf8a53641e18b`（2026-11-29 提交 `5df0a4b9` 新增） |
++| `website/login.html` 在分支上存在 | 是。292 行，SHA `c4f82bcd6fd56b0628150b7dc4a9ffeda38ec65529a5f5b7d025369d6dccff3f`（头 `e6b8157d` 实测；写稿时 `b6b06c4e` 的 SHA 为 `cf8852f07f12959da137cefea5ebf8a53641e18b`，文件此后有改动，行数未变） |
+ | 与 `account.html` 入口一致 | 是。见 §3：两边都指向 `/account/?mode=login` / `register`，登录态都只由 `GET /api/v1/auth/session` 判定 |
+ | 已确认被静态托管收录、可访问 | **未确认**。这是部署层面的事，只读核查看不到部署结果，必须按 §4 在部署环境逐项跑 |
+-| 站内可达性 | **有缺口**：全站只有 `account.html:60` 一处链接到 `login.html`（见 §5）。直接输 URL 能到，但导航、页脚、首页都没有入口 |
++| 站内可达性 | **已有两处入口**：`account.html:60`“先去登录”+ 首页页脚“站内”栏 `index.html:477`“登录 / 注册”（A4，`bd1826e3`）。主导航仍无入口（`index.html:78` 注释，约束）；见 §5。 |
+ 
+ ## 2. login.html 自身是什么（确认时别把它当成别的页）
+ 
+@@ -29,7 +29,7 @@
+ | 注册入口 | 表单 `action="/account/"` + `mode=register`（`:134`）；注记 `/account/?mode=register`（`:164`） | `site-auth.js:27` `{ href: '/account/?mode=register' }` | 是 |
+ | 会话判定 | “登录态由 `GET /api/v1/auth/session` 判定”（`:164`、`:228`） | `site-auth.js:101` `SESSION_ENDPOINT = '/api/v1/auth/session'`；未登录也返回 200 + `{ authenticated:false, user:null }` | 是 |
+ | 反向链接 | `account.html:60` “先去登录”→ `login.html` | `account.html:60` 原文：“未登录时接口返回 401，本页显示登录引导而不是错误堆栈；<a href="login.html">先去登录</a>” | 是（全站唯一一处） |
+-| 首页入口 | 无。`index.html` 里 "login" 0 命中 | `site-auth.js` 头注释：“首页不放账户入口，也不引用本脚本”；`index.html:78` 注释“首页不放账户入口（登录 / 注册 / 个人中心不进首页）” | 是（一致地“没有”——这是约束，不是缺失） |
++| 首页入口 | 页脚有，主导航无。`index.html:477` 页脚“登录 / 注册”静态链接（A4，`bd1826e3`）；主导航仍无 | `site-auth.js` 头注释：“首页不放账户入口，也不引用本脚本”；`index.html:78` 注释已改为“首页主导航不放账户入口（登录 / 注册 / 个人中心不进主导航）。账户仍可到达：页脚「站内」栏的一条静态链接（login.html）” | 是（主导航没有是约束；页脚有是 A4 落地） |
+ 
+ ## 4. 部署收录确认清单（在完整检出 / 部署机上跑）
+ 
+@@ -63,7 +63,7 @@
+ ## 5. 缺什么：目前仍未收录 / 未打通的点（写清，不补）
+ 
+ 1. **部署收录本身未验证**（最大缺口）。只读核查只能证明文件在分支上，不能证明部署包带了它、线上能打开。必须跑 §4.2，拿到 200 才算收录。
+-2. **站内只有一个入口**：除 `account.html:60`“先去登录”外，全站无任何页面链接 `login.html`。按 GAP-AUDIT A4，收录做法二选一（页脚链接区加“登录 / 注册”，或 `site-auth.js` 账户菜单里加入口——但后者需先确认该挂件是否在首页也渲染，若渲染则与首页注释冲突，改选页脚）。**本次冲刺不做这个改动**：它是代码改动，需 Noah 定夺后另行实施；首页主导航绝不能加。
++2. **站内入口已补齐**：除 `account.html:60`“先去登录”外，首页页脚“站内”栏已加“登录 / 注册”静态链接（`index.html:477`，A4，`bd1826e3`）。按 GAP-AUDIT A4，收录做法二选一，实际选了页脚方案（`site-auth.js` 账户菜单方案未用）。首页主导航绝不能加（仍是约束）。
+ 3. **无 sitemap/robots 层面的收录确认**：本次只读核查未确认官网是否有 sitemap、是否列入 `login.html`。§4 未把它列为必过项——登录页是否进 sitemap 由 Noah 定（登录页进搜索引擎收录本身有利有弊）；若决定进，部署后补查 sitemap 含该 URL。
+ 4. **本地静态预览未做**：需完整检出 + 视频/接口环境，VM 上未跑（见 TEST-REPORT.md 未验证项）。
+ 
+@@ -71,4 +71,4 @@
+ 
+ - 不把 `login.html` 的内嵌 JS/CSS 当成对 `site-auth.js` / `styles.css` 的替换；推送时只合入视觉改动部分，受保护代码以仓库原文件为准。
+ - 不新造登录接口、不写死账号、不做假登录；不碰 `index.html:78` 的首页无账户入口注释。
+-- 不凭空造黑色小屋：`login.html` 页脚只有雏菊，没有小屋，这是对的（小屋未定位，等 Noah 指认）。
++- 不凭空造黑色小屋：`login.html` 页脚只有雏菊，没有小屋，这是对的——小屋只存在于品牌片画面里（`website/assets/video/clip-promo-bg.mp4` 约 11–23 秒“山顶加冕”段，对应原片 78–90 秒，`website/main.js:805-806` 注释印证；2026-11-29 18:44 第二轮追查已定位），页脚从来没有小屋。视频本身绝不能动。
+----- mcp-authorization-flow-2026-11-29.md -----
+--- /tmp/dd/mcp-authorization-flow-2026-11-29.md	2026-11-30 04:18:56.889772297 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/mcp-authorization-flow-2026-11-29.md	2026-11-30 04:31:22.021499962 +0000
+@@ -139,4 +139,4 @@
+ 3. 在真机上验证 Android/iOS 权限分级弹窗与撤销后立即停用的行为。
+ 4. 法务确认注册协议、使用协议文本与美团备案声明。
+ 5. 把 `McpCatalog.vue` 接入 webui 的 MCP 页面（`McpView.vue`）并跑
+-   `npm run typecheck` 与相关单测；本次 staging 未做路由接线。
++   `npm run typecheck` 与相关单测——接线已完成（`b6b06c4e`，2026-11-29 18:22 UTC）；仓库级 `typecheck` 仍需在完整检出上跑。
+----- model-forwarding-design-2026-11-30.md -----
+--- /tmp/dd/model-forwarding-design-2026-11-30.md	2026-11-30 04:18:56.890286057 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/model-forwarding-design-2026-11-30.md	2026-11-30 04:31:22.020927414 +0000
+@@ -1,6 +1,6 @@
+ # 模型请求转发 / 指纹混淆：设计文档（只设计，不实现）
+ 
+-> 状态：**待定，未实现，无代码**。本文件只写架构选项、风险与合规边界，供 Noah 定夺。
++> 状态：**Noah 已定方向：L2/L3 指纹混淆必须实现，不能只留设计稿**（2026-11-29 纠正，见 MEMORY.md）；实现尚未开始，无代码。本文件只写架构选项、风险与合规边界；§5 第 2 项已定，其余待定事项见 §5。
+ > 2026-11-30 官网分路核查：`website/main.js` 全文 grep——`forward` 仅命中 CSS `fill: 'forwards'`（`main.js:1063`），`fingerprint` / `指纹` / `模型转发` / `proxy` 均为 0 命中；官网静态文件里没有任何转发/混淆代码。本次冲刺**绝不写**任何转发或指纹代码。
+ > 注意区分：`website/activate.html` 里已有的“设备指纹”是**许可绑定到设备**（激活请求的一部分），与模型请求转发无关，本次未动；两者不得混为一谈。
+ 
+@@ -49,10 +49,10 @@
+ |---|---|---|
+ | L0 不做 | 不混淆任何指纹 | 最诚实；若服务商按指纹限流/封禁，需接受该后果，或走正规渠道（官方 API、合规账号）解决 |
+ | L1 请求头规范化 | 统一 User-Agent、去掉多余指纹头、固定请求头顺序 | 轻量；但“规范化”与“伪装成另一个客户端”只有一线之隔，文案与实现必须分清 |
+-| L2 传输层混淆 | 改 TLS 指纹、JA3/JA4 随机化、出口 IP 轮换 | **高风险区**：极易被服务商判定为规避检测/滥用；且与“防止被识别”这一目的本身就可能违反服务商 ToS（见 §4） |
+-| L3 用户设备指纹混淆 | 在客户端改浏览器/设备指纹 | **不建议**：动的是用户设备信息，涉及隐私合规；且与 `activate.html` 的许可绑定设备指纹直接冲突——一边要稳定识别设备、一边要混淆设备，产品逻辑自相矛盾 |
++| L2 传输层混淆 | 改 TLS 指纹、JA3/JA4 随机化、出口 IP 轮换 | **Noah 已定实现**（2026-11-29 纠正）；仍是**高风险区**：极易被服务商判定为规避检测/滥用，且可能违反服务商 ToS（见 §4），实施前须逐家读 ToS、必要时走官方企业/合作渠道 |
++| L3 用户设备指纹混淆 | 在客户端改浏览器/设备指纹 | **Noah 已定实现**（2026-11-29 纠正）；仍须先解冲突：动的是用户设备信息，涉及隐私合规；且与 `activate.html` 的许可绑定设备指纹直接冲突——一边要稳定识别设备、一边要混淆设备，产品逻辑自相矛盾，实施方案必须先写清如何分开两者 |
+ 
+-**底线**：L2/L3 在没有法务与服务商书面口径之前不得做；L1 也要先写清“规范化到什么标准、为什么”，再动手。
++**底线（已更新）**：Noah 已定 L2/L3 必须实现，原“没有法务与服务商书面口径之前不得做”改为实施前提：法务与服务商书面口径须在实施中同步确认，L3 与许可绑定设备指纹的冲突须先有分开方案；L1 也要先写清“规范化到什么标准、为什么”，再动手。
+ 
+ ## 4. 风险与合规边界（定夺前必读）
+ 
+@@ -67,7 +67,7 @@
+ ## 5. 需要 Noah 定夺的事项（清单）
+ 
+ 1. 做不做转发？做的话选 A / B / C 中的哪一个，转发哪些请求（全部模型调用，还是仅某类）？
+-2. “指纹”指什么、防谁、做到哪一级（L0–L3）？L2/L3 是否直接排除？
++2. “指纹”指什么、防谁、做到哪一级（L0–L3）？——已定：L2/L3 必须实现（2026-11-29 Noah 纠正）；待定的是做到哪一级的具体范围与实施排期。
+ 3. 转发经过的数据如何处理：存不存、存多久、日志记什么、协议文本由谁确认？
+ 4. 密钥由谁持有、放在哪、谁有权限轮换？用量上限与滥用告警阈值是多少？
+ 5. 先从哪个模型/服务商试点，额度与成本谁来批？
+@@ -78,4 +78,4 @@
+ 
+ - `LOGIN-DEPLOYMENT-CHECKLIST.md`：登录页不涉及模型调用，转发方案不得借登录页夹带任何转发代码。
+ - `FOURTH-VIDEO-CHECKLIST.md`：视频轮播是纯静态资源，与模型转发无关。
+-- 受保护元素：本设计不碰视频开屏、三支宣传视频、“我的开发故事”、页脚雏菊、山间小屋（未定位，仍不动）。
++- 受保护元素：本设计不碰视频开屏、三支宣传视频、“我的开发故事”、页脚雏菊、山间小屋（已定位：品牌片约 11–23 秒“山顶加冕”段；仍不动，视频绝不能动）。
+----- modes-wiring-2026-11-29.md -----
+--- /tmp/dd/modes-wiring-2026-11-29.md	2026-11-30 04:18:56.890408120 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/modes-wiring-2026-11-29.md	2026-11-30 04:31:22.018871042 +0000
+@@ -1,6 +1,6 @@
+ # ModesView 接线准备 — 2026-11-29（muse-bridge，下一步）
+ 
+-状态：接线已准备好，尚未推送（见第 6 节）。2026-11-29 约 15:48 UTC 复查 GitHub，`muse-bridge` 最新仍为 `59d1acbc`，未见接线提交；推送需 Noah 一句话确认。
++状态：接线已推送（提交 `71878a1b`，2026-11-29 17:36 UTC）。2026-11-29 约 15:48 UTC 复查时 `muse-bridge` 最新仍为 `59d1acbc`、未见接线提交，推送随后经 Noah 确认完成；第 6 节的“尚未推送”已过时（纠错，2026-11-30，核查头 `e6b8157d`）。
+ 语言：全程中文。分支只动 `muse-bridge`，不动 `master`。
+ 
+ ## 1. 为什么现在做这个
+@@ -63,12 +63,12 @@
+   未重试）。接线后必须在完整检出上跑第 4 节的验证。
+ - 路由文件的实际写法、左侧导航的实际位置：本地 VM 没有完整克隆，
+   未读到，须在完整检出上确认（见第 3 节）。
+-- `McpCatalog.vue` 接 `McpView` 是另一件未接线的工作，不在本次范围，
+-  不要顺手混进这一次提交。
++- `McpCatalog.vue` 接 `McpView` 是另一件工作，不在本次范围，
++  不要顺手混进这一次提交（该接线已随后由 `b6b06c4e` 完成）。
+ 
+-## 6. 接线已准备好、尚未推送（2026-11-29，muse-bridge）
++## 6. 接线已推送（2026-11-29，muse-bridge）
+ 
+-接线方案已按第 3 节做完（本地推送目录里的文件即为准），但尚未推送到仓库——后台准备的写操作需 Noah 一句话确认。实际接线与第 3 节一致，
++接线方案已按第 3 节做完（本地推送目录里的文件即为准），已推送到仓库（提交 `71878a1b`）。实际接线与第 3 节一致，
+ 但有一处调整：左侧导航由路由 meta 驱动（`nav: 'primary'` + `navOrder`），
+ 因此没有单独的导航文件可改——路由条目本身即是导航入口。
+ 
+----- modesview-merge-2026-11-30.md -----
+--- /tmp/dd/modesview-merge-2026-11-30.md	2026-11-30 04:18:56.890644564 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/modesview-merge-2026-11-30.md	2026-11-30 04:31:44.141029220 +0000
+@@ -3,11 +3,11 @@
+ ## 0. 结论
+ 
+ 三路（A 批持久化、设计视觉升级、video-gen 真实生成）已合并为一个可推送的
+-`ModesView.vue`（894 行），三路行为全部保留且互不丢。独立 harness 实测
++`ModesView.vue`（桥上 892 行；staged 文件本身 893 行，推送时按 §4.2 改了办公文案、少 1 行），三路行为全部保留且互不丢。独立 harness 实测
+ **vitest 33/33 通过（跑两遍均通过）**，**vue-tsc 0 报错**（阴性对照验证过
+ 检查本身有效：注入一个非法 DollState 后报出 6 处错误）。
+ 
+-**未推送，未克隆，未改仓库，未碰凭据。** 交付在
++**已推送（`45076210`，2026-11-30 01:43 UTC）。** 交付在
+ `~/workspace/marguerite-sprint-7h/merged/`：`ModesView.vue`、
+ `ModesView.merged.test.ts`、本报告。原有的三方合并尝试
+ `ModesView.merged.vue`（git merge-file 产物，3 处冲突未解）已废弃，不采用。
+@@ -124,7 +124,7 @@
+    的 `办公 · 请求导出 .docx（office pack，未接线）`——**“未接线”三字已
+    经是旧说法**：A5 已把 office-docs 接线。两批一起落地时，须把后缀改掉
+    （建议改为 `（office-docs）` 或直接去掉括号）。合并版刻意没有擅自改
+-   文案，只在代码注释里标了出来；合并测试里对这一条也只断言了稳定的
++   文案，只在代码注释里标了出来；**已在推送时改掉：桥上 `ModesView.vue:471-472`，文案现为 `办公 · 请求导出 .${format}（office-docs）`（纠错，2026-11-30）。**合并测试里对这一条也只断言了稳定的
+    `.docx` 部分，没有把“未接线”锁进测试。
+ 
+ ## 5. 测试：33 项，哪些断言改过
+@@ -187,7 +187,7 @@
+ 
+ ## 7. 未验证项与待办（推送前必须处理）
+ 
+-1. **VideoCanvas 仍需一次三方合并——合并版 ModesView 只有配上它才完整。**
++1. **VideoCanvas 的三方合并已完成（`45076210`，与本文件同批）——合并版 ModesView 配上它才完整；以下为合并前的分析（历史记录）。**
+    三个画布版本的能力各缺一块：
+    - 设计版：有 `initialNodes` / `initialLinks` 与 `export-requested`，
+      暴露 `nodes` / `markNodeReady` / `markNodeFailed`，但**不发
+@@ -204,20 +204,18 @@
+ 2. **仓库级 `npm run typecheck` / `test:unit` / 架构守卫一次都没跑过**
+    （无完整检出）。harness 的 0 报错用的是 stub store 与各批 staging
+    文件，不等于仓库级。推送前必须在完整检出上跑。
+-3. **仓库既有 `ModesView.test.ts`（11 项）与合并版不兼容，须同步更新。**
++3. **仓库既有 `ModesView.test.ts`（11 项）已同步更新（`45076210`，现为 33 项的合并版测试）。**
+    它是 A 批 16 项测试文件的前身；其中“regenerate drives doll working
+    → done → idle”一条在合并版下必失败（旧定时已不存在，且桩画布缺
+-   `nodes` / `markNode*`、缺 store mock）。更新方法：用本交付的
++   `nodes` / `markNode*`、缺 store mock）。更新方法（已执行）：用本交付的
+    `ModesView.merged.test.ts` 替换它（33 项已覆盖全部 11 项的意图），
+    而不是在旧文件上打补丁。另两处行为变更（§4）若接受，相关测试也须
+    同步更新。
+-4. **§4 第 2 条的“未接线”文案**：两批一起落地时改掉后缀（见 §4）。
++4. **§4 第 2 条的“未接线”文案**：已在推送时改掉（桥上 `ModesView.vue:471-472`，`（office-docs）`）。
+ 5. **真实图像生成一次都没跑过**（无 provider、无密钥）；`useVideoGeneration`
+    本身未在此合并中改动，其 honest 规则（成功无文件按失败算等）由生成
+    版测试锁定，合并测试复用了其中 7 项。
+-6. **A 批的 17 个文件与设计版、生成版的其他文件不在本次交付内。**
++6. **A 批的 17 个文件与设计版、生成版的其他文件不在本次交付内（依赖文件现已全部上桥：`tokens.ts`、`DollCompanion.vue`、`modesProjectStorage.ts`、`useVideoGeneration.ts`、三方合并后的 `VideoCanvas.vue` 均已在桥上核实，纠错，2026-11-30）。**
+    合并版 ModesView 依赖它们：`tokens.ts`（设计版）、`DollCompanion.vue`
+    （设计版）、`modesProjectStorage.ts`（A 批）、`useVideoGeneration.ts`
+-   （生成版）、`VideoCanvas.vue`（待三方合并，§7.1）。推送时须按
+-   SPRINT-REPORT 的建议顺序成批推，ModesView 合并版应与这些文件同批，
+-   不可单独推。
++   （生成版）、`VideoCanvas.vue`（三方合并已完成，§7.1）。已随 `45076210` 同批推送。
+----- repo-wiki-design-2026-11-30.md -----
+--- /tmp/dd/repo-wiki-design-2026-11-30.md	2026-11-30 04:18:56.890968169 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/repo-wiki-design-2026-11-30.md	2026-11-30 04:31:22.021247393 +0000
+@@ -7,7 +7,7 @@
+ ## 1. 解决什么问题
+ 
+ 接手一个陌生仓库，人要花时间熟悉架构，Agent 也要重新查找代码和约定。
+-Marguerite 现在没有这一层：CodingWorkspace 工具链检测是写死默认值，
++Marguerite 现在没有这一层：CodingWorkspace 工具链检测原先是写死默认值，现已改为默认 `unchecked` + Tauri `toolchain_probe` 自动探测（`a28da4c6` + `a6197c77`，未编译，Windows 实测待做）；
+ Agent 动手前没有“这项目由什么组成、业务怎么运转、代码之间怎么关联”的地图。
+ 项目地图把这些知识提前整理好：**Wiki 给人看，知识卡给 Agent 用，两者同时生成**。
+ 
+@@ -57,7 +57,7 @@
+ ## 6. 与现有工作的关系
+ 
+ - 前置依赖：CodingWorkspace 的工具链检测要先从写死默认值改成真实检测，
+-  否则地图里的“环境与工具链”一节就是错的。
++  否则地图里的“环境与工具链”一节就是错的——该依赖已部分满足（`toolchain_probe` 已实现推送，`a6197c77`；Rust 未编译，Windows 实测待做，见 `toolchain-probe-implementation-2026-11-30.md` §7）。
+ - 与 Harness 的关系：项目地图是 Harness 的知识输入；多工程拆解时，
+   Agent 先检索工程索引（地图）再读代码验证关系，再做调用链校验。
+ - 与记忆系统的关系：地图是项目级知识，记忆是用户级知识（习惯、偏好、待办）；
+----- toolchain-detection-2026-11-30.md -----
+--- /tmp/dd/toolchain-detection-2026-11-30.md	2026-11-30 04:18:56.891199816 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/toolchain-detection-2026-11-30.md	2026-11-30 04:31:22.020174215 +0000
+@@ -1,8 +1,10 @@
+ # 编程模式工具链检测：缺的后端接口与接线方案
+ 
+-日期：2026-11-30；状态：设计稿 + 前端诚实修复已做（见 §1），后端接口未实现。
++日期：2026-11-30；状态：设计稿 + 前端诚实修复已做（见 §1），后端接口已实现（见纠错注）。
+ 分支头：`muse-bridge` `836e8f64`（2026-11-30 核查时）。
+ 
++> 纠错注（2026-11-30，核查头 `e6b8157d`）：后端接口已落地——Tauri 命令 `toolchain_probe`（方案 A）已实现并推送（`a6197c77`），前端诚实修复已推送（`a28da4c6`）。§2 的“仓库里不存在可用的检测通道”是写稿时（`836e8f64`）的核查结论，现已被 `toolchain_probe` 取代；§6 第 1、3 项已定（见各条内注），第 2 项（Windows 实测）仍待做。
++
+ ## 1. 已做的事（本批，方案 B）
+ 
+ GAP-AUDIT C4（2026-11-29）指出 `CodingWorkspace.vue` 的工具链检测是写死
+@@ -112,10 +114,8 @@
+ 
+ ## 6. 仍需 Noah / Windows 做的事
+ 
+-1. 定方案 A 还是方案 B（建议 A：改动面小，复用 Tauri 命令形态）。
++1. 定方案 A 还是方案 B——已定方案 A（Noah，2026-11-29 18:29 PST），并已实现推送（`a6197c77`）。
+ 2. Windows 本机实测 §4 的每条探测命令（含微信开发者工具的实际
+    安装路径），确认后再写进后端代码。
+-3. 若选方案 A，确认是否接受给 webui 增加 `@tauri-apps/api` 依赖，
+-   以及 capability allowlist 的补法。
+-4. iOS 目标在 Windows 上永远是 `unsupported`——这是平台事实，
+-   不是缺陷；是否在 Windows 版里隐藏 iOS 卡片，由 Noah 定。
++3. 若选方案 A，确认是否接受给 webui 增加 `@tauri-apps/api` 依赖，以及 capability allowlist 的补法——已接受并已落地（`webui/package.json` 加 `@tauri-apps/api: ^2`，`capabilities/default.json` 加 `allow-toolchain-probe`，`build.rs` 加 `toolchain_probe`，均在 `a6197c77`）。
++4. iOS 目标在 Windows 上永远是 `unsupported`——这是平台事实，不是缺陷；是否在 Windows 版里隐藏 iOS 卡片，由 Noah 定——Noah 原话是“用户定”，Muse 按此理解为交给最终用户决定（加设置开关，默认显示、用户自己能隐藏），如 Noah 意思是他本人定、请他纠正（2026-11-29 晚授权记录）。
+----- toolchain-probe-implementation-2026-11-30.md -----
+--- /tmp/dd/toolchain-probe-implementation-2026-11-30.md	2026-11-30 04:18:56.891382821 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/toolchain-probe-implementation-2026-11-30.md	2026-11-30 04:31:22.020331661 +0000
+@@ -1,6 +1,6 @@
+ # 工具链探测 `toolchain_probe`：实现说明（2026-11-30）
+ 
+-> 状态：实现 + 前端接线已做，未推送、**未编译**。Rust 侧只做了静态核查
++> 状态：实现 + 前端接线已做，**已推送（`a6197c77`，2026-11-30 03:14 UTC）、未编译**。Rust 侧只做了静态核查
+ > （见 §6），`cargo check` / `cargo test` 必须在 Windows 本机跑。
+ > 基线：`muse-bridge` `04471bd8`（第 12 批之后）。
+ > 前置决策：Noah 已定方案 A（Tauri 命令），并接受加 `@tauri-apps/api`
+----- usage-api-mcp-authorization-2026-11-30.md -----
+--- /tmp/dd/usage-api-mcp-authorization-2026-11-30.md	2026-11-30 04:19:01.847786421 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/usage-api-mcp-authorization-2026-11-30.md	2026-11-30 04:31:22.020039343 +0000
+@@ -2,7 +2,7 @@
+ 
+ > 本文档是 `usage-mcp` 一批的落地记录。两档都按“能落地”做了真实实现；
+ > 没有编造的用量数字，没有伪造的已授权状态，没有真实凭证。
+-> 未推送。仓库级 `npm run typecheck` / 全量门禁仍需在完整检出或 Windows 本机上跑。
++> 已推送（`04471bd8`，2026-11-30 02:49 UTC）。仓库级 `npm run typecheck` / 全量门禁仍需在完整检出或 Windows 本机上跑。
+ 
+ ## 0. 背景与结论
+ 
+----- video-generation-wiring-2026-11-30.md -----
+--- /tmp/dd/video-generation-wiring-2026-11-30.md	2026-11-30 04:18:56.891778183 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/video-generation-wiring-2026-11-30.md	2026-11-30 04:31:22.019363540 +0000
+@@ -2,7 +2,7 @@
+ 
+ - 日期：2026-11-30（七小时冲刺，Noah 睡眠窗口至约 09:43 CST）
+ - 基准：`muse-bridge` 分支头 `b6b06c4e`（McpCatalog 接线）
+-- 状态：**未推送、未改仓库。**全部产出只在 staging：`~/workspace/marguerite-sprint-7h/video-gen/`。
++- 状态：**已推送（`d4a9c159`，2026-11-30 01:02 UTC）。** 写稿时全部产出只在 staging：`~/workspace/marguerite-sprint-7h/video-gen/`；现已上桥。另：本稿的 220 行 ModesView / 1134 行 VideoCanvas 已随后被三方合并版（`45076210`，ModesView 892 行、VideoCanvas 1328 行）取代（纠错，2026-11-30，核查头 `e6b8157d`）。
+ - 核查方式：GitHub 连接器 `get_file_contents` 只读直读（VideoCanvas.vue、
+   ModesView.vue、registry.ts、store.ts、schema.ts 全文）；`search_code`
+   对本仓库返回 `total_count: 0, incomplete_results: true`，无法全仓检索，
+@@ -89,7 +89,7 @@
+ 
+ ---
+ 
+-## 2. 本次接通的部分（staging，未推送）
++## 2. 本次接通的部分（staging，已推送 `d4a9c159`）
+ 
+ ### 2.1 改动清单
+ 
+@@ -339,7 +339,7 @@
+ 
+ ## 6. 交接给主 agent 的话
+ 
+-- 推送时（Noah 醒后确认）：本目录按仓库相对路径替换/新增 6 个文件
++- 已推送（`d4a9c159`）：本目录按仓库相对路径替换/新增 6 个文件
+   （ModesView.vue、VideoCanvas.vue、useVideoGeneration.ts、3 个测试），
+   外加 `docs/design/` 下的本文件。不要把 harness 用的 stub
+   （tokens.ts / store.ts 的 harness 版）带进仓库——它们只在
+----- video-pipeline-design-2026-11-30.md -----
+--- /tmp/dd/video-pipeline-design-2026-11-30.md	2026-11-30 04:18:56.891911293 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/video-pipeline-design-2026-11-30.md	2026-11-30 04:31:22.021334123 +0000
+@@ -62,7 +62,6 @@
+ - `packs.execute` RPC 在 core 未实现，真实生成一次没跑过——本稿是工作流设计，
+   不代表生成已通。前端链路（useVideoGeneration）诚实表现为：
+   生成服务未就绪时节点 failed + 横幅，不假装成功。
+-- provider、密钥位置、落盘位置仍需 Noah 定（09:43 一并问）；定之前不接任何
+-  真实生成提供方，不写任何 provider 的名字进代码。
++- provider、密钥位置、落盘位置已交 Muse 定（Noah，2026-11-29 晚授权），并行开工中（staged，未推）；定之前不接任何真实生成提供方，不写任何 provider 的名字进代码。
+ - 音效：沿用第 3 轮结论——混音预设（四轨，−14 LUFS / −1 dBTP 真峰值）+
+   两行音效法 + 口型同步四路拆分；音效与画面分镜表同行写清，不事后补。
+----- videocanvas-merge-2026-11-30.md -----
+--- /tmp/dd/videocanvas-merge-2026-11-30.md	2026-11-30 04:18:56.892083431 +0000
++++ /home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/videocanvas-merge-2026-11-30.md	2026-11-30 04:31:44.142249468 +0000
+@@ -7,9 +7,9 @@
+ **vitest 39/39 通过（跑三遍均通过）**，**vue-tsc 0 报错**（阴性对照验证过
+ 检查本身有效：注入非法 status 后报出 TS2322）。
+ 
+-**未推送，未克隆，未改仓库，未碰凭据。** 交付在
++**已推送（`45076210`，2026-11-30 01:43 UTC）。** 交付在
+ `~/workspace/marguerite-sprint-7h/merged/`：`VideoCanvas.vue`、
+-`VideoCanvas.merged.test.ts`、本报告。合并版 ModesView（同目录，894 行）
++`VideoCanvas.merged.test.ts`、本报告。合并版 ModesView（同目录，桥上 892 行；staged 893 行）
+ 至此不再缺画布接口：它的 `CANVAS_API_MISSING` 护栏分支在配上本画布后
+ 不再触发（见 §5）。
+ 
+@@ -17,8 +17,8 @@
+ 
+ | 版本 | 文件 | 行数 | 与基线 diff |
+ |---|---|---|---|
+-| 基线（已推，`71878a1b`，SHA `d32e1aea…`） | muse-bridge `webui/src/components/marguerite/VideoCanvas.vue`（单次读取） | 1121 | — |
+-| A 批 webui（A6） | `marguerite-gap-fix-webui/.../VideoCanvas.vue` | 1121 + 23 行 | `watch` import + `project-changed` emit 声明 + watch 块 |
++| 基线（已推，`71878a1b`，SHA `d32e1aea…`） | muse-bridge `webui/src/components/marguerite/VideoCanvas.vue`（单次读取） | 1120 | — |
++| A 批 webui（A6） | `marguerite-gap-fix-webui/.../VideoCanvas.vue` | 1141（基线 1120 + 净增 21 行；diff 计 23 行：增 22、删 1） | `watch` import + `project-changed` emit 声明 + watch 块 |
+ | 设计版 | `marguerite-sprint-7h/design/.../VideoCanvas.vue` | 1294 | 状态栏、微光、故事板改版、复制步骤、薄纱顶栏（§2） |
+ | 生成版 | `marguerite-sprint-7h/video-gen/.../VideoCanvas.vue` | 1134 | `markNodeGenerating` 函数 + expose（+14 行） |
+ 
+@@ -65,9 +65,7 @@
+ 重新生成的。
+ 
+ 修正后复核：
+-- 合并版 vs 设计版 diff = 仅 4 处纯加法（import 改 1 行、emit 声明
+-  +1 行、watch 块 +19 行、`markNodeGenerating` +13 行、expose +1 行），
+-  无删除、无改写。
++- 合并版 vs 设计版 diff = 5 处改动（import 行改写 1 行 + 4 处纯加法：emit 声明 +1 行、watch 块 +19 行、`markNodeGenerating` +13 行、expose +1 行），删 1 行、增 35 行，净 +34 行（1294 → 1328）。原文“仅 4 处纯加法、无删除、无改写”有误：import 行是改写（旧行删、新行增），不是纯加法（纠错，2026-11-30，本地 diff 实测）。
+ - 合并版 vs A 批 diff = 203 行 = 设计增量（188）+ `markNodeGenerating`
+   （14）+ import 改动（1），吻合。
+ - 合并版 vs 生成版 diff = 210 行 = 设计增量（188）+ `project-changed`
+@@ -105,10 +103,7 @@
+ 的调用不再抛错，`regenerateNode` 读 `nodes` 也不再抛错。护栏代码本身
+ 保留不动（防御性保留，不删）。
+ 
+-**ModesView 侧的一处过期注释（未改，留待推送时处理）：**
+-`merged/ModesView.vue:16-19` 的文件头注释仍写着“pending VideoCanvas
+-three-way merge”。本画布落地后该注释已过期；两批一起推时应把注释
+-改为已满足。本次任务书明确“不得让 ModesView 侧再改”，故只记录、不改。
++**ModesView 侧的一处过期注释（经核实无此问题）：** `merged/ModesView.vue:16-19` 的文件头注释写的是“Canvas contract this file assumes (satisfied by merged VideoCanvas.vue)”——staged 文件与桥上文件均无“pending VideoCanvas three-way merge”字样，原文的说法与 staged 文件不符；无需再改（纠错，2026-11-30）。
+ 
+ ## 6. 测试：39 项，哪些断言改过
+ 
+@@ -155,14 +150,14 @@
+ 2. **真实图像生成一次都没跑过**（无 provider、无密钥）。本合并只补齐了
+    画布侧的 host 回调接口；`useVideoGeneration` 的真实链路（`image-design`
+    pack → `packs.execute`）仍由生成版测试锁定，未在此合并中改动。
+-3. **仓库既有 `VideoCanvas.test.ts`（22 项）与合并版的关系：** A 批的
++3. **仓库既有 `VideoCanvas.test.ts`（22 项）已替换（`45076210`，现为 39 项的合并版测试）：** A 批的
+    25 项测试文件是它的后继（加了 3 项 project-changed）。推送合并版时，
+    用本交付的 `VideoCanvas.merged.test.ts` 替换仓库既有测试文件
+-   （39 项已覆盖全部 22 项的意图），而不是在旧文件上打补丁；
++   （39 项已覆盖全部 22 项的意图），而不是在旧文件上打补丁——已按此执行；
+    生成版的 `VideoCanvas.video-gen.test.ts` 与设计版的 `tests/video.test.ts`
+    是 lane 内文件，不进仓库。
+-4. **ModesView 文件头注释过期**（§5 末尾）：两批一起推时更新。
+-5. **推送顺序：** 合并版 VideoCanvas 必须与合并版 ModesView 同批推
++4. **ModesView 文件头注释过期**（§5 末尾）：经核实无此问题（见 §5 末尾纠错注），无需更新。
++5. **推送顺序（已执行，同批 `45076210`）：** 合并版 VideoCanvas 已与合并版 ModesView 同批推上桥
+    （MERGE-REPORT.md §7.6 的依赖清单至此全部齐备：`tokens.ts`、`DollCompanion.vue`、
+    `modesProjectStorage.ts`、`useVideoGeneration.ts`、本画布、合并版 ModesView）。
+    单推 ModesView 而不推本画布，持久化与生成至少有一路是哑的（但会诚实地
+
+=== 5. 核实值（桥上现状，头 e6b8157d；与 CORRECTIONS.md §四总表对照） ===
+-- 行数 --
+   892 /tmp/vrf/webui/src/components/marguerite/ModesView.vue
+  1328 /tmp/vrf/webui/src/components/marguerite/VideoCanvas.vue
+  8294 /tmp/vrf/gui/src-tauri/src/lib.rs
+   988 /tmp/vrf/webui/src/components/marguerite/CodingWorkspace.vue
+   220 /tmp/vrf/.github/workflows/desktop-installer.yml
+   292 /tmp/vrf/website/login.html
+   507 /tmp/vrf/scripts/package_full.cmd
+   275 /tmp/vrf/installer/build.ps1
+    26 /tmp/vrf/scripts/build-target.cmd
+     9 /tmp/vrf/rust-toolchain.toml
+ 12831 total
+-- 测试数（it( / def test_ 计数） --
+ModesView.test.ts: 33
+VideoCanvas.test.ts: 39
+McpCatalog.test.ts: 11
+McpView.test.ts: 10
+CodingWorkspace.toolchain.test.ts: 12
+useToolchainProbe.test.ts: 8
+useMcpAuthorization.test.ts: 17
+test_account_usage.py: 9
+-- 键数 --
+en: license.status=18 mcp.catalog=25 mcp.page.catalog*=3 mcp.auth top=6 status-sub=8
+zh-Hans: license.status=18 mcp.catalog=25 mcp.page.catalog*=3 mcp.auth top=6 status-sub=8
+ja: license.status=18 mcp.catalog=25 mcp.page.catalog*=3 mcp.auth top=6 status-sub=8
+-- 目录数据 --
+44
+      7 status: 'guide'
+     12 status: 'pending'
+     25 status: 'verified'
+-- 提交哈希（list_commits 前 19 条，见 /tmp/vrf/commits.json） --
+e6b8157d a6197c77 04471bd8 9be086c5 a28da4c6 836e8f64 af4f29bb f17d9fa0 45076210 ecab623e d4a9c159 d2550b6a bd1826e3 6d5065fa b6b06c4e 71878a1b 59d1acbc 5df0a4b9 9c1f189f 406e4e4b 734e296c 22afddda 13c141bf 5108dddd afed62b9 b3cf4b30 9920ab30 0c2efd32 17d5f17d 36cc20e9
+-- login.html SHA（头实测） --
+c4f82bcd6fd56b0628150b7dc4a9ffeda38ec65529a5f5b7d025369d6dccff3f  /tmp/vrf/website/login.html
+-- 关键行位 --
+1985:// ── 工具链探测（toolchain_probe，2026-11-30，方案 A）─────────────────────
+1990:// 诚实规则（回归锁见 `toolchain_probe_*` 测试）：
+2432:async fn toolchain_probe() -> Result<ToolchainProbeResult, String> {
+2432:async fn toolchain_probe() -> Result<ToolchainProbeResult, String> {
+7515:                .any(|line| line.trim_start().starts_with("async fn toolchain_probe(")),
+480:  (e: 'project-changed', payload: { nodes: VideoNode[]; links: CanvasLink[] }): void
+573:    emit('project-changed', {
+865:function markNodeGenerating(id: string): void {
+985:  markNodeGenerating,
+92:@router.get("/account/usage")
+22:  workflow_dispatch:
+
+=== 6. 修正副本里不得残留未修正的现状断言（人工复核项） ===
+以下命中若存在，需逐条确认其为历史引文而非现状断言：
+/home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/modes-wiring-2026-11-29.md:3:状态：接线已推送（提交 `71878a1b`，2026-11-29 17:36 UTC）。2026-11-29 约 15:48 UTC 复查时 `muse-bridge` 最新仍为 `59d1acbc`、未见接线提交，推送随后经 Noah 确认完成；第 6 节的“尚未推送”已过时（纠错，2026-11-30，核查头 `e6b8157d`）。
+/home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/gap-fix-webui-2026-11-30.md:6:- 状态：**已完成，已推送（`6d5065fa`，2026-11-30 00:44 UTC）。** 原文“未推送、推送仍需 Noah 一句话”是写稿时的状态，已过时（纠错，2026-11-30，核查头 `e6b8157d`）。
+/home/hatch/workspace/marguerite-push-2026-11-30/delegated/design-docs/docs/design/login-deployment-checklist-2026-11-30.md:4:> 核查方式：只读。GitHub 连接器 `get_file_contents` 直读原文，未克隆、未推送、未改仓库。
+=== SELFCHECK DONE ===

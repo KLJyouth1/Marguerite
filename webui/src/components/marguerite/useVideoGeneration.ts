@@ -6,11 +6,12 @@
  * 并把原因写进 notice（ModesView 以「生成服务未就绪」横幅展示）。
  *
  * 诚实红线（与 VideoCanvas.vue / store.ts 的约定一致）：
- * - `run()` 今天对 image-design 一定返回 PACK_NOT_WIRED（registry.ts 里
- *   image-design 仍是 `declared`，store.ts:261-284 直接短路，不碰 RPC）；
- *   即使将来包变 wired，`packs.execute` 内核 RPC 未接入时也会回退
- *   PACK_RPC_PENDING（store.ts:350-364）。两种情况这里都按失败处理，
- *   节点标 failed、横幅写清缺什么——绝不把「发出了请求」说成「已生成」。
+ * - image-design 自 2026-11-30 起是 `wired`（见 packs-execute 设计稿）：
+ *   `run()` 不再在 store.ts:261-284 短路，而是经 `rpc.call('packs.execute')`
+ *   走网关的 image 分支；`PACK_NOT_WIRED` 只在 registry 被改回 declared 时
+ *   才出现，下面的映射仍保留作兜底。`packs.execute` 内核 RPC 本身早已存在
+ *   （core/src/gateway/methods.rs:932-937 分发到 packs_execute），
+ *   过去缺的是 image 动作分支，不是 RPC。
  * - `result.ok === true` 但 `files` 为空时也按失败处理（NO_FILES）：没有
  *   登记产物就不配叫 ready，不给假进度、不给假文件。
  * - 只有 shot / scene / character 三种节点走图像生成；script / audio /
@@ -152,6 +153,10 @@ export function useVideoGeneration(deps: {
       runner.selectPack(IMAGE_PACK_ID, deps.sessionKey ?? '')
       runner.setParam('prompt', prompt + characterSuffix())
       runner.setParam('size', IMAGE_SIZE)
+      // 节点 id 随参数进后端：runner 侧用它给产物文件命名（<nodeId>.png）。
+      // 每次执行都有独立的时间戳输出目录（packs.rs），同一节点重生成时
+      // 文件名不变、落在新目录里，不存在覆盖冲突。
+      runner.setParam('nodeId', req.nodeId)
       const result = await runner.run({ sessionKey: deps.sessionKey ?? '' })
 
       if (result.ok && result.files.length > 0) {

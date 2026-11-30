@@ -347,8 +347,10 @@ export function useCapabilityPacks() {
       if (!result.ok) state.value.error = result.error || result.code || ''
       return result
     } catch (error: unknown) {
-      // packs.execute 内核 RPC 尚未接入（本线不写 core）。如实降级：
-      // 不假装产出文件，把「需要哪条 RPC」写进结果，并给出该包的降级说明。
+      // packs.execute 调用本身失败（网关不可达 / RPC 抛错）。如实降级：
+      // 不假装产出文件，把失败原因写进结果，并给出该包的降级说明。
+      // 注意：packs.execute 自 2026-11-30 起已存在（methods.rs:932-937），
+      // 这里的 PACK_RPC_PENDING 只表示「本次调用没通」，不再表示「RPC 未接入」。
       const message = error instanceof Error ? error.message : String(error)
       const result: PackRunResult = {
         ok: false,
@@ -361,7 +363,7 @@ export function useCapabilityPacks() {
         degraded: true,
         degradationReason: pack.degradation.reasonKey,
         blockers: [
-          { missing: 'packs.execute RPC（内核未接入）', reasonKey: pack.degradation.reasonKey },
+          { missing: 'packs.execute 调用失败（见 error）', reasonKey: pack.degradation.reasonKey },
         ],
       }
       state.value.status = 'failed'

@@ -1,0 +1,20 @@
+# 接线补丁：把 relay 路由挂进 create_app()（对头 e6b8157d 的 server/app/main.py）
+#
+# 用法（完整检出上，仓库根目录）：
+#   git apply --check marguerite-push-2026-11-30/delegated/model-forwarding/server/app/main.py.patch
+#   git apply marguerite-push-2026-11-30/delegated/model-forwarding/server/app/main.py.patch
+#
+# 只加 3 行：与 account_api 同一 multitenant_enabled 分支、同一 /api/v1 前缀、
+# 同一会话解析。relay 默认关闭，挂载本身不改变任何现有行为。
+--- a/server/app/main.py
++++ b/server/app/main.py
+@@ -682,6 +682,9 @@ def create_app() -> FastAPI:
+         # 买家自助（W2）：与 mt 路由同一 /api/v1 前缀与同一会话解析。
+         from .account_api import router as account_router
+         app.include_router(account_router, prefix="/api/v1")
++        # 模型转发（L0/L1 + L2/L3，默认全关）：与 account_api 同一前缀与鉴权。
++        from .relay import router as relay_router
++        app.include_router(relay_router, prefix="/api/v1")
+     # 统一管理员入口：/admin/login 是公开的第一因子页面；/admin/key 只接受
+     # 已通过口令的待验证会话；/admin、/eco-admin、/market-admin、/store-admin、
+     # /gateway 以及它们的静态文件在未完成两因子时一律返回普通 404。

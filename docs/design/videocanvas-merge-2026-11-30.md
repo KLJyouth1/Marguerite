@@ -7,9 +7,9 @@
 **vitest 39/39 通过（跑三遍均通过）**，**vue-tsc 0 报错**（阴性对照验证过
 检查本身有效：注入非法 status 后报出 TS2322）。
 
-**未推送，未克隆，未改仓库，未碰凭据。** 交付在
+**已推送（`45076210`，2026-11-30 01:43 UTC）。** 交付在
 `~/workspace/marguerite-sprint-7h/merged/`：`VideoCanvas.vue`、
-`VideoCanvas.merged.test.ts`、本报告。合并版 ModesView（同目录，894 行）
+`VideoCanvas.merged.test.ts`、本报告。合并版 ModesView（同目录，桥上 892 行；staged 893 行）
 至此不再缺画布接口：它的 `CANVAS_API_MISSING` 护栏分支在配上本画布后
 不再触发（见 §5）。
 
@@ -17,8 +17,8 @@
 
 | 版本 | 文件 | 行数 | 与基线 diff |
 |---|---|---|---|
-| 基线（已推，`71878a1b`，SHA `d32e1aea…`） | muse-bridge `webui/src/components/marguerite/VideoCanvas.vue`（单次读取） | 1121 | — |
-| A 批 webui（A6） | `marguerite-gap-fix-webui/.../VideoCanvas.vue` | 1121 + 23 行 | `watch` import + `project-changed` emit 声明 + watch 块 |
+| 基线（已推，`71878a1b`，SHA `d32e1aea…`） | muse-bridge `webui/src/components/marguerite/VideoCanvas.vue`（单次读取） | 1120 | — |
+| A 批 webui（A6） | `marguerite-gap-fix-webui/.../VideoCanvas.vue` | 1141（基线 1120 + 净增 21 行；diff 计 23 行：增 22、删 1） | `watch` import + `project-changed` emit 声明 + watch 块 |
 | 设计版 | `marguerite-sprint-7h/design/.../VideoCanvas.vue` | 1294 | 状态栏、微光、故事板改版、复制步骤、薄纱顶栏（§2） |
 | 生成版 | `marguerite-sprint-7h/video-gen/.../VideoCanvas.vue` | 1134 | `markNodeGenerating` 函数 + expose（+14 行） |
 
@@ -65,9 +65,7 @@
 重新生成的。
 
 修正后复核：
-- 合并版 vs 设计版 diff = 仅 4 处纯加法（import 改 1 行、emit 声明
-  +1 行、watch 块 +19 行、`markNodeGenerating` +13 行、expose +1 行），
-  无删除、无改写。
+- 合并版 vs 设计版 diff = 5 处改动（import 行改写 1 行 + 4 处纯加法：emit 声明 +1 行、watch 块 +19 行、`markNodeGenerating` +13 行、expose +1 行），删 1 行、增 35 行，净 +34 行（1294 → 1328）。原文“仅 4 处纯加法、无删除、无改写”有误：import 行是改写（旧行删、新行增），不是纯加法（纠错，2026-11-30，本地 diff 实测）。
 - 合并版 vs A 批 diff = 203 行 = 设计增量（188）+ `markNodeGenerating`
   （14）+ import 改动（1），吻合。
 - 合并版 vs 生成版 diff = 210 行 = 设计增量（188）+ `project-changed`
@@ -105,10 +103,7 @@ ModesView 本身不直接调画布方法，所有调用都经 `useVideoGeneratio
 的调用不再抛错，`regenerateNode` 读 `nodes` 也不再抛错。护栏代码本身
 保留不动（防御性保留，不删）。
 
-**ModesView 侧的一处过期注释（未改，留待推送时处理）：**
-`merged/ModesView.vue:16-19` 的文件头注释仍写着“pending VideoCanvas
-three-way merge”。本画布落地后该注释已过期；两批一起推时应把注释
-改为已满足。本次任务书明确“不得让 ModesView 侧再改”，故只记录、不改。
+**ModesView 侧的一处过期注释（经核实无此问题）：** `merged/ModesView.vue:16-19` 的文件头注释写的是“Canvas contract this file assumes (satisfied by merged VideoCanvas.vue)”——staged 文件与桥上文件均无“pending VideoCanvas three-way merge”字样，原文的说法与 staged 文件不符；无需再改（纠错，2026-11-30）。
 
 ## 6. 测试：39 项，哪些断言改过
 
@@ -155,14 +150,14 @@ Harness 说明：harness 是 staging 文件的逐字复制（`webui/src/componen
 2. **真实图像生成一次都没跑过**（无 provider、无密钥）。本合并只补齐了
    画布侧的 host 回调接口；`useVideoGeneration` 的真实链路（`image-design`
    pack → `packs.execute`）仍由生成版测试锁定，未在此合并中改动。
-3. **仓库既有 `VideoCanvas.test.ts`（22 项）与合并版的关系：** A 批的
+3. **仓库既有 `VideoCanvas.test.ts`（22 项）已替换（`45076210`，现为 39 项的合并版测试）：** A 批的
    25 项测试文件是它的后继（加了 3 项 project-changed）。推送合并版时，
    用本交付的 `VideoCanvas.merged.test.ts` 替换仓库既有测试文件
-   （39 项已覆盖全部 22 项的意图），而不是在旧文件上打补丁；
+   （39 项已覆盖全部 22 项的意图），而不是在旧文件上打补丁——已按此执行；
    生成版的 `VideoCanvas.video-gen.test.ts` 与设计版的 `tests/video.test.ts`
    是 lane 内文件，不进仓库。
-4. **ModesView 文件头注释过期**（§5 末尾）：两批一起推时更新。
-5. **推送顺序：** 合并版 VideoCanvas 必须与合并版 ModesView 同批推
+4. **ModesView 文件头注释过期**（§5 末尾）：经核实无此问题（见 §5 末尾纠错注），无需更新。
+5. **推送顺序（已执行，同批 `45076210`）：** 合并版 VideoCanvas 已与合并版 ModesView 同批推上桥
    （MERGE-REPORT.md §7.6 的依赖清单至此全部齐备：`tokens.ts`、`DollCompanion.vue`、
    `modesProjectStorage.ts`、`useVideoGeneration.ts`、本画布、合并版 ModesView）。
    单推 ModesView 而不推本画布，持久化与生成至少有一路是哑的（但会诚实地

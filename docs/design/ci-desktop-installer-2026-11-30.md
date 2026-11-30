@@ -1,6 +1,7 @@
 # Windows 桌面安装包 CI 工作流：设计文档
 
-> 状态：**设计稿 + 工作流文件已写，未推送，未在真实 runner 上跑过。**
+> 状态：**设计稿已推送（`9be086c5`）；工作流文件已由 Noah 从本机推上桥（`e6b8157d`，220 行，`workflow_dispatch`）；未在真实 runner 上跑过。**
+> 纠错注（2026-11-30）：写稿时 GitHub App 403 挡住了工作流文件的推送（`9be086c5` 的提交信息亦如此写）；2026-11-29 晚 Noah 从本机把 `desktop-installer.yml` 推上桥，头变为 `e6b8157d`，403 不再挡事。
 > 日期：2026-11-30；分支：`muse-bridge`（核查时头提交 `836e8f64`，即 lib.rs 第 9 批之后）。
 > 文件：`.github/workflows/desktop-installer.yml`（本设计稿的配套产物，同批推送）。
 > 依据：只读核查——`~/workspace/marguerite-windows-checklist.md` 附录 A（桌面出包
@@ -168,8 +169,7 @@ Secret）**。这是现有 CI 之外的第三条路，与 Windows 本机路线�
 
 ## 10. 仍需 Noah 在 GitHub 上做的事
 
-1. **合并本文件**：把 `.github/workflows/desktop-installer.yml` 合并进
-   `muse-bridge`（随其他批次一起推即可；合并本身不触发任何构建）。
+1. **合并本文件**：已完成——Noah 已从本机把 `.github/workflows/desktop-installer.yml` 推上桥（`e6b8157d`）；合并本身不触发任何构建。
 2. **点触发**：Actions → “Desktop installer (manual)” → Run workflow，
    选 `muse-bridge` 分支运行；首轮预期需要看日志调试。
 3. **补 Secrets（可选，见 §5）**：如需签名更新产物，配

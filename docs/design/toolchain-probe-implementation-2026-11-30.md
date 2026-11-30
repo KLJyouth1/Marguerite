@@ -1,6 +1,6 @@
 # 工具链探测 `toolchain_probe`：实现说明（2026-11-30）
 
-> 状态：实现 + 前端接线已做，未推送、**未编译**。Rust 侧只做了静态核查
+> 状态：实现 + 前端接线已做，**已推送（`a6197c77`，2026-11-30 03:14 UTC）、未编译**。Rust 侧只做了静态核查
 > （见 §6），`cargo check` / `cargo test` 必须在 Windows 本机跑。
 > 基线：`muse-bridge` `04471bd8`（第 12 批之后）。
 > 前置决策：Noah 已定方案 A（Tauri 命令），并接受加 `@tauri-apps/api`

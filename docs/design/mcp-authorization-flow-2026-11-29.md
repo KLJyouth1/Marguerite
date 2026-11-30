@@ -139,4 +139,4 @@
 3. 在真机上验证 Android/iOS 权限分级弹窗与撤销后立即停用的行为。
 4. 法务确认注册协议、使用协议文本与美团备案声明。
 5. 把 `McpCatalog.vue` 接入 webui 的 MCP 页面（`McpView.vue`）并跑
-   `npm run typecheck` 与相关单测；本次 staging 未做路由接线。
+   `npm run typecheck` 与相关单测——接线已完成（`b6b06c4e`，2026-11-29 18:22 UTC）；仓库级 `typecheck` 仍需在完整检出上跑。

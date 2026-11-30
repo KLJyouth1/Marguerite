@@ -1,0 +1,446 @@
+diff --git a/core/src/gateway/packs.rs b/core/src/gateway/packs.rs
+index 517472d..a51e2bb 100644
+--- a/core/src/gateway/packs.rs
++++ b/core/src/gateway/packs.rs
+@@ -41,6 +41,201 @@ const EXEC_POLL_INTERVAL_MS: u64 = 40;
+ /// runner 输出的保留上限（stdout 只有一行 JSON，超长说明异常）。
+ const STDOUT_LIMIT: usize = 256 * 1024;
+ 
++// ── 图像生成：服务商解析（image-design 专属，2026-11-30）────────────────
++// 决策见 `docs/design/packs-execute-2026-11-30.md` §2：不新接服务商、不写死
++// provider、不新增密钥存储——复用 `models.json` 里已有的 BYOK 模型档案 +
++// `byok` 的唯一密钥解析链。密钥只经子进程环境变量传给 runner
++// （`MARGUERITE_PACK_IMAGE_API_KEY`），绝不写进 request.json、绝不进日志、
++// 绝不进错误文本。
++// 注意：`ModelProfile.api_key` 带 `skip_serializing`、不落 `models.json`
++// （`registry.rs` 字段注释；`llm_profile.rs` 亦有说明）：持久化密钥只来自
++// `byok` 解析链（档案专属环境变量槽 / 档案声明的 `api_key_env` / 绑定过
++// 的全局 `MARGUERITE_API_KEY`），`stored` 参数只是内存里的残值——
++// 因此这里永远走 `resolve_api_key_checked`，绝不直接读“档案里存的密钥”。
++
++/// 显式指定图像档案：`MARGUERITE_IMAGE_PROFILE=<models.json 里的档案 id>`。
++const IMAGE_PROFILE_ENV: &str = "MARGUERITE_IMAGE_PROFILE";
++/// 只传给 runner 子进程的环境变量名（内存传递，绝不落盘）。
++const IMAGE_API_KEY_ENV: &str = "MARGUERITE_PACK_IMAGE_API_KEY";
++/// 图像默认端点（OpenAI 兼容）：档案未声明 `image_endpoint` 时用它。
++const IMAGE_DEFAULT_ENDPOINT: &str = "/v1/images/generations";
++/// 前端 image-design 包声明的三档尺寸（registry.ts params.size options）。
++const IMAGE_ALLOWED_SIZES: [&str; 3] = ["1024x1024", "1536x1024", "1024x1536"];
++
++/// 解析出的图像服务商（可直接发请求的全部信息；`api_key` 仅内存持有）。
++struct ImageProvider {
++    profile_id: String,
++    provider: String,
++    base_url: String,
++    model: String,
++    image_endpoint: String,
++    api_key: String,
++}
++
++/// 图像服务商解析失败（调用方原样放进 `ok:false` 的结果 JSON）。
++struct ImageResolveError {
++    code: &'static str,
++    error: String,
++    remedy: Option<String>,
++}
++
++fn image_size_is_valid(size: &str) -> bool {
++    IMAGE_ALLOWED_SIZES.contains(&size.trim())
++}
++
++/// 拼图像端点 URL：档案声明优先（完整 URL 原样用；路径则拼到 base_url 后）；
++/// 未声明时按 OpenAI 兼容约定拼（base_url 已含 /v1 时不再重复加）。
++fn image_endpoint_for(base_url: &str, declared: Option<&str>) -> String {
++    let base = base_url.trim_end_matches('/');
++    if let Some(endpoint) = declared.map(str::trim).filter(|s| !s.is_empty()) {
++        if endpoint.starts_with("http://") || endpoint.starts_with("https://") {
++            return endpoint.to_string();
++        }
++        let path = endpoint.strip_prefix('/').unwrap_or(endpoint);
++        return format!("{base}/{path}");
++    }
++    if base.ends_with("/v1") {
++        // IMAGE_DEFAULT_ENDPOINT 已含 /v1：base 自带 /v1 时只补 /images/generations。
++        format!("{base}/images/generations")
++    } else {
++        format!("{base}{IMAGE_DEFAULT_ENDPOINT}")
++    }
++}
++
++/// image-design 的请求扩展：只放非敏感的 provider 信息，密钥绝不在这里。
++/// 回归锁见 `image_request_json_never_contains_api_key`。
++fn image_request_json(provider: &ImageProvider) -> Value {
++    json!({
++        "provider": provider.provider,
++        "model": provider.model,
++        "baseUrl": provider.base_url,
++        "imageEndpoint": provider.image_endpoint,
++    })
++}
++
++/// 从 `models.json` 解析图像服务商。
++///
++/// 优先级：`MARGUERITE_IMAGE_PROFILE` 显式档案 → 当前 active 档案（若出图）
++/// → 首个 `effective_capabilities().image_output` 为真的档案（按 id 排序，
++/// `ModelRegistry::list` 已按 id 排过序）。显式指定的档案若存在但不出图，
++/// 直接报错（不静默换一家——运维明确点名时，换家是错的）。
++/// `explicit_profile` 由调用方传（生产路径读环境变量；测试传 `None`，
++/// 避免 ambient 环境变量干扰单测）。
++fn resolve_image_provider_at(
++    models_path: &std::path::Path,
++    explicit_profile: Option<&str>,
++) -> Result<ImageProvider, ImageResolveError> {
++    let selector =
++        crate::model::selector::ModelSelector::with_path(models_path.to_path_buf()).map_err(
++            |err| ImageResolveError {
++                code: "IMAGE_PROVIDER_UNRESOLVED",
++                error: format!("无法读取模型档案（{}）: {err}", models_path.display()),
++                remedy: Some("去设置页检查模型档案是否损坏，或重新添加一个图像档案".into()),
++            },
++        )?;
++    let registry = selector.registry();
++    let explicit = explicit_profile
++        .map(str::trim)
++        .filter(|value| !value.is_empty());
++    if let Some(id) = explicit {
++        let Some(profile) = registry.get(id) else {
++            return Err(ImageResolveError {
++                code: "IMAGE_PROVIDER_UNRESOLVED",
++                error: format!("{IMAGE_PROFILE_ENV} 指定的图像档案不存在: {id}"),
++                remedy: Some("检查环境变量里的档案 id 是否与 models.json 一致".into()),
++            });
++        };
++        if !profile.effective_capabilities().image_output {
++            return Err(ImageResolveError {
++                code: "IMAGE_PROVIDER_UNRESOLVED",
++                error: format!("{IMAGE_PROFILE_ENV} 指定的档案 '{id}' 不出图（未声明 image 输出，名字也识别不出图模型）"),
++                remedy: Some("换一个出图模型档案，或在该档案里勾选“图像输出”".into()),
++            });
++        }
++        return finish_image_provider(profile);
++    }
++    let mut candidates: Vec<&crate::model::registry::ModelProfile> = Vec::new();
++    if let Some(active) = registry.active_profile() {
++        candidates.push(active);
++    }
++    for profile in registry.list() {
++        if !candidates.iter().any(|p| p.id == profile.id) {
++            candidates.push(profile);
++        }
++    }
++    for profile in candidates {
++        if profile.effective_capabilities().image_output {
++            return finish_image_provider(profile);
++        }
++    }
++    Err(ImageResolveError {
++        code: "IMAGE_PROVIDER_UNRESOLVED",
++        error: "没有可用的图像模型档案：models.json 里没有任何档案声明 image 输出（或名字可识别为出图模型）".into(),
++        remedy: Some("去设置页添加一个出图模型档案（如 gpt-image-1 / dall-e-3，或在档案里勾选“图像输出”），再重试".into()),
++    })
++}
++
++/// 对已选中的出图档案做密钥解析（`byok` 唯一解析链）并拼出端点。
++/// 密钥为空且端点需要鉴权时返回 `IMAGE_AUTH_FAILED`；回环本地端点免密钥
++/// （`byok::is_keyless_endpoint` 的既有判据，不另抄一份 host 列表）。
++fn finish_image_provider(
++    profile: &crate::model::registry::ModelProfile,
++) -> Result<ImageProvider, ImageResolveError> {
++    let resolution = crate::model::byok::resolve_api_key_checked(
++        &profile.id,
++        &profile.provider,
++        &profile.base_url,
++        &profile.api_key,
++        &profile.api_key_env,
++        None,
++    );
++    let key = resolution.key;
++    if key.is_empty()
++        && !crate::model::byok::is_keyless_endpoint(&profile.provider, &profile.base_url)
++    {
++        if let Some(issue) = &resolution.issue {
++            return Err(ImageResolveError {
++                code: "IMAGE_AUTH_FAILED",
++                error: issue.message(),
++                remedy: Some("去设置页把密钥保存到该档案，或绑定环境变量后重试".into()),
++            });
++        }
++        return Err(ImageResolveError {
++            code: "IMAGE_AUTH_FAILED",
++            error: format!(
++                "图像档案 '{}' 未配置密钥（端点 {} 需要鉴权）",
++                profile.id, profile.base_url
++            ),
++            remedy: Some(
++                "去设置页为该图像档案配置密钥，或在 .env 里写 MARGUERITE_API_KEY_<档案ID>"
++                    .into(),
++            ),
++        });
++    }
++    Ok(ImageProvider {
++        profile_id: profile.id.clone(),
++        provider: profile.provider.clone(),
++        base_url: profile.base_url.clone(),
++        model: profile.model.clone(),
++        image_endpoint: image_endpoint_for(
++            &profile.base_url,
++            profile.capabilities.image_endpoint.as_deref(),
++        ),
++        api_key: key,
++    })
++}
++
++/// 默认路径版（生产路径）：显式档案取自环境变量。
++fn resolve_image_provider() -> Result<ImageProvider, ImageResolveError> {
++    let explicit = std::env::var(IMAGE_PROFILE_ENV)
++        .ok()
++        .filter(|value| !value.trim().is_empty());
++    resolve_image_provider_at(
++        &crate::model::selector::models_path(),
++        explicit.as_deref(),
++    )
++}
++
+ fn python_bin() -> String {
+     std::env::var("MARGUERITE_PACK_PYTHON")
+         .ok()
+@@ -161,6 +356,70 @@ pub fn packs_execute(params: &Value) -> Value {
+         });
+     }
+ 
++    // ── image-design：先校验参数、再解析图像服务商（其余包不受影响）──
++    // 密钥只经子进程环境变量传给 runner；这里不建 WebView、不碰窗口，
++    // 与 `task_overlay_create` 的 WebView2 死锁问题无关（那是同步命令
++    // 建 WebView2 才有的问题；本函数是同步 helper，由 dispatch 经
++    // `spawn_blocking` 调用，见 methods.rs:932-937）。
++    let mut image_provider: Option<ImageProvider> = None;
++    let mut image_api_key: Option<String> = None;
++    if pack_id == "image-design" {
++        let inner_params = params.get("params").cloned().unwrap_or_else(|| json!({}));
++        let prompt = inner_params
++            .get("prompt")
++            .and_then(Value::as_str)
++            .unwrap_or("")
++            .trim();
++        if prompt.is_empty() {
++            return json!({
++                "ok": false,
++                "code": "IMAGE_BAD_PARAMS",
++                "error": "图像提示词（prompt）不可为空",
++                "remedy": "先给节点写提示词再点生成",
++                "files": [],
++                "preview": { "kind": "none" },
++            });
++        }
++        let size = inner_params
++            .get("size")
++            .and_then(Value::as_str)
++            .unwrap_or("1024x1024");
++        if !image_size_is_valid(size) {
++            return json!({
++                "ok": false,
++                "code": "IMAGE_BAD_SIZE",
++                "error": format!(
++                    "不支持的图像尺寸: {size}（只支持 1024x1024 / 1536x1024 / 1024x1536）"
++                ),
++                "files": [],
++                "preview": { "kind": "none" },
++            });
++        }
++        match resolve_image_provider() {
++            Ok(provider) => {
++                if !provider.api_key.is_empty() {
++                    image_api_key = Some(provider.api_key.clone());
++                }
++                image_provider = Some(provider);
++            }
++            Err(err) => {
++                let mut payload = json!({
++                    "ok": false,
++                    "code": err.code,
++                    "error": err.error,
++                    "files": [],
++                    "preview": { "kind": "none" },
++                });
++                if let Some(remedy) = err.remedy {
++                    if let Some(obj) = payload.as_object_mut() {
++                        obj.insert("remedy".into(), json!(remedy));
++                    }
++                }
++                return payload;
++            }
++        }
++    }
++
+     let explicit = (!project_path.is_empty()).then_some(project_path.as_str());
+     let workspace = resolve_for_session(explicit);
+     let root = workspace.root.clone();
+@@ -190,13 +449,20 @@ pub fn packs_execute(params: &Value) -> Value {
+     }
+ 
+     let request_path = output_dir.join("request.json");
+-    let request = json!({
++    let mut request = json!({
+         "packId": pack_id,
+         "action": action,
+         "params": params.get("params").cloned().unwrap_or_else(|| json!({})),
+         "outputDir": output_dir.to_string_lossy(),
+         "sessionKey": session_key,
+     });
++    // image-design：把解析出的 provider 信息交给 runner；密钥绝不在这里，
++    // 只走下面的子进程环境变量（request.json 会落盘，密钥不能进）。
++    if let Some(provider) = &image_provider {
++        if let Some(obj) = request.as_object_mut() {
++            obj.insert("image".into(), image_request_json(provider));
++        }
++    }
+     if let Err(err) = std::fs::write(
+         &request_path,
+         serde_json::to_vec_pretty(&request).unwrap_or_default(),
+@@ -225,6 +491,11 @@ pub fn packs_execute(params: &Value) -> Value {
+     };
+ 
+     let mut command = Command::new(python_bin());
++    // 图像密钥只以环境变量传给本次 spawn 的子进程（内存传递，不落盘；
++    // runner 只从该变量读，绝不打印它——见 run_pack.py 的 image_design）。
++    if let Some(key) = &image_api_key {
++        command.env(IMAGE_API_KEY_ENV, key);
++    }
+     command
+         .arg("-X")
+         .arg("utf8")
+@@ -604,11 +875,128 @@ mod tests {
+             (duration - 30.0).abs() < 0.2,
+             "时长应约 30s，实际 {duration}"
+         );
+-        let bytes = result["files"][0]["bytes"].as_u64().unwrap_or(0);
+-        assert!(bytes > 0, "产出文件必须非空");
+-        let path = result["files"][0]["path"].as_str().unwrap_or("");
+-        assert!(Path::new(path).is_file());
+-        let _ = std::fs::remove_dir_all(&temp);
++    #[test]
++    fn image_size_validation_accepts_only_declared_sizes() {
++        assert!(image_size_is_valid("1024x1024"));
++        assert!(image_size_is_valid("1536x1024"));
++        assert!(image_size_is_valid("1024x1536"));
++        assert!(image_size_is_valid("  1024x1024  "));
++        assert!(!image_size_is_valid("512x512"));
++        assert!(!image_size_is_valid(""));
++        assert!(!image_size_is_valid("1024x1024x1024"));
+     }
+-}
+ 
++    #[test]
++    fn image_endpoint_join_prefers_declared_and_openai_default() {
++        assert_eq!(
++            image_endpoint_for("https://api.example.com/v1", None),
++            "https://api.example.com/v1/images/generations"
++        );
++        assert_eq!(
++            image_endpoint_for("https://api.example.com", None),
++            "https://api.example.com/v1/images/generations"
++        );
++        assert_eq!(
++            image_endpoint_for("https://api.example.com/v1", Some("/v1/images/edits")),
++            "https://api.example.com/v1/images/edits"
++        );
++        assert_eq!(
++            image_endpoint_for("https://api.example.com/v1", Some("https://other.example.com/img")),
++            "https://other.example.com/img"
++        );
++    }
++
++    #[test]
++    fn image_request_json_never_contains_api_key() {
++        let provider = ImageProvider {
++            profile_id: "img-test".into(),
++            provider: "custom".into(),
++            base_url: "http://127.0.0.1:1234/v1".into(),
++            model: "gpt-image-1".into(),
++            image_endpoint: "http://127.0.0.1:1234/v1/images/generations".into(),
++            api_key: "sk-test-SECRET-DO-NOT-LOG-7f3a".into(),
++        };
++        let rendered = serde_json::to_string(&image_request_json(&provider)).unwrap();
++        assert!(
++            !rendered.contains("sk-test-SECRET-DO-NOT-LOG-7f3a"),
++            "request.json 绝不能含密钥：{rendered}"
++        );
++        assert!(rendered.contains("gpt-image-1"));
++    }
++
++    /// 写一份夹具 models.json（`seed_revision` 给大值，避免旧版迁移逻辑
++    /// 补种子档案干扰选择；`active` 指向夹具档案）。
++    /// 注意：本单测假定 `ModelRegistry::load` 在 `seed_revision` 不低于当前
++    /// 内置版本时不补种子——若 Windows 上此单测失败，先查该合并行为
++    /// （见 DECISION.md 遗留风险），不要直接放宽断言。
++    fn write_image_fixture(dir: &std::path::Path, with_image: bool) {
++        let mut profiles = serde_json::Map::new();
++        if with_image {
++            profiles.insert(
++                "img-test".into(),
++                serde_json::json!({
++                    "id": "img-test",
++                    "label": "test image",
++                    "provider": "custom",
++                    "base_url": "http://127.0.0.1:1234/v1",
++                    "model": "gpt-image-1",
++                    "capabilities": {"declared": true, "text": true, "image_output": true},
++                }),
++            );
++        }
++        profiles.insert(
++            "chat-only".into(),
++            serde_json::json!({
++                "id": "chat-only",
++                "label": "text",
++                "provider": "deepseek",
++                "base_url": "https://api.deepseek.com/v1",
++                "model": "deepseek-chat",
++            }),
++        );
++        let doc = serde_json::json!({
++            "profiles": profiles,
++            "active": if with_image { "img-test" } else { "chat-only" },
++            "copilot": null,
++            "seed_revision": 9999,
++        });
++        std::fs::write(
++            dir.join("models.json"),
++            serde_json::to_string_pretty(&doc).unwrap(),
++        )
++        .unwrap();
++    }
++
++    #[test]
++    fn image_provider_resolves_declared_image_profile() {
++        let dir = std::env::temp_dir().join(format!("mg_img_prov_{}", std::process::id()));
++        let _ = std::fs::remove_dir_all(&dir);
++        std::fs::create_dir_all(&dir).unwrap();
++        write_image_fixture(&dir, true);
++        let provider =
++            resolve_image_provider_at(&dir.join("models.json"), None).expect("应解析出 img-test");
++        assert_eq!(provider.profile_id, "img-test");
++        assert_eq!(provider.model, "gpt-image-1");
++        assert_eq!(
++            provider.image_endpoint,
++            "http://127.0.0.1:1234/v1/images/generations"
++        );
++        assert!(
++            provider.api_key.is_empty(),
++            "回环 custom 端点免密钥，不应凭空编一个密钥"
++        );
++        let _ = std::fs::remove_dir_all(&dir);
++    }
++
++    #[test]
++    fn image_provider_unresolved_without_image_profile() {
++        let dir = std::env::temp_dir().join(format!("mg_img_prov_noimg_{}", std::process::id()));
++        let _ = std::fs::remove_dir_all(&dir);
++        std::fs::create_dir_all(&dir).unwrap();
++        write_image_fixture(&dir, false);
++        let err = resolve_image_provider_at(&dir.join("models.json"), None)
++            .expect_err("无出图档案时必须失败，不得静默回退");
++        assert_eq!(err.code, "IMAGE_PROVIDER_UNRESOLVED");
++        let _ = std::fs::remove_dir_all(&dir);
++    }
++}

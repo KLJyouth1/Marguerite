@@ -1,0 +1,20 @@
+diff --git a/webui/src/components/marguerite/useVideoGeneration.test.ts b/webui/src/components/marguerite/useVideoGeneration.test.ts
+index bd241f1..f085930 100644
+--- a/webui/src/components/marguerite/useVideoGeneration.test.ts
++++ b/webui/src/components/marguerite/useVideoGeneration.test.ts
+@@ -109,6 +109,15 @@ describe('useVideoGeneration — 成功路径（runner 返回真实文件）', (
+     expect(runner.setParamCalls).toContainEqual({ key: 'size', value: '1024x1024' })
+   })
+ 
++  it('节点 id 随参数进后端（nodeId）：runner 侧用它给产物文件命名', async () => {
++    const { runner, gen } = setup(async () => okResult([{ name: 'shot-1.png' }]))
++    await gen.requestGeneration({ nodeId: 'shot-1', kind: 'shot', prompt: 'Wide shot.' })
++    expect(runner.setParamCalls).toContainEqual({ key: 'nodeId', value: 'shot-1' })
++    // 顺序：prompt / size / nodeId 都在 run() 之前设定。
++    const keys = runner.setParamCalls.map((c) => c.key)
++    expect(keys).toEqual(['prompt', 'size', 'nodeId'])
++  })
++
+   it('提示词会追加角色一致性后缀（角色卡 front 有值且已锁定）', async () => {
+     const { runner, gen } = setup(async () => okResult([{ name: 'shot-1.png' }]))
+     await gen.requestGeneration({ nodeId: 'shot-1', kind: 'shot', prompt: 'Wide shot.' })
