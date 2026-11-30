@@ -34,6 +34,9 @@
   .account-table{overflow-x:auto;}
   .account-table .usage-table{min-width:44rem;}
   .account-note{margin:0 0 1.6rem;color:var(--text-2);font-size:.95rem;line-height:1.7;}
+  /* 2026-11-30 七小时冲刺·商业化分路：只加用量入口卡片，不动三块数据与 account.js。
+     用量单独成页（usage.html），数字只来自 /api/v1/account/usage；不在本页补计数。 */
+  .usage-link{margin:0 0 2.6rem;padding:1rem 1.2rem;border:1px solid var(--line, #e5e0d8);border-radius:.8rem;color:var(--text-2);font-size:.95rem;line-height:1.7;}
 </style>
 </head>
 <body>
@@ -64,6 +67,10 @@
         <div class="ov"><b data-ov="orders">—</b><span>订单</span><em data-ov-note="orders">正在读取…</em></div>
         <div class="ov"><b data-ov="licenses">—</b><span>已购许可</span><em data-ov-note="licenses">正在读取…</em></div>
         <div class="ov"><b data-ov="devices">—</b><span>授权设备</span><em data-ov-note="devices">正在读取…</em></div>
+      </div>
+
+      <div class="usage-link">
+        <p>用量单独成页：<a href="usage.html">查看我的用量</a>。数据来自 <code>/api/v1/account/usage</code>；该接口未部署时会如实显示状态，不补示例数据。首页“约 3 万亿 token”是全站累计口径，不是个人用量。</p>
       </div>
 
       <section class="account-section" id="orders" aria-labelledby="ordersTitle">

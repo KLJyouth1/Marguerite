@@ -1,5 +1,4 @@
 {
-
   "account": {
     "sidebar": {
       "signIn": "Sign in",
@@ -7293,9 +7292,9 @@
       "eventFailed": "Orchestration failed",
       "btnAssign": "Assign subagents",
       "btnTeam": "Pick team or experts",
-    "deliverySquad": "Delivery team",
-    "deliverySquadOn": "Delivery team summoned; click again to remove",
-    "deliverySquadOff": "Summon the product + full-stack delivery team (8 seats with acceptance gates)",
+      "deliverySquad": "Delivery team",
+      "deliverySquadOn": "Delivery team summoned; click again to remove",
+      "deliverySquadOff": "Summon the product + full-stack delivery team (8 seats with acceptance gates)",
       "btnSwarm": "Swarm fan-out",
       "btnMode": "Mode & capabilities",
       "eventStepStart": "Sub-step started",
@@ -11087,28 +11086,28 @@
       "http": "Studio request failed (HTTP {status})."
     },
     "quality": {
-      "title": "Shot quality gate",
+      "title": "Per-shot QC",
       "checked": "{checked}/{total} checked",
       "issues": "{count} failed",
+      "hint": "Human checklist, not a model claim. Failed items can be appended to the negative prompt before regenerating.",
       "reset": "Reset",
-      "hint": "A human checklist, not a model verdict: mark pass/fail per item. Failed items can be appended to the negative prompt; the current take is never rewritten silently.",
       "pass": "Pass",
       "fail": "Fail",
-      "unchecked": "Unchecked",
-      "itemNote": "Note (optional)",
-      "overallNote": "Overall verdict",
-      "overallPlaceholder": "Is this take usable, and why?",
-      "apply": "Append failed items to negative prompt",
-      "applied": "Added {count} negative constraint(s)",
-      "nothingFailed": "No failed item to append",
+      "unchecked": "Open",
+      "itemNote": "Issue or evidence…",
+      "overallNote": "Overall note",
+      "overallPlaceholder": "What is still wrong with this shot?",
+      "apply": "Add failures to negative prompt",
+      "applied": "{count} constraints added",
+      "nothingFailed": "No failed items to add",
       "noShot": "Select a shot first",
       "checks": {
-        "identity": "Face identity",
-        "mole": "Mole placement",
-        "hands": "Hand anatomy",
-        "props": "Prop count",
-        "physics": "Physics",
-        "continuity": "Cross-shot continuity"
+        "identity": "Identity",
+        "mole": "Mole (one small, under left eye)",
+        "hands": "Hands (two, five fingers each)",
+        "props": "Props (one letter, no duplicate/wax)",
+        "physics": "Physics (no floating umbrella)",
+        "continuity": "Continuity (wardrobe/hair/location)"
       }
     },
     "script": {
@@ -11178,31 +11177,6 @@
       "wireLinkImage": "First frame",
       "wireUnlink": "Disconnect first frame",
       "wireFirstFrameOf": "First frame: {name}"
-    },
-    "quality": {
-      "title": "Per-shot QC",
-      "checked": "{checked}/{total} checked",
-      "issues": "{count} failed",
-      "hint": "Human checklist, not a model claim. Failed items can be appended to the negative prompt before regenerating.",
-      "reset": "Reset",
-      "pass": "Pass",
-      "fail": "Fail",
-      "unchecked": "Open",
-      "itemNote": "Issue or evidence…",
-      "overallNote": "Overall note",
-      "overallPlaceholder": "What is still wrong with this shot?",
-      "apply": "Add failures to negative prompt",
-      "applied": "{count} constraints added",
-      "nothingFailed": "No failed items to add",
-      "noShot": "Select a shot first",
-      "checks": {
-        "identity": "Identity",
-        "mole": "Mole (one small, under left eye)",
-        "hands": "Hands (two, five fingers each)",
-        "props": "Props (one letter, no duplicate/wax)",
-        "physics": "Physics (no floating umbrella)",
-        "continuity": "Continuity (wardrobe/hair/location)"
-      }
     },
     "stage": {
       "paramSources": "Param sources",
@@ -11688,5 +11662,27 @@
       "capabilities": "Capabilities & 3D"
     },
     "allTools": "All tools"
+  },
+  "license": {
+    "status": {
+      "title": "License status",
+      "loading": "Loading license status…",
+      "notLoaded": "No license was read.",
+      "notReturned": "Not returned",
+      "tier": "Tier",
+      "status": "Status",
+      "expiresAt": "Expires",
+      "seats": "Seats",
+      "source": "Source",
+      "hint": "License status only reflects the data passed in; not read does not mean absent.",
+      "active": "Active",
+      "trial": "Trial",
+      "expired": "Expired",
+      "revoked": "Revoked",
+      "suspended": "Suspended",
+      "unknown": "Unknown status",
+      "errorUnauthenticated": "Not signed in: sign in to view your license.",
+      "errorUnavailable": "License service unavailable."
+    }
   }
 }

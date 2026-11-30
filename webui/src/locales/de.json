@@ -1,5 +1,4 @@
 {
-
   "account": {
     "sidebar": {
       "signIn": "Anmelden",
@@ -7293,9 +7292,9 @@
       "eventFailed": "Orchestrierung fehlgeschlagen",
       "btnAssign": "Subagenten zuweisen",
       "btnTeam": "Team oder Experten wählen",
-    "deliverySquad": "Lieferteam",
-    "deliverySquadOn": "Lieferteam aktiviert; erneut klicken zum Entfernen",
-    "deliverySquadOff": "Produkt- und Full-Stack-Lieferteam beschwören (8 Sitze mit Abnahmegates)",
+      "deliverySquad": "Lieferteam",
+      "deliverySquadOn": "Lieferteam aktiviert; erneut klicken zum Entfernen",
+      "deliverySquadOff": "Produkt- und Full-Stack-Lieferteam beschwören (8 Sitze mit Abnahmegates)",
       "btnSwarm": "Schwarm-Zufächerung",
       "btnMode": "Modus & Fähigkeiten",
       "eventStepStart": "Unterschritt gestartet",
@@ -11507,10 +11506,6 @@
       "starting": "Design-Engine wird gestartet…",
       "waiting": "Warte {seconds}s. Beim ersten Start wird der Python-Sidecar geladen; die Seite öffnet sich automatisch, sobald er bereit ist."
     },
-    "boot": {
-      "starting": "Design-Engine wird gestartet…",
-      "waiting": "Warte {seconds}s. Beim ersten Start wird der Python-Sidecar geladen; die Seite öffnet sich automatisch, sobald er bereit ist."
-    },
     "loading": "Dokument wird geladen…",
     "undo": "Rückgängig",
     "redo": "Wiederholen",
@@ -11667,5 +11662,27 @@
       "capabilities": "Fähigkeiten & 3D"
     },
     "allTools": "Alle Werkzeuge"
+  },
+  "license": {
+    "status": {
+      "title": "Lizenzstatus",
+      "loading": "Lizenzstatus wird geladen…",
+      "notLoaded": "Keine Lizenz gelesen.",
+      "notReturned": "Nicht zurückgegeben",
+      "tier": "Tarif",
+      "status": "Status",
+      "expiresAt": "Ablaufdatum",
+      "seats": "Plätze",
+      "source": "Quelle",
+      "hint": "Der Lizenzstatus spiegelt nur die übergebenen Daten wider; nicht gelesen heißt nicht, dass keine vorhanden ist.",
+      "active": "Aktiv",
+      "trial": "Testphase",
+      "expired": "Abgelaufen",
+      "revoked": "Widerrufen",
+      "suspended": "Pausiert",
+      "unknown": "Unbekannter Status",
+      "errorUnauthenticated": "Nicht angemeldet: Bitte melden Sie sich an, um Ihre Lizenz zu sehen.",
+      "errorUnavailable": "Lizenzdienst nicht verfügbar."
+    }
   }
 }

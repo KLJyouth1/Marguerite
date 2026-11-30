@@ -11662,5 +11662,27 @@
       "capabilities": "能力与 3D"
     },
     "allTools": "全部工具"
+  },
+  "license": {
+    "status": {
+      "title": "许可状态",
+      "loading": "正在读取许可状态…",
+      "notLoaded": "未读取到许可。",
+      "notReturned": "未返回",
+      "tier": "档位",
+      "status": "状态",
+      "expiresAt": "到期时间",
+      "seats": "席位",
+      "source": "数据来源",
+      "hint": "许可状态只来自传入的数据；未读取到的不代表没有。",
+      "active": "正常",
+      "trial": "试用中",
+      "expired": "已过期",
+      "revoked": "已吊销",
+      "suspended": "已暂停",
+      "unknown": "未知状态",
+      "errorUnauthenticated": "未登录：请先登录后再查看许可。",
+      "errorUnavailable": "许可接口不可用，暂无法显示。"
+    }
   }
 }

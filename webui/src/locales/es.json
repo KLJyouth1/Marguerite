@@ -1,5 +1,4 @@
 {
-
   "account": {
     "sidebar": {
       "signIn": "Iniciar sesión",
@@ -7293,9 +7292,9 @@
       "eventFailed": "Fallo de orquestación",
       "btnAssign": "Asignar subagentes",
       "btnTeam": "Elegir equipo o expertos",
-    "deliverySquad": "Equipo de entrega",
-    "deliverySquadOn": "Equipo de entrega convocado; pulsa de nuevo para quitarlo",
-    "deliverySquadOff": "Convocar el equipo de producto + full-stack (8 puestos con puertas de aceptación)",
+      "deliverySquad": "Equipo de entrega",
+      "deliverySquadOn": "Equipo de entrega convocado; pulsa de nuevo para quitarlo",
+      "deliverySquadOff": "Convocar el equipo de producto + full-stack (8 puestos con puertas de aceptación)",
       "btnSwarm": "Abánico de enjambre",
       "btnMode": "Modo y capacidades",
       "eventStepStart": "Subpaso iniciado",
@@ -11507,10 +11506,6 @@
       "starting": "Iniciando el motor de diseño…",
       "waiting": "Esperando {seconds}s. El primer inicio carga el sidecar de Python; la página entrará automáticamente cuando esté listo."
     },
-    "boot": {
-      "starting": "Iniciando el motor de diseño…",
-      "waiting": "Esperando {seconds}s. El primer inicio carga el sidecar de Python; la página entrará automáticamente cuando esté listo."
-    },
     "loading": "Cargando documento…",
     "undo": "Deshacer",
     "redo": "Rehacer",
@@ -11667,5 +11662,27 @@
       "capabilities": "Capacidades y 3D"
     },
     "allTools": "Todas las herramientas"
+  },
+  "license": {
+    "status": {
+      "title": "Estado de la licencia",
+      "loading": "Cargando el estado de la licencia…",
+      "notLoaded": "No se leyó ninguna licencia.",
+      "notReturned": "No devuelto",
+      "tier": "Plan",
+      "status": "Estado",
+      "expiresAt": "Vencimiento",
+      "seats": "Puestos",
+      "source": "Fuente",
+      "hint": "El estado de la licencia solo refleja los datos proporcionados; no leído no significa ausente.",
+      "active": "Activa",
+      "trial": "Prueba",
+      "expired": "Caducada",
+      "revoked": "Revocada",
+      "suspended": "Suspendida",
+      "unknown": "Estado desconocido",
+      "errorUnauthenticated": "No has iniciado sesión: inicia sesión para ver tu licencia.",
+      "errorUnavailable": "Servicio de licencias no disponible."
+    }
   }
 }

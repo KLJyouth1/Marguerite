@@ -1,5 +1,4 @@
 {
-
   "account": {
     "sidebar": {
       "signIn": "ログイン",
@@ -7293,9 +7292,9 @@
       "eventFailed": "オーケストレーション失敗",
       "btnAssign": "サブエージェントを割り当て",
       "btnTeam": "チーム・専門家を選択",
-    "deliverySquad": "納品チーム",
-    "deliverySquadOn": "納品チームを召喚済み。もう一度クリックで解除",
-    "deliverySquadOff": "製品開発・フルスタック納品チームを召喚（8 席、受け入れゲート付き）",
+      "deliverySquad": "納品チーム",
+      "deliverySquadOn": "納品チームを召喚済み。もう一度クリックで解除",
+      "deliverySquadOff": "製品開発・フルスタック納品チームを召喚（8 席、受け入れゲート付き）",
       "btnSwarm": "スウォーム並列切替",
       "btnMode": "モードと能力",
       "eventStepStart": "サブステップ開始",
@@ -11663,5 +11662,27 @@
       "capabilities": "機能と 3D"
     },
     "allTools": "すべてのツール"
+  },
+  "license": {
+    "status": {
+      "title": "ライセンス状態",
+      "loading": "ライセンス状態を読み込み中…",
+      "notLoaded": "ライセンスが読み取れませんでした。",
+      "notReturned": "未返却",
+      "tier": "プラン",
+      "status": "状態",
+      "expiresAt": "有効期限",
+      "seats": "シート",
+      "source": "データソース",
+      "hint": "ライセンス状態は渡されたデータのみを示します。読み取れていないことは、存在しないことではありません。",
+      "active": "有効",
+      "trial": "試用中",
+      "expired": "期限切れ",
+      "revoked": "取り消し済み",
+      "suspended": "一時停止中",
+      "unknown": "不明な状態",
+      "errorUnauthenticated": "未ログイン：ライセンスを確認するにはログインしてください。",
+      "errorUnavailable": "ライセンスサービスを利用できません。"
+    }
   }
 }

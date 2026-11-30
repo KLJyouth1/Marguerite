@@ -1,5 +1,4 @@
 {
-
   "account": {
     "sidebar": {
       "signIn": "Se connecter",
@@ -7293,9 +7292,9 @@
       "eventFailed": "Échec de l'orchestration",
       "btnAssign": "Affecter des sous-agents",
       "btnTeam": "Choisir une équipe ou des experts",
-    "deliverySquad": "Équipe livraison",
-    "deliverySquadOn": "Équipe de livraison convoquée ; cliquez à nouveau pour retirer",
-    "deliverySquadOff": "Convoquer l’équipe produit + full-stack (8 sièges, portes d’acceptation incluses)",
+      "deliverySquad": "Équipe livraison",
+      "deliverySquadOn": "Équipe de livraison convoquée ; cliquez à nouveau pour retirer",
+      "deliverySquadOff": "Convoquer l’équipe produit + full-stack (8 sièges, portes d’acceptation incluses)",
       "btnSwarm": "Éventail d'essaim",
       "btnMode": "Mode et capacités",
       "eventStepStart": "Sous-étape démarrée",
@@ -11663,5 +11662,27 @@
       "capabilities": "Capacités et 3D"
     },
     "allTools": "Tous les outils"
+  },
+  "license": {
+    "status": {
+      "title": "État de la licence",
+      "loading": "Chargement de l’état de la licence…",
+      "notLoaded": "Aucune licence lue.",
+      "notReturned": "Non renvoyé",
+      "tier": "Offre",
+      "status": "État",
+      "expiresAt": "Expiration",
+      "seats": "Sièges",
+      "source": "Source",
+      "hint": "L’état de la licence reflète uniquement les données transmises ; non lu ne veut pas dire absent.",
+      "active": "Active",
+      "trial": "Essai",
+      "expired": "Expirée",
+      "revoked": "Révoquée",
+      "suspended": "Suspendue",
+      "unknown": "État inconnu",
+      "errorUnauthenticated": "Non connecté : connectez-vous pour voir votre licence.",
+      "errorUnavailable": "Service de licence indisponible."
+    }
   }
 }
