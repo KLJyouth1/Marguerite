@@ -35,6 +35,12 @@
 
     <!-- Chat owns the actions; App owns their stable, in-flow shell position. -->
     <Teleport to="#app-route-header">
+      <!-- Mallow 常驻：聊天页的娃娃挂载点（ModesView 之外唯一的挂载）。
+           状态只由本视图已有的真实流式信号推导（见 useMallowChatState），
+           不伪造 working / done；mode 固定 'home'（聊天页没有视频/编程/办公归属）。 -->
+      <span class="chat-mallow" data-testid="chat-mallow">
+        <DollCompanion :state="mallowState" mode="home" :size="36" />
+      </span>
       <!-- 上下文压力：网关 usage.status 的 contextStatus 越过阈值才出现（见组件注释） -->
       <ChatContextPressureChip
         v-if="!isNewChatLanding && contextWarning"
@@ -1138,6 +1144,7 @@ import AssistantActivityTimeline from '@/components/chat/AssistantActivityTimeli
 import ChatArtifactList from '@/components/chat/ChatArtifactList.vue'
 import ChatForkTransitionOverlay from '@/components/chat/ChatForkTransitionOverlay.vue'
 import ChatHeaderActions from '@/components/chat/ChatHeaderActions.vue'
+import DollCompanion from '@/components/marguerite/DollCompanion.vue'
 import ChatContextPressureChip from '@/components/chat/ChatContextPressureChip.vue'
 import ModeHintBar from '@/components/ModeHintBar.vue'
 import CommandDeck from '@/components/shell/CommandDeck.vue'
@@ -1354,6 +1361,7 @@ import { useChatHistoryRecovery } from './chat/useChatHistoryRecovery'
 import { useChatShareSelection } from './chat/useChatShareSelection'
 import { useChatPendingItemActions } from './chat/useChatPendingItemActions'
 import { useChatCommandDeck } from './chat/useChatCommandDeck'
+import { useMallowChatState } from './chat/useMallowChatState'
 import { useChatShellFrame } from './chat/useChatShellFrame'
 import { useChatOrchestrationDispatch } from './chat/useChatOrchestrationDispatch'
 import { useChatLineDispatch } from './chat/useChatLineDispatch'
@@ -1918,6 +1926,16 @@ const {
   appendInterruptFrame,
   ensureInterruptBubble,
 } = chatStream
+
+// Mallow 常驻（聊天页挂载）：状态只由上面已有的真实流式信号推导——
+// thinkingVisible → thinking，isStreaming → working，一轮流式真实结束且
+// 本轮出过可见内容 → done 闪现 2400ms；其余一律 idle，绝不伪造状态。
+// mode 固定 'home'：聊天页没有 video/coding/office 归属，不从运行时档位硬凑。
+const { mallowState } = useMallowChatState({
+  isStreaming,
+  thinkingVisible,
+  streamHasVisibleOutput,
+})
 // 认知控制面 P1：本回合的工作账本（目标 / 约束 / 已核验 / 未解 / 下一步）。
 // 只在会话切换与回合收口时各拉一次 `harness.working_ledger`；没有账本时条自身不渲染。
 const workingLedger = useWorkingLedger(sessionKey, isStreaming)
@@ -5819,5 +5837,20 @@ watch(
 .chat-usage-strip__item--warn {
   color: var(--warn);
   white-space: normal;
+}
+
+/* Mallow 常驻（聊天页顶栏）：娃娃嵌在 #app-route-header 的 Teleport 内容里，
+   与 ChatHeaderActions 同处顶栏路由区，不新增顶栏网格子项（见 App.vue 注释：
+   .topbar--chat 是四列网格，新增 in-flow 子项会把 .topbar-right 挤到第二行）。
+   尺寸 36px：顶栏三档高度 52/48/40，36 在三档都留有余量。
+   顶栏里不放娃娃的状态文案（Listening…/Thinking…），只留娃娃本身。 */
+.chat-mallow {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.chat-mallow :deep(.doll-caption),
+.chat-mallow :deep(.doll-help) {
+  display: none;
 }
 </style>
