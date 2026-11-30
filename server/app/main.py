@@ -31,6 +31,8 @@ from .config import ROOT, Settings, mail_status
 from .db import connect
 from .errors import ApiError
 from .extended import router as extended_router
+from .governance.router import router as governance_router
+from .governance.router import user_router as governance_user_router
 from .license_api import router as license_router
 from .multitenant.db import Database
 from .security import BundleError, MAX_UPLOAD_BYTES, CHUNK_BYTES, scan_bundle, sha256_file, validate_original_filename
@@ -670,6 +672,12 @@ def create_app() -> FastAPI:
     app.include_router(extended_router)
     app.include_router(license_router)
     app.include_router(billing_admin_router)
+    # 管控闭环规则引擎（P5，2026-11-30）：只加挂载，不改旧路由；
+    # 路由前缀在 governance/router.py 里（后台 /api/v1/admin、
+    # 个人中心 /api/v1/account/governance），与已上桥后台页面引用的
+    # 接口名一致。
+    app.include_router(governance_router)
+    app.include_router(governance_user_router)
     from .admin_ops import router as admin_ops_router
     app.include_router(admin_ops_router)
     from .admin_access_api import router as admin_access_router
