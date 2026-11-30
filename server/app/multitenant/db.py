@@ -36,11 +36,13 @@ MIGRATIONS = (
     ("008_subscription_catalog", None),
     ("009_subscription_quota_reconcile", None),
     ("010_organization_workspace_label", None),
+    ("011_finance_ledger", MIGRATIONS_DIR / "011_finance_ledger.sql"),
 )
 APPEND_ONLY_TABLES = (
     "mt_quota_ledger", "mt_metering_ledger", "mt_payment_events", "mt_audit_log",
     "mtq_quality_budget_ledger", "mtq_quality_receipts", "mtq_calibration_baselines", "mtq_reuse_audit",
     "mt_ledger_entries", "mt_order_transitions", "mt_feature_changes", "mt_fulfillment_receipts",
+    "mt_credit_ledger",
 )
 
 
@@ -384,3 +386,4 @@ class Database:
 
     def close(self) -> None:
         self._closed = True
+
