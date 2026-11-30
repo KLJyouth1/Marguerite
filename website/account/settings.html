@@ -86,6 +86,16 @@
   </div>
   <p class="ac-state" data-prefs-status role="status" aria-live="polite"></p>
 </div>
+<div class="ac-card" style="margin-bottom:2.2rem">
+  <h2>我的处罚记录 <span class="ac-tag">P5 已接通</span></h2>
+  <p>你在设置里看到自己的全部处罚记录：条目、级别、原因、有效期、是否过期 / 已撤销（管控闭环设计稿 §1.5 第 4 条）。只读，不写状态；申诉入口与复核结论见处置通知，申诉由未参与首次处置的人复核，14 天内出结果，成功则记录清零。</p>
+  <p>信任分：<strong data-gov-trust>接口未返回该字段</strong>（0–100，用于搜索排序；计分维度公示，精确算法不公示）。</p>
+  <div class="ac-table-wrap"><table class="ac-table">
+  <thead><tr><th scope="col">时间</th><th scope="col">级别</th><th scope="col">原因</th><th scope="col">有效期</th><th scope="col">状态</th></tr></thead>
+  <tbody data-gov-records-body><tr><td colspan="5">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>GET /api/v1/account/governance/records</code></td></tr></tbody>
+  </table></div>
+  <p class="ac-state" data-gov-records-status role="status" aria-live="polite"></p>
+</div>
 <div class="ac-grid">
   <div class="ac-card">
     <h2>数据导出 <span class="ac-tag">未接通</span></h2>

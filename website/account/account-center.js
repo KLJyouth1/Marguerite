@@ -8,11 +8,16 @@
  *      读不到或解析失败时显示默认种子态，不编造亲密度、连续天数与装扮。
  *   3. 设置页的外观 / 语言 / 减动效偏好只存本机 localStorage
  *     （`marguerite.account.prefs.v1`），不写回服务器。
+ *   4. 设置页的“我的处罚记录”：只读 GET
+ *      /api/v1/account/governance/records（P5 已实现），只返回本人数据；
+ *      401 → 登录引导、404 → 接口未部署、空数组 → “暂无记录”。
  *
  * 诚实状态口径的参照是 usage.js（只读 GET + 按状态码分支 +
- * 缺失字段写“接口未返回该字段”）：本页目前没有可拉的真实接口，
- * 所以本文件不发任何 fetch；将来某个接口接通时，对应页面再按
- * usage.js 的模式单独拉取，本文件不代劳、不预写假拉取。
+ * 缺失字段写“接口未返回该字段”）。本文件第 4、5 节各拉一个真实接口：
+ * 设置页的“我的处罚记录”读 GET /api/v1/account/governance/records、
+ * skills.html 的“我发布的 Skill”读 GET
+ * /api/v1/account/governance/review（P5 管控闭环规则引擎已实现并挂载）；
+ * 除此之外本文件不发任何 fetch。
  * 登录态沿用 login-host-guard.js 的模式（见各页引入的
  * ../login-host-guard.js 与 [data-login-host-note] 占位）。
  */
@@ -252,12 +257,154 @@
     }
   }
 
+  /* ---- 4. 设置页“我的处罚记录”：只读本人数据（P5 已接通） ---- */
+  var GRADE_NAMES = { G0: '观察', G1: '警告', G2: '限流', G3: '冻结', G4: '封禁' };
+
+  function esc(value) {
+    return text(value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function fmtTime(ms) {
+    if (!ms) return MISSING;
+    try {
+      return new Date(ms).toISOString().replace('T', ' ').replace('Z', ' UTC');
+    } catch (err) {
+      return MISSING;
+    }
+  }
+
+  function renderRecords() {
+    var body = $('[data-gov-records-body]');
+    if (!body) return;
+    var status = $('[data-gov-records-status]');
+    var trustEl = $('[data-gov-trust]');
+    function setStatus(message) {
+      if (status) status.textContent = message;
+    }
+    if (typeof fetch !== 'function') {
+      setStatus('接口不可达：当前环境不支持 fetch，无法确认处罚记录。');
+      return;
+    }
+    setStatus('正在读取我的处罚记录…');
+    fetch('/api/v1/account/governance/records', { credentials: 'same-origin' })
+      .then(function (r) {
+        if (r.status === 401) {
+          setStatus('未登录（HTTP 401）：请先登录后再查看。');
+          return null;
+        }
+        if (r.status === 404) {
+          setStatus('处罚记录接口未部署（HTTP 404）：后端尚未提供 '
+            + '/api/v1/account/governance/records；本页只显示“未接通”。');
+          return null;
+        }
+        if (!r.ok) {
+          setStatus('处罚记录接口返回 HTTP ' + r.status + '，无法确认记录。');
+          return null;
+        }
+        return r.json();
+      })
+      .then(function (data) {
+        if (data == null) return;
+        var records = data.penalty_records || [];
+        if (trustEl) {
+          trustEl.textContent = data.trust_score == null
+            ? MISSING : String(data.trust_score);
+        }
+        if (records.length === 0) {
+          body.innerHTML = '<tr><td colspan="5">暂无记录：接口返回空数组。</td></tr>';
+          setStatus('已接通：暂无处罚记录。');
+          return;
+        }
+        var html = '';
+        records.forEach(function (rec) {
+          var state = rec.revoked ? '已撤销' : rec.expired ? '已过期' : '生效中';
+          html += '<tr><td>' + fmtTime(rec.created_at_ms) + '</td>'
+            + '<td>' + esc(GRADE_NAMES[rec.grade] || rec.grade) + '</td>'
+            + '<td>' + esc(rec.reason) + '</td>'
+            + '<td>' + (rec.expires_at_ms ? fmtTime(rec.expires_at_ms) : '无固定期限（复核后解除）') + '</td>'
+            + '<td>' + esc(state) + '</td></tr>';
+        });
+        body.innerHTML = html;
+        setStatus('已接通：共 ' + records.length + ' 条处罚记录。'
+          + '申诉入口与复核结论见处置通知；申诉由未参与首次处置的人复核，14 天内出结果。');
+      })
+      .catch(function () {
+        setStatus('处罚记录接口不可达：请检查网络或稍后再试。');
+      });
+  }
+
+  /* ---- 5. “我发布的 Skill”只读视图（P5 已接通） ---- */
+  var REVIEW_STATE_NAMES = {
+    draft: '草稿', submitted: '已提交', scanned: '已扫描（L1）',
+    pending_human: '待人工（L2）', auto_rejected: '自动拒绝（L1 失败）',
+    published: '已发布', rejected: '已拒绝', reported: '被举报',
+    restored: '恢复', removed: '移除', appeal: '申诉'
+  };
+
+  function renderMyReview() {
+    var body = $('[data-gov-my-review-body]');
+    if (!body) return;
+    var kind = body.getAttribute('data-gov-kind') || 'skill';
+    var status = $('[data-gov-my-review-status]');
+    function setStatus(message) {
+      if (status) status.textContent = message;
+    }
+    if (typeof fetch !== 'function') {
+      setStatus('接口不可达：当前环境不支持 fetch，无法确认发布状态。');
+      return;
+    }
+    setStatus('正在读取我发布的 Skill…');
+    fetch('/api/v1/account/governance/review?kind=' + encodeURIComponent(kind),
+      { credentials: 'same-origin' })
+      .then(function (r) {
+        if (r.status === 401) {
+          setStatus('未登录（HTTP 401）：请先登录后再查看。');
+          return null;
+        }
+        if (r.status === 404) {
+          setStatus('发布状态接口未部署（HTTP 404）：后端尚未提供 '
+            + '/api/v1/account/governance/review；本页只显示“未接通”。');
+          return null;
+        }
+        if (!r.ok) {
+          setStatus('发布状态接口返回 HTTP ' + r.status + '，无法确认记录。');
+          return null;
+        }
+        return r.json();
+      })
+      .then(function (data) {
+        if (data == null) return;
+        var items = data.items || [];
+        if (items.length === 0) {
+          body.innerHTML = '<tr><td colspan="5">暂无记录：接口返回空数组。</td></tr>';
+          setStatus('已接通：暂无已发布的 Skill。');
+          return;
+        }
+        var html = '';
+        items.forEach(function (item) {
+          html += '<tr><td>' + esc(item.title) + '</td>'
+            + '<td>' + esc(REVIEW_STATE_NAMES[item.state] || item.state) + '</td>'
+            + '<td>' + fmtTime(item.created_at_ms) + '</td>'
+            + '<td>' + esc(item.decided_by || '—') + '</td>'
+            + '<td>' + fmtTime(item.decided_at_ms) + '</td></tr>';
+        });
+        body.innerHTML = html;
+        setStatus('已接通：共 ' + items.length + ' 条；状态与后台审核队列是同一套状态机，只读。');
+      })
+      .catch(function () {
+        setStatus('发布状态接口不可达：请检查网络或稍后再试。');
+      });
+  }
+
   function init() {
     if (init.done) return;
     init.done = true;
     lockUnconnected();
     renderDaisy();
     wirePrefs();
+    renderRecords();
+    renderMyReview();
   }
 
   if (document.readyState === 'loading') {

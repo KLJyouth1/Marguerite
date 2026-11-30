@@ -86,7 +86,7 @@
   <h1 class="sec-title">Skill 上架审核</h1>
   <p class="sec-take">技能花圃是 Skill 的唯一上架口，审核队列是它的守门员；先上量后补审最贵。</p>
 </header>
-<p class="admin-src">数据来源：<strong>未接通</strong>：<code>/api/v1/admin/review/skills（列表 / 详情 / 流转）、L1 扫描报告接口</code>。时效承诺只显示承诺文案：L2 人工 Verified 承诺 3–5 工作日、举报 1 个工作日内响应；积压数字需接口，未接通前不显示“当前积压 X 件”。</p><p class="admin-src">可见角色：所有者、管理员、审核角色（Skill 审核）、只读角色；财务角色不可见本页。</p>
+<p class="admin-src">数据来源：<code>/api/v1/admin/review/skills（列表 / 详情 / 流转）</code>。接口已在服务端实现并挂载进 main.py（P5 管控闭环规则引擎）；服务器未部署前本页仍显示“未接通”，不编造待审条目。L1 扫描报告接口待 L1 扫描器落地。时效承诺只显示承诺文案：L2 人工 Verified 承诺 3–5 工作日、举报 1 个工作日内响应；积压数字按接口返回显示。</p><p class="admin-src">可见角色：所有者、管理员、审核角色（Skill 审核）、只读角色；财务角色不可见本页。</p>
 <h2>审核状态机</h2>
 <p class="admin-note">每次流转写一条事件（谁、原因码、是否自动），进审计日志。L1 自动扫描失败直接拒，不进人工队列。</p>
 <div class="admin-table-wrap"><table class="admin-table">
@@ -105,18 +105,20 @@
 <p class="admin-note">处置梯度：降权（搜不到但可访问）→ 冻结（复核期间冻结评分与排名，不下架、不动已安装用户本地）→ 下架，不要一上来就下架。更新复扫 + 默认 12 小时延迟后再推送。信任分 0–100 用于搜索排序，不对外公示精确算法，但公示计分维度。</p>
 <p class="admin-note">审核对象：Skill：Skill 名、作者、版本历史、权限清单（逐项写理由，超出功能所需的权限一律拒）、SKILL.md 与 README、示例配置、L1 扫描报告摘要（测试失败直接拒时附失败日志摘要）、作者声誉。</p>
 <h2>队列筛选</h2>
-<p><label>状态 <select disabled><option>待人工</option><option>已发布</option><option>已拒绝</option><option>被举报</option><option>申诉中</option></select></label>
+<p><label>状态 <select disabled data-gov-filter-state><option value="">全部</option><option value="pending_human">待人工</option><option value="published">已发布</option><option value="rejected">已拒绝</option><option value="reported">被举报</option><option value="appeal">申诉中</option></select></label>
 <label>举报原因 <select disabled><option>冒充官方</option><option>恶意代码</option><option>抄袭</option><option>引流</option></select></label>
 <label>L1 扫描结果 <select disabled><option>通过</option><option>失败</option></select></label></p>
 <h2>审核队列</h2>
 <div class="admin-table-wrap"><table class="admin-table">
 <thead><tr><th scope="col">Skill 名</th><th scope="col">作者</th><th scope="col">版本</th><th scope="col">提交时间</th><th scope="col">L1 结果</th><th scope="col">信任分</th><th scope="col">状态</th><th scope="col">处理人</th><th scope="col">处理时间</th><th scope="col">申诉状态</th></tr></thead>
-<tbody><tr><td colspan="10">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>/api/v1/admin/review/skills</code></td></tr></tbody>
+<tbody data-gov-queue-body data-gov-kind="skill"><tr><td colspan="10">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>/api/v1/admin/review/skills</code></td></tr></tbody>
 </table></div>
-<p class="admin-note">队列未接通：接口未返回任何条目，无法判断是否有待审内容；本页不编造待审条目。</p>
+<p class="admin-note" data-gov-queue-note>队列未接通：接口未返回任何条目，无法判断是否有待审内容；本页不编造待审条目。</p>
 <h2>审核操作</h2>
-<p class="admin-note">通过 / 拒绝 / 冻结按钮全部禁用并标“未接通”；不得做成本地假审核（点了按钮只改本地显示、不写后端、不记日志的“审核”是假审核，禁止）。</p>
-<p><button class="btn btn--sm" type="button" disabled>通过（进 L2 Verified）</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/approve</code></span> <button class="btn btn--sm" type="button" disabled>拒绝</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/reject</code></span> <button class="btn btn--sm" type="button" disabled>冻结</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/freeze</code></span> <button class="btn btn--sm" type="button" disabled>恢复</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/restore</code></span> <button class="btn btn--sm" type="button" disabled>移除</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/remove</code></span> <button class="btn btn--sm" type="button" disabled>申诉复核</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/appeal</code></span></p>
+<p class="admin-note">处置按钮平时禁用；队列接口返回 200 且选中一行后，通过 / 拒绝 / 冻结 / 恢复 / 移除五个按钮才可用，点的每一次操作都调真实后端接口并记审计日志。不得做成本地假审核（点了按钮只改本地显示、不写后端、不记日志的“审核”是假审核，禁止）。申诉复核按钮仍禁用：它要一个申诉 id，而队列行不带申诉 id（申诉队列页待建；复核接口 POST /api/v1/admin/review/appeals/{id}/decide 已实现并有测试）。</p>
+<p><label>处置原因（必填，写入审计日志） <input type="text" data-gov-reason maxlength="500" placeholder="例如：安全 / 质量 / 文档 / 维护四项通过" size="48"></label></p>
+<p class="admin-note" data-gov-result role="status"></p>
+<p><button class="btn btn--sm" type="button" disabled data-gov-action="approve">通过（进 L2 Verified）</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/approve</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="reject">拒绝</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/reject</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="freeze">冻结</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/freeze</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="restore">恢复</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/restore</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="remove">移除</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/remove</code></span> <button class="btn btn--sm" type="button" disabled>申诉复核</button> <span class="admin-note">待建：需要申诉队列页提供申诉 id；复核接口已实现 <code>POST /api/v1/admin/review/appeals/{id}/decide</code></span></p>
 
       </div>
       <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；后台接口未接通时所有数据卡片只显示“未接通”。</p></noscript>
@@ -129,6 +131,7 @@
 </footer>
 <script src="../login-host-guard.js" defer></script>
 <script src="admin.js" defer></script>
+<script src="governance.js" defer></script>
 <script src="../site-auth.js" defer></script>
 <script src="../assets/brand-bloom.js" defer></script>
 <script src="../assets/nav/nav.js" defer></script>
