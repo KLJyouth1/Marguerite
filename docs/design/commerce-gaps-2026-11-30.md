@@ -18,23 +18,20 @@
 
 | # | 补齐 | 文件 | 状态 |
 |---|---|---|---|
-| 1 | 个人用量页（新页）：只读 `/api/v1/account/usage`，401 / 404 / 空态 / 字段缺失全部如实显示，不补假数据 | `website/usage.html`、`website/usage.js` | 前端完成；接口待后端（§2.1） |
+| 1 | 个人用量页（新页）：只读 `/api/v1/account/usage`，401 / 404 / 空态 / 字段缺失全部如实显示，不补假数据 | `website/usage.html`、`website/usage.js` | 前端完成；接口已实现（§2.1） |
 | 2 | 账户页加用量入口：只加链接卡片，不动三个账户接口与 `account.js`，不在本页补用量计数 | `website/account.html`（staging 补丁版） | 前端完成；推送时与分支版 diff 合并 |
 | 3 | 控制台接口状态小部件：只显示 7 个同源接口的 HTTP 状态与一句话说明，不展示业务数据 | `website/ops-status.js` | 前端完成；需在 `control.html` 加两行接入（§3） |
 | 4 | 桌面端许可状态卡片（props-only）：不发请求、不调 Tauri 命令、不读本地文件；未传字段写“未返回”，未知状态写“未知状态” | `webui/src/components/marguerite/LicenseStatus.vue` + `LicenseStatus.test.ts` | 前端完成；host 接线与 i18n 补键待定（§2.5、§4） |
-| 5 | 用量接口约定稿（给后端） | `docs/design/commerce-usage-api-contract-2026-11-30.md` | 约定稿；接口未实现 |
+| 5 | 用量接口约定稿（给后端） | `docs/design/commerce-usage-api-contract-2026-11-30.md` | 约定稿；接口已实现（`server/app/account_api.py:97-98`） |
 | 6 | i18n 键表（给完整检出补键用） | `docs/design/commerce-i18n-keys-2026-11-30.md` | 键表；未补进仓库 locale 文件 |
 
 ## 2. 做不了的部分（需后端 / 支付通道 / 真实数据）
 
-### 2.1 用量接口本身不存在
+### 2.1 用量接口已实现（原“本身不存在”已过时）
 
-- 缺什么：`GET /api/v1/account/usage` 没有已读到的后端实现；用量事件
-  记在哪里、按什么口径汇总（token？请求次数？自然月还是滚动 30 天？）、
-  `limit` 从哪来（档位配置？订阅表？），全部未定。
-- 需要谁：后端（`server/`）+ Noah 定口径（见接口约定稿 §4）。
-- 在此之前：`usage.html` 打开即显示“用量接口未部署（HTTP 404）”，
-  这是正确的、不是 bug；不要为了“好看”给它补示例数据。
+- 已实现：`GET /api/v1/account/usage` 已有后端实现（`server/app/account_api.py:97-98`，`@router.get("/account/usage")`，只读；数据来源 `mt_quota_balances` 当期行，见接口约定稿）。
+- 仍待定：用量口径细节（按什么计、周期是自然月还是滚动 30 天、`limit` 从哪来）见接口约定稿 §4，仍需 Noah / 后端定夺。
+- `usage.html` 在接口未部署时显示“用量接口未部署（HTTP 404）”仍是正确行为；已部署后直接显示真实用量，不要为了“好看”补示例数据。
 
 ### 2.2 真实支付通道没有接线
 
@@ -126,9 +123,9 @@
    是否已有其他许可 / 用量视图未核实（search_code 不可用 + 429）。
 3. `server/`：全部同源接口（`/api/license-tiers`、`/api/plans`、
    `/api/v1/auth/session`、`/api/v1/account/*`、`/api/v1/orgs/*/orders`、
-   市场接口）的实现状态未核实；“接口未部署”的说法只针对
-   `/api/v1/account/usage`（新约定、无任何已读证据），其余接口以
-   “前端页面如此约定”为准。
+   市场接口）的实现状态未核实；`/api/v1/account/usage` 现已实现
+   （`server/app/account_api.py:97-98`），“接口未部署”的说法对它已过时；
+   其余接口以“前端页面如此约定”为准。
 4. 支付通道、`/admin/login` 后台、许可签发密钥：均未核实实现状态。
 5. 仓库级 `npm run typecheck` / `test:unit` / 架构守卫 / 全量门禁：
    均未跑（见 TEST-REPORT.md 未验证项）。

@@ -1,7 +1,6 @@
 # packs.execute 的 image-design 分支：实现文档（2026-11-30）
 
-- 状态：**staged，未推送、未编译、未实测。** 全部产出只在
-  `~/workspace/marguerite-push-2026-11-30/delegated/packs-execute/`。
+- 状态：**已上桥（`scripts/packs/run_pack.py:641` image-design 分支与 `webui/src/capabilities/packs/registry.ts:161` image-design `wired` 均已在桥上）；未编译、未实测。**
 - 基准：`muse-bridge` 分支头 `e6b8157d`（GitHub 连接器只读直读）。
 - 前置设计：`docs/design/video-generation-wiring-2026-11-30.md`（§3 调用契约、
   §4 core 方案）。本文件是该方案的**实现记录**，不是新方案。
