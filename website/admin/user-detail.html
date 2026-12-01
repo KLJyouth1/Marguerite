@@ -53,6 +53,7 @@
 <li class="admin-nav__group" aria-label="审核"><span>审核</span><ul>
 <li><a href="review-skills.html">Skill 上架审核</a></li>
 <li><a href="review-demos.html">Demo 广场内容审核</a></li>
+<li><a href="review-appeals.html">申诉复核</a></li>
 </ul></li>
 <li class="admin-nav__group" aria-label="订单与财务"><span>订单与财务</span><ul>
 <li><a href="orders.html">订单</a></li>
@@ -86,29 +87,36 @@
   <h1 class="sec-title">用户详情</h1>
   <p class="sec-take">一对象一页：基本信息 + 关联对象 + 操作历史时间线。用查询参数 <code>?id=…</code> 打开，不用路由框架；无真实数据时只写“未接通”，不编造用户信息。</p>
 </header>
-<p class="admin-src">数据来源：<strong>未接通</strong>：<code>/api/v1/admin/users/{id}</code>。本页由用户列表页链接进入；接口未部署前不显示任何用户信息。</p><p class="admin-src">可见角色：所有者、管理员、审核角色（仅看处置所需的最小字段）、只读角色；财务角色不可见本页；邮箱与最后使用 IP 仅所有者与管理员可见。</p>
+<p class="admin-src">数据来源：<code>/api/v1/admin/users/{id}</code>（基本信息 + 治理记录 + 关联计数）、<code>/api/v1/admin/users/{id}/governance</code>（信任分 / 处置记录）。接口已在服务端实现并挂载进 main.py（管控闭环规则引擎）；服务器未部署前本页仍显示“未接通”，不编造用户信息。本页由用户列表页链接进入（<code>?id=…</code>）。</p><p class="admin-src">可见角色：所有者、管理员、审核角色（仅看处置所需的最小字段）、只读角色；财务角色不可见本页；邮箱与最后使用 IP 仅所有者与管理员可见。</p>
+<div data-gov-user-detail>
 <h2>基本信息</h2>
 <div class="admin-table-wrap"><table class="admin-table">
 <thead><tr><th scope="col">字段</th><th scope="col">值</th></tr></thead>
-<tbody><tr><td colspan="2">未接通：接口未部署，无法读取数据。需要的接口：<code>/api/v1/admin/users/{id}</code>（用户标识、注册时间、最后活跃、状态、角色、信任等级）</td></tr></tbody>
+<tbody data-gov-user-basic><tr><td colspan="2">未接通：接口未部署，无法读取数据。需要的接口：<code>/api/v1/admin/users/{id}</code>（用户标识、注册时间、最后活跃、状态、角色、信任等级）</td></tr></tbody>
 </table></div>
 <h2>关联对象</h2>
-<p class="admin-note">订单 / 作品 / Skill 的关联计数与列表，接口接通后展示；未接通前只写“未接通”，不放示例计数。</p>
+<p class="admin-note">订单 / 作品 / Skill 的关联计数，接口接通后展示；逐条列表接口（<code>/orders、/works、/skills</code>）未实现，只给计数，不编造列表。</p>
 <div class="admin-table-wrap"><table class="admin-table">
 <thead><tr><th scope="col">对象</th><th scope="col">数量</th><th scope="col">最近一条</th></tr></thead>
-<tbody><tr><td colspan="3">未接通：接口未部署。需要的接口：<code>/api/v1/admin/users/{id}/orders、/works、/skills</code></td></tr></tbody>
+<tbody data-gov-user-related><tr><td colspan="3">未接通：接口未部署。需要的接口：<code>/api/v1/admin/users/{id}</code></td></tr></tbody>
 </table></div>
 <h2>操作历史时间线</h2>
-<p class="admin-note">审核流转、处置、权限变更、结算等与该用户有关的操作按时间倒序排列；每条来自审计日志，未接通前只写“未接通”。</p>
-<p>未接通：接口未部署。需要的接口：<code>/api/v1/admin/audit?user_id={id}</code></p>
+<p class="admin-note">与该用户有关的处置记录（警告 / 禁言 / 停用）按时间倒序排列，来自详情接口的 penalty_records；每条来自审计日志。按用户过滤的审计接口（<code>/api/v1/admin/audit?user_id={id}</code>）未实现，不编造。</p>
+<div class="admin-table-wrap"><table class="admin-table">
+<thead><tr><th scope="col">时间</th><th scope="col">处置</th><th scope="col">原因</th><th scope="col">状态</th></tr></thead>
+<tbody data-gov-user-timeline><tr><td colspan="4">未接通：接口未部署。</td></tr></tbody>
+</table></div>
 <h2>处置梯度</h2>
-<p class="admin-note">处置操作按梯度排列；审核角色的处置（警告 / 禁言）需管理员复核后生效。</p>
-<p><button class="btn btn--sm" type="button" disabled>警告</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/users/{id}/warn</code></span> <button class="btn btn--sm" type="button" disabled>禁言</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/users/{id}/mute</code></span> <button class="btn btn--sm" type="button" disabled>停用</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/users/{id}/suspend</code></span></p>
+<p class="admin-note">处置操作按梯度排列；审核角色的处置（警告 / 禁言）需管理员复核后生效。处置按钮平时禁用；详情接口返回 200 后三个按钮才可用，点的每一次操作都调真实后端接口并记审计日志。</p>
+<p><label>处置原因（必填，写入审计日志） <input type="text" data-gov-user-reason maxlength="500" placeholder="例如：退款套利模式" size="48"></label></p>
+<p class="admin-note" data-gov-result role="status"></p>
+<p><button class="btn btn--sm" type="button" disabled data-gov-user-action="warn">警告</button> <span class="admin-note">调 <code>POST /api/v1/admin/users/{id}/warn</code></span> <button class="btn btn--sm" type="button" disabled data-gov-user-action="mute">禁言</button> <span class="admin-note">调 <code>POST /api/v1/admin/users/{id}/mute</code></span> <button class="btn btn--sm" type="button" disabled data-gov-user-action="suspend">停用</button> <span class="admin-note">调 <code>POST /api/v1/admin/users/{id}/suspend</code></span></p>
 <section class="admin-danger" aria-labelledby="delTitle">
   <h3 id="delTitle">危险区：删除用户</h3>
   <p>删除是单独的危险区，带后果说明与二次确认，不与警告放同一屏。删除只动分发与账号，不远程删除用户本地的东西。</p>
-  <p><button class="btn btn--sm" type="button" disabled>删除用户</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/users/{id}（DELETE）</code></span></p>
+  <p><strong>删除用户未实现，故本页没有删除按钮。</strong>原因：删号是不可逆操作，需 Noah 单独确认（管控引擎 router.py 原文）；且没有安全的级联口径——该用户的组织（是否唯一所有者）、订单、余额、申诉记录如何处理均未定，硬删会留孤儿数据。组织成员移除（<code>DELETE /orgs/{id}/members/{user_id}</code>）只退群、不删号，不能冒充删号。当前最高处置是停用（G3）。</p>
 </section>
+</div>
 <h2>隐私边界</h2>
 <ul>
   <li>邮箱、最后使用 IP 等非公开信息<strong>仅所有者与管理员可见</strong>，审核角色看不到用户邮箱。</li>
@@ -127,6 +135,7 @@
 </footer>
 <script src="../login-host-guard.js" defer></script>
 <script src="admin.js" defer></script>
+<script src="governance.js" defer></script>
 <script src="../site-auth.js" defer></script>
 <script src="../assets/brand-bloom.js" defer></script>
 <script src="../assets/nav/nav.js" defer></script>

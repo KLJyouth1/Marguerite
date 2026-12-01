@@ -145,6 +145,19 @@ CREATE TABLE IF NOT EXISTS gv_rulebook (
     approved_by TEXT NOT NULL,
     created_at_ms INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS gv_l1_scans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('skill', 'demo')),
+    passed INTEGER NOT NULL,
+    checks_json TEXT NOT NULL DEFAULT '{}',
+    details_json TEXT NOT NULL DEFAULT '{}',
+    failures_json TEXT NOT NULL DEFAULT '[]',
+    evidence TEXT NOT NULL DEFAULT '',
+    created_at_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gv_l1_scans_item
+    ON gv_l1_scans (item_id, created_at_ms);
 """
 
 
@@ -209,6 +222,46 @@ def verify_audit_chain(connection: sqlite3.Connection) -> tuple[bool, int]:
             return False, row_id
         prev = entry_hash
     return True, len(rows)
+
+
+def insert_l1_scan(connection: sqlite3.Connection, *, item_id: str,
+                   kind: str, checks: dict, details: dict,
+                   failures: list[str], evidence: str,
+                   created_at_ms: int) -> int:
+    """记一次 L1 自动扫描的逐项结果（只追加；命中原文绝不入库——
+    详情里只有模式 id 与字段路径）。返回行 id。调用方负责提交。"""
+    cur = connection.execute(
+        """INSERT INTO gv_l1_scans
+           (item_id, kind, passed, checks_json, details_json,
+            failures_json, evidence, created_at_ms)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (item_id, kind, 1 if all(checks.values()) else 0,
+         json.dumps(checks, ensure_ascii=False, sort_keys=True),
+         json.dumps(details, ensure_ascii=False, sort_keys=True),
+         json.dumps(failures, ensure_ascii=False),
+         evidence, created_at_ms),
+    )
+    return cur.lastrowid
+
+
+def list_l1_scans(connection: sqlite3.Connection, item_id: str,
+                  limit: int = 20) -> list[dict]:
+    """某审核对象历次 L1 自动扫描（最新在前）。"""
+    rows = connection.execute(
+        "SELECT id, item_id, kind, passed, checks_json, details_json,"
+        " failures_json, evidence, created_at_ms FROM gv_l1_scans"
+        " WHERE item_id=? ORDER BY created_at_ms DESC, id DESC LIMIT ?",
+        (item_id, limit)).fetchall()
+    out = []
+    for r in rows:
+        out.append({
+            "id": r[0], "item_id": r[1], "kind": r[2],
+            "passed": bool(r[3]),
+            "checks": json.loads(r[4]), "details": json.loads(r[5]),
+            "failures": json.loads(r[6]), "evidence": r[7],
+            "created_at_ms": r[8],
+        })
+    return out
 
 
 def list_audit(connection: sqlite3.Connection, *, action: str | None = None,

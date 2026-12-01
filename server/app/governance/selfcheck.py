@@ -26,6 +26,7 @@ from governance.engine import (  # noqa: E402
     refund_clawback, repricing_notice_ok, settlement_holds,
     triage_sentiment,
 )
+from governance import l1scan  # noqa: E402
 from governance import store  # noqa: E402
 
 FAILURES: list[str] = []
@@ -248,6 +249,74 @@ def main() -> int:
           len(pub) == 1 and pub[0]["grade"] == "G3"
           and "noah" not in pub[0]["actor_code"]
           and pub[0]["actor_code"].startswith("owner-"), str(pub))
+
+    print("== 11. L1 自动扫描器（D-08）+ 申诉队列（D-07） ==")
+    eng6, _c6, _ = fresh_engine()
+    good_manifest = {
+        "id": "test-skill", "name": "测试 Skill", "version": "1.0.0",
+        "kind": "skill", "description": "一个测试用的 Skill。",
+        "permissions": [{"scope": "read", "reason": "读取用户选择的目录"}],
+    }
+    scan = l1scan.scan_submission(
+        kind="skill", manifest=good_manifest,
+        content="示例用法：marguerite run test-skill",
+        test_report="12 passed in 0.42s")
+    check("l1scan-good-pass", scan["passed"] is True
+          and all(scan["checks"].values()), str(scan["details"]))
+    bad_manifest = dict(good_manifest)
+    bad_manifest["version"] = "1.0"
+    scan2 = l1scan.scan_submission(
+        kind="skill", manifest=bad_manifest, content="",
+        test_report="12 passed")
+    check("l1scan-bad-version-fail", scan2["passed"] is False
+          and scan2["checks"]["manifest_ok"] is False)
+    scan3 = l1scan.scan_submission(
+        kind="skill", manifest=good_manifest,
+        content="api_key = \"sk-proj-abcdefghij1234567890\"",
+        test_report="12 passed")
+    check("l1scan-secret-fail", scan3["passed"] is False
+          and scan3["checks"]["secret_scan_ok"] is False
+          and "sk-proj-abcdefghij1234567890" not in str(scan3),
+          "命中原文不得进输出")
+    scan4 = l1scan.scan_submission(
+        kind="skill", manifest=good_manifest, content="",
+        test_report=None)
+    check("l1scan-no-report-fail", scan4["passed"] is False
+          and scan4["checks"]["tests_passed"] is False)
+    # 扫描走状态机：通过进人工队列，失败直接拒
+    item6 = eng6.submit_item("skill", "扫描 Skill", "author-6")
+    eng6.submit_for_review(item6["id"], "author-6")
+    out6 = eng6.run_l1_scan(item6["id"], manifest=good_manifest,
+                            content="用法示例",
+                            test_report="12 passed in 0.42s")
+    check("l1scan-run-pass-pending-human",
+          out6["item"]["state"] == "pending_human"
+          and out6["scan"]["passed"] is True)
+    check("l1scan-stored",
+          len(eng6.get_l1_scans(item6["id"])) == 1
+          and eng6.get_l1_scans(item6["id"])[0]["passed"] is True)
+    item7 = eng6.submit_item("skill", "带密钥的 Skill", "author-7")
+    eng6.submit_for_review(item7["id"], "author-7")
+    out7 = eng6.run_l1_scan(item7["id"], manifest=good_manifest,
+                            content="token = \"ghp_abcdefghij1234567890\"",
+                            test_report="12 passed")
+    check("l1scan-run-fail-auto-rejected",
+          out7["item"]["state"] == "auto_rejected"
+          and out7["scan"]["checks"]["secret_scan_ok"] is False)
+    # 申诉队列列队
+    act6 = eng6.apply_gradient("user-6", "G3", "x", "冻结原因", "noah",
+                               "owner", "review", "rv-6")
+    ap6 = eng6.file_appeal("action", act6["action_id"], "user-6", "申诉理由")
+    listed = eng6.list_appeals(status="open")
+    check("list-appeals-open-1",
+          len(listed) == 1 and listed[0]["id"] == ap6["id"]
+          and listed[0]["due_at_ms"] - listed[0]["created_at_ms"]
+          == 14 * 86_400_000)
+    eng6.decide_appeal(ap6["id"], "core-user-1", "reviewer", True, "成立")
+    check("list-appeals-open-0-after-decide",
+          eng6.list_appeals(status="open") == [])
+    check("list-appeals-upheld-1",
+          len(eng6.list_appeals(status="upheld")) == 1)
 
     print(f"\n自检完成：{len(PASSES)} 通过，{len(FAILURES)} 失败")
     return 1 if FAILURES else 0

@@ -293,6 +293,7 @@ AUDIT_ACTIONS = (
     "report.file", "report.respond", "report.confirm", "report.reject",
     "report.malicious",
     "user.observe", "user.warn", "user.mute", "user.suspend", "user.ban",
+    "users.export",
     "strike.expire", "strike.revoke",
     "trust.adjust",
     "finance.refund_clawback", "finance.circuit", "finance.repricing_check",

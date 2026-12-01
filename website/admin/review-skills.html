@@ -53,6 +53,7 @@
 <li class="admin-nav__group" aria-label="审核"><span>审核</span><ul>
 <li><a href="review-skills.html" aria-current="page" class="is-current">Skill 上架审核</a></li>
 <li><a href="review-demos.html">Demo 广场内容审核</a></li>
+<li><a href="review-appeals.html">申诉复核</a></li>
 </ul></li>
 <li class="admin-nav__group" aria-label="订单与财务"><span>订单与财务</span><ul>
 <li><a href="orders.html">订单</a></li>
@@ -86,7 +87,7 @@
   <h1 class="sec-title">Skill 上架审核</h1>
   <p class="sec-take">技能花圃是 Skill 的唯一上架口，审核队列是它的守门员；先上量后补审最贵。</p>
 </header>
-<p class="admin-src">数据来源：<code>/api/v1/admin/review/skills（列表 / 详情 / 流转）</code>。接口已在服务端实现并挂载进 main.py（P5 管控闭环规则引擎）；服务器未部署前本页仍显示“未接通”，不编造待审条目。L1 扫描报告接口待 L1 扫描器落地。时效承诺只显示承诺文案：L2 人工 Verified 承诺 3–5 工作日、举报 1 个工作日内响应；积压数字按接口返回显示。</p><p class="admin-src">可见角色：所有者、管理员、审核角色（Skill 审核）、只读角色；财务角色不可见本页。</p>
+<p class="admin-src">数据来源：<code>/api/v1/admin/review/skills（列表 / 详情 / 流转）</code>。接口已在服务端实现并挂载进 main.py（P5 管控闭环规则引擎）；服务器未部署前本页仍显示“未接通”，不编造待审条目。L1 自动扫描已落地：服务端 <code>l1scan.py</code>（manifest 校验 + 密钥扫描 + 测试报告核验），<code>POST /api/v1/admin/review/skills/{id}/l1/scan</code> 触发，<code>GET /api/v1/admin/review/skills/{id}/l1</code> 查逐项报告；失败直接拒，不进人工队列。时效承诺只显示承诺文案：L2 人工 Verified 承诺 3–5 工作日、举报 1 个工作日内响应；积压数字按接口返回显示。</p><p class="admin-src">可见角色：所有者、管理员、审核角色（Skill 审核）、只读角色；财务角色不可见本页。</p>
 <h2>审核状态机</h2>
 <p class="admin-note">每次流转写一条事件（谁、原因码、是否自动），进审计日志。L1 自动扫描失败直接拒，不进人工队列。</p>
 <div class="admin-table-wrap"><table class="admin-table">
@@ -107,7 +108,7 @@
 <h2>队列筛选</h2>
 <p><label>状态 <select disabled data-gov-filter-state><option value="">全部</option><option value="pending_human">待人工</option><option value="published">已发布</option><option value="rejected">已拒绝</option><option value="reported">被举报</option><option value="appeal">申诉中</option></select></label>
 <label>举报原因 <select disabled><option>冒充官方</option><option>恶意代码</option><option>抄袭</option><option>引流</option></select></label>
-<label>L1 扫描结果 <select disabled><option>通过</option><option>失败</option></select></label></p>
+<label>L1 扫描结果 <select disabled data-gov-filter-l1><option value="">全部</option><option value="pass">通过</option><option value="fail">失败</option><option value="unscanned">未跑 L1</option></select></label></p>
 <h2>审核队列</h2>
 <div class="admin-table-wrap"><table class="admin-table">
 <thead><tr><th scope="col">Skill 名</th><th scope="col">作者</th><th scope="col">版本</th><th scope="col">提交时间</th><th scope="col">L1 结果</th><th scope="col">信任分</th><th scope="col">状态</th><th scope="col">处理人</th><th scope="col">处理时间</th><th scope="col">申诉状态</th></tr></thead>
@@ -115,10 +116,17 @@
 </table></div>
 <p class="admin-note" data-gov-queue-note>队列未接通：接口未返回任何条目，无法判断是否有待审内容；本页不编造待审条目。</p>
 <h2>审核操作</h2>
-<p class="admin-note">处置按钮平时禁用；队列接口返回 200 且选中一行后，通过 / 拒绝 / 冻结 / 恢复 / 移除五个按钮才可用，点的每一次操作都调真实后端接口并记审计日志。不得做成本地假审核（点了按钮只改本地显示、不写后端、不记日志的“审核”是假审核，禁止）。申诉复核按钮仍禁用：它要一个申诉 id，而队列行不带申诉 id（申诉队列页待建；复核接口 POST /api/v1/admin/review/appeals/{id}/decide 已实现并有测试）。</p>
+<p class="admin-note">处置按钮平时禁用；队列接口返回 200 且选中一行后，通过 / 拒绝 / 冻结 / 恢复 / 移除五个按钮才可用，点的每一次操作都调真实后端接口并记审计日志。不得做成本地假审核（点了按钮只改本地显示、不写后端、不记日志的“审核”是假审核，禁止）。申诉复核不在本页做：选中一行后“申诉复核”链接带审核对象 id 去申诉队列页（review-appeals.html），在那里按申诉 id 调复核接口 <code>POST /api/v1/admin/review/appeals/{id}/decide</code>。</p>
 <p><label>处置原因（必填，写入审计日志） <input type="text" data-gov-reason maxlength="500" placeholder="例如：安全 / 质量 / 文档 / 维护四项通过" size="48"></label></p>
 <p class="admin-note" data-gov-result role="status"></p>
-<p><button class="btn btn--sm" type="button" disabled data-gov-action="approve">通过（进 L2 Verified）</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/approve</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="reject">拒绝</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/reject</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="freeze">冻结</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/freeze</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="restore">恢复</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/restore</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="remove">移除</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/remove</code></span> <button class="btn btn--sm" type="button" disabled>申诉复核</button> <span class="admin-note">待建：需要申诉队列页提供申诉 id；复核接口已实现 <code>POST /api/v1/admin/review/appeals/{id}/decide</code></span></p>
+<p><button class="btn btn--sm" type="button" disabled data-gov-action="approve">通过（进 L2 Verified）</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/approve</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="reject">拒绝</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/reject</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="freeze">冻结</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/freeze</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="restore">恢复</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/restore</code></span> <button class="btn btn--sm" type="button" disabled data-gov-action="remove">移除</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/review/skills/{id}/remove</code></span> <a class="btn btn--sm" href="review-appeals.html" data-gov-appeals-link>申诉复核</a> <span class="admin-note">去申诉队列页按申诉 id 复核；复核接口已实现 <code>POST /api/v1/admin/review/appeals/{id}/decide</code></span></p>
+<h2>L1 自动扫描</h2>
+<p class="admin-note">服务端扫描器（<code>l1scan.py</code>）真实执行：manifest 校验 + 密钥扫描 + 测试报告核验；失败直接拒，不进人工队列。先在队列里选一行（须是“已提交”态，草稿与已终审的会按 409 拒绝），再填下面三项、点“跑 L1 自动扫描”。manifest 填 JSON 文本（必填字段 id / name / version / kind / description；权限清单每项须有 scope 与 ≥8 字理由；外网调用须在 external_calls 里声明主机）；正文填 SKILL.md / README 摘要（进密钥扫描，不入库原文）；测试报告填测试输出文本（须含“12 passed”这类通过标记，未附报告即失败——扫描器不跑测试、不编造结果）。</p>
+<p><label>manifest（JSON）<br><textarea data-gov-scan-manifest rows="8" cols="72" placeholder='{"id": "my-skill", "name": "…", "version": "1.0.0", "kind": "skill", "description": "…", "permissions": [{"scope": "read", "reason": "读取用户选择的目录"}]}'></textarea></label></p>
+<p><label>正文（SKILL.md / README 摘要，可空）<br><textarea data-gov-scan-content rows="4" cols="72" placeholder="粘贴 SKILL.md 或 README 的摘要文本，只用于密钥扫描"></textarea></label></p>
+<p><label>测试报告（文本）<br><textarea data-gov-scan-report rows="3" cols="72" placeholder="例如：12 passed in 0.42s"></textarea></label></p>
+<p><button class="btn btn--sm" type="button" disabled data-gov-scan-run>跑 L1 自动扫描</button> <button class="btn btn--sm" type="button" disabled data-gov-scan-report-btn>查看 L1 扫描报告</button></p>
+<div class="admin-note" data-gov-scan-result role="status"></div>
 
       </div>
       <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；后台接口未接通时所有数据卡片只显示“未接通”。</p></noscript>

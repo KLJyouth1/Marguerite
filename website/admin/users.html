@@ -53,6 +53,7 @@
 <li class="admin-nav__group" aria-label="审核"><span>审核</span><ul>
 <li><a href="review-skills.html">Skill 上架审核</a></li>
 <li><a href="review-demos.html">Demo 广场内容审核</a></li>
+<li><a href="review-appeals.html">申诉复核</a></li>
 </ul></li>
 <li class="admin-nav__group" aria-label="订单与财务"><span>订单与财务</span><ul>
 <li><a href="orders.html">订单</a></li>
@@ -86,24 +87,29 @@
   <h1 class="sec-title">用户管理</h1>
   <p class="sec-take">搜得到、看得清、处置有梯度。管全站用户是后台与个人中心的根本区别。</p>
 </header>
-<p class="admin-src">数据来源：<strong>未接通</strong>：<code>/api/v1/admin/users、/api/v1/admin/users/{id}、处置接口</code>。<code>account.html</code> 的订单 / 许可 / 设备三个接口是用户自看口径，不得复用到本页冒充全站用户数据。</p><p class="admin-src">可见角色：所有者、管理员、审核角色（仅看处置所需的最小字段）、只读角色；财务角色不可见本页。</p>
+<p class="admin-src">数据来源：<code>/api/v1/admin/users（列表：分页 / 搜索 / 状态筛选）</code>、<code>/api/v1/admin/users/{id}</code>（详情）、<code>POST /api/v1/admin/users/{id}/warn|mute|suspend</code>（梯度处置）。接口已在服务端实现并挂载进 main.py（管控闭环规则引擎）；服务器未部署前本页仍显示“未接通”，不编造用户数据。<code>account.html</code> 的订单 / 许可 / 设备三个接口是用户自看口径，不得复用到本页冒充全站用户数据。最后活跃没有后端来源，接口返回空，前端显示“接口未返回该字段”，不编造。</p><p class="admin-src">可见角色：所有者、管理员、审核角色（仅看处置所需的最小字段）、只读角色；财务角色不可见本页。</p>
 <h2>搜索与筛选</h2>
-<p class="admin-note">按邮箱 / 用户名 / 全名搜索；按注册时间、最后活跃、状态（正常 / 禁言 / 停用 / 待审核）、角色 / 信任等级筛选。搜索与筛选需后端接口，未接通前输入框禁用。</p>
-<p><label>搜索 <input type="search" disabled placeholder="邮箱 / 用户名 / 全名"></label>
-<label>状态 <select disabled><option>正常</option><option>禁言</option><option>停用</option><option>待审核</option></select></label>
-<button class="btn btn--sm" type="button" disabled>导出 CSV</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/users（导出）</code></span></p>
+<p class="admin-note">按邮箱 / 用户名 / 全名搜索；按状态筛选。搜索与筛选调真实列表接口；接口未返回前输入框禁用。</p>
+<p><label>搜索 <input type="search" disabled data-gov-user-search placeholder="邮箱 / 用户名 / 全名"></label>
+<label>状态 <select disabled data-gov-user-status><option value="">全部</option><option value="active">正常</option><option value="disabled">已停用</option></select></label>
+<button class="btn btn--sm" type="button" disabled data-gov-user-export>导出 CSV</button> <span class="admin-note">导出调 <code>GET /api/v1/admin/users/export</code>（所有者 / 管理员），导出本身记一条审计日志。</span></p>
+<p class="admin-note" data-gov-users-note>用户列表未接通：接口未返回任何条目，无法判断是否有用户；本页不编造用户数据。</p>
+<p class="admin-note" data-gov-users-total role="status"></p>
 <h2>用户列表</h2>
 <div class="admin-table-wrap"><table class="admin-table">
-<thead><tr><th scope="col">用户标识</th><th scope="col">注册时间</th><th scope="col">最后活跃</th><th scope="col">状态</th><th scope="col">角色</th><th scope="col">关联对象数（订单 / 作品 / Skill）</th></tr></thead>
-<tbody><tr><td colspan="6">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>/api/v1/admin/users</code></td></tr></tbody>
+<thead><tr><th scope="col">用户标识</th><th scope="col">注册时间</th><th scope="col">最后活跃</th><th scope="col">状态</th><th scope="col">角色</th><th scope="col">关联对象数（订单 / 作品 / Skill）</th><th scope="col">信任分</th><th scope="col">治理处置</th></tr></thead>
+<tbody data-gov-users-body><tr><td colspan="8">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>/api/v1/admin/users</code></td></tr></tbody>
 </table></div>
+<p><button class="btn btn--sm" type="button" disabled data-gov-users-prev>上一页</button> <button class="btn btn--sm" type="button" disabled data-gov-users-next>下一页</button></p>
 <h2>处置梯度</h2>
-<p class="admin-note">处置操作按梯度排列；审核角色的处置（警告 / 禁言）需管理员复核后生效。用户详情页（一对象一页：基本信息 + 关联对象 + 操作历史时间线）待用户列表接口接通后开通。</p>
-<p><button class="btn btn--sm" type="button" disabled>警告</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/users/{id}/warn</code></span> <button class="btn btn--sm" type="button" disabled>禁言</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/users/{id}/mute</code></span> <button class="btn btn--sm" type="button" disabled>停用</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/users/{id}/suspend</code></span></p>
+<p class="admin-note">处置操作按梯度排列；审核角色的处置（警告 / 禁言）需管理员复核后生效。处置按钮平时禁用；列表接口返回 200 且选中一行后，警告 / 禁言 / 停用三个按钮才可用，点的每一次操作都调真实后端接口并记审计日志。用户详情页（一对象一页：基本信息 + 关联对象 + 操作历史时间线）由列表行链接进入（user-detail.html?id=…）。</p>
+<p><label>处置原因（必填，写入审计日志） <input type="text" data-gov-user-reason maxlength="500" placeholder="例如：来源声明缺失" size="48"></label></p>
+<p class="admin-note" data-gov-result role="status"></p>
+<p><button class="btn btn--sm" type="button" disabled data-gov-user-action="warn">警告</button> <span class="admin-note">调 <code>POST /api/v1/admin/users/{id}/warn</code></span> <button class="btn btn--sm" type="button" disabled data-gov-user-action="mute">禁言</button> <span class="admin-note">调 <code>POST /api/v1/admin/users/{id}/mute</code></span> <button class="btn btn--sm" type="button" disabled data-gov-user-action="suspend">停用</button> <span class="admin-note">调 <code>POST /api/v1/admin/users/{id}/suspend</code></span></p>
 <section class="admin-danger" aria-labelledby="delTitle">
   <h3 id="delTitle">危险区：删除用户</h3>
   <p>删除是单独的危险区，带后果说明与二次确认，不与警告放同一屏。删除只动分发与账号，不远程删除用户本地的东西。</p>
-  <p><button class="btn btn--sm" type="button" disabled>删除用户</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/users/{id}（DELETE）</code></span></p>
+  <p><strong>删除用户未实现，故本页没有删除按钮。</strong>原因：删号是不可逆操作，需 Noah 单独确认（管控引擎 router.py 原文）；且没有安全的级联口径——该用户的组织（是否唯一所有者）、订单、余额、申诉记录如何处理均未定，硬删会留孤儿数据。组织成员移除（<code>DELETE /orgs/{id}/members/{user_id}</code>）只退群、不删号，不能冒充删号。当前最高处置是停用（G3）。</p>
 </section>
 <h2>隐私边界</h2>
 <ul>
@@ -124,6 +130,7 @@
 </footer>
 <script src="../login-host-guard.js" defer></script>
 <script src="admin.js" defer></script>
+<script src="governance.js" defer></script>
 <script src="../site-auth.js" defer></script>
 <script src="../assets/brand-bloom.js" defer></script>
 <script src="../assets/nav/nav.js" defer></script>

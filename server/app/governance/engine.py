@@ -257,6 +257,37 @@ class GovernanceEngine:
         self.conn.commit()
         return out
 
+    def run_l1_scan(self, item_id: str, manifest: object = None,
+                    content: str = "", test_report: str | None = None,
+                    ) -> dict:
+        """跑一次服务端 L1 自动扫描（D-08）并记录结果。
+
+        扫描本身在 ``l1scan.scan_submission`` 里做（纯函数）；本方法只做
+        两件有状态的事：① 把四项结果喂给 ``l1_screen`` 走状态机（失败
+        直接拒，不进人工队列；草稿 / 已终审状态按 ``INVALID_STATE`` 拒绝，
+        不伪造一次扫描）；② 把逐项详情写进 ``gv_l1_scans`` 供
+        ``GET .../l1`` 查询。扫描器身份是 ``l1-scanner``，不是人。
+        """
+        from .l1scan import scan_submission
+        item = self._get_item(item_id)
+        scan = scan_submission(kind=item["kind"], manifest=manifest,
+                               content=content or "",
+                               test_report=test_report)
+        out = self.l1_screen(item_id, scan["checks"],
+                             evidence=scan["evidence"])
+        store.insert_l1_scan(
+            self.conn, item_id=item_id, kind=item["kind"],
+            checks=scan["checks"], details=scan["details"],
+            failures=scan["failures"], evidence=scan["evidence"],
+            created_at_ms=self._now())
+        self.conn.commit()
+        return {"item": out, "scan": scan}
+
+    def get_l1_scans(self, item_id: str, limit: int = 20) -> list[dict]:
+        """某审核对象历次 L1 自动扫描（最新在前）。"""
+        self._get_item(item_id)  # 不存在即抛错
+        return store.list_l1_scans(self.conn, item_id, limit=limit)
+
     def submit_for_review(self, item_id: str, actor: str) -> dict:
         """草稿 → 已提交（作者提交；提交后才跑 L1）。"""
         item = self._get_item(item_id)
@@ -683,6 +714,29 @@ class GovernanceEngine:
                            "due_at_ms": now + rules.APPEAL_DEADLINE_DAYS * DAY_MS})
         self.conn.commit()
         return self.get_appeal(appeal_id)
+
+    def list_appeals(self, status: str | None = None,
+                     limit: int = 100) -> list[dict]:
+        """申诉队列（D-07）：最新在前；status 只认 open / upheld /
+        rejected。复核 14 天时限与换人复核由 ``decide_appeal`` 执行，
+        本方法只列队，不裁决。"""
+        where = "1=1"
+        args: list = []
+        if status:
+            if status not in ("open", "upheld", "rejected"):
+                raise GovernanceError("BAD_STATUS", f"未知申诉状态：{status}")
+            where += " AND status=?"
+            args.append(status)
+        rows = self.conn.execute(
+            "SELECT id, target_type, target_id, appellant_id, original_actor,"
+            " reason, status, created_at_ms, due_at_ms, decided_at_ms,"
+            " decided_by, decision_note FROM gv_appeals WHERE " + where +
+            " ORDER BY created_at_ms DESC, id DESC LIMIT ?",
+            (*args, limit)).fetchall()
+        keys = ("id", "target_type", "target_id", "appellant_id",
+                "original_actor", "reason", "status", "created_at_ms",
+                "due_at_ms", "decided_at_ms", "decided_by", "decision_note")
+        return [dict(zip(keys, r)) for r in rows]
 
     def get_appeal(self, appeal_id: str) -> dict:
         row = self.conn.execute(
