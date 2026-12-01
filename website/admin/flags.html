@@ -98,6 +98,7 @@
 </table></div>
 <p class="admin-note">密钥类值只写不回显：开关页不展示任何密钥、token、签名；环境变量按环境（生产 / 预览 / 开发）分作用域，保存后只写。</p>
 <h2>公告发布</h2>
+<p class="admin-note">合页说明（D-15，2026-12-01）：本页是“开关 + 公告”合页，不是开关页误混公告——标题、页头与后台导航“开关与公告”分区均为此设计。开关全量管理在此；公告的完整新建 / 编辑流程在<a href="announcements.html">公告发布页</a>，下方仅为公告列表摘要与快捷入口，两处同源（<code>/api/v1/admin/announcements</code>），不重复建表。</p>
 <p class="admin-note">公告与内容发布走同一条生命周期：草稿 → 定时 / 立即发布 → 可撤回，不要靠口头通知。静态站上的公告仍靠改代码发版，页面上如实写明。</p>
 <h3>公告列表</h3>
 <div class="admin-table-wrap"><table class="admin-table">
@@ -105,7 +106,7 @@
 <tbody><tr><td colspan="5">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>/api/v1/admin/announcements</code></td></tr></tbody>
 </table></div>
 <p><button class="btn btn--sm" type="button" disabled>新建公告</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/announcements（POST）</code></span> <button class="btn btn--sm" type="button" disabled>撤回公告</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/announcements/{id}/retract</code></span></p>
-<p class="admin-note">新建 / 编辑：标题、正文按“用户收益”分组写，不按内部模块分组；渠道选择、定时发布、撤回入口；发布前二次确认影响范围。与开放问题榜单、路线图、更新日志同步同一条（人工复核勾选，自动同步需接口，标“未接通”）。每周一题挑战的发布入口挂在本页（每周一发、每月一个主题，优胜作品进首页轮换，奖励只有“被看见”，无现金无奖品）。</p>
+<p class="admin-note">新建 / 编辑：标题、正文按“用户收益”分组写，不按内部模块分组；渠道选择、定时发布、撤回入口；发布前二次确认影响范围。与开放问题榜单、路线图、更新日志同步同一条（人工复核勾选，自动同步需接口，标“未接通”）。每周一题挑战的发布入口在公告发布页（announcements.html；每周一发、每月一个主题，优胜作品进首页轮换，奖励只有“被看见”，无现金无奖品）。</p>
 
       </div>
       <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；后台接口未接通时所有数据卡片只显示“未接通”。</p></noscript>

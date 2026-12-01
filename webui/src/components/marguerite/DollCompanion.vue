@@ -197,9 +197,15 @@
  * element, and a leading comment makes the mount root a comment node
  * (the pre-upgrade tests read data-state / data-mode / aria-label off it).
  *
- * 15 states (2026-11-30 Mallow upgrade, route 1):
+ * 15 states defined (2026-11-30 Mallow upgrade, route 1):
  * idle | listening | thinking | working | done | error | celebrating
  * + looking | puzzled | dozing | petted | proud | shy | greeting | attentive.
+ * Honest scope (B-04, 2026-12-01): all 15 states are defined and
+ * renderable, but only 10 are reachable from real signals — see
+ * DOLL_STATE_REACHABILITY below. looking / puzzled / proud / shy /
+ * attentive have rendering recipes only; no host wires a trigger for
+ * them yet, and this component must not invent one. Do not call the
+ * doll "15 states" without that qualifier.
  * The doll only renders the state its parent passes in — thinking /
  * working / done / error must come from real agent events; this component
  * never invents a state on its own. Blink is a micro-expression, not a state.
@@ -234,6 +240,41 @@ const DOLL_STATE_LIST: DollState[] = [
 function isDollState(value: unknown): value is DollState {
   return typeof value === 'string' && (DOLL_STATE_LIST as string[]).includes(value)
 }
+
+/**
+ * Reachability of the 15 defined states (B-04, 2026-12-01 — honest scope).
+ * Verified against the three hosts that pass `state` in (audit lane-A):
+ * ModesView assigns only idle / working / thinking / done / error;
+ * the pet window (MallowPetWindow) maps its events to the original 7
+ * states plus petted / greeting / dozing; the chat page derives only
+ * thinking / working / done / idle plus petted. Union: 10 reachable.
+ * looking / puzzled / proud / shy / attentive are defined and renderable
+ * but have no trigger source in any host — the design doc's trigger column
+ * (mallow-upgrade-2026-11-30.md §1) states intent, not wired fact.
+ * Do not present the doll as "15 states" without this qualifier, and do
+ * not wire a fake trigger (e.g. a random timer) to close the gap.
+ */
+export const DOLL_STATE_REACHABILITY: Record<DollState, { reachable: boolean; source: string }> = {
+  idle:        { reachable: true,  source: 'ModesView / 桌宠 / 聊天页：无任务时的默认态' },
+  listening:   { reachable: true,  source: '桌宠事件映射（原 7 态）：用户正在说话/输入' },
+  thinking:    { reachable: true,  source: 'ModesView / 聊天页：真实 Agent 计算事件' },
+  working:     { reachable: true,  source: 'ModesView / 聊天页：真实 Agent 执行事件' },
+  done:        { reachable: true,  source: 'ModesView / 聊天页：真实任务完成事件' },
+  error:       { reachable: true,  source: 'ModesView：真实错误事件' },
+  celebrating: { reachable: true,  source: '桌宠事件映射（原 7 态）：真实里程碑/完成大事' },
+  looking:     { reachable: false, source: '暂无触发源：已定义渲染配方，三宿主均未接线' },
+  puzzled:     { reachable: false, source: '暂无触发源：已定义渲染配方，三宿主均未接线' },
+  dozing:      { reachable: true,  source: '桌宠时段纯函数与久置事件：深夜/久置无操作' },
+  petted:      { reachable: true,  source: '桌宠与聊天页：真实点击娃娃（摸头）事件' },
+  proud:       { reachable: false, source: '暂无触发源：已定义渲染配方，三宿主均未接线' },
+  shy:         { reachable: false, source: '暂无触发源：已定义渲染配方，三宿主均未接线' },
+  greeting:    { reachable: true,  source: '桌宠时段纯函数：早上打开窗口打招呼' },
+  attentive:   { reachable: false, source: '暂无触发源：已定义渲染配方，三宿主均未接线' },
+}
+
+/** States reachable from a real signal (10 of the 15 defined). */
+export const DOLL_REACHABLE_STATES: DollState[] = (Object.keys(DOLL_STATE_REACHABILITY) as DollState[])
+  .filter(state => DOLL_STATE_REACHABILITY[state].reachable)
 
 export type MallowOutfit = 'daisy-crown' | 'star-pin' | 'golden-ribbon' | 'cloud-cape'
 
@@ -307,7 +348,9 @@ const DOLL_MICRO_EXPRESSIONS: Record<DollState, DollMicroExpression> = {
 
 export interface DollCompanionProps {
   /** What the app is doing — drives the doll's expression and motion.
-   *  Must come from real agent / app events; the doll never invents a state. */
+   *  Must come from real agent / app events; the doll never invents a state.
+   *  Reachability: see DOLL_STATE_REACHABILITY — 15 states defined,
+   *  10 reachable from real signals, 5 defined but untriggered. */
   state?: DollState
   /** Which mode the doll is dressed for. */
   mode?: ModeId

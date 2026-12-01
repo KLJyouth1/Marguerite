@@ -30,6 +30,8 @@
 
 **触发规则（诚实）**：`thinking / working / done / error` 必须对应真实 Agent 事件；`petted / greeting / dozing` 只能由真实点击、真实时钟、真实空闲时长触发；`listening / celebrating` 等表达态也只能由真实事件触发。组件本身不产生任何状态，只渲染父组件传进来的 `state`。非法状态值运行时回落到 `idle`（`isDollState` 守卫）。
 
+> 勘误（2026-12-01，B-04）：上表 15 态的“触发条件”列是设计意图，不是已接线事实。2026-11-30 闭环审计（lane-A）通读三宿主后确认：实际可达 10 态（idle / listening / thinking / working / done / error / celebrating / dozing / petted / greeting）；`looking`（环顾）、`puzzled`（歪头疑惑）、`proud`（得意蹦跳）、`shy`（害羞）、`attentive`（专注聆听）5 态只有定义与渲染配方，三宿主（ModesView、桌宠 MallowPetWindow、聊天页）均无触发源。对外口径改为“15 态已定义、10 态由真实信号可达，其余 5 态已定义但暂无触发源”；接上真实信号前不得称“15 态可用”。组件侧见 `DollCompanion.vue` 的 `DOLL_STATE_REACHABILITY`。
+
 ## 2. 微表情层（桌面端 DollCompanion）
 
 每态一套参数，SVG 经 CSS 变量渲染，眉毛/嘴型/腮红/眼睛开合可独立组合：

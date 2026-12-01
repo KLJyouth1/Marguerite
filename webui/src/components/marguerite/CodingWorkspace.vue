@@ -114,6 +114,46 @@
             <dd>{{ target.lastRun ?? '— never' }}</dd>
           </div>
         </dl>
+        <!-- Per-card actions (B3, 2026-12-01): every button here either does
+             something real or is honestly disabled. "Set as active target"
+             switches the project (directory + file tree + editor + tool
+             context move together via switchProject); "Re-check toolchain"
+             re-runs the real Tauri toolchain probe; "Build" stays disabled
+             because no build backend is wired in this layer — it must never
+             pretend to build. Last build / Last run stay "— never" until a
+             real build / run has happened in this layer; the probe does not
+             invent them. -->
+        <div class="target__actions">
+          <button
+            type="button"
+            class="coding__btn"
+            :data-testid="`target-select-${target.id}`"
+            :disabled="target.id === currentProjectId"
+            :title="target.id === currentProjectId ? '已是当前目标' : `切换到${target.label}项目：目录、文件树与编辑器随之切换`"
+            @click="switchProject(target.id)"
+          >
+            {{ target.id === currentProjectId ? '当前目标' : '设为当前目标' }}
+          </button>
+          <button
+            type="button"
+            class="coding__btn"
+            :data-testid="`target-reprobe-${target.id}`"
+            :disabled="probing"
+            title="重新运行工具链探测（全部目标一起重探），结果写回本卡"
+            @click="reprobeToolchain"
+          >
+            重探工具链
+          </button>
+          <button
+            type="button"
+            class="coding__btn"
+            :data-testid="`target-build-${target.id}`"
+            disabled
+            title="构建后端未接线：按钮已禁用，接线后启用"
+          >
+            构建
+          </button>
+        </div>
       </article>
       <p class="coding__targets-note" data-testid="target-detection-note">
         Toolchain probe runs on mount through the Tauri toolchain_probe command
@@ -978,6 +1018,9 @@ defineExpose({
 .target__meta { margin: 0; display: flex; gap: 16px; color: var(--slate-400); font-size: 11px; }
 .target__meta dt { display: inline; }
 .target__meta dd { display: inline; margin: 0 0 0 4px; color: var(--slate-200); }
+.target__actions { margin: 10px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.target__actions .coding__btn { padding: 4px 10px; font-size: 12px; }
+.target__actions .coding__btn:disabled { opacity: 0.45; cursor: default; }
 
 .coding__workbench {
   display: grid;
