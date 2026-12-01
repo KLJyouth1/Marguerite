@@ -101,7 +101,10 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // 旧注释“a URL-only route was effectively unreachable (no rail row, no
   // push('/task') anywhere)”已过时。）It never becomes the landing page:
   // defaultRootRedirect() still returns /chat.
-  { path: '/task',      name: 'task',      component: TaskWorkspaceView, meta: { title: 'Task', titleKey: 'task.title', group: 'Work', icon: 'listChecks', nav: 'primary', navOrder: 35, navLabelKey: 'task.title', platforms: ['web', 'desktop'] } },
+  // A-09（2026-11-30）：壳层皮肤。/task 挂 expressive skin 'task-ink'
+  //（webui/src/themes/task-ink/）：路由一切换，App.vue 的 useSurfaceSkin
+  // 就把 content 区换成纸面墨蓝壳（data-skin + 懒加载 skin.css）。
+  { path: '/task',      name: 'task',      component: TaskWorkspaceView, meta: { title: 'Task', titleKey: 'task.title', group: 'Work', icon: 'listChecks', nav: 'primary', navOrder: 35, navLabelKey: 'task.title', platforms: ['web', 'desktop'], skin: 'task-ink' } },
   // Task ledger: 一等 Work 目的地（navOrder 12，紧跟在顶部「新建任务」之后）。
   // 2026-11-02 A6：此前它只挂在折叠「工作」组里且标签叫「会话」，页面 H1 却是
   // 「任务」，点进去像换了一个概念。现在它以「任务记录」进入主 rail —— 同一个
@@ -157,7 +160,9 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // 同样收进 设置 → 扩展 → Graph（CTA 直达本页），侧栏不再重复。
   { path: '/graph', name: 'graph', component: GraphView, meta: { title: 'Graph', icon: 'gitBranch', platforms: ['web', 'desktop'] } },
   // 制片台：剧本 → 分镜 → 场务 → 提示词 → 生成 → 资产 → 画布（一体）。
-  { path: '/studio', name: 'studio', component: StudioView, meta: { title: 'Studio', titleKey: 'studio.view.title', group: 'Work', icon: 'play', nav: 'primary', navOrder: 37, navLabelKey: 'studio.view.title', platforms: ['web', 'desktop'], keepAlive: true } },
+  // A-09：壳层皮肤 'studio-amber'（webui/src/themes/studio-amber/），与
+  // 视频模式同一套琥珀暗室色板；路由切换即换壳（见 /task 注释）。
+  { path: '/studio', name: 'studio', component: StudioView, meta: { title: 'Studio', titleKey: 'studio.view.title', group: 'Work', icon: 'play', nav: 'primary', navOrder: 37, navLabelKey: 'studio.view.title', platforms: ['web', 'desktop'], keepAlive: true, skin: 'studio-amber' } },
   // ── 设计稿画布（人机同屏 / 多智能体协作，CRDT 并发）──
   // 与 /studio 同为「画面」类 Work 目的地，navOrder 37.5 紧贴 37。
   // keepAlive：画布持有视口（pan/zoom）、选区与本地 op 队列，离开重进不该重置。
@@ -230,7 +235,9 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // ── 智能体与专家中心（预设智能体/专家库/蜂群规格）── 归入 Settings 系统/能力分组。
   { path: '/expert-center', name: 'expert-center', component: ExpertCenterView, meta: { title: 'Expert Center', group: 'Settings', icon: 'listChecks', nav: 'primary', navOrder: 85, platforms: ['web', 'desktop'] } },
   // ── 内置工作区编辑器（文件树 + 多标签文本编辑）── 归入 Operate 执行工具分组。
-  { path: '/editor', name: 'editor', component: WorkspaceEditorView, meta: { title: 'Editor', group: 'Operate', icon: 'fileCode', nav: 'primary', navOrder: 86, platforms: ['web', 'desktop'] } },
+  // A-09：壳层皮肤 'editor-mint'（webui/src/themes/editor-mint/），与
+  // 编程模式同一套深青薄荷色板；路由切换即换壳（见 /task 注释）。
+  { path: '/editor', name: 'editor', component: WorkspaceEditorView, meta: { title: 'Editor', group: 'Operate', icon: 'fileCode', nav: 'primary', navOrder: 86, platforms: ['web', 'desktop'], skin: 'editor-mint' } },
   // ── 浏览器驾驶舱（CDP 操控 / JS 控制台 / 截图点击 / 无障碍树）── 归入 Operate 执行工具分组。
   { path: '/browser-cockpit', name: 'browser-cockpit', component: BrowserCockpitView, meta: { title: 'Browser Cockpit', group: 'Operate', icon: 'appWindow', nav: 'primary', navOrder: 88, platforms: ['web', 'desktop'] } },
   // ── 应用自控（本应用 DOM 的语义化操控 + 全路由巡检）── 归入 Operate 执行工具分组。

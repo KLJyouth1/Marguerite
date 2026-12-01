@@ -192,6 +192,15 @@
                   ⬤ Connect
                 </button>
                 <button
+                  type="button"
+                  class="vc-btn vc-btn--ghost vc-btn--sm vc-btn--danger"
+                  :aria-label="`Delete ${node.title}`"
+                  :data-testid="`delete-${node.id}-btn`"
+                  @click.stop="deleteNode(node.id)"
+                >
+                  Delete
+                </button>
+                <button
                   v-if="node.kind === 'shot'"
                   type="button"
                   class="vc-btn vc-btn--amber vc-btn--sm"
@@ -302,6 +311,32 @@
             <p class="vc-inspector-assets">
               Assets: {{ selectedNode.assets.length ? selectedNode.assets.join(', ') : 'none yet' }}
             </p>
+            <div v-if="selectedNodeLinks.length" class="vc-inspector-links" data-testid="inspector-links">
+              <p class="vc-field-label">Links</p>
+              <p
+                v-for="link in selectedNodeLinks"
+                :key="link.id"
+                class="vc-link-row"
+              >
+                <span>{{ nodeTitle(link.from) }} → {{ nodeTitle(link.to) }}</span>
+                <button
+                  type="button"
+                  class="vc-btn vc-btn--ghost vc-btn--sm vc-btn--danger"
+                  :data-testid="`delete-link-${link.id}-btn`"
+                  @click="deleteLink(link.id)"
+                >
+                  Delete link
+                </button>
+              </p>
+            </div>
+            <button
+              type="button"
+              class="vc-btn vc-btn--ghost vc-btn--danger"
+              data-testid="delete-selected-node-btn"
+              @click="deleteNode(selectedNode.id)"
+            >
+              Delete node
+            </button>
             <p class="vc-inspector-note">
               Generation is not run by this canvas. “Generate” only emits a
               <code>request-generation</code> event for the host to hand to the existing
@@ -460,6 +495,9 @@ export interface VideoCanvasProps {
   projectTitle?: string
   initialNodes?: VideoNode[]
   initialLinks?: CanvasLink[]
+  /** Restored character sheet (A-07): three turnaround references + lock.
+   *  Absent / malformed → the default empty, unlocked sheet. */
+  initialCharacter?: CharacterSheet
   /** Pixels per second on the timeline. */
   pxPerSec?: number
 }
@@ -468,6 +506,7 @@ const props = withDefaults(defineProps<VideoCanvasProps>(), {
   projectTitle: 'Untitled project',
   initialNodes: undefined,
   initialLinks: undefined,
+  initialCharacter: undefined,
   pxPerSec: 28,
 })
 
@@ -477,7 +516,7 @@ const emit = defineEmits<{
   (e: 'export-requested', payload: { readyShotIds: string[] }): void
   (e: 'node-focus', payload: { nodeId: string }): void
   (e: 'link-created', payload: CanvasLink): void
-  (e: 'project-changed', payload: { nodes: VideoNode[]; links: CanvasLink[] }): void
+  (e: 'project-changed', payload: { nodes: VideoNode[]; links: CanvasLink[]; character: CharacterSheet }): void
 }>()
 
 /* ── Constants ─────────────────────────────────────────────── */
@@ -557,18 +596,35 @@ const nodes = reactive<VideoNode[]>(
 const links = reactive<CanvasLink[]>(
   props.initialLinks ? props.initialLinks.map((l) => ({ ...l })) : seedLinks(),
 )
-const character = reactive<CharacterSheet>({
-  locked: false,
-  turnarounds: { front: null, side: null, back: null },
-})
+/** Restored character sheet (A-07): only a well-shaped value is trusted;
+ *  anything else falls back to the default empty, unlocked sheet so a
+ *  corrupt stored card can never break the canvas. */
+function isValidCharacter(value: unknown): value is CharacterSheet {
+  if (!value || typeof value !== 'object') return false
+  const c = value as Record<string, unknown>
+  if (typeof c.locked !== 'boolean') return false
+  const t = c.turnarounds as Record<string, unknown> | null
+  if (!t || typeof t !== 'object') return false
+  return turnaroundSlots.every((slot) => t[slot] === null || typeof t[slot] === 'string')
+}
+function defaultCharacter(): CharacterSheet {
+  return { locked: false, turnarounds: { front: null, side: null, back: null } }
+}
+
+const character = reactive<CharacterSheet>(
+  isValidCharacter(props.initialCharacter)
+    ? { locked: props.initialCharacter.locked, turnarounds: { ...props.initialCharacter.turnarounds } }
+    : defaultCharacter(),
+)
 /* ── Project change notifications (host persistence) ──────── */
-/** Emit a plain (non-reactive) snapshot whenever nodes or links change,
- *  so the host (ModesView) can persist the project. No `immediate`:
- *  the initial seed / restored project must NOT be re-emitted on mount,
- *  or the host would overwrite a stored project with the seed.
- *  Debouncing the write is the host's job — this emit is cheap. */
+/** Emit a plain (non-reactive) snapshot whenever nodes, links or the
+ *  character sheet change, so the host (ModesView) can persist the
+ *  project. No `immediate`: the initial seed / restored project must NOT
+ *  be re-emitted on mount, or the host would overwrite a stored project
+ *  with the seed. Debouncing the write is the host's job — this emit is
+ *  cheap. */
 watch(
-  () => [nodes, links],
+  () => [nodes, links, character],
   () => {
     emit('project-changed', {
       // Plain copies, not structuredClone: props arrive as reactive
@@ -576,6 +632,7 @@ watch(
       // DataCloneError on them (same reason as the props copy above).
       nodes: nodes.map((n) => ({ ...n, assets: [...n.assets] })),
       links: links.map((l) => ({ ...l })),
+      character: { locked: character.locked, turnarounds: { ...character.turnarounds } },
     })
   },
   { deep: true },
@@ -600,6 +657,14 @@ let drag: { nodeId: string; offsetX: number; offsetY: number } | null = null
 /* ── Derived state ─────────────────────────────────────────── */
 
 const selectedNode = computed(() => nodes.find((n) => n.id === selectedNodeId.value) ?? null)
+/** Links touching the selected node (A-06): the inspector lists them so a
+ *  link can be deleted without hunting for it on the canvas — the SVG
+ *  edges themselves are pointer-events: none. */
+const selectedNodeLinks = computed(() =>
+  selectedNodeId.value
+    ? links.filter((l) => l.from === selectedNodeId.value || l.to === selectedNodeId.value)
+    : [],
+)
 const shotNodes = computed(() =>
   nodes.filter((n) => n.kind === 'shot').slice().sort((a, b) => (a.shotNumber ?? 0) - (b.shotNumber ?? 0)),
 )
@@ -791,6 +856,38 @@ function createLink(from: string, to: string): CanvasLink | null {
   return link
 }
 
+/* ── Deleting (A-06) ───────────────────────────────────────── */
+/**
+ * Delete one node and every link touching it — a link is only meaningful
+ * between two live nodes, so dangling edges are removed rather than left
+ * behind. Selection / focus / link-source pointing at the node are
+ * cleared with it. Shot numbers stay stable: deleting a shot leaves a
+ * gap instead of renumbering surviving shots (their numbers are
+ * referenced by the storyboard, the timeline and in-flight generation).
+ * The reactive mutation flows through the existing `project-changed`
+ * watch, so the host persists the deletion like any other change.
+ */
+function deleteNode(id: string): boolean {
+  const index = nodes.findIndex((n) => n.id === id)
+  if (index === -1) return false
+  nodes.splice(index, 1)
+  for (let i = links.length - 1; i >= 0; i -= 1) {
+    if (links[i].from === id || links[i].to === id) links.splice(i, 1)
+  }
+  if (selectedNodeId.value === id) selectedNodeId.value = null
+  if (focusedNodeId.value === id) focusedNodeId.value = null
+  if (connectingFromId.value === id) connectingFromId.value = null
+  return true
+}
+
+/** Delete one link. Returns false when the id does not exist. */
+function deleteLink(id: string): boolean {
+  const index = links.findIndex((l) => l.id === id)
+  if (index === -1) return false
+  links.splice(index, 1)
+  return true
+}
+
 function onCanvasBackgroundClick(): void {
   connectingFromId.value = null
 }
@@ -975,6 +1072,8 @@ defineExpose({
   shotNodes,
   addNode,
   selectNode,
+  deleteNode,
+  deleteLink,
   focusNode,
   focusShot,
   createLink,
@@ -1245,6 +1344,10 @@ defineExpose({
 .vc-node-foot { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
 .vc-port { background: none; border: none; color: var(--vc-muted); font-size: 11px; cursor: pointer; padding: 2px 0; }
 .vc-port:hover { color: var(--vc-amber); }
+.vc-btn--danger { color: var(--vc-red); }
+.vc-btn--danger:hover { border-color: var(--vc-red); }
+.vc-inspector-links { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.vc-link-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; color: var(--vc-muted); font-size: 12px; }
 
 /* Storyboard */
 .vc-storyboard { border-top: 1px solid var(--vc-line); background: #12100d; padding: 10px 12px; }

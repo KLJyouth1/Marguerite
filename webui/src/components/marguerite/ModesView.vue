@@ -94,6 +94,7 @@
         ref="videoCanvasRef"
         :initial-nodes="savedProject?.nodes"
         :initial-links="savedProject?.links"
+        :initial-character="savedProject?.character"
         @project-changed="onProjectChanged"
         @regenerate-requested="onVideoRegenerate"
         @request-generation="onVideoGeneration"
@@ -204,7 +205,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import DollCompanion from './DollCompanion.vue'
-import VideoCanvas, { type CanvasLink, type VideoNode } from './VideoCanvas.vue'
+import VideoCanvas, { type CanvasLink, type CharacterSheet, type VideoNode } from './VideoCanvas.vue'
 import CodingWorkspace from './CodingWorkspace.vue'
 import OfficeStudio from './OfficeStudio.vue'
 import SkillGarden from './SkillGarden.vue'
@@ -341,15 +342,17 @@ function scheduleIdle(ms = 1500): void {
 
 /* ── Video project persistence (A6, minimal honest step) ───── */
 /** Restored once at setup; passed to VideoCanvas as initialNodes /
- *  initialLinks. Null (absent / malformed / wrong shape) means the
- *  canvas falls back to its seed project. Storage is localStorage only —
- *  no cloud sync, no file-level persistence (later item). */
+ *  initialLinks / initialCharacter. Null (absent / malformed / wrong
+ *  shape) means the canvas falls back to its seed project. Storage is
+ *  localStorage only — no cloud sync, no file-level persistence (later
+ *  item). A-07: the character sheet (three turnarounds + lock) rides in
+ *  the same payload, so a refresh no longer loses the reference card. */
 const savedProject = loadStoredProject()
 
 /** Debounced write: VideoCanvas emits on every mutation (including drag
  *  moves), so the write waits 300ms of quiet. A pending write is flushed
  *  synchronously on unmount instead of being dropped. */
-let pendingProject: { nodes: VideoNode[]; links: CanvasLink[] } | null = null
+let pendingProject: { nodes: VideoNode[]; links: CanvasLink[]; character?: CharacterSheet } | null = null
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 function flushProjectSave(): void {
   if (saveTimer) {
@@ -357,11 +360,11 @@ function flushProjectSave(): void {
     saveTimer = null
   }
   if (pendingProject) {
-    saveStoredProject(pendingProject.nodes, pendingProject.links)
+    saveStoredProject(pendingProject.nodes, pendingProject.links, pendingProject.character)
     pendingProject = null
   }
 }
-function onProjectChanged(project: { nodes: VideoNode[]; links: CanvasLink[] }): void {
+function onProjectChanged(project: { nodes: VideoNode[]; links: CanvasLink[]; character?: CharacterSheet }): void {
   pendingProject = project
   if (saveTimer) window.clearTimeout(saveTimer)
   saveTimer = window.setTimeout(flushProjectSave, 300)

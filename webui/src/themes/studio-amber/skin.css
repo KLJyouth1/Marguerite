@@ -1,0 +1,109 @@
+/* Studio Amber — expressive skin (Axis B). Scoped entirely to
+   [data-skin="studio-amber"] (the content area of the /studio route); it never
+   touches the console shell. Loaded lazily via the manifest. The token pack
+   below re-skins L1 within the scope; structural rules use only tokens.
+   Palette = the Video mode tokens (amber darkroom): dark ground, amber
+   accent, dense professional grid. Radius / density / motion follow the
+   differentiation axes (tight density, steady motion); the faint grid in
+   ::before echoes the canvas grid. Reduced motion keeps the ground and
+   drops the texture to a flat fill. */
+
+[data-skin="studio-amber"] {
+  /* faces */
+  --font-sans: "Archivo", "Inter", system-ui, sans-serif;
+  --font-display: "Archivo", "Inter", system-ui, sans-serif;
+
+  /* radius policy: firm professional corners, via the semantic aliases */
+  --radius-control: 4px;
+  --radius-card: 10px;
+  --radius-panel: 10px;
+  --radius-modal: 12px;
+  --radius-pill: 999px;
+  --radius-msg: 10px;
+
+  /* density: tight (pad 12, gap 8, row 32, lh 1.44) */
+  --density-pad: 12px;
+  --density-gap: 8px;
+  --density-row: 32px;
+  --density-lh: 1.44;
+
+  /* motion: steady (fast 120, base 220, enter 520) */
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+  --dur-enter: 520ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* edge: hairline rules, no soft shadow */
+  --edge-card-border: 1px solid var(--border);
+  --edge-card-shadow: none;
+
+  /* amber darkroom ground + warm ink (L1 overrides, scoped) */
+  --bg: #171310;
+  --bg-surface: #221c17;
+  --bg-surface-2: #2e261f;
+  --bg-elevated: #221c17;
+  --bg-hover: #2e261f;
+  --text: #f7efe4;
+  --text-muted: #b8a894;
+  --text-dim: #8a7d68;
+  --border: rgba(247, 239, 228, 0.14);
+  --border-strong: rgba(247, 239, 228, 0.28);
+  --border-focus: #f5a524;
+  --card: #221c17;
+  --hairline: rgba(247, 239, 228, 0.1);
+  --accent: #f5a524;
+  --accent-hover: #ffbf47;
+  --accent-deep: #c77f0e;
+  --accent-foreground: #1a1206;
+  --accent-secondary: #8aa8c8;
+
+  /* Status + syntax inks retuned for the dark amber ground (all values
+     taken from the Video mode token set, verified there against the same
+     ground). */
+  --ok: #7fb069;
+  --warn: #f5a524;
+  --danger: #e0654f;
+  --info: #8aa8c8;
+  --queued: #9a8ac8;
+  --syntax-comment: #8a7d68;
+  --syntax-keyword: #f5a524;
+  --syntax-string: #7fb069;
+  --syntax-literal: #e0a458;
+  --syntax-title: #8aa8c8;
+  --syntax-attr: #9a8ac8;
+
+  /* flat elevation — hairline rules, no soft graphite shadow */
+  --elev-highlight: transparent;
+  --elev-1: 0 0 0 1px var(--border);
+  --elev-1-hover: 0 0 0 1px var(--border-strong);
+  --elev-2: 0 0 0 1px var(--border-strong);
+  --elev-3: 0 0 0 1.5px var(--border-strong);
+
+  /* skin-private plates — L2 must never read --x-* (enforced by check-theme-scope) */
+  --x-amber: #f5a524;
+  --x-grid: rgba(245, 165, 36, 0.05);
+
+  position: relative;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+/* Faint studio grid — echoes the canvas grid; also masks the shell's fixed
+   graphite grain inside the content area (this opaque ground sits over it). */
+[data-skin="studio-amber"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--x-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--x-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+[data-skin="studio-amber"] > * { position: relative; z-index: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-skin="studio-amber"]::before { background-image: none; }
+}
