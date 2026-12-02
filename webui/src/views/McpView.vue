@@ -1049,10 +1049,12 @@ function onCatalogAuthorizationRequest(id: string): void {
     catalogNotice.value = t('mcp.page.catalogRequestRecorded', { id })
     return
   }
+  // The record stores what the user saw: resolve the item copy through
+  // the current locale (mcpCatalogData carries key references only).
   mcpAuth.requestAuthorization({
     id: item.id,
-    name: item.name,
-    scopes: item.scopes,
+    name: t(item.nameKey),
+    scopes: t(item.scopesKey),
     status: item.status,
     docsUrl: item.docsUrl,
   })

@@ -9649,6 +9649,273 @@
     "catalog": {
       "title": "プリセット MCP",
       "intro": "出荷時に組み込まれたサービスディレクトリ。各サービスは初期状態では未承認で、項目ごとに同意した場合にのみ呼び出されます。書き込み操作（注文、メッセージ送信、支払い）は毎回確認が必要です。",
+      "items": {
+        "x": {
+          "name": "X",
+          "description": "投稿の閲覧、検索、トレンド。記事の投稿が可能。読み取り専用モードあり。",
+          "scopes": "閲覧・検索、投稿（項目ごとに選択）",
+          "auth": "自前の X 開発者アプリによる OAuth。従量課金。"
+        },
+        "meta-ads-whatsapp": {
+          "name": "Meta — 広告 / WhatsApp Business",
+          "description": "広告レポートと配信（新規キャンペーンは一時停止状態で作成）。WhatsApp ビジネスメッセージとテンプレート。",
+          "scopes": "広告レポートと配信。WhatsApp ビジネスメッセージとテンプレート",
+          "auth": "OAuth / ビジネスアカウント承認"
+        },
+        "meta-natural": {
+          "name": "Meta — Facebook / Instagram / Threads（オーガニック投稿）",
+          "description": "Meta 公式が提供するのは広告、開発者ツール、WhatsApp Business のみで、オーガニック投稿の MCP はありません。",
+          "scopes": "投稿はプリセットなし",
+          "auth": "公式エントリなし"
+        },
+        "tiktok": {
+          "name": "TikTok（オーガニックコンテンツ）",
+          "description": "公式 MCP があるのは TikTok for Business（広告）のみで、オーガニックコンテンツの公式 MCP はありません。",
+          "scopes": "プリセットなし。広告配信は TikTok for Business の承認が別途必要",
+          "auth": "公式エントリなし"
+        },
+        "linkedin": {
+          "name": "LinkedIn（オーガニック投稿）",
+          "description": "公式コネクタがあるのは LinkedIn Hiring Pro（採用）のみで、オーガニック投稿の公式 MCP はありません。",
+          "scopes": "投稿はプリセットなし。採用への応募は別途承認が必要",
+          "auth": "公式エントリなし"
+        },
+        "youtube": {
+          "name": "YouTube",
+          "description": "公式 MCP はありません。",
+          "scopes": "プリセットなし。読み取り専用の検索案内のみ",
+          "auth": "公式エントリなし"
+        },
+        "douyin": {
+          "name": "Douyin オープンプラットフォーム",
+          "description": "コンテンツ・データの読み取り専用機能（プラットフォームのドキュメントに準拠）。",
+          "scopes": "コンテンツ・データ読み取り専用",
+          "auth": "オープンプラットフォームのアプリ承認"
+        },
+        "xiaohongshu": {
+          "name": "小紅書",
+          "description": "公式 MCP はありません。コミュニティ版ラッパーのみ（QR コードログイン、投稿可能）。",
+          "scopes": "プリセットなし。コミュニティ版は出荷時項目ではありません",
+          "auth": "公式エントリなし"
+        },
+        "wechat": {
+          "name": "WeChat",
+          "description": "公式 MCP はありません（WeChat 本体）。企業版 WeChat はオフィス類を参照。WeRead は Skill です。",
+          "scopes": "WeChat 個人アカウントの操作はプリセットなし",
+          "auth": "公式エントリなし"
+        },
+        "weibo-bilibili": {
+          "name": "Weibo / Bilibili",
+          "description": "公式 MCP は見つかりませんでした。",
+          "scopes": "プリセットなし",
+          "auth": "公式エントリなし"
+        },
+        "feishu": {
+          "name": "飛書 / Lark",
+          "description": "メッセージ、スケジュール、ToDo、ドキュメント、多次元表、承認。",
+          "scopes": "メッセージ送受信、スケジュール、ToDo、ドキュメント読み書き（項目ごとに選択）",
+          "auth": "OAuth / 公式 CLI 承認"
+        },
+        "dingtalk": {
+          "name": "DingTalk",
+          "description": "メッセージ、DING、カレンダー、ToDo、連絡先、承認。",
+          "scopes": "メッセージ、DING、カレンダー、ToDo、連絡先、承認",
+          "auth": "OAuth / 企業承認"
+        },
+        "wecom": {
+          "name": "WeCom",
+          "description": "メッセージ、ドキュメント、スケジュール、会議、連絡先（小規模チームの範囲から先行）。",
+          "scopes": "メッセージ、ドキュメント、スケジュール、会議、連絡先",
+          "auth": "企業承認 / CLI 承認"
+        },
+        "tencent-docs": {
+          "name": "Tencent Docs",
+          "description": "ドキュメントの作成・編集、ナレッジベース、AI スライド。",
+          "scopes": "ドキュメントの作成・編集、ナレッジベース、AI スライド",
+          "auth": "OAuth"
+        },
+        "wps": {
+          "name": "WPS",
+          "description": "ドキュメントの読み書き（プラットフォームのドキュメントに準拠）。",
+          "scopes": "ドキュメント読み書き",
+          "auth": "OAuth / オープンプラットフォーム"
+        },
+        "yuque": {
+          "name": "Yuque",
+          "description": "ナレッジベースの読み書き。",
+          "scopes": "ナレッジベース読み書き",
+          "auth": "API トークン / OAuth"
+        },
+        "tencent-meeting": {
+          "name": "Tencent Meeting",
+          "description": "会議の作成・スケジュール（ドキュメントに準拠）。",
+          "scopes": "会議の作成・スケジュール",
+          "auth": "OAuth"
+        },
+        "notion": {
+          "name": "Notion",
+          "description": "ワークスペース検索、ページ／データベースの読み書き。一部の検索には Business／Enterprise が必要。",
+          "scopes": "ワークスペース検索、ページ／データベース読み書き",
+          "auth": "OAuth"
+        },
+        "slack": {
+          "name": "Slack",
+          "description": "メッセージの検索と送受信、チャンネル、ファイル、メンバー。",
+          "scopes": "メッセージ読み書き（ワークスペース管理者によるクライアント承認が必要）",
+          "auth": "OAuth"
+        },
+        "github": {
+          "name": "GitHub",
+          "description": "リポジトリ／コード／Issue／PR の読み書き。既定では読み取り専用を推奨。",
+          "scopes": "リポジトリ／コード／Issue／PR 読み書き",
+          "auth": "OAuth / PAT。/readonly 読み取り専用エンドポイント"
+        },
+        "tencent-skillhub": {
+          "name": "Tencent SkillHub",
+          "description": "スキルの発見とインストール案内（Skill であり、MCP そのものではない）。",
+          "scopes": "スキルの発見とインストール案内",
+          "auth": "プラットフォームアカウント"
+        },
+        "aliyun-skills": {
+          "name": "Alibaba Cloud Agent Skills",
+          "description": "スキルの発見とインストール案内（Skill であり、MCP そのものではない）。",
+          "scopes": "スキルの発見とインストール案内",
+          "auth": "プラットフォームアカウント"
+        },
+        "gmail": {
+          "name": "Gmail",
+          "description": "検索、メールの閲覧、ラベル管理、下書き作成。公式 MCP に送信ツールはありません。",
+          "scopes": "メールの閲覧、下書き作成。送信は含まない",
+          "auth": "自前の Google Cloud OAuth。Workspace Developer Preview への参加が必要"
+        },
+        "microsoft-365": {
+          "name": "Microsoft 365 / Outlook",
+          "description": "メールの作成・返信・セマンティック検索、カレンダーの追加・編集・削除。送信動作は Microsoft のドキュメントに準拠し、使用前に再確認すること。プレビュー版は本番利用非推奨。",
+          "scopes": "メールの作成・返信・セマンティック検索、カレンダーの追加・編集・削除",
+          "auth": "Entra OAuth。Microsoft 365 Copilot ライセンスが必要"
+        },
+        "qq-mail": {
+          "name": "QQ メール",
+          "description": "メール読み書きの案内（Skill であり、MCP ではない）。",
+          "scopes": "メール読み書きの案内",
+          "auth": "メールボックス承認（リポジトリの説明に準拠）"
+        },
+        "imap-generic": {
+          "name": "その他の IMAP メール",
+          "description": "ベンダー公式 MCP はありません。コミュニティ版はセルフホストです。",
+          "scopes": "プリセットなし。ユーザーが明示的に求めた場合のみセルフホスト案内を行い、認証情報のリスクを警告",
+          "auth": "IMAP アカウント・パスワード／アプリ専用パスワード"
+        },
+        "mcdonalds-cn": {
+          "name": "マクドナルド中国",
+          "description": "マイマイカレンダー、クーポン取得、注文。支払いはアプリに戻って完了。",
+          "scopes": "クーポン検索、注文（書き込み操作、都度確認）",
+          "auth": "QR コードログイン後に MCP トークン（Bearer）を申請"
+        },
+        "luckin": {
+          "name": "Luckin Coffee",
+          "description": "店舗検索、商品選択、クーポンマッチ、注文と受け取りコードの発行。店頭受け取りのみで、支払いは QR スキャンで完了。",
+          "scopes": "店舗・商品検索、注文（書き込み操作、都度確認）",
+          "auth": "ログイン後にトークンをコピー（約 1 か月保持）"
+        },
+        "meituan-paotui": {
+          "name": "美団 — おつかい／紅包アシスタント",
+          "description": "おつかい代行（受け取り・配送・購入。料金プレビュー＋二段階確認）。紅包の受け取り。フードデリバリーの公式 Skill は見つからず。",
+          "scopes": "おつかい代行（受け取り・配送・購入）、紅包の受け取り",
+          "auth": "本人アカウントの承認"
+        },
+        "meituan-waimai": {
+          "name": "美団外売（フードデリバリー）",
+          "description": "個人向けフードデリバリーの公式 MCP／Skill は見つかりませんでした。",
+          "scopes": "注文機能はプリセットなし。偽装なし",
+          "auth": "公式エントリなし"
+        },
+        "eleme": {
+          "name": "Ele.me",
+          "description": "公式 MCP は見つかりませんでした。",
+          "scopes": "プリセットなし",
+          "auth": "公式エントリなし"
+        },
+        "uber-eats": {
+          "name": "Uber Eats",
+          "description": "ディレクトリには ubereats.com/mcp が収録。エンドポイントは個別未検証。消費者側はコミュニティのブラウザ自動化ラッパーが中心で、プリセットなし。",
+          "scopes": "レストラン閲覧・注文（ディレクトリと実際の承認に準拠）",
+          "auth": "ディレクトリ収録に準拠。エンドポイントは個別未検証"
+        },
+        "doordash": {
+          "name": "DoorDash",
+          "description": "公式 MCP はありません。コミュニティ版はアカウント・パスワードの直結が必要で、プリセット項目ではありません。",
+          "scopes": "プリセットなし",
+          "auth": "公式エントリなし"
+        },
+        "zomato": {
+          "name": "Zomato",
+          "description": "レストラン検索、カート作成、注文、追跡、QR コード決済。",
+          "scopes": "レストラン検索、カート作成、注文、追跡、QR コード決済",
+          "auth": "OAuth / プラットフォーム承認",
+          "regionLabel": "米国 / インド"
+        },
+        "mixue": {
+          "name": "蜜雪氷城",
+          "description": "AI 注文とクーポン取得。",
+          "scopes": "AI 注文、クーポン取得",
+          "auth": "Alipay AI オープンプラットフォーム承認"
+        },
+        "didi": {
+          "name": "DiDi",
+          "description": "料金見積もり、配車、注文確認、キャンセル。またはアプリ内注文リンクの生成のみ（既定で推奨）。",
+          "scopes": "料金見積もり（読み取り専用）、行程検索（読み取り専用）、直接注文（書き込み操作、既定では未選択）",
+          "auth": "MCP キー（URL に書かれると認証情報になるため、ログに入れないこと）"
+        },
+        "amap": {
+          "name": "Amap",
+          "description": "ジオコーディング、POI、ルート計画、天気。配車・ナビはディープリンクでアプリに戻す。",
+          "scopes": "ジオコーディング、POI、ルート計画、天気",
+          "auth": "アプリキー"
+        },
+        "baidu-map": {
+          "name": "Baidu Maps",
+          "description": "ジオコーディング、POI、ルート、天気と交通状況。",
+          "scopes": "ジオコーディング、POI、ルート、天気と交通状況",
+          "auth": "オープンプラットフォーム AK"
+        },
+        "tencent-map": {
+          "name": "Tencent Maps",
+          "description": "ジオコーディング、POI、ルート、沿道検索（高度な API は有料）。",
+          "scopes": "ジオコーディング、POI、ルート、沿道検索",
+          "auth": "WebServiceAPI キー＋クォータ"
+        },
+        "uber": {
+          "name": "Uber",
+          "description": "リアルタイムの料金見積もりと比較。配車は公式 Uber アプリに戻す。",
+          "scopes": "料金見積もり・比較（読み取り専用）",
+          "auth": "OAuth（Uber 開発者アプリ。request 特権スコープは承認が必要）"
+        },
+        "lyft": {
+          "name": "Lyft",
+          "description": "到達可能な公式 MCP はありません。コミュニティ版はブラウザ自動化で、ToS は未承認の自動アクセスを禁止しています。",
+          "scopes": "プリセットなし",
+          "auth": "公式エントリなし"
+        },
+        "fliggy-flyai": {
+          "name": "Fliggy FlyAI（旅行）",
+          "description": "航空券・ホテル・チケットの検索。結果に予約リンク付き（検索のみで、代理決済なし）。",
+          "scopes": "航空券・ホテル・チケット検索",
+          "auth": "利用可能なキーはありません。キーを設定するとより充実"
+        },
+        "stock-agent": {
+          "name": "stock-agent（相場、ローカル）",
+          "description": "ローカルの stdio MCP。読み取り専用の相場ツール 8 個で、注文ツールなし。",
+          "scopes": "相場・シグナル読み取り専用",
+          "auth": "ローカルプロセス、アカウント不要"
+        },
+        "local-skill-router": {
+          "name": "local-skill-router（スキルルーター、ローカル）",
+          "description": "内蔵の分類ルーティングスキル。オフィス／研究／開発／メディアの 4 分類で候補を推薦し、出所と一致理由を説明。MCP ではなく Skill。",
+          "scopes": "読み取り専用の推薦",
+          "auth": "なし"
+        }
+      },
       "filtersLabel": "フィルター",
       "searchPlaceholder": "サービスを検索…",
       "summary": "全 {total} 件：公式エントリ検証済み {verified} 件 · ガイド {guide} 件 · 未検証 {pending} 件",
@@ -9659,7 +9926,10 @@
       "categoryFood": "フードデリバリー",
       "categoryRide": "配車",
       "regionAll": "中国と米国",
+      "regionBuiltin": "内蔵",
       "regionCn": "中国",
+      "regionGeneric": "汎用",
+      "regionGlobal": "中国と米国",
       "regionUs": "米国",
       "statusVerified": "公式エントリ検証済み",
       "statusGuide": "ガイド",

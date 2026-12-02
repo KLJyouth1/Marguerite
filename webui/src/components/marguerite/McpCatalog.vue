@@ -48,14 +48,14 @@
     <ul class="mcp-catalog__list">
       <li v-for="item in filtered" :key="item.id" class="mcp-card" :data-status="item.status">
         <div class="mcp-card__top">
-          <strong>{{ item.name }}</strong>
+          <strong>{{ itemName(item) }}</strong>
           <span class="mcp-card__badge" :data-status="item.status">{{ statusLabel(item.status) }}</span>
         </div>
-        <p class="mcp-card__meta">{{ item.categoryLabel }} · {{ item.regionLabel }}</p>
-        <p class="mcp-card__desc">{{ item.description }}</p>
-        <p class="mcp-card__scopes">{{ t('mcp.catalog.scopesLabel') }}{{ item.scopes }}</p>
+        <p class="mcp-card__meta">{{ categoryLabel(item) }} · {{ regionLabel(item) }}</p>
+        <p class="mcp-card__desc">{{ itemDescription(item) }}</p>
+        <p class="mcp-card__scopes">{{ t('mcp.catalog.scopesLabel') }}{{ itemScopes(item) }}</p>
         <p class="mcp-card__auth">
-          {{ t('mcp.catalog.authLabel') }}{{ item.auth }}
+          {{ t('mcp.catalog.authLabel') }}{{ itemAuth(item) }}
           <span v-if="item.status === 'pending'">—— {{ t('mcp.catalog.pendingNote') }}</span>
         </p>
         <div class="mcp-card__actions">
@@ -124,6 +124,42 @@ const activeCategory = ref<McpCategory | 'all'>('all')
 const activeRegion = ref<McpRegion | 'all'>('all')
 const query = ref('')
 
+const CATEGORY_LABEL_KEYS: Record<McpCategory, string> = {
+  social: 'mcp.catalog.categorySocial',
+  office: 'mcp.catalog.categoryOffice',
+  email: 'mcp.catalog.categoryEmail',
+  food: 'mcp.catalog.categoryFood',
+  ride: 'mcp.catalog.categoryRide',
+}
+
+/** Item copy comes from the locale files (mcp.catalog.items.<id>.*). */
+function itemName(item: McpCatalogItem): string {
+  return t(item.nameKey)
+}
+
+function itemDescription(item: McpCatalogItem): string {
+  return t(item.descriptionKey)
+}
+
+function itemScopes(item: McpCatalogItem): string {
+  return t(item.scopesKey)
+}
+
+function itemAuth(item: McpCatalogItem): string {
+  return t(item.authKey)
+}
+
+function categoryLabel(item: McpCatalogItem): string {
+  return t(CATEGORY_LABEL_KEYS[item.category])
+}
+
+function regionLabel(item: McpCatalogItem): string {
+  if (item.regionLabelKey) return t(item.regionLabelKey)
+  if (item.region === 'cn') return t('mcp.catalog.regionCn')
+  if (item.region === 'us') return t('mcp.catalog.regionUs')
+  return t('mcp.catalog.regionGlobal')
+}
+
 function statusLabel(status: McpStatus): string {
   return status === 'verified'
     ? t('mcp.catalog.statusVerified')
@@ -141,7 +177,7 @@ const filtered = computed(() => {
   return props.items.filter((item) => {
     if (activeCategory.value !== 'all' && item.category !== activeCategory.value) return false
     if (activeRegion.value !== 'all' && item.region !== activeRegion.value && item.region !== 'global') return false
-    if (q && !(item.name + item.description + item.scopes).toLowerCase().includes(q)) return false
+    if (q && !(itemName(item) + itemDescription(item) + itemScopes(item)).toLowerCase().includes(q)) return false
     return true
   })
 })

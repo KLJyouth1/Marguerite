@@ -9649,6 +9649,273 @@
     "catalog": {
       "title": "MCP preconfigurado",
       "intro": "Un directorio de servicios integrado de fábrica. Cada servicio empieza sin autorización y solo se usa después de que lo apruebes elemento por elemento; las operaciones de escritura (pedidos, mensajes, pagos) piden confirmación cada vez.",
+      "items": {
+        "x": {
+          "name": "X",
+          "description": "Leer publicaciones, buscar y ver tendencias; puede publicar artículos; modo de solo lectura disponible.",
+          "scopes": "Lectura/búsqueda, publicación (por elemento)",
+          "auth": "OAuth con tu propia app de desarrollador de X; facturación por uso"
+        },
+        "meta-ads-whatsapp": {
+          "name": "Meta — Anuncios / WhatsApp Business",
+          "description": "Informes y publicación de anuncios (las campañas nuevas empiezan en pausa); mensajes y plantillas de WhatsApp Business.",
+          "scopes": "Informes y publicación de anuncios; mensajes y plantillas de WhatsApp Business",
+          "auth": "OAuth / autorización de cuenta comercial"
+        },
+        "meta-natural": {
+          "name": "Meta — Facebook / Instagram / Threads (publicaciones orgánicas)",
+          "description": "Meta solo ofrece oficialmente anuncios, herramientas para desarrolladores y WhatsApp Business; no hay MCP de publicación orgánica.",
+          "scopes": "Publicación no preconfigurada",
+          "auth": "Sin entrada oficial"
+        },
+        "tiktok": {
+          "name": "TikTok (contenido orgánico)",
+          "description": "Solo TikTok for Business (anuncios) tiene un MCP oficial; no hay MCP oficial para contenido orgánico.",
+          "scopes": "No preconfigurado; la publicación de anuncios requiere aprobación aparte de TikTok for Business",
+          "auth": "Sin entrada oficial"
+        },
+        "linkedin": {
+          "name": "LinkedIn (publicaciones orgánicas)",
+          "description": "Solo LinkedIn Hiring Pro (contratación) tiene un conector oficial; no hay MCP oficial para publicación orgánica.",
+          "scopes": "Publicación no preconfigurada; las candidaturas de contratación requieren aprobación aparte",
+          "auth": "Sin entrada oficial"
+        },
+        "youtube": {
+          "name": "YouTube",
+          "description": "Sin MCP oficial.",
+          "scopes": "No preconfigurado; solo guía de búsqueda de solo lectura",
+          "auth": "Sin entrada oficial"
+        },
+        "douyin": {
+          "name": "Plataforma abierta de Douyin",
+          "description": "Funciones de solo lectura de contenido y datos (según la documentación de la plataforma).",
+          "scopes": "Contenido/datos de solo lectura",
+          "auth": "Autorización de app de plataforma abierta"
+        },
+        "xiaohongshu": {
+          "name": "Xiaohongshu",
+          "description": "Sin MCP oficial; solo un envoltorio comunitario (inicio de sesión por QR, puede publicar).",
+          "scopes": "No preconfigurado; la versión comunitaria no es un elemento de fábrica",
+          "auth": "Sin entrada oficial"
+        },
+        "wechat": {
+          "name": "WeChat",
+          "description": "Sin MCP oficial (WeChat en sí); WeCom está en Oficina; WeRead es una Skill.",
+          "scopes": "Sin operaciones de cuentas personales de WeChat preconfiguradas",
+          "auth": "Sin entrada oficial"
+        },
+        "weibo-bilibili": {
+          "name": "Weibo / Bilibili",
+          "description": "No se encontró MCP oficial.",
+          "scopes": "No preconfigurado",
+          "auth": "Sin entrada oficial"
+        },
+        "feishu": {
+          "name": "Feishu / Lark",
+          "description": "Mensajes, agenda, pendientes, documentos, tablas multidimensionales, aprobaciones.",
+          "scopes": "Enviar/recibir mensajes, agenda, pendientes, lectura/escritura de documentos (por elemento)",
+          "auth": "OAuth / autorización de CLI oficial"
+        },
+        "dingtalk": {
+          "name": "DingTalk",
+          "description": "Mensajes, DING, calendario, pendientes, contactos, aprobaciones.",
+          "scopes": "Mensajes, DING, calendario, pendientes, contactos, aprobaciones",
+          "auth": "OAuth / autorización empresarial"
+        },
+        "wecom": {
+          "name": "WeCom",
+          "description": "Mensajes, documentos, agenda, reuniones, contactos (primero en ámbito de equipo pequeño).",
+          "scopes": "Mensajes, documentos, agenda, reuniones, contactos",
+          "auth": "Autorización empresarial / autorización de CLI"
+        },
+        "tencent-docs": {
+          "name": "Tencent Docs",
+          "description": "Creación/edición de documentos, base de conocimientos, presentaciones con IA.",
+          "scopes": "Creación/edición de documentos, base de conocimientos, presentaciones con IA",
+          "auth": "OAuth"
+        },
+        "wps": {
+          "name": "WPS",
+          "description": "Lectura/escritura de documentos (según la documentación de la plataforma).",
+          "scopes": "Lectura/escritura de documentos",
+          "auth": "OAuth / plataforma abierta"
+        },
+        "yuque": {
+          "name": "Yuque",
+          "description": "Lectura/escritura de la base de conocimientos.",
+          "scopes": "Lectura/escritura de la base de conocimientos",
+          "auth": "Token de API / OAuth"
+        },
+        "tencent-meeting": {
+          "name": "Tencent Meeting",
+          "description": "Creación/programación de reuniones (según la documentación).",
+          "scopes": "Creación/programación de reuniones",
+          "auth": "OAuth"
+        },
+        "notion": {
+          "name": "Notion",
+          "description": "Búsqueda en el espacio de trabajo, lectura/escritura de páginas y bases de datos; algunas búsquedas requieren Business/Enterprise.",
+          "scopes": "Búsqueda en el espacio de trabajo, lectura/escritura de páginas y bases de datos",
+          "auth": "OAuth"
+        },
+        "slack": {
+          "name": "Slack",
+          "description": "Búsqueda y envío/recepción de mensajes, canales, archivos, miembros.",
+          "scopes": "Lectura/escritura de mensajes (el administrador del espacio de trabajo debe aprobar cada cliente)",
+          "auth": "OAuth"
+        },
+        "github": {
+          "name": "GitHub",
+          "description": "Lectura/escritura de repositorios, código, issues y PR; se recomienda solo lectura por defecto.",
+          "scopes": "Lectura/escritura de repositorios, código, issues y PR",
+          "auth": "OAuth / PAT; endpoint /readonly de solo lectura"
+        },
+        "tencent-skillhub": {
+          "name": "Tencent SkillHub",
+          "description": "Descubrimiento de skills y guía de instalación (una Skill, no un MCP en sí).",
+          "scopes": "Descubrimiento de skills y guía de instalación",
+          "auth": "Cuenta de plataforma"
+        },
+        "aliyun-skills": {
+          "name": "Alibaba Cloud Agent Skills",
+          "description": "Descubrimiento de skills y guía de instalación (una Skill, no un MCP en sí).",
+          "scopes": "Descubrimiento de skills y guía de instalación",
+          "auth": "Cuenta de plataforma"
+        },
+        "gmail": {
+          "name": "Gmail",
+          "description": "Buscar, leer correo, gestionar etiquetas, crear borradores. El MCP oficial no tiene herramienta de envío.",
+          "scopes": "Leer correo, crear borradores; sin envío",
+          "auth": "OAuth propio de Google Cloud; se requiere pertenecer al Workspace Developer Preview"
+        },
+        "microsoft-365": {
+          "name": "Microsoft 365 / Outlook",
+          "description": "Creación/respuesta/búsqueda semántica de correo, añadir/editar/eliminar calendario; el comportamiento de envío sigue la documentación de Microsoft: verifícalo antes de usarlo. La versión preliminar no se recomienda para producción.",
+          "scopes": "Creación/respuesta/búsqueda semántica de correo, añadir/editar/eliminar calendario",
+          "auth": "OAuth de Entra; se requiere licencia de Microsoft 365 Copilot"
+        },
+        "qq-mail": {
+          "name": "QQ Mail",
+          "description": "Guía de lectura/escritura de correo (una Skill, no un MCP).",
+          "scopes": "Guía de lectura/escritura de correo",
+          "auth": "Autorización de buzón (según las notas del repositorio)"
+        },
+        "imap-generic": {
+          "name": "Otros buzones IMAP",
+          "description": "Sin MCP oficial del proveedor; las opciones comunitarias son autoalojadas.",
+          "scopes": "No preconfigurado; guía autoalojada solo a petición explícita del usuario, con advertencia sobre el riesgo de credenciales",
+          "auth": "Usuario/contraseña IMAP / contraseña específica de app"
+        },
+        "mcdonalds-cn": {
+          "name": "McDonald’s China",
+          "description": "Calendario Mai Mai, canje de cupones, pedidos; el pago se completa en la app.",
+          "scopes": "Consulta de cupones, pedidos (operación de escritura, confirmada cada vez)",
+          "auth": "Solicitar un token MCP (Bearer) tras iniciar sesión por QR"
+        },
+        "luckin": {
+          "name": "Luckin Coffee",
+          "description": "Buscar tiendas, elegir productos, aplicar cupones, pedir y obtener código de recogida; solo recogida en tienda, pago por escaneo QR.",
+          "scopes": "Consulta de tiendas/productos, pedidos (operación de escritura, confirmada cada vez)",
+          "auth": "Copiar el token tras iniciar sesión (se conserva alrededor de un mes)"
+        },
+        "meituan-paotui": {
+          "name": "Meituan — Recados / Asistente de sobres rojos",
+          "description": "Recados (recogida/entrega/compra; vista previa de tarifas + confirmación en dos pasos); canje de sobres rojos; no se encontró Skill oficial para pedir comida.",
+          "scopes": "Recados (recogida/entrega/compra), canje de sobres rojos",
+          "auth": "Autorización de la cuenta propia"
+        },
+        "meituan-waimai": {
+          "name": "Meituan Waimai (comida a domicilio)",
+          "description": "No se encontró MCP/Skill oficial para pedir comida para particulares.",
+          "scopes": "Sin capacidad de pedido preconfigurada; nada simulado",
+          "auth": "Sin entrada oficial"
+        },
+        "eleme": {
+          "name": "Ele.me",
+          "description": "No se encontró MCP oficial.",
+          "scopes": "No preconfigurado",
+          "auth": "Sin entrada oficial"
+        },
+        "uber-eats": {
+          "name": "Uber Eats",
+          "description": "El directorio incluye ubereats.com/mcp; endpoints no verificados uno por uno; el lado del consumidor son sobre todo envoltorios comunitarios de automatización del navegador: no preconfigurado.",
+          "scopes": "Explorar restaurantes/pedir (según el directorio y la autorización real)",
+          "auth": "Según la entrada del directorio; endpoints no verificados uno por uno"
+        },
+        "doordash": {
+          "name": "DoorDash",
+          "description": "Sin MCP oficial. Los envoltorios comunitarios requieren acceso directo con usuario y contraseña y no están preconfigurados.",
+          "scopes": "No preconfigurado",
+          "auth": "Sin entrada oficial"
+        },
+        "zomato": {
+          "name": "Zomato",
+          "description": "Buscar restaurantes, crear carrito, pedir, seguir el pedido y pagar con QR.",
+          "scopes": "Buscar restaurantes, crear carrito, pedir, seguir el pedido, pagar con QR",
+          "auth": "OAuth / autorización de plataforma",
+          "regionLabel": "Estados Unidos / India"
+        },
+        "mixue": {
+          "name": "Mixue",
+          "description": "Pedidos con IA y canje de cupones.",
+          "scopes": "Pedidos con IA, canje de cupones",
+          "auth": "Autorización de la plataforma abierta de IA de Alipay"
+        },
+        "didi": {
+          "name": "DiDi",
+          "description": "Estimación de tarifa, pedir coche, consultar pedido, cancelar; o solo generar un enlace de pedido en la app (recomendado por defecto).",
+          "scopes": "Estimación de tarifa (solo lectura), consulta de viajes (solo lectura), pedido directo (operación de escritura, sin marcar por defecto)",
+          "auth": "Clave MCP (en la URL es una credencial: no debe ir a los registros)"
+        },
+        "amap": {
+          "name": "Amap",
+          "description": "Geocodificación, POI, planificación de rutas, clima; los viajes y la navegación vuelven a la app con enlace profundo.",
+          "scopes": "Geocodificación, POI, planificación de rutas, clima",
+          "auth": "Clave de app"
+        },
+        "baidu-map": {
+          "name": "Baidu Maps",
+          "description": "Geocodificación, POI, rutas, clima y tráfico.",
+          "scopes": "Geocodificación, POI, rutas, clima y tráfico",
+          "auth": "AK de plataforma abierta"
+        },
+        "tencent-map": {
+          "name": "Tencent Maps",
+          "description": "Geocodificación, POI, rutas, búsqueda a lo largo de la ruta (las API avanzadas son de pago).",
+          "scopes": "Geocodificación, POI, rutas, búsqueda a lo largo de la ruta",
+          "auth": "Clave WebServiceAPI + cuota"
+        },
+        "uber": {
+          "name": "Uber",
+          "description": "Estimación de tarifa en tiempo real y comparación; el pedido de coche vuelve a la app oficial de Uber.",
+          "scopes": "Estimación/comparación de tarifa (solo lectura)",
+          "auth": "OAuth (app de desarrollador de Uber; el ámbito privilegiado request requiere aprobación)"
+        },
+        "lyft": {
+          "name": "Lyft",
+          "description": "Sin MCP oficial accesible. Los envoltorios comunitarios son automatización del navegador y los Términos prohíben el acceso automatizado no autorizado.",
+          "scopes": "No preconfigurado",
+          "auth": "Sin entrada oficial"
+        },
+        "fliggy-flyai": {
+          "name": "Fliggy FlyAI (viajes)",
+          "description": "Búsqueda de vuelos/hoteles/entradas, resultados con enlaces de reserva (solo búsqueda, sin pago en tu nombre).",
+          "scopes": "Búsqueda de vuelos/hoteles/entradas",
+          "auth": "Sin clave disponible; más completo con una clave configurada"
+        },
+        "stock-agent": {
+          "name": "stock-agent (cotizaciones, local)",
+          "description": "MCP stdio local, 8 herramientas de cotizaciones de solo lectura y sin herramientas de pedido.",
+          "scopes": "Cotizaciones/señales de solo lectura",
+          "auth": "Proceso local, sin cuenta"
+        },
+        "local-skill-router": {
+          "name": "local-skill-router (enrutador de skills, local)",
+          "description": "Skill de enrutamiento por categorías integrada: Oficina / Investigación / Desarrollo / Medios. Recomienda candidatos y explica la fuente y el motivo de coincidencia. No es un MCP, es una Skill.",
+          "scopes": "Recomendaciones de solo lectura",
+          "auth": "Ninguna"
+        }
+      },
       "filtersLabel": "Filtros",
       "searchPlaceholder": "Buscar servicios…",
       "summary": "{total} servicios: {verified} verificados · {guide} guías · {pending} pendientes",
@@ -9659,7 +9926,10 @@
       "categoryFood": "Comida a domicilio",
       "categoryRide": "Viajes",
       "regionAll": "China y EE. UU.",
+      "regionBuiltin": "Integrado",
       "regionCn": "China",
+      "regionGeneric": "Genérico",
+      "regionGlobal": "China y EE. UU.",
       "regionUs": "Estados Unidos",
       "statusVerified": "Entrada oficial verificada",
       "statusGuide": "Guía",
