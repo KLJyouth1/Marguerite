@@ -9817,7 +9817,277 @@
       "requestAuthorization": "Autorisierung anfordern",
       "notConnectable": "Noch nicht verbindbar",
       "empty": "Keine passenden Dienste.",
-      "footer": "Die Autorisierung erfolgt pro Dienst und pro Berechtigungsumfang und ist widerrufbar. Ein Widerruf wirkt sofort; Anmeldedaten liegen nur im System-Schlüsselbund, nie im Chatverlauf oder in Protokollen. Details siehe {file}."
+      "footer": "Die Autorisierung erfolgt pro Dienst und pro Berechtigungsumfang und ist widerrufbar. Ein Widerruf wirkt sofort; Anmeldedaten liegen nur im System-Schlüsselbund, nie im Chatverlauf oder in Protokollen. Details siehe {file}.",
+      "items": {
+        "x": {
+          "name": "X",
+          "description": "Beiträge lesen, suchen und Trends verfolgen; Artikel können veröffentlicht werden; Nur-Lesen-Modus verfügbar.",
+          "scopes": "Lesen/Suchen, Veröffentlichen (pro Element wählbar)",
+          "auth": "OAuth über die eigene X-Entwickler-App; nutzungsbasierte Abrechnung"
+        },
+        "meta-ads-whatsapp": {
+          "name": "Meta — Werbung / WhatsApp Business",
+          "description": "Werbeberichte und Ausspielung (neue Kampagnen starten pausiert); WhatsApp-Business-Nachrichten und Vorlagen.",
+          "scopes": "Werbeberichte und Ausspielung; WhatsApp-Business-Nachrichten und Vorlagen",
+          "auth": "OAuth / Autorisierung des Geschäftskontos"
+        },
+        "meta-natural": {
+          "name": "Meta — Facebook / Instagram / Threads (organische Beiträge)",
+          "description": "Meta bietet offiziell nur Werbung, Entwicklertools und WhatsApp Business — kein MCP für organische Beiträge.",
+          "scopes": "Veröffentlichen nicht vorkonfiguriert",
+          "auth": "Kein offizieller Eintrag"
+        },
+        "tiktok": {
+          "name": "TikTok (organische Inhalte)",
+          "description": "Nur TikTok for Business (Werbung) hat ein offizielles MCP; für organische Inhalte gibt es kein offizielles MCP.",
+          "scopes": "Nicht vorkonfiguriert; Werbeausspielung erfordert eine separate TikTok-for-Business-Freigabe",
+          "auth": "Kein offizieller Eintrag"
+        },
+        "linkedin": {
+          "name": "LinkedIn (organische Beiträge)",
+          "description": "Nur LinkedIn Hiring Pro (Recruiting) hat einen offiziellen Connector; für organische Beiträge gibt es kein offizielles MCP.",
+          "scopes": "Veröffentlichen nicht vorkonfiguriert; Bewerbungen im Recruiting erfordern eine separate Freigabe",
+          "auth": "Kein offizieller Eintrag"
+        },
+        "youtube": {
+          "name": "YouTube",
+          "description": "Kein offizielles MCP.",
+          "scopes": "Nicht vorkonfiguriert; nur Lese-Anleitung zur Suche",
+          "auth": "Kein offizieller Eintrag"
+        },
+        "douyin": {
+          "name": "Douyin Open Platform",
+          "description": "Nur-Lesen-Funktionen für Inhalte/Daten (gemäß Plattformdokumentation).",
+          "scopes": "Inhalte/Daten nur lesen",
+          "auth": "Autorisierung der Open-Platform-App"
+        },
+        "xiaohongshu": {
+          "name": "Xiaohongshu",
+          "description": "Kein offizielles MCP; nur ein Community-Wrapper (QR-Code-Login, Veröffentlichen möglich).",
+          "scopes": "Nicht vorkonfiguriert; die Community-Version ist kein Werksbestandteil",
+          "auth": "Kein offizieller Eintrag"
+        },
+        "wechat": {
+          "name": "WeChat",
+          "description": "Kein offizielles MCP (WeChat selbst); WeCom siehe unter Büro; WeRead ist ein Skill.",
+          "scopes": "Keine Operationen für persönliche WeChat-Konten vorkonfiguriert",
+          "auth": "Kein offizieller Eintrag"
+        },
+        "weibo-bilibili": {
+          "name": "Weibo / Bilibili",
+          "description": "Kein offizielles MCP gefunden.",
+          "scopes": "Nicht vorkonfiguriert",
+          "auth": "Kein offizieller Eintrag"
+        },
+        "feishu": {
+          "name": "Feishu / Lark",
+          "description": "Nachrichten, Kalender, Aufgaben, Dokumente, multidimensionale Tabellen, Genehmigungen.",
+          "scopes": "Nachrichten senden/empfangen, Kalender, Aufgaben, Dokumente lesen/schreiben (pro Element wählbar)",
+          "auth": "OAuth / Autorisierung der offiziellen CLI"
+        },
+        "dingtalk": {
+          "name": "DingTalk",
+          "description": "Nachrichten, DING, Kalender, Aufgaben, Kontakte, Genehmigungen.",
+          "scopes": "Nachrichten, DING, Kalender, Aufgaben, Kontakte, Genehmigungen",
+          "auth": "OAuth / Unternehmensautorisierung"
+        },
+        "wecom": {
+          "name": "WeCom",
+          "description": "Nachrichten, Dokumente, Kalender, Besprechungen, Kontakte (zuerst im kleinen Teamumfang).",
+          "scopes": "Nachrichten, Dokumente, Kalender, Besprechungen, Kontakte",
+          "auth": "Unternehmensautorisierung / CLI-Autorisierung"
+        },
+        "tencent-docs": {
+          "name": "Tencent Docs",
+          "description": "Dokumente erstellen/bearbeiten, Wissensdatenbank, KI-Folien.",
+          "scopes": "Dokumente erstellen/bearbeiten, Wissensdatenbank, KI-Folien",
+          "auth": "OAuth"
+        },
+        "wps": {
+          "name": "WPS",
+          "description": "Dokumente lesen/schreiben (gemäß Plattformdokumentation).",
+          "scopes": "Dokumente lesen/schreiben",
+          "auth": "OAuth / Open Platform"
+        },
+        "yuque": {
+          "name": "Yuque",
+          "description": "Wissensdatenbank lesen/schreiben.",
+          "scopes": "Wissensdatenbank lesen/schreiben",
+          "auth": "API-Token / OAuth"
+        },
+        "tencent-meeting": {
+          "name": "Tencent Meeting",
+          "description": "Besprechungen erstellen/planen (gemäß Dokumentation).",
+          "scopes": "Besprechungen erstellen/planen",
+          "auth": "OAuth"
+        },
+        "notion": {
+          "name": "Notion",
+          "description": "Workspace-Suche, Seiten/Datenbanken lesen/schreiben; manche Suchen erfordern Business/Enterprise.",
+          "scopes": "Workspace-Suche, Seiten/Datenbanken lesen/schreiben",
+          "auth": "OAuth"
+        },
+        "slack": {
+          "name": "Slack",
+          "description": "Nachrichten suchen und senden/empfangen, Kanäle, Dateien, Mitglieder.",
+          "scopes": "Nachrichten lesen/schreiben (Workspace-Admin muss jeden Client freigeben)",
+          "auth": "OAuth"
+        },
+        "github": {
+          "name": "GitHub",
+          "description": "Repos/Code/Issues/PRs lesen/schreiben; standardmäßig wird Nur-Lesen empfohlen.",
+          "scopes": "Repos/Code/Issues/PRs lesen/schreiben",
+          "auth": "OAuth / PAT; /readonly Nur-Lesen-Endpunkt"
+        },
+        "tencent-skillhub": {
+          "name": "Tencent SkillHub",
+          "description": "Skill-Entdeckung und Installationsanleitung (ein Skill, kein MCP an sich).",
+          "scopes": "Skill-Entdeckung und Installationsanleitung",
+          "auth": "Plattformkonto"
+        },
+        "aliyun-skills": {
+          "name": "Alibaba Cloud Agent Skills",
+          "description": "Skill-Entdeckung und Installationsanleitung (ein Skill, kein MCP an sich).",
+          "scopes": "Skill-Entdeckung und Installationsanleitung",
+          "auth": "Plattformkonto"
+        },
+        "gmail": {
+          "name": "Gmail",
+          "description": "Suchen, E-Mails lesen, Labels verwalten, Entwürfe erstellen. Das offizielle MCP hat kein Sende-Tool.",
+          "scopes": "E-Mails lesen, Entwürfe erstellen; ohne Senden",
+          "auth": "Eigenes Google-Cloud-OAuth; Mitgliedschaft im Workspace Developer Preview erforderlich"
+        },
+        "microsoft-365": {
+          "name": "Microsoft 365 / Outlook",
+          "description": "E-Mails erstellen/beantworten/semantisch suchen, Kalender hinzufügen/bearbeiten/löschen; Sendeverhalten gemäß Microsoft-Doku — vor Verwendung erneut prüfen. Vorschauversion nicht für den Produktiveinsatz empfohlen.",
+          "scopes": "E-Mails erstellen/beantworten/semantisch suchen, Kalender hinzufügen/bearbeiten/löschen",
+          "auth": "Entra-OAuth; Microsoft-365-Copilot-Lizenz erforderlich"
+        },
+        "qq-mail": {
+          "name": "QQ Mail",
+          "description": "Anleitung zum Lesen/Schreiben von E-Mails (ein Skill, kein MCP).",
+          "scopes": "Anleitung zum Lesen/Schreiben von E-Mails",
+          "auth": "Postfachautorisierung (gemäß Repository-Hinweisen)"
+        },
+        "imap-generic": {
+          "name": "Andere IMAP-Postfächer",
+          "description": "Kein offizielles Hersteller-MCP; Community-Lösungen sind selbst gehostet.",
+          "scopes": "Nicht vorkonfiguriert; Selbst-Hosting-Anleitung nur auf ausdrücklichen Wunsch des Nutzers, mit Warnung vor Anmeldedatenrisiken",
+          "auth": "IMAP-Benutzername/Passwort / app-spezifisches Passwort"
+        },
+        "mcdonalds-cn": {
+          "name": "McDonald’s China",
+          "description": "Mai-Mai-Kalender, Gutscheine einlösen, Essen bestellen; Zahlung wird in der App abgeschlossen.",
+          "scopes": "Gutscheinabfrage, Essen bestellen (Schreibvorgang, jedes Mal bestätigt)",
+          "auth": "MCP-Token (Bearer) nach QR-Code-Login beantragen"
+        },
+        "luckin": {
+          "name": "Luckin Coffee",
+          "description": "Filialen finden, Produkte wählen, Gutscheine zuordnen, bestellen und Abholcode erhalten; nur Abholung im Laden, Zahlung per QR-Scan.",
+          "scopes": "Filial-/Produktabfrage, Bestellung (Schreibvorgang, jedes Mal bestätigt)",
+          "auth": "Token nach dem Login kopieren (ca. einen Monat gültig)"
+        },
+        "meituan-paotui": {
+          "name": "Meituan — Botengänge / Roter-Umschlag-Assistent",
+          "description": "Botengänge (Abholen/Liefern/Einkaufen; Kostenvorschau + Bestätigung in zwei Schritten); rote Umschläge einlösen; kein offizieller Skill für Essensbestellungen gefunden.",
+          "scopes": "Botengänge (Abholen/Liefern/Einkaufen), rote Umschläge einlösen",
+          "auth": "Autorisierung des eigenen Kontos"
+        },
+        "meituan-waimai": {
+          "name": "Meituan Essenslieferung",
+          "description": "Kein offizielles MCP/Skill für Essensbestellungen für Privatpersonen gefunden.",
+          "scopes": "Keine Bestellfunktion vorkonfiguriert; nichts vorgetäuscht",
+          "auth": "Kein offizieller Eintrag"
+        },
+        "eleme": {
+          "name": "Ele.me",
+          "description": "Kein offizielles MCP gefunden.",
+          "scopes": "Nicht vorkonfiguriert",
+          "auth": "Kein offizieller Eintrag"
+        },
+        "uber-eats": {
+          "name": "Uber Eats",
+          "description": "Verzeichnis listet ubereats.com/mcp; Endpunkte nicht einzeln geprüft; Verbraucherseite besteht überwiegend aus Community-Browser-Automatisierungen — nicht vorkonfiguriert.",
+          "scopes": "Restaurants durchsuchen/bestellen (gemäß Verzeichnis und tatsächlicher Autorisierung)",
+          "auth": "Gemäß Verzeichniseintrag; Endpunkte nicht einzeln geprüft"
+        },
+        "doordash": {
+          "name": "DoorDash",
+          "description": "Kein offizielles MCP. Community-Wrapper erfordern direkten Zugang mit Benutzername/Passwort und sind nicht vorkonfiguriert.",
+          "scopes": "Nicht vorkonfiguriert",
+          "auth": "Kein offizieller Eintrag"
+        },
+        "zomato": {
+          "name": "Zomato",
+          "description": "Restaurants suchen, Warenkorb erstellen, bestellen, verfolgen und per QR-Code bezahlen.",
+          "scopes": "Restaurants suchen, Warenkorb erstellen, bestellen, verfolgen, per QR-Code bezahlen",
+          "auth": "OAuth / Plattformautorisierung",
+          "regionLabel": "USA / Indien"
+        },
+        "mixue": {
+          "name": "Mixue",
+          "description": "KI-Bestellung und Gutscheine einlösen.",
+          "scopes": "KI-Bestellung, Gutscheine einlösen",
+          "auth": "Autorisierung der Alipay-KI-Open-Platform"
+        },
+        "didi": {
+          "name": "DiDi",
+          "description": "Preisschätzung, Fahrt bestellen, Bestellung prüfen, stornieren; oder nur einen In-App-Bestelllink erzeugen (standardmäßig empfohlen).",
+          "scopes": "Preisschätzung (nur lesen), Fahrtabfrage (nur lesen), direkte Bestellung (Schreibvorgang, standardmäßig nicht aktiviert)",
+          "auth": "MCP-Key (in der URL ein Anmeldedatum — nicht in Logs aufnehmen)"
+        },
+        "amap": {
+          "name": "Amap",
+          "description": "Geokodierung, POIs, Routenplanung, Wetter; Fahrdienst/Navigation per Deep-Link zurück in die App.",
+          "scopes": "Geokodierung, POIs, Routenplanung, Wetter",
+          "auth": "App-Key"
+        },
+        "baidu-map": {
+          "name": "Baidu Maps",
+          "description": "Geokodierung, POIs, Routen, Wetter und Verkehrslage.",
+          "scopes": "Geokodierung, POIs, Routen, Wetter und Verkehrslage",
+          "auth": "Open-Platform-AK"
+        },
+        "tencent-map": {
+          "name": "Tencent Maps",
+          "description": "Geokodierung, POIs, Routen, Suche entlang der Route (erweiterte APIs kostenpflichtig).",
+          "scopes": "Geokodierung, POIs, Routen, Suche entlang der Route",
+          "auth": "WebServiceAPI-Key + Kontingent"
+        },
+        "uber": {
+          "name": "Uber",
+          "description": "Echtzeit-Preisschätzung und -vergleich; die Fahrtbestellung geht zurück in die offizielle Uber-App.",
+          "scopes": "Preisschätzung/-vergleich (nur lesen)",
+          "auth": "OAuth (Uber-Entwickler-App; der privilegierte Scope „request“ erfordert eine Freigabe)"
+        },
+        "lyft": {
+          "name": "Lyft",
+          "description": "Kein erreichbares offizielles MCP. Community-Wrapper sind Browser-Automatisierung, und die Nutzungsbedingungen verbieten unbefugten automatisierten Zugriff.",
+          "scopes": "Nicht vorkonfiguriert",
+          "auth": "Kein offizieller Eintrag"
+        },
+        "fliggy-flyai": {
+          "name": "Fliggy FlyAI (Reisen)",
+          "description": "Flug-/Hotel-/Ticket-Suche, Ergebnisse mit Buchungslinks (nur Suche, keine Zahlung in Ihrem Auftrag).",
+          "scopes": "Flug-/Hotel-/Ticket-Suche",
+          "auth": "Kein Key verfügbar; mit konfiguriertem Key umfangreicher"
+        },
+        "stock-agent": {
+          "name": "stock-agent (Kurse, lokal)",
+          "description": "Lokales stdio-MCP mit 8 Nur-Lesen-Kurstools und ohne Order-Tools.",
+          "scopes": "Kurse/Signale nur lesen",
+          "auth": "Lokaler Prozess, kein Konto"
+        },
+        "local-skill-router": {
+          "name": "local-skill-router (Skill-Router, lokal)",
+          "description": "Eingebauter Kategorie-Routing-Skill: Büro / Recherche / Entwicklung / Medien. Empfiehlt Kandidaten und erklärt Quelle und Übereinstimmungsgrund. Kein MCP, sondern ein Skill.",
+          "scopes": "Nur-Lesen-Empfehlungen",
+          "auth": "Keine"
+        }
+      },
+      "regionBuiltin": "Integriert",
+      "regionGeneric": "Allgemein",
+      "regionGlobal": "China und USA"
     },
     "auth": {
       "status": {
@@ -12059,13 +12329,13 @@
     "x57": "Für dieses Projekt immer erlauben",
     "x58": "Terminal einklappen",
     "x59": "Terminal ausklappen",
-    "alreadyCurrentTitle": "Dies ist bereits das aktuelle Ziel", 
-    "switchTargetTitle": "Zum Projekt {label} wechseln: Verzeichnis, Dateibaum und Editor wechseln mit", 
-    "currentTarget": "Aktuelles Ziel", 
-    "setAsCurrent": "Als Ziel festlegen", 
-    "reprobeTitle": "Toolchain-Erkennung erneut ausführen (alle Ziele werden zusammen neu erkannt); das Ergebnis wird in diese Karte geschrieben", 
-    "reprobe": "Toolchain neu erkennen", 
-    "buildTitle": "Das Build-Backend ist nicht angebunden: Die Schaltfläche bleibt deaktiviert, bis es angebunden ist", 
+    "alreadyCurrentTitle": "Dies ist bereits das aktuelle Ziel",
+    "switchTargetTitle": "Zum Projekt {label} wechseln: Verzeichnis, Dateibaum und Editor wechseln mit",
+    "currentTarget": "Aktuelles Ziel",
+    "setAsCurrent": "Als Ziel festlegen",
+    "reprobeTitle": "Toolchain-Erkennung erneut ausführen (alle Ziele werden zusammen neu erkannt); das Ergebnis wird in diese Karte geschrieben",
+    "reprobe": "Toolchain neu erkennen",
+    "buildTitle": "Das Build-Backend ist nicht angebunden: Die Schaltfläche bleibt deaktiviert, bis es angebunden ist",
     "build": "Builden"
   },
   "fullAuthorizationToggle": {

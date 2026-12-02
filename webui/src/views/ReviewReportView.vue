@@ -111,7 +111,12 @@
       <li v-for="issue in report.issues" :key="issue.id" class="review-item">
         <div class="review-item__head">
           <span class="review-sev" :class="'is-' + issue.severity">{{ t('review.severity.' + issue.severity) }}</span>
-          <code class="review-loc">{{ issue.file }}:{{ issue.line }}</code>
+          <button
+            type="button"
+            class="review-loc review-loc--link"
+            :title="t('review.openInEditor')"
+            @click="openInEditor(issue)"
+          >{{ issue.file }}:{{ issue.line }}</button>
           <span class="review-rule">{{ issue.rule }}</span>
           <button
             v-if="issue.fix_patch"
@@ -130,6 +135,42 @@
     </ul>
 
     <p v-if="applyNote" class="review-note">{{ applyNote }}</p>
+
+    <!-- 完成门禁（§3.3-④）：审查维的门禁裁决，由真实 review.diff 报告算出。
+         error 命中时不渲染标记完成入口（不是禁用，是不存在）；无 error 时
+         才出现入口。完整门禁（产物/时长/敷衍检测）以后端 completion_gate
+         为准，这里不代行。 -->
+    <section v-if="report" class="review-gate" :class="{ 'review-gate--blocked': !gateVerdict.allowed }" data-testid="review-gate">
+      <template v-if="!gateVerdict.allowed">
+        <h2 class="review-gate__title">{{ t('review.gate.blockedTitle') }}</h2>
+        <p class="review-gate__body">{{ t('review.gate.blockedBody', { n: gateVerdict.errorCount }) }}</p>
+        <ul class="review-gate__reasons">
+          <li v-for="(reason, i) in gateVerdict.warnings" :key="i">{{ reason }}</li>
+        </ul>
+      </template>
+      <template v-else>
+        <h2 class="review-gate__title">{{ t('review.gate.allowedTitle') }}</h2>
+        <p class="review-gate__body">{{ t('review.gate.allowedBody') }}</p>
+        <button class="btn btn--primary" type="button" :disabled="markingComplete" data-testid="review-mark-complete" @click="markComplete">
+          {{ markingComplete ? t('review.gate.marking') : t('review.gate.markComplete') }}
+        </button>
+      </template>
+    </section>
+    <p v-if="markCompleteNote" class="review-note" data-testid="review-mark-complete-note">{{ markCompleteNote }}</p>
+
+    <!-- 完成回执：标记完成后拉取 task.receipt 的交付证据（改动/产物/验证/
+         预算），作为本次完成的证据记录展示；审查维门禁只是其中一维。 -->
+    <section v-if="completionReceipt" class="review-receipt" data-testid="review-completion-receipt">
+      <h2 class="review-gate__title">{{ t('review.gate.receiptTitle') }}</h2>
+      <p class="review-gate__body">{{ t('review.gate.receiptNote') }}</p>
+      <dl class="review-receipt__meta">
+        <div><dt>{{ t('review.gate.receiptVerification') }}</dt><dd>{{ receiptVerificationLabel }}</dd></div>
+        <div><dt>{{ t('review.gate.receiptChecks') }}</dt><dd>{{ receiptChecksLabel }}</dd></div>
+        <div><dt>{{ t('review.gate.receiptArtifacts') }}</dt><dd>{{ receiptArtifactsLabel }}</dd></div>
+        <div><dt>{{ t('review.gate.receiptChanges') }}</dt><dd>{{ receiptChangesLabel }}</dd></div>
+      </dl>
+      <p v-if="completionReceipt.unattested?.length" class="review-note">{{ t('review.gate.receiptGaps', { items: completionReceipt.unattested.join('、') }) }}</p>
+    </section>
 
     <!-- 基线分支对比（review.baseBranch）：review.diff 审的是「这次任务写了什么」，
          这里审的是「相对基线分支实际会合入什么」（merge-base..WORKTREE）。
@@ -178,7 +219,12 @@
           <li v-for="issue in baseResult.issues" :key="issue.id" class="review-item">
             <div class="review-item__head">
               <span class="review-sev" :class="'is-' + issue.severity">{{ t('review.severity.' + issue.severity) }}</span>
-              <code class="review-loc">{{ issue.file }}:{{ issue.line }}</code>
+              <button
+                type="button"
+                class="review-loc review-loc--link"
+                :title="t('review.openInEditor')"
+                @click="openInEditor(issue)"
+              >{{ issue.file }}:{{ issue.line }}</button>
               <span class="review-rule">{{ issue.rule }}</span>
               <span class="review-nofix">{{ t('review.noFix') }}</span>
             </div>
@@ -203,6 +249,7 @@ import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
 import { SESSION_LIST_VIEW } from '@/composables/useSessions'
 import { reviewBaseBranch, type ReviewBaseBranchResult } from '@/api/reviewBaseBranch'
+import { evaluateReviewGate, type ReviewGateVerdict } from '@/utils/reviewGate'
 
 interface ReviewIssue {
   id: string
@@ -261,6 +308,77 @@ const loading = ref(false)
 const failure = ref<ReviewFailure>(null)
 const applying = ref<string[]>([])
 const applyNote = ref('')
+
+// 完成门禁（§3.3-④）：审查维裁决由真实 review.diff 报告算出；error 命中时
+// 不渲染标记完成入口（不是禁用，是不存在）。
+const gateVerdict = computed<ReviewGateVerdict>(() => evaluateReviewGate(report.value?.issues ?? []))
+
+/** task.receipt 的完成证据（只取渲染要用的字段，其余原样不动）。 */
+interface TaskReceiptResult {
+  ok?: boolean
+  error?: string
+  counts?: { artifacts?: number, changes?: number }
+  verification?: { status?: string, passedChecks?: number, totalChecks?: number }
+  unattested?: string[]
+}
+const markingComplete = ref(false)
+const markCompleteNote = ref('')
+const completionReceipt = ref<TaskReceiptResult | null>(null)
+
+const receiptVerificationLabel = computed(() => completionReceipt.value?.verification?.status ?? '—')
+const receiptChecksLabel = computed(() => {
+  const v = completionReceipt.value?.verification
+  if (!v || typeof v.passedChecks !== 'number' || typeof v.totalChecks !== 'number') return '—'
+  return `${v.passedChecks}/${v.totalChecks}`
+})
+const receiptArtifactsLabel = computed(() => {
+  const n = completionReceipt.value?.counts?.artifacts
+  return typeof n === 'number' ? String(n) : '—'
+})
+const receiptChangesLabel = computed(() => {
+  const n = completionReceipt.value?.counts?.changes
+  return typeof n === 'number' ? String(n) : '—'
+})
+
+/** 审查命中定位到编辑器：/editor?path=<file>&line=<line>（相对路径由
+ *  编辑器按工作区根解析，见 WorkspaceEditorView.resolveEditorPath）。 */
+function openInEditor(issue: ReviewIssue): void {
+  void router.push({ path: '/editor', query: { path: issue.file, line: String(issue.line) } })
+}
+
+/** 标记完成：点击时先重新审查一次（旧报告不能当放行依据）；仍干净时
+ *  拉取 task.receipt 的交付证据作为本次完成的证据记录。完整门禁
+ *  （产物/时长/敷衍检测）以后端 completion_gate 为准，本页只做审查维。 */
+async function markComplete(): Promise<void> {
+  if (markingComplete.value || !report.value) return
+  markingComplete.value = true
+  markCompleteNote.value = ''
+  completionReceipt.value = null
+  try {
+    await load()
+    if (!report.value) {
+      markCompleteNote.value = t('review.gate.reverifyFailed')
+      return
+    }
+    const verdict = evaluateReviewGate(report.value.issues)
+    if (!verdict.allowed) {
+      markCompleteNote.value = t('review.gate.reverifyBlocked', { n: verdict.errorCount })
+      return
+    }
+    const session = currentSession()
+    const receipt = await rpc.call<TaskReceiptResult>('task.receipt', { sessionKey: session })
+    if (!receipt || receipt.ok === false) {
+      markCompleteNote.value = t('review.gate.receiptFailed')
+      return
+    }
+    completionReceipt.value = receipt
+    markCompleteNote.value = t('review.gate.markedComplete')
+  } catch (e) {
+    markCompleteNote.value = `${t('review.failed')}: ${e instanceof Error ? e.message : String(e)}`
+  } finally {
+    markingComplete.value = false
+  }
+}
 
 // 基线分支对比（review.baseBranch）：与 review.diff 报告相互独立，
 // 失败只降级到本区块，不影响主报告的三态归因。
@@ -625,6 +743,70 @@ onMounted(() => {
   color: var(--text-muted);
   font-size: var(--fs-sm);
 }
+.review-loc--link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  text-align: left;
+}
+.review-loc--link:hover { text-decoration: underline; }
+
+/* ── 完成门禁（§3.3-④）── */
+.review-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.review-gate--blocked {
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
+  background: color-mix(in srgb, var(--danger) 6%, var(--bg-surface));
+}
+.review-gate__title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.review-gate__body {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+.review-gate__reasons {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.review-receipt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.review-receipt__meta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+.review-receipt__meta dt { display: inline; }
+.review-receipt__meta dd { display: inline; margin: 0 0 0 4px; color: var(--text); }
 .review-base {
   display: flex;
   flex-direction: column;

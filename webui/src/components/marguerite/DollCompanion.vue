@@ -720,6 +720,13 @@ onUnmounted(() => {
   animation: doll-accessory-sway var(--doll-breathe) ease-in-out infinite;
 }
 
+/* Second layer: accessories sway a beat behind the body. */
+.doll-body-group .accessory {
+  transform-origin: 100px 60px;
+  transform-box: view-box;
+  animation: doll-accessory-sway var(--doll-breathe) ease-in-out infinite;
+}
+
 .accessory-video path,
 .accessory-video rect {
   fill: var(--doll-accent);
@@ -796,6 +803,32 @@ onUnmounted(() => {
 
 .outfit-golden-ribbon circle {
   fill: var(--pet-gold-deep);
+}
+
+.outfit-cloud-cape ellipse {
+  fill: var(--doll-accent-soft);
+  opacity: 0.9;
+}
+
+/* Outfits: small, restrained, accent-coloured. */
+.outfit-daisy-crown circle {
+  fill: #fff;
+}
+
+.outfit-daisy-crown circle:last-child {
+  fill: var(--doll-accent);
+}
+
+.outfit-star-pin {
+  fill: var(--doll-accent);
+}
+
+.outfit-golden-ribbon path {
+  fill: #d9a441;
+}
+
+.outfit-golden-ribbon circle {
+  fill: #b9822e;
 }
 
 .outfit-cloud-cape ellipse {

@@ -556,6 +556,9 @@ impl EdgController {
             model_identity: self.model_identity.clone(),
             env_fingerprint: String::new(),
             args_schema_hash: args_schema_hash("{\"prompt\":\"string\"}"),
+            // v2: bound below from the same concrete parameters that
+            // `execution_fingerprint` folds into `env_fingerprint`.
+            action_params_hash: String::new(),
             tool_versions: self.tool_versions(),
             hazard_class: HazardClass::ReadOnly,
             isolation_scope: IsolationScope::Personal,
@@ -566,6 +569,7 @@ impl EdgController {
         };
         let action_params =
             serde_json::to_string(&json!({"prompt": intent})).unwrap_or_else(|_| "{}".into());
+        spec.action_params_hash = fnv1a64_hex(&action_params);
         spec.env_fingerprint = execution_fingerprint(&spec, &action_params, &self.workspace_digest);
         spec
     }
@@ -740,6 +744,9 @@ impl EdgController {
             observed_model_identity: current_spec.model_identity.clone(),
             observed_env_fingerprint: current_spec.env_fingerprint.clone(),
             observed_args_schema_hash: current_spec.args_schema_hash.clone(),
+            // v2: the concrete parameters actually about to be reused,
+            // hashed the same way `spec_for` hashed them.
+            observed_action_params_hash: fnv1a64_hex(&record.action_params_json),
             observed_tool_versions: current_spec.tool_versions.clone(),
             observed_scope: IsolationScope::Personal,
             now_ms: now_ms().max(0) as u64,
@@ -897,6 +904,8 @@ mod tests {
                 model_identity: model,
                 env_fingerprint: env,
                 args_schema_hash: args_schema_hash("{\"prompt\":\"string\"}"),
+                // v2: must match `action_params_json` below, same bytes.
+                action_params_hash: fnv1a64_hex("{\"prompt\":\"same task\"}"),
                 tool_versions: tools,
                 hazard_class: HazardClass::ReadOnly,
                 isolation_scope: IsolationScope::Personal,

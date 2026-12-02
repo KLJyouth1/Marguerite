@@ -13,10 +13,12 @@
  * counts match the default item list.
  *
  * The component makes no network requests, so it needs no mocks.
- * It does use vue-i18n (useI18n), so mounts go through a small test i18n
- * instance (zh-Hans default, en available for the locale-switch test).
- * The real locale JSONs are covered by the "locale files" block below,
- * which asserts every mcp.page / mcp.catalog key the component needs.
+ * It does use vue-i18n (useI18n), so mounts go through the REAL locale
+ * JSONs (zh-Hans default, en available for the locale-switch test) — the
+ * mount tests therefore also exercise the real translations, including the
+ * per-item copy under mcp.catalog.items.*. The "locale files" block below
+ * asserts every mcp.page / mcp.catalog key the component needs, in all six
+ * locales.
  */
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
@@ -29,74 +31,13 @@ import frLocale from '../../locales/fr.json'
 import deLocale from '../../locales/de.json'
 import esLocale from '../../locales/es.json'
 
-/** Minimal messages for the mount tests — only the keys McpCatalog renders. */
-const messages = {
-  'zh-Hans': {
-    mcp: {
-      catalog: {
-        title: '预置 MCP',
-        intro: '出厂即内置的服务目录。',
-        filtersLabel: '筛选',
-        searchPlaceholder: '搜索服务…',
-        summary: '共 {total} 项：已核实官方入口 {verified} 项 · 指南 {guide} 项 · 待核实 {pending} 项',
-        categoryAll: '全部',
-        categorySocial: '社交',
-        categoryOffice: '效率办公',
-        categoryEmail: '邮箱',
-        categoryFood: '点餐外卖',
-        categoryRide: '打车出行',
-        regionAll: '中美全部',
-        regionCn: '中国',
-        regionUs: '美国',
-        statusVerified: '已核实官方入口',
-        statusGuide: '指南',
-        statusPending: '待核实',
-        scopesLabel: '权限范围：',
-        authLabel: '认证：',
-        pendingNote: '未核实官方入口，暂不提供连接。',
-        docsLink: '官方文档',
-        requestAuthorization: '请求授权',
-        notConnectable: '暂不可连接',
-        empty: '没有匹配的服务。',
-        footer: '授权说明。详情见 {file}。',
-      },
-    },
-  },
-  en: {
-    mcp: {
-      catalog: {
-        title: 'Preconfigured MCP',
-        intro: 'A service directory built in at the factory.',
-        filtersLabel: 'Filters',
-        searchPlaceholder: 'Search services…',
-        summary: '{total} services: {verified} verified · {guide} guides · {pending} pending',
-        categoryAll: 'All',
-        categorySocial: 'Social',
-        categoryOffice: 'Office & productivity',
-        categoryEmail: 'Email',
-        categoryFood: 'Food delivery',
-        categoryRide: 'Ride-hailing',
-        regionAll: 'China & US',
-        regionCn: 'China',
-        regionUs: 'United States',
-        statusVerified: 'Verified official entry',
-        statusGuide: 'Guide',
-        statusPending: 'Pending verification',
-        scopesLabel: 'Scopes: ',
-        authLabel: 'Authentication: ',
-        pendingNote: 'No official entry verified; not connectable yet.',
-        docsLink: 'Official docs',
-        requestAuthorization: 'Request authorization',
-        notConnectable: 'Not connectable yet',
-        empty: 'No matching services.',
-        footer: 'Authorization notes. See {file} for details.',
-      },
-    },
-  },
-}
-
 function makeI18n() {
-  return createI18n({ legacy: false, locale: 'zh-Hans', fallbackLocale: 'en', messages })
+  return createI18n({
+    legacy: false,
+    locale: 'zh-Hans',
+    fallbackLocale: 'en',
+    messages: { 'zh-Hans': zhHansLocale, en: enLocale },
+  })
 }
 
 function mountCatalog(props: Record<string, unknown> = {}) {
@@ -114,6 +55,13 @@ function filterButton(wrapper: ReturnType<typeof mount>, startsWith: string) {
 
 function cardNames(wrapper: ReturnType<typeof mount>): string[] {
   return wrapper.findAll('li.mcp-card strong').map((el) => el.text())
+}
+
+function cardDescription(wrapper: ReturnType<typeof mount>, name: string): string {
+  const cards = wrapper.findAll('li.mcp-card')
+  const card = cards.find((c) => c.find('strong').text() === name)
+  if (!card) throw new Error(`card not found: ${name}`)
+  return card.find('.mcp-card__desc').text()
 }
 
 describe('McpCatalog', () => {
@@ -229,29 +177,59 @@ describe('McpCatalog', () => {
     expect(wrapper.emitted('request-authorization')).toEqual([['didi']])
   })
 
-  it('respects a custom items prop', () => {
-    const { wrapper } = mountCatalog({
-      items: [
-        {
-          id: 'demo', name: '演示服务', category: 'email', categoryLabel: '邮箱',
-          region: 'us', regionLabel: '美国', description: '演示',
-          scopes: '读信', auth: 'OAuth', status: 'guide',
-        },
-      ],
+  it('respects a custom items prop (key-based item shape)', () => {
+    // The demo item keys live only in this test's i18n: clone the real
+    // zh-Hans messages and add one demo item under mcp.catalog.items.
+    const demoZh = structuredClone(zhHansLocale) as any
+    demoZh.mcp.catalog.items.demo = {
+      name: '演示服务', description: '演示', scopes: '读信', auth: 'OAuth',
+    }
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'zh-Hans',
+      fallbackLocale: 'en',
+      messages: { 'zh-Hans': demoZh, en: enLocale },
+    })
+    const wrapper = mount(McpCatalog, {
+      props: {
+        items: [
+          {
+            id: 'demo',
+            nameKey: 'mcp.catalog.items.demo.name',
+            category: 'email',
+            region: 'us',
+            descriptionKey: 'mcp.catalog.items.demo.description',
+            scopesKey: 'mcp.catalog.items.demo.scopes',
+            authKey: 'mcp.catalog.items.demo.auth',
+            status: 'guide',
+          },
+        ],
+      },
+      global: { plugins: [i18n] },
     })
     expect(wrapper.findAll('li.mcp-card')).toHaveLength(1)
+    expect(wrapper.find('li.mcp-card strong').text()).toBe('演示服务')
+    expect(wrapper.find('.mcp-card__desc').text()).toBe('演示')
     expect(wrapper.find('.mcp-card__badge').text()).toBe('指南')
   })
 
-  it('switching locale changes the rendered title and filter labels', async () => {
+  it('switching locale changes the rendered title, filter labels, and item copy', async () => {
     const { wrapper, i18n } = mountCatalog()
     expect(wrapper.find('h1').text()).toBe('预置 MCP')
     expect(filterButton(wrapper, '社交').exists()).toBe(true)
+    expect(cardDescription(wrapper, '滴滴出行')).toBe(
+      '估价、叫车、查单、取消；或只生成回 App 下单的链接（默认推荐）。',
+    )
     i18n.global.locale.value = 'en'
     await wrapper.vm.$nextTick()
     expect(wrapper.find('h1').text()).toBe('Preconfigured MCP')
     expect(wrapper.findAll('.mcp-catalog__filters button').some((b) => b.text().startsWith('Social'))).toBe(true)
     expect(wrapper.findAll('.mcp-catalog__filters button').some((b) => b.text().startsWith('社交'))).toBe(false)
+    // The item copy follows the locale too: DiDi's card is now English.
+    expect(cardNames(wrapper)).toContain('DiDi')
+    expect(cardDescription(wrapper, 'DiDi')).toBe(
+      'Fare estimates, hailing, order lookup, cancellation; or just generate an in-app ordering link (recommended by default).',
+    )
   })
 })
 
@@ -264,6 +242,17 @@ describe('McpCatalog — locale files', () => {
     'scopesLabel', 'authLabel', 'pendingNote',
     'docsLink', 'requestAuthorization', 'notConnectable',
     'empty', 'footer',
+  ]
+
+  const ITEM_IDS = [
+    'x', 'meta-ads-whatsapp', 'meta-natural', 'tiktok', 'linkedin', 'youtube',
+    'douyin', 'xiaohongshu', 'wechat', 'weibo-bilibili', 'feishu', 'dingtalk',
+    'wecom', 'tencent-docs', 'wps', 'yuque', 'tencent-meeting', 'notion',
+    'slack', 'github', 'tencent-skillhub', 'aliyun-skills', 'gmail',
+    'microsoft-365', 'qq-mail', 'imap-generic', 'mcdonalds-cn', 'luckin',
+    'meituan-paotui', 'meituan-waimai', 'eleme', 'uber-eats', 'doordash',
+    'zomato', 'mixue', 'didi', 'amap', 'baidu-map', 'tencent-map', 'uber',
+    'lyft', 'fliggy-flyai', 'stock-agent', 'local-skill-router',
   ]
 
   it('all six locales carry the 3 mcp.page catalog keys and all 25 mcp.catalog keys', () => {
@@ -286,5 +275,34 @@ describe('McpCatalog — locale files', () => {
     expect((frLocale as any).mcp.page.catalogTitle).toBe('Catalogue de services préconfiguré')
     expect((deLocale as any).mcp.page.catalogTitle).toBe('Vorkonfigurierter Dienstkatalog')
     expect((esLocale as any).mcp.page.catalogTitle).toBe('Catálogo de servicios preconfigurados')
+  })
+
+  it('all six locales carry every mcp.catalog.items key (44 items × name/description/scopes/auth) + the new region keys', () => {
+    const locales = [enLocale, zhHansLocale, jaLocale, frLocale, deLocale, esLocale]
+    expect(ITEM_IDS).toHaveLength(44)
+    for (const locale of locales) {
+      const items = (locale as any).mcp.catalog.items
+      expect(Object.keys(items)).toHaveLength(44)
+      for (const id of ITEM_IDS) {
+        for (const field of ['name', 'description', 'scopes', 'auth']) {
+          expect(items[id][field], `mcp.catalog.items.${id}.${field}`).toBeTruthy()
+        }
+      }
+      // Zomato is the only item with its own region label ("United States / India").
+      expect(items.zomato.regionLabel, 'mcp.catalog.items.zomato.regionLabel').toBeTruthy()
+      for (const key of ['regionBuiltin', 'regionGeneric', 'regionGlobal']) {
+        expect((locale as any).mcp.catalog[key], `mcp.catalog.${key}`).toBeTruthy()
+      }
+    }
+  })
+
+  it('the batch-1 workspace.mode.home/homeShort keys survive in all six locales', () => {
+    // Regression guard for the 2026-12-02 small-fixes batch: these 12 keys
+    // were added then and must not be lost by any later locale edit.
+    const locales = [enLocale, zhHansLocale, jaLocale, frLocale, deLocale, esLocale]
+    for (const locale of locales) {
+      expect((locale as any).workspace.mode.home, 'workspace.mode.home').toBeTruthy()
+      expect((locale as any).workspace.mode.homeShort, 'workspace.mode.homeShort').toBeTruthy()
+    }
   })
 })

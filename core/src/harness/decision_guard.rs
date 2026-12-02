@@ -31,7 +31,13 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 /// Schema version of this contract. Bump only with a migration.
-pub const GUARD_SCHEMA_VERSION: u32 = 1;
+///
+/// v2 (2026-12-02, harnessmm D1 §3.4): `GuardSpec`/`Receipt` each gain an
+/// `action_params_hash` binding the *concrete* parameter values, and
+/// `verify_guard` compares it right after `args_schema_hash` (see
+/// `MissReason::ParamsDrift`). v1 specs (`schema_version = 1`) fail closed
+/// with `VersionDrift`; there is no silent compatibility path.
+pub const GUARD_SCHEMA_VERSION: u32 = 2;
 
 /// FNV-1a 64-bit digest rendered as 16 lowercase hex chars.
 /// Both Rust and Python implementations must produce identical output.
@@ -205,6 +211,9 @@ pub enum MissReason {
     ModelDrift,
     EnvDrift,
     SchemaDrift,
+    /// v2: the concrete parameter values differ (see `action_params_hash`).
+    /// Shape drift is `SchemaDrift`; value drift is `ParamsDrift`.
+    ParamsDrift,
     VersionDrift,
 }
 
@@ -229,6 +238,12 @@ pub struct GuardSpec {
     pub model_identity: ModelIdentity,
     pub env_fingerprint: String,
     pub args_schema_hash: String,
+    /// v2: FNV-1a 64 over the *concrete* parameter bytes (not the schema).
+    /// Locks parameter values, not just their shape: any byte change in the
+    /// concrete parameters is a `ParamsDrift` miss ("a tiny parameter change
+    /// is a direct cache miss"). Computed by the caller from the exact bytes
+    /// it is about to execute; never normalised, never inferred.
+    pub action_params_hash: String,
     pub tool_versions: BTreeMap<String, String>,
     pub hazard_class: HazardClass,
     pub isolation_scope: IsolationScope,
@@ -246,6 +261,10 @@ pub struct Receipt {
     pub observed_model_identity: ModelIdentity,
     pub observed_env_fingerprint: String,
     pub observed_args_schema_hash: String,
+    /// v2: FNV-1a 64 over the concrete parameter bytes observed right now.
+    /// Compared against `spec.action_params_hash` immediately after the
+    /// schema comparison (see `verify_guard`).
+    pub observed_action_params_hash: String,
     pub observed_tool_versions: BTreeMap<String, String>,
     pub observed_scope: IsolationScope,
     /// Injected clock; this module never reads the system clock.
@@ -319,6 +338,12 @@ fn miss(reason: MissReason, confidence: f64) -> GuardVerdict {
 
 /// The single guard predicate. Checks are ordered so that the cheapest and most
 /// safety-critical failures surface first. Every failure is fail-closed.
+///
+/// Order (v2, 12 steps; harnessmm D1 §3.4): schema_version → new_evidence →
+/// selector_abstain → expired → hazard → scope → confidence → model → env →
+/// schema → **params (v2)** → versions. The order is part of the contract:
+/// `scripts/guard_contract_reference.py --check-rust` enforces it, and the
+/// Python reference must fail in the same order for the same rejection.
 pub fn verify_guard(spec: &GuardSpec, receipt: &Receipt) -> GuardVerdict {
     let confidence = spec.confidence;
 
@@ -354,6 +379,15 @@ pub fn verify_guard(spec: &GuardSpec, receipt: &Receipt) -> GuardVerdict {
     }
     if spec.args_schema_hash != receipt.observed_args_schema_hash {
         return miss(MissReason::SchemaDrift, confidence);
+    }
+    // v2: concrete parameter values. Deliberately placed after the schema
+    // comparison and before the tool-version comparison (harnessmm D1 §3.4):
+    // shape drift reports first, value drift second, version drift last.
+    // Must NOT move before the hazard check: "cheapest and most
+    // safety-critical first" would otherwise lose the "block high-risk
+    // first" semantics.
+    if spec.action_params_hash != receipt.observed_action_params_hash {
+        return miss(MissReason::ParamsDrift, confidence);
     }
     if spec.tool_versions != receipt.observed_tool_versions {
         return miss(MissReason::VersionDrift, confidence);
@@ -409,6 +443,7 @@ mod tests {
             model_identity: model(),
             env_fingerprint: env_digest(),
             args_schema_hash: args_schema_hash("{\"cmd\":\"cargo test\"}"),
+            action_params_hash: fnv1a64_hex("{\"prompt\":\"run the test suite\"}"),
             tool_versions: versions(),
             hazard_class: HazardClass::ReadOnly,
             isolation_scope: IsolationScope::Personal,
@@ -424,6 +459,7 @@ mod tests {
             observed_model_identity: model(),
             observed_env_fingerprint: env_digest(),
             observed_args_schema_hash: args_schema_hash("{\"cmd\":\"cargo test\"}"),
+            observed_action_params_hash: fnv1a64_hex("{\"prompt\":\"run the test suite\"}"),
             observed_tool_versions: versions(),
             observed_scope: IsolationScope::Personal,
             now_ms: 1_000,
@@ -476,6 +512,39 @@ mod tests {
             a, b,
             "semantically equal but different bytes must be a miss"
         );
+    }
+
+    #[test]
+    fn params_hash_is_byte_level_not_semantic() {
+        // v2: a tiny change in the concrete parameter *values* is a miss,
+        // even when the parameter *shape* (schema) is unchanged.
+        let a = fnv1a64_hex("{\"prompt\":\"run the test suite\"}");
+        let b = fnv1a64_hex("{\"prompt\":\"run the test suits\"}");
+        assert_ne!(a, b, "one changed parameter value must be a miss");
+        let verdict = verify_guard(
+            &GuardSpec {
+                action_params_hash: b,
+                ..spec()
+            },
+            &receipt(),
+        );
+        assert_eq!(verdict.decision, GuardDecision::Miss);
+        assert_eq!(verdict.reason, MissReason::ParamsDrift);
+    }
+
+    #[test]
+    fn v1_spec_is_rejected_by_version_drift() {
+        // v2 bump is fail-closed: a v1 spec (schema_version = 1) is never
+        // silently accepted, even when every other check would pass.
+        let verdict = verify_guard(
+            &GuardSpec {
+                schema_version: 1,
+                ..spec()
+            },
+            &receipt(),
+        );
+        assert_eq!(verdict.decision, GuardDecision::Miss);
+        assert_eq!(verdict.reason, MissReason::VersionDrift);
     }
 
     #[test]
@@ -570,9 +639,51 @@ mod tests {
                 MissReason::LowConfidence,
             ),
             (
-                "schema version drift",
+                "params drift",
                 GuardSpec {
-                    schema_version: 2,
+                    action_params_hash: "2222222222222222".into(),
+                    ..base.clone()
+                },
+                base_receipt.clone(),
+                MissReason::ParamsDrift,
+            ),
+            (
+                "params checked after schema",
+                GuardSpec {
+                    args_schema_hash: "1111111111111111".into(),
+                    action_params_hash: "2222222222222222".into(),
+                    ..base.clone()
+                },
+                base_receipt.clone(),
+                MissReason::SchemaDrift,
+            ),
+            (
+                "params checked before versions",
+                GuardSpec {
+                    action_params_hash: "2222222222222222".into(),
+                    tool_versions: {
+                        let mut m = versions();
+                        m.insert("core".into(), "0.2.23".into());
+                        m
+                    },
+                    ..base.clone()
+                },
+                base_receipt.clone(),
+                MissReason::ParamsDrift,
+            ),
+            (
+                "schema version drift (v1 spec)",
+                GuardSpec {
+                    schema_version: 1,
+                    ..base.clone()
+                },
+                base_receipt.clone(),
+                MissReason::VersionDrift,
+            ),
+            (
+                "schema version drift (future spec)",
+                GuardSpec {
+                    schema_version: 3,
                     ..base.clone()
                 },
                 base_receipt.clone(),

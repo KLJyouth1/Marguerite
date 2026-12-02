@@ -16,6 +16,7 @@ import {
   toPackResult,
   type OfficeFormat,
 } from './office'
+import { executeArkPack } from './arkExecutor'
 
 /** 一次「为什么选这个包」的可解释记录。 */
 export interface PackSelectionRecord {
@@ -324,6 +325,23 @@ export function useCapabilityPacks() {
         state.value.error = message
         return result
       }
+    }
+
+    // 方舟包：走 webui 侧 ark 执行器（arkExecutor.ts），不走 packs.execute RPC ——
+    // core 的 packs.rs 目前没有 ark 处理器（待 Windows 联调）；执行器经
+    // workspace.file.write/read 把阶段文档写回本地 ark/，再对写回内容判定检查点。
+    if (pack.domain === 'ark') {
+      const result = await executeArkPack({
+        pack,
+        action: state.value.activeActionId,
+        params: state.value.params,
+        projectPath: options.projectPath || '',
+        rpc: useRpcStore(),
+      })
+      state.value.result = result
+      state.value.status = result.ok ? 'done' : 'failed'
+      if (!result.ok) state.value.error = result.error || result.code || ''
+      return result
     }
 
     try {
