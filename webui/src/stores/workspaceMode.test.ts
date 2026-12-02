@@ -8,28 +8,44 @@ import {
   workspaceModeForPath,
 } from './workspaceMode'
 
+/** ModesView's key — the single source of truth since A-08. */
+const STORAGE_KEY = 'marguerite.modes.mode.v1'
+/** Pre-A-08 key: read once for migration, then removed. */
+const LEGACY_STORAGE_KEY = 'marguerite.workspaceMode.v1'
+
 beforeEach(() => {
   localStorage.clear()
   setActivePinia(createPinia())
 })
 
 describe('workspace modes', () => {
-  it('declares the three product-level workbenches exactly once', () => {
-    expect(WORKSPACE_MODES.map(mode => mode.id)).toEqual(['megvideo', 'work', 'code'])
-    expect(new Set(WORKSPACE_MODES.map(mode => mode.defaultRoute)).size).toBe(3)
+  it('declares the four unified modes exactly once', () => {
+    expect(WORKSPACE_MODES.map(mode => mode.id)).toEqual(['video', 'office', 'coding', 'home'])
+    expect(new Set(WORKSPACE_MODES.map(mode => mode.defaultRoute)).size).toBe(4)
     for (const mode of WORKSPACE_MODES) {
-      expect(mode.ownedPrefixes.length).toBeGreaterThan(0)
-      expect(mode.items.length).toBeGreaterThan(0)
+      if (mode.id === 'home') {
+        // Home is the mode chooser, not a workbench: no owned routes, no
+        // workbench destinations.
+        expect(mode.ownedPrefixes).toEqual([])
+        expect(mode.items).toEqual([])
+      } else {
+        expect(mode.ownedPrefixes.length).toBeGreaterThan(0)
+        expect(mode.items.length).toBeGreaterThan(0)
+      }
     }
   })
 
   it('infers the workbench from an unambiguous restored route', () => {
-    expect(workspaceModeForPath('/studio')).toBe('megvideo')
-    expect(workspaceModeForPath('/design')).toBe('megvideo')
-    expect(workspaceModeForPath('/task')).toBe('work')
-    expect(workspaceModeForPath('/knowledge')).toBe('work')
-    expect(workspaceModeForPath('/editor')).toBe('code')
-    expect(workspaceModeForPath('/computer-use')).toBe('code')
+    expect(workspaceModeForPath('/studio')).toBe('video')
+    expect(workspaceModeForPath('/design')).toBe('video')
+    expect(workspaceModeForPath('/task')).toBe('office')
+    expect(workspaceModeForPath('/knowledge')).toBe('office')
+    expect(workspaceModeForPath('/editor')).toBe('coding')
+    expect(workspaceModeForPath('/computer-use')).toBe('coding')
+    expect(workspaceModeForPath('/modes/coding')).toBe('coding')
+    expect(workspaceModeForPath('/modes/video')).toBe('video')
+    expect(workspaceModeForPath('/modes')).toBeNull()
+    expect(workspaceModeForPath('/modes/unknown')).toBeNull()
   })
 
   it('leaves the chosen mode alone on shared surfaces', () => {
@@ -37,28 +53,29 @@ describe('workspace modes', () => {
     expect(workspaceModeForPath('/artifacts')).toBeNull()
     expect(workspaceModeForPath('/capabilities-hub')).toBeNull()
     const store = useWorkspaceModeStore()
-    store.setMode('megvideo')
+    store.setMode('video')
     store.syncFromPath('/artifacts')
-    expect(store.mode).toBe('megvideo')
+    expect(store.mode).toBe('video')
   })
 
   it('persists an explicit switch and survives a fresh store instance', () => {
     const store = useWorkspaceModeStore()
-    expect(store.mode).toBe('megvideo')
-    store.setMode('code')
-    expect(store.mode).toBe('code')
-    expect(localStorage.getItem('marguerite.workspaceMode.v1')).toBe('code')
+    expect(store.mode).toBe('video')
+    store.setMode('coding')
+    expect(store.mode).toBe('coding')
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('coding')
+    expect(localStorage.getItem(LEGACY_STORAGE_KEY)).toBeNull()
 
     setActivePinia(createPinia())
-    expect(useWorkspaceModeStore().mode).toBe('code')
+    expect(useWorkspaceModeStore().mode).toBe('coding')
   })
 
   it('reconciles a restored route over a stale stored mode', () => {
     const store = useWorkspaceModeStore()
-    store.setMode('work')
+    store.setMode('office')
     store.syncFromPath('/studio')
-    expect(store.mode).toBe('megvideo')
-    expect(localStorage.getItem('marguerite.workspaceMode.v1')).toBe('megvideo')
+    expect(store.mode).toBe('video')
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('video')
   })
 
   it('never treats shared surfaces as owned by a workbench', () => {
@@ -71,7 +88,7 @@ describe('workspace modes', () => {
       '/settings',
       '/account',
     ]
-    for (const id of ['megvideo', 'work', 'code'] as const) {
+    for (const id of ['video', 'office', 'coding', 'home'] as const) {
       for (const path of shared) {
         expect(store.ownsPath(path, id), `${id} must not own ${path}`).toBe(false)
       }
@@ -80,14 +97,40 @@ describe('workspace modes', () => {
 
   it('matches owned route prefixes on segment boundaries', () => {
     const store = useWorkspaceModeStore()
-    expect(store.ownsPath('/task', 'work')).toBe(true)
-    expect(store.ownsPath('/task/123', 'work')).toBe(true)
-    expect(store.ownsPath('/task-archive', 'work')).toBe(false)
-    expect(store.ownsPath('/editor', 'code')).toBe(true)
-    expect(store.ownsPath('/editor-old', 'code')).toBe(false)
+    expect(store.ownsPath('/task', 'office')).toBe(true)
+    expect(store.ownsPath('/task/123', 'office')).toBe(true)
+    expect(store.ownsPath('/task-archive', 'office')).toBe(false)
+    expect(store.ownsPath('/editor', 'coding')).toBe(true)
+    expect(store.ownsPath('/editor-old', 'coding')).toBe(false)
+    expect(store.ownsPath('/studio', 'home')).toBe(false)
   })
 
-  it('falls back to MegVideo for an unknown id without throwing', () => {
-    expect(workspaceModeDef('unknown' as never).id).toBe('megvideo')
+  it('falls back to Video for an unknown id without throwing', () => {
+    expect(workspaceModeDef('unknown' as never).id).toBe('video')
+  })
+
+  it('migrates the legacy key once and prefers the new key', () => {
+    const cases = [
+      ['megvideo', 'video'],
+      ['work', 'office'],
+      ['code', 'coding'],
+    ] as const
+    for (const [legacy, next] of cases) {
+      localStorage.clear()
+      setActivePinia(createPinia())
+      localStorage.setItem(LEGACY_STORAGE_KEY, legacy)
+      expect(useWorkspaceModeStore().mode).toBe(next)
+      expect(localStorage.getItem(STORAGE_KEY)).toBe(next)
+      expect(localStorage.getItem(LEGACY_STORAGE_KEY)).toBeNull()
+    }
+
+    // A stored new key wins over a stale legacy value; the legacy row is
+    // only consumed by migration, so it is left alone on this boot.
+    localStorage.clear()
+    setActivePinia(createPinia())
+    localStorage.setItem(STORAGE_KEY, 'coding')
+    localStorage.setItem(LEGACY_STORAGE_KEY, 'megvideo')
+    expect(useWorkspaceModeStore().mode).toBe('coding')
+    expect(localStorage.getItem(LEGACY_STORAGE_KEY)).toBe('megvideo')
   })
 })
