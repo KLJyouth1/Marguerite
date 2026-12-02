@@ -264,15 +264,18 @@ function loadStoredMode(): ModeId | null {
   try {
     const raw = window.localStorage.getItem(MODE_STORAGE_KEY)
     return raw !== null && isModeId(raw) ? raw : null
-  } catch {
+  } catch (error) {
+    // 本机存储不可读时回落到默认模式；记一条告警便于排查，不打断页面。
+    console.warn('[F10] stored mode read failed', error)
     return null
   }
 }
 function saveStoredMode(next: ModeId): void {
   try {
     window.localStorage.setItem(MODE_STORAGE_KEY, next)
-  } catch {
-    /* 本机存储不可用时模式只留在内存里，不报错。 */
+  } catch (error) {
+    // 本机存储不可写时模式只留在内存里；记一条告警，不弹提示。
+    console.warn('[F10] stored mode save failed', error)
   }
 }
 

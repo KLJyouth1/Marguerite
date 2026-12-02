@@ -172,8 +172,10 @@ function readStoredMode(): WorkspaceModeId {
       try {
         localStorage.setItem(STORAGE_KEY, mapped)
         localStorage.removeItem(LEGACY_STORAGE_KEY)
-      } catch {
-        /* Best-effort: the mode still lives in memory this boot. */
+      } catch (error) {
+        // Best-effort: the mode still lives in memory this boot. Surface the
+        // failed migration write so a persistent storage problem is visible.
+        console.warn('[F10] workspace mode migration write failed', error)
       }
       return mapped
     }

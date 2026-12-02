@@ -1,6 +1,6 @@
 {
   "_policy": "每个 add/prune/update/renew 必须有 change_log 审计；条目数不得超过 baseline_cap。到期未处理或 renew_count>1 判红。",
-  "baseline_cap": 1105,
+  "baseline_cap": 1107,
   "entries": [
     {
       "file": "core/src/agent/bloom_cache.rs",
@@ -4702,6 +4702,15 @@
     },
     {
       "file": "server/app/governance/engine.py",
+      "line_pattern": "20",
+      "reason": "L1 自动扫描历史的默认分页大小 20，与路由层默认值一致；是接口默认值而非可配置业务参数，登记挂账",
+      "owner": "server",
+      "since": "2026-12-02",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/engine.py",
       "line_pattern": "50",
       "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
       "owner": "pet-feature",
@@ -4720,6 +4729,15 @@
     },
     {
       "file": "server/app/governance/router.py",
+      "line_pattern": "20",
+      "reason": "审核 L1 结果接口的分页默认值 20（上限 50）；是接口默认值，登记挂账",
+      "owner": "server",
+      "since": "2026-12-02",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/router.py",
       "line_pattern": "200",
       "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
       "owner": "pet-feature",
@@ -4733,6 +4751,15 @@
       "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
       "owner": "pet-feature",
       "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/router.py",
+      "line_pattern": "50",
+      "reason": "用户列表接口的分页默认值 50（上限 100）；是接口默认值，登记挂账",
+      "owner": "server",
+      "since": "2026-12-02",
       "expires": "2026-12-31",
       "renew_count": 0
     },
@@ -4787,6 +4814,15 @@
       "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
       "owner": "pet-feature",
       "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/store.py",
+      "line_pattern": "20",
+      "reason": "L1 扫描列表查询的默认分页大小 20，与引擎层默认值一致；是查询默认值，登记挂账",
+      "owner": "server",
+      "since": "2026-12-02",
       "expires": "2026-12-31",
       "renew_count": 0
     },
@@ -5435,6 +5471,15 @@
       "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
       "owner": "pet-feature",
       "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "website/admin/review-skills.html",
+      "line_pattern": "0.42s",
+      "reason": "文本框占位示例里的测试耗时样例文字（12 passed in 0.42s），是示例文案不是程序数值",
+      "owner": "website",
+      "since": "2026-12-02",
       "expires": "2026-12-31",
       "renew_count": 0
     },
@@ -7663,15 +7708,6 @@
     },
     {
       "file": "webui/src/components/marguerite/ModesView.vue",
-      "line_pattern": "1200",
-      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
-      "owner": "pet-feature",
-      "since": "2026-11-30",
-      "expires": "2026-12-31",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/marguerite/ModesView.vue",
       "line_pattern": "1500",
       "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
       "owner": "pet-feature",
@@ -7699,43 +7735,7 @@
     },
     {
       "file": "webui/src/components/marguerite/ModesView.vue",
-      "line_pattern": "2400",
-      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
-      "owner": "pet-feature",
-      "since": "2026-11-30",
-      "expires": "2026-12-31",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/marguerite/ModesView.vue",
-      "line_pattern": "2600",
-      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
-      "owner": "pet-feature",
-      "since": "2026-11-30",
-      "expires": "2026-12-31",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/marguerite/ModesView.vue",
       "line_pattern": "300",
-      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
-      "owner": "pet-feature",
-      "since": "2026-11-30",
-      "expires": "2026-12-31",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/marguerite/ModesView.vue",
-      "line_pattern": "600",
-      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
-      "owner": "pet-feature",
-      "since": "2026-11-30",
-      "expires": "2026-12-31",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/marguerite/ModesView.vue",
-      "line_pattern": "900",
       "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
       "owner": "pet-feature",
       "since": "2026-11-30",
@@ -7757,6 +7757,15 @@
       "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
       "owner": "pet-feature",
       "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/TestResultsTable.vue",
+      "line_pattern": "1000",
+      "reason": "毫秒转秒的进率 1000，用于时长展示的单位换算；单位换算常量，登记挂账",
+      "owner": "webui",
+      "since": "2026-12-02",
       "expires": "2026-12-31",
       "renew_count": 0
     },
@@ -8177,15 +8186,6 @@
     {
       "file": "webui/src/components/marguerite/mcpCatalogData.ts",
       "line_pattern": "https://work.weixin.qq.com/nl/index/aicli",
-      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
-      "owner": "pet-feature",
-      "since": "2026-11-30",
-      "expires": "2026-12-31",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
-      "line_pattern": "ubereats.com/mcp",
       "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
       "owner": "pet-feature",
       "since": "2026-11-30",
@@ -9396,6 +9396,24 @@
       "owner": "webui",
       "since": "2026-11-04",
       "expires": "2026-12-04",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/utils/testResults.ts",
+      "line_pattern": "1000",
+      "reason": "秒转毫秒的进率 1000，用于解析测试摘要里的时长；单位换算常量，登记挂账",
+      "owner": "webui",
+      "since": "2026-12-02",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/utils/testResults.ts",
+      "line_pattern": "3",
+      "reason": "正则捕获组序号 m[3]，用于取测试输出行里的时长片段；是组序号不是业务数值",
+      "owner": "webui",
+      "since": "2026-12-02",
+      "expires": "2026-12-31",
       "renew_count": 0
     },
     {
@@ -13798,8 +13816,148 @@
       "evidence": "docs/agents/04-gotchas.md",
       "reviewer": "gate-fixer",
       "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "600",
+      "reason": "合并远程后扫描不再命中该字面量（ModesView 已按当前行为重写），条目释放",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "900",
+      "reason": "合并远程后扫描不再命中该字面量（ModesView 已按当前行为重写），条目释放",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "1200",
+      "reason": "合并远程后扫描不再命中该字面量（ModesView 已按当前行为重写），条目释放",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "2400",
+      "reason": "合并远程后扫描不再命中该字面量（ModesView 已按当前行为重写），条目释放",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "2600",
+      "reason": "合并远程后扫描不再命中该字面量（ModesView 已按当前行为重写），条目释放",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "ubereats.com/mcp",
+      "reason": "合并后目录数据不再命中该地址字面量，条目释放",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/engine.py",
+      "line_pattern": "20",
+      "reason": "L1 自动扫描历史的默认分页大小 20，与路由层默认值一致；是接口默认值而非可配置业务参数，登记挂账",
+      "source_check": "server/app/governance/engine.py:286",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/router.py",
+      "line_pattern": "20",
+      "reason": "审核 L1 结果接口的分页默认值 20（上限 50）；是接口默认值，登记挂账",
+      "source_check": "server/app/governance/router.py:294",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/router.py",
+      "line_pattern": "50",
+      "reason": "用户列表接口的分页默认值 50（上限 100）；是接口默认值，登记挂账",
+      "source_check": "server/app/governance/router.py:294",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/store.py",
+      "line_pattern": "20",
+      "reason": "L1 扫描列表查询的默认分页大小 20，与引擎层默认值一致；是查询默认值，登记挂账",
+      "source_check": "server/app/governance/store.py:248",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
+    },
+    {
+      "action": "add",
+      "file": "website/admin/review-skills.html",
+      "line_pattern": "0.42s",
+      "reason": "文本框占位示例里的测试耗时样例文字（12 passed in 0.42s），是示例文案不是程序数值",
+      "source_check": "website/admin/review-skills.html:127",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/TestResultsTable.vue",
+      "line_pattern": "1000",
+      "reason": "毫秒转秒的进率 1000，用于时长展示的单位换算；单位换算常量，登记挂账",
+      "source_check": "webui/src/components/marguerite/TestResultsTable.vue:86",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/utils/testResults.ts",
+      "line_pattern": "3",
+      "reason": "正则捕获组序号 m[3]，用于取测试输出行里的时长片段；是组序号不是业务数值",
+      "source_check": "webui/src/utils/testResults.ts:118",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/utils/testResults.ts",
+      "line_pattern": "1000",
+      "reason": "秒转毫秒的进率 1000，用于解析测试摘要里的时长；单位换算常量，登记挂账",
+      "source_check": "webui/src/utils/testResults.ts:173",
+      "evidence": "docs/design/2026-12-02-three-surfaces-upgrade-plan.md#合并后门禁处置",
+      "reviewer": "harness",
+      "date": "2026-12-02"
     }
   ],
   "raised_by": "gate-fixer",
-  "raised_reason": "设计稿落地批次（桌面宠物/浮窗）新增常量登记所需；上限随条目数等量扩容"
+  "raised_reason": "设计稿落地批次（桌面宠物/浮窗）新增常量登记所需；上限随条目数等量扩容；2026-12-02 合并远程后登记其新代码字面量 8 条、释放不再命中的失效条目 6 条，上限随条目数等量调整"
 }

@@ -50,7 +50,7 @@
 
 - `webui/src/App.vue`（2897 行）全文检索：`MallowPetWindow` 0 处。主窗口不挂桌宠。
 - 唯一挂载：`webui/src/views/MallowPetView.vue:15`，在路由 `/mallow-pet` 下全屏挂
-  `MallowPetWindow`（`.mallow-pet-view` 100%×100%、背景透明，`:60-63`）。
+  `MallowPetWindow`（`.mallow-pet-view` 为 `100%×100%`、背景透明，`:60-63`）。
   该路由由 `webui/src/router/desktopRoutes.ts` 注册，仅 `platform.capabilities.isDesktop`
   时生效；App.vue 的无壳路由名单里有 `mallow-pet`。
 - 主窗口只在启动时调命令建窗：App.vue `:2536-2545`，偏好 visible 且在桌面壳里时

@@ -677,7 +677,7 @@ mod tests {
         ModelIdentity {
             provider: "deepseek".into(),
             model: "deepseek-chat".into(),
-            revision: "2026-10-31".into(),
+            revision: "provider:2026-10-31".into(),
             quantization: "fp8".into(),
             context,
         }
@@ -699,7 +699,7 @@ mod tests {
                 "model": {
                     "provider": "deepseek",
                     "model": "deepseek-chat",
-                    "revision": "2026-10-31",
+                    "revision": "provider:2026-10-31",
                     "quantization": "fp8",
                     "context": {
                         "context_window": "131072",
@@ -713,7 +713,7 @@ mod tests {
                 "model": {
                     "provider": "deepseek",
                     "model": "deepseek-chat",
-                    "revision": "2026-10-31",
+                    "revision": "provider:2026-10-31",
                     "quantization": "fp8",
                     "context": {
                         "context_window": "131072",
@@ -950,9 +950,12 @@ mod tests {
         }
     }
 
+    /// One recorded dispatcher call: `(action_name, args)`.
+    type RecordedCall = (String, HashMap<String, String>);
+
     #[derive(Clone, Default)]
     struct FakeDispatcher {
-        calls: std::sync::Arc<Mutex<Vec<(String, HashMap<String, String>)>>>,
+        calls: std::sync::Arc<Mutex<Vec<RecordedCall>>>,
     }
 
     #[async_trait]

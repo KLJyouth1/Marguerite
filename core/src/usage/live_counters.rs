@@ -374,9 +374,20 @@ mod tests {
         }
     }
 
+    /// 进程内注册表是全局状态，而测试并行执行：一个用例清表会抹掉另一个用例
+    /// 刚登记的 run。本模块的测试因此必须串行——开头调用 `serial_reset()`，
+    /// 返回的守卫持有到用例结束。锁若被恐慌的用例污染，照常取出继续用。
+    static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn serial_reset() -> std::sync::MutexGuard<'static, ()> {
+        let guard = SERIAL.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        reset_for_tests();
+        guard
+    }
+
     #[test]
     fn start_and_observe_advance_counters() {
-        reset_for_tests();
+        let _serial = serial_reset();
         start_run("run-obs-1", "ws.s1", Some(1_000));
         observe(Some("run-obs-1"), "ws.s1", "deepseek-v4-flash", &usage(100, 20));
         let snap = snapshot("run-obs-1").expect("run 已登记");
@@ -388,7 +399,7 @@ mod tests {
 
     #[test]
     fn observe_without_registered_run_is_noop() {
-        reset_for_tests();
+        let _serial = serial_reset();
         observe(Some("run-ghost"), "ws.s1", "m", &usage(10, 5));
         assert_eq!(snapshot("run-ghost"), None);
         // 未带 run_id 的调用（普通对话路径）也不登记、不报错。
@@ -397,7 +408,7 @@ mod tests {
 
     #[test]
     fn budget_warn_fires_once_at_80_percent() {
-        reset_for_tests();
+        let _serial = serial_reset();
         start_run("run-warn", "ws.s1", Some(100));
         // 80 token = 80% → 第一帧带 budget.warn
         observe(Some("run-warn"), "ws.s1", "m", &usage(60, 20));
@@ -413,7 +424,7 @@ mod tests {
 
     #[test]
     fn budget_exhausted_fires_at_100_percent() {
-        reset_for_tests();
+        let _serial = serial_reset();
         start_run("run-exh", "ws.s1", Some(100));
         observe(Some("run-exh"), "ws.s1", "m", &usage(70, 30));
         let snap = snapshot("run-exh").expect("run 已登记");
@@ -424,7 +435,7 @@ mod tests {
 
     #[test]
     fn no_budget_means_no_threshold_fields_fired() {
-        reset_for_tests();
+        let _serial = serial_reset();
         start_run("run-nobudget", "ws.s1", None);
         observe(Some("run-nobudget"), "ws.s1", "m", &usage(500, 500));
         let snap = snapshot("run-nobudget").expect("run 已登记");
@@ -435,7 +446,7 @@ mod tests {
 
     #[test]
     fn finalize_marks_terminal_and_reconciles_zero_tail_delta() {
-        reset_for_tests();
+        let _serial = serial_reset();
         start_run("run-final", "ws.s1", None);
         observe(Some("run-final"), "ws.s1", "m", &usage(30, 12));
         let out = finalize("run-final");
@@ -469,14 +480,14 @@ mod tests {
 
     #[test]
     fn finalize_unknown_run_reports_error() {
-        reset_for_tests();
+        let _serial = serial_reset();
         let out = finalize("run-never-started");
         assert_eq!(out["ok"], false);
     }
 
     #[test]
     fn snapshot_for_session_returns_latest_run() {
-        reset_for_tests();
+        let _serial = serial_reset();
         start_run("run-a", "ws.session-1", None);
         start_run("run-b", "ws.session-1", None);
         observe(Some("run-b"), "ws.session-1", "m", &usage(10, 10));
@@ -486,7 +497,7 @@ mod tests {
 
     #[test]
     fn rpc_run_live_accepts_run_id_and_session() {
-        reset_for_tests();
+        let _serial = serial_reset();
         start_run("run-rpc", "ws.s9", None);
         let by_run = rpc_run_live(&json!({ "runId": "run-rpc" }));
         assert_eq!(by_run["ok"], true);
@@ -500,7 +511,7 @@ mod tests {
 
     #[test]
     fn registry_is_bounded_and_evicts_oldest() {
-        reset_for_tests();
+        let _serial = serial_reset();
         for i in 0..(MAX_RUNS + 8) {
             start_run(&format!("run-evict-{i}"), "ws.s1", None);
         }
