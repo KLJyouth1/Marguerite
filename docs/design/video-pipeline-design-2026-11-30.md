@@ -59,7 +59,7 @@ Marguerite 的视频生成提供方未定——本稿只定工作流，不定提
 
 ## 5. 诚实边界（与冲刺视频批一致）
 
-- `packs.execute` RPC 在 core 未实现，真实生成一次没跑过——本稿是工作流设计，
+- `packs.execute` RPC 已实现、真实生成未跑通——本稿是工作流设计，
   不代表生成已通。前端链路（useVideoGeneration）诚实表现为：
   生成服务未就绪时节点 failed + 横幅，不假装成功。
 - provider、密钥位置、落盘位置已交 Muse 定（Noah，2026-11-29 晚授权），并行开工中（staged，未推）；定之前不接任何真实生成提供方，不写任何 provider 的名字进代码。

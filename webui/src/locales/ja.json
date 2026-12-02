@@ -11614,7 +11614,9 @@
       "work": "Work オフィス",
       "workShort": "Work",
       "code": "Code エンジニアリング",
-      "codeShort": "Code"
+      "codeShort": "Code",
+      "home": "Home 概要",
+      "homeShort": "Home"
     },
     "nav": {
       "primaryLabel": "ワークスペースナビ",

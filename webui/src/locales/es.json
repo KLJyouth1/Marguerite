@@ -11614,7 +11614,9 @@
       "work": "Oficina Work",
       "workShort": "Work",
       "code": "Ingeniería Code",
-      "codeShort": "Code"
+      "codeShort": "Code",
+      "home": "Inicio Home",
+      "homeShort": "Home"
     },
     "nav": {
       "primaryLabel": "Navegación del espacio de trabajo",

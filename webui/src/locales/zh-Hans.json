@@ -11614,7 +11614,9 @@
       "work": "Work 办公",
       "workShort": "办公",
       "code": "Code 工程",
-      "codeShort": "工程"
+      "codeShort": "工程",
+      "home": "Home 首页",
+      "homeShort": "首页"
     },
     "nav": {
       "primaryLabel": "工作台导航",
