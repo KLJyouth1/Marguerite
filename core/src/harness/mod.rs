@@ -27,6 +27,7 @@
 
 pub mod checkpoint;
 pub mod decision_guard;
+pub mod decision_reuse;
 pub mod dispatch;
 pub mod distill;
 pub mod dsh_bridge;

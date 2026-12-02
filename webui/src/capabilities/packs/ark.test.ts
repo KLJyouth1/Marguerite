@@ -8,9 +8,9 @@ import { detectPackIntent } from './intents'
  * 协作方舟五个 Skill 的 pack 契约测试。
  *
  * 依据：`docs/design/collaboration-ark-2026-11-30.md` §2–§6（每个 Skill 的
- * 输入 / AI 任务 / 人决策点 / 输出 / 检查点）与落地计划阶段 1 验收标准：
- * 5 个 pack 定义文件齐全、字段与设计稿一一对应、检查点可在执行时逐项判定、
- * 人决策点有明确标注（AI 不会越权代决）。
+ * 输入 / AI 任务 / 人决策点 / 输出 / 检查点）与落地计划阶段 4 验收标准：
+ * 5 个 pack 已接线（执行器见 `./arkExecutor.ts`）、字段与设计稿一一对应、
+ * 检查点可在执行时逐项判定、人决策点有明确标注（AI 不会越权代决）。
  */
 describe('ark packs', () => {
   it('declares five skills, one per stage, in design order', () => {
@@ -37,11 +37,11 @@ describe('ark packs', () => {
     expect(findArkPack('ark-test')?.id).toBe('ark-test')
   })
 
-  it('marks every ark pack declared (definition only, no executor yet)', () => {
+  it('marks every ark pack wired (executor landed in stage 4)', () => {
     for (const pack of ARK_PACKS) {
-      expect(pack.status, pack.id).toBe('declared')
+      expect(pack.status, pack.id).toBe('wired')
       expect(pack.domain, pack.id).toBe('ark')
-      expect(pack.blockers?.length, pack.id).toBeGreaterThan(0)
+      expect(pack.blockers, pack.id).toBeUndefined()
     }
   })
 

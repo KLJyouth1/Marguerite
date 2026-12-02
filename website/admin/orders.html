@@ -86,19 +86,19 @@
   <h1 class="sec-title">订单</h1>
   <p class="sec-take">造血两条线（Pro 订阅、集市抽成）的钱从这里看。分成争议大多不是“比例吵架”，而是“收款人是谁、能不能改、多久到”这些程序问题，程序先写死、再上页。</p>
 </header>
-<p class="admin-src">数据来源：<strong>未接通</strong>：<code>/api/v1/admin/orders（列表 / 详情）</code>。支付与财务总览没有真实商户数据；第一版只能是“未接通”状态页 + 接口契约说明，不得展示示例订单、示例金额、示例分成。</p><p class="admin-src">可见角色：所有者、管理员、财务角色、只读角色；审核角色不可见金额与结算明细。</p>
+<p class="admin-src">数据来源：<strong>已接通</strong>：<code>GET /api/v1/admin/orders（列表 / 详情 / 导出）</code>。金额以订单表实际记录为准，不得展示示例订单、示例金额、示例分成。</p><p class="admin-src">可见角色：所有者、管理员、财务角色、只读角色；审核角色不可见金额与结算明细。</p>
 <h2>筛选</h2>
 <p><label>状态 <select disabled><option>全部</option><option>待支付</option><option>已支付</option><option>已退款</option></select></label>
 <label>品类 <select disabled><option>Pro 订阅订单</option><option>Skill 成交</option><option>模板成交</option></select></label>
 <label>时间 <input type="date" disabled></label>
-<button class="btn btn--sm" type="button" disabled>导出 CSV</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/orders（导出）</code></span></p>
+<a class="btn btn--sm" href="/api/v1/admin/orders/export">导出 CSV</a> <span class="admin-note">已接通：<code>GET /api/v1/admin/orders/export</code>；筛选参数 status / provider / plan_code（品类即计划编码），本页静态展示，筛选交互待 admin.js 接线</span></p>
 <h2>订单列表</h2>
 <div class="admin-table-wrap"><table class="admin-table">
 <thead><tr><th scope="col">订单号</th><th scope="col">买家</th><th scope="col">金额</th><th scope="col">状态</th><th scope="col">时间</th></tr></thead>
-<tbody><tr><td colspan="5">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>/api/v1/admin/orders</code></td></tr></tbody>
+<tbody><tr><td colspan="5">已接通：<code>GET /api/v1/admin/orders</code>；接口返回空数组时才显示“暂无记录”。</td></tr></tbody>
 </table></div>
 <h2>订单详情结构</h2>
-<p class="admin-note">点进一行才是详情页：订单基本信息 + 关联的订阅 / 发票 / 创作者分成记录。详情页待订单列表接口接通后开通。</p>
+<p class="admin-note">点进一行才是详情页：订单基本信息 + 状态变迁 + 支付事件 + 收据 + 退款 + 优惠券核销。详情接口已接通：<code>GET /api/v1/admin/orders/{id}</code>。</p>
 <h2>分成程序（先写死在页面说明区）</h2>
 <ul>
   <li>首次发布者为收款人、不可更改。</li>
@@ -109,7 +109,7 @@
 <p><a href="finance.html">去财务总览（渠道管理、结算总览、对账视图、提现管理）</a></p>
 
       </div>
-      <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；后台接口未接通时所有数据卡片只显示“未接通”。</p></noscript>
+      <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；无数据源的字段返回 null 并注明原因，不显示示例数据。</p></noscript>
     </div>
   </div>
 </main>

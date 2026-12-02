@@ -7,6 +7,12 @@
 做法）：每条记录含前一条的哈希，篡改任一条即断链；只追加，不修改、
 不删除。五元组：时间 / 操作人 / 动作 / 对象 / 结果，另加改前改后值
 与规则 id（设计稿 §6.5、§9）。
+
+D-09（2026-12-02）：同库新增 ``gv_announcements``（公告，flags.html /
+announcements.html 两处同源，不重复建表）、``gv_flags``（开关期望态——
+静态站无实时下发，存的是部署期期望态，下次发版生效）、
+``gv_admin_settings``（后台配置键值；商户号等只存不回显，密钥证书
+永不经此表）。建表同样幂等，由 ``ensure_schema`` 随引擎初始化建立。
 """
 
 from __future__ import annotations
@@ -158,6 +164,33 @@ CREATE TABLE IF NOT EXISTS gv_l1_scans (
 );
 CREATE INDEX IF NOT EXISTS idx_gv_l1_scans_item
     ON gv_l1_scans (item_id, created_at_ms);
+CREATE TABLE IF NOT EXISTS gv_announcements (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    channel TEXT NOT NULL DEFAULT 'site',
+    status TEXT NOT NULL CHECK (status IN ('draft', 'scheduled', 'published', 'retracted')),
+    author TEXT NOT NULL,
+    scheduled_at_ms INTEGER,
+    published_at_ms INTEGER,
+    retracted_at_ms INTEGER,
+    created_at_ms INTEGER NOT NULL,
+    updated_at_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gv_announcements_status
+    ON gv_announcements (status, created_at_ms);
+CREATE TABLE IF NOT EXISTS gv_flags (
+    key TEXT PRIMARY KEY,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    updated_by TEXT NOT NULL,
+    updated_at_ms INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS gv_admin_settings (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL,
+    updated_by TEXT NOT NULL,
+    updated_at_ms INTEGER NOT NULL
+);
 """
 
 

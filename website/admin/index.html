@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>总览雷达 — Marguerite 运营后台</title>
-<meta name="description" content="运营后台总览：早上 60 秒读完今天要干什么。无真实数据源的卡片一律标“未接通”。">
+<meta name="description" content="运营后台总览：早上 60 秒读完今天要干什么。无真实数据源的字段返回 null 并注明原因，不编造数字。">
 <link rel="canonical" href="index.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Marguerite">
@@ -86,24 +86,24 @@
   <h1 class="sec-title">总览雷达</h1>
   <p class="sec-take">早上 60 秒读完今天要干什么：今天有什么异常、有什么待办、趋势是涨是跌；深挖去报表页。</p>
 </header>
-<p class="admin-src">数据来源：<strong>未接通</strong>：<code>/api/v1/admin/overview（待审计数、举报计数、待结算计数、飞轮指标汇总）</code>。用量接口 <code>GET /api/v1/account/usage</code> 是用户自看口径，不能直接当全站用量卡片的数据源，须后端另给管理员汇总口径，未确认前相关卡片标“未接通（口径待确认）”。</p><p class="admin-src">可见角色：全部后台角色可见，但卡片按角色过滤：财务角色看不到用户举报明细卡，审核角色看不到结算金额卡。</p>
+<p class="admin-src">数据来源：<strong>已接通</strong>：<code>GET /api/v1/admin/overview（待审计数、举报计数、待结算计数、飞轮指标汇总）</code>。用量接口 <code>GET /api/v1/account/usage</code> 是用户自看口径，不能直接当全站用量卡片的数据源，管理员汇总口径未确认前，全站用量字段返回 null（口径待确认）。</p><p class="admin-src">可见角色：全部后台角色可见，但卡片按角色过滤：财务角色看不到用户举报明细卡，审核角色看不到结算金额卡。</p>
 <section class="admin-alert" aria-labelledby="alertTitle">
   <h2 id="alertTitle">异常提醒</h2>
-  <p><em class="admin-badge">未接通</em></p>
-  <p>异常提醒未接通：未处理争议、待验证身份、失败付款、队列积压超 3–5 工作日承诺、举报 1 个工作日未响应——有异常才置顶出现；无异常不写“一切正常”。需要的接口：<code>/api/v1/admin/overview</code>。</p>
+  <p><em class="admin-badge">已接通</em></p>
+  <p>异常提醒由 overview 的 alerts 字段提供：未处理举报超 24 小时、申诉时限 3 天内到期、近 7 天失败付款、待处理退款——有异常才置顶出现；无异常返回空列表，不写“一切正常”。接口：<code>GET /api/v1/admin/overview</code>。</p>
 </section>
 <h2>指标卡片</h2>
-<p class="admin-note">每张卡片 = 数值 + 同比 / 环比 + “去详情页”链接；无数据的卡片只显示标题与“未接通”，不显示 0、不显示示例曲线。</p>
+<p class="admin-note">每张卡片 = 数值 + 同比 / 环比 + “去详情页”链接；无数据的卡片只显示标题与原因说明，不显示 0、不显示示例曲线。</p>
 <div class="admin-grid">
-<section class="admin-card" aria-label="待审核 Skill 数"><h3>待审核 Skill 数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/skills</code></p><p><a href="review-skills.html">去 Skill 上架审核队列</a></p></section><section class="admin-card" aria-label="待处理举报数"><h3>待处理举报数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/skills</code></p><p><a href="review-skills.html">去审核队列</a></p></section><section class="admin-card" aria-label="待结算分成笔数"><h3>待结算分成笔数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/finance</code></p><p><a href="finance.html">去财务总览</a></p></section><section class="admin-card" aria-label="本周集市内容净增长"><h3>本周集市内容净增长</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/analytics</code></p><p><a href="analytics.html">去数据看板</a></p></section><section class="admin-card" aria-label="本周成交额与订阅数"><h3>本周成交额与订阅数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/analytics</code></p><p><a href="analytics.html">去数据看板</a></p></section><section class="admin-card" aria-label="分享链接转化"><h3>分享链接转化</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/analytics</code></p><p class="admin-note">飞轮验证指标。口径：分享链接点击 → 注册 → 安装 → 首个作品。</p><p><a href="analytics.html">去数据看板</a></p></section><section class="admin-card" aria-label="全站用量"><h3>全站用量</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/overview（管理员汇总口径待确认）</code></p><p class="admin-note">未接通（口径待确认）：用量接口是用户自看口径，未确认前不作全站用量卡片。</p></section>
+<section class="admin-card" aria-label="待审核 Skill 数"><h3>待审核 Skill 数</h3><p><em class="admin-badge">已接通</em></p><p class="admin-note">接口：<code>GET /api/v1/admin/review/skills</code>（已部署）</p><p><a href="review-skills.html">去 Skill 上架审核队列</a></p></section><section class="admin-card" aria-label="待处理举报数"><h3>待处理举报数</h3><p><em class="admin-badge">已接通</em></p><p class="admin-note">接口：<code>GET /api/v1/admin/review/reports</code>（已部署；此前页面误写 review/skills，D-09 已纠正）</p><p><a href="review-skills.html">去审核队列</a></p></section><section class="admin-card" aria-label="待结算分成笔数"><h3>待结算分成笔数</h3><p><em class="admin-badge">已接通</em></p><p class="admin-note">接口：<code>GET /api/v1/admin/finance</code>（已部署；待结算分成表未建，该字段返回 null 并注明原因，待处理退款取自真实记录）</p><p><a href="finance.html">去财务总览</a></p></section><section class="admin-card" aria-label="本周集市内容净增长"><h3>本周集市内容净增长</h3><p><em class="admin-badge">已接通</em></p><p class="admin-note">接口：<code>GET /api/v1/admin/analytics</code>（已部署）</p><p><a href="analytics.html">去数据看板</a></p></section><section class="admin-card" aria-label="本周成交额与订阅数"><h3>本周成交额与订阅数</h3><p><em class="admin-badge">已接通</em></p><p class="admin-note">接口：<code>GET /api/v1/admin/analytics</code>（已部署）</p><p><a href="analytics.html">去数据看板</a></p></section><section class="admin-card" aria-label="分享链接转化"><h3>分享链接转化</h3><p><em class="admin-badge">已接通</em></p><p class="admin-note">接口：<code>GET /api/v1/admin/analytics</code>（已部署；分享点击无追踪数据源，该字段返回 null 并注明原因）</p><p class="admin-note">飞轮验证指标。口径：分享链接点击 → 注册 → 安装 → 首个作品。</p><p><a href="analytics.html">去数据看板</a></p></section><section class="admin-card" aria-label="全站用量"><h3>全站用量</h3><p><em class="admin-badge">口径待确认</em></p><p class="admin-note">接口：<code>GET /api/v1/admin/overview</code>（已部署）；全站用量字段在口径确认前返回 null。</p><p class="admin-note">口径待确认：用量接口是用户自看口径，未确认前不作全站用量卡片。</p></section>
 </div>
 <h2>待办清单</h2>
-<p class="admin-note">按队列聚合，每项点开即到对应队列页；计数需接口，未接通前不显示件数。</p>
+<p class="admin-note">按队列聚合，每项点开即到对应队列页；计数由总览接口提供。</p>
 <ul class="admin-todos">
-  <li><a href="review-skills.html">Skill 上架审核队列</a> — 待人工复核的提交（计数未接通）</li>
-  <li><a href="review-demos.html">Demo 广场内容审核队列</a> — 待人工复核的作品（计数未接通）</li>
-  <li><a href="finance.html">分成结算</a> — 待结算分成（计数未接通）</li>
-  <li><a href="audit.html">审计日志</a> — 待复核的异常与申诉（计数未接通）</li>
+  <li><a href="review-skills.html">Skill 上架审核队列</a> — 待人工复核的提交（计数由 GET /api/v1/admin/overview 提供）</li>
+  <li><a href="review-demos.html">Demo 广场内容审核队列</a> — 待人工复核的作品（计数由 GET /api/v1/admin/overview 提供）</li>
+  <li><a href="finance.html">分成结算</a> — 待结算分成（计数由 GET /api/v1/admin/finance 提供）</li>
+  <li><a href="audit.html">审计日志</a> — 待复核的异常与申诉（计数由 GET /api/v1/admin/overview 提供）</li>
 </ul>
 <h2>快捷区</h2>
 <p class="admin-note">最近访问与已固定页面只存在本机浏览器里（localStorage），不依赖后端、不上传。</p>
@@ -114,7 +114,7 @@
 </div>
 
       </div>
-      <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；后台接口未接通时所有数据卡片只显示“未接通”。</p></noscript>
+      <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；无数据源的字段返回 null 并注明原因，不显示示例数据。</p></noscript>
     </div>
   </div>
 </main>

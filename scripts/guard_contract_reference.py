@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # =============================================================================
-# guard_contract_reference.py — GuardContract v1 的 Python 参考实现
+# guard_contract_reference.py — GuardContract v2 的 Python 参考实现
+# -----------------------------------------------------------------------------
+# v2 增量（harnessmm D1 §3.4，2026-12-02）：GuardSpec 与 Receipt 各增一个
+# action_params_hash，绑定*具体*参数值（非参数模式）；verify_guard 在
+# args_schema_hash 之后、tool_versions 之前比较它；MissReason 增 ParamsDrift；
+# schema_version 为 2。v1 规约（schema_version = 1）一律判 VersionDrift，
+# 不做静默兼容。v1 文件以本文件当时的版本为准，不再另存。
 # -----------------------------------------------------------------------------
 # 这个文件回答两个问题：
 #   1. `verify_guard` 在 Python 里到底怎么判？（Rust 与 Python 必须同判）
@@ -47,7 +53,9 @@ ROOT = HERE.parent
 RUST_CONTRACT = ROOT / "core" / "src" / "harness" / "decision_guard.rs"
 
 # Schema version of the contract. Must equal GUARD_SCHEMA_VERSION in Rust.
-GUARD_SCHEMA_VERSION = 1
+# v2 (2026-12-02): action_params_hash binds concrete parameter values;
+# see MissReason.PARAMS_DRIFT.
+GUARD_SCHEMA_VERSION = 2
 
 
 # ---------------------------------------------------------------------------
@@ -164,6 +172,8 @@ class MissReason(str, Enum):
     MODEL_DRIFT = "model_drift"
     ENV_DRIFT = "env_drift"
     SCHEMA_DRIFT = "schema_drift"
+    # v2: the concrete parameter values differ (shape drift is SCHEMA_DRIFT).
+    PARAMS_DRIFT = "params_drift"
     VERSION_DRIFT = "version_drift"
 
 
@@ -224,6 +234,9 @@ class GuardSpec:
     model_identity: ModelIdentity
     env_fingerprint: str
     args_schema_hash: str
+    # v2: FNV-1a 64 over the *concrete* parameter bytes (not the schema).
+    # Locks parameter values, not just their shape.
+    action_params_hash: str
     tool_versions: Mapping[str, str]
     hazard_class: HazardClass
     isolation_scope: IsolationScope
@@ -238,6 +251,8 @@ class Receipt:
     observed_model_identity: ModelIdentity
     observed_env_fingerprint: str
     observed_args_schema_hash: str
+    # v2: FNV-1a 64 over the concrete parameter bytes observed right now.
+    observed_action_params_hash: str
     observed_tool_versions: Mapping[str, str]
     observed_scope: IsolationScope
     now_ms: int
@@ -295,6 +310,10 @@ def verify_guard(spec: GuardSpec, receipt: Receipt) -> GuardVerdict:
         return _miss(MissReason.ENV_DRIFT, confidence)
     if spec.args_schema_hash != receipt.observed_args_schema_hash:
         return _miss(MissReason.SCHEMA_DRIFT, confidence)
+    # v2: concrete parameter values, after the schema check and before the
+    # tool-version check (shape drift reports first, value drift second).
+    if spec.action_params_hash != receipt.observed_action_params_hash:
+        return _miss(MissReason.PARAMS_DRIFT, confidence)
     if spec.tool_versions != receipt.observed_tool_versions:
         return _miss(MissReason.VERSION_DRIFT, confidence)
 
@@ -505,6 +524,7 @@ PYTHON_GUARD_ORDER = [
     ("model", MissReason.MODEL_DRIFT),
     ("env", MissReason.ENV_DRIFT),
     ("schema", MissReason.SCHEMA_DRIFT),
+    ("params", MissReason.PARAMS_DRIFT),
     ("versions", MissReason.VERSION_DRIFT),
 ]
 
@@ -593,6 +613,7 @@ def _spec() -> GuardSpec:
         model_identity=synthetic_model_identity(),
         env_fingerprint=_env_digest(),
         args_schema_hash=args_schema_hash('{"cmd":"cargo test"}'),
+        action_params_hash=fnv1a64_hex('{"prompt":"run the test suite"}'),
         tool_versions=_versions(),
         hazard_class=HazardClass.READ_ONLY,
         isolation_scope=IsolationScope.PERSONAL,
@@ -608,6 +629,7 @@ def _receipt() -> Receipt:
         observed_model_identity=synthetic_model_identity(),
         observed_env_fingerprint=_env_digest(),
         observed_args_schema_hash=args_schema_hash('{"cmd":"cargo test"}'),
+        observed_action_params_hash=fnv1a64_hex('{"prompt":"run the test suite"}'),
         observed_tool_versions=_versions(),
         observed_scope=IsolationScope.PERSONAL,
         now_ms=1_000,
@@ -640,6 +662,19 @@ def run_self_test() -> list[str]:
     check(
         args_schema_hash('{"cmd":"cargo test"}') != args_schema_hash('{"cmd": "cargo test"}'),
         "args_schema_hash 做了语义归一（应按字节比较）",
+    )
+    # v2: a tiny change in the concrete parameter *values* is a miss, even
+    # when the parameter *shape* (schema) is unchanged.
+    check(
+        fnv1a64_hex('{"prompt":"run the test suite"}') != fnv1a64_hex('{"prompt":"run the test suits"}'),
+        "action_params_hash 未按字节区分参数值",
+    )
+    check(
+        verify_guard(
+            GuardSpec(**{**_spec().__dict__, "action_params_hash": fnv1a64_hex('{"prompt":"run the test suits"}')}),
+            _receipt(),
+        ).reason is MissReason.PARAMS_DRIFT,
+        "参数值变化未判为 PARAMS_DRIFT",
     )
 
     # Hazard blacklist.
@@ -722,8 +757,32 @@ def run_self_test() -> list[str]:
             MissReason.LOW_CONFIDENCE,
         ),
         (
-            "schema version drift",
-            GuardSpec(**{**base_spec.__dict__, "schema_version": 2}),
+            "params drift",
+            GuardSpec(**{**base_spec.__dict__, "action_params_hash": "2222222222222222"}),
+            base_receipt,
+            MissReason.PARAMS_DRIFT,
+        ),
+        (
+            "params checked after schema",
+            GuardSpec(**{**base_spec.__dict__, "args_schema_hash": "1111111111111111", "action_params_hash": "2222222222222222"}),
+            base_receipt,
+            MissReason.SCHEMA_DRIFT,
+        ),
+        (
+            "params checked before versions",
+            GuardSpec(**{**base_spec.__dict__, "action_params_hash": "2222222222222222", "tool_versions": {"core": "0.2.23", "tool.fs": "1.4.0"}}),
+            base_receipt,
+            MissReason.PARAMS_DRIFT,
+        ),
+        (
+            "schema version drift (v1 spec)",
+            GuardSpec(**{**base_spec.__dict__, "schema_version": 1}),
+            base_receipt,
+            MissReason.VERSION_DRIFT,
+        ),
+        (
+            "schema version drift (future spec)",
+            GuardSpec(**{**base_spec.__dict__, "schema_version": 3}),
             base_receipt,
             MissReason.VERSION_DRIFT,
         ),
@@ -830,7 +889,7 @@ def emit_vectors() -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="GuardContract v1 Python 参考实现")
+    parser = argparse.ArgumentParser(description="GuardContract v2 Python 参考实现")
     parser.add_argument("--self-test", action="store_true", help="只跑自检")
     parser.add_argument("--vectors", action="store_true", help="导出跨语言锚点 JSON")
     parser.add_argument("--check-rust", action="store_true", help="只做 Rust 侧一致性检查")

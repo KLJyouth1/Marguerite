@@ -39,6 +39,7 @@ MIGRATIONS = (
     ("011_finance_ledger", MIGRATIONS_DIR / "011_finance_ledger.sql"),
     ("012_deferred_debts", MIGRATIONS_DIR / "012_deferred_debts.sql"),
     ("013_balance_floor_zero", MIGRATIONS_DIR / "013_balance_floor_zero.sql"),
+    ("014_payouts", MIGRATIONS_DIR / "014_payouts.sql"),
 )
 APPEND_ONLY_TABLES = (
     "mt_quota_ledger", "mt_metering_ledger", "mt_payment_events", "mt_audit_log",

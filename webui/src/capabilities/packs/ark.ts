@@ -7,9 +7,10 @@ import type { CapabilityPack } from './schema'
  * 输入 / AI 任务 / 人决策点 / 输出 / 检查点）与
  * `docs/design/ark-skills/README.md`（人类可读索引，两边内容一致）。
  *
- * 状态：全部 `declared` —— 只是定义，未接通执行。`useCapabilityPacks().run()`
- * 对它们返回 `PACK_NOT_WIRED` + 待接线清单（见各包 `blockers`），不假装执行。
- * `packs.execute` 的 ark 执行器与检查点自动判定在阶段 4 联调。
+ * 状态：全部 `wired` —— 执行器在 `./arkExecutor.ts`：`useCapabilityPacks().run()`
+ * 经 webui 侧 ark 执行器把阶段文档写回本地 `ark/`（`workspace.file.write/read`），
+ * 再对写回内容判定检查点（`evaluateArkCheckpoints`）；未通过的项如实列出，不放行。
+ * core 的 `packs.rs` 目前没有 ark 处理器（待 Windows 联调），故不走 `packs.execute` RPC。
  *
  * 字段映射（pack schema 里的位置）：
  *   输入 → `params`；输出（阶段产物文件）→ `outputs`；
@@ -22,7 +23,7 @@ export const ARK_PACKS: CapabilityPack[] = [
     id: 'ark-direction',
     nameKey: 'packs.arkDirection.name',
     descKey: 'packs.arkDirection.desc',
-    status: 'declared',
+    status: 'wired',
     domain: 'ark',
     intents: [
       {
@@ -32,7 +33,7 @@ export const ARK_PACKS: CapabilityPack[] = [
       },
     ],
     actions: [{ id: 'decide', labelKey: 'packs.arkDirection.action.decide', producesFiles: true }],
-    tools: ['packs.execute', 'ark.files(未接线)'],
+    tools: ['packs.execute', 'workspace.file.write', 'workspace.file.read'],
     permissions: { approval: 'ask', scopes: ['workspace.write', 'ark.decide'] },
     preview: { kind: 'plan', inChat: true },
     params: [
@@ -62,10 +63,6 @@ export const ARK_PACKS: CapabilityPack[] = [
       '人已签字（在文档里写“已确认 + 日期 + 姓名/代号”）',
     ],
     degradation: { mode: 'explicit-fail', reasonKey: 'packs.arkDirection.degraded' },
-    blockers: [
-      { missing: 'packs.execute 的 ark-direction 执行器（阶段 4 联调）', reasonKey: 'packs.arkDirection.blocker.executor' },
-      { missing: '本地 ark/ 文件读写链路（面板只读自选文件，写回待接线）', reasonKey: 'packs.arkDirection.blocker.files' },
-    ],
   },
 
   // ── 2. 需求分析 ───────────────────────────────────────────────────
@@ -73,7 +70,7 @@ export const ARK_PACKS: CapabilityPack[] = [
     id: 'ark-requirements',
     nameKey: 'packs.arkRequirements.name',
     descKey: 'packs.arkRequirements.desc',
-    status: 'declared',
+    status: 'wired',
     domain: 'ark',
     intents: [
       {
@@ -83,7 +80,7 @@ export const ARK_PACKS: CapabilityPack[] = [
       },
     ],
     actions: [{ id: 'specify', labelKey: 'packs.arkRequirements.action.specify', producesFiles: true }],
-    tools: ['packs.execute', 'ark.files(未接线)'],
+    tools: ['packs.execute', 'workspace.file.write', 'workspace.file.read'],
     permissions: { approval: 'ask', scopes: ['workspace.write', 'ark.specify'] },
     preview: { kind: 'plan', inChat: true },
     params: [
@@ -116,10 +113,6 @@ export const ARK_PACKS: CapabilityPack[] = [
       '任务无“巨型任务”（单任务超过 1 天需说明理由）',
     ],
     degradation: { mode: 'explicit-fail', reasonKey: 'packs.arkRequirements.degraded' },
-    blockers: [
-      { missing: 'packs.execute 的 ark-requirements 执行器（阶段 4 联调）', reasonKey: 'packs.arkRequirements.blocker.executor' },
-      { missing: '本地 ark/ 文件读写链路（面板只读自选文件，写回待接线）', reasonKey: 'packs.arkRequirements.blocker.files' },
-    ],
   },
 
   // ── 3. 开发 ──────────────────────────────────────────────────────
@@ -127,7 +120,7 @@ export const ARK_PACKS: CapabilityPack[] = [
     id: 'ark-develop',
     nameKey: 'packs.arkDevelop.name',
     descKey: 'packs.arkDevelop.desc',
-    status: 'declared',
+    status: 'wired',
     domain: 'ark',
     intents: [
       {
@@ -137,7 +130,7 @@ export const ARK_PACKS: CapabilityPack[] = [
       },
     ],
     actions: [{ id: 'build', labelKey: 'packs.arkDevelop.action.build', producesFiles: true }],
-    tools: ['packs.execute', 'ark.files(未接线)'],
+    tools: ['packs.execute', 'workspace.file.write', 'workspace.file.read'],
     permissions: { approval: 'ask', scopes: ['workspace.write', 'ark.build'] },
     preview: { kind: 'plan', inChat: true },
     params: [
@@ -170,10 +163,6 @@ export const ARK_PACKS: CapabilityPack[] = [
       '状态已流转，面板与日志一致',
     ],
     degradation: { mode: 'explicit-fail', reasonKey: 'packs.arkDevelop.degraded' },
-    blockers: [
-      { missing: 'packs.execute 的 ark-develop 执行器（阶段 4 联调）', reasonKey: 'packs.arkDevelop.blocker.executor' },
-      { missing: '本地 ark/ 文件读写链路（面板只读自选文件，写回待接线）', reasonKey: 'packs.arkDevelop.blocker.files' },
-    ],
   },
 
   // ── 4. 测试 ──────────────────────────────────────────────────────
@@ -181,7 +170,7 @@ export const ARK_PACKS: CapabilityPack[] = [
     id: 'ark-test',
     nameKey: 'packs.arkTest.name',
     descKey: 'packs.arkTest.desc',
-    status: 'declared',
+    status: 'wired',
     domain: 'ark',
     intents: [
       {
@@ -191,7 +180,7 @@ export const ARK_PACKS: CapabilityPack[] = [
       },
     ],
     actions: [{ id: 'verify', labelKey: 'packs.arkTest.action.verify', producesFiles: true }],
-    tools: ['packs.execute', 'ark.files(未接线)'],
+    tools: ['packs.execute', 'workspace.file.write', 'workspace.file.read'],
     permissions: { approval: 'ask', scopes: ['workspace.write', 'ark.verify'] },
     preview: { kind: 'plan', inChat: true },
     params: [
@@ -222,10 +211,6 @@ export const ARK_PACKS: CapabilityPack[] = [
       '已知问题清单已确认（人已知晓并接受进入验收）',
     ],
     degradation: { mode: 'explicit-fail', reasonKey: 'packs.arkTest.degraded' },
-    blockers: [
-      { missing: 'packs.execute 的 ark-test 执行器（阶段 4 联调）', reasonKey: 'packs.arkTest.blocker.executor' },
-      { missing: '本地 ark/ 文件读写链路（面板只读自选文件，写回待接线）', reasonKey: 'packs.arkTest.blocker.files' },
-    ],
   },
 
   // ── 5. 验收 ──────────────────────────────────────────────────────
@@ -233,7 +218,7 @@ export const ARK_PACKS: CapabilityPack[] = [
     id: 'ark-accept',
     nameKey: 'packs.arkAccept.name',
     descKey: 'packs.arkAccept.desc',
-    status: 'declared',
+    status: 'wired',
     domain: 'ark',
     intents: [
       {
@@ -243,7 +228,7 @@ export const ARK_PACKS: CapabilityPack[] = [
       },
     ],
     actions: [{ id: 'accept', labelKey: 'packs.arkAccept.action.accept', producesFiles: true }],
-    tools: ['packs.execute', 'ark.files(未接线)'],
+    tools: ['packs.execute', 'workspace.file.write', 'workspace.file.read'],
     permissions: { approval: 'ask', scopes: ['workspace.write', 'ark.accept'] },
     preview: { kind: 'plan', inChat: true },
     params: [
@@ -275,10 +260,6 @@ export const ARK_PACKS: CapabilityPack[] = [
       '项目已归档或已返工立项，不停在“做了一半没人管”',
     ],
     degradation: { mode: 'explicit-fail', reasonKey: 'packs.arkAccept.degraded' },
-    blockers: [
-      { missing: 'packs.execute 的 ark-accept 执行器（阶段 4 联调）', reasonKey: 'packs.arkAccept.blocker.executor' },
-      { missing: '本地 ark/ 文件读写链路（面板只读自选文件，写回待接线）', reasonKey: 'packs.arkAccept.blocker.files' },
-    ],
   },
 ]
 
