@@ -233,15 +233,15 @@
         <p class="coding__run-note">
           Run and test are requested from here. Nothing is executed by this
           layer — there is no backend wired in, so no build or test result
-          is faked.（2026-11-30 闭环审计 B1/B2：两个按钮已禁用——点下去只
-          会发一个本地事件、没有任何真实执行，留着可点是假执行；接线后
-          再启用。审批卡与 requestRun / requestTest 逻辑保留，供接线后恢复。）
+          is faked.
+          <!-- 2026-11-30 闭环审计 B1/B2：两个按钮已禁用——点下去只会发一个本地事件、没有任何真实执行，
+               留着可点是假执行；接线后再启用。审批卡与 requestRun / requestTest 逻辑保留，供接线后恢复。 -->
         </p>
         <div class="coding__run-actions">
-          <button type="button" data-testid="run-btn" class="coding__btn coding__btn--primary" disabled title="运行后端未接线：按钮已禁用，接线后启用" @click="requestRun">
+          <button type="button" data-testid="run-btn" class="coding__btn coding__btn--primary" disabled :title="t('codingWorkspace.runDisabledTitle')" @click="requestRun">
             ▶ Run
           </button>
-          <button type="button" data-testid="test-btn" class="coding__btn" disabled title="测试后端未接线：按钮已禁用，接线后启用" @click="requestTest">
+          <button type="button" data-testid="test-btn" class="coding__btn" disabled :title="t('codingWorkspace.testDisabledTitle')" @click="requestTest">
             ✓ Test
           </button>
         </div>
@@ -338,9 +338,9 @@
           class="coding__terminal-input"
           type="text"
           disabled
-          placeholder="终端未接通：本层不执行命令（只读日志）"
+          :placeholder="t('codingWorkspace.terminalPlaceholder')"
           aria-label="Terminal input"
-          title="终端未接通：本层不执行命令，接线后启用"
+          :title="t('codingWorkspace.terminalTitle')"
           @keyup.enter="runCommand(terminalInput)"
         />
       </div>
@@ -354,11 +354,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { parseTestOutput, type TestResultsSummary } from '@/utils/testResults'
 import { applyProbeToTargets, probeToolchains } from '../../composables/useToolchainProbe'
 import { useToolchainDisplayPrefs } from '../../composables/useToolchainDisplayPrefs'
 import { useFullAuthorization } from '../../composables/useFullAuthorization'
 import ArkPanel from './ArkPanel.vue'
-import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 
@@ -617,7 +617,6 @@ const lastRequest = ref<string | null>(null)
  * 解析器只认真实输出：粘贴的文本，或终端当前已有的行（今天只是种子行，
  * 解析结果就是「未解析」，不伪装成用例）。宿主也可经 testOutput prop
  * 喂真实输出。0 用例 = 未解析，绝不渲染成通过。 */
-const { t } = useI18n()
 const pastedTestOutput = ref('')
 const testSummary = ref<TestResultsSummary | null>(null)
 

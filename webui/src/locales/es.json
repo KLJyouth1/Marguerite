@@ -437,7 +437,9 @@
       "additions": "Añadidas",
       "deletions": "Eliminadas",
       "issues": "Problemas"
-    }
+    },
+    "gate": {"allowedBody": "No hay problemas de nivel error. Marcar como completado reverifica primero y luego muestra el recibo de entrega como registro de finalización.", "allowedTitle": "Revisión superada", "blockedBody": "{n} problema(s) de nivel error impiden completar. Corrígelos y vuelve a revisar; la opción de marcar como completado solo aparece cuando ya no quedan errores.", "blockedTitle": "No se puede marcar como completado: errores de revisión", "markComplete": "Marcar como completado", "markedComplete": "Revisión superada: abajo está el recibo de finalización.", "marking": "Reverificando…", "receiptArtifacts": "Entregables", "receiptChanges": "Cambios", "receiptChecks": "Comprobaciones superadas", "receiptFailed": "No se pudo cargar el recibo de finalización: no se marcó como completado.", "receiptGaps": "Sin atestiguar: {items}", "receiptNote": "La dimensión de revisión está superada. La puerta completa del backend (artefactos / presión de tiempo / apaciguamiento) sigue siendo la que decide.", "receiptTitle": "Recibo de finalización", "receiptVerification": "Verificación", "reverifyBlocked": "La reverificación encontró {n} problema(s) de nivel error: finalización bloqueada.", "reverifyFailed": "No se pudo cargar el informe de reverificación: no se marcó como completado."},
+    "openInEditor": "Abrir en el editor en esta línea"
   },
   "taskOverlay": {
     "aria": "{count} tareas en ejecución",
@@ -569,7 +571,10 @@
       "function": "Función",
       "trait": "Trait",
       "rpc": "RPC"
-    }
+    },
+    "jumpToLine": "Ir a la línea", 
+    "jumpToLineGo": "Ir",
+    "repoMap": {"empty": "Todavía no hay mapa del repositorio: ejecuta codeintel.repo_map para generarlo.", "emptyMap": "El mapa no contiene archivos.", "noOpenFiles": "No hay archivos abiertos.", "noSymbols": "No hay símbolos.", "openFiles": "Archivos abiertos", "rank": "rango {rank}", "summary": "{files} archivos · {symbols} símbolos · ~{tokens} tokens", "symbolsTruncated": "símbolos truncados", "title": "Contexto actual · Mapa del repositorio", "truncated": "Mapa truncado por el presupuesto de tokens: aumenta maxTokens o acota el foco.", "unparsed": "No se reconoció el formato del mapa: se muestra el texto sin procesar."}
   },
   "games": {
     "title": "Minijuegos integrados",
@@ -12336,7 +12341,11 @@
     "reprobeTitle": "Volver a ejecutar la detección de la cadena de herramientas (se reexaminan todos los objetivos juntos); el resultado se escribe en esta tarjeta",
     "reprobe": "Reexaminar cadena de herramientas",
     "buildTitle": "El backend de compilación no está conectado: el botón está deshabilitado hasta que lo esté",
-    "build": "Compilar"
+    "build": "Compilar",
+    "runDisabledTitle": "El backend de ejecución no está conectado: el botón está deshabilitado hasta que lo esté", 
+    "testDisabledTitle": "El backend de pruebas no está conectado: el botón está deshabilitado hasta que lo esté",
+    "terminalPlaceholder": "Terminal sin conectar: esta capa no ejecuta comandos (registro de solo lectura)", 
+    "terminalTitle": "Terminal sin conectar: esta capa no ejecuta comandos; se habilitará al conectarlo"
   },
   "fullAuthorizationToggle": {
     "x60": "Autorización total",
@@ -12353,7 +12362,8 @@
     "x69": "No molestar: desactivado (clic para activar)",
     "x70": "Entendido: borrar el estado de error",
     "x71": "Ocultar Mallow",
-    "x72": "Entendido"
+    "x72": "Entendido",
+    "restReminderAck": "Entendido"
   },
   "modesView": {
     "x72": "Modos de Marguerite",
@@ -12617,5 +12627,24 @@
     "quickMemoryDesc": "Todo lo recordado en este dispositivo",
     "quickMallow": "Mascota de escritorio",
     "quickMallowDesc": "Ventana flotante Mallow"
+  },
+  "testResults": {
+    "colDuration": "Duración",
+    "colFailure": "Fallo",
+    "colName": "Caso",
+    "colStatus": "Estado",
+    "empty": "Todavía no se ha analizado ninguna salida de pruebas.",
+    "failed": "{n} fallidas",
+    "hint": "Solo se analiza salida real de pruebas: pégala o analiza las líneas de la terminal. La salida no analizada nunca se muestra como aprobada.",
+    "parsePasted": "Analizar la salida pegada",
+    "parseTerminal": "Analizar la salida de la terminal",
+    "passed": "{n} aprobadas",
+    "pastePlaceholder": "Pega aquí la salida de pruebas (cargo test / pytest / vitest / jest / mocha)…",
+    "runnerSummary": "El ejecutor dijo: {summary}",
+    "skipped": "{n} omitidas",
+    "title": "Resultados de pruebas",
+    "total": "{n} en total",
+    "unparsed": "No se pudo analizar: no se reconoció ningún caso de prueba. Esto no cuenta como aprobado.",
+    "status": {"failed": "Fallida", "passed": "Aprobada", "skipped": "Omitida"}
   }
 }

@@ -12371,7 +12371,11 @@
     "reprobeTitle": "重新运行工具链探测（全部目标一起重探），结果写回本卡",
     "reprobe": "重探工具链",
     "buildTitle": "构建后端未接线：按钮已禁用，接线后启用",
-    "build": "构建"
+    "build": "构建",
+    "runDisabledTitle": "运行后端未接线：按钮已禁用，接线后启用", 
+    "testDisabledTitle": "测试后端未接线：按钮已禁用，接线后启用",
+    "terminalPlaceholder": "终端未接通：本层不执行命令（只读日志）", 
+    "terminalTitle": "终端未接通：本层不执行命令，接线后启用"
   },
   "fullAuthorizationToggle": {
     "x60": "完全授权",
@@ -12388,7 +12392,8 @@
     "x69": "勿扰模式：关（点我开启）",
     "x70": "知道了，清除出错状态",
     "x71": "隐藏 Mallow",
-    "x72": "知道了"
+    "x72": "知道了",
+    "restReminderAck": "知道了"
   },
   "modesView": {
     "x72": "Marguerite 模式",

@@ -15,15 +15,26 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import McpView from './McpView.vue'
 import { useMcpAuthorization } from '@/composables/useMcpAuthorization'
+import zhHans from '../locales/zh-Hans.json'
 
 const mcpAuth = useMcpAuthorization()
+
+// Catalog item names are looked up by their Chinese display name below, so catalog keys
+// resolve to the real zh-Hans values; every other key is returned unchanged.
+const catalogItems = (
+  zhHans as unknown as { mcp: { catalog: { items: Record<string, Record<string, string>> } } }
+).mcp.catalog.items
+function catalogCopy(key: string): string | undefined {
+  const m = /^mcp\.catalog\.items\.([^.]+)\.(.+)$/.exec(key)
+  return m && catalogItems[m[1]] ? catalogItems[m[1]][m[2]] : undefined
+}
 
 const rpcCalls = vi.hoisted(() => [] as Array<{ method: string; params?: unknown }>)
 const openedUrls = vi.hoisted(() => [] as string[])
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
-    t: (key: string) => key,
+    t: (key: string) => catalogCopy(key) ?? key,
   }),
 }))
 

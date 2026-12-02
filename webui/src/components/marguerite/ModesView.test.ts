@@ -314,15 +314,13 @@ describe('ModesView — switching', () => {
     expect(wrapper.attributes('style')).toContain('--mode-accent: #f5a524')
   })
 
-  it('switching sets the doll to working, then back to idle after 900ms', async () => {
+  it('switching modes leaves the doll idle — no fake working pulse (A-01)', async () => {
     const wrapper = mountModes()
     expect(dollState(wrapper)).toBe('idle')
     await wrapper.find('[data-testid="mode-switch-coding"]').trigger('click')
-    expect(dollState(wrapper)).toBe('working')
-    vi.advanceTimersByTime(899)
-    await wrapper.vm.$nextTick()
-    expect(dollState(wrapper)).toBe('working')
-    vi.advanceTimersByTime(1)
+    // 切模式不是 Agent 事件：只换内容，不把娃娃置为「工作中」。
+    expect(dollState(wrapper)).toBe('idle')
+    vi.advanceTimersByTime(5000)
     await wrapper.vm.$nextTick()
     expect(dollState(wrapper)).toBe('idle')
   })
@@ -444,13 +442,15 @@ describe('ModesView — design (status line, request list, composer)', () => {
     expect(w.find('[data-testid="composer-input"]').attributes('placeholder')).toBe('')
   })
 
-  it('deep-links via initialMode and switches modes with a working pulse', async () => {
+  it('deep-links via initialMode and switches modes without a fake working pulse', async () => {
     const w = mountModes({ initialMode: 'coding' }, true)
     expect(w.attributes('data-mode')).toBe('coding')
     expect(w.find('[data-testid="coding-workspace"]').exists()).toBe(true)
     await w.find('[data-testid="mode-switch-office"]').trigger('click')
     expect(w.attributes('data-mode')).toBe('office')
-    expect(w.find('[data-testid="modes-status"]').text()).toContain('正在工作中')
+    // 切模式不是 Agent 事件：状态行直接显示新模式就绪，不经过「正在工作中」。
+    expect(w.find('[data-testid="modes-status"]').text()).toContain('办公模式就绪')
+    expect(w.find('[data-testid="modes-status"]').text()).not.toContain('正在工作中')
     vi.advanceTimersByTime(900)
     await w.vm.$nextTick()
     expect(w.find('[data-testid="modes-status"]').text()).toContain('办公模式就绪')
@@ -486,10 +486,9 @@ describe('ModesView — design (status line, request list, composer)', () => {
     expect(w.find('[data-testid="mode-task"]').text()).toContain('待宿主确认')
   })
 
-  it('composer: send shows a user bubble + honest assistant bubble, stop cancels', async () => {
+  it('composer: send shows the user bubble + an honest unwired note; no assistant reply, no stop button (A-02)', async () => {
     const w = mountModes({}, true)
-    const input = w.find('[data-testid="composer-input"]')
-    await input.setValue('帮我生成第一镜')
+    await w.find('[data-testid="composer-input"]').setValue('帮我生成第一镜')
     await w.find('[data-testid="composer-send"]').trigger('click')
     await w.vm.$nextTick()
     expect(w.emitted('composer-send')).toBeTruthy()
@@ -497,28 +496,27 @@ describe('ModesView — design (status line, request list, composer)', () => {
     const userMsg = w.find('[data-testid="msg-user"]')
     expect(userMsg.exists()).toBe(true)
     expect(userMsg.text()).toContain('帮我生成第一镜')
-    // While busy the round send disc becomes a square stop (ref #3).
-    expect(w.find('[data-testid="composer-stop"]').exists()).toBe(true)
-    expect(w.find('[data-testid="composer-send"]').exists()).toBe(false)
-    // Stop cancels the pending assistant reply.
-    await w.find('[data-testid="composer-stop"]').trigger('click')
+    // 未接后端就没有「忙碌」：不出停止按钮，不凭空生成助手回复，只给一条如实说明。
+    expect(w.find('[data-testid="composer-stop"]').exists()).toBe(false)
+    expect(w.find('[data-testid="composer-send"]').exists()).toBe(true)
+    expect(w.find('[data-testid="msg-assistant"]').exists()).toBe(false)
+    expect(w.find('[data-testid="composer-note"]').text()).toContain('未接后端')
+    expect(w.find('[data-testid="modes-status"]').text()).toContain('视频模式就绪')
     vi.advanceTimersByTime(5000)
     await w.vm.$nextTick()
     expect(w.find('[data-testid="msg-assistant"]').exists()).toBe(false)
     expect(w.find('[data-testid="modes-status"]').text()).toContain('视频模式就绪')
   })
 
-  it('composer: letting it run delivers the honest no-backend reply', async () => {
+  it('composer: with no backend wired up nothing is invented — no assistant reply, doll stays idle (A-02)', async () => {
     const w = mountModes({}, true)
     await w.find('[data-testid="composer-input"]').setValue('你好')
     await w.find('[data-testid="composer-send"]').trigger('click')
-    vi.advanceTimersByTime(1600)
+    vi.advanceTimersByTime(5000)
     await w.vm.$nextTick()
-    const assistant = w.find('[data-testid="msg-assistant"]')
-    expect(assistant.exists()).toBe(true)
-    expect(assistant.text()).toContain('没有接后端')
-    vi.advanceTimersByTime(2000)
-    await w.vm.$nextTick()
+    expect(w.find('[data-testid="msg-user"]').text()).toContain('你好')
+    expect(w.find('[data-testid="msg-assistant"]').exists()).toBe(false)
+    expect(w.find('[data-testid="composer-note"]').text()).toContain('未接后端')
     expect(w.find('[data-testid="modes-status"]').text()).toContain('视频模式就绪')
   })
 
@@ -660,12 +658,12 @@ describe('ModesView — 生成接线（真实调用链路）', () => {
     expect(canvasCalls.failed).toEqual(['shot-1'])
   })
 
-  it('切换模式仍正常：切到编程显示 CodingWorkspace，娃娃 working→idle', async () => {
+  it('切换模式仍正常：切到编程显示 CodingWorkspace，娃娃保持 idle（不伪造 working）', async () => {
     const wrapper = mountModes()
     await wrapper.find('[data-testid="mode-switch-coding"]').trigger('click')
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid="coding-workspace"]').exists()).toBe(true)
-    expect(dollState(wrapper)).toBe('working')
+    expect(dollState(wrapper)).toBe('idle')
     await vi.advanceTimersByTimeAsync(900)
     await wrapper.vm.$nextTick()
     expect(dollState(wrapper)).toBe('idle')
@@ -684,10 +682,12 @@ describe('ModesView — merged-only: coding / office events reach the request li
     vi.restoreAllMocks()
   })
 
-  it('coding run-requested lands in the request list and drives the doll', async () => {
+  it('coding run-requested lands in the request list; the doll waits for a real result (A-03)', async () => {
     const wrapper = mountModes({ initialMode: 'coding' })
     await wrapper.find('[data-testid="emit-run"]').trigger('click')
-    expect(wrapper.find('[data-testid="modes-status"]').text()).toContain('正在工作中')
+    // 本层未接运行后端：只记请求，不演「工作中」，等真实结果回调再驱动娃娃。
+    expect(wrapper.find('[data-testid="modes-status"]').text()).not.toContain('正在工作中')
+    expect(dollState(wrapper)).toBe('idle')
     await wrapper.find('[data-testid="modes-status"]').trigger('click')
     const task = wrapper.find('[data-testid="mode-task"]')
     expect(task.text()).toContain('编程')

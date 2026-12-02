@@ -74,7 +74,7 @@
     <p v-if="restReminderVisible" class="pet-rest-reminder" data-testid="mallow-pet-rest-reminder">
       {{ MALLOW_PET_LATE_NIGHT_REMINDER }}
       <button type="button" data-testid="mallow-pet-rest-reminder-dismiss" @click="dismissRestReminder">
-        知道了
+        {{ t('mallowPetWindow.restReminderAck') }}
       </button>
     </p>
 

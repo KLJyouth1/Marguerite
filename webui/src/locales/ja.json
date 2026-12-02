@@ -437,7 +437,9 @@
       "additions": "追加",
       "deletions": "削除",
       "issues": "問題"
-    }
+    },
+    "gate": {"allowedBody": "エラーの指摘はありません。「完了にする」はまず再検証を行い、その後納品レシートを完了記録として表示します。", "allowedTitle": "レビューゲートを通過", "blockedBody": "{n} 件のエラーが完了を妨げています。修正して再レビューしてください。完了メニューはエラーがすべてなくなってから表示されます。", "blockedTitle": "完了にできません：レビューエラー", "markComplete": "完了にする", "markedComplete": "レビューを通過しました。以下が完了レシートです。", "marking": "再検証中…", "receiptArtifacts": "成果物", "receiptChanges": "変更", "receiptChecks": "通過した検査", "receiptFailed": "完了レシートを読み込めませんでした。完了にはしていません。", "receiptGaps": "未証明：{items}", "receiptNote": "レビュー軸は通過しました。バックエンドの全ゲート（成果物・時間的切迫・なだめ）が引き続き最終判断になります。", "receiptTitle": "完了レシート", "receiptVerification": "検証", "reverifyBlocked": "再検証で {n} 件のエラーが見つかりました。完了はできません。", "reverifyFailed": "再検証のレポートを読み込めませんでした。完了にはしていません。"},
+    "openInEditor": "エディタでこの行を開く"
   },
   "taskOverlay": {
     "aria": "{count} 件のタスクを実行中",
@@ -569,7 +571,10 @@
       "function": "関数",
       "trait": "Trait",
       "rpc": "RPC"
-    }
+    },
+    "jumpToLine": "行に移動", 
+    "jumpToLineGo": "移動",
+    "repoMap": {"empty": "リポジトリマップはまだありません。codeintel.repo_map を実行して生成してください。", "emptyMap": "マップにファイルが含まれていません。", "noOpenFiles": "開いているファイルはありません。", "noSymbols": "シンボルはありません。", "openFiles": "開いているファイル", "rank": "順位 {rank}", "summary": "{files} ファイル · {symbols} シンボル · 約 {tokens} トークン", "symbolsTruncated": "シンボルを省略しました", "title": "現在のコンテキスト · リポジトリマップ", "truncated": "トークン予算によりマップを省略しました。maxTokens を増やすか、対象を絞ってください。", "unparsed": "リポジトリマップの形式を認識できません。生のテキストを表示しています。"}
   },
   "games": {
     "title": "内蔵ミニゲーム",
@@ -12336,7 +12341,11 @@
     "reprobeTitle": "ツールチェーンの検出を再実行します（全ターゲットをまとめて再検出）。結果はこのカードに書き込まれます",
     "reprobe": "ツールチェーンを再検出",
     "buildTitle": "ビルドバックエンドは未接続です。接続するまでこのボタンは無効です",
-    "build": "ビルド"
+    "build": "ビルド",
+    "runDisabledTitle": "実行バックエンドは未接続です。接続するまでこのボタンは無効です", 
+    "testDisabledTitle": "テストバックエンドは未接続です。接続するまでこのボタンは無効です",
+    "terminalPlaceholder": "端末は未接続です。この層ではコマンドを実行しません（読み取り専用ログ）", 
+    "terminalTitle": "端末は未接続です。この層ではコマンドを実行しません。接続後に有効になります"
   },
   "fullAuthorizationToggle": {
     "x60": "完全承認",
@@ -12353,7 +12362,8 @@
     "x69": "おやすみモード：オフ（クリックでオン）",
     "x70": "了解してエラー状態を解除",
     "x71": "Mallow を隠す",
-    "x72": "わかった"
+    "x72": "わかった",
+    "restReminderAck": "わかった"
   },
   "modesView": {
     "x72": "Marguerite モード",
@@ -12617,5 +12627,24 @@
     "quickMemoryDesc": "この端末が覚えたすべて",
     "quickMallow": "デスクトップペット",
     "quickMallowDesc": "Mallow フローティングウィンドウ"
+  },
+  "testResults": {
+    "colDuration": "所要時間",
+    "colFailure": "失敗内容",
+    "colName": "ケース",
+    "colStatus": "状態",
+    "empty": "まだ解析されたテスト出力はありません。",
+    "failed": "{n} 件失敗",
+    "hint": "解析するのは実際のテスト出力だけです。貼り付けるか、端末の行を解析してください。解析できなかった出力が通過扱いになることはありません。",
+    "parsePasted": "貼り付けた出力を解析",
+    "parseTerminal": "端末の出力を解析",
+    "passed": "{n} 件通過",
+    "pastePlaceholder": "ここにテスト出力を貼り付けます（cargo test / pytest / vitest / jest / mocha）…",
+    "runnerSummary": "ランナーの結果：{summary}",
+    "skipped": "{n} 件スキップ",
+    "title": "テスト結果",
+    "total": "合計 {n} 件",
+    "unparsed": "解析できませんでした：テストケースを認識できません。これは通過ではありません。",
+    "status": {"failed": "失敗", "passed": "通過", "skipped": "スキップ"}
   }
 }

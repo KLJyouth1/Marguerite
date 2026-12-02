@@ -12371,7 +12371,11 @@
     "reprobeTitle": "Run toolchain detection again (all targets are re-probed together); results are written back to this card",
     "reprobe": "Re-detect toolchain",
     "buildTitle": "The build backend is not wired up: the button stays disabled until it is",
-    "build": "Build"
+    "build": "Build",
+    "runDisabledTitle": "The run backend is not wired up: the button stays disabled until it is", 
+    "testDisabledTitle": "The test backend is not wired up: the button stays disabled until it is",
+    "terminalPlaceholder": "Terminal not wired up: this layer runs no commands (read-only log)", 
+    "terminalTitle": "Terminal not wired up: this layer runs no commands; enabled once it is"
   },
   "fullAuthorizationToggle": {
     "x60": "Full authorization",
@@ -12388,7 +12392,8 @@
     "x69": "Do-not-disturb: off (click to turn on)",
     "x70": "Got it — clear the error state",
     "x71": "Hide Mallow",
-    "x72": "Got it"
+    "x72": "Got it",
+    "restReminderAck": "Got it"
   },
   "modesView": {
     "x72": "Marguerite modes",

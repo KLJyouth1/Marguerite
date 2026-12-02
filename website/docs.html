@@ -990,7 +990,7 @@
 
       <div class="stats">
         <div class="stat" data-proof="core-tests"><b class="stat__n"><span data-count="5594">5594</span></b><span class="stat__l">核心测试通过 · 7 失败 · 34 忽略</span><code class="stat__c">cargo test -p marguerite-core --lib</code></div>
-        <div class="stat" data-proof="webui-tests"><b class="stat__n"><span data-count="7060">7060</span></b><span class="stat__l">控制台单测通过 · 0 失败 · 2 跳过</span><code class="stat__c">npm run test:unit</code></div>
+        <div class="stat" data-proof="webui-tests"><b class="stat__n"><span data-count="7080">7080</span></b><span class="stat__l">控制台单测通过 · 0 失败 · 2 跳过</span><code class="stat__c">npm run test:unit</code></div>
         <div class="stat" data-proof="gate"><b class="stat__n"><span data-count="61">61</span></b><span class="stat__l">全量门禁检查项（当前调度）</span><code class="stat__c">scripts/verify.sh --all</code></div>
         <div class="stat" data-proof="cli-routes"><b class="stat__n"><span data-count="22">22</span></b><span class="stat__l">CLI 路由 · 三处同步</span><code class="stat__c">core/src/cli/program.rs</code></div>
       </div>
@@ -999,7 +999,7 @@
         <div class="term term--gate" data-proof="gate">
           <p class="term__line"><span class="term__ps1">$</span> 2026-12-02 官网数字复测（core/pyengine 沿用 2026-11-06 基线，本轮只复跑控制台单测与静态计数；未运行 verify.sh --clean --all）</p>
           <p class="term__line">[FAIL] core tests · 5594 passed / 7 failed / 34 ignored（2026-11-06 基线，本轮未复跑）</p>
-          <p class="term__line">[PASS] webui tests · 7060 passed / 0 failed / 2 skipped（2026-12-02，exit 0）</p>
+          <p class="term__line">[PASS] webui tests · 7080 passed / 0 failed / 2 skipped（2026-12-02，exit 0）</p>
           <p class="term__line">[INFO] clippy --workspace · 本轮未复跑，当前结果无法证实</p>
           <p class="term__line">[FAIL] pyengine unit · 834 passed / 1 failed / 7 skipped（2026-11-06）</p>
           <p class="term__line">[INFO] pyengine gateway · 55% 后无 pytest 汇总，无法证实</p>
@@ -1009,7 +1009,7 @@
           <p class="term__line">[INFO] 当前 61 项完整干净门禁未运行，不宣称全绿</p>
         </div>
         <p class="gate__note">
-          2026-12-02 本轮只复跑控制台单测与静态计数（代码行数、RPC 声明、门禁调度项数），未运行 <code>verify.sh --clean --all</code>，因此不对当前 61 项作全绿断言。core 沿用 2026-11-06 基线：5594 通过 / 7 失败 / 34 忽略；webui 本轮实测 7060 通过 / 0 失败 / 2 跳过。2026-11-06 的接线审计曾记下 9 个无发货消费端方法与 1 个孤儿模块，仍为红。
+          2026-12-02 本轮只复跑控制台单测与静态计数（代码行数、RPC 声明、门禁调度项数），未运行 <code>verify.sh --clean --all</code>，因此不对当前 61 项作全绿断言。core 沿用 2026-11-06 基线：5594 通过 / 7 失败 / 34 忽略；webui 本轮实测 7080 通过 / 0 失败 / 2 跳过。2026-11-06 的接线审计曾记下 9 个无发货消费端方法与 1 个孤儿模块，仍为红。
           「跳过 ≠ 通过」：被跳过的检查在汇总里单独列出，永远不计入通过。源码树在发布之后持续演进，收口口径始终是同一句话：<code>verify.sh</code> 全绿才算数。
         </p>
       </div>

@@ -35,6 +35,8 @@ function flatten(obj, prefix = '', out = {}) {
 const enFlat = flatten(load('en'))
 const enKeys = Object.keys(enFlat)
 let failed = false
+// Proper nouns and protocol names in the MCP catalog (brand names, "OAuth") stay as-is in every language.
+const PROPER_NOUN_KEY = /^mcp\.catalog\.items\.[^.]+\.(name|auth)$/
 
 for (const loc of OTHER_LOCALES) {
   const flat = flatten(load(loc))
@@ -44,7 +46,12 @@ for (const loc of OTHER_LOCALES) {
   const extra = keys.filter((k) => !(k in enFlat))
   const untranslated = LEAKAGE_LOCALES.has(loc)
     ? enKeys.filter(
-        (k) => k in flat && typeof flat[k] === 'string' && flat[k] === enFlat[k] && /[A-Za-z]/.test(flat[k]),
+        (k) =>
+          k in flat &&
+          typeof flat[k] === 'string' &&
+          flat[k] === enFlat[k] &&
+          /[A-Za-z]/.test(flat[k]) &&
+          !PROPER_NOUN_KEY.test(k),
       )
     : []
 

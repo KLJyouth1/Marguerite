@@ -811,12 +811,12 @@ mod tests {
     #[test]
     fn compile_refuses_missing_params() {
         let obs = observation();
-        let mut asset = asset();
-        asset.action_params = None;
-        assert!(compile_guard_spec(&asset, &obs).is_none());
-        let mut asset = asset();
-        asset.action_params_hash = None;
-        assert!(compile_guard_spec(&asset, &obs).is_none());
+        let mut missing_params = asset();
+        missing_params.action_params = None;
+        assert!(compile_guard_spec(&missing_params, &obs).is_none());
+        let mut missing_hash = asset();
+        missing_hash.action_params_hash = None;
+        assert!(compile_guard_spec(&missing_hash, &obs).is_none());
         assert!(compile_guard_spec(&asset(), &Observation {
             action_params_json: "   ".into(),
             ..observation()

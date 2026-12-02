@@ -48,10 +48,6 @@ export interface TestResultsSummary {
 const MAX_FAILURE_CHARS = 400
 const MAX_FAILURE_LINES = 6
 
-function durationToMs(value: number, unit: string): number {
-  return unit === 's' ? Math.round(value * 1000) : Math.round(value)
-}
-
 /** `1.23s` / `45ms` / `2m3s` → 毫秒；解析不到返回 null。 */
 function parseDurationToken(token: string): number | null {
   const m = /^(\d+(?:\.\d+)?)\s*(ms|s|m)?$/.exec(token.trim())
@@ -119,7 +115,7 @@ function matchCaseLine(line: string): ParsedLine | null {
       name: m[2].trim(),
       suite: null,
       status,
-      durationMs: m[3] !== undefined ? durationToMs(Number(m[3]), m[4]) : null,
+      durationMs: m[3] !== undefined ? parseDurationToken(`${m[3]}${m[4] ?? ''}`) : null,
     }
   }
 
@@ -131,7 +127,7 @@ function matchCaseLine(line: string): ParsedLine | null {
       name: m[2].trim(),
       suite: null,
       status: mark === '✓' ? 'passed' : mark === '-' ? 'skipped' : 'failed',
-      durationMs: m[3] !== undefined ? durationToMs(Number(m[3]), m[4]) : null,
+      durationMs: m[3] !== undefined ? parseDurationToken(`${m[3]}${m[4] ?? ''}`) : null,
     }
   }
 

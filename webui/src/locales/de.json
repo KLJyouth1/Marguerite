@@ -437,7 +437,9 @@
       "additions": "Hinzugefügt",
       "deletions": "Entfernt",
       "issues": "Probleme"
-    }
+    },
+    "gate": {"allowedBody": "Keine Fehlerprobleme. „Als erledigt markieren“ prüft zuerst neu und zeigt dann den Übergabebeleg als Abschlussnachweis.", "allowedTitle": "Prüfung bestanden", "blockedBody": "{n} Fehlerproblem(e) blockieren den Abschluss. Beheben Sie sie und prüfen erneut; der Eintrag „Als erledigt markieren“ erscheint erst, wenn keine Fehlerprobleme mehr vorhanden sind.", "blockedTitle": "Kann nicht als erledigt markiert werden: Prüfungsfehler", "markComplete": "Als erledigt markieren", "markedComplete": "Prüfung bestanden — Abschlussbeleg unten.", "marking": "Neue Prüfung läuft…", "receiptArtifacts": "Artefakte", "receiptChanges": "Änderungen", "receiptChecks": "Bestandene Prüfungen", "receiptFailed": "Der Abschlussbeleg konnte nicht geladen werden — nichts wurde als erledigt markiert.", "receiptGaps": "Nicht belegt: {items}", "receiptNote": "Die Prüfungsdimension ist bestanden. Das vollständige Backend-Gate (Artefakte / Zeitdruck / Beschwichtigung) bleibt maßgeblich.", "receiptTitle": "Abschlussbeleg", "receiptVerification": "Prüfung", "reverifyBlocked": "Die neue Prüfung fand {n} Fehlerproblem(e) — Abschluss blockiert.", "reverifyFailed": "Der Prüfbericht konnte nicht geladen werden — nichts wurde als erledigt markiert."},
+    "openInEditor": "Im Editor bei dieser Zeile öffnen"
   },
   "taskOverlay": {
     "aria": "{count} laufende Aufgaben",
@@ -569,7 +571,10 @@
       "function": "Funktion",
       "trait": "Trait",
       "rpc": "RPC"
-    }
+    },
+    "jumpToLine": "Zur Zeile springen", 
+    "jumpToLineGo": "Los",
+    "repoMap": {"empty": "Noch keine Repo-Karte — mit codeintel.repo_map erzeugen.", "emptyMap": "Die Karte enthält keine Dateien.", "noOpenFiles": "Keine Dateien geöffnet.", "noSymbols": "Keine Symbole.", "openFiles": "Geöffnete Dateien", "rank": "Rang {rank}", "summary": "{files} Dateien · {symbols} Symbole · ~{tokens} Token", "symbolsTruncated": "Symbole gekürzt", "title": "Aktueller Kontext · Repo-Karte", "truncated": "Karte wegen Token-Budget gekürzt: maxTokens erhöhen oder den Fokus eingrenzen.", "unparsed": "Kartenformat nicht erkannt — Rohtext wird angezeigt."}
   },
   "games": {
     "title": "Integrierte Mini-Spiele",
@@ -12336,7 +12341,11 @@
     "reprobeTitle": "Toolchain-Erkennung erneut ausführen (alle Ziele werden zusammen neu erkannt); das Ergebnis wird in diese Karte geschrieben",
     "reprobe": "Toolchain neu erkennen",
     "buildTitle": "Das Build-Backend ist nicht angebunden: Die Schaltfläche bleibt deaktiviert, bis es angebunden ist",
-    "build": "Builden"
+    "build": "Builden",
+    "runDisabledTitle": "Das Ausführungs-Backend ist nicht angebunden: Die Schaltfläche bleibt deaktiviert, bis es angebunden ist", 
+    "testDisabledTitle": "Das Test-Backend ist nicht angebunden: Die Schaltfläche bleibt deaktiviert, bis es angebunden ist",
+    "terminalPlaceholder": "Terminal nicht angebunden: Diese Ebene führt keine Befehle aus (schreibgeschütztes Protokoll)", 
+    "terminalTitle": "Terminal nicht angebunden: Diese Ebene führt keine Befehle aus; wird nach dem Anbinden aktiviert"
   },
   "fullAuthorizationToggle": {
     "x60": "Vollautorisierung",
@@ -12353,7 +12362,8 @@
     "x69": "Nicht stören: aus (zum Einschalten klicken)",
     "x70": "Verstanden — Fehlerstatus löschen",
     "x71": "Mallow ausblenden",
-    "x72": "Verstanden"
+    "x72": "Verstanden",
+    "restReminderAck": "Verstanden"
   },
   "modesView": {
     "x72": "Marguerite-Modi",
@@ -12617,5 +12627,24 @@
     "quickMemoryDesc": "Alles, was auf diesem Gerät gespeichert ist",
     "quickMallow": "Desktop-Pet",
     "quickMallowDesc": "Schwebendes Mallow-Fenster"
+  },
+  "testResults": {
+    "colDuration": "Dauer",
+    "colFailure": "Fehler",
+    "colName": "Fall",
+    "colStatus": "Status",
+    "empty": "Noch keine Testausgabe ausgewertet.",
+    "failed": "{n} fehlgeschlagen",
+    "hint": "Ausgewertet wird nur echte Testausgabe — einfügen oder Terminalzeilen auswerten. Nicht ausgewertete Ausgabe wird nie als bestanden angezeigt.",
+    "parsePasted": "Eingefügte Ausgabe auswerten",
+    "parseTerminal": "Terminalausgabe auswerten",
+    "passed": "{n} bestanden",
+    "pastePlaceholder": "Testausgabe hier einfügen (cargo test / pytest / vitest / jest / mocha)…",
+    "runnerSummary": "Der Runner meldete: {summary}",
+    "skipped": "{n} übersprungen",
+    "title": "Testergebnisse",
+    "total": "{n} gesamt",
+    "unparsed": "Auswertung nicht möglich: Keine Testfälle erkannt. Das gilt nicht als bestanden.",
+    "status": {"failed": "Fehlgeschlagen", "passed": "Bestanden", "skipped": "Übersprungen"}
   }
 }

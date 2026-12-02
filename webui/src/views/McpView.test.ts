@@ -26,8 +26,22 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import McpView from './McpView.vue'
 import { MCP_AUTHORIZATION_STORAGE_KEY, useMcpAuthorization } from '@/composables/useMcpAuthorization'
+import zhHans from '../locales/zh-Hans.json'
 
 const mcpAuth = useMcpAuthorization()
+
+/**
+ * Catalog item copy (brand names, scope lists) is rendered through the same
+ * locale keys the real zh-Hans catalog shows, so those keys resolve to the
+ * real zh-Hans values here; every other key is returned unchanged.
+ */
+const catalogItems = (
+  zhHans as unknown as { mcp: { catalog: { items: Record<string, Record<string, string>> } } }
+).mcp.catalog.items
+function catalogCopy(key: string): string | undefined {
+  const m = /^mcp\.catalog\.items\.([^.]+)\.(.+)$/.exec(key)
+  return m && catalogItems[m[1]] ? catalogItems[m[1]][m[2]] : undefined
+}
 
 const rpcCalls = vi.hoisted(() => [] as Array<{ method: string; params?: unknown }>)
 const tCalls = vi.hoisted(() => [] as Array<{ key: string; params?: Record<string, unknown> }>)
@@ -38,7 +52,7 @@ vi.mock('vue-i18n', () => ({
       tCalls.push({ key, params })
       // Harness mock returns the key itself (the real locale JSON carries
       // the {id} placeholder); the id is asserted via tCalls below.
-      return key
+      return catalogCopy(key) ?? key
     },
   }),
 }))

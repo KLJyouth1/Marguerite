@@ -51,11 +51,11 @@
           <strong>{{ itemName(item) }}</strong>
           <span class="mcp-card__badge" :data-status="item.status">{{ statusLabel(item.status) }}</span>
         </div>
-        <p class="mcp-card__meta">{{ item.categoryLabel }} · {{ item.regionLabel }}</p>
-        <p class="mcp-card__desc">{{ item.description }}</p>
-        <p class="mcp-card__scopes">{{ t('mcp.catalog.scopesLabel') }} {{ item.scopes }}</p>
+        <p class="mcp-card__meta">{{ categoryLabel(item) }} · {{ regionLabel(item) }}</p>
+        <p class="mcp-card__desc">{{ itemDescription(item) }}</p>
+        <p class="mcp-card__scopes">{{ t('mcp.catalog.scopesLabel') }} {{ itemScopes(item) }}</p>
         <p class="mcp-card__auth">
-          {{ t('mcp.catalog.authLabel') }} {{ item.auth }}
+          {{ t('mcp.catalog.authLabel') }} {{ itemAuth(item) }}
           <span v-if="item.status === 'pending'">—— {{ t('mcp.catalog.pendingNote') }}</span>
         </p>
         <div class="mcp-card__actions">

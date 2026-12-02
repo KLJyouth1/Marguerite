@@ -263,7 +263,7 @@ const MODE_STORAGE_KEY = 'marguerite.modes.mode.v1'
 function loadStoredMode(): ModeId | null {
   try {
     const raw = window.localStorage.getItem(MODE_STORAGE_KEY)
-    return isModeId(raw) ? raw : null
+    return raw !== null && isModeId(raw) ? raw : null
   } catch {
     return null
   }
@@ -277,7 +277,9 @@ function saveStoredMode(next: ModeId): void {
 }
 
 const mode = ref<ModeId>(
-  isModeId(props.initialMode) ? props.initialMode : (loadStoredMode() ?? 'video'),
+  props.initialMode !== undefined && isModeId(props.initialMode)
+    ? props.initialMode
+    : (loadStoredMode() ?? 'video'),
 )
 const dollState = ref<DollState>('idle')
 const tasksOpen = ref(false)

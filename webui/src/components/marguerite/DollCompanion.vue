@@ -812,7 +812,7 @@ onUnmounted(() => {
 
 /* Outfits: small, restrained, accent-coloured. */
 .outfit-daisy-crown circle {
-  fill: #fff;
+  fill: var(--pet-white);
 }
 
 .outfit-daisy-crown circle:last-child {
@@ -824,11 +824,11 @@ onUnmounted(() => {
 }
 
 .outfit-golden-ribbon path {
-  fill: #d9a441;
+  fill: var(--pet-gold);
 }
 
 .outfit-golden-ribbon circle {
-  fill: #b9822e;
+  fill: var(--pet-gold-deep);
 }
 
 .outfit-cloud-cape ellipse {

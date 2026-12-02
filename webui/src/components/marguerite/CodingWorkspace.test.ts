@@ -115,19 +115,46 @@ describe('CodingWorkspace', () => {
     expect(wrapper.find('[data-testid="target-status-web"]').text()).toBe('Detected')
   })
 
-  it('run/test requests are logged, not executed or faked as success', async () => {
+  it('run/test buttons are disabled while the backend is not wired up: clicking does nothing', async () => {
     const wrapper = mount(CodingWorkspace, {
       props: { projects, targets },
       global: { plugins: [i18n] },
     })
-    await wrapper.find('[data-testid="run-btn"]').trigger('click')
+    const run = wrapper.find('[data-testid="run-btn"]')
+    const test = wrapper.find('[data-testid="test-btn"]')
+    expect(run.attributes('disabled')).toBeDefined()
+    expect(test.attributes('disabled')).toBeDefined()
+    // The reason is stated in the title, through the locale files.
+    expect(run.attributes('title')).toBeTruthy()
+    expect(test.attributes('title')).toBeTruthy()
+    await run.trigger('click')
+    await test.trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-testid="approval-card"]').exists()).toBe(false)
+    expect(wrapper.emitted('run-requested')).toBeUndefined()
+    expect(wrapper.find('[data-testid="terminal-pane"]').text()).not.toContain('not executed')
+  })
+
+  it('a run/test request raised through the host is logged, not executed or faked as success', async () => {
+    const wrapper = mount(CodingWorkspace, {
+      props: { projects, targets },
+      global: { plugins: [i18n] },
+    })
+    // The on-screen buttons are disabled (see the case above); the host may still call the
+    // exposed requestRun / requestTest, which open the approval card first.
+    const vm = wrapper.vm as unknown as { requestRun: () => void; requestTest: () => void }
+    vm.requestRun()
+    await nextTick()
+    expect(wrapper.find('[data-testid="approval-card"]').exists()).toBe(true)
+    expect(wrapper.emitted('run-requested')).toBeUndefined()
     await wrapper.find('[data-testid="approval-allow"]').trigger('click')
     await nextTick()
     expect(wrapper.find('[data-testid="last-request"]').text()).toContain('not executed')
     expect(wrapper.find('[data-testid="terminal-pane"]').text()).toContain('not executed')
     expect(wrapper.emitted('run-requested')?.[0][0]).toEqual({ kind: 'run', projectId: 'android' })
 
-    await wrapper.find('[data-testid="test-btn"]').trigger('click')
+    vm.requestTest()
+    await nextTick()
     await wrapper.find('[data-testid="approval-allow"]').trigger('click')
     await nextTick()
     expect(wrapper.emitted('run-requested')?.[1][0]).toEqual({ kind: 'test', projectId: 'android' })

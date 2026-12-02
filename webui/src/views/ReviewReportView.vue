@@ -342,7 +342,7 @@ const receiptChangesLabel = computed(() => {
 
 /** 审查命中定位到编辑器：/editor?path=<file>&line=<line>（相对路径由
  *  编辑器按工作区根解析，见 WorkspaceEditorView.resolveEditorPath）。 */
-function openInEditor(issue: ReviewIssue): void {
+function openInEditor(issue: Pick<ReviewIssue, 'file' | 'line'>): void {
   void router.push({ path: '/editor', query: { path: issue.file, line: String(issue.line) } })
 }
 

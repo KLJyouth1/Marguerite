@@ -437,7 +437,9 @@
       "additions": "Ajoutées",
       "deletions": "Supprimées",
       "issues": "Problèmes"
-    }
+    },
+    "gate": {"allowedBody": "Aucun problème de niveau erreur. Marquer comme terminé revérifie d'abord, puis affiche le reçu de livraison comme preuve de fin.", "allowedTitle": "Revue validée", "blockedBody": "{n} problème(s) de niveau erreur empêchent la fin. Corrigez-les puis relancez la revue ; l'entrée « marquer comme terminé » n'apparaît qu'une fois tous les problèmes d'erreur résolus.", "blockedTitle": "Impossible de marquer comme terminé : erreurs de revue", "markComplete": "Marquer comme terminé", "markedComplete": "Revue validée — reçu de fin ci-dessous.", "marking": "Nouvelle vérification…", "receiptArtifacts": "Livrables", "receiptChanges": "Modifications", "receiptChecks": "Vérifications réussies", "receiptFailed": "Le reçu de fin n'a pas pu être chargé — rien n'a été marqué comme terminé.", "receiptGaps": "Non attesté : {items}", "receiptNote": "La dimension de revue est validée. Le guichet backend complet (artefacts / pression temporelle / apaisement) reste seul habilité.", "receiptTitle": "Reçu de fin", "receiptVerification": "Vérification", "reverifyBlocked": "La nouvelle vérification a trouvé {n} problème(s) de niveau erreur — fin bloquée.", "reverifyFailed": "Le rapport de nouvelle vérification n'a pas pu être chargé — rien n'a été marqué comme terminé."},
+    "openInEditor": "Ouvrir dans l'éditeur à cette ligne"
   },
   "taskOverlay": {
     "aria": "{count} tâches en cours",
@@ -569,7 +571,10 @@
       "function": "Fonction",
       "trait": "Trait",
       "rpc": "RPC"
-    }
+    },
+    "jumpToLine": "Aller à la ligne", 
+    "jumpToLineGo": "Aller",
+    "repoMap": {"empty": "Aucune carte du dépôt pour l'instant — exécutez codeintel.repo_map pour en générer une.", "emptyMap": "La carte ne contient aucun fichier.", "noOpenFiles": "Aucun fichier ouvert.", "noSymbols": "Aucun symbole.", "openFiles": "Fichiers ouverts", "rank": "rang {rank}", "summary": "{files} fichiers · {symbols} symboles · ~{tokens} jetons", "symbolsTruncated": "symboles tronqués", "title": "Contexte actuel · Carte du dépôt", "truncated": "Carte tronquée par le budget de jetons : augmentez maxTokens ou réduisez le périmètre.", "unparsed": "Format de carte non reconnu — affichage du texte brut."}
   },
   "games": {
     "title": "Mini-jeux intégrés",
@@ -12336,7 +12341,11 @@
     "reprobeTitle": "Relancer la détection de la chaîne d'outils (toutes les cibles sont re-testées ensemble) ; le résultat est réécrit sur cette carte",
     "reprobe": "Retester la chaîne d'outils",
     "buildTitle": "Le backend de construction n'est pas raccordé : le bouton reste désactivé d'ici là",
-    "build": "Construire"
+    "build": "Construire",
+    "runDisabledTitle": "Le backend d'exécution n'est pas raccordé : le bouton reste désactivé d'ici là", 
+    "testDisabledTitle": "Le backend de test n'est pas raccordé : le bouton reste désactivé d'ici là",
+    "terminalPlaceholder": "Terminal non raccordé : cette couche n'exécute aucune commande (journal en lecture seule)", 
+    "terminalTitle": "Terminal non raccordé : cette couche n'exécute aucune commande ; activé une fois raccordé"
   },
   "fullAuthorizationToggle": {
     "x60": "Autorisation totale",
@@ -12353,7 +12362,8 @@
     "x69": "Ne pas déranger : désactivé (cliquer pour activer)",
     "x70": "Compris — effacer l’état d’erreur",
     "x71": "Masquer Mallow",
-    "x72": "Compris"
+    "x72": "Compris",
+    "restReminderAck": "Compris"
   },
   "modesView": {
     "x72": "Modes de Marguerite",
@@ -12617,5 +12627,24 @@
     "quickMemoryDesc": "Tout ce qui est mémorisé sur cet appareil",
     "quickMallow": "Pet de bureau",
     "quickMallowDesc": "Fenêtre flottante Mallow"
+  },
+  "testResults": {
+    "colDuration": "Durée",
+    "colFailure": "Échec",
+    "colName": "Cas",
+    "colStatus": "Statut",
+    "empty": "Aucune sortie de test analysée pour l'instant.",
+    "failed": "{n} en échec",
+    "hint": "Seule une sortie de test réelle est analysée — collez-la ou analysez les lignes du terminal. Une sortie non analysée n'est jamais affichée comme réussie.",
+    "parsePasted": "Analyser la sortie collée",
+    "parseTerminal": "Analyser la sortie du terminal",
+    "passed": "{n} réussis",
+    "pastePlaceholder": "Collez la sortie de test ici (cargo test / pytest / vitest / jest / mocha)…",
+    "runnerSummary": "Le lanceur a dit : {summary}",
+    "skipped": "{n} ignorés",
+    "title": "Résultats des tests",
+    "total": "{n} au total",
+    "unparsed": "Analyse impossible : aucun cas de test reconnu. Ce n'est pas une réussite.",
+    "status": {"failed": "Échec", "passed": "Réussi", "skipped": "Ignoré"}
   }
 }
