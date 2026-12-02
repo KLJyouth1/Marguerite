@@ -39,6 +39,15 @@ impl ResearchCapability {
         Self::new(KnowledgeBase::default(), Arc::new(MockResearchLlm))
     }
 
+    /// 显式「未配置」构造：生产侧模型 API key 为空时由编排器使用。
+    /// 使用 `NotConfiguredResearchLlm`（其 `not_configured_reason()` 返回
+    /// 「模型 API Key 为空…」），使 pipeline 走 `[未配置]` 分支而非 Mock 的
+    /// `[离线占位]` 分支——两者终态都是 `not_configured`，但原因文案必须如实。
+    /// 绝不把 Mock 跑出的结果冒充真实研究结论。
+    pub fn not_configured() -> Self {
+        Self::new(KnowledgeBase::default(), Arc::new(NotConfiguredResearchLlm))
+    }
+
     /// 注入（替换）研究用 LLM（生产侧注入真实 `LlmResearch`）。
     pub fn set_llm(&self, llm: Arc<dyn ResearchLlm>) {
         *self.llm.lock().unwrap() = llm;
@@ -89,7 +98,8 @@ impl ResearchCapability {
 
 pub use pipeline::{
     decompose_query, run_pipeline, search_and_extract, synthesize_report, LlmResearch,
-    MockResearchLlm, ResearchLlm, ResearchPipeline, ResearchStep, Source, StepStatus, StepType,
+    MockResearchLlm, NotConfiguredResearchLlm, ResearchLlm, ResearchPipeline, ResearchStep, Source,
+    StepStatus, StepType,
 };
 
 #[cfg(test)]

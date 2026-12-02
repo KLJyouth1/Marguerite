@@ -6,13 +6,49 @@ use serde_json::{json, Value};
 
 use crate::gateway::methods::GatewayContext;
 use crate::persistence::config::Config;
-use crate::persistence::session::SessionManager;
+use crate::persistence::session::{SessionListView, SessionManager};
 
 /// RFC3339 → 毫秒时间戳（解析失败返回 0）。
 fn rfc3339_to_ms(s: &str) -> i64 {
     chrono::DateTime::parse_from_rfc3339(s)
         .map(|d| d.timestamp_millis())
         .unwrap_or(0)
+}
+
+/// 回收站保留期（天）：软删除会话超过该期限后被物理清理（PRD §5.1/§5.3）。
+const SESSION_DELETE_RETENTION_DAYS: i64 = 30;
+
+/// RFC3339 可选时间列 → 毫秒 JSON：None / 解析失败 / ≤0 → null（不落 0 冒充 1970）。
+fn rfc3339_opt_to_ms_json(s: Option<&String>) -> Value {
+    s.map(|raw| rfc3339_to_ms(raw))
+        .filter(|ms| *ms > 0)
+        .map(|ms| json!(ms))
+        .unwrap_or(Value::Null)
+}
+
+/// 回收站 / 已归档视图的轻量行：前端只需要标题 / 计数 / 时间戳。运行态与失败
+/// 归因不再下发 —— 软删除时运行任务已被停止，这不是「未知」，也不该装作可运行。
+fn session_archive_item(s: &crate::persistence::session::SessionInfo) -> Value {
+    let (session_kind, surface, conversation_kind) = session_list_meta(&s.session_id);
+    json!({
+        "key": s.session_id.clone(),
+        "session": s.session_id.clone(),
+        "sessionKey": s.session_id.clone(),
+        "title": s.summary.clone(),
+        "summary": s.summary.clone(),
+        "sessionKind": session_kind,
+        "surface": surface,
+        "conversationKind": conversation_kind,
+        "messageCount": s.message_count,
+        "updatedAt": rfc3339_to_ms(&s.updated_at),
+        "createdAt": rfc3339_to_ms(&s.created_at),
+        "status": "idle",
+        "runStatus": "idle",
+        "subtitle": "",
+        "projectPath": s.project_path.clone(),
+        "archivedAt": rfc3339_opt_to_ms_json(s.archived_at.as_ref()),
+        "deletedAt": rfc3339_opt_to_ms_json(s.deleted_at.as_ref()),
+    })
 }
 
 /// 闲置时长（秒）：以最后一条消息的活动时间为起点，运行中的会话恒 0。
@@ -325,7 +361,51 @@ pub fn sessions_list(ctx: &GatewayContext, params: &Value) -> Value {
         .get("lightweight")
         .and_then(Value::as_bool)
         .unwrap_or(false);
+    // 回收站 / 已归档视图（P1 会话架构）：默认视图不含这两类行。回收站读取前
+    // 先物理清理保留期已满的行 —— 这是「到期清理」的兑付时机，不另起定时任务。
+    let view = if params.get("trash").and_then(Value::as_bool).unwrap_or(false) {
+        Some(SessionListView::Trash)
+    } else if params.get("archived").and_then(Value::as_bool).unwrap_or(false) {
+        Some(SessionListView::Archived)
+    } else {
+        None
+    };
     let db_path = Config::config_dir().join("sessions.db");
+    if let Some(view) = view {
+        let mut manager = SessionManager::new(&db_path);
+        if let Err(error) = manager.init() {
+            return json!({
+                "ok": false,
+                "error": format!("读取会话数据库失败: {error}"),
+                "code": "SESSION_DB_UNAVAILABLE",
+            });
+        }
+        if view == SessionListView::Trash {
+            let purged = manager
+                .purge_deleted_expired(SESSION_DELETE_RETENTION_DAYS)
+                .unwrap_or_default();
+            if !purged.is_empty() {
+                tracing::info!(count = purged.len(), "回收站保留期已满，物理清理会话");
+            }
+        }
+        let listed = match view {
+            SessionListView::Trash => manager.list_deleted_sessions(),
+            SessionListView::Archived => manager.list_archived_sessions(),
+            SessionListView::Active => Ok(Vec::new()),
+        };
+        let items = match listed {
+            Ok(rows) => rows.iter().map(session_archive_item).collect::<Vec<_>>(),
+            Err(error) => {
+                return json!({
+                    "ok": false,
+                    "error": format!("读取会话数据库失败: {error}"),
+                    "code": "SESSION_DB_UNAVAILABLE",
+                });
+            }
+        };
+        let keys: Vec<Value> = items.iter().map(|v| v["key"].clone()).collect();
+        return json!({ "ok": true, "sessions": items, "keys": keys, "degraded": false });
+    }
     let mut manager = SessionManager::new(&db_path);
     // 运行投影：第一次读取时懒安装总线订阅（进程重启后归零，读不到就是未知）。
     crate::gateway::run_registry::ensure_installed(Some(&ctx.bus));
@@ -360,9 +440,34 @@ pub fn sessions_list(ctx: &GatewayContext, params: &Value) -> Value {
         .ok()
         .and_then(|_| manager.latest_turn_attempts().ok())
         .unwrap_or_default();
-    match initialized.and_then(|_| {
-        super::session_read::list_sessions_page(&db_path, limit, is_addressable_session_key)
-    }) {
+    // context 台账会话（防止重启后会话消失）；软删除 / 已归档的会话若还在台账里，
+    // 默认视图不得因「台账兜底」复活 —— 否则用户刚删掉/归档的会话在下一次刷新时
+    // 又出现在侧栏。先于下方 match 计算以免 `initialized` 被 move 后再用。
+    let hidden_from_default: std::collections::HashSet<String> = initialized
+        .as_ref()
+        .ok()
+        .and_then(|_| {
+            let mut hidden = manager.list_deleted_sessions().ok()?;
+            if let Ok(archived) = manager.list_archived_sessions() {
+                hidden.extend(archived);
+            }
+            Some(hidden.into_iter().map(|s| s.session_id).collect())
+        })
+        .unwrap_or_default();
+    // `list_sessions_page` 返回自有 `anyhow::Error`，而 `manager.init()` 的错误借用自
+    // `manager`（Result<_, &Error>）；两臂错误类型不同无法用 and_then 合流，
+    // 先归一为 String（Err 臂只消费 Display，行为不变）。
+    let sessions_page = match initialized {
+        Ok(_) => {
+            super::session_read::list_sessions_page(&db_path, limit, is_addressable_session_key)
+                .map_err(|error| error.to_string())
+        }
+        Err(error) => {
+            tracing::warn!(%error, "会话数据库初始化失败，本次仅返回台账兜底");
+            Err(format!("读取会话数据库失败: {error}"))
+        }
+    };
+    match sessions_page {
         Ok(sessions) => {
             for s in sessions {
                 // 列表是**产品会话索引**：只收有明确 surface 归属、且真的有消息的会话。
@@ -440,12 +545,11 @@ pub fn sessions_list(ctx: &GatewayContext, params: &Value) -> Value {
         }
         Err(error) => {
             tracing::warn!(%error, "会话数据库列表读取失败，本次仅返回台账兜底");
-            db_error = Some(format!("读取会话数据库失败: {error}"));
+            db_error = Some(error);
         }
     }
-    // context 台账会话（防止重启后会话消失）
     for cs in crate::context::session::context_sessions() {
-        if seen.contains(&cs.session) {
+        if seen.contains(&cs.session) || hidden_from_default.contains(&cs.session) {
             continue;
         }
         // 与 DB 行同一口径：无 surface 归属 / 无消息的台账不进入产品列表。
@@ -1015,12 +1119,14 @@ pub fn sessions_create(ctx: &GatewayContext, params: &Value) -> Value {
     json!({ "ok": true, "session": item })
 }
 
-/// `sessions.delete`：删除会话（DB 行 + 消息级联 + 上下文台账 + 压缩快照）。
+/// `sessions.delete`：删除会话（P1 起默认**软删除**进回收站）。
 ///
-/// 此前只删 `sessions.db`：`data_dir/context/<key>.json` 与压缩快照留在磁盘，
-/// 而 `sessions.list` 有「台账兜底」—— 用户删掉的会话会在下一次刷新时**复活**
-/// （甚至在压缩快照里继续占空间）。同时停掉本进程内的运行句柄：正在跑的任务
-/// 结束后会重新 `save_snapshot`，等于删除后又写回一条。
+/// 默认路径：停运行任务 + 取消编排 + 写 `deleted_at`（30 天保留期，到期由
+/// `sessions.list {trash:true}` 读取前物理清理）。台账保留 —— 会话可恢复。
+/// `purge: true`（回收站「彻底删除」）：旧行为 —— DB 行 + 消息级联 + 上下文
+/// 台账 + 压缩快照一并删除；不传则台账兜底会让会话在下一次刷新时**复活**
+/// （甚至在压缩快照里继续占空间）。软删除与彻底删除都停掉本进程内的运行句柄：
+/// 正在跑的任务结束后会重新 `save_snapshot`，等于删除后又写回一条。
 pub fn sessions_delete(ctx: &GatewayContext, params: &Value) -> Value {
     // 前端与 pyengine CLI 都按 `{ "keys": [...] }` 调用；旧 Rust 实现只读单数
     // `key`，于是每次删除都回 “缺少 key”，而前端此前只 console.warn —— 用户
@@ -1030,6 +1136,8 @@ pub fn sessions_delete(ctx: &GatewayContext, params: &Value) -> Value {
     if keys.is_empty() {
         return json!({ "ok": false, "error": "缺少 key 或 keys" });
     }
+
+    let purge = params.get("purge").and_then(Value::as_bool).unwrap_or(false);
 
     let db_path = Config::config_dir().join("sessions.db");
     let mut deleted: Vec<String> = Vec::new();
@@ -1042,10 +1150,18 @@ pub fn sessions_delete(ctx: &GatewayContext, params: &Value) -> Value {
         any_stopped |= crate::gateway::chat::stop_running_task(&key);
         any_cancelled |= crate::orchestration::cancel::cancel_session(&key) > 0;
         let mut manager = SessionManager::new(&db_path);
-        match manager.init().and_then(|_| manager.delete_session(&key)) {
+        let outcome = manager.init().and_then(|_| {
+            if purge {
+                manager.delete_session(&key)
+            } else {
+                manager.set_deleted(&key, true).map(|_| ())
+            }
+        });
+        match outcome {
             Ok(()) => {
+                // 台账只在物理删除时移除：软删除仍可恢复，恢复后靠台账兑底。
                 // DB 删除失败时保留台账，避免历史仍在而模型上下文已被先一步抹掉。
-                any_ledger_removed |= crate::context::session::remove_session(&key);
+                any_ledger_removed |= purge && crate::context::session::remove_session(&key);
                 deleted.push(key);
             }
             Err(e) => errors.push(json!({
@@ -1056,7 +1172,7 @@ pub fn sessions_delete(ctx: &GatewayContext, params: &Value) -> Value {
     }
 
     if !deleted.is_empty() {
-        publish_sessions_changed(ctx, "deleted");
+        publish_sessions_changed(ctx, if purge { "purged" } else { "deleted" });
     }
     json!({
         "ok": errors.is_empty(),
@@ -1065,7 +1181,61 @@ pub fn sessions_delete(ctx: &GatewayContext, params: &Value) -> Value {
         "stopped_running": any_stopped,
         "orchestration_cancelled": any_cancelled,
         "ledger_removed": any_ledger_removed,
+        "purge": purge,
     })
+}
+
+/// `sessions.archive`：归档 / 取消归档（P1 会话架构）。
+///
+/// 归档会话从侧栏与 `sessions.list` 默认视图隐藏，随时可在「已归档」分区恢复
+/// （`archived: false`）。归档不删任何数据、不碰台账：会话仍可 `sessions.get`。
+pub fn sessions_archive(ctx: &GatewayContext, params: &Value) -> Value {
+    // 键解析与删除同一契约（keys / key / sessionKey / id）。
+    let keys = delete_keys(params);
+    if keys.is_empty() {
+        return json!({ "ok": false, "error": "缺少 key 或 keys" });
+    }
+    let archived = params.get("archived").and_then(Value::as_bool).unwrap_or(true);
+
+    let db_path = Config::config_dir().join("sessions.db");
+    let mut changed: Vec<String> = Vec::new();
+    let mut errors: Vec<Value> = Vec::new();
+    for key in keys {
+        let mut manager = SessionManager::new(&db_path);
+        match manager.init().and_then(|_| manager.set_archived(&key, archived)) {
+            Ok(true) => changed.push(key),
+            Ok(false) => errors.push(json!({ "key": key, "error": "会话不存在" })),
+            Err(e) => errors.push(json!({ "key": key, "error": format!("归档失败: {e}") })),
+        }
+    }
+    if !changed.is_empty() {
+        publish_sessions_changed(ctx, if archived { "archived" } else { "unarchived" });
+    }
+    json!({ "ok": errors.is_empty(), "changed": changed, "errors": errors })
+}
+
+/// `sessions.restore`：从回收站恢复软删除的会话（清除 `deleted_at`）。
+pub fn sessions_restore(ctx: &GatewayContext, params: &Value) -> Value {
+    let keys = delete_keys(params);
+    if keys.is_empty() {
+        return json!({ "ok": false, "error": "缺少 key 或 keys" });
+    }
+
+    let db_path = Config::config_dir().join("sessions.db");
+    let mut restored: Vec<String> = Vec::new();
+    let mut errors: Vec<Value> = Vec::new();
+    for key in keys {
+        let mut manager = SessionManager::new(&db_path);
+        match manager.init().and_then(|_| manager.set_deleted(&key, false)) {
+            Ok(true) => restored.push(key),
+            Ok(false) => errors.push(json!({ "key": key, "error": "会话不存在" })),
+            Err(e) => errors.push(json!({ "key": key, "error": format!("恢复失败: {e}") })),
+        }
+    }
+    if !restored.is_empty() {
+        publish_sessions_changed(ctx, "restored");
+    }
+    json!({ "ok": errors.is_empty(), "restored": restored, "errors": errors })
 }
 
 /// 解析删除目标：优先批量 `keys`，其次单数 `key` / `sessionKey` / `id`。
@@ -2666,10 +2836,11 @@ mod hydration_shape_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// `sessions.delete` 必须把 context 台账一起删掉，否则列表的台账兜底
-    /// 会让用户刚删掉的会话在下次刷新时「复活」。
+    /// `sessions.delete {purge:true}`（彻底删除）必须把 context 台账一起删掉，
+    /// 否则列表的台账兜底会让用户刚删掉的会话在下次刷新时「复活」。
+    /// 默认（不带 purge）是软删除进回收站：DB 行保留、台账保留。
     #[test]
-    fn delete_removes_db_row_and_context_ledger() {
+    fn purge_removes_db_row_and_context_ledger() {
         let dir = isolated_config_dir("delete-ledger");
         let ctx = test_ctx();
         let key = "web.delete-ledger";
@@ -2678,8 +2849,9 @@ mod hydration_shape_tests {
         manager.init().expect("init");
         manager.save_snapshot(key, "idle", &[], 0).expect("建会话");
 
-        let deleted = sessions_delete(&ctx, &json!({ "key": key }));
+        let deleted = sessions_delete(&ctx, &json!({ "key": key, "purge": true }));
         assert_eq!(deleted["ok"], true);
+        assert_eq!(deleted["purge"], true);
         assert_eq!(deleted["ledger_removed"], true);
 
         let mut check = SessionManager::new(&dir.join("sessions.db"));
@@ -2688,6 +2860,114 @@ mod hydration_shape_tests {
         assert!(
             crate::context::session::context_entries(key).is_empty(),
             "删除后台账不得留下任何条目（否则会话会复活）"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// 默认删除 = 软删除进回收站：DB 行保留（`deleted_at` 非空）、台账保留，
+    /// 默认列表不再出现（含台账兜底），`sessions.restore` 恢复后重新可见。
+    #[test]
+    fn delete_soft_deletes_into_trash_and_restore_brings_it_back() {
+        let dir = isolated_config_dir("delete-soft");
+        let ctx = test_ctx();
+        let key = "web.delete-soft";
+        crate::context::session::record_turn(key, "user", "hello");
+        let mut manager = SessionManager::new(&dir.join("sessions.db"));
+        manager.init().expect("init");
+        manager.save_snapshot(key, "idle", &[], 0).expect("建会话");
+
+        let deleted = sessions_delete(&ctx, &json!({ "key": key }));
+        assert_eq!(deleted["ok"], true);
+        assert_eq!(deleted["purge"], false, "默认必须是软删除");
+        assert_eq!(deleted["ledger_removed"], false, "软删除不得动台账");
+
+        let mut check = SessionManager::new(&dir.join("sessions.db"));
+        check.init().expect("init");
+        let row = check
+            .get_session(key)
+            .expect("读会话")
+            .expect("软删除后 DB 行必须还在");
+        assert!(row.deleted_at.is_some(), "deleted_at 必须已写入");
+        assert!(
+            !check
+                .list_all_sessions()
+                .expect("读列表")
+                .iter()
+                .any(|s| s.session_id == key),
+            "默认视图不得再列出软删除的会话"
+        );
+        assert_eq!(
+            check.list_deleted_sessions().expect("回收站").len(),
+            1,
+            "回收站视图必须看到它"
+        );
+        // 台账兜底也不得让它复活：默认列表里没有它。
+        let list = sessions_list(&ctx, &json!({ "limit": 50 }));
+        let sessions = list["sessions"].as_array().expect("sessions 数组");
+        assert!(
+            !sessions.iter().any(|s| s["key"] == key),
+            "软删除会话不得因台账兜底复活：{sessions:?}"
+        );
+        // 回收站视图能列出它，且带 deletedAt 毫秒时间戳。
+        let trash = sessions_list(&ctx, &json!({ "trash": true }));
+        let trash_items = trash["sessions"].as_array().expect("回收站数组");
+        assert!(trash_items.iter().any(|s| s["key"] == key), "{trash_items:?}");
+        assert!(!trash_items[0]["deletedAt"].is_null());
+
+        // 恢复后回到默认视图。
+        let restored = sessions_restore(&ctx, &json!({ "key": key }));
+        assert_eq!(restored["ok"], true);
+        assert_eq!(restored["restored"], json!([&key]));
+        let back = check.list_all_sessions().expect("读列表");
+        assert!(
+            back.iter().any(|s| s.session_id == key),
+            "恢复后必须回到默认视图"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// 归档：默认列表隐藏、归档视图可见、取消归档恢复；台账兜底同样不得复活。
+    #[test]
+    fn archive_hides_from_default_list_and_unarchive_restores() {
+        let dir = isolated_config_dir("archive-toggle");
+        let ctx = test_ctx();
+        let key = "web.archive-toggle";
+        crate::context::session::record_turn(key, "user", "hello");
+        let mut manager = SessionManager::new(&dir.join("sessions.db"));
+        manager.init().expect("init");
+        manager.save_snapshot(key, "idle", &[], 0).expect("建会话");
+
+        let archived = sessions_archive(&ctx, &json!({ "key": key }));
+        assert_eq!(archived["ok"], true, "{archived}");
+        assert_eq!(archived["changed"], json!([&key]));
+
+        let mut check = SessionManager::new(&dir.join("sessions.db"));
+        check.init().expect("init");
+        let row = check
+            .get_session(key)
+            .expect("读会话")
+            .expect("归档后 DB 行必须还在");
+        assert!(row.archived_at.is_some());
+        assert!(
+            !check
+                .list_all_sessions()
+                .expect("读列表")
+                .iter()
+                .any(|s| s.session_id == key),
+            "默认视图不得列出已归档会话"
+        );
+        assert_eq!(check.list_archived_sessions().expect("归档视图").len(), 1);
+        // 台账兜底不得复活已归档会话。
+        let list = sessions_list(&ctx, &json!({ "limit": 50 }));
+        let sessions = list["sessions"].as_array().expect("sessions 数组");
+        assert!(!sessions.iter().any(|s| s["key"] == key), "{sessions:?}");
+
+        let unarchived = sessions_archive(&ctx, &json!({ "key": key, "archived": false }));
+        assert_eq!(unarchived["ok"], true);
+        let back = check.list_all_sessions().expect("读列表");
+        assert!(
+            back.iter().any(|s| s.session_id == key),
+            "取消归档后必须回到默认视图"
         );
         let _ = std::fs::remove_dir_all(dir);
     }

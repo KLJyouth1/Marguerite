@@ -14,7 +14,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { detectWebGL } from '@/components/pet/detectPetRuntime'
+import { detectWebGL } from '@/utils/webglCapability'
 import { IslandWorld3DScene, type FocusedProp, type PickupEvent, type World3dHud } from './world3d/scene'
 import { useWorld3dBridge } from './world3d/useWorld3dBridge'
 import {

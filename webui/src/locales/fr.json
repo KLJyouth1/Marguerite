@@ -1,4 +1,66 @@
 {
+  "agentGovernance": {
+    "review": {
+      "title": "Revue à l'aveugle par l'équipe rouge",
+      "empty": "Aucune revue à l'aveugle n'a encore été demandée",
+      "criticModel": "Modèle critique",
+      "heterogeneous": "Modèle hétérogène",
+      "sameSource": "Même source (signalé honnêtement)",
+      "isolated": "Contexte isolé",
+      "sentBack": "Renvoyé avec preuves",
+      "approved": "Revue approuvée",
+      "issues": "Problèmes",
+      "evidence": "Preuve",
+      "suggestion": "Retravail suggéré",
+      "resolve": "Trancher",
+      "rework": "Accepter le retravail",
+      "override": "Passer outre (motif requis)"
+    },
+    "blueprint": {
+      "title": "Blueprint de tâche",
+      "required": "Tâche complexe/créative : un blueprint approuvé est requis avant exécution",
+      "notRequired": "Tâche simple : blueprint inutile",
+      "status": {
+        "draft": "Brouillon — en attente d'approbation",
+        "approved": "Approuvé",
+        "rejected": "Rejeté",
+        "needs_revision": "Révision nécessaire"
+      },
+      "goal": "Objectif",
+      "steps": "Étapes",
+      "constraints": "Contraintes",
+      "acceptance": "Critères d'acceptation",
+      "risks": "Risques",
+      "version": "Version",
+      "draft": "Générer un brouillon de blueprint",
+      "approve": "Approuver",
+      "reject": "Rejeter",
+      "revise": "Réviser (invalide l'approbation)"
+    },
+    "roleRoute": {
+      "title": "Routage des rôles d'agent (lecture seule)",
+      "role": "Rôle",
+      "model": "Modèle préféré",
+      "source": "Source",
+      "sourceBuiltin": "Intégré",
+      "sourceOverride": "Surcharge configurée",
+      "empty": "Aucun routage de rôle"
+    },
+    "liveRun": {
+      "title": "Statistiques de run en direct",
+      "empty": "Aucun compteur en direct pour ce run/session",
+      "llmCalls": "Appels LLM",
+      "totalTokens": "Total de tokens",
+      "promptTokens": "Prompt",
+      "completionTokens": "Complétion",
+      "cacheRead": "Lecture de cache",
+      "budget": "Budget",
+      "warned80": "Alerte budget à 80 % déclenchée",
+      "exhausted100": "Budget épuisé",
+      "terminal": "Terminé",
+      "reconciled": "Rapproché avec le registre d'usage — écart final nul"
+    }
+  },
   "account": {
     "sidebar": {
       "signIn": "Se connecter",
@@ -105,6 +167,10 @@
       "taskQuality": {
         "name": "Exécution et qualité des tâches",
         "desc": "Carte de qualité des tâches EngineHealth + dock de plan/exécution"
+      },
+      "pet": {
+        "name": "Mallow (compagnon)",
+        "desc": "Compagnon de bureau Mallow : pur SVG/CSS, 15 états"
       }
     }
   },
@@ -288,7 +354,20 @@
     },
     "saved": "Enregistré",
     "saveFailed": "Échec de l'enregistrement",
-    "callFailed": "Échec de l'appel (la passerelle doit prendre en charge pages.*)"
+    "callFailed": "Échec de l'appel (la passerelle doit prendre en charge pages.*)",
+    "card": {
+      "title": "Lint des fiches de connaissance (portail Wiki compilé L1)",
+      "subtitle": "Contrôles structurels des pages existantes selon la convention Knowledge Card : liens brisés / titres en double / affirmations sans preuve / pages périmées / pages orphelines / preuves sans ancre de localisation.",
+      "ok": "Aucun problème détecté.",
+      "kinds": {
+        "brokenSupersedes": "Lien brisé (cible supersedes inexistante)",
+        "duplicateTitle": "Titre en double",
+        "claimWithoutEvidence": "Affirmation sans preuve",
+        "stalePage": "Page périmée",
+        "orphanPage": "Page orpheline",
+        "unanchoredEvidence": "Preuve sans ancre de localisation"
+      }
+    }
   },
   "taskBall": {
     "title": "Boule de tâches",
@@ -1188,7 +1267,10 @@
     "wallpaper": "Fond d'écran",
     "brain": "Cerveau partagé",
     "mcp": "MCP",
-    "tools": "Outils"
+    "tools": "Outils",
+    "pet": "Mascotte Mallow",
+    "pet-overlay": "Fenêtre de compagnon de bureau",
+    "modes": "Modes"
   },
   "market": {
     "title": "Marché",
@@ -2364,7 +2446,8 @@
       "doctor": "Docteur",
       "workspace": "Espace de travail et outils",
       "insights": "Analyses d'exécution",
-      "library": "Compétences et actifs"
+      "library": "Compétences et actifs",
+      "pet": "Pet"
     },
     "ext": {
       "plugins": {
@@ -2444,6 +2527,13 @@
         "sec3": "Utilisez l'authentification SSH par clé ; ne mettez ni mots de passe ni jetons dans le dépôt.",
         "docs": "Documentation Radmin VPN",
         "sampleComment": "ssh -L 18790:127.0.0.1:18790 <user>{'@'}<host>   # rediriger le port local vers la passerelle du pair"
+      },
+      "pet": {
+        "title": "Compagnon",
+        "desc": "Compagnon Mallow : compagnon dans la page + interrupteur « Fenêtre de compagnon de bureau ».",
+        "hint": "Le compagnon dans la page flotte au-dessus de l’interface et se déplace partout ; sa position est mémorisée.",
+        "toggleLabel": "Afficher le compagnon dans la page",
+        "openPreview": "Ouvrir la page de l’animal"
       }
     },
     "budget": {
@@ -3096,7 +3186,6 @@
       "verdictModels": "{count} modèles · p. ex. {samples}",
       "verdictSampleJoiner": ", ",
       "failureAuth": "Le fournisseur a refusé cette clé d'API.",
-      "failureCredits": "Ce compte n'a plus de crédits.",
       "failureRateLimited": "Le fournisseur limite les requêtes — réessayez dans un instant.",
       "failureOverloaded": "Le fournisseur est surchargé — réessayez dans un instant.",
       "failureModelNotFound": "Le fournisseur ne reconnaît pas cet id de modèle.",
@@ -3136,7 +3225,8 @@
       "modelMetadataProvenance": "Liste fournisseur en direct · valeurs officielles prioritaires, sinon valeurs catalogue",
       "emptyStep1": "Ajoutez votre premier fournisseur de modèles et collez sa clé API pour vérifier les identifiants.",
       "emptyStep2": "Connectez un fournisseur pour vérifier les identifiants et choisir les modèles disponibles.",
-      "emptyStep3": "Choisissez les modèles que vous souhaitez utiliser dans toute l'application."
+      "emptyStep3": "Choisissez les modèles que vous souhaitez utiliser dans toute l'application.",
+      "failureUpstreamCredits": "Ce compte n'a plus de crédits."
     },
     "preset": {
       "summary": "Modèle de routage : {label}",
@@ -4198,7 +4288,9 @@
       "running": "En cours",
       "chats": "Tâches",
       "automations": "Automatisations",
-      "channels": "Canaux"
+      "channels": "Canaux",
+      "archived": "Archivés",
+      "trash": "Corbeille"
     },
     "search": {
       "placeholder": "Rechercher des tâches…",
@@ -4494,6 +4586,43 @@
       "diagnosePrompt": "Veuillez diagnostiquer cette configuration Marguerite à l'aide du contexte client et du rapport doctor ci-dessous. Privilégiez les réglages applicables dans l'app. Lorsque hasTerminalWorkflow vaut false, ne proposez pas de commandes Marguerite brutes ; un gateway Desktop détenu est géré par l'app. Un transfert de données signifie une sauvegarde suivie d'un remplacement complet, jamais une fusion. Une migration facultative n'est pas une panne et peut rester visible après le transfert. Contentez-vous d'expliquer et de guider : ne migrez pas les données, ne redémarrez pas le gateway, n'écrivez pas de réglages et ne prétendez pas avoir effectué des changements.",
       "environment": "Environnement",
       "latency": "Latence"
+    },
+    "phone": {
+      "title": "Assistant de projet mobile",
+      "task": "Tâche à partager",
+      "select": "Sélectionner une session",
+      "issue": "Générer un code d’association en lecture seule",
+      "close": "Révoquer l’accès mobile à cette tâche",
+      "open": "Ouvrir la vue mobile en lecture seule",
+      "issued": "Code d’association à usage unique : {code} (valable 5 minutes).",
+      "closed": "Appareils dont l’accès a été révoqué : {count}. Les codes d’association inutilisés ont été supprimés.",
+      "unexpected": "La passerelle a renvoyé un résultat inattendu.",
+      "failed": "Échec de la requête : {error}"
+    },
+    "archived": {
+      "empty": "Aucune tâche archivée",
+      "emptyBody": "Choisissez « Archiver » dans le menu d'une ligne de la barre latérale pour masquer une tâche de la liste ; restaurez-la ici à tout moment."
+    },
+    "lineage": {
+      "ariaLabel": "Fil de session",
+      "title": "Fil de session",
+      "subtitle": "{count} lien(s) de bifurcation entre sessions",
+      "forkBadge": "bifurquée"
+    },
+    "trash": {
+      "empty": "La corbeille est vide",
+      "emptyBody": "Les tâches supprimées restent ici 30 jours et peuvent être restaurées ; elles sont purgées automatiquement ensuite.",
+      "restore": "Restaurer",
+      "unarchive": "Désarchiver",
+      "purge": "Supprimer définitivement",
+      "purgeTitle": "Supprimer définitivement la tâche",
+      "purgeBody": "Supprimer définitivement « {title} » ? La conversation et les messages seront immédiatement supprimés du disque. Cette action est irréversible.",
+      "purgeConfirm": "Supprimer définitivement",
+      "purged": "« {title} » supprimée définitivement",
+      "purgeFailed": "Échec de la suppression définitive : {error}",
+      "restored": "« {title} » restaurée",
+      "restoreFailed": "Échec de la restauration : {error}",
+      "retentionHint": "Suppression automatique dans environ {days} jours"
     }
   },
   "console": {
@@ -7901,7 +8030,17 @@
     "shareSelectAssistant": "Sélectionnez au moins une réponse de l’assistant à relancer",
     "livePreviewOnly": "Les mises à jour en direct nécessitent le cœur de bureau",
     "livePreviewOnlyDescription": "Seul le backend d’aperçu Python fonctionne : cette conversation est en lecture seule. La génération de documents reste disponible.",
-    "liveSendBlockedPreview": "L’envoi nécessite le cœur de bureau. Seul le backend d’aperçu Python fonctionne — votre brouillon est conservé."
+    "liveSendBlockedPreview": "L’envoi nécessite le cœur de bureau. Seul le backend d’aperçu Python fonctionne — votre brouillon est conservé.",
+    "sourceFetch": {
+      "fetched": "Page récupérée",
+      "indexed": "Index uniquement",
+      "failed": "Échec de récupération",
+      "hint": "Ces indications concernent la récupération de la page. La vérification des affirmations est distincte."
+    },
+    "daySep": {
+      "today": "Aujourd'hui",
+      "yesterday": "Hier"
+    }
   },
   "shared": {
     "loading": "Chargement",
@@ -8010,7 +8149,10 @@
       "renameSessionDone": "Session renommée",
       "renameSessionFailed": "Impossible de renommer la session",
       "showMore": "Afficher {count} de plus",
-      "showLess": "Réduire"
+      "showLess": "Réduire",
+      "archiveConversation": "Archiver",
+      "archiveSessionDone": "Tâche archivée — restaurez-la depuis Historique des tâches → Archivés",
+      "archiveSessionFailed": "Échec de l'archivage de la tâche"
     },
     "setupBanner": {
       "ariaLabel": "Des vérifications nécessitent votre attention",
@@ -8754,7 +8896,11 @@
       "urlFailed": "Échec de l’installation par URL",
       "empty": "Aucun plugin ne correspond au filtre.",
       "boundary": "Les bascules réécrivent registry.json et relancent l’injection de dépendances. Les plugins déclaratifs n’ont pas d’entrée native ; leurs fonctions passent par les RPC natives listées dans « Adaptation des plugins tiers »."
-    }
+    },
+    "officialPackage": "Importer un paquet officiel",
+    "packageConfirm": "Confirmer l’installation",
+    "packagePermissions": "Installation dans le répertoire local des compétences. Ce paquet de texte ne demande aucun outil.",
+    "packageInvalid": "Sélectionnez local-skill-router.zip depuis le site officiel."
   },
   "shell": {
     "agentDock": {
@@ -9688,8 +9834,69 @@
       "openSandbox": "Guide du bac à sable",
       "deny": "Refuser",
       "revoke": "Révoquer",
-      "sandboxNote": "Bac à sable — aucun OAuth réel connecté : cette version ne fait aucune vérification réelle, donc terminer les étapes du bac à sable n’affichera pas « Autorisée »."
+      "sandboxNote": "Bac à sable — aucun OAuth réel connecté : cette version ne fait aucune vérification réelle, donc terminer les étapes du bac à sable n’affichera pas « Autorisée ».",
+      "sandboxOAuthPending": "OAuth sandbox démarré : en attente de la fourniture d’un compte sandbox. Ceci est un simple enregistrement d’état — aucune requête n’est envoyée au service et aucune page externe n’est ouverte.",
+      "startSandboxOAuth": "Démarrer l’OAuth sandbox"
     }
+  },
+  "garden": {
+    "title": "Jardin des compétences",
+    "intro": "Compétences, modèles et services MCP cultivés par la communauté. Chaque entrée est traçable jusqu’à sa source et a réussi le scan automatique L1 ; aucune n’est exemptée de révision.",
+    "seedCount": "{count} élément(s) graine(s) affiché(s) sur {total}",
+    "searchLabel": "Rechercher",
+    "searchPlaceholder": "Rechercher par nom ou description…",
+    "scopeMode": "Ce mode",
+    "scopeAll": "Tous les modes",
+    "typeAll": "Tous les types",
+    "typeSkill": "Compétence",
+    "typeTemplate": "Modèle",
+    "typeMcp": "Service MCP",
+    "trustScore": "Score de confiance {score} / 100",
+    "trustFormula": "Score de confiance = scan L1 réussi (+40) + source traçable (+20) + note d’acceptation Ark (+20) + vérification humaine (+20). Les graines plafonnent à 60 pour l’instant : aucune révision humaine ni aucun relevé d’acceptation Ark réel pour le moment.",
+    "trustPartL1": "Scan automatique L1 réussi ({points} points)",
+    "trustPartSource": "Source traçable ({points} points)",
+    "trustPartArk": "Note d’acceptation Ark ({points} points)",
+    "trustPartVerified": "Vérification humaine ({points} points)",
+    "l1Passed": "L1 réussi",
+    "l2Pending": "Révision humaine en attente",
+    "sourceLabel": "Source :",
+    "versionLabel": "Version {version}",
+    "permissionsLabel": "Autorisations (chacune motivée) :",
+    "docsLink": "Documentation officielle",
+    "arkVariantNote": "Variante généralisée de la compétence Ark {arkSkillId} : elle suit la même révision et la même gestion de version que les autres contributions.",
+    "arkNoAcceptance": "Aucun relevé d’acceptation Ark réel pour l’instant — aucune caution n’est revendiquée.",
+    "install": "Installer localement",
+    "uninstall": "Désinstaller",
+    "installedNote": "Installé localement (enregistré dans ce navigateur uniquement ; aucun backend impliqué).",
+    "goToMcp": "Demander l’autorisation sur la page MCP",
+    "details": "Détails et avis",
+    "noRatings": "Aucun avis pour l’instant — seuls les utilisateurs ayant installé et utilisé l’élément peuvent noter.",
+    "reviewNeedsInstall": "Installez d’abord : seuls les utilisateurs installés peuvent noter.",
+    "reviewPlaceholder": "Rédiger un court avis…",
+    "saveReview": "Enregistrer l’avis",
+    "reviewSaved": "Avis enregistré localement.",
+    "publishTitle": "Publier dans le Jardin",
+    "publishHint": "Collez un manifeste (JSON). Le scan automatique L1 s’exécute d’abord : validation du manifeste, liste des autorisations, recherche de secrets et appels réseau déclarés. Un scan en échec est rejeté immédiatement et n’entre jamais dans la file humaine.",
+    "manifestPlaceholder": "Collez le JSON du manifeste ici…",
+    "runScan": "Lancer le scan L1",
+    "scanPassed": "Scan L1 réussi — vous pouvez soumettre à la file de révision humaine.",
+    "scanFailedCount": "Scan L1 en échec ({count} élément(s)). Corrigez les points ci-dessous puis relancez le scan ; les soumissions en échec n’entrent jamais dans la file humaine.",
+    "publishInvalidJson": "JSON invalide : collez un objet manifeste puis relancez le scan.",
+    "submitReview": "Soumettre à la révision humaine",
+    "submitOk": "Soumis à la file de révision humaine (en attente de révision).",
+    "queueTitle": "File de révision humaine",
+    "queueNote": "Pendant le démarrage, la révision humaine est assurée par Noah et un utilisateur central, sans planning pour l’instant ; 3 à 5 jours ouvrés est un objectif de conception, pas une promesse. La file ci-dessous est le vrai relevé local — rien ici ne prétend qu’un réviseur est déjà en train de regarder.",
+    "queueEmpty": "La file de révision est vide.",
+    "queuePending": "Révision humaine en attente",
+    "updateAvailableAt": "Disponible après nouveau scan et délai de 12 heures : {at}",
+    "updateDelayNote": "Les mises à jour sont rescannées et ne sont diffusées qu’après un délai de 12 heures.",
+    "arkTitle": "Associer à une tâche Ark",
+    "arkHint": "Associez cette entrée du Jardin à une tâche Ark. L’association est enregistrée localement et une ligne de journal est générée pour être collée dans le journal de la tâche Ark.",
+    "arkTaskPlaceholder": "Identifiant de tâche Ark, ex. T-03",
+    "arkAttach": "Associer",
+    "arkAttached": "Associé — la ligne de journal ci-dessous est prête à coller dans le journal de la tâche Ark.",
+    "empty": "Aucune entrée correspondante.",
+    "intentBadge": "Selon votre intention"
   },
   "memory": {
     "gov": {
@@ -10769,6 +10976,10 @@
       "blocker": {
         "provider": "Le profil modèle doit déclarer une sortie image.",
         "executor": "packs.execute n'a pas encore de branche image."
+      },
+      "field": {
+        "title": "Titre",
+        "size": "Taille"
       }
     },
     "database": {
@@ -10779,7 +10990,9 @@
       },
       "field": {
         "engine": "Moteur",
-        "content": "Exigences"
+        "content": "Exigences",
+        "table": "Table",
+        "columns": "Colonnes (nom TYPE par ligne)"
       },
       "degraded": "Le connecteur de base de données n'est pas branché.",
       "blocker": {
@@ -10795,7 +11008,9 @@
       },
       "field": {
         "stack": "Pile technique",
-        "content": "Exigences"
+        "content": "Exigences",
+        "title": "Titre",
+        "path": "Chemin GET"
       },
       "degraded": "Les modèles de backend ne sont pas branchés.",
       "blocker": {
@@ -10811,12 +11026,81 @@
       },
       "field": {
         "framework": "Framework",
-        "content": "Exigences"
+        "content": "Exigences",
+        "title": "Titre"
       },
       "degraded": "Les modèles frontend ne sont pas branchés.",
       "blocker": {
         "template": "Pas de modèles ni de cache de dépendances.",
         "visual": "Acceptation visuelle (captures de référence) non branchée."
+      }
+    },
+    "ark": {
+      "field": {
+        "projectSlug": "Slug du projet",
+        "projectName": "Nom du projet",
+        "input": "Idée / exigences / tâche",
+        "arkRoot": "Dossier Ark"
+      }
+    },
+    "arkDirection": {
+      "name": "Arche : Direction",
+      "desc": "Transforme une idée vague en une décision écrite : lancer, différer ou abandonner.",
+      "action": {
+        "decide": "Décider la direction"
+      },
+      "degraded": "Arche Direction est seulement déclarée — aucun exécuteur connecté.",
+      "blocker": {
+        "executor": "Aucun exécuteur packs.execute pour ark-direction (intégration à l'étape 4).",
+        "files": "Aucun lien de lecture/écriture des fichiers ark/ locaux (le panneau lit uniquement les fichiers choisis)."
+      }
+    },
+    "arkRequirements": {
+      "name": "Arche : Exigences",
+      "desc": "Décompose la décision de direction en une liste d'exigences vérifiables et un périmètre.",
+      "action": {
+        "specify": "Décomposer les exigences"
+      },
+      "degraded": "Arche Exigences est seulement déclarée — aucun exécuteur connecté.",
+      "blocker": {
+        "executor": "Aucun exécuteur packs.execute pour ark-requirements (intégration à l'étape 4).",
+        "files": "Aucun lien de lecture/écriture des fichiers ark/ locaux (le panneau lit uniquement les fichiers choisis)."
+      }
+    },
+    "arkDevelop": {
+      "name": "Arche : Développement",
+      "desc": "Fait avancer l'implémentation par tâches, en journalisant et en mettant à jour la progression.",
+      "action": {
+        "build": "Développer par tâches"
+      },
+      "degraded": "Arche Développement est seulement déclarée — aucun exécuteur connecté.",
+      "blocker": {
+        "executor": "Aucun exécuteur packs.execute pour ark-develop (intégration à l'étape 4).",
+        "files": "Aucun lien de lecture/écriture des fichiers ark/ locaux (le panneau lit uniquement les fichiers choisis)."
+      }
+    },
+    "arkTest": {
+      "name": "Arche : Tests",
+      "desc": "Vérifie selon la liste de contrôle et la grille qualité ; rien d'insuffisant n'entre en acceptation.",
+      "action": {
+        "verify": "Vérifier la grille qualité"
+      },
+      "degraded": "Arche Tests est seulement déclarée — aucun exécuteur connecté.",
+      "blocker": {
+        "executor": "Aucun exécuteur packs.execute pour ark-test (intégration à l'étape 4).",
+        "files": "Aucun lien de lecture/écriture des fichiers ark/ locaux (le panneau lit uniquement les fichiers choisis)."
+      }
+    },
+    "arkAccept": {
+      "name": "Arche : Acceptation",
+      "desc": "Vérifie chaque exigence, décide de publier, reprendre ou archiver, puis clôt le projet.",
+      "action": {
+        "accept": "Accepter et clôturer"
+      },
+      "degraded": "Arche Acceptation est seulement déclarée — aucun exécuteur connecté.",
+      "blocker": {
+        "executor": "Aucun exécuteur packs.execute pour ark-accept (intégration à l'étape 4).",
+        "files": "Aucun lien de lecture/écriture des fichiers ark/ locaux (le panneau lit uniquement les fichiers choisis)."
       }
     }
   },
@@ -11032,6 +11316,12 @@
       "wireLinkLast": "Dernière image → première image",
       "wireLinkImage": "Première image",
       "wireUnlink": "Détacher la première image",
+      "deleteShot": "Supprimer le plan",
+      "deleteShotTitle": "Supprimer ce plan : le plan, sa référence de scène, le nœud du canevas ainsi que les nœuds et liens du flux sont retirés ; les fichiers vidéo générés sont conservés. Enregistré avec la temporisation habituelle, sans annulation possible.",
+      "removeFromCanvas": "Retirer du canevas",
+      "removeShotNodeTitle": "Seul ce nœud est retiré du canevas : le plan reste dans le projet et réapparaît en mode Flux",
+      "removeAssetNodeTitle": "Seul ce nœud est retiré du canevas : le fichier de l'asset est conservé",
+      "removeNodeTitle": "Seul ce nœud est retiré du canevas",
       "wireFirstFrameOf": "Première image : {name}"
     },
     "stage": {
@@ -11488,7 +11778,9 @@
       "work": "Bureau Work",
       "workShort": "Work",
       "code": "Ingénierie Code",
-      "codeShort": "Code"
+      "codeShort": "Code",
+      "home": "Accueil Home",
+      "homeShort": "Home"
     },
     "nav": {
       "primaryLabel": "Navigation de l’espace de travail",
@@ -11540,5 +11832,520 @@
       "errorUnauthenticated": "Non connecté : connectez-vous pour voir votre licence.",
       "errorUnavailable": "Service de licence indisponible."
     }
+  },
+  "petOverlay": {
+    "handleTitle": "Glisser pour déplacer · double-clic pour caresser · clic droit pour le menu",
+    "stageAria": "Fenêtre de compagnon de bureau Marguerite",
+    "menuTitle": "Menu de la mascotte",
+    "pet": "Caresser",
+    "feed": "Donner une friandise",
+    "openSettings": "Ouvrir les paramètres",
+    "switchSkin": "Changer de peau",
+    "hide": "Masquer la fenêtre de compagnon de bureau"
+  },
+  "conversationNames": {
+    "edit": "Modifier les noms du chat",
+    "user": "Comment dois-je vous appeler ?",
+    "assistant": "Nom de l’assistant",
+    "note": "Les noms sont enregistrés dans ce navigateur, même sur un appareil partagé.",
+    "save": "Enregistrer les noms",
+    "hello": "Bonjour {user}, je suis {assistant}.",
+    "error": "Le stockage du navigateur est indisponible."
+  },
+  "pet": {
+    "menu": {
+      "title": "Menu du compagnon",
+      "interact": "Interagir",
+      "hide": "Masquer le compagnon",
+      "settings": "Réglages du compagnon",
+      "dragHint": "Maintenez pour déplacer anywhere sur l'écran"
+    },
+    "sidebar": {
+      "title": "Mascotte Mallow",
+      "mood": "Humeur",
+      "affinity": "Affinité",
+      "interact": "Interagir",
+      "showOverlay": "Afficher la mascotte de bureau",
+      "hideOverlay": "Masquer la mascotte de bureau",
+      "openFull": "Ouvrir la page complète",
+      "unavailable": "Indisponible"
+    }
+  },
+  "providerGuides": {
+    "skills": "Plateformes de compétences · Guides officiels",
+    "skillSteps": "Choisissez une compétence dans le catalogue officiel. Vérifiez son éditeur, sa version et ses autorisations avant de suivre les instructions d’installation. Rechargez la liste et exécutez un exemple en lecture seule. Ouvrir le catalogue ne lance aucune installation.",
+    "mcp": "DiDi et McDonald’s · Guides officiels",
+    "didi": "Documentation de DiDi",
+    "mcd": "Documentation de McDonald’s Chine",
+    "didiSteps": "Demandez une clé MCP avec votre compte DiDi et configurez Streamable HTTP selon le guide. Testez une recherche de lieu dans le bac à sable. Les commandes en production sont facturées.",
+    "mcdSteps": "Demandez un jeton MCP sur le portail. Configurez le jeton Bearer dans un client compatible avec l’en-tête Authorization, puis consultez le calendrier des promotions.",
+    "callEvidence": "Ces liens donnent accès aux guides officiels. La liste des outils confirme leur découverte. Vérifiez le résultat d’un tools/call en lecture seule avec votre compte dans l’environnement cible."
+  },
+  "petView": {
+    "title": "Animal de compagnie",
+    "subtitle": "(animation pilotée par l'humeur)",
+    "overlay": {
+      "unsupportedTitle": "Fenêtre de compagnon de bureau indisponible ici (édition bureau requise)",
+      "hide": "Masquer la fenêtre du compagnon",
+      "show": "Afficher la fenêtre du compagnon",
+      "note": "La fenêtre de compagnon de bureau est une fenêtre indépendante toujours au-dessus (hors barre des tâches, déplaçable, double-clic pour caresser) ; le compagnon dans la page a son propre interrupteur dans Paramètres → Compagnon.",
+      "lastError": " Dernière action échouée : {error}",
+      "unknownError": "erreur inconnue"
+    },
+    "refresh": "Actualiser",
+    "render": {
+      "aria": "Mode de rendu et vue",
+      "modeAria": "Mode de rendu",
+      "svg": "Vecteur 2.5D",
+      "3d": "3D",
+      "3dTitleOk": "Vraie 3D : basculer face / 45° / profil / dos",
+      "3dTitleUnsupported": "WebGL indisponible dans cet environnement",
+      "viewsAria": "Vue",
+      "autoRotate": "Rotation auto",
+      "webglHint": "WebGL est indisponible ici ; le rendu revient au vecteur 2.5D (le personnage reste complet, seules les vues 3D manquent)."
+    },
+    "view": {
+      "front": "Face",
+      "threeQuarter": "Profil 45°",
+      "side": "Profil",
+      "back": "Dos"
+    },
+    "stats": {
+      "energyAffection": "Énergie {energy}/100 · Affection {affection}",
+      "tasks": "✅ Tâches {count}",
+      "tools": "🔧 Outils {count}",
+      "observed": "📖 Observé {tokens} tok"
+    },
+    "mind": {
+      "hint": "Il observe chaque sortie en streaming et chaque appel d'outil : une tâche terminée est célébrée et rapporte de l'expérience ; après une longue inactivité, il se pelotonne pour dormir."
+    },
+    "psi": {
+      "title": "🧠 Viky · Moteur de conscience PSI",
+      "meta": "Rythme de phase : {circadian} · Humeur dominante : {dominant}",
+      "loading": "Lecture de l'état du moteur…",
+      "dim": {
+        "valence": "Valence",
+        "arousal": "Éveil",
+        "curiosity": "Curiosité",
+        "confidence": "Confiance",
+        "connection": "Connexion",
+        "growth": "Croissance",
+        "certainty": "Certitude",
+        "existence": "Existence"
+      },
+      "hint": "Le compagnon est la couche incarnée de Viky : huit dimensions émotionnelles pilotent ses expressions en temps réel, en lecture seule de l'état réel du moteur.",
+      "off": "Le moteur de conscience PSI (brain.status) n'est pas connecté ; le compagnon revient aux humeurs locales."
+    },
+    "actions": {
+      "pet": "Caresser",
+      "feed": "Donner une friandise"
+    },
+    "hint": "L'énergie diminue de 1 toutes les 10 secondes ; en dessous de 20, il devient groggy. Interagir restaure l'énergie et augmente l'affection.",
+    "skins": {
+      "title": "Choisir un skin"
+    },
+    "skin": {
+      "cat": {
+        "name": "Apprenti chat roux",
+        "desc": "Chat calico · version classique mignonne"
+      },
+      "blue": {
+        "name": "Esprit marguerite",
+        "desc": "Esprit marguerite · demoiselle en mariée"
+      },
+      "pink": {
+        "name": "Esprit sakura",
+        "desc": "Esprit sakura · princesse des pétales"
+      },
+      "purple": {
+        "name": "Esprit lavande",
+        "desc": "Esprit lavande · demoiselle de brume violette"
+      },
+      "green": {
+        "name": "Esprit trèfle",
+        "desc": "Esprit trèfle · demoiselle porte-bonheur"
+      },
+      "generic": "skin {kind}",
+      "princess": {
+        "name": "Princesse Marguerite · Nuit étoilée",
+        "desc": "Cheveux lilas argentés · couronne de marguerites · aigue-marine · scintillement étoilé"
+      }
+    },
+    "mood": {
+      "normal": "Se prélasse au soleil",
+      "happy": "Remue queue de joie",
+      "sleepy": "Pelotonné",
+      "working": "En patrouille",
+      "excited": "Saute partout",
+      "sad": "Tête basse",
+      "celebrate": "Célébration !",
+      "thinking": "Pensif",
+      "laughing": "Amusé",
+      "attentive": "Regarde attentivement",
+      "curious": "Regarde autour",
+      "alert": "Oreilles dressées"
+    },
+    "error": {
+      "contractGuard": "[garde de contrat] pet.list a renvoyé {actual} skins ≠ {expected} attendus ; le catalogue reste affiché et la dérive est enregistrée.",
+      "skinLoad": "Échec du chargement du catalogue de skins (repli hors ligne actif) : {error}",
+      "setSkin": "Échec du changement de skin",
+      "action": "Échec de l'action {action}",
+      "renderFallback": "Erreur de canvas 3D ; repli sur le vecteur 2.5D : {reason}",
+      "renderInit": "Échec de l'initialisation du rendu 3D ; repli sur le vecteur 2.5D : {error}"
+    }
+  },
+  "auditLedger": {
+    "x1": "Journal d’audit des actions",
+    "x2": "Journal d’audit",
+    "x3": "Total",
+    "x4": "éléments — terminés",
+    "x5": " · échoués",
+    "x6": " · refusés",
+    "x7": " · arrêtés",
+    "x8": " · non exécutés",
+    "x9": "Niveau",
+    "x10": "L0 observer",
+    "x11": "L1 réversible local",
+    "x12": "L2 irréversible local",
+    "x13": "L3 externe / sensible",
+    "x14": "Vider le journal",
+    "x15": " · cible :",
+    "x16": "Historique d’approbation :",
+    "x17": "Historique d’approbation : aucun (cet élément n’a pas été marqué comme terminé)",
+    "x18": "Capture avant l’action",
+    "x19": "Avant",
+    "x20": "Capture après l’action",
+    "x21": "Après",
+    "x22": "Aucune preuve d’écran",
+    "x23": "Relecture (consultation seule, jamais réexécutée)",
+    "x24": "Aucune opération enregistrée pour l’instant. Ce qui s’est réellement passé apparaît ici ; ce qui n’a jamais eu lieu n’y apparaîtra jamais.",
+    "x25": "Relecture :",
+    "x26": "Cette opération n’a pas de preuve d’écran.",
+    "x27": "La relecture montre uniquement ce qui a été enregistré à ce moment-là ; elle ne réexécute jamais l’opération.",
+    "x28": "Fermer la relecture",
+    "replayShotAlt": "Capture de relecture {n}"
+  },
+  "browserControlPanel": {
+    "x29": "Panneau de contrôle du navigateur",
+    "x30": "Prendre le contrôle",
+    "x31": "Contrôle du navigateur non câblé : démonstration d’état locale uniquement — ne contrôle jamais un navigateur.",
+    "x32": "Le contrôle réel nécessite des commandes backend Tauri (pas encore implémentées).",
+    "x33": "Agent Mallow",
+    "x34": "Tâche actuelle :",
+    "x35": "Transfert de contrôle",
+    "x36": "Laisser Mallow contrôler le navigateur",
+    "x37": "Contrôle du navigateur non câblé — impossible de démarrer",
+    "x38": "Démarrer le contrôle",
+    "x39": "Prendre le contrôle",
+    "x40": "Rendre le contrôle à Mallow",
+    "x41": "Arrêter la tâche",
+    "x42": "Ouvrir l’onglet de cette tâche dans le navigateur",
+    "x43": "Contrôle du navigateur non câblé — impossible d’ouvrir l’onglet",
+    "x44": "Ouvrir l’onglet",
+    "x45": "Aucune tâche pour l’instant. Une fois le contrôle démarré, les tâches de Mallow apparaîtront ici."
+  },
+  "codingWorkspace": {
+    "x46": "Objectif actif :",
+    "x47": " — aucun pour l’instant",
+    "x48": "Demandes récentes :",
+    "x49": "Lignes de terminal :",
+    "x50": "(replié par défaut — dépliez pour consulter)",
+    "x51": "Autorisation totale activée : Exécuter / Tester s’exécutent directement sans carte d’approbation ; chaque exécution est consignée dans le registre local.",
+    "x52": "Confirmer avant exécution",
+    "x53": "Confirmer avant exécution",
+    "x54": "Une demande sera faite pour le projet ",
+    "x55": " en demandant",
+    "x56": ". Cette couche n’exécute aucune commande ; elle transmet la demande à l’hôte.",
+    "x57": "Toujours autoriser pour ce projet",
+    "x58": "Replier le terminal",
+    "x59": "Déplier le terminal",
+    "alreadyCurrentTitle": "C'est déjà la cible actuelle", 
+    "switchTargetTitle": "Passer au projet {label} : le dossier, l'arborescence et l'éditeur changent en même temps", 
+    "currentTarget": "Cible actuelle", 
+    "setAsCurrent": "Définir comme cible", 
+    "reprobeTitle": "Relancer la détection de la chaîne d'outils (toutes les cibles sont re-testées ensemble) ; le résultat est réécrit sur cette carte", 
+    "reprobe": "Retester la chaîne d'outils", 
+    "buildTitle": "Le backend de construction n'est pas raccordé : le bouton reste désactivé d'ici là", 
+    "build": "Construire"
+  },
+  "fullAuthorizationToggle": {
+    "x60": "Autorisation totale",
+    "x61": "Autorisation totale (ignorer les cartes d’approbation)",
+    "x62": "Exécutions ignorées consignées :",
+    "x63": "fois"
+  },
+  "mallowPetWindow": {
+    "x64": ". Clic pour ouvrir le chat, clic droit pour le menu.",
+    "x65": "Un problème est survenu — cliquez pour ouvrir le chat",
+    "x66": "Ouvrir le chat",
+    "x67": "Costume (mode suivi)",
+    "x68": "Ne pas déranger : activé (cliquer pour désactiver)",
+    "x69": "Ne pas déranger : désactivé (cliquer pour activer)",
+    "x70": "Compris — effacer l’état d’erreur",
+    "x71": "Masquer Mallow",
+    "x72": "Compris"
+  },
+  "modesView": {
+    "x72": "Modes de Marguerite",
+    "x73": "Changement de mode",
+    "x74": "Demandes envoyées",
+    "x75": "Demandes envoyées",
+    "x76": "Demandé · en attente de confirmation de l’hôte",
+    "x77": "Aucune demande pour l’instant. Envoyez un message ou démarrez un travail dans un mode : le registre apparaîtra ici.",
+    "x78": "Service de génération non prêt",
+    "x79": "Compris",
+    "x80": "Choisissez un mode pour commencer. La poupée vous tiendra compagnie.",
+    "x81": "Ajouter une pièce jointe",
+    "x82": "Message à Marguerite"
+  },
+  "officeStudio": {
+    "x83": "Autorisation totale activée : l’export .docx / .pptx s’exécute directement sans carte de confirmation ; chaque export est consigné dans le registre local.",
+    "x84": "Confirmer avant export",
+    "x85": "Confirmer avant export",
+    "x86": "Exporter .",
+    "x87": "Nécessite l’appel office-docs pour produire de vrais fichiers. Après confirmation, le .docx/.pptx est généré et téléchargé ; les échecs affichent un code d’erreur.",
+    "x88": "Historique de livraison",
+    "x89": "Notes de l’assistant :",
+    "x90": "Télécharger à nouveau"
+  },
+  "phoneControlPanel": {
+    "x91": "Panneau de contrôle du téléphone",
+    "x92": "Prendre le contrôle",
+    "x93": "Le contrôle d’appareil côté app n’est pas câblé : il affiche seulement le canal de permissions et l’état — n’agit jamais réellement",
+    "x94": "de contrôler le téléphone. Le contrôle réel exige que l’hôte lise l’état des permissions via les API de la plateforme et le transmette.",
+    "x95": "Contrôle de l’appareil téléphonique",
+    "x96": "Transfert de contrôle",
+    "x97": "Laisser Mallow contrôler le téléphone",
+    "x98": "Contrôle d’appareil côté app non câblé — impossible de démarrer",
+    "x99": "Démarrer le contrôle",
+    "x100": "Prendre le contrôle",
+    "x101": "Rendre le contrôle à Mallow",
+    "x102": "Arrêter la tâche",
+    "x103": "Canaux de permissions",
+    "x104": "Canaux de permissions (par service, par permission, révocables)",
+    "x105": " · nécessite :",
+    "x106": "Marguerite ne fait pas ceci :",
+    "x107": "Ouvrir les réglages système pour activer",
+    "x108": "Accordé — révocable à tout moment dans les réglages système.",
+    "x109": "Cet appareil ou cette version du système ne prend pas en charge cette capacité.",
+    "x110": "Aucune capacité enregistrée pour l’instant. Elles apparaîtront ici une fois enregistrées par l’hôte."
+  },
+  "taskHeartbeatBar": {
+    "x111": "Tâches et battement",
+    "x112": "Tâches planifiées",
+    "x113": "Tâches planifiées",
+    "x114": "éléments",
+    "x115": "Aucune tâche planifiée.",
+    "x116": "Chaque",
+    "x117": "(en pause)",
+    "x118": "Jamais exécutée",
+    "x119": "Prochaine exécution :",
+    "x120": "Exécuter un battement maintenant",
+    "x121": "Intervalle de battement pas encore atteint — réessayez plus tard",
+    "x122": "Exécuter le battement",
+    "x123": "Mettre en pause le battement",
+    "x124": "Reprendre le battement",
+    "x125": "Tâches du jour",
+    "x126": "Aucune tâche pour aujourd’hui pour l’instant.",
+    "markDone": "Marquer comme terminée : {title}",
+    "markUndone": "Marquer comme non terminée : {title}"
+  },
+  "videoCanvas": {
+    "x127": "Étape",
+    "x128": "sur"
+  },
+  "webAppTester": {
+    "x129": "Tests d’application web",
+    "x130": "Tests d’application web",
+    "x131": "Aucune URL cible spécifiée",
+    "x132": "Exécuteur de tests non câblé : la liste d’assertions n’est qu’un plan — rien n’a encore été exécuté.",
+    "x133": "Pour exécuter, un backend ou un pilote de navigateur doit fournir l’exécuteur.",
+    "x134": "Échec de l’exécution des tests :",
+    "x135": "Assertions",
+    "x136": "Attendu :",
+    "x137": "Réel :",
+    "x138": "Aucune assertion pour l’instant. Ajoutez d’abord des assertions, puis exécutez les tests.",
+    "x139": "Tests en cours…",
+    "x140": "Rapport de tests",
+    "x141": "réussies ·",
+    "x142": "échouées ·",
+    "x143": "ignorées ·",
+    "x144": "non exécutées",
+    "x145": "exécuté à",
+    "x146": "Des assertions ont échoué — corrigez-les avant de relancer.",
+    "x147": "Toutes les assertions de cette exécution ont réussi."
+  },
+  "deviceControlBar": {
+    "x1": "Barre de contrôle d’appareil",
+    "x2": "Contrôle d’appareil non câblé : affiche uniquement l’état local — ne contrôle jamais réellement le bureau.",
+    "x3": "Le contrôle réel nécessite des commandes backend Tauri (non implémentées, non compilées, non vérifiées sur machine réelle).",
+    "x4": "Contrôle d’appareil",
+    "x5": "Périmètre de contrôle :",
+    "x6": "Action en cours :",
+    "x7": "Laisser Mallow contrôler le bureau",
+    "x8": "Contrôle d’appareil non câblé — impossible de démarrer",
+    "x9": "Approbations en attente (",
+    "x10": "Aucune demande en attente. Les actions locales irréversibles et externes/sensibles attendront votre décision ici."
+  },
+  "mallowGrowthBadge": {
+    "progressAria": "Progression de croissance {percent} %"
+  },
+  "faraPrompt": {
+    "title": "Exécuter Computer Use avec un modèle local ?",
+    "subtitle": "Fara-7B (vLLM) tourne déjà sur cette machine et peut prendre le contrôle du navigateur.",
+    "noCreditsLabel": "Aucun crédit dépensé : ",
+    "noCredits": "l'inférence locale ne passe par aucun relais et ne génère aucune facture amont ; les appels du modèle pour cette tâche ne coûtent aucun crédit.",
+    "experimentalLabel": "Modèle expérimental : ",
+    "experimental": "Fara-7B est une publication expérimentale de Microsoft, exécutée dans un bac à sable ; elle ne convient pas aux données sensibles ni aux actions à risque.",
+    "confirmLabel": "Vous confirmez toujours les étapes critiques : ",
+    "confirm": "achat, paiement, envoi de courriel, connexion et dépôt de demande : le modèle s'arrête et attend votre feu vert au lieu d'agir seul.",
+    "env": "Environnement : {verdict} · vLLM {vllm}",
+    "missing": "À confirmer : {items}",
+    "useLocal": "Utiliser le modèle local",
+    "useCloud": "Garder le modèle cloud",
+    "neverAsk": "Ne plus demander",
+    "hint": "Après le choix du modèle local, les tâches Computer Use s'exécutent sur Fara-7B de cette machine ; vous pouvez revenir au modèle cloud dans les réglages à tout moment.",
+    "verdictReady": "compatible : modèle local disponible",
+    "verdictNotReady": "non compatible : modèle local indisponible",
+    "verdictUnverified": "non vérifié : état de l'environnement inconnu",
+    "vllmReachable": "joignable",
+    "vllmUnreachable": "injoignable",
+    "vllmUnverified": "non vérifié",
+    "envLatency": " ({ms} ms)"
+  },
+  "arkPanel": {
+    "title": "Arche collaborative",
+    "subtitle": "Direction → Exigences → Développement → Tests → Acceptation · Le Markdown local est la seule source de vérité",
+    "loadLabel": "Lire les fichiers ark/ locaux",
+    "ignored": "{count} fichier(s) non-Ark ignoré(s) ({files})",
+    "sourceHost": "Source : instantané des fichiers ark/ locaux fourni par l'hôte.",
+    "sourcePicked": "Source : {count} projet(s) de fichiers Markdown locaux que vous venez de choisir (analysés sur cette machine, non envoyés).",
+    "emptyTitle": "Aucun projet Ark lu pour l'instant.",
+    "emptyBody1": "Copiez les modèles (docs/design/ark-skills/templates/) dans ark/projects/<slug-du-projet>/ en local, remplissez 01-direction.md, 02-requirements.md, 03-tasks.md et worklog.md, puis choisissez ces fichiers .md avec l'entrée ci-dessus pour voir le panneau.",
+    "emptyBody2": "La découverte automatique du dossier ark/ sur votre machine n'est pas branchée (il n'existe pas d'interface pour cela), et il ne devine pas où sont vos projets ; ceci reste vide tant que vous ne choisissez pas de fichiers. C'est l'état réel, pas un bug.",
+    "viewsLabel": "Vues du panneau",
+    "views": {
+      "overview": "Vue d'ensemble",
+      "project": "Projet",
+      "log": "Journal"
+    },
+    "stage": "Étape",
+    "status": "Statut",
+    "progress": "Progression",
+    "noTasks": "Inconnue (aucune tâche)",
+    "lastActive": "Dernière activité",
+    "idleDays": "{days} jour(s) sans activité",
+    "unknown": "Inconnu",
+    "mallow": "Mallow",
+    "noSignal": "Aucun signal",
+    "tier": {
+      "ok": "Normal",
+      "remind": "Rappel",
+      "warn": "Avertissement",
+      "risk": "Risque d'abandon"
+    },
+    "mallowState": {
+      "working": "En travail",
+      "done": "Terminé",
+      "celebrate": "Célébration",
+      "error": "Erreur",
+      "thinking": "Réflexion",
+      "idle": "Aucun signal"
+    },
+    "openProject": "Ouvrir le projet",
+    "halfDone": "Projets inachevés",
+    "noStalled": "Aucun projet en pause : tous ont été mis à jour dans les 7 derniers jours.",
+    "nextStep": "Prochaine étape",
+    "notRecorded": "(non consigné dans le journal)",
+    "today": "Aujourd'hui",
+    "noToday": "Aucune tâche en cours aujourd'hui.",
+    "weekly": "Rapport hebdomadaire des inachevés",
+    "weeklyMoved": "Ont bougé cette semaine : {items}",
+    "weeklyMovedNone": "Ont bougé cette semaine : aucun",
+    "weeklyStalled": "En pause une semaine de plus : {items}",
+    "weeklyStalledNone": "En pause une semaine de plus : pas d'enregistrement de la semaine dernière, non affiché",
+    "weeklyRescue": "Un seul à sauver cette semaine : {name}",
+    "weeklyRescueNone": "Un seul à sauver cette semaine : aucun projet en pause, rien à sauver",
+    "projectLabel": "Projet",
+    "pipelineLabel": "Pipeline des étapes",
+    "stageName": {
+      "direction": "Direction",
+      "requirements": "Exigences",
+      "develop": "Développement",
+      "test": "Tests",
+      "accept": "Acceptation"
+    },
+    "boardLabel": "Tableau des tâches",
+    "column": {
+      "todo": "À faire",
+      "inProgress": "En cours",
+      "toVerify": "À vérifier",
+      "done": "Terminé"
+    },
+    "columnEmpty": "Aucune",
+    "estimate": "estimé {estimate}",
+    "notFilled": "non renseigné",
+    "risks": "Risques et blocages",
+    "noRisks": "Aucun blocage, niveau normal.",
+    "blockedItem": "Bloqué : {task}",
+    "idleTier": "{days} jour(s) sans activité, niveau : {tier}",
+    "resume": "Résumé de reprise",
+    "resumeWhere": "Où cela s'était arrêté",
+    "resumeNext": "Quelle est la prochaine étape",
+    "resumeBlockers": "Qu'est-ce qui bloque",
+    "resumeFiles": "Fichiers clés",
+    "resumeDecisions": "Décisions clés",
+    "noBlockedRecord": "Aucun blocage enregistré",
+    "logNote": "Ci-dessous, un rendu en lecture seule de worklog.md. La réécriture n'est pas branchée : pour ajouter au journal, modifiez ark/projects/{slug}/worklog.md dans votre éditeur, puis choisissez à nouveau les fichiers.",
+    "noLog": "Ce projet n'a pas encore d'entrée de journal.",
+    "loadErrorNoArk": "Aucun fichier Ark reconnaissable parmi les fichiers choisis (il faut l'un de 01-direction.md / 03-tasks.md / worklog.md dans un dossier de projet).",
+    "loadErrorRead": "Échec de lecture des fichiers : {error}"
+  },
+  "mallowSettings": {
+    "ariaLabel": "Animal de bureau Mallow",
+    "title": " Animal Mallow",
+    "desc": "Afficher Mallow sur le bureau (168×208). La désactiver masque l’animal et l’empêche de réapparaître au prochain lancement.",
+    "on": "Activé",
+    "off": "Désactivé"
+  },
+  "credits": {
+    "title": "Crédits",
+    "balance": "Solde de crédits",
+    "used": "Utilisés",
+    "limit": "Limite",
+    "remaining": "Restant",
+    "unit": "crédits",
+    "modelName": "Modèle dédié Marguerite · Express",
+    "lowBalance": "Solde faible : il reste {count} crédits. Rechargez pour continuer à utiliser le relais.",
+    "exhausted": "Plus de crédits. La tâche en cours est terminée ; rechargez avant la prochaine requête.",
+    "deferred": "{count} crédits seront déduits après votre prochaine recharge.",
+    "byokFallback": "Le relais est indisponible — utilisez votre propre clé API (BYOK) pour cette requête.",
+    "repricingNotice": "Mise à jour tarifaire : les taux de conversion changent le {date}. Les taux des crédits déjà acquis restent inchangés.",
+    "throttled": "Quota limité. Réessayez dans {ms} ms.",
+    "quotaExceeded": "Quota dépassé. La tâche en cours est terminée ; rechargez avant la prochaine requête."
+  },
+  "companion": {
+    "title": "Compagnon",
+    "close": "Fermer le panneau",
+    "tabToday": "Today",
+    "tabTasks": "Tâches",
+    "tabMemory": "Mémoire",
+    "tabMallow": "Mallow",
+    "running": "En cours",
+    "approvals": "Approbations",
+    "growth": "Croissance Mallow",
+    "affection": "Affection",
+    "streak": "Jours consécutifs",
+    "mallowName": "Mallow",
+    "openMallow": "Ouvrir le pet de bureau",
+    "openMallowDesc": "Fenêtre flottante, toujours au premier plan",
+    "quickTask": "Espace tâches",
+    "quickTaskDesc": "Étapes, livrables et porte qualité",
+    "quickCron": "Tâches planifiées",
+    "quickCronDesc": "Rappels récurrents et skills",
+    "quickMemory": "Mémoire",
+    "quickMemoryDesc": "Tout ce qui est mémorisé sur cet appareil",
+    "quickMallow": "Pet de bureau",
+    "quickMallowDesc": "Fenêtre flottante Mallow"
   }
 }

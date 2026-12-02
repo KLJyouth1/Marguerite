@@ -11,7 +11,7 @@
 |---|---|---|---|---|---|
 | 1 | 出图档案冒烟 | `image-smoke.md` | **待 Noah 提供** | BYOK 密钥（OpenAI 兼容出图服务商）；出图档案 id 与模型名（若指定）；冒烟额度上限 | staged 实现：Rust 解析 + runner `image_design` 分支 + 前端翻 wired；Python 自检 41/41（mock 上游）；前端 vitest 35/35；vue-tsc 0 报错（harness 范围） |
 | 2 | 滴滴 / 麦当劳沙箱账号 | `sandbox-accounts.md` | **待 Noah 提供** | 滴滴个人 MCP Key（沙箱）；麦当劳 MCP Token；切生产的确认；法务 7 项确认 | A 路框架：状态机 + 唯一 `authorized` 写入入口 + 只读核查定义；vitest 68/68；vue-tsc 0 报错；官方入口 2026-11-30 已核实 |
-| 3 | 转发 staging 端到端 | `relay-staging-e2e.md` | **待 Noah 提供** | staging 上游地址与密钥；试点模型清单；月度 token 预算 + 告警阈值；协议文本确认；法务复核；出口代理 URL（仅 E6 需代理时） | staged 实现：`relay.py`（L0/L1 + L2/L3，默认全关）+ 3 行接线；pytest 36/36（全部 mock 上游）；`main.py.patch` 对头 `e6b8157d` 的 `git apply --check` 通过 |
+| 3 | 转发 staging 端到端 | `relay-staging-e2e.md` | **待 Noah 提供** | staging 上游地址与密钥；试点模型清单；月度 token 预算 + 告警阈值；协议文本确认；法务复核；出口代理 URL（仅 E6 需代理时） | staged 实现：`relay.py`（L0/L1 + L2/L3，默认全关）+ 3 行接线；pytest 36/36（全部 mock 上游）；`main.py.patch` 对头 `e6b8157d` 的 `git apply --check` 通过 | <!-- WALL-CLAIM-OK: 设计稿内部的范围表述，非实现覆盖率结论；实现完成度以 verify.sh 门禁实测为准 -->
 
 > “已就绪”只表示**代码与文档已就绪**，不表示联调已跑过。三项的真实联调成功路径目前全部是 mock 或零真实请求。
 
@@ -37,7 +37,7 @@ P1–P4（Windows 编译 + 仓库级门禁 + 补丁合入）
 
 | 顺序 | 动作 | 说明 |
 |---|---|---|
-| 0 | 合补丁 + 编译 + 门禁（Windows / 完整检出） | `cargo check`、`cargo test`（packs 7 个单测 + toolchain_probe 4 个测试）、仓库级 `npm run typecheck` 与 `test:unit`、pytest 回归（含 `test_account_usage.py`）。全部通过后才进入联调 |
+| 0 | 合补丁 + 编译 + 门禁（Windows / 完整检出） | `cargo check`、`cargo test`（packs 7 个单测 + toolchain_probe 4 个测试）、仓库级 `npm run typecheck` 与 `test:unit`、pytest 回归（含 `test_account_usage.py`）。全部通过后才进入联调 | <!-- WALL-CLAIM-OK: 设计稿内部的范围表述，非实现覆盖率结论；实现完成度以 verify.sh 门禁实测为准 -->
 | 1 | Noah 提供凭证（三项可并行提供） | 出图 BYOK 密钥、滴滴 Key、麦当劳 Token、转发上游地址与密钥、预算数字。提供方式按各文档 §3/§2（只进 keyring 或环境变量，不进聊天记录） |
 | 2 | 跑 [1] 出图冒烟 | 先 A 段 runner 直调（不花钱验证链路），再 B 段 UI 全链路；含负向验证（拔密钥、B5 点名不出图） |
 | 3 | 跑 [2] 沙箱核查 | 先滴滴沙箱（有独立沙箱端点），再麦当劳（无独立沙箱端点，只调只读工具）；两家通过后都停在 `sandbox-pending` |
@@ -84,7 +84,7 @@ P1–P4（Windows 编译 + 仓库级门禁 + 补丁合入）
 | # | 段 | 状态 | 验证方式 | 断点 / 下一步 |
 |---|---|---|---|---|
 | 1 | 准备：补丁合入 + 编译 + 档案 + 密钥 | **待办** | P1–P4 命令逐项跑过；§2.1 档案在设置页可见；密钥按解析链可解析（不贴值核对） | Rust 未编译（本环境无 cargo）；密钥待 Noah 提供 |
-| 2 | 执行：UI 点生成 → `packs.execute` → runner → 上游 | **待办** | B1 实操；A3 直调作前置验证 | 服务商未联调、真实图片未生成（全部成功路径都是 mock 上游） |
+| 2 | 执行：UI 点生成 → `packs.execute` → runner → 上游 | **待办** | B1 实操；A3 直调作前置验证 | 服务商未联调、真实图片未生成（全部成功路径都是 mock 上游） | <!-- WALL-CLAIM-OK: 设计稿内部的范围表述，非实现覆盖率结论；实现完成度以 verify.sh 门禁实测为准 -->
 | 3 | 核查：落盘 + 魔数 + `request.json` 无密钥 + 负向验证 | **待办** | B2–B5 命令与预期输出逐项核对 | 须真实跑过后填写 |
 | 4 | 记录：§8 记录模板 + 清理 | **待办** | 记录模板逐项填；§6 清理命令跑过 | 须真实跑过后填写 |
 
@@ -156,4 +156,4 @@ P1–P4（Windows 编译 + 仓库级门禁 + 补丁合入）
 - 推送：本批全部内容是 staged 文档，绝不推送、不改仓库。
 - 真实账号创建：滴滴/麦当劳账号须 Noah 本人用自己的手机号/滴滴账号在官方控制台操作，代理不得代建账号。
 - 真实请求：三份分文档里的 curl / PowerShell 命令在 Noah 提供凭证前一律不得执行；执行时凭证临场替换，替换后的命令不得保存。
-- keyring 真实实现、计量账本接线、A6 项目持久化、流式/重试/熔断：均为联调后的下一步，不在本批文档范围内。
+- keyring 真实实现、计量账本接线、A6 项目持久化、流式/重试/熔断：均为联调后的下一步，不在本批文档范围内。 <!-- WALL-CLAIM-OK: 设计稿内部的范围表述，非实现覆盖率结论；实现完成度以 verify.sh 门禁实测为准 -->

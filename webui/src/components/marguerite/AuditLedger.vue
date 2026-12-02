@@ -16,37 +16,37 @@
     class="audit-ledger"
     :data-mode="mode"
     :style="cssVars"
-    aria-label="操作审计台账"
+    :aria-label="t('auditLedger.x1')"
   >
     <header class="audit-ledger__header">
-      <h2 class="audit-ledger__title">审计台账</h2>
+      <h2 class="audit-ledger__title">{{ t('auditLedger.x2') }}</h2>
       <p class="audit-ledger__summary" data-testid="audit-summary">
-        共 {{ summary.total }} 条：已完成 {{ summary.done }} · 失败
-        {{ summary.failed }} · 已拒绝 {{ summary.denied }} · 已停止
-        {{ summary.stopped }} · 未执行 {{ summary.notExecuted }}
+{{ t('auditLedger.x3') }} {{ summary.total }} {{ t('auditLedger.x4') }} {{ summary.done }} {{ t('auditLedger.x5') }}
+        {{ summary.failed }} {{ t('auditLedger.x6') }} {{ summary.denied }} {{ t('auditLedger.x7') }}
+        {{ summary.stopped }} {{ t('auditLedger.x8') }} {{ summary.notExecuted }}
       </p>
     </header>
 
     <div class="audit-ledger__filters">
       <label class="audit-ledger__filter">
-        分级
+{{ t('auditLedger.x9') }}
         <select data-testid="audit-filter-tier" @change="onTierChange">
-          <option value="">全部</option>
-          <option value="L0">L0 观察</option>
-          <option value="L1">L1 本地可逆</option>
-          <option value="L2">L2 本地不可逆</option>
-          <option value="L3">L3 对外 / 敏感</option>
+          <option value="">{{ t('market.tab.all') }}</option>
+          <option value="L0">{{ t('auditLedger.x10') }}</option>
+          <option value="L1">{{ t('auditLedger.x11') }}</option>
+          <option value="L2">{{ t('auditLedger.x12') }}</option>
+          <option value="L3">{{ t('auditLedger.x13') }}</option>
         </select>
       </label>
       <label class="audit-ledger__filter">
-        结果
+{{ t('settings.crossProjectMemory.kinds.toolResult') }}
         <select data-testid="audit-filter-result" @change="onResultChange">
-          <option value="">全部</option>
-          <option value="done">已完成</option>
-          <option value="failed">失败</option>
-          <option value="denied">已拒绝</option>
-          <option value="stopped">已停止</option>
-          <option value="not-executed">未执行</option>
+          <option value="">{{ t('market.tab.all') }}</option>
+          <option value="done">{{ t('workbench.goal.status.completed') }}</option>
+          <option value="failed">{{ t('islandGame.quest.status.failed') }}</option>
+          <option value="denied">{{ t('chat.approval.outcomeDenied') }}</option>
+          <option value="stopped">{{ t('setup.runtime.statusStopped') }}</option>
+          <option value="not-executed">{{ t('chat.line.run.statusNotRun') }}</option>
         </select>
       </label>
       <button
@@ -56,7 +56,7 @@
         :disabled="entries.length === 0"
         @click="emit('clear-ledger')"
       >
-        清空台账
+{{ t('auditLedger.x14') }}
       </button>
     </div>
 
@@ -77,30 +77,30 @@
         </div>
         <p class="audit-ledger__entry-meta">
           <time :datetime="entry.at">{{ formatTime(entry.at) }}</time>
-          · {{ tierLabel(entry.tier) }} · 目标：{{ entry.action.target }}
-          · 来源：{{ entry.source === 'user' ? '用户' : 'Mallow' }}
+          · {{ tierLabel(entry.tier) }} {{ t('auditLedger.x15') }} {{ entry.action.target }}
+          · 来源：{{ entry.source === 'user' ? t('settings.crossProjectMemory.kinds.userMessage') : 'Mallow' }}
         </p>
         <p class="audit-ledger__entry-detail">{{ entry.detail }}</p>
         <p v-if="entry.approvalId" class="audit-ledger__entry-approval">
-          审批记录：{{ entry.approvalId }}
+{{ t('auditLedger.x16') }} {{ entry.approvalId }}
         </p>
         <p v-else-if="entry.tier === 'L2' || entry.tier === 'L3'" class="audit-ledger__entry-approval">
-          审批记录：无（此条未记为已完成）
+{{ t('auditLedger.x17') }}
         </p>
         <div class="audit-ledger__entry-shots">
           <figure v-if="entry.screenshotBefore" class="audit-ledger__shot">
-            <img :src="entry.screenshotBefore" alt="操作前截图" />
-            <figcaption>操作前</figcaption>
+            <img :src="entry.screenshotBefore" :alt="t('auditLedger.x18')" />
+            <figcaption>{{ t('auditLedger.x19') }}</figcaption>
           </figure>
           <figure v-if="entry.screenshotAfter" class="audit-ledger__shot">
-            <img :src="entry.screenshotAfter" alt="操作后截图" />
-            <figcaption>操作后</figcaption>
+            <img :src="entry.screenshotAfter" :alt="t('auditLedger.x20')" />
+            <figcaption>{{ t('auditLedger.x21') }}</figcaption>
           </figure>
           <p
             v-if="!entry.screenshotBefore && !entry.screenshotAfter"
             class="audit-ledger__no-shot"
           >
-            无截图存证
+{{ t('auditLedger.x22') }}
           </p>
         </div>
         <button
@@ -109,16 +109,16 @@
           :data-testid="`audit-replay-${entry.id}`"
           @click="onReplay(entry)"
         >
-          回放（只看不重做）
+{{ t('auditLedger.x23') }}
         </button>
       </li>
     </ul>
     <p v-else class="audit-ledger__empty">
-      还没有操作记录。真实发生的操作会出现在这里；没有发生过的操作不会出现。
+{{ t('auditLedger.x24') }}
     </p>
 
-    <div v-if="replay" class="audit-ledger__replay-view" data-testid="audit-replay-view" role="dialog" aria-label="回放">
-      <h3 class="audit-ledger__replay-title">回放：{{ replay.title }}</h3>
+    <div v-if="replay" class="audit-ledger__replay-view" data-testid="audit-replay-view" role="dialog" :aria-label="t('harness.detail.replay')">
+      <h3 class="audit-ledger__replay-title">{{ t('auditLedger.x25') }} {{ replay.title }}</h3>
       <p class="audit-ledger__replay-meta">
         {{ formatTime(replay.at) }} · {{ tierLabel(replay.tier) }} ·
         {{ auditResultLabel(replay.result) }}
@@ -130,14 +130,14 @@
           :key="shot"
           class="audit-ledger__shot"
         >
-          <img :src="shot" :alt="`回放截图 ${index + 1}`" />
-          <figcaption>截图 {{ index + 1 }}</figcaption>
+          <img :src="shot" :alt="t('auditLedger.replayShotAlt', { n: index + 1 })" />
+          <figcaption>{{ t('workbench.browserCdp.refresh') }} {{ index + 1 }}</figcaption>
         </figure>
       </div>
-      <p v-else class="audit-ledger__no-shot">这次操作无截图存证。</p>
-      <p class="audit-ledger__replay-note">回放只展示当时的记录，不会重新执行该操作。</p>
+      <p v-else class="audit-ledger__no-shot">{{ t('auditLedger.x26') }}</p>
+      <p class="audit-ledger__replay-note">{{ t('auditLedger.x27') }}</p>
       <button type="button" class="audit-ledger__replay" data-testid="audit-replay-close" @click="replay = null">
-        关闭回放
+{{ t('auditLedger.x28') }}
       </button>
     </div>
   </section>
@@ -160,6 +160,9 @@ import type {
 } from '../../composables/useDeviceAudit'
 import { tierLabel } from '../../composables/useDeviceControl'
 import type { DeviceRiskTier } from '../../composables/useDeviceControl'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 export interface AuditLedgerProps {
   mode?: ModeId
@@ -223,7 +226,7 @@ function formatTime(iso: string): string {
   background: var(--mode-surface);
   color: var(--mode-ink);
   border: 1px solid var(--mode-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-family: var(--font-body);
 }
 .audit-ledger__title {
@@ -253,7 +256,7 @@ function formatTime(iso: string): string {
   color: var(--mode-ink);
   background: var(--mode-surface-raised);
   border: 1px solid var(--mode-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 4px 8px;
 }
 .audit-ledger__clear,
@@ -281,7 +284,7 @@ function formatTime(iso: string): string {
 }
 .audit-ledger__entry {
   border: 1px solid var(--mode-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 12px;
   background: var(--mode-bg);
 }
@@ -318,7 +321,7 @@ function formatTime(iso: string): string {
 .audit-ledger__shot img {
   display: block;
   max-width: 160px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--mode-border);
 }
 .audit-ledger__shot figcaption {
@@ -341,7 +344,7 @@ function formatTime(iso: string): string {
 }
 .audit-ledger__replay-view {
   border: 1px solid var(--mode-accent);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 12px;
   background: var(--mode-bg);
 }

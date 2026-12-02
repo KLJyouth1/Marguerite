@@ -3,10 +3,11 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
-// The desktop pet is mounted globally from App.vue at a fixed z-index, so any
-// app-level overlay below it gets danced on: the pet floats over the panel and
-// eats pointer events. settings-modal.spec.ts reproduced this on /settings —
-// the Save button received the click 27 times and nothing happened.
+// The pet surface is `position: fixed` at an explicit app-level z-index and is
+// reachable from a shell route (/pet), so any app-level overlay that sits below
+// it gets danced on: the pet floats over the panel and eats pointer events.
+// settings-modal.spec.ts reproduced this on /settings — the Save button
+// received the click 27 times and nothing happened.
 //
 // jsdom cannot stack real layers, so this pins the declarations instead. Read
 // from disk (not `?raw`) and strip comments first: the guarded rules carry
@@ -39,15 +40,16 @@ function zIndex(css: string, selector: string): number {
   return match[2] ? Number(match[2]) : layerValue(match[1])
 }
 
-const petCss = loadCss('../pet/DesktopPet.vue')
+// 鲸鱼娘桌宠已删除（Mallow 独占）；层级契约跟着指向存活的桌宠外壳组件。
+const petCss = loadCss('../marguerite/MallowPetWindow.vue')
 const settingsCss = loadCss('./SettingsDialog.vue')
 const logsCss = loadCss('../../views/LogsView.vue')
 
 describe('app overlay layering contract', () => {
-  const petZ = zIndex(petCss, '.desktop-pet')
+  const petZ = zIndex(petCss, '.pet-window')
 
   it('keeps the desktop pet layer explicit', () => {
-    expect(Number.isNaN(petZ), '.desktop-pet needs an explicit z-index').toBe(false)
+    expect(Number.isNaN(petZ), '.pet-window needs an explicit z-index').toBe(false)
   })
 
   it('renders the settings modal above the desktop pet', () => {

@@ -115,6 +115,10 @@ pub enum EventType {
     /// 覆盖层（agent-layer）按帧回放多指针轨迹：帧数据由 core 的
     /// `desktop_automation::mouse_cluster` 真实生成，网关通道只读、不注入硬件指针。
     MouseCluster,
+    /// 长任务实时看板（W4：对齐 Web UI `session.event.run_counters`：
+    /// `usage::live_counters` 在每次台账写入后推送 run 级计数快照，
+    /// 预算 80%/100% 阈值事件也随帧携带 `budgetEvents`）
+    RunCounters,
 }
 
 impl EventType {
@@ -148,6 +152,7 @@ impl EventType {
             EventType::RunHeartbeat => "run_heartbeat",
             EventType::ReviewDone => "review_done",
             EventType::MouseCluster => "mouse_cluster",
+            EventType::RunCounters => "run_counters",
         }
     }
 
@@ -186,6 +191,7 @@ impl EventType {
             "run_heartbeat" => EventType::RunHeartbeat,
             "review_done" => EventType::ReviewDone,
             "mouse_cluster" => EventType::MouseCluster,
+            "run_counters" => EventType::RunCounters,
             _ => return None,
         })
     }
@@ -871,6 +877,7 @@ mod tests {
             (EventType::MemoryRecall, "memory_recall"),
             (EventType::RunHeartbeat, "run_heartbeat"),
             (EventType::ReviewDone, "review_done"),
+            (EventType::RunCounters, "run_counters"),
         ];
         for (ty, name) in all {
             assert_eq!(ty.as_str(), name);

@@ -1,4 +1,66 @@
 {
+  "agentGovernance": {
+    "review": {
+      "title": "Revisión a ciegas del equipo rojo",
+      "empty": "Todavía no se ha solicitado ninguna revisión a ciegas",
+      "criticModel": "Modelo crítico",
+      "heterogeneous": "Modelo heterogéneo",
+      "sameSource": "Misma fuente (señalada honestamente)",
+      "isolated": "Aislado del contexto",
+      "sentBack": "Devuelto con evidencia",
+      "approved": "Revisión aprobada",
+      "issues": "Problemas",
+      "evidence": "Evidencia",
+      "suggestion": "Reestructura sugerida",
+      "resolve": "Resolver",
+      "rework": "Aceptar reestructura",
+      "override": "Anular (requiere motivo)"
+    },
+    "blueprint": {
+      "title": "Blueprint de la tarea",
+      "required": "Tarea compleja/creativa: se requiere un blueprint aprobado antes de ejecutar",
+      "notRequired": "Tarea simple: no se necesita blueprint",
+      "status": {
+        "draft": "Borrador — pendiente de aprobación",
+        "approved": "Aprobado",
+        "rejected": "Rechazado",
+        "needs_revision": "Necesita revisión"
+      },
+      "goal": "Objetivo",
+      "steps": "Pasos",
+      "constraints": "Restricciones",
+      "acceptance": "Criterios de aceptación",
+      "risks": "Riesgos",
+      "version": "Versión",
+      "draft": "Generar borrador del blueprint",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "revise": "Revisar (invalida la aprobación)"
+    },
+    "roleRoute": {
+      "title": "Enrutamiento de roles del agente (solo lectura)",
+      "role": "Rol",
+      "model": "Modelo preferido",
+      "source": "Origen",
+      "sourceBuiltin": "Integrado",
+      "sourceOverride": "Anulación configurada",
+      "empty": "Sin rutas de rol"
+    },
+    "liveRun": {
+      "title": "Estadísticas de ejecución en vivo",
+      "empty": "No hay contadores en vivo para este run/sesión",
+      "llmCalls": "Llamadas LLM",
+      "totalTokens": "Tokens totales",
+      "promptTokens": "Prompt",
+      "completionTokens": "Completación",
+      "cacheRead": "Lectura de caché",
+      "budget": "Presupuesto",
+      "warned80": "Aviso de presupuesto al 80 % activado",
+      "exhausted100": "Presupuesto agotado",
+      "terminal": "Finalizado",
+      "reconciled": "Conciliado con el registro de uso — diferencia final cero"
+    }
+  },
   "account": {
     "sidebar": {
       "signIn": "Iniciar sesión",
@@ -105,6 +167,10 @@
       "taskQuality": {
         "name": "Ejecución y calidad de tareas",
         "desc": "Tarjeta de calidad de tareas de EngineHealth + dock de plan/ejecución"
+      },
+      "pet": {
+        "name": "Mallow (compañero)",
+        "desc": "Compañero de escritorio Mallow: SVG/CSS puro, 15 estados"
       }
     }
   },
@@ -288,7 +354,20 @@
     },
     "saved": "Guardado",
     "saveFailed": "Error al guardar",
-    "callFailed": "Error en la llamada (la pasarela debe admitir pages.*)"
+    "callFailed": "Error en la llamada (la pasarela debe admitir pages.*)",
+    "card": {
+      "title": "Lint de fichas de conocimiento (compuerta Wiki compilada L1)",
+      "subtitle": "Comprobaciones estructurales de las páginas existentes según la convención Knowledge Card: enlaces rotos / títulos duplicados / afirmaciones sin evidencia / páginas obsoletas / páginas huérfanas / evidencia sin ancla de localización.",
+      "ok": "No se encontraron problemas.",
+      "kinds": {
+        "brokenSupersedes": "Enlace roto (el destino de supersedes no existe)",
+        "duplicateTitle": "Título duplicado",
+        "claimWithoutEvidence": "Afirmación sin evidencia",
+        "stalePage": "Página obsoleta",
+        "orphanPage": "Página huérfana",
+        "unanchoredEvidence": "Evidencia sin ancla de localización"
+      }
+    }
   },
   "taskBall": {
     "title": "Bola de tareas",
@@ -1188,7 +1267,10 @@
     "wallpaper": "Fondo de pantalla",
     "brain": "Cerebro compartido",
     "mcp": "MCP",
-    "tools": "Herramientas"
+    "tools": "Herramientas",
+    "pet": "Mascota Mallow",
+    "pet-overlay": "Ventana de mascota de escritorio",
+    "modes": "Modos"
   },
   "market": {
     "title": "Mercado",
@@ -2364,7 +2446,8 @@
       "doctor": "Doctor",
       "workspace": "Espacio de trabajo y herramientas",
       "insights": "Análisis de ejecución",
-      "library": "Habilidades y activos"
+      "library": "Habilidades y activos",
+      "pet": "Pet"
     },
     "ext": {
       "plugins": {
@@ -2444,6 +2527,13 @@
         "sec3": "Usa autenticación SSH por clave; no pongas contraseñas ni tokens en el repositorio.",
         "docs": "Documentación de Radmin VPN",
         "sampleComment": "ssh -L 18790:127.0.0.1:18790 <user>{'@'}<host>   # reenviar el puerto local a la pasarela del par"
+      },
+      "pet": {
+        "title": "Mascota",
+        "desc": "Mascota Mallow: mascota en la página + interruptor « Ventana de mascota de escritorio ».",
+        "hint": "La mascota en la página flota sobre la interfaz y se puede arrastrar a cualquier sitio; su posición se recuerda.",
+        "toggleLabel": "Mostrar mascota en la página",
+        "openPreview": "Abrir página de la mascota"
       }
     },
     "budget": {
@@ -3096,7 +3186,6 @@
       "verdictModels": "{count} modelos · p. ej. {samples}",
       "verdictSampleJoiner": ", ",
       "failureAuth": "El proveedor rechazó esta clave de API.",
-      "failureCredits": "Esta cuenta no tiene créditos.",
       "failureRateLimited": "El proveedor está limitando las solicitudes — inténtalo de nuevo en un momento.",
       "failureOverloaded": "El proveedor está sobrecargado — inténtalo de nuevo en un momento.",
       "failureModelNotFound": "El proveedor no reconoce este id de modelo.",
@@ -3136,7 +3225,8 @@
       "modelMetadataProvenance": "Lista del proveedor en vivo · valores oficiales si están disponibles; si no, valores del catálogo",
       "emptyStep1": "Añade tu primer proveedor de modelos y pega su clave API para verificar las credenciales.",
       "emptyStep2": "Conecta un proveedor para verificar las credenciales y elegir los modelos disponibles.",
-      "emptyStep3": "Elige los modelos que quieres usar en toda la aplicación."
+      "emptyStep3": "Elige los modelos que quieres usar en toda la aplicación.",
+      "failureUpstreamCredits": "Esta cuenta no tiene créditos."
     },
     "preset": {
       "summary": "Plantilla de enrutamiento: {label}",
@@ -4198,7 +4288,9 @@
       "running": "En ejecución",
       "chats": "Tareas",
       "automations": "Automatizaciones",
-      "channels": "Canales"
+      "channels": "Canales",
+      "archived": "Archivadas",
+      "trash": "Papelera"
     },
     "search": {
       "placeholder": "Buscar tareas…",
@@ -4494,6 +4586,43 @@
       "diagnosePrompt": "Diagnostica esta configuración de Marguerite usando el contexto del cliente y el informe de doctor siguientes. Da prioridad a los ajustes aplicables dentro de la app. Cuando hasTerminalWorkflow sea false, no sugieras comandos Marguerite sin adaptar; un gateway propio de Desktop lo gestiona la app. La transferencia de datos implica copia de seguridad y sustitución completa, nunca fusión. Una migración opcional no es un fallo y puede seguir visible después. Limítate a explicar y orientar: no migres datos, reinicies el gateway, escribas ajustes ni afirmes haber realizado cambios.",
       "environment": "Entorno",
       "latency": "Latencia"
+    },
+    "phone": {
+      "title": "Asistente de proyectos para móviles",
+      "task": "Tarea para compartir",
+      "select": "Seleccionar una sesión",
+      "issue": "Generar código de vinculación de solo lectura",
+      "close": "Revocar el acceso móvil a esta tarea",
+      "open": "Abrir la vista móvil de solo lectura",
+      "issued": "Código de vinculación de un solo uso: {code} (válido durante 5 minutos).",
+      "closed": "Dispositivos con acceso revocado: {count}. Se han eliminado los códigos de vinculación sin usar.",
+      "unexpected": "La pasarela devolvió un resultado inesperado.",
+      "failed": "Error en la solicitud: {error}"
+    },
+    "archived": {
+      "empty": "No hay tareas archivadas",
+      "emptyBody": "Elige «Archivar» en el menú de una fila de la barra lateral para ocultar la tarea de la lista; puedes restaurarla aquí en cualquier momento."
+    },
+    "lineage": {
+      "ariaLabel": "Linaje de sesiones",
+      "title": "Linaje de sesiones",
+      "subtitle": "{count} enlace(s) de bifurcación entre sesiones",
+      "forkBadge": "bifurcada"
+    },
+    "trash": {
+      "empty": "La papelera está vacía",
+      "emptyBody": "Las tareas eliminadas permanecen aquí 30 días y pueden restaurarse; después se purgan automáticamente.",
+      "restore": "Restaurar",
+      "unarchive": "Desarchivar",
+      "purge": "Eliminar para siempre",
+      "purgeTitle": "Eliminar tarea para siempre",
+      "purgeBody": "¿Eliminar «{title}» para siempre? La transcripción y los mensajes se eliminarán del disco de inmediato. Esto no se puede deshacer.",
+      "purgeConfirm": "Eliminar para siempre",
+      "purged": "«{title}» eliminada para siempre",
+      "purgeFailed": "Error al eliminar para siempre: {error}",
+      "restored": "«{title}» restaurada",
+      "restoreFailed": "Error al restaurar: {error}",
+      "retentionHint": "Se eliminará automáticamente en unos {days} días"
     }
   },
   "console": {
@@ -7901,7 +8030,17 @@
     "shareSelectAssistant": "Selecciona al menos una respuesta del asistente para volver a ejecutar",
     "livePreviewOnly": "Las actualizaciones en vivo requieren el núcleo de escritorio",
     "livePreviewOnlyDescription": "Solo se ejecuta el backend de vista previa en Python, así que esta conversación es de solo lectura. La generación de documentos está disponible.",
-    "liveSendBlockedPreview": "Enviar requiere el núcleo de escritorio. Solo se ejecuta el backend de vista previa en Python; tu borrador está guardado."
+    "liveSendBlockedPreview": "Enviar requiere el núcleo de escritorio. Solo se ejecuta el backend de vista previa en Python; tu borrador está guardado.",
+    "sourceFetch": {
+      "fetched": "Página recuperada",
+      "indexed": "Solo índice",
+      "failed": "Error de recuperación",
+      "hint": "Las etiquetas indican si se recuperó la página. Las afirmaciones se verifican por separado."
+    },
+    "daySep": {
+      "today": "Hoy",
+      "yesterday": "Ayer"
+    }
   },
   "shared": {
     "loading": "Cargando",
@@ -8010,7 +8149,10 @@
       "renameSessionDone": "Sesión renombrada",
       "renameSessionFailed": "No se pudo renombrar la sesión",
       "showMore": "Mostrar {count} más",
-      "showLess": "Mostrar menos"
+      "showLess": "Mostrar menos",
+      "archiveConversation": "Archivar",
+      "archiveSessionDone": "Tarea archivada — restaúrala en Historial de tareas → Archivadas",
+      "archiveSessionFailed": "Error al archivar la tarea"
     },
     "setupBanner": {
       "ariaLabel": "Hay comprobaciones que requieren atención",
@@ -8754,7 +8896,11 @@
       "urlFailed": "Error al instalar desde URL",
       "empty": "Ningún complemento coincide con el filtro.",
       "boundary": "Los conmutadores reescriben registry.json y vuelven a ejecutar la inyección de dependencias. Los plugins declarativos no tienen entrada nativa; sus funciones las aportan los RPC nativos de «Adaptación de plugins de terceros»."
-    }
+    },
+    "officialPackage": "Importar paquete oficial",
+    "packageConfirm": "Confirmar instalación",
+    "packagePermissions": "Se guardará en el directorio local de habilidades. Este paquete de texto no solicita herramientas.",
+    "packageInvalid": "Selecciona local-skill-router.zip del sitio oficial."
   },
   "shell": {
     "agentDock": {
@@ -9688,8 +9834,69 @@
       "openSandbox": "Guía de sandbox",
       "deny": "Rechazar",
       "revoke": "Revocar",
-      "sandboxNote": "Sandbox: OAuth real no conectado: esta versión no realiza ninguna verificación real, por lo que completar los pasos de sandbox no mostrará «Autorizada»."
+      "sandboxNote": "Sandbox: OAuth real no conectado: esta versión no realiza ninguna verificación real, por lo que completar los pasos de sandbox no mostrará «Autorizada».",
+      "sandboxOAuthPending": "OAuth de sandbox iniciado: esperando a que se proporcione una cuenta de sandbox. Esto es solo un registro de estado: no se envía ninguna solicitud al servicio ni se abre ninguna página externa.",
+      "startSandboxOAuth": "Iniciar OAuth de sandbox"
     }
+  },
+  "garden": {
+    "title": "Jardín de habilidades",
+    "intro": "Habilidades, plantillas y servicios MCP cultivados por la comunidad. Cada entrada es rastreable hasta su fuente y superó el escaneo automático L1; ninguna está exenta de revisión.",
+    "seedCount": "Mostrando {count} de {total} elementos semilla",
+    "searchLabel": "Buscar",
+    "searchPlaceholder": "Buscar por nombre o descripción…",
+    "scopeMode": "Este modo",
+    "scopeAll": "Todos los modos",
+    "typeAll": "Todos los tipos",
+    "typeSkill": "Habilidad",
+    "typeTemplate": "Plantilla",
+    "typeMcp": "Servicio MCP",
+    "trustScore": "Puntuación de confianza {score} / 100",
+    "trustFormula": "Puntuación de confianza = escaneo L1 superado (+40) + fuente rastreable (+20) + nota de aceptación Ark (+20) + verificación humana (+20). Las semillas llegan hoy a 60 puntos como máximo: aún no hay revisión humana ni registro real de aceptación Ark.",
+    "trustPartL1": "Escaneo automático L1 superado ({points} puntos)",
+    "trustPartSource": "Fuente rastreable ({points} puntos)",
+    "trustPartArk": "Nota de aceptación Ark ({points} puntos)",
+    "trustPartVerified": "Verificación humana ({points} puntos)",
+    "l1Passed": "L1 superado",
+    "l2Pending": "Revisión humana pendiente",
+    "sourceLabel": "Fuente:",
+    "versionLabel": "Versión {version}",
+    "permissionsLabel": "Permisos (cada uno con su motivo):",
+    "docsLink": "Documentación oficial",
+    "arkVariantNote": "Variante generalizada de la habilidad Ark {arkSkillId}: sigue la misma revisión y gestión de versiones que las demás aportaciones.",
+    "arkNoAcceptance": "Aún no hay registro real de aceptación Ark; no se afirma ningún respaldo.",
+    "install": "Instalar localmente",
+    "uninstall": "Desinstalar",
+    "installedNote": "Instalado localmente (registrado solo en este navegador; sin backend implicado).",
+    "goToMcp": "Solicitar autorización en la página MCP",
+    "details": "Detalles y reseñas",
+    "noRatings": "Aún no hay reseñas: solo quienes instalaron y usaron el elemento pueden valorar.",
+    "reviewNeedsInstall": "Instálalo primero: solo los usuarios instalados pueden valorar.",
+    "reviewPlaceholder": "Escribe una reseña breve…",
+    "saveReview": "Guardar reseña",
+    "reviewSaved": "Reseña guardada localmente.",
+    "publishTitle": "Publicar en el Jardín",
+    "publishHint": "Pega un manifiesto (JSON). Primero se ejecuta el escaneo automático L1: validación del manifiesto, lista de permisos, búsqueda de secretos y llamadas de red declaradas. Un escaneo fallido se rechaza de inmediato y nunca entra en la cola humana.",
+    "manifestPlaceholder": "Pega aquí el JSON del manifiesto…",
+    "runScan": "Ejecutar escaneo L1",
+    "scanPassed": "Escaneo L1 superado: puedes enviarlo a la cola de revisión humana.",
+    "scanFailedCount": "Escaneo L1 fallido ({count} elemento(s)). Corrige los puntos siguientes y vuelve a escanear; las entregas fallidas nunca entran en la cola humana.",
+    "publishInvalidJson": "JSON no válido: pega un objeto manifiesto y vuelve a escanear.",
+    "submitReview": "Enviar a revisión humana",
+    "submitOk": "Enviado a la cola de revisión humana (revisión pendiente).",
+    "queueTitle": "Cola de revisión humana",
+    "queueNote": "Durante el arranque, la revisión humana la hacen Noah y un usuario central, aún sin programar; 3–5 días laborables es un objetivo de diseño, no una promesa. La cola siguiente es el registro local real: nada aquí finge que alguien ya está revisando.",
+    "queueEmpty": "La cola de revisión está vacía.",
+    "queuePending": "Revisión humana pendiente",
+    "updateAvailableAt": "Disponible tras reescaneo y retraso de 12 horas: {at}",
+    "updateDelayNote": "Las actualizaciones se reescanean y solo se publican tras un retraso de 12 horas.",
+    "arkTitle": "Vincular a una tarea Ark",
+    "arkHint": "Vincula esta entrada del Jardín a una tarea Ark. El vínculo queda registrado localmente y se genera una línea de registro para pegar en el diario de la tarea Ark.",
+    "arkTaskPlaceholder": "ID de tarea Ark, p. ej. T-03",
+    "arkAttach": "Vincular",
+    "arkAttached": "Vinculado: la línea de registro siguiente está lista para pegar en el diario de la tarea Ark.",
+    "empty": "No hay entradas coincidentes.",
+    "intentBadge": "Según tu intención"
   },
   "memory": {
     "gov": {
@@ -10769,6 +10976,10 @@
       "blocker": {
         "provider": "El perfil del modelo debe declarar salida de imagen.",
         "executor": "packs.execute aún no tiene rama de imagen."
+      },
+      "field": {
+        "title": "Título",
+        "size": "Tamaño"
       }
     },
     "database": {
@@ -10779,7 +10990,9 @@
       },
       "field": {
         "engine": "Motor",
-        "content": "Requisitos"
+        "content": "Requisitos",
+        "table": "Tabla",
+        "columns": "Columnas (nombre TIPO por línea)"
       },
       "degraded": "El conector de base de datos no está conectado.",
       "blocker": {
@@ -10795,7 +11008,9 @@
       },
       "field": {
         "stack": "Stack",
-        "content": "Requisitos"
+        "content": "Requisitos",
+        "title": "Título",
+        "path": "Ruta GET"
       },
       "degraded": "Las plantillas de backend no están conectadas.",
       "blocker": {
@@ -10811,12 +11026,81 @@
       },
       "field": {
         "framework": "Framework",
-        "content": "Requisitos"
+        "content": "Requisitos",
+        "title": "Título"
       },
       "degraded": "Las plantillas de frontend no están conectadas.",
       "blocker": {
         "template": "Sin plantillas ni caché de dependencias.",
         "visual": "Aceptación visual (capturas de referencia) no conectada."
+      }
+    },
+    "ark": {
+      "field": {
+        "projectSlug": "Slug del proyecto",
+        "projectName": "Nombre del proyecto",
+        "input": "Idea / requisitos / tarea",
+        "arkRoot": "Carpeta Ark"
+      }
+    },
+    "arkDirection": {
+      "name": "Arca: Dirección",
+      "desc": "Convierte una idea vaga en una decisión escrita: lanzar, posponer o descartar.",
+      "action": {
+        "decide": "Decidir la dirección"
+      },
+      "degraded": "Arca Dirección solo está declarada, sin ejecutor conectado.",
+      "blocker": {
+        "executor": "Sin ejecutor de packs.execute para ark-direction (integración en la etapa 4).",
+        "files": "Sin enlace de lectura/escritura de archivos ark/ locales (el panel solo lee los archivos elegidos)."
+      }
+    },
+    "arkRequirements": {
+      "name": "Arca: Requisitos",
+      "desc": "Descompone la decisión de dirección en una lista de requisitos verificables y un alcance.",
+      "action": {
+        "specify": "Desglosar requisitos"
+      },
+      "degraded": "Arca Requisitos solo está declarada, sin ejecutor conectado.",
+      "blocker": {
+        "executor": "Sin ejecutor de packs.execute para ark-requirements (integración en la etapa 4).",
+        "files": "Sin enlace de lectura/escritura de archivos ark/ locales (el panel solo lee los archivos elegidos)."
+      }
+    },
+    "arkDevelop": {
+      "name": "Arca: Desarrollo",
+      "desc": "Avanza la implementación por tareas, registrando el progreso sobre la marcha.",
+      "action": {
+        "build": "Desarrollar por tareas"
+      },
+      "degraded": "Arca Desarrollo solo está declarada, sin ejecutor conectado.",
+      "blocker": {
+        "executor": "Sin ejecutor de packs.execute para ark-develop (integración en la etapa 4).",
+        "files": "Sin enlace de lectura/escritura de archivos ark/ locales (el panel solo lee los archivos elegidos)."
+      }
+    },
+    "arkTest": {
+      "name": "Arca: Pruebas",
+      "desc": "Verifica con la lista de comprobación y la puerta de calidad; nada insuficiente entra en aceptación.",
+      "action": {
+        "verify": "Verificar la puerta de calidad"
+      },
+      "degraded": "Arca Pruebas solo está declarada, sin ejecutor conectado.",
+      "blocker": {
+        "executor": "Sin ejecutor de packs.execute para ark-test (integración en la etapa 4).",
+        "files": "Sin enlace de lectura/escritura de archivos ark/ locales (el panel solo lee los archivos elegidos)."
+      }
+    },
+    "arkAccept": {
+      "name": "Arca: Aceptación",
+      "desc": "Comprueba cada requisito, decide publicar, rehacer o archivar, y cierra el proyecto.",
+      "action": {
+        "accept": "Aceptar y cerrar"
+      },
+      "degraded": "Arca Aceptación solo está declarada, sin ejecutor conectado.",
+      "blocker": {
+        "executor": "Sin ejecutor de packs.execute para ark-accept (integración en la etapa 4).",
+        "files": "Sin enlace de lectura/escritura de archivos ark/ locales (el panel solo lee los archivos elegidos)."
       }
     }
   },
@@ -11032,6 +11316,12 @@
       "wireLinkLast": "Último fotograma → primer fotograma",
       "wireLinkImage": "Primer fotograma",
       "wireUnlink": "Desconectar primer fotograma",
+      "deleteShot": "Eliminar plano",
+      "deleteShotTitle": "Eliminar este plano: se retiran el plano, su referencia de escena, el nodo del lienzo y los nodos y enlaces del flujo de trabajo; los vídeos generados se conservan. Se guarda con la espera habitual, sin opción de deshacer.",
+      "removeFromCanvas": "Quitar del lienzo",
+      "removeShotNodeTitle": "Solo se retira este nodo del lienzo: el plano sigue en el proyecto y reaparece en el modo Flujo",
+      "removeAssetNodeTitle": "Solo se retira este nodo del lienzo: el archivo del recurso se conserva",
+      "removeNodeTitle": "Solo se retira este nodo del lienzo",
       "wireFirstFrameOf": "Primer fotograma: {name}"
     },
     "stage": {
@@ -11488,7 +11778,9 @@
       "work": "Oficina Work",
       "workShort": "Work",
       "code": "Ingeniería Code",
-      "codeShort": "Code"
+      "codeShort": "Code",
+      "home": "Inicio Home",
+      "homeShort": "Home"
     },
     "nav": {
       "primaryLabel": "Navegación del espacio de trabajo",
@@ -11540,5 +11832,520 @@
       "errorUnauthenticated": "No has iniciado sesión: inicia sesión para ver tu licencia.",
       "errorUnavailable": "Servicio de licencias no disponible."
     }
+  },
+  "petOverlay": {
+    "handleTitle": "Arrastra para mover · doble clic para acariciar · clic derecho para el menú",
+    "stageAria": "Ventana de mascota de escritorio Marguerite",
+    "menuTitle": "Menú de la mascota",
+    "pet": "Acariciar",
+    "feed": "Dar una golosina",
+    "openSettings": "Abrir ajustes",
+    "switchSkin": "Cambiar piel",
+    "hide": "Ocultar ventana de mascota de escritorio"
+  },
+  "conversationNames": {
+    "edit": "Cambiar los nombres del chat",
+    "user": "¿Cómo quieres que te llame?",
+    "assistant": "Nombre del asistente",
+    "note": "Los nombres se guardan en este navegador, incluso en dispositivos compartidos.",
+    "save": "Guardar nombres",
+    "hello": "Hola, {user}. Soy {assistant}.",
+    "error": "El almacenamiento del navegador no está disponible."
+  },
+  "pet": {
+    "menu": {
+      "title": "Menú de mascota",
+      "interact": "Interactuar",
+      "hide": "Ocultar mascota",
+      "settings": "Ajustes de mascota",
+      "dragHint": "Mantén pulsado para mover a cualquier parte"
+    },
+    "sidebar": {
+      "title": "Mascota Mallow",
+      "mood": "Ánimo",
+      "affinity": "Afinidad",
+      "interact": "Interactuar",
+      "showOverlay": "Mostrar mascota de escritorio",
+      "hideOverlay": "Ocultar mascota de escritorio",
+      "openFull": "Abrir página completa",
+      "unavailable": "No disponible"
+    }
+  },
+  "providerGuides": {
+    "skills": "Plataformas de habilidades · Guías oficiales",
+    "skillSteps": "Elige una habilidad del directorio oficial. Revisa su editor, versión y permisos antes de seguir las instrucciones de instalación. Recarga la lista y ejecuta un ejemplo de solo lectura. Abrir el directorio no instala habilidades.",
+    "mcp": "DiDi y McDonald’s · Guías oficiales",
+    "didi": "Documentación de DiDi",
+    "mcd": "Documentación de McDonald’s China",
+    "didiSteps": "Solicita una clave MCP con tu cuenta de DiDi y configura Streamable HTTP según la guía. Prueba una búsqueda de lugares en el entorno de pruebas. Los pedidos en producción generan cargos reales.",
+    "mcdSteps": "Solicita un token MCP en el portal. Configura la credencial Bearer en un cliente compatible con la cabecera Authorization y consulta el calendario de promociones.",
+    "callEvidence": "Estos enlaces ofrecen orientación oficial. La lista de herramientas solo confirma su detección. Verifica el resultado de una llamada tools/call de solo lectura con tu cuenta en el entorno de destino."
+  },
+  "petView": {
+    "title": "Mascota",
+    "subtitle": "(animación impulsada por el estado de ánimo)",
+    "overlay": {
+      "unsupportedTitle": "La ventana de mascota de escritorio no está disponible aquí (se requiere edición de escritorio)",
+      "hide": "Ocultar ventana de mascota",
+      "show": "Mostrar ventana de mascota",
+      "note": "La ventana de mascota de escritorio es una ventana independiente siempre visible (fuera de la barra de tareas, se puede arrastrar, doble clic para acariciar); la mascota de la página tiene su propio interruptor en Ajustes → Mascota.",
+      "lastError": " La última acción falló: {error}",
+      "unknownError": "error desconocido"
+    },
+    "refresh": "Actualizar",
+    "render": {
+      "aria": "Modo de renderizado y vista",
+      "modeAria": "Modo de renderizado",
+      "svg": "Vector 2.5D",
+      "3d": "3D",
+      "3dTitleOk": "3D real: cambia frente / 45° / perfil / espalda",
+      "3dTitleUnsupported": "WebGL no está disponible en este entorno",
+      "viewsAria": "Vista",
+      "autoRotate": "Rotación automática",
+      "webglHint": "WebGL no está disponible aquí; el renderizado vuelve a vector 2.5D (el personaje sigue completo, solo faltan las vistas 3D)."
+    },
+    "view": {
+      "front": "Frente",
+      "threeQuarter": "Perfil 45°",
+      "side": "Perfil",
+      "back": "Espalda"
+    },
+    "stats": {
+      "energyAffection": "Energía {energy}/100 · Afecto {affection}",
+      "tasks": "✅ Tareas {count}",
+      "tools": "🔧 Herramientas {count}",
+      "observed": "📖 Observado {tokens} tok"
+    },
+    "mind": {
+      "hint": "Observa cada salida en streaming y cada llamada de herramienta: las tareas completadas se celebran y ganan experiencia; tras un largo periodo sin interacción, se acurruca para dormir."
+    },
+    "psi": {
+      "title": "🧠 Viky · Motor de conciencia PSI",
+      "meta": "Ritmo de fase: {circadian} · Estado dominante: {dominant}",
+      "loading": "Leyendo el estado del motor…",
+      "dim": {
+        "valence": "Valencia",
+        "arousal": "Activación",
+        "curiosity": "Curiosidad",
+        "confidence": "Confianza",
+        "connection": "Conexión",
+        "growth": "Crecimiento",
+        "certainty": "Certeza",
+        "existence": "Existencia"
+      },
+      "hint": "La mascota es la capa corpórea de Viky: ocho dimensiones emocionales impulsan sus expresiones en tiempo real, leyendo solo el estado real del motor.",
+      "off": "El motor de conciencia PSI (brain.status) no está conectado; la mascota vuelve a estados de ánimo locales."
+    },
+    "actions": {
+      "pet": "Acariciar",
+      "feed": "Dar una golosina"
+    },
+    "hint": "La energía decae 1 cada 10 segundos; por debajo de 20 entra en estado somnoliento. Interactuar restaura energía y aumenta el afecto.",
+    "skins": {
+      "title": "Elegir un skin"
+    },
+    "skin": {
+      "cat": {
+        "name": "Aprendiz gato naranja",
+        "desc": "Gato calicó · estilo clásico adorable"
+      },
+      "blue": {
+        "name": "Espíritu margarita",
+        "desc": "Espíritu margarita · doncella novia"
+      },
+      "pink": {
+        "name": "Espíritu sakura",
+        "desc": "Espíritu sakura · princesa de pétalos"
+      },
+      "purple": {
+        "name": "Espíritu lavanda",
+        "desc": "Espíritu lavanda · doncella de niebla violeta"
+      },
+      "green": {
+        "name": "Espíritu trébol",
+        "desc": "Espíritu trébol · doncella afortunada"
+      },
+      "generic": "skin {kind}",
+      "princess": {
+        "name": "Princesa Margarita · Noche estrellada",
+        "desc": "Cabello lila plateado · corona de margaritas · aguamarina · brillo estrellado"
+      }
+    },
+    "mood": {
+      "normal": "Tomando sol",
+      "happy": "Mueve la cola feliz",
+      "sleepy": "Acurrucado",
+      "working": "De patrulla",
+      "excited": "Saltando",
+      "sad": "Cabizbajo",
+      "celebrate": "¡Celebrando!",
+      "thinking": "Pensativo",
+      "laughing": "Divertido",
+      "attentive": "Mirando atento",
+      "curious": "Mirando curioso",
+      "alert": "Orejas erguidas"
+    },
+    "error": {
+      "contractGuard": "[guarda de contrato] pet.list devolvió {actual} skins ≠ {expected} esperados; se muestra el catálogo igualmente y se registra la deriva.",
+      "skinLoad": "Error al cargar el catálogo de skins (respaldo sin conexión activo): {error}",
+      "setSkin": "Error al cambiar de skin",
+      "action": "Error en la acción {action}",
+      "renderFallback": "Error de canvas 3D; se volvió a vector 2.5D: {reason}",
+      "renderInit": "Error al inicializar el renderizado 3D; se volvió a vector 2.5D: {error}"
+    }
+  },
+  "auditLedger": {
+    "x1": "Registro de auditoría de acciones",
+    "x2": "Registro de auditoría",
+    "x3": "Total",
+    "x4": "elementos — completados",
+    "x5": " · fallidos",
+    "x6": " · denegados",
+    "x7": " · detenidos",
+    "x8": " · no ejecutados",
+    "x9": "Nivel",
+    "x10": "L0 observar",
+    "x11": "L1 reversible local",
+    "x12": "L2 irreversible local",
+    "x13": "L3 externo / sensible",
+    "x14": "Vaciar registro",
+    "x15": " · objetivo:",
+    "x16": "Registros de aprobación:",
+    "x17": "Registros de aprobación: ninguno (este elemento no quedó registrado como completado)",
+    "x18": "Captura antes de la acción",
+    "x19": "Antes",
+    "x20": "Captura después de la acción",
+    "x21": "Después",
+    "x22": "Sin captura de evidencia",
+    "x23": "Repetición (solo ver, nunca re-ejecuta)",
+    "x24": "Aún no hay operaciones registradas. Lo que realmente ocurrió aparece aquí; lo que nunca ocurrió, nunca aparecerá.",
+    "x25": "Repetición:",
+    "x26": "Esta operación no tiene captura de evidencia.",
+    "x27": "La repetición solo muestra lo registrado en su momento; nunca vuelve a ejecutar la operación.",
+    "x28": "Cerrar repetición",
+    "replayShotAlt": "Captura de repetición {n}"
+  },
+  "browserControlPanel": {
+    "x29": "Panel de control del navegador",
+    "x30": "Tomar el control",
+    "x31": "Control del navegador no conectado: esto es solo una demostración local de estado; nunca controla un navegador.",
+    "x32": "El control real requiere comandos del backend Tauri (aún no implementados).",
+    "x33": "Agente Mallow",
+    "x34": "Tarea actual:",
+    "x35": "Traspaso de control",
+    "x36": "Dejar que Mallow controle el navegador",
+    "x37": "Control del navegador no conectado: no se puede iniciar",
+    "x38": "Iniciar control",
+    "x39": "Tomar el control",
+    "x40": "Devolver el control a Mallow",
+    "x41": "Detener tarea",
+    "x42": "Abrir la pestaña de esta tarea en el navegador",
+    "x43": "Control del navegador no conectado: no se puede abrir la pestaña",
+    "x44": "Abrir pestaña",
+    "x45": "Aún no hay tareas. Al iniciar el control, las tareas de Mallow aparecerán aquí."
+  },
+  "codingWorkspace": {
+    "x46": "Objetivo activo:",
+    "x47": " — todavía ninguno",
+    "x48": "Solicitudes recientes:",
+    "x49": "Líneas de terminal:",
+    "x50": "(plegado por defecto — despliega para ver)",
+    "x51": "Autorización total activada: Ejecutar / Probar se ejecutan directamente sin tarjetas de aprobación; cada ejecución queda registrada en el registro local.",
+    "x52": "Confirmar antes de ejecutar",
+    "x53": "Confirmar antes de ejecutar",
+    "x54": "Se solicitará para el proyecto ",
+    "x55": " solicitando",
+    "x56": ". Esta capa no ejecuta ningún comando; entrega la solicitud al anfitrión.",
+    "x57": "Permitir siempre en este proyecto",
+    "x58": "Plegar terminal",
+    "x59": "Desplegar terminal",
+    "alreadyCurrentTitle": "Ya es el objetivo actual", 
+    "switchTargetTitle": "Cambiar al proyecto {label}: la carpeta, el árbol de archivos y el editor cambian a la vez", 
+    "currentTarget": "Objetivo actual", 
+    "setAsCurrent": "Establecer como objetivo", 
+    "reprobeTitle": "Volver a ejecutar la detección de la cadena de herramientas (se reexaminan todos los objetivos juntos); el resultado se escribe en esta tarjeta", 
+    "reprobe": "Reexaminar cadena de herramientas", 
+    "buildTitle": "El backend de compilación no está conectado: el botón está deshabilitado hasta que lo esté", 
+    "build": "Compilar"
+  },
+  "fullAuthorizationToggle": {
+    "x60": "Autorización total",
+    "x61": "Autorización total (omitir tarjetas de aprobación)",
+    "x62": "Ejecuciones omitidas registradas:",
+    "x63": "veces"
+  },
+  "mallowPetWindow": {
+    "x64": ". Clic para abrir el chat, clic derecho para el menú.",
+    "x65": "Algo salió mal: haz clic para abrir el chat",
+    "x66": "Abrir chat",
+    "x67": "Disfraz (modo seguimiento)",
+    "x68": "No molestar: activado (clic para desactivar)",
+    "x69": "No molestar: desactivado (clic para activar)",
+    "x70": "Entendido: borrar el estado de error",
+    "x71": "Ocultar Mallow",
+    "x72": "Entendido"
+  },
+  "modesView": {
+    "x72": "Modos de Marguerite",
+    "x73": "Cambio de modo",
+    "x74": "Solicitudes enviadas",
+    "x75": "Solicitudes enviadas",
+    "x76": "Solicitado · esperando confirmación del anfitrión",
+    "x77": "Aún no hay solicitudes. Envía un mensaje o empieza trabajo en algún modo y el registro aparecerá aquí.",
+    "x78": "Servicio de generación no listo",
+    "x79": "Entendido",
+    "x80": "Elige un modo para empezar. La muñeca te hará compañía.",
+    "x81": "Añadir adjunto",
+    "x82": "Mensaje a Marguerite"
+  },
+  "officeStudio": {
+    "x83": "Autorización total activada: la exportación a .docx / .pptx se ejecuta directamente sin tarjetas de confirmación; cada exportación queda registrada en el registro local.",
+    "x84": "Confirmar antes de exportar",
+    "x85": "Confirmar antes de exportar",
+    "x86": "Exportar .",
+    "x87": "Requiere la llamada a office-docs para generar archivos reales. Al confirmar, se genera y descarga el .docx/.pptx; los fallos muestran un código de error.",
+    "x88": "Registros de entrega",
+    "x89": "Notas del asistente:",
+    "x90": "Descargar de nuevo"
+  },
+  "phoneControlPanel": {
+    "x91": "Panel de control del teléfono",
+    "x92": "Tomar el control",
+    "x93": "El control del dispositivo en la app no está conectado: solo muestra el canal de permisos y el estado — nunca",
+    "x94": "opera el teléfono. El control real requiere que el anfitrión lea el estado de permisos vía APIs de plataforma y lo pase.",
+    "x95": "Control del dispositivo telefónico",
+    "x96": "Traspaso de control",
+    "x97": "Dejar que Mallow controle el teléfono",
+    "x98": "Control del dispositivo en la app no conectado: no se puede iniciar",
+    "x99": "Iniciar control",
+    "x100": "Tomar el control",
+    "x101": "Devolver el control a Mallow",
+    "x102": "Detener tarea",
+    "x103": "Canales de permisos",
+    "x104": "Canales de permisos (por servicio, por permiso, revocables)",
+    "x105": " · requiere:",
+    "x106": "Marguerite no hace esto:",
+    "x107": "Abrir ajustes del sistema para activar",
+    "x108": "Concedido: revocable en cualquier momento en los ajustes del sistema.",
+    "x109": "Este dispositivo o versión del sistema no admite esta capacidad.",
+    "x110": "Aún no hay capacidades registradas. Aparecerán aquí cuando el anfitrión las registre."
+  },
+  "taskHeartbeatBar": {
+    "x111": "Tareas y latido",
+    "x112": "Tareas programadas",
+    "x113": "Tareas programadas",
+    "x114": "elementos",
+    "x115": "No hay tareas programadas.",
+    "x116": "Cada",
+    "x117": "(pausado)",
+    "x118": "Nunca ejecutada",
+    "x119": "Próxima ejecución:",
+    "x120": "Ejecutar un latido ahora",
+    "x121": "El intervalo del latido aún no se cumplió: inténtalo más tarde",
+    "x122": "Ejecutar latido",
+    "x123": "Pausar latido",
+    "x124": "Reanudar latido",
+    "x125": "Tareas de hoy",
+    "x126": "Aún no hay tareas para hoy.",
+    "markDone": "Marcar como completada: {title}",
+    "markUndone": "Marcar como no completada: {title}"
+  },
+  "videoCanvas": {
+    "x127": "Paso",
+    "x128": "de"
+  },
+  "webAppTester": {
+    "x129": "Pruebas de aplicaciones web",
+    "x130": "Pruebas de aplicaciones web",
+    "x131": "Sin URL de destino especificada",
+    "x132": "El ejecutor de pruebas no está conectado: la lista de aserciones es solo un plan — nada se ha ejecutado aún.",
+    "x133": "Para ejecutar se necesita un backend o un driver de navegador que proporcione el ejecutor.",
+    "x134": "La ejecución de pruebas falló:",
+    "x135": "Aserciones",
+    "x136": "Esperado:",
+    "x137": "Real:",
+    "x138": "Aún no hay aserciones. Añade aserciones primero y luego ejecuta las pruebas.",
+    "x139": "Pruebas en curso…",
+    "x140": "Informe de pruebas",
+    "x141": "aprobadas ·",
+    "x142": "fallidas ·",
+    "x143": "omitidas ·",
+    "x144": "no ejecutadas",
+    "x145": "ejecutado en",
+    "x146": "Algunas aserciones fallaron: corrígelas antes de volver a ejecutar.",
+    "x147": "Todas las aserciones de esta ejecución pasaron."
+  },
+  "deviceControlBar": {
+    "x1": "Barra de control de dispositivo",
+    "x2": "Control de dispositivo no conectado: solo muestra estado local — nunca controla realmente el escritorio.",
+    "x3": "El control real requiere comandos del backend Tauri (no implementados, no compilados, sin verificar en máquina real).",
+    "x4": "Control de dispositivo",
+    "x5": "Alcance de control:",
+    "x6": "Acción actual:",
+    "x7": "Dejar que Mallow controle el escritorio",
+    "x8": "Control de dispositivo no conectado: no se puede iniciar",
+    "x9": "Aprobaciones pendientes (",
+    "x10": "No hay solicitudes pendientes. Las acciones locales irreversibles y externas/sensibles esperarán tu decisión aquí."
+  },
+  "mallowGrowthBadge": {
+    "progressAria": "Progreso de crecimiento {percent} %"
+  },
+  "faraPrompt": {
+    "title": "¿Ejecutar Computer Use con un modelo local?",
+    "subtitle": "Fara-7B (vLLM) ya se está ejecutando en este equipo y puede tomar el control del navegador.",
+    "noCreditsLabel": "Sin gasto de créditos: ",
+    "noCredits": "la inferencia local no pasa por ningún intermediario ni genera facturas aguas arriba, así que las llamadas del modelo en esta tarea no consumen créditos.",
+    "experimentalLabel": "Modelo experimental: ",
+    "experimental": "Fara-7B es un lanzamiento experimental marcado por Microsoft y se ejecuta en una sandbox; no es adecuado para datos sensibles ni acciones de alto riesgo.",
+    "confirmLabel": "Tú sigues confirmando los pasos críticos: ",
+    "confirm": "compras, pagos, envío de correos, inicios de sesión y envío de solicitudes: el modelo se detiene y espera tu aprobación en lugar de actuar solo.",
+    "env": "Entorno: {verdict} · vLLM {vllm}",
+    "missing": "Pendiente de confirmar: {items}",
+    "useLocal": "Usar el modelo local",
+    "useCloud": "Seguir con el modelo en la nube",
+    "neverAsk": "No volver a preguntar",
+    "hint": "Al elegir el modelo local, las tareas de Computer Use se ejecutan en Fara-7B de este equipo; puedes volver al modelo en la nube desde Ajustes cuando quieras.",
+    "verdictReady": "compatible: modelo local disponible",
+    "verdictNotReady": "no compatible: modelo local no disponible",
+    "verdictUnverified": "sin verificar: estado del entorno desconocido",
+    "vllmReachable": "accesible",
+    "vllmUnreachable": "no accesible",
+    "vllmUnverified": "sin verificar",
+    "envLatency": " ({ms} ms)"
+  },
+  "arkPanel": {
+    "title": "Arca colaborativa",
+    "subtitle": "Dirección → Requisitos → Desarrollo → Pruebas → Aceptación · El Markdown local es la única fuente de verdad",
+    "loadLabel": "Leer archivos ark/ locales",
+    "ignored": "Se ignoraron {count} archivo(s) que no son de Ark ({files})",
+    "sourceHost": "Fuente: instantánea de archivos ark/ locales proporcionada por el host.",
+    "sourcePicked": "Fuente: {count} proyecto(s) de archivos Markdown locales que acaba de elegir (analizados en esta máquina, sin subir).",
+    "emptyTitle": "Aún no se ha leído ningún proyecto de Ark.",
+    "emptyBody1": "Copie las plantillas (docs/design/ark-skills/templates/) a ark/projects/<slug-del-proyecto>/ en local, complete 01-direction.md, 02-requirements.md, 03-tasks.md y worklog.md, y luego elija esos archivos .md con la entrada de arriba para ver el panel.",
+    "emptyBody2": "La detección automática de la carpeta ark/ en su máquina no está conectada (no existe esa interfaz de backend) y no adivina dónde están sus proyectos; esto seguirá vacío hasta que elija archivos. Ese es el estado real, no un error.",
+    "viewsLabel": "Vistas del panel",
+    "views": {
+      "overview": "Resumen",
+      "project": "Proyecto",
+      "log": "Registro"
+    },
+    "stage": "Etapa",
+    "status": "Estado",
+    "progress": "Progreso",
+    "noTasks": "Desconocido (sin tareas)",
+    "lastActive": "Última actividad",
+    "idleDays": "{days} día(s) sin actividad",
+    "unknown": "Desconocido",
+    "mallow": "Mallow",
+    "noSignal": "Sin señal",
+    "tier": {
+      "ok": "Normal",
+      "remind": "Recordatorio",
+      "warn": "Advertencia",
+      "risk": "Riesgo de abandono"
+    },
+    "mallowState": {
+      "working": "Trabajando",
+      "done": "Terminado",
+      "celebrate": "Celebración",
+      "error": "Error",
+      "thinking": "Pensando",
+      "idle": "Sin señal"
+    },
+    "openProject": "Abrir proyecto",
+    "halfDone": "Proyectos sin terminar",
+    "noStalled": "No hay proyectos detenidos: todos se actualizaron en los últimos 7 días.",
+    "nextStep": "Siguiente paso",
+    "notRecorded": "(no registrado en el registro)",
+    "today": "Hoy",
+    "noToday": "No hay tareas en curso hoy.",
+    "weekly": "Informe semanal de sin terminar",
+    "weeklyMoved": "Se movieron esta semana: {items}",
+    "weeklyMovedNone": "Se movieron esta semana: ninguno",
+    "weeklyStalled": "Detenidos una semana más: {items}",
+    "weeklyStalledNone": "Detenidos una semana más: sin registro de la semana pasada, no se muestra",
+    "weeklyRescue": "Solo uno para rescatar esta semana: {name}",
+    "weeklyRescueNone": "Solo uno para rescatar esta semana: no hay proyectos detenidos, nada que rescatar",
+    "projectLabel": "Proyecto",
+    "pipelineLabel": "Pipeline de etapas",
+    "stageName": {
+      "direction": "Dirección",
+      "requirements": "Requisitos",
+      "develop": "Desarrollo",
+      "test": "Pruebas",
+      "accept": "Aceptación"
+    },
+    "boardLabel": "Tablero de tareas",
+    "column": {
+      "todo": "Por hacer",
+      "inProgress": "En curso",
+      "toVerify": "Por verificar",
+      "done": "Terminado"
+    },
+    "columnEmpty": "Ninguna",
+    "estimate": "estimado {estimate}",
+    "notFilled": "sin especificar",
+    "risks": "Riesgos y bloqueos",
+    "noRisks": "Sin bloqueos, nivel normal.",
+    "blockedItem": "Bloqueado: {task}",
+    "idleTier": "{days} día(s) sin actividad, nivel: {tier}",
+    "resume": "Resumen de reanudación",
+    "resumeWhere": "Dónde quedó",
+    "resumeNext": "Cuál es el siguiente paso",
+    "resumeBlockers": "Qué está bloqueando",
+    "resumeFiles": "Archivos clave",
+    "resumeDecisions": "Decisiones clave",
+    "noBlockedRecord": "Sin bloqueos registrados",
+    "logNote": "Abajo hay una vista de solo lectura de worklog.md. La escritura no está conectada: para añadir al registro, edite ark/projects/{slug}/worklog.md en su editor y vuelva a elegir los archivos.",
+    "noLog": "Este proyecto aún no tiene entradas de registro.",
+    "loadErrorNoArk": "No hay ningún archivo Ark reconocible entre los elegidos (se necesita uno de 01-direction.md / 03-tasks.md / worklog.md dentro de una carpeta de proyecto).",
+    "loadErrorRead": "Error al leer los archivos: {error}"
+  },
+  "mallowSettings": {
+    "ariaLabel": "Mascota de escritorio Mallow",
+    "title": "Mascota Mallow",
+    "desc": "Mostrar a Mallow en el escritorio (168×208). Al desactivarla se oculta y no reaparece al iniciar; puedes reactivarla cuando quieras.",
+    "on": "Activada",
+    "off": "Desactivada"
+  },
+  "credits": {
+    "title": "Créditos",
+    "balance": "Saldo de créditos",
+    "used": "Usados",
+    "limit": "Límite",
+    "remaining": "Restante",
+    "unit": "créditos",
+    "modelName": "Modelo dedicado de Marguerite · Express",
+    "lowBalance": "Saldo bajo: quedan {count} créditos. Recarga para seguir usando el relé.",
+    "exhausted": "Sin créditos. La tarea actual se completó; recarga antes de la próxima solicitud.",
+    "deferred": "{count} créditos se descontarán tras tu próxima recarga.",
+    "byokFallback": "El relé no está disponible — usa tu propia clave API (BYOK) para esta solicitud.",
+    "repricingNotice": "Actualización de precios: las tasas de conversión cambian el {date}. Las tasas de los créditos que ya tienes no cambian.",
+    "throttled": "Cuota limitada. Reintenta en {ms} ms.",
+    "quotaExceeded": "Cuota excedida. La tarea actual se completó; recarga antes de la próxima solicitud."
+  },
+  "companion": {
+    "title": "Compañero",
+    "close": "Cerrar panel",
+    "tabToday": "Today",
+    "tabTasks": "Tareas",
+    "tabMemory": "Memoria",
+    "tabMallow": "Mallow",
+    "running": "En curso",
+    "approvals": "Aprobaciones",
+    "growth": "Crecimiento Mallow",
+    "affection": "Afecto",
+    "streak": "Días seguidos",
+    "mallowName": "Mallow",
+    "openMallow": "Abrir mascota de escritorio",
+    "openMallowDesc": "Ventana flotante, siempre encima",
+    "quickTask": "Espacio de tareas",
+    "quickTaskDesc": "Pasos, entregables y puerta de calidad",
+    "quickCron": "Tareas programadas",
+    "quickCronDesc": "Recordatorios recurrentes y skills",
+    "quickMemory": "Memoria",
+    "quickMemoryDesc": "Todo lo recordado en este dispositivo",
+    "quickMallow": "Mascota de escritorio",
+    "quickMallowDesc": "Ventana flotante Mallow"
   }
 }

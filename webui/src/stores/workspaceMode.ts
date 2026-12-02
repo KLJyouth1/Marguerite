@@ -1,5 +1,14 @@
 /**
- * Workspace mode: the product-level shell axis (MegVideo / Work / Code).
+ * Workspace mode: the product-level shell axis (Video / Coding / Office / Home).
+ *
+ * A-08 (2026-11-30): this store used to be a SECOND mode system —
+ * `'megvideo' | 'work' | 'code'` persisted under
+ * `marguerite.workspaceMode.v1` — while ModesView kept its own
+ * `'video' | 'coding' | 'office' | 'home'` under
+ * `marguerite.modes.mode.v1`, and the two never synced. ModesView's
+ * system is now the single source of truth: this store reads and writes
+ * the same key with the same values, so the shell switcher and the mode
+ * view can no longer disagree about which mode the user is in.
  *
  * This is deliberately **not** the 3×3 agent intensity grid in `stores/activeMode`:
  * that axis answers "how hard should the agent think", this one answers "which
@@ -8,12 +17,33 @@
  *
  * Persistence is browser-local and best-effort: the shell must still boot when
  * storage is unavailable (private mode / hardened browser).
+ *
+ * One-time migration: a value stored under the old key is read once, mapped
+ * (`megvideo` → `video`, `work` → `office`, `code` → `coding`), re-saved
+ * under the new key and the old key removed. The mapping is by workbench,
+ * not by name: the old Work bench (task / sessions / skills / cron /
+ * knowledge) keeps its routes and items under the `office` id — it is the
+ * same surface under the unified name, not the OfficeStudio document
+ * surface. If the two ever need to split, that is a follow-up, not a
+ * silent rename here.
+ *
+ * Follow-up (NOT done in this batch, routed separately): the consumers
+ * still speak the old ids and must be updated to the unified values —
+ * `components/workspace/WorkspaceModeSwitcher.vue` (hardcoded MODE_LABELS
+ * for megvideo/work/code, 3-column grid), `components/workspace/
+ * WorkspaceModeRail.vue` (cta branches on 'megvideo' / 'work'),
+ * `stores/workspaceMode.test.ts` (asserts the old ids and old key).
+ * The label keys below are intentionally left on their old values in
+ * this batch so no i18n key is invented; the switcher/rail follow-up
+ * renames them together with the presentation.
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { IconName } from '@/utils/icons'
+import { isModeId, type ModeId } from '@/components/marguerite/tokens'
 
-export type WorkspaceModeId = 'megvideo' | 'work' | 'code'
+/** Unified mode id — identical to ModesView's `ModeId` (tokens.ts). */
+export type WorkspaceModeId = ModeId
 
 export interface WorkspaceModeItem {
   path: string
@@ -33,7 +63,10 @@ export interface WorkspaceModeDef {
   items: WorkspaceModeItem[]
 }
 
-const STORAGE_KEY = 'marguerite.workspaceMode.v1'
+/** ModesView's key (A-11) — the single source of truth for the mode. */
+const STORAGE_KEY = 'marguerite.modes.mode.v1'
+/** Pre-A-08 key: read once for migration, then removed. */
+const LEGACY_STORAGE_KEY = 'marguerite.workspaceMode.v1'
 
 const SHARED_ROUTE_PREFIXES = [
   '/chat',
@@ -48,9 +81,16 @@ function matchesRoutePrefix(path: string, prefix: string): boolean {
   return path === prefix || path.startsWith(`${prefix}/`)
 }
 
+/** Old workbench id → unified id (one-time migration only). */
+const LEGACY_MODE_MAP: Record<string, WorkspaceModeId> = {
+  megvideo: 'video',
+  work: 'office',
+  code: 'coding',
+}
+
 export const WORKSPACE_MODES: WorkspaceModeDef[] = [
   {
-    id: 'megvideo',
+    id: 'video',
     labelKey: 'workspace.mode.megvideo',
     shortLabelKey: 'workspace.mode.megvideoShort',
     icon: 'play',
@@ -66,7 +106,7 @@ export const WORKSPACE_MODES: WorkspaceModeDef[] = [
     ],
   },
   {
-    id: 'work',
+    id: 'office',
     labelKey: 'workspace.mode.work',
     shortLabelKey: 'workspace.mode.workShort',
     icon: 'listChecks',
@@ -82,7 +122,7 @@ export const WORKSPACE_MODES: WorkspaceModeDef[] = [
     ],
   },
   {
-    id: 'code',
+    id: 'coding',
     labelKey: 'workspace.mode.code',
     shortLabelKey: 'workspace.mode.codeShort',
     icon: 'fileCode',
@@ -107,20 +147,40 @@ export const WORKSPACE_MODES: WorkspaceModeDef[] = [
       { path: '/capabilities-hub', labelKey: 'workspace.item.capabilities', icon: 'capabilities' },
     ],
   },
+  {
+    // Home is the mode chooser, not a workbench: no owned routes, no
+    // workbench destinations. Its presentation (switcher button, rail
+    // label, i18n keys) belongs to the switcher/rail follow-up.
+    id: 'home',
+    labelKey: 'workspace.mode.home',
+    shortLabelKey: 'workspace.mode.homeShort',
+    icon: 'home',
+    defaultRoute: '/modes',
+    ownedPrefixes: [],
+    items: [],
+  },
 ]
-
-function isModeId(value: unknown): value is WorkspaceModeId {
-  return value === 'megvideo' || value === 'work' || value === 'code'
-}
 
 function readStoredMode(): WorkspaceModeId {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return isModeId(raw) ? raw : 'megvideo'
+    if (raw && isModeId(raw)) return raw
+    // One-time migration from the pre-A-08 key.
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY)
+    const mapped = legacy ? LEGACY_MODE_MAP[legacy] : undefined
+    if (mapped) {
+      try {
+        localStorage.setItem(STORAGE_KEY, mapped)
+        localStorage.removeItem(LEGACY_STORAGE_KEY)
+      } catch {
+        /* Best-effort: the mode still lives in memory this boot. */
+      }
+      return mapped
+    }
   } catch (error) {
     console.warn('[F10] workspace mode read failed', error)
-    return 'megvideo'
   }
+  return 'video'
 }
 
 /**
@@ -129,16 +189,21 @@ function readStoredMode(): WorkspaceModeId {
  * Shared surfaces (/chat, /artifacts, /market, /capabilities-hub, …) belong to
  * every workbench, so they return `null` and leave the user's chosen mode
  * untouched. Only a route that is unambiguous evidence of one workbench may
- * move the switcher.
+ * move the switcher. `/modes/<mode>` deep-links are evidence too: the
+ * segment is the mode ModesView itself would open.
  */
 export function workspaceModeForPath(path: string): WorkspaceModeId | null {
   if (SHARED_ROUTE_PREFIXES.some(prefix => matchesRoutePrefix(path, prefix))) return null
-  const code = WORKSPACE_MODES[2].ownedPrefixes
-  const megvideo = WORKSPACE_MODES[0].ownedPrefixes
-  const work = WORKSPACE_MODES[1].ownedPrefixes
-  if (code.some(prefix => matchesRoutePrefix(path, prefix))) return 'code'
-  if (megvideo.some(prefix => matchesRoutePrefix(path, prefix))) return 'megvideo'
-  if (work.some(prefix => matchesRoutePrefix(path, prefix))) return 'work'
+  if (path === '/modes' || path.startsWith('/modes/')) {
+    const segment = path.split('/')[2] ?? ''
+    return isModeId(segment) ? segment : null
+  }
+  const coding = WORKSPACE_MODES[2].ownedPrefixes
+  const video = WORKSPACE_MODES[0].ownedPrefixes
+  const office = WORKSPACE_MODES[1].ownedPrefixes
+  if (coding.some(prefix => matchesRoutePrefix(path, prefix))) return 'coding'
+  if (video.some(prefix => matchesRoutePrefix(path, prefix))) return 'video'
+  if (office.some(prefix => matchesRoutePrefix(path, prefix))) return 'office'
   return null
 }
 

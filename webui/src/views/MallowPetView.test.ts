@@ -10,6 +10,7 @@
 // Run: `npm run test -- MallowPetView`（独立 harness，见 review/harness）。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
 import MallowPetView from './MallowPetView.vue'
 import DollCompanion from '../components/marguerite/DollCompanion.vue'
 
@@ -22,7 +23,7 @@ function setDesktopBridge(): void {
 }
 
 function mountView() {
-  return mount(MallowPetView, { attachTo: document.body })
+  return mount(MallowPetView, { attachTo: document.body, global: { plugins: [i18n] } })
 }
 
 describe('MallowPetView — 渲染与宿主接线', () => {
@@ -47,12 +48,12 @@ describe('MallowPetView — 渲染与宿主接线', () => {
     expect(wrapper.find('[data-testid="mallow-pet-window"]').exists()).toBe(true)
   })
 
-  it('单击娃娃调 mallow_pet_open_chat，不改娃娃状态', async () => {
+  it('单击娃娃调 mallow_pet_open_chat，同时摸摸头（state 切到 petted）', async () => {
     const wrapper = mountView()
     await wrapper.find('[data-testid="mallow-pet-drag"]').trigger('click')
     expect(invokeMock).toHaveBeenCalledTimes(1)
     expect(invokeMock).toHaveBeenCalledWith('mallow_pet_open_chat')
-    expect(wrapper.findComponent(DollCompanion).props('state')).toBe('idle')
+    expect(wrapper.findComponent(DollCompanion).props('state')).toBe('petted')
   })
 
   it('右键菜单“隐藏 Mallow”调 mallow_pet_hide，娃娃随即隐藏', async () => {

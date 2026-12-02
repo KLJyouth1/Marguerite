@@ -320,6 +320,33 @@ LEGACY_PERIOD_QUOTAS = {
 }
 
 
+# 注册试用档（2026-11-30）：新组织注册即得 30 天试用。
+# 数额 = 入门付费档 personal_commercial（39 元 / 3,000,000 token/月）的 1/10，
+# 即 300,000 token/月；免费档 token_quota 为 0（本地 BYOK，不含中转额度），
+# 试用必须 30 天到期，否则变相成为永久免费中转档。
+# tier_id 为空：不挂任何授权档，grant_plan_features 直接读本行 features_json；
+# features_json 按免费档来（["workbench.chat"]）。
+TRIAL_PLAN = {
+    "code": "trial",
+    "version": 1,
+    "name": "试用",
+    "price_minor": 0,
+    "currency": "CNY",
+    "token_quota": 300_000,
+    "edg_quota": 0,
+    "quota_period": "month",
+    "token_soft_limit": 300_000,
+    "token_hard_limit": 300_000,
+    "token_overage_policy": "reject",
+    "edg_soft_limit": 0,
+    "edg_hard_limit": 0,
+    "edg_overage_policy": "reject",
+    "active": 1,
+    "tier_id": None,
+    "features_json": '["workbench.chat"]',
+}
+
+
 def prepare_subscription_catalog(connection) -> None:
     """008：修正演示额度/价格，统一档位文案，并清掉恒禁用的商业支持键。
 
@@ -438,6 +465,23 @@ def prepare_subscription_catalog(connection) -> None:
                 "UPDATE license_tiers SET price_cents=? WHERE id=?",
                 (plan["price_minor"], _value(plan, "tier_id")),
             )
+    # 注册试用档：008 只在迁移首次应用时跑一次（已应用过的库不再重跑），
+    # 因此这里只负责新库播种；已存在的库由注册路径的 ensure_trial_plan 幂等补齐。
+    # ON CONFLICT DO NOTHING：运营改过试用行时原样保留，绝不覆盖。
+    plan = TRIAL_PLAN
+    connection.execute(
+        """INSERT INTO mt_plans
+        (code,version,name,price_minor,currency,token_quota,edg_quota,quota_period,
+         token_soft_limit,token_hard_limit,edg_soft_limit,edg_hard_limit,
+         token_overage_policy,edg_overage_policy,active,features_json,tier_id,updated_at_ms)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(code) DO NOTHING""",
+        (plan["code"], plan["version"], plan["name"], plan["price_minor"], plan["currency"],
+         plan["token_quota"], plan["edg_quota"], plan["quota_period"],
+         plan["token_soft_limit"], plan["token_hard_limit"],
+         plan["edg_soft_limit"], plan["edg_hard_limit"],
+         plan["token_overage_policy"], plan["edg_overage_policy"], plan["active"],
+         plan["features_json"], plan["tier_id"], now_ms()),
+    )
 
 
 def reconcile_subscription_quotas(connection) -> None:

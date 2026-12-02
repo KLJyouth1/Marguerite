@@ -31,6 +31,9 @@ from .config import ROOT, Settings, mail_status
 from .db import connect
 from .errors import ApiError
 from .extended import router as extended_router
+from .governance.router import router as governance_router
+from .governance.router import user_router as governance_user_router
+from .guardian.router import router as guardian_router
 from .license_api import router as license_router
 from .multitenant.db import Database
 from .security import BundleError, MAX_UPLOAD_BYTES, CHUNK_BYTES, scan_bundle, sha256_file, validate_original_filename
@@ -670,6 +673,16 @@ def create_app() -> FastAPI:
     app.include_router(extended_router)
     app.include_router(license_router)
     app.include_router(billing_admin_router)
+    # 管控闭环规则引擎（P5，2026-11-30）：只加挂载，不改旧路由；
+    # 路由前缀在 governance/router.py 里（后台 /api/v1/admin、
+    # 个人中心 /api/v1/account/governance），与已上桥后台页面引用的
+    # 接口名一致。
+    app.include_router(governance_router)
+    app.include_router(governance_user_router)
+    # 大管家指挥台只读状态端点（闭环审计 D-01，2026-11-30）：9 个 GET 端点，
+    # 只暴露本地已有真实状态（名册定义、注册表快照、审计日志尾部），其余诚实
+    # 标“未接通”；无执行能力。路由前缀在 guardian/router.py 里。
+    app.include_router(guardian_router)
     from .admin_ops import router as admin_ops_router
     app.include_router(admin_ops_router)
     from .admin_access_api import router as admin_access_router
@@ -692,6 +705,10 @@ def create_app() -> FastAPI:
         # 模型转发（L0/L1 + L2/L3，默认全关）：与 account_api 同一前缀与鉴权。
         from .relay import router as relay_router
         app.include_router(relay_router, prefix="/api/v1")
+        # 财务接口（A3，2026-12-02）：只读积分账本查询 + 阶段 2–4 外部件的
+        # 诚实占位骨架；与 account_api 同一前缀、同一会话鉴权，不开真实计费。
+        from .finance_api import router as finance_router
+        app.include_router(finance_router, prefix="/api/v1")
     # 统一管理员入口：/admin/login 是公开的第一因子页面；/admin/key 只接受
     # 已通过口令的待验证会话；/admin、/eco-admin、/market-admin、/store-admin、
     # /gateway 以及它们的静态文件在未完成两因子时一律返回普通 404。

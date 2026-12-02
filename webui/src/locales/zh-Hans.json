@@ -1,4 +1,66 @@
 {
+  "agentGovernance": {
+    "review": {
+      "title": "红队盲审",
+      "empty": "尚未发起盲审",
+      "criticModel": "批评者模型",
+      "heterogeneous": "异源模型",
+      "sameSource": "同源（如实标注）",
+      "isolated": "上下文隔离",
+      "sentBack": "已带证据打回",
+      "approved": "盲审通过",
+      "issues": "意见清单",
+      "evidence": "证据",
+      "suggestion": "返工建议",
+      "resolve": "处置",
+      "rework": "采纳返工",
+      "override": "人工覆盖（须留痕）"
+    },
+    "blueprint": {
+      "title": "任务蓝图",
+      "required": "复杂/创意任务：需先有已批准蓝图才能执行",
+      "notRequired": "简单任务：无需蓝图",
+      "status": {
+        "draft": "草稿 · 待审批",
+        "approved": "已批准",
+        "rejected": "已驳回",
+        "needs_revision": "需修订"
+      },
+      "goal": "目标",
+      "steps": "步骤",
+      "constraints": "约束",
+      "acceptance": "验收标准",
+      "risks": "风险",
+      "version": "版本",
+      "draft": "生成蓝图草稿",
+      "approve": "批准",
+      "reject": "驳回",
+      "revise": "修订（批准即失效）"
+    },
+    "roleRoute": {
+      "title": "智能体角色路由（只读）",
+      "role": "角色",
+      "model": "偏好模型",
+      "source": "来源",
+      "sourceBuiltin": "内置",
+      "sourceOverride": "配置覆盖",
+      "empty": "暂无角色路由"
+    },
+    "liveRun": {
+      "title": "任务实时看板",
+      "empty": "该 run/session 没有登记中的实时计数器",
+      "llmCalls": "LLM 调用",
+      "totalTokens": "总 token",
+      "promptTokens": "输入",
+      "completionTokens": "输出",
+      "cacheRead": "缓存命中",
+      "budget": "预算",
+      "warned80": "已触发 80% 预算预警",
+      "exhausted100": "预算已耗尽",
+      "terminal": "已终态",
+      "reconciled": "已与用量台账对账 · 零尾差"
+    }
+  },
   "account": {
     "sidebar": {
       "signIn": "登录",
@@ -105,6 +167,10 @@
       "taskQuality": {
         "name": "任务执行与质量",
         "desc": "EngineHealth 任务质量卡 + 计划/执行坞"
+      },
+      "pet": {
+        "name": "Mallow 桌宠",
+        "desc": "Mallow 桌宠：纯 SVG/CSS，15 态"
       }
     }
   },
@@ -288,7 +354,20 @@
     },
     "saved": "已保存",
     "saveFailed": "保存失败",
-    "callFailed": "调用失败（需网关支持 pages.*）"
+    "callFailed": "调用失败（需网关支持 pages.*）",
+    "card": {
+      "title": "知识卡 Lint（编译式 Wiki L1 质量闸）",
+      "subtitle": "按 Knowledge Card 约定对现有知识页做结构检查：断链 / 重复标题 / 无证据断言 / 过期页 / 孤立页 / 证据缺定位锚。",
+      "ok": "未发现问题。",
+      "kinds": {
+        "brokenSupersedes": "断链（supersedes 指向不存在的页）",
+        "duplicateTitle": "重复标题",
+        "claimWithoutEvidence": "无证据断言",
+        "stalePage": "过期页",
+        "orphanPage": "孤立页",
+        "unanchoredEvidence": "证据缺定位锚"
+      }
+    }
   },
   "taskBall": {
     "title": "任务悬浮球",
@@ -1188,7 +1267,10 @@
     "wallpaper": "壁纸",
     "brain": "共享大脑",
     "mcp": "MCP 服务",
-    "tools": "工具"
+    "tools": "工具",
+    "pet": "Mallow 桌宠",
+    "pet-overlay": "桌面宠物窗口",
+    "modes": "模式中枢"
   },
   "market": {
     "title": "市场",
@@ -2364,7 +2446,8 @@
       "doctor": "医生",
       "workspace": "工作区与工具",
       "insights": "运行观测",
-      "library": "资源库"
+      "library": "资源库",
+      "pet": "宠物"
     },
     "ext": {
       "plugins": {
@@ -2444,6 +2527,13 @@
         "sec3": "使用密钥认证；密码与令牌不要进入仓库。",
         "docs": "Radmin VPN 文档",
         "sampleComment": "ssh -L 18790:127.0.0.1:18790 <user>{'@'}<host>   # 本机端口转发到对端网关"
+      },
+      "pet": {
+        "title": "宠物",
+        "desc": "Mallow 桌宠：页面内宠物 +「桌面宠物窗口」开关。",
+        "hint": "页面内宠物浮在界面上方，可拖到任意位置；位置会被记住。",
+        "toggleLabel": "显示页面内宠物",
+        "openPreview": "打开宠物页"
       }
     },
     "budget": {
@@ -3096,7 +3186,6 @@
       "verdictModels": "{count} 个模型 · 例如 {samples}",
       "verdictSampleJoiner": "、",
       "failureAuth": "服务商拒绝了这个 API 密钥。",
-      "failureCredits": "该账户已没有余额。",
       "failureRateLimited": "服务商正在限流 — 请稍后重试。",
       "failureOverloaded": "服务商当前过载 — 请稍后重试。",
       "failureModelNotFound": "服务商不认识这个模型 ID。",
@@ -3136,7 +3225,8 @@
       "modelMetadataProvenance": "服务商实时列表 · 官网参数优先，缺失时使用目录值",
       "emptyStep1": "添加你的第一个模型提供商，并粘贴其 API Key 以验证凭据。",
       "emptyStep2": "连接提供商以验证凭据并选择可用模型。",
-      "emptyStep3": "选择你希望在全应用范围内使用的模型。"
+      "emptyStep3": "选择你希望在全应用范围内使用的模型。",
+      "failureUpstreamCredits": "该账户已没有余额。"
     },
     "preset": {
       "summary": "路由模板：{label}",
@@ -4198,11 +4288,38 @@
       "running": "运行中",
       "chats": "任务",
       "automations": "自动化",
-      "channels": "渠道"
+      "channels": "渠道",
+      "archived": "已归档",
+      "trash": "回收站"
     },
     "search": {
       "placeholder": "搜索任务…",
       "ariaLabel": "搜索任务"
+    },
+    "archived": {
+      "empty": "没有已归档任务",
+      "emptyBody": "在侧栏行内菜单选择「归档」，任务会从列表隐藏并出现在这里，随时可恢复。"
+    },
+    "lineage": {
+      "ariaLabel": "会话脉络",
+      "title": "会话脉络",
+      "subtitle": "跨会话 {count} 条分叉关系",
+      "forkBadge": "分叉"
+    },
+    "trash": {
+      "empty": "回收站是空的",
+      "emptyBody": "删除的任务会在这里保留 30 天，期间可恢复；到期自动彻底删除。",
+      "restore": "恢复",
+      "unarchive": "取消归档",
+      "purge": "彻底删除",
+      "purgeTitle": "彻底删除任务",
+      "purgeBody": "彻底删除“{title}”？记录与消息将立即从磁盘移除，此操作不可撤销。",
+      "purgeConfirm": "彻底删除",
+      "purged": "已彻底删除“{title}”",
+      "purgeFailed": "彻底删除失败：{error}",
+      "restored": "已恢复“{title}”",
+      "restoreFailed": "恢复失败：{error}",
+      "retentionHint": "将在约 {days} 天后自动清除"
     },
     "delete": {
       "title": "删除任务",
@@ -4494,6 +4611,18 @@
       "diagnosePrompt": "请根据下方的客户端上下文和 doctor 报告排查此 Marguerite 配置。优先使用适用的 App 内设置；hasTerminalWorkflow 为 false 时，不得建议裸 Marguerite 命令，Desktop 自有 gateway 由 App 管理。数据转移是先备份再整体替换，绝不合并。可选迁移项不代表故障，转移后也可能继续显示。只解释和引导：不得迁移数据、重启 gateway、写入设置或声称已经执行了更改。",
       "environment": "环境",
       "latency": "延迟"
+    },
+    "phone": {
+      "title": "手机项目助理",
+      "task": "共享任务",
+      "select": "选择会话",
+      "issue": "生成只读配对码",
+      "close": "撤销此任务的手机访问",
+      "open": "打开手机只读视图",
+      "issued": "一次性配对码 {code}（5 分钟有效）",
+      "closed": "已撤销 {count} 台设备的访问权限，待用配对码已清除。",
+      "unexpected": "网关返回了未知结果",
+      "failed": "请求失败：{error}"
     }
   },
   "console": {
@@ -7901,7 +8030,17 @@
     "shareSelectAssistant": "请选择至少一条助手回复后再重跑",
     "livePreviewOnly": "实时更新需要桌面核心",
     "livePreviewOnlyDescription": "当前只有 Python 预览后端在运行，这条会话只能查看；文档生成可用。",
-    "liveSendBlockedPreview": "发送需要桌面核心：当前只有 Python 预览后端，草稿已保留。"
+    "liveSendBlockedPreview": "发送需要桌面核心：当前只有 Python 预览后端，草稿已保留。",
+    "sourceFetch": {
+      "fetched": "已抓取原文",
+      "indexed": "仅索引",
+      "failed": "抓取失败",
+      "hint": "标签仅说明原文获取情况，论断需单独核验。"
+    },
+    "daySep": {
+      "today": "今天",
+      "yesterday": "昨天"
+    }
   },
   "shared": {
     "loading": "加载中",
@@ -8001,6 +8140,9 @@
       "deleteSessionDone": "任务已删除",
       "deleteSessionFailed": "删除任务失败",
       "resetConversation": "清空对话",
+      "archiveConversation": "归档",
+      "archiveSessionDone": "任务已归档，可在任务记录页「已归档」恢复",
+      "archiveSessionFailed": "归档任务失败",
       "resetSessionTitle": "清空对话",
       "resetSessionBody": "清空任务“{title}”的对话？将删除 {count} 条消息，会话设置与产出的文件保留。此操作无法撤销。",
       "resetSessionBodyNoCount": "清空任务“{title}”的对话？将删除本任务的消息，会话设置与产出的文件保留。此操作无法撤销。",
@@ -8754,7 +8896,11 @@
       "urlFailed": "链接安装失败",
       "empty": "当前筛选条件下没有插件。",
       "boundary": "启停会真实改写 registry.json 并重跑依赖注入。声明式插件没有原生入口，其功能由「第三方插件适配」面板列出的原生 RPC 提供。"
-    }
+    },
+    "officialPackage": "导入官网技能包",
+    "packageConfirm": "确认安装",
+    "packagePermissions": "安装将写入本地技能目录。此包仅含提示词，不请求工具权限。",
+    "packageInvalid": "请选择官网发布的 local-skill-router.zip。"
   },
   "shell": {
     "agentDock": {
@@ -9688,8 +9834,69 @@
       "openSandbox": "沙箱指引",
       "deny": "放弃",
       "revoke": "撤销",
-      "sandboxNote": "沙箱，未接真实 OAuth：本版本不做任何真实核查，走完沙箱步骤也不会显示“已授权”。"
+      "sandboxNote": "沙箱，未接真实 OAuth：本版本不做任何真实核查，走完沙箱步骤也不会显示“已授权”。",
+      "sandboxOAuthPending": "沙箱授权已开始：等待提供沙箱账号。此状态只做记录，不会向该服务发送任何请求，也不会打开外部页面。",
+      "startSandboxOAuth": "开始沙箱授权"
     }
+  },
+  "garden": {
+    "title": "技能花圃",
+    "intro": "用户共建的 Skill、模板与 MCP 服务。每条都可追溯来源、通过 L1 自动扫描；没有任何条目免检。",
+    "seedCount": "共 {total} 条种子，当前显示 {count} 条",
+    "searchLabel": "搜索",
+    "searchPlaceholder": "按名称或描述搜索…",
+    "scopeMode": "本模式",
+    "scopeAll": "全部模式",
+    "typeAll": "全部类型",
+    "typeSkill": "技能",
+    "typeTemplate": "模板",
+    "typeMcp": "MCP 服务",
+    "trustScore": "信任分 {score} / 100",
+    "trustFormula": "信任分 = L1 扫描通过（+40）+ 来源可追溯（+20）+ 方舟验收摘要（+20）+ 人工 Verified（+20）。种子当前最高 60 分：尚无人工审核，也无真实方舟验收记录。",
+    "trustPartL1": "L1 自动扫描通过（{points} 分）",
+    "trustPartSource": "来源可追溯（{points} 分）",
+    "trustPartArk": "方舟验收摘要（{points} 分）",
+    "trustPartVerified": "人工 Verified（{points} 分）",
+    "l1Passed": "L1 通过",
+    "l2Pending": "待人工审核",
+    "sourceLabel": "来源：",
+    "versionLabel": "版本 {version}",
+    "permissionsLabel": "权限清单（逐项附理由）：",
+    "docsLink": "官方文档",
+    "arkVariantNote": "方舟 {arkSkillId} 的通用化变体：与投稿走同一套审核与版本管理。",
+    "arkNoAcceptance": "尚无真实方舟验收记录，不作任何背书。",
+    "install": "本地安装",
+    "uninstall": "卸载",
+    "installedNote": "已在本地安装（仅记录在本浏览器，不涉及后端）。",
+    "goToMcp": "去 MCP 页请求授权",
+    "details": "详情与评价",
+    "noRatings": "暂无评价——安装使用后才可打分。",
+    "reviewNeedsInstall": "请先安装：只有安装过的用户才可打分。",
+    "reviewPlaceholder": "写一句简短评价…",
+    "saveReview": "保存评价",
+    "reviewSaved": "评价已保存在本地。",
+    "publishTitle": "发布到花圃",
+    "publishHint": "粘贴一份 manifest（JSON）。先跑 L1 自动扫描：manifest 校验、权限清单、密钥扫描与已声明的外部调用；扫描失败直接拒，不进人工队列。",
+    "manifestPlaceholder": "在此粘贴 manifest JSON…",
+    "runScan": "运行 L1 扫描",
+    "scanPassed": "L1 扫描通过，可以提交进人工审核队列。",
+    "scanFailedCount": "L1 扫描未通过（{count} 项）。请按下面逐项修复后重新扫描；未通过的提交不进人工队列。",
+    "publishInvalidJson": "不是合法 JSON：请粘贴 manifest 对象后重新扫描。",
+    "submitReview": "提交人工审核",
+    "submitOk": "已提交进人工审核队列（待人工审核）。",
+    "queueTitle": "人工审核队列",
+    "queueNote": "冷启动期人工审核由 Noah 与核心用户兼任，尚未排期；3–5 工作日是设计目标，不是承诺。下面是真实的本地队列记录——不假装已有人在审。",
+    "queueEmpty": "审核队列为空。",
+    "queuePending": "待人工审核",
+    "updateAvailableAt": "复扫通过后 12 小时延迟推送，预计：{at}",
+    "updateDelayNote": "更新须复扫，通过后默认 12 小时延迟才推送。",
+    "arkTitle": "挂接到方舟任务",
+    "arkHint": "把这条花圃内容挂接到一个方舟任务：挂接记录在本地台账，同时生成一条可粘贴进方舟任务日志的日志行。",
+    "arkTaskPlaceholder": "方舟任务编号，例如 T-03",
+    "arkAttach": "挂接",
+    "arkAttached": "已挂接——下面的日志行可粘贴进方舟任务日志。",
+    "empty": "没有匹配的条目。",
+    "intentBadge": "按你的意图匹配"
   },
   "memory": {
     "gov": {
@@ -10769,6 +10976,10 @@
       "blocker": {
         "provider": "模型档案需声明图像输出能力。",
         "executor": "packs.execute 尚无图像分支。"
+      },
+      "field": {
+        "title": "标题",
+        "size": "尺寸"
       }
     },
     "database": {
@@ -10779,7 +10990,9 @@
       },
       "field": {
         "engine": "引擎",
-        "content": "需求"
+        "content": "需求",
+        "table": "表名",
+        "columns": "列（每行：列名 类型）"
       },
       "degraded": "数据库连接器未接线。",
       "blocker": {
@@ -10795,7 +11008,9 @@
       },
       "field": {
         "stack": "技术栈",
-        "content": "需求"
+        "content": "需求",
+        "title": "标题",
+        "path": "GET 路径"
       },
       "degraded": "后端脚手架模板未接线。",
       "blocker": {
@@ -10811,12 +11026,81 @@
       },
       "field": {
         "framework": "框架",
-        "content": "需求"
+        "content": "需求",
+        "title": "标题"
       },
       "degraded": "前端脚手架模板未接线。",
       "blocker": {
         "template": "缺脚手架模板与依赖缓存。",
         "visual": "视觉验收（截图基线）未接入。"
+      }
+    },
+    "ark": {
+      "field": {
+        "projectSlug": "项目 slug",
+        "projectName": "项目名",
+        "input": "想法 / 需求 / 任务",
+        "arkRoot": "方舟目录"
+      }
+    },
+    "arkDirection": {
+      "name": "方舟：方向制定",
+      "desc": "把模糊想法变成“做还是不做、做成什么样”的书面决定。",
+      "action": {
+        "decide": "方向决策"
+      },
+      "degraded": "方舟方向制定仅声明，未接通执行器。",
+      "blocker": {
+        "executor": "packs.execute 的 ark-direction 执行器未接线（阶段 4 联调）。",
+        "files": "本地 ark/ 文件读写链路未接线（面板只读自选文件）。"
+      }
+    },
+    "arkRequirements": {
+      "name": "方舟：需求分析",
+      "desc": "把方向决定拆成可验收的需求清单与范围边界。",
+      "action": {
+        "specify": "需求拆解"
+      },
+      "degraded": "方舟需求分析仅声明，未接通执行器。",
+      "blocker": {
+        "executor": "packs.execute 的 ark-requirements 执行器未接线（阶段 4 联调）。",
+        "files": "本地 ark/ 文件读写链路未接线（面板只读自选文件）。"
+      }
+    },
+    "arkDevelop": {
+      "name": "方舟：开发",
+      "desc": "按任务拆解推进实现，边做边记日志、边更新进度。",
+      "action": {
+        "build": "按任务开发"
+      },
+      "degraded": "方舟开发仅声明，未接通执行器。",
+      "blocker": {
+        "executor": "packs.execute 的 ark-develop 执行器未接线（阶段 4 联调）。",
+        "files": "本地 ark/ 文件读写链路未接线（面板只读自选文件）。"
+      }
+    },
+    "arkTest": {
+      "name": "方舟：测试",
+      "desc": "按检查清单验证功能与质量门，不合格不进入验收。",
+      "action": {
+        "verify": "质量门验证"
+      },
+      "degraded": "方舟测试仅声明，未接通执行器。",
+      "blocker": {
+        "executor": "packs.execute 的 ark-test 执行器未接线（阶段 4 联调）。",
+        "files": "本地 ark/ 文件读写链路未接线（面板只读自选文件）。"
+      }
+    },
+    "arkAccept": {
+      "name": "方舟：验收",
+      "desc": "对照需求逐项验收，决定发布、返工或归档，收尾成档。",
+      "action": {
+        "accept": "验收归档"
+      },
+      "degraded": "方舟验收仅声明，未接通执行器。",
+      "blocker": {
+        "executor": "packs.execute 的 ark-accept 执行器未接线（阶段 4 联调）。",
+        "files": "本地 ark/ 文件读写链路未接线（面板只读自选文件）。"
       }
     }
   },
@@ -11032,6 +11316,12 @@
       "wireLinkLast": "末帧接首帧",
       "wireLinkImage": "首帧",
       "wireUnlink": "断开首帧",
+      "deleteShot": "删除镜头",
+      "deleteShotTitle": "删除该镜头：镜头、所属分场引用、画布节点与工作流节点/连线一并移除；已生成的视频文件不删。删除后走既有防抖保存，无撤销。",
+      "removeFromCanvas": "移出画布",
+      "removeShotNodeTitle": "只把该节点移出画布：镜头本身仍在项目里，切回流程模式会重新出现",
+      "removeAssetNodeTitle": "只把该节点移出画布：资产文件本身不删",
+      "removeNodeTitle": "只把该节点移出画布",
       "wireFirstFrameOf": "首帧：{name}"
     },
     "stage": {
@@ -11488,7 +11778,9 @@
       "work": "Work 办公",
       "workShort": "办公",
       "code": "Code 工程",
-      "codeShort": "工程"
+      "codeShort": "工程",
+      "home": "Home 首页",
+      "homeShort": "首页"
     },
     "nav": {
       "primaryLabel": "工作台导航",
@@ -11540,5 +11832,520 @@
       "errorUnauthenticated": "未登录：请先登录后再查看许可。",
       "errorUnavailable": "许可接口不可用，暂无法显示。"
     }
+  },
+  "petOverlay": {
+    "handleTitle": "拖拽移动宠物 · 双击抚摸 · 右键菜单",
+    "stageAria": "Marguerite 桌面宠物窗口",
+    "menuTitle": "宠物菜单",
+    "pet": "顺毛抚摸",
+    "feed": "投喂猫条",
+    "openSettings": "打开设置面板",
+    "switchSkin": "切换皮肤",
+    "hide": "隐藏桌面宠物窗口"
+  },
+  "conversationNames": {
+    "edit": "设置对话称呼",
+    "user": "怎么称呼你？",
+    "assistant": "助手名",
+    "note": "称呼保存在此浏览器，共用设备时也会显示。",
+    "save": "保存称呼",
+    "hello": "{user}，你好，我是{assistant}。",
+    "error": "无法访问浏览器存储。"
+  },
+  "pet": {
+    "menu": {
+      "title": "桌宠菜单",
+      "interact": "互动",
+      "hide": "隐藏桌宠",
+      "settings": "桌宠设置",
+      "dragHint": "按住拖拽可移动到屏幕任意位置"
+    },
+    "sidebar": {
+      "title": "Mallow 桌宠",
+      "mood": "心情",
+      "affinity": "好感度",
+      "interact": "互动",
+      "showOverlay": "显示桌面桌宠",
+      "hideOverlay": "隐藏桌面桌宠",
+      "openFull": "打开完整页面",
+      "unavailable": "不可用"
+    }
+  },
+  "providerGuides": {
+    "skills": "技能平台 · 官方接入指南",
+    "skillSteps": "在官方目录选择技能，核对发布者、版本与权限，再按详情页说明安装。回到技能列表重新加载，运行一个只读示例核验结果。打开目录不会安装技能。",
+    "mcp": "滴滴与麦当劳 · 官方接入指南",
+    "didi": "滴滴开发者文档",
+    "mcd": "麦当劳中国开发者文档",
+    "didiSteps": "用滴滴账号申请 MCP Key，按文档配置 Streamable HTTP。先在调试环境查询地点，生产环境下单会产生真实费用。",
+    "mcdSteps": "在开放平台申请 MCP Token，在支持 Authorization 请求头的客户端配置 Bearer 凭据，调用活动日历查询进行核验。",
+    "callEvidence": "这些入口仅提供官方引导。列出工具只能确认发现成功；实调可用需要当前账号在目标环境成功执行一次只读 tools/call 并核对结果。"
+  },
+  "petView": {
+    "title": "桌宠",
+    "subtitle": "（mood 驱动动画）",
+    "overlay": {
+      "unsupportedTitle": "当前环境不支持「桌面宠物窗口」（需桌面版）",
+      "hide": "隐藏桌面宠物窗口",
+      "show": "显示桌面宠物窗口",
+      "note": "「桌面宠物窗口」是独立的置顶窗口（任务栏外、可拖拽、双击抚摸）；页面内宠物在 设置 → 宠物 中单独开关。",
+      "lastError": " 上次操作失败：{error}",
+      "unknownError": "未知错误"
+    },
+    "refresh": "刷新",
+    "render": {
+      "aria": "渲染模式与视角",
+      "modeAria": "渲染模式",
+      "svg": "2.5D 矢量",
+      "3d": "3D 立体",
+      "3dTitleOk": "真三维：可切正面 / 45° / 正侧 / 背面",
+      "3dTitleUnsupported": "当前环境不支持 WebGL",
+      "viewsAria": "视角",
+      "autoRotate": "自动旋转",
+      "webglHint": "当前环境不支持 WebGL，已回退 2.5D 矢量渲染（形象完整，仅无 3D 视角）。"
+    },
+    "view": {
+      "front": "正面",
+      "threeQuarter": "侧面 45°",
+      "side": "正侧面",
+      "back": "背面"
+    },
+    "stats": {
+      "energyAffection": "能量 {energy}/100 · 好感度 {affection}",
+      "tasks": "✅ 任务 {count}",
+      "tools": "🔧 工具 {count}",
+      "observed": "📖 观察 {tokens} tok"
+    },
+    "mind": {
+      "hint": "它注视着你的每一次流式输出与工具调用：任务完成会庆祝攒经验，久未互动就蜷起来打盹。"
+    },
+    "psi": {
+      "title": "🧠 Viky · PSI 意识引擎",
+      "meta": "相位节律：{circadian} · 主导情绪：{dominant}",
+      "loading": "正在读取引擎状态…",
+      "dim": {
+        "valence": "愉悦",
+        "arousal": "唤醒",
+        "curiosity": "好奇",
+        "confidence": "自信",
+        "connection": "连接",
+        "growth": "成长",
+        "certainty": "确定感",
+        "existence": "存在感"
+      },
+      "hint": "桌宠是 Viky 的具身表现层：八维情感实时驱动其表情，全程只读真实引擎状态。",
+      "off": "PSI 意识引擎（brain.status）未连接，桌宠回退到本地情绪。"
+    },
+    "actions": {
+      "pet": "顺毛抚摸",
+      "feed": "投喂猫条"
+    },
+    "hint": "能量每 10 秒自然衰减 1；低于 20 进入朦胧态。互动回能并提升好感度。",
+    "skins": {
+      "title": "选择皮肤"
+    },
+    "skin": {
+      "cat": {
+        "name": "橘猫小工",
+        "desc": "三花猫 · 经典可爱款"
+      },
+      "blue": {
+        "name": "雏菊精灵",
+        "desc": "雏菊精灵 · 花嫁少女"
+      },
+      "pink": {
+        "name": "樱花精灵",
+        "desc": "樱花精灵 · 花瓣公主"
+      },
+      "purple": {
+        "name": "薰衣草精灵",
+        "desc": "薰衣草精灵 · 紫雾少女"
+      },
+      "green": {
+        "name": "四叶草精灵",
+        "desc": "四叶草精灵 · 幸运少女"
+      },
+      "generic": "{kind} 皮肤",
+      "princess": {
+        "name": "玛格丽特公主 · 星夜",
+        "desc": "银紫长发 · 雏菊花冠 · 海蓝宝石 · 星夜微光"
+      }
+    },
+    "mood": {
+      "normal": "眯眼晒太阳",
+      "happy": "开心摇尾",
+      "sleepy": "蜷成一团",
+      "working": "专注巡逻",
+      "excited": "蹦蹦跳跳",
+      "sad": "垂头丧气",
+      "celebrate": "开箱庆祝！",
+      "thinking": "托腮沉思",
+      "laughing": "被逗乐了",
+      "attentive": "目不转睛",
+      "curious": "好奇张望",
+      "alert": "耳朵竖起"
+    },
+    "error": {
+      "contractGuard": "[契约守卫] pet.list 皮肤数 {actual} ≠ 期望 {expected}，仍以目录显示，已记录漂移。",
+      "skinLoad": "皮肤目录加载失败（已离线兜底）：{error}",
+      "setSkin": "切换皮肤失败",
+      "action": "动作 {action} 失败",
+      "renderFallback": "3D canvas 异常，已回退 2.5D 矢量：{reason}",
+      "renderInit": "3D 渲染初始化失败，已回退 2.5D 矢量：{error}"
+    }
+  },
+  "auditLedger": {
+    "x1": "操作审计台账",
+    "x2": "审计台账",
+    "x3": "共",
+    "x4": "条：已完成",
+    "x5": "· 失败",
+    "x6": "· 已拒绝",
+    "x7": "· 已停止",
+    "x8": "· 未执行",
+    "x9": "分级",
+    "x10": "L0 观察",
+    "x11": "L1 本地可逆",
+    "x12": "L2 本地不可逆",
+    "x13": "L3 对外 / 敏感",
+    "x14": "清空台账",
+    "x15": "· 目标：",
+    "x16": "审批记录：",
+    "x17": "审批记录：无（此条未记为已完成）",
+    "x18": "操作前截图",
+    "x19": "操作前",
+    "x20": "操作后截图",
+    "x21": "操作后",
+    "x22": "无截图存证",
+    "x23": "回放（只看不重做）",
+    "x24": "还没有操作记录。真实发生的操作会出现在这里；没有发生过的操作不会出现。",
+    "x25": "回放：",
+    "x26": "这次操作无截图存证。",
+    "x27": "回放只展示当时的记录，不会重新执行该操作。",
+    "x28": "关闭回放",
+    "replayShotAlt": "回放截图 {n}"
+  },
+  "browserControlPanel": {
+    "x29": "浏览器控制面板",
+    "x30": "接管控制",
+    "x31": "浏览器控制未接线：这里只显示本地状态演示，不会真的控制浏览器。",
+    "x32": "真实控制需要 Tauri 后端命令（尚未实现）。",
+    "x33": "Mallow 代理",
+    "x34": "当前任务：",
+    "x35": "控制权交接",
+    "x36": "让 Mallow 开始控制浏览器",
+    "x37": "浏览器控制未接线，无法开始",
+    "x38": "开始控制",
+    "x39": "接管控制",
+    "x40": "交还给 Mallow",
+    "x41": "停止任务",
+    "x42": "在浏览器中打开此任务的标签页",
+    "x43": "浏览器控制未接线，无法打开标签页",
+    "x44": "打开标签页",
+    "x45": "还没有任务。开始控制后，Mallow 的任务会出现在这里。"
+  },
+  "codingWorkspace": {
+    "x46": "活动目标：",
+    "x47": "\\u2014 暂无",
+    "x48": "最近请求：",
+    "x49": "终端行数：",
+    "x50": "（默认折叠，点开查看）",
+    "x51": "完全授权已开启：Run / Test 不再弹出审批卡，直接执行；每次执行都会记入本地审批记录。",
+    "x52": "运行前确认",
+    "x53": "运行前确认",
+    "x54": "将在项目 ",
+    "x55": "上请求",
+    "x56": "。本层不执行任何命令，只把请求交给宿主。",
+    "x57": "仅在此项目始终允许",
+    "x58": "收起终端",
+    "x59": "展开终端",
+    "alreadyCurrentTitle": "已是当前目标", 
+    "switchTargetTitle": "切换到{label}项目：目录、文件树与编辑器随之切换", 
+    "currentTarget": "当前目标", 
+    "setAsCurrent": "设为当前目标", 
+    "reprobeTitle": "重新运行工具链探测（全部目标一起重探），结果写回本卡", 
+    "reprobe": "重探工具链", 
+    "buildTitle": "构建后端未接线：按钮已禁用，接线后启用", 
+    "build": "构建"
+  },
+  "fullAuthorizationToggle": {
+    "x60": "完全授权",
+    "x61": "完全授权（跳过审批卡）",
+    "x62": "已记录跳过的执行：",
+    "x63": "次"
+  },
+  "mallowPetWindow": {
+    "x64": "。单击打开聊天，右键打开菜单。",
+    "x65": "出错了，点我打开聊天看看",
+    "x66": "打开聊天",
+    "x67": "换装（跟随模式）",
+    "x68": "勿扰模式：开（点我关闭）",
+    "x69": "勿扰模式：关（点我开启）",
+    "x70": "知道了，清除出错状态",
+    "x71": "隐藏 Mallow",
+    "x72": "知道了"
+  },
+  "modesView": {
+    "x72": "Marguerite 模式",
+    "x73": "模式切换",
+    "x74": "已发出的请求",
+    "x75": "已发出的请求",
+    "x76": "已请求 · 待宿主确认",
+    "x77": "还没有发出请求。发一条消息或在某个模式里开始一项工作，这里会出现记录。",
+    "x78": "生成服务未就绪",
+    "x79": "知道了",
+    "x80": "选一个模式开始吧。娃娃会一直陪着你。",
+    "x81": "添加附件",
+    "x82": "给 Marguerite 发消息"
+  },
+  "officeStudio": {
+    "x83": "完全授权已开启：.docx / .pptx 导出不再弹出确认卡，直接执行；每次导出都会记入本地审批记录。",
+    "x84": "导出前确认",
+    "x85": "导出前确认",
+    "x86": "导出 .",
+    "x87": "需要调用 office-docs 生成真实文件。确认后将生成并下载 .docx/.pptx，失败会显示错误码。",
+    "x88": "交付记录",
+    "x89": "助手批注：",
+    "x90": "再次下载"
+  },
+  "phoneControlPanel": {
+    "x91": "手机设备控制面板",
+    "x92": "接管控制",
+    "x93": "App 端设备操控未接线：这里只展示权限通道与控制状态，不会真的",
+    "x94": "操作手机。真实操控需要宿主经平台 API 实读权限状态后传入。",
+    "x95": "手机设备控制",
+    "x96": "控制权交接",
+    "x97": "让 Mallow 开始控制手机",
+    "x98": "App 端设备操控未接线，无法开始",
+    "x99": "开始控制",
+    "x100": "接管控制",
+    "x101": "交还给 Mallow",
+    "x102": "停止任务",
+    "x103": "权限通道",
+    "x104": "权限通道（分服务、分权限、可撤销）",
+    "x105": "· 需要：",
+    "x106": "Marguerite 不做这个：",
+    "x107": "去系统设置开启",
+    "x108": "已授予，可在系统设置里随时撤销。",
+    "x109": "此设备或系统版本不支持该能力。",
+    "x110": "还没有登记的能力。能力由宿主登记后出现在这里。"
+  },
+  "taskHeartbeatBar": {
+    "x111": "任务与心跳",
+    "x112": "预定任务",
+    "x113": "预定任务",
+    "x114": "项",
+    "x115": "没有预定任务。",
+    "x116": "每",
+    "x117": "（已暂停）",
+    "x118": "尚未运行过",
+    "x119": "下次运行：",
+    "x120": "立即运行一次心跳",
+    "x121": "未到心跳间隔，请稍后再试",
+    "x122": "立即运行心跳",
+    "x123": "暂停心跳",
+    "x124": "恢复心跳",
+    "x125": "今天的任务",
+    "x126": "今天还没有任务。",
+    "markDone": "标记已完成：{title}",
+    "markUndone": "标记未完成：{title}"
+  },
+  "videoCanvas": {
+    "x127": "第",
+    "x128": "步"
+  },
+  "webAppTester": {
+    "x129": "Web 应用测试",
+    "x130": "Web 应用测试",
+    "x131": "未指定目标地址",
+    "x132": "测试执行器未接线：断言清单只是待执行的计划，尚未真正跑过。",
+    "x133": "需要后端或浏览器驱动提供执行器后才能运行。",
+    "x134": "测试执行失败：",
+    "x135": "断言清单",
+    "x136": "期望：",
+    "x137": "实际：",
+    "x138": "还没有断言。先加断言，再运行测试。",
+    "x139": "测试进行中…",
+    "x140": "测试报告",
+    "x141": "通过 ·",
+    "x142": "失败 ·",
+    "x143": "跳过 ·",
+    "x144": "未跑",
+    "x145": "运行于",
+    "x146": "有断言未通过，请先修复再重新运行。",
+    "x147": "本次运行的断言全部通过。"
+  },
+  "deviceControlBar": {
+    "x1": "设备控制条",
+    "x2": "设备控制未接线：这里只显示本地状态演示，不会真的操控桌面。",
+    "x3": "真实操控需要 Tauri 后端命令（尚未实现、未编译、未真机验证）。",
+    "x4": "设备控制",
+    "x5": "控制范围：",
+    "x6": "当前操作：",
+    "x7": "让 Mallow 开始控制桌面",
+    "x8": "设备控制未接线，无法开始",
+    "x9": "待审批（",
+    "x10": "没有待审批的请求。本地不可逆与对外/敏感动作出现时，会在这里等你决定。"
+  },
+  "mallowGrowthBadge": {
+    "progressAria": "成长进度 {percent}%"
+  },
+  "faraPrompt": {
+    "title": "用本地模型跑 Computer Use？",
+    "subtitle": "检测到本机已在运行 Fara-7B（vLLM），可以接手浏览器操作。",
+    "noCreditsLabel": "不消耗积分：",
+    "noCredits": "本地推理不走中转站、不产生上游账单，本次任务的模型调用不扣积分。",
+    "experimentalLabel": "实验性模型：",
+    "experimental": "Fara-7B 是微软标注的实验性发布，在沙箱里运行，不适合处理敏感数据与高风险操作。",
+    "confirmLabel": "关键点仍要你确认：",
+    "confirm": "购买、付款、发邮件、登录、提交申请这类操作，模型必须停下等你点头，不会自动执行。",
+    "env": "环境：{verdict} · vLLM {vllm}",
+    "missing": "待确认：{items}",
+    "useLocal": "采用本地模型",
+    "useCloud": "继续用云端模型",
+    "neverAsk": "不再提示",
+    "hint": "选「采用本地模型」后，Computer Use 任务改走本机 Fara-7B；随时可在设置里改回云端模型。",
+    "verdictReady": "符合：本地模型已就绪",
+    "verdictNotReady": "不符合：本地模型未就绪",
+    "verdictUnverified": "未核实：环境状态未知",
+    "vllmReachable": "可达",
+    "vllmUnreachable": "不可达",
+    "vllmUnverified": "未核实",
+    "envLatency": "（{ms}ms）"
+  },
+  "arkPanel": {
+    "title": "协作方舟",
+    "subtitle": "方向 → 需求 → 开发 → 测试 → 验收 · 本地 Markdown 是唯一事实来源",
+    "loadLabel": "读取本地 ark/ 文件",
+    "ignored": "已忽略 {count} 个非方舟文件（{files}）",
+    "sourceHost": "数据来源：宿主传入的本地 ark/ 快照。",
+    "sourcePicked": "数据来源：你刚选中的 {count} 个项目的本地 Markdown 文件（本机解析，未上传）。",
+    "emptyTitle": "还没有读到任何方舟项目。",
+    "emptyBody1": "把模板（docs/design/ark-skills/templates/）复制到本地 ark/projects/<项目-slug>/，按模板填好 01-direction.md、02-requirements.md、03-tasks.md 与 worklog.md，再用上面入口选中这些 .md 文件即可看到面板。",
+    "emptyBody2": "自动发现你机器上的 ark/ 目录尚未接线（没有这条后端接口），也不会替你猜项目在哪；选中文件前这里一直是空的，这是真实状态，不是故障。",
+    "viewsLabel": "面板视图",
+    "views": {
+      "overview": "总览",
+      "project": "单项目",
+      "log": "日志"
+    },
+    "stage": "阶段",
+    "status": "状态",
+    "progress": "进度",
+    "noTasks": "未知（无任务）",
+    "lastActive": "最后活跃",
+    "idleDays": "停滞 {days} 天",
+    "unknown": "未知",
+    "mallow": "Mallow 娃娃",
+    "noSignal": "未接信号",
+    "tier": {
+      "ok": "正常",
+      "remind": "提醒",
+      "warn": "警告",
+      "risk": "烂尾风险"
+    },
+    "mallowState": {
+      "working": "工作中",
+      "done": "完成",
+      "celebrate": "庆祝",
+      "error": "出错",
+      "thinking": "思考",
+      "idle": "未接信号"
+    },
+    "openProject": "打开项目",
+    "halfDone": "半成品区",
+    "noStalled": "没有停滞项目：全部项目 7 天内都有更新。",
+    "nextStep": "下一步",
+    "notRecorded": "（日志中未记录）",
+    "today": "今日事项",
+    "noToday": "今日无进行中任务。",
+    "weekly": "半成品周报",
+    "weeklyMoved": "本周动了：{items}",
+    "weeklyMovedNone": "本周动了：无",
+    "weeklyStalled": "又停了一周：{items}",
+    "weeklyStalledNone": "又停了一周：无上周档位记录，暂不显示",
+    "weeklyRescue": "本周建议先救哪一个（只救一个）：{name}",
+    "weeklyRescueNone": "本周建议先救哪一个（只救一个）：本周无停滞项目，不用救",
+    "projectLabel": "项目",
+    "pipelineLabel": "阶段流水线",
+    "stageName": {
+      "direction": "方向",
+      "requirements": "需求",
+      "develop": "开发",
+      "test": "测试",
+      "accept": "验收"
+    },
+    "boardLabel": "任务看板",
+    "column": {
+      "todo": "待办",
+      "inProgress": "进行中",
+      "toVerify": "待验证",
+      "done": "已完成"
+    },
+    "columnEmpty": "无",
+    "estimate": "预计 {estimate}",
+    "notFilled": "未填",
+    "risks": "风险与阻塞",
+    "noRisks": "无阻塞，档位正常。",
+    "blockedItem": "阻塞：{task}",
+    "idleTier": "停滞 {days} 天，档位：{tier}",
+    "resume": "断点续做摘要",
+    "resumeWhere": "上次做到哪",
+    "resumeNext": "下一步是什么",
+    "resumeBlockers": "阻塞是什么",
+    "resumeFiles": "关键文件",
+    "resumeDecisions": "关键决策",
+    "noBlockedRecord": "暂无记录的阻塞",
+    "logNote": "下面是 worklog.md 的只读渲染。写回日志未接线：要追加日志请在编辑器里改 ark/projects/{slug}/worklog.md，改完重新选文件读取。",
+    "noLog": "该项目还没有日志条目。",
+    "loadErrorNoArk": "选中的文件里没有可识别的方舟文件（需要 01-direction.md / 03-tasks.md / worklog.md 其中之一，且放在项目文件夹下）。",
+    "loadErrorRead": "读取文件失败：{error}"
+  },
+  "mallowSettings": {
+    "ariaLabel": "Mallow 桌宠设置",
+    "title": "Mallow 桌宠",
+    "desc": "在桌面上显示 Mallow 桌宠（168×208）。关闭后桌宠隐藏，下次启动也不再自动出现，可随时再打开。",
+    "on": "开启",
+    "off": "关闭"
+  },
+  "credits": {
+    "title": "积分",
+    "balance": "积分余额",
+    "used": "已用",
+    "limit": "额度",
+    "remaining": "剩余",
+    "unit": "积分",
+    "modelName": "Marguerite 专属模型 · 极速版",
+    "lowBalance": "积分余额不足：还剩 {count} 积分，请及时充值以继续使用中转。",
+    "exhausted": "积分已用完。本次任务已完成，下次请求前请先充值。",
+    "deferred": "有 {count} 积分待下次充值后补扣。",
+    "byokFallback": "中转暂不可用，请使用你自己的 API 密钥（BYOK）完成本次请求。",
+    "repricingNotice": "调价公告：换算率将于 {date} 起调整，已购积分的换算率不变。",
+    "throttled": "用量受限，请 {ms} 毫秒后重试。",
+    "quotaExceeded": "额度已超。本次任务已完成，下次请求前请先充值。"
+  },
+  "companion": {
+    "title": "同伴面板",
+    "close": "关闭面板",
+    "tabToday": "今天",
+    "tabTasks": "任务",
+    "tabMemory": "记忆",
+    "tabMallow": "Mallow 桌宠",
+    "running": "运行中",
+    "approvals": "待审批",
+    "growth": "Mallow 养成",
+    "affection": "亲密度",
+    "streak": "连续天数",
+    "mallowName": "Mallow（桌宠）",
+    "openMallow": "打开桌宠",
+    "openMallowDesc": "悬浮窗口，置顶陪伴",
+    "quickTask": "任务工作台",
+    "quickTaskDesc": "步骤、交付物与质量门",
+    "quickCron": "定时任务",
+    "quickCronDesc": "循环提醒与技能",
+    "quickMemory": "记忆",
+    "quickMemoryDesc": "本机记住的一切",
+    "quickMallow": "桌宠",
+    "quickMallowDesc": "Mallow 悬浮窗"
   }
 }

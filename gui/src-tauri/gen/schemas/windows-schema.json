@@ -483,6 +483,30 @@
           "markdownDescription": "Enables the license_store command without any pre-configured scope."
         },
         {
+          "description": "Enables the mallow_pet_hide command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-mallow-pet-hide",
+          "markdownDescription": "Enables the mallow_pet_hide command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the mallow_pet_open_chat command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-mallow-pet-open-chat",
+          "markdownDescription": "Enables the mallow_pet_open_chat command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the mallow_pet_show command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-mallow-pet-show",
+          "markdownDescription": "Enables the mallow_pet_show command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the mallow_pet_toggle command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-mallow-pet-toggle",
+          "markdownDescription": "Enables the mallow_pet_toggle command without any pre-configured scope."
+        },
+        {
           "description": "Enables the notify_blocked command without any pre-configured scope.",
           "type": "string",
           "const": "allow-notify-blocked",
@@ -589,6 +613,12 @@
           "type": "string",
           "const": "allow-task-overlay-move",
           "markdownDescription": "Enables the task_overlay_move command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the toolchain_probe command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-toolchain-probe",
+          "markdownDescription": "Enables the toolchain_probe command without any pre-configured scope."
         },
         {
           "description": "Enables the update_preflight command without any pre-configured scope.",
@@ -741,6 +771,30 @@
           "markdownDescription": "Denies the license_store command without any pre-configured scope."
         },
         {
+          "description": "Denies the mallow_pet_hide command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-mallow-pet-hide",
+          "markdownDescription": "Denies the mallow_pet_hide command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the mallow_pet_open_chat command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-mallow-pet-open-chat",
+          "markdownDescription": "Denies the mallow_pet_open_chat command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the mallow_pet_show command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-mallow-pet-show",
+          "markdownDescription": "Denies the mallow_pet_show command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the mallow_pet_toggle command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-mallow-pet-toggle",
+          "markdownDescription": "Denies the mallow_pet_toggle command without any pre-configured scope."
+        },
+        {
           "description": "Denies the notify_blocked command without any pre-configured scope.",
           "type": "string",
           "const": "deny-notify-blocked",
@@ -847,6 +901,12 @@
           "type": "string",
           "const": "deny-task-overlay-move",
           "markdownDescription": "Denies the task_overlay_move command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the toolchain_probe command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-toolchain-probe",
+          "markdownDescription": "Denies the toolchain_probe command without any pre-configured scope."
         },
         {
           "description": "Denies the update_preflight command without any pre-configured scope.",

@@ -564,13 +564,19 @@ mod tests {
     /// SQLite 测试依赖进程级环境变量 + 全局态，串行执行。
     static QUEUE_TESTS_LOCK: Mutex<()> = Mutex::new(());
 
-    fn with_temp_db(tag: &str) -> std::path::PathBuf {
+    /// 串行化别名：新测试统一用 `lock_tests()`。
+    fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+        QUEUE_TESTS_LOCK.lock().unwrap()
+    }
+
+    /// 返回 (db 路径, 环境变量守卫)。守卫 Drop 时清除 `MARGUERITE_QUEUE_DB` 覆盖。
+    fn with_temp_db(tag: &str) -> (std::path::PathBuf, crate::tests::test_serialization::EnvVarGuard) {
         let dir = std::env::temp_dir().join(format!("marguerite_queue_t_{}_{}", tag, std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("queue.db");
-        std::env::set_var("MARGUERITE_QUEUE_DB", path.as_os_str());
-        path
+        let guard = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_QUEUE_DB", path.as_os_str());
+        (path, guard)
     }
 
     #[test]
@@ -803,7 +809,7 @@ mod tests {
     #[test]
     fn persists_and_restores_across_sessions() {
         let _g = QUEUE_TESTS_LOCK.lock().unwrap();
-        let path = with_temp_db("p1");
+        let (path, _db_env) = with_temp_db("p1");
         {
             let mut q = TaskQueue::new();
             let id = q.enqueue("跨会话任务", "goal1", "bloom", "sess_a", 3);
@@ -847,7 +853,7 @@ mod tests {
     #[test]
     fn persists_running_and_completed() {
         let _g = QUEUE_TESTS_LOCK.lock().unwrap();
-        let path = with_temp_db("p2");
+        let (path, _db_env) = with_temp_db("p2");
         {
             let mut q = TaskQueue::new();
             let a = q.enqueue("run", "g", "agent", "s", 0);

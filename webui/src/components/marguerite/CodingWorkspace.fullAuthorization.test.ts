@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * CodingWorkspace.fullAuthorization.test.ts — vitest + @vue/test-utils.
  *
@@ -11,6 +12,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
 import CodingWorkspace from './CodingWorkspace.vue'
 import {
   FULL_AUTHORIZATION_AUDIT_KEY,
@@ -38,7 +40,7 @@ type CodingVm = {
 }
 
 function mountWorkspace() {
-  return mount(CodingWorkspace, { props: {} })
+  return mount(CodingWorkspace, { props: {}, global: { plugins: [i18n] } })
 }
 
 function presetEnabled(): void {

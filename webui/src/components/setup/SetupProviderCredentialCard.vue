@@ -420,7 +420,7 @@ const verdictModelsText = computed(() => {
         <div class="setup-connection__verdict" aria-live="polite">
           <template v-if="panel.connection.phase === 'verified'">
             <span v-if="firstResponseText" class="setup-connection__timing setup-connection__timing--primary">{{ firstResponseText }}</span>
-            <span v-if="completeProbeText" class="setup-connection__timing setup-connection__timing--secondary">{{ firstResponseText ? '· ' : '' }}{{ completeProbeText }}</span>
+            <span v-if="completeProbeText" class="setup-connection__timing setup-connection__timing--secondary">{{ firstResponseText ? '· ' : '' }} {{ completeProbeText }}</span>
             <span v-if="verdictModelsText" class="setup-connection__verdict-models">· {{ verdictModelsText }}</span>
           </template>
         </div>

@@ -240,6 +240,24 @@ pub(crate) fn redact(text: &str) -> String {
             }
         }
     }
+    // PEM 块清洗：`-----BEGIN ...-----` 到 `-----END ...-----` 整段替换为 `[REDACTED]`。
+    // 键值对脱敏只处理 `key=value` 形态，PEM 边界块不在其覆盖范围内。
+    // edition 2021 下 `while let` 的临时借用会横跨循环体（循环体内需重赋 `out`），
+    // 因此用前向游标一次遍历：语义与逐段删除等价（每轮都从首个未处理的 BEGIN 开始）。
+    let mut cleaned = String::new();
+    let mut cursor = 0;
+    while let Some(rel) = out[cursor..].find("-----BEGIN") {
+        let start = cursor + rel;
+        let Some(end_rel) = out[start..].find("-----END") else { break };
+        let end = start + end_rel + "-----END".len();
+        let rest = &out[end..];
+        let dash_end = rest.find("-----").map(|i| end + i + 5).unwrap_or(out.len());
+        cleaned.push_str(&out[cursor..start]);
+        cleaned.push_str("[REDACTED]");
+        cursor = dash_end;
+    }
+    cleaned.push_str(&out[cursor..]);
+    out = cleaned;
     out
 }
 

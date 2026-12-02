@@ -346,7 +346,7 @@
             <span class="mcp-badge">{{ t(`mcp.auth.status.${record.status}`) }}</span>
             <span class="mcp-dim">{{ record.updatedAt }}</span>
           </div>
-          <p class="mcp-note">{{ t('mcp.catalog.scopesLabel') }}{{ record.scopes }}</p>
+          <p class="mcp-note">{{ t('mcp.catalog.scopesLabel') }} {{ record.scopes }}</p>
           <p v-if="record.status === 'sandbox-pending'" class="mcp-note" data-testid="mcp-auth-sandbox-note">
             {{ t('mcp.auth.sandboxNote') }}
           </p>

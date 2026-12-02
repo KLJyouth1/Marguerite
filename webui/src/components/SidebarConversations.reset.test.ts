@@ -66,7 +66,8 @@ describe('SidebarConversations clear conversation', () => {
     await openRowMenu(root)
 
     const labels = menuItems().map(item => item.textContent?.trim())
-    expect(labels).toEqual(['Pin task', 'Rename', 'Clear conversation', 'Delete'])
+    // Archive 随本轮会话归档能力加入行菜单，落在 Clear 与 Delete 之间。
+    expect(labels).toEqual(['Pin task', 'Rename', 'Clear conversation', 'Archive', 'Delete'])
 
     // 清空保留会话壳，所以不做成与删除同色的危险项。
     const clear = menuItems().find(item => item.textContent?.trim() === 'Clear conversation')

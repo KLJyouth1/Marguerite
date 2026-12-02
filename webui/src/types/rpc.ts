@@ -179,6 +179,12 @@ export interface RawSessionItem {
   /** 会话级上下文长度；null/缺省 = 继承全局模型配置 */
   contextWindow?: number | null
   context_window?: number | null
+  /** 归档时间（毫秒）；null/缺省 = 未归档（P1 会话架构，sessions.list 默认视图不含归档行） */
+  archivedAt?: number | null
+  archived_at?: number | null
+  /** 软删除时间（毫秒）；null/缺省 = 未删除（回收站 30 天保留期） */
+  deletedAt?: number | null
+  deleted_at?: number | null
 }
 
 export type RawSessionListEntry = RawSessionItem | string

@@ -695,13 +695,15 @@ const showDoneBlock = computed(() =>
   !!props.message.artifacts?.length && !props.message.isStreaming && !props.message.interrupted,
 )
 
-/** 回执只在「本回合已收尾 + 非分享/流式态」时出现，避免半途中给出结论。 */
+/** 回执在「本回合已收尾 + 非分享/流式态」时出现；没有 turnOutcome 但有真实工具
+ *  记录的已完成回合同样渲染（契约 AssistantMessage.receipt.test.ts），避免老回合
+ *  「改了东西却拿不出证据」。 */
 const showReceipt = computed(() =>
-  !!props.showTurnOutcome
-  && !!props.sessionKey
+  !!props.sessionKey
   && !props.shareMode
   && !props.message.isStreaming
-  && !props.message.interrupted,
+  && !props.message.interrupted
+  && (!!props.showTurnOutcome || turnToolCalls.value.length > 0),
 )
 
 /** 本回合所有工具调用（时间线里的调用 + 消息级 toolCalls，后者可能为空）。 */

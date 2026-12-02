@@ -20,24 +20,6 @@
       </label>
       <p class="ext-hint">{{ t('settings.ext.pet.hint') }}</p>
 
-      <!-- 桌面悬浮窗：真壳的独立置顶窗口（pet-overlay）。页内桌宠与它是两件事，
-           以前只有页内开关、没有任何入口能打开悬浮窗（用户反馈「桌宠不显示」）。 -->
-      <label class="control-row" for="pet-overlay-toggle">
-        <span class="control-label">{{ t('settings.ext.pet.overlayLabel') }}</span>
-        <input
-          id="pet-overlay-toggle"
-          v-model="petOverlayOn"
-          type="checkbox"
-          class="control-input"
-          role="switch"
-          :disabled="!petOverlaySupported"
-          @change="persistPetOverlay"
-        />
-      </label>
-      <p class="ext-hint">{{ petOverlaySupported ? t('settings.ext.pet.overlayHint') : t('settings.ext.pet.overlayUnavailable') }}</p>
-      <p class="ext-hint ext-hint--purpose">{{ t('settings.ext.pet.overlayPurpose') }}</p>
-      <p v-if="petOverlayError" class="ext-hint ext-hint--warn">{{ t('settings.ext.pet.overlayFailed', { error: petOverlayError }) }}</p>
-
       <!-- 多智能体桌面层：两个透明置顶窗口（合成指针 + 卡片坞）。
            与桌宠同属“桌面悬浮面”，所以入口放在同一分区；能力取真值，Web 端置灰。 -->
       <label class="control-row" for="agent-layer-toggle">
@@ -63,23 +45,7 @@
         <span v-else-if="clusterNote" class="ext-hint">{{ clusterNote }}</span>
       </div>
 
-      <h4 class="ext-subtitle">{{ t('settings.ext.pet.skinTitle') }}</h4>
-      <div class="pet-skin-grid">
-        <button
-          v-for="s in petSkins"
-          :key="s.id"
-          class="pet-skin-opt"
-          :class="{ 'is-active': s.id === currentPetSkin }"
-          @click="selectPetSkin(s.id)"
-        >
-          <div class="pet-skin-opt__preview">
-            <img v-if="s.kind === 'image'" :src="s.src" :alt="s.name" draggable="false" />
-            <span v-else class="pet-skin-opt__emoji">🐱</span>
-          </div>
-          <span class="pet-skin-opt__name">{{ s.name }}</span>
-        </button>
-      </div>
-
+      <!-- /pet 路由现为 MallowPetView（鲸鱼娘移除后保留既有入口不断链）。 -->
       <RouterLink class="btn btn--ghost" :to="{ path: '/pet' }">
         {{ t('settings.ext.pet.openPreview') }}
       </RouterLink>
@@ -147,41 +113,17 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRpcStore } from '@/stores/rpc'
-import { PET_SKINS, getCurrentSkin, setCurrentSkin } from '@/components/pet/skins'
-import { readPetEnabled, writePetEnabled } from '@/components/pet/petPreference'
-import {
-  petOverlayAvailable,
-  petOverlayPreferred,
-  setPetOverlayEnabled,
-} from '@/composables/usePetOverlay'
+import { loadMallowPetPreferences, saveMallowPetPreferences } from '@/composables/useMallowPet'
 
 const props = defineProps<{ sectionId: string }>()
 const { t } = useI18n()
 const rpc = useRpcStore()
 
-// 与 DesktopPet 同一判据（petPreference.ts）：桌面缺省开、移动端缺省关，
-// 只有显式关过（'false'）才算关；移动端用户可在这里手动开启。
-const petEnabled = ref(readPetEnabled())
-const petSkins = PET_SKINS
-const currentPetSkin = ref(getCurrentSkin().id)
-// 桌面悬浮窗：能力与状态都取真实值（Web 端置灰，不假装可用）
-const petOverlaySupported = petOverlayAvailable()
-const petOverlayOn = ref(petOverlaySupported && petOverlayPreferred())
-const petOverlayError = ref('')
-async function persistPetOverlay() {
-  petOverlayError.value = ''
-  const result = await setPetOverlayEnabled(petOverlayOn.value)
-  if (!result.ok) {
-    petOverlayOn.value = false
-    petOverlayError.value = result.error ?? 'unknown'
-  }
-}
+// Mallow 单一桌宠（useMallowPet）：visible 缺省为真；这里只影响页内娃娃，
+// 原生桌宠窗口的显隐由托盘 / mallow_pet_* 命令各自负责，是两层状态。
+const petEnabled = ref(loadMallowPetPreferences().visible)
 function persistPetEnabled() {
-  writePetEnabled(petEnabled.value)
-}
-function selectPetSkin(id: string) {
-  setCurrentSkin(id)
-  currentPetSkin.value = id
+  saveMallowPetPreferences({ ...loadMallowPetPreferences(), visible: petEnabled.value })
 }
 
 /* 多智能体桌面层：只桥接壳里真实存在的窗口（agent-layer / agent-dock）。
@@ -348,18 +290,6 @@ onMounted(loadMarket)
 .ext-link { color: var(--accent); text-decoration: none; }
 .ext-link:hover { text-decoration: underline; }
 
-.pet-skin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; margin: var(--sp-2) 0 var(--sp-3); }
-.pet-skin-opt {
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 8px 4px; background: var(--bg); border: 2px solid var(--border);
-  border-radius: var(--radius-sm); cursor: pointer; transition: all var(--dur-fast) var(--ease-out);
-}
-.pet-skin-opt:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
-.pet-skin-opt.is-active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 15%, transparent); }
-.pet-skin-opt__preview { width: 50px; height: 56px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-xs); overflow: hidden; }
-.pet-skin-opt__preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.pet-skin-opt__emoji { font-size: var(--fs-xl); }
-.pet-skin-opt__name { font-size: var(--fs-2xs); color: var(--text); text-align: center; }
 .ext-cmdrow { align-items: center; background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: var(--radius-sm); display: flex; gap: var(--sp-2); justify-content: space-between; padding: 8px 10px; }
 .ext-cmd { font-family: var(--font-mono, monospace); font-size: var(--fs-xs); word-break: break-all; }
 .ext-security { color: var(--text-muted); display: flex; flex-direction: column; font-size: var(--fs-xs); gap: 4px; margin: 0; padding-left: 16px; }

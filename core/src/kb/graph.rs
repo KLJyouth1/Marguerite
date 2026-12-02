@@ -4,6 +4,16 @@
 //! 离线启发式抽取（零 NLP 依赖、确定性、可单测）：
 //! - 实体：大写开头的词序列（1–3 词）与引号短语；
 //! - 关系：同块共现 → `CoOccurs` 加权边；句式 "X is a Y" / "X uses Y" 等 → 定型边。
+//!
+//! # LLM triple 抽取与 Personalized PageRank（2026-11-22 调研 §模式6）
+//!
+//! 对标 Graphiti/HippoRAG 2 的升级路径（**高难度项，分两步落地**）：
+//! 1. **triple 抽取走插件接口** [`TripleExtractor`]：内置确定性实现
+//!    [`PatternTripleExtractor`] 保证离线可用；真实 LLM 抽取实现同一 trait
+//!    从网关侧注入，**不要**在 graph 模块内联网络调用或模型依赖。
+//! 2. **[`KnowledgeGraph::personalized_pagerank`]（PPR）**：给定种子实体做
+//!    幂迭代扩散，把「邻域扩展」从 1-hop 升级为全局相关性排序；
+//!    固定迭代次数，同输入逐字节一致。
 
 use std::collections::{HashMap, HashSet};
 
@@ -15,6 +25,8 @@ pub enum RelationKind {
     Uses,
     Implements,
     Provides,
+    /// LLM triple 抽取产出的边（自由谓词，原始谓词保留在 [`KnowledgeGraph::triples_of`]）。
+    Llm,
 }
 
 impl RelationKind {
@@ -25,6 +37,7 @@ impl RelationKind {
             RelationKind::Uses => "uses",
             RelationKind::Implements => "implements",
             RelationKind::Provides => "provides",
+            RelationKind::Llm => "llm",
         }
     }
 }
@@ -46,6 +59,67 @@ pub struct KnowledgeGraph {
     doc_entities: HashMap<String, HashSet<String>>,
     /// 每篇文档抽到的定型关系：`remove_document` 据此重放剩余文档，避免留下悬空边。
     doc_relations: HashMap<String, Vec<(String, String, RelationKind)>>,
+    /// 每篇文档经 [`TripleExtractor`] 抽到的 triple（含 LLM 产出的自由谓词）。
+    doc_triples: HashMap<String, Vec<Triple>>,
+}
+
+/// 一条 (主语, 谓词, 宾语) 三元组。谓词是自由文本（如 "believes" / "supersedes"），
+/// 不强行归入 [`RelationKind`] 的定型枚举。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Triple {
+    pub subject: String,
+    pub predicate: String,
+    pub object: String,
+    pub origin: TripleOrigin,
+}
+
+/// triple 的来源：确定性启发式，还是某个具名 LLM 抽取器。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TripleOrigin {
+    Deterministic,
+    /// 记录模型/抽取器名，审计「这条边是谁说的」。
+    Llm(String),
+}
+
+impl TripleOrigin {
+    pub fn label(&self) -> &str {
+        match self {
+            TripleOrigin::Deterministic => "pattern",
+            TripleOrigin::Llm(name) => name,
+        }
+    }
+}
+
+/// LLM triple 抽取的插件接口（高难度项的注入点）。
+///
+/// 契约：实现方自己负责超时/降级/密钥治理；抽取失败返回空 `Vec` 并留日志，
+/// **不得** panic 也不得阻塞调用方。graph 侧只认结果，不感知模型。
+pub trait TripleExtractor {
+    fn name(&self) -> &str;
+    fn extract(&self, text: &str) -> Vec<Triple>;
+}
+
+/// 内置确定性抽取器：把现有定型关系（is_a / uses / implements / provides）
+/// 映射为 triple，保证不接 LLM 时图谱升级路径依然离线可用。
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PatternTripleExtractor;
+
+impl TripleExtractor for PatternTripleExtractor {
+    fn name(&self) -> &str {
+        "pattern"
+    }
+
+    fn extract(&self, text: &str) -> Vec<Triple> {
+        extract_relations(text)
+            .into_iter()
+            .map(|(subject, object, kind)| Triple {
+                subject,
+                predicate: kind.label().to_string(),
+                object,
+                origin: TripleOrigin::Deterministic,
+            })
+            .collect()
+    }
 }
 
 const IGNORE_SUBJECTS: &[&str] = &[
@@ -256,10 +330,14 @@ impl KnowledgeGraph {
     ///
     /// 返回 `false` 表示图谱里没有这篇文档（没有做任何改动）。
     pub fn remove_document(&mut self, doc_id: &str) -> bool {
-        if self.doc_entities.remove(doc_id).is_none() {
+        if self.doc_entities.remove(doc_id).is_none()
+            && !self.doc_triples.contains_key(doc_id)
+            && !self.doc_relations.contains_key(doc_id)
+        {
             return false;
         }
         self.doc_relations.remove(doc_id);
+        self.doc_triples.remove(doc_id);
         self.rebuild_from_documents();
         true
     }
@@ -297,6 +375,20 @@ impl KnowledgeGraph {
                 self.entities.insert(from.clone());
                 self.entities.insert(to.clone());
                 self.add_or_update_edge(&from, &to, kind, 2.0);
+            }
+            // triple 重放：按 (主语, 谓词, 宾语, 来源) 排序，与写入顺序无关，保持确定性。
+            let mut triples = self.doc_triples.get(&doc_id).cloned().unwrap_or_default();
+            triples.sort_by(|a, b| {
+                a.subject
+                    .cmp(&b.subject)
+                    .then_with(|| a.predicate.cmp(&b.predicate))
+                    .then_with(|| a.object.cmp(&b.object))
+                    .then_with(|| a.origin.label().cmp(b.origin.label()))
+            });
+            for triple in triples {
+                self.entities.insert(triple.subject.clone());
+                self.entities.insert(triple.object.clone());
+                self.add_or_update_edge(&triple.subject, &triple.object, RelationKind::Llm, 2.0);
             }
         }
     }
@@ -346,6 +438,137 @@ impl KnowledgeGraph {
             }
         }
         out
+    }
+
+    /// 索引一篇文档并同时应用指定抽取器：实体/共现/定型关系照旧，
+    /// 抽取器产出的 triple 额外入库（LLM 抽取器从网关侧注入，见 [`TripleExtractor`]）。
+    pub fn index_document_with_extractor(
+        &mut self,
+        doc_id: &str,
+        text: &str,
+        extractor: &dyn TripleExtractor,
+    ) {
+        self.index_document(doc_id, text);
+        let triples = extractor.extract(text);
+        self.index_triples(doc_id, &triples);
+    }
+
+    /// 把 triple 直接入库（可与 [`KnowledgeGraph::index_document`] 同 doc_id 叠加）。
+    ///
+    /// 每条有效 triple 生成一条 [`RelationKind::Llm`] 加权边；主语/宾语为空或
+    /// 自环的 triple 只记档、不建边。原始谓词保留在 [`KnowledgeGraph::triples_of`]。
+    pub fn index_triples(&mut self, doc_id: &str, triples: &[Triple]) {
+        if triples.is_empty() {
+            return;
+        }
+        self.doc_triples
+            .entry(doc_id.to_string())
+            .or_default()
+            .extend(triples.iter().cloned());
+        for triple in triples {
+            if triple.subject.is_empty()
+                || triple.object.is_empty()
+                || triple.subject == triple.object
+            {
+                continue;
+            }
+            self.entities.insert(triple.subject.clone());
+            self.entities.insert(triple.object.clone());
+            self.add_or_update_edge(&triple.subject, &triple.object, RelationKind::Llm, 2.0);
+        }
+    }
+
+    /// 某篇文档抽到的全部 triple（含来源标签，供审计）。
+    pub fn triples_of(&self, doc_id: &str) -> Vec<&Triple> {
+        match self.doc_triples.get(doc_id) {
+            Some(triples) => triples.iter().collect(),
+            None => Vec::new(),
+        }
+    }
+
+    /// Personalized PageRank：以 `seeds` 为传送集的幂迭代排序（确定性）。
+    ///
+    /// - 图是有权重无向图（边权 = 共现/定型/triple 累计权重）；
+    /// - 固定 `iterations` 轮幂迭代，无随机初始化、无收敛阈值导致的路径分歧，
+    ///   同输入同参数结果逐字节一致；
+    /// - 空种子集退化为经典 PageRank（全体实体均勺传送）；
+    /// - 图中不存在的种子被忽略；全不命中时同样退化为经典 PageRank；
+    /// - 返回全部实体按分数降序、同分按实体名升序排列。
+    pub fn personalized_pagerank(
+        &self,
+        seeds: &[&str],
+        damping: f64,
+        iterations: usize,
+    ) -> Vec<(String, f64)> {
+        let damping = damping.clamp(0.0, 1.0);
+        let mut nodes: Vec<String> = self.entities.iter().cloned().collect();
+        nodes.sort();
+        let n = nodes.len();
+        if n == 0 {
+            return Vec::new();
+        }
+        let index: HashMap<&str, usize> = nodes
+            .iter()
+            .enumerate()
+            .map(|(i, name)| (name.as_str(), i))
+            .collect();
+
+        // 对称加权邻接表（出/入边同权重，与 neighbors 口径一致）。
+        let mut adjacency: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
+        for edge in &self.edges {
+            let (Some(a), Some(b)) = (index.get(edge.from.as_str()), index.get(edge.to.as_str()))
+            else {
+                continue;
+            };
+            let (a, b) = (*a, *b);
+            adjacency[a].push((b, edge.weight));
+            adjacency[b].push((a, edge.weight));
+        }
+
+        let seed_set: HashSet<usize> = seeds
+            .iter()
+            .filter_map(|s| index.get(*s).copied())
+            .collect();
+        // 空种子集 → 经典 PageRank：全体均勺传送。
+        let use_uniform_teleport = seed_set.is_empty();
+
+        let mut scores = vec![1.0 / n as f64; n];
+        for _ in 0..iterations {
+            let mut next = vec![0.0; n];
+            let mut dangling_mass = 0.0;
+            for (i, neighbors) in adjacency.iter().enumerate() {
+                let total: f64 = neighbors.iter().map(|(_, w)| *w).sum();
+                if total > 0.0 {
+                    for (j, w) in neighbors {
+                        next[*j] += damping * scores[i] * w / total;
+                    }
+                } else {
+                    dangling_mass += damping * scores[i];
+                }
+            }
+            // 传送质量：种子集（或全体实体）均勺接收 1-damping 与悬挂质量。
+            let teleport_targets = if use_uniform_teleport { n } else { seed_set.len() };
+            for (i, score) in next.iter_mut().enumerate() {
+                let teleported = if use_uniform_teleport || seed_set.contains(&i) {
+                    (1.0 - damping) / teleport_targets as f64
+                } else {
+                    0.0
+                };
+                *score += teleported + dangling_mass / n as f64;
+            }
+            scores = next;
+        }
+
+        let mut ranked: Vec<(String, f64)> = nodes
+            .into_iter()
+            .zip(scores)
+            .collect();
+        ranked.sort_by(|a, b| {
+            b.1.partial_cmp(&a.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.0.cmp(&b.0))
+        });
+        ranked
     }
 
     /// 语义化别名。
@@ -450,5 +673,149 @@ mod tests {
         let ents = g.entities_in_document("docX");
         assert!(ents.contains(&"Go".to_string()));
         assert!(ents.contains(&"Rust".to_string()));
+    }
+
+    /// 自定义确定性抽取器：模拟「网关侧注入的 LLM」，产出自由谓词 triple。
+    struct FakeLlmExtractor;
+
+    impl TripleExtractor for FakeLlmExtractor {
+        fn name(&self) -> &str {
+            "fake-llm"
+        }
+
+        fn extract(&self, text: &str) -> Vec<Triple> {
+            if text.contains("Kafka") {
+                vec![Triple {
+                    subject: "Kafka".to_string(),
+                    predicate: "believes".to_string(),
+                    object: "Zookeeper".to_string(),
+                    origin: TripleOrigin::Llm(self.name().to_string()),
+                }]
+            } else {
+                Vec::new()
+            }
+        }
+    }
+
+    #[test]
+    fn llm_triples_create_edges_and_keep_their_free_predicate() {
+        let mut g = KnowledgeGraph::new();
+        g.index_document_with_extractor(
+            "d1",
+            "Kafka is a streaming platform.",
+            &FakeLlmExtractor,
+        );
+        assert!(
+            g.edges()
+                .iter()
+                .any(|e| e.kind == RelationKind::Llm && e.from == "Kafka" && e.to == "Zookeeper"),
+            "LLM triple 应建 Llm 边：{:?}",
+            g.edges()
+        );
+        let triples = g.triples_of("d1");
+        assert_eq!(triples.len(), 1);
+        assert_eq!(triples[0].predicate, "believes");
+        assert_eq!(triples[0].origin.label(), "fake-llm");
+    }
+
+    #[test]
+    fn removing_a_document_drops_its_llm_triples_and_edges() {
+        let mut g = KnowledgeGraph::new();
+        g.index_document_with_extractor("d1", "Kafka uses Kafka streams.", &FakeLlmExtractor);
+        g.index_document_with_extractor(
+            "d2",
+            "Pulsar is a streaming platform.",
+            &FakeLlmExtractor,
+        );
+        assert!(g.remove_document("d1"));
+        assert!(
+            !g.edges()
+                .iter()
+                .any(|e| e.from == "Kafka" || e.to == "Kafka"),
+            "摘除文档后 Kafka 的悬空边必须消失：{:?}",
+            g.edges()
+        );
+        assert!(g.triples_of("d1").is_empty());
+        // 重放路径（d2 保留）与首次写入应给出同样的边集
+        let mut direct = KnowledgeGraph::new();
+        direct.index_document_with_extractor(
+            "d2",
+            "Pulsar is a streaming platform.",
+            &FakeLlmExtractor,
+        );
+        assert_eq!(g.edge_count(), direct.edge_count());
+    }
+
+    #[test]
+    fn invalid_triples_are_recorded_but_never_become_edges() {
+        let mut g = KnowledgeGraph::new();
+        g.index_triples(
+            "d1",
+            &[
+                Triple {
+                    subject: String::new(),
+                    predicate: "p".to_string(),
+                    object: "X".to_string(),
+                    origin: TripleOrigin::Deterministic,
+                },
+                Triple {
+                    subject: "Y".to_string(),
+                    predicate: "p".to_string(),
+                    object: "Y".to_string(),
+                    origin: TripleOrigin::Deterministic,
+                },
+            ],
+        );
+        assert!(g.edges().is_empty(), "空实体/自环不得建边");
+        assert_eq!(g.triples_of("d1").len(), 2, "原始 triple 保留供审计");
+    }
+
+    #[test]
+    fn personalized_pagerank_ranks_seed_neighborhood_above_distant_nodes() {
+        let mut g = KnowledgeGraph::new();
+        // 种子团：Rust—Ownership—BorrowChecker 互相共现
+        g.index_document("a1", "Rust and Ownership are core ideas.");
+        g.index_document("a2", "Ownership and BorrowChecker prevent data races.");
+        // 远端团：Kubernetes—Docker—Helm
+        g.index_document("b1", "Kubernetes and Docker schedule containers.");
+        g.index_document("b2", "Docker and Helm deploy workloads.");
+
+        let ranked = g.personalized_pagerank(&["Rust"], 0.85, 30);
+        let rank = |name: &str| {
+            ranked
+                .iter()
+                .position(|(n, _)| n == name)
+                .unwrap_or_else(|| panic!("{name} 必须在结果里"))
+        };
+        assert!(rank("Ownership") < rank("Docker"), "种子邻域必须排在远端团之前：{ranked:?}");
+        // 无向图 PPR 的稳态按度数分配质量：Ownership 度数 2 > Rust 度数 1，
+        // 邻域反超种子是幂迭代的固有性质而非缺陷；种子只承诺「远端团不得越过种子团」。
+        assert!(rank("Rust") < rank("Docker"), "种子必须排在远端团之前：{ranked:?}");
+    }
+
+    #[test]
+    fn personalized_pagerank_is_deterministic_and_degrades_to_pagerank() {
+        let mut g = KnowledgeGraph::new();
+        g.index_document("a1", "Rust and Ownership are core ideas.");
+        g.index_document("b1", "Docker and Helm deploy workloads.");
+
+        let a = g.personalized_pagerank(&["Rust"], 0.85, 20);
+        let b = g.personalized_pagerank(&["Rust"], 0.85, 20);
+        assert_eq!(a, b, "同输入同参数必须逐字节一致");
+
+        // 空种子 / 不存在的种子 → 退化为经典 PageRank，两团得分对称
+        let empty = g.personalized_pagerank(&[], 0.85, 20);
+        let missing = g.personalized_pagerank(&["NoSuchEntity"], 0.85, 20);
+        assert_eq!(empty, missing);
+        let score_of = |name: &str, list: &[(String, f64)]| {
+            list.iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, s)| *s)
+                .unwrap_or(0.0)
+        };
+        assert!(
+            (score_of("Rust", &empty) - score_of("Docker", &empty)).abs() < 1e-12,
+            "无种子时两团应得分对称：{empty:?}"
+        );
     }
 }

@@ -1,7 +1,7 @@
 # Marguerite 深度缺陷审计（2026-11-02）
 
 > 只读审计：**未改任何源码**，未 commit/stash/切分支，未触碰并行会话正在改的文件，自起进程已登记待收尾。
-> 结构化清单：[`audit-findings.json`](audit-findings.json)（27 条，含 id / 类别 / 严重度 / 证据 / 模块 / 修复建议 / 工作量）。
+> 结构化清单：`[`audit-findings.json`](audit-findings.json)`（27 条，含 id / 类别 / 严重度 / 证据 / 模块 / 修复建议 / 工作量）。
 
 ## 0. 结论先说
 

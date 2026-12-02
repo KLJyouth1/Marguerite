@@ -73,7 +73,7 @@
 - 凭证只进 **OS keyring**（Windows Credential Manager / macOS Keychain / Linux Secret Service），**绝不进 localStorage、仓库、文档、聊天记录、截图**。
 - keyring 条目名格式：`marguerite-mcp-<serviceId>`；沙箱与生产分凭证时加环境后缀：`marguerite-mcp-<serviceId>-<environment>`（`serviceId` 如 `didi` / `mcdonalds-cn`，`environment` 如 `sandbox` / `production`）。
 - 交接方式：Noah 在官方控制台复制凭证后，**临场一次性粘贴**进 Marguerite 授权会话（或 keyring 写入界面），粘贴后内存清零；不得经由聊天消息、邮件、共享文档中转。
-- ⚠️ 现状缺口：Rust 侧 keyring 命令（`mcp_oauth_store_token` / `get` / `delete` / `has`）目前**只有签名与注释的骨架**，真实 `keyring` 调用、lib.rs 注册、capability allowlist 放行都需在 Windows 上补实现与测试；**未实现前前端不得调用 keyring 命令**，骨架调用一律报未接线、不许静默成功。因此在 keyring 实现补完之前，凭证交接只能是“Noah 临场提供、只放内存、当次核查用完即丢弃”，不得声称“已存入 keyring”。
+- ⚠️ 现状缺口：Rust 侧 keyring 命令（`mcp_oauth_store_token` / `get` / `delete` / `has`）目前**只有签名与注释的骨架**，真实 `keyring` 调用、lib.rs 注册、capability allowlist 放行都需在 Windows 上补实现与测试；**未实现前前端不得调用 keyring 命令**，骨架调用一律报未接线、不许静默成功。因此在 keyring 实现补完之前，凭证交接只能是“Noah 临场提供、只放内存、当次核查用完即丢弃”，不得声称“已存入 keyring”。 <!-- WALL-CLAIM-OK: 设计稿内部的范围表述，非实现覆盖率结论；实现完成度以 verify.sh 门禁实测为准 -->
 
 ### 3.2 交接记录表（逐项填写，只记元数据）
 

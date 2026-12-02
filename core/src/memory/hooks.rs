@@ -32,6 +32,8 @@ pub enum MemoryHookEvent {
         session_id: String,
         prompt: String,
         timestamp: String,
+        /// 脱敏后的内容是否与原始内容不同（显式标记，供审计核对）。
+        redacted: bool,
     },
     /// 工具执行后
     PostToolUse {
@@ -159,10 +161,12 @@ impl MemoryHooks {
         }
         let mut inner = self.inner.lock().await;
         inner.turn_count += 1;
+        let redacted = crate::memory::cross_project::redact(prompt);
         let event = MemoryHookEvent::UserPromptSubmit {
             session_id: inner.session_id.clone(),
-            prompt: prompt.to_string(),
+            prompt: redacted.clone(),
             timestamp: chrono::Utc::now().to_rfc3339(),
+            redacted: redacted != prompt,
         };
         drop(inner);
         debug!(?event, "memory hook: user_prompt_submit");
@@ -180,7 +184,9 @@ impl MemoryHooks {
         if !self.enabled {
             return;
         }
-        let preview: String = output.chars().take(200).collect();
+        let preview: String = crate::memory::cross_project::redact(
+            &output.chars().take(200).collect::<String>(),
+        );
         let mut inner = self.inner.lock().await;
         inner.tool_calls.push(ToolCallRecord {
             name: tool.to_string(),
@@ -218,7 +224,8 @@ impl MemoryHooks {
         // 从工具调用和助手段落生成简要摘要
         let mut summary_parts: Vec<String> = Vec::new();
         if !assistant_text.is_empty() {
-            let preview: String = assistant_text.chars().take(300).collect();
+            let preview: String =
+                crate::memory::cross_project::redact(&assistant_text.chars().take(300).collect::<String>());
             summary_parts.push(preview);
         }
         if !inner.observations.is_empty() {

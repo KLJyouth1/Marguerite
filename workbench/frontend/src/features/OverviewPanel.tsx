@@ -12,6 +12,7 @@ import { useWorkbenchStore } from '../store/workbenchStore';
 import { Icon } from '../components/ui/icons';
 import { Button } from '../components/ui/Button';
 import { ErrorState, LoadingState } from '../components/ui/States';
+import { Daisy, CloudDivider } from '../components/ui/DaisyPattern';
 import { PANELS } from '../registry';
 
 interface OverviewSnapshot {
@@ -85,6 +86,33 @@ export function OverviewPanel(): JSX.Element {
 
   return (
     <div className="feature">
+      <section
+        className="ov-hero cs-page-enter"
+        aria-label="欢迎"
+        style={{
+          background:
+            'linear-gradient(120deg, var(--cs-sky-top) 0%, var(--cs-sky-mid) 55%, var(--cs-horizon) 100%)',
+          borderRadius: 'var(--cs-radius-3)',
+          padding: '20px 24px 8px',
+          marginBottom: 16,
+          boxShadow: 'var(--cs-shadow-soft)',
+          overflow: 'hidden',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <Daisy size={40} className="cs-daisy-spin-slow" />
+          <div>
+            <h2 style={{ margin: 0, fontSize: 20, color: 'var(--cs-ink)' }}>欢迎来到 Marguerite 工作台</h2>
+            <p style={{ margin: '4px 0 0', color: 'var(--cs-ink)', opacity: 0.75 }}>
+              {health.status === 'ok'
+                ? '本地引擎在线，记忆、专家与适配器都已就绪。'
+                : `本地引擎状态：${health.status}。`}
+            </p>
+          </div>
+        </div>
+        <CloudDivider />
+      </section>
+
       <div className="ov-toolbar">
         <span className={`status-dot ${health.status === 'ok' ? 'status-dot--on' : 'status-dot--warn'}`}>
           {health.status}

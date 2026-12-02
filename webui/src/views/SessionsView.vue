@@ -127,6 +127,53 @@
         :on-retry="loadAll"
       />
 
+      <!-- 已归档 / 回收站视图（P1 会话架构）：与默认列表分开渲染 —— 恢复与
+           彻底删除是不同风险级的动作，绝不共用 SessionsLedger 的删除按钮。 -->
+      <template v-else-if="isArchiveFilter">
+        <EmptyState
+          v-if="archiveEntries.length === 0"
+          icon="trash"
+          :title="filter === 'trash' ? t('sessions.trash.empty') : t('sessions.archived.empty')"
+          :description="filter === 'trash' ? t('sessions.trash.emptyBody') : t('sessions.archived.emptyBody')"
+          test-id="sessions-archive-empty"
+        />
+        <ul v-else class="sessions-recycle" :aria-label="t('sessions.title')" data-testid="sessions-archive-list">
+          <li
+            v-for="item in archiveEntries"
+            :key="item.key"
+            class="sessions-recycle__row"
+            :data-kind="item.sessionKind"
+          >
+            <span class="sessions-recycle__main">
+              <span class="hub-row__icon" aria-hidden="true">
+                <Icon name="trash" :size="15" />
+              </span>
+              <span class="sessions-recycle__body">
+                <span class="sessions-recycle__title" :title="item.title">{{ item.title }}</span>
+                <span class="sessions-recycle__meta">
+                  {{ filter === 'trash' ? trashRetentionHint(item) : formatRelativeTime(item.archivedAt ?? null) }}
+                </span>
+              </span>
+            </span>
+            <button
+              type="button"
+              class="btn btn--sm btn--ghost"
+              @click="restoreArchiveRow(item)"
+            >
+              {{ filter === 'trash' ? t('sessions.trash.restore') : t('sessions.trash.unarchive') }}
+            </button>
+            <button
+              v-if="filter === 'trash'"
+              type="button"
+              class="btn btn--sm btn--danger"
+              @click="purgeArchiveRow(item)"
+            >
+              {{ t('sessions.trash.purge') }}
+            </button>
+          </li>
+        </ul>
+      </template>
+
       <!-- 首屏骨架（D6）：数据落地前先画出「列表长什么样」。
            骨架行与真实 .hub-row 同高（44px），列表到位时不发生高度跳变；
            旋转指示器只能说明「在转」，说明不了「会得到什么」。 -->
@@ -185,6 +232,13 @@
       />
     </section>
 
+    <!-- 会话脉络图：只有真的存在 fork 血缘时才出现（PRD §3.2）。 -->
+    <SessionLineageGraph
+      v-if="!isArchiveFilter && lineageModel.edges.length > 0"
+      :model="lineageModel"
+      @open="openLineageNode"
+    />
+
     <SessionInspectDrawer
       :open="inspectItem !== null"
       :item="inspectItem"
@@ -215,10 +269,15 @@ import SessionsTaskInput from '@/components/sessions/SessionsTaskInput.vue'
 import AgentWindowSummary, { type AgentWindowSshState } from '@/components/sessions/AgentWindowSummary.vue'
 import SessionsLedger from '@/components/sessions/SessionsLedger.vue'
 import SessionInspectDrawer from '@/components/sessions/SessionInspectDrawer.vue'
+import SessionLineageGraph from '@/components/sessions/SessionLineageGraph.vue'
+import { buildSessionLineage } from '@/utils/sessionLineage'
 import {
   arrangeSessionLedger,
   arrangeSessionLedgerByProject,
+  archiveSessions,
   itemKey,
+  normalizeSessionItem,
+  restoreSessions,
   sessionMatches,
   sessionParentKey,
   useSessions,
@@ -234,9 +293,9 @@ import {
   LOCAL_SESSION_RESET_EVENT,
   LOCAL_SESSIONS_DELETED_EVENT,
 } from '@/utils/sessionSync'
-import { sessionAgentIdentity } from '@/components/sessions/sessionDisplay'
+import { formatRelativeTime, sessionAgentIdentity } from '@/components/sessions/sessionDisplay'
 
-type FilterId = 'all' | 'running' | 'chats' | 'automations' | 'channels'
+type FilterId = 'all' | 'running' | 'chats' | 'automations' | 'channels' | 'archived' | 'trash'
 
 interface AgentsListResponse {
   agents?: Array<{ id?: string; name?: string }>
@@ -255,9 +314,12 @@ const FILTER_CHIPS: Array<{ id: FilterId; labelKey: string }> = [
   { id: 'chats', labelKey: 'sessions.filter.chats' },
   { id: 'automations', labelKey: 'sessions.filter.automations' },
   { id: 'channels', labelKey: 'sessions.filter.channels' },
+  // P1 会话架构：已归档（默认列表隐藏、可恢复）与回收站（软删除 30 天保留期）。
+  { id: 'archived', labelKey: 'sessions.filter.archived' },
+  { id: 'trash', labelKey: 'sessions.filter.trash' },
 ]
 
-const FILTER_KINDS: Record<Exclude<FilterId, 'all' | 'running'>, string> = {
+const FILTER_KINDS: Partial<Record<Exclude<FilterId, 'all' | 'running'>, string>> = {
   chats: 'chat',
   automations: 'cron',
   channels: 'channel',
@@ -273,6 +335,14 @@ const route = useRoute()
 const rpc = useRpcStore()
 const { confirm } = useConfirm()
 const { sessionsList, allSessions, isLoading, sessionListError, loadSessions } = useSessions()
+
+/**
+ * 会话脉络图（PRD §3.2，P2）。三域归属：工作区共享 —— 它是会话列表的
+ * 衍生视图（同 SessionsView 顶部的归档/回收站两份列表），随列表刷新
+ * 整体重建，绝不进全局 store；字段缺失（Rust 网关不下发 fork 血缘）时
+ * edges 为空，图整体隐藏，绝不画假 DAG。
+ */
+const lineageModel = computed(() => buildSessionLineage(allSessions.value))
 const {
   workspaces,
   loadWorkspaces,
@@ -613,7 +683,7 @@ function matchesKind(item: SessionItem, kind: string | null, byKey: Map<string, 
 function matchesFilter(item: SessionItem, byKey: Map<string, SessionItem>): boolean {
   if (filter.value === 'all') return true
   if (filter.value === 'running') return item.runStatus === 'running'
-  return matchesKind(item, FILTER_KINDS[filter.value], byKey)
+  return matchesKind(item, FILTER_KINDS[filter.value] ?? null, byKey)
 }
 
 /** Tab badges read the same kind matcher as the ledger so counts never drift. */
@@ -625,11 +695,14 @@ const filterCounts = computed<Record<FilterId, number>>(() => {
     chats: 0,
     automations: 0,
     channels: 0,
+    // P1 会话架构：计数读各自的视图数据，不拿默认列表冒克。
+    archived: archivedSessions.value.length,
+    trash: trashSessions.value.length,
   }
   for (const item of allSessions.value) {
     if (item.runStatus === 'running') counts.running += 1
     for (const id of ['chats', 'automations', 'channels'] as const) {
-      if (matchesKind(item, FILTER_KINDS[id], byKey)) counts[id] += 1
+      if (matchesKind(item, FILTER_KINDS[id] ?? null, byKey)) counts[id] += 1
     }
   }
   return counts
@@ -674,6 +747,106 @@ const inspectAgentName = computed(() => {
   if (identity.kind === 'deleted') return t('sessions.deletedAgent', { id: identity.value })
   return identity.value
 })
+
+// ── 已归档 / 回收站（P1 会话架构）───
+//
+// 三域归属：这两份列表是「会话列表」的衍生视图，随 sessions.changed 刷新，
+// 不进全局 store（只有会话页这一处消费）；行内不缓存任何全局状态。
+// SESSION_LIST_MISSING_TOLERANCE 语义仅适用于默认列表的降级容忍，
+ // 这两份视图读失败时保留上一次数据并在控制台留痕，不静默清空。
+const archivedSessions = ref<SessionItem[]>([])
+const trashSessions = ref<SessionItem[]>([])
+
+interface ArchiveListResponse {
+  sessions?: unknown[]
+  keys?: unknown[]
+}
+
+async function loadArchiveView(trash: boolean): Promise<void> {
+  try {
+    const data = await rpc.call<ArchiveListResponse>('sessions.list', trash ? { trash: true } : { archived: true })
+    const raw = (data?.sessions || data?.keys || []).filter(entry => !!itemKey(entry))
+    const items = raw
+      .map(normalizeSessionItem)
+      .filter((entry): entry is SessionItem => !!entry)
+    if (trash) trashSessions.value = items
+    else archivedSessions.value = items
+  } catch (error) {
+    // 读取失败保留上一次数据：清空会让刚归档/刚删除的会话从视图里消失，
+    // 比旧数据更误导。失败原因进控制台（轮询路径，不刷 toast）。
+    console.warn('[sessions-view] 归档/回收站列表读取失败，保留上次数据', error)
+  }
+}
+
+function loadArchivedAndTrash(): void {
+  void loadArchiveView(true)
+  void loadArchiveView(false)
+}
+
+const isArchiveFilter = computed(() => filter.value === 'archived' || filter.value === 'trash')
+
+/** 当前筛选（已归档/回收站）下的行，按搜索词过滤后平铺。 */
+const archiveEntries = computed<SessionItem[]>(() => {
+  if (!isArchiveFilter.value) return []
+  const source = filter.value === 'trash' ? trashSessions.value : archivedSessions.value
+  const query = search.value.trim().toLowerCase()
+  return source.filter(item => !query || sessionMatches(item, query))
+})
+
+/** 回收站保留期（天），与后端 SESSION_DELETE_RETENTION_DAYS 一致；仅用于展示。 */
+const TRASH_RETENTION_DAYS = 30
+
+function trashRetentionHint(item: SessionItem): string {
+  if (!item.deletedAt) return ''
+  const daysLeft = Math.max(0, TRASH_RETENTION_DAYS - Math.floor((Date.now() - item.deletedAt) / 86_400_000))
+  return t('sessions.trash.retentionHint', { days: daysLeft })
+}
+
+/**
+ * 已归档 / 回收站行的恢复：归档 → 取消归档；回收站 → 清 deleted_at。
+ * 成功后刷新对应视图与默认列表（sessions.changed 也会触发，这里主动刷一次保证即时）。
+ */
+async function restoreArchiveRow(item: SessionItem) {
+  const fromTrash = filter.value === 'trash'
+  try {
+    const result = fromTrash ? await restoreSessions([item.key]) : await archiveSessions([item.key], false)
+    const touched = new Set(
+      // 联合类型窄化：restore 回 `restored`、archive 回 `changed`，按动作取各自的确认键集。
+      'restored' in (result ?? {})
+        ? (result as { restored?: string[] }).restored ?? []
+        : (result as { changed?: string[] }).changed ?? [],
+    )
+    if (!touched.has(item.key)) {
+      throw new Error(result?.error || '后端未确认恢复')
+    }
+    pushToast(t('sessions.trash.restored', { title: item.title }), { tone: 'ok' })
+  } catch (error) {
+    pushToast(t('sessions.trash.restoreFailed', { error: ioError(error) }), { tone: 'danger' })
+  }
+  loadArchivedAndTrash()
+  void loadSessions()
+}
+
+/** 回收站「彻底删除」：物理删除（purge:true），不可恢复，必须显式确认。 */
+async function purgeArchiveRow(item: SessionItem) {
+  const ok = await confirm({
+    title: t('sessions.trash.purgeTitle'),
+    body: t('sessions.trash.purgeBody', { title: item.title }),
+    primaryLabel: t('sessions.trash.purgeConfirm'),
+  })
+  if (!ok) return
+  try {
+    const result = await rpc.call<DeleteResponse>('sessions.delete', { keys: [item.key], purge: true })
+    if (!result?.deleted?.includes(item.key)) {
+      throw new Error(result?.error || '后端未确认彻底删除')
+    }
+    pushToast(t('sessions.trash.purged', { title: item.title }), { tone: 'ok' })
+  } catch (error) {
+    pushToast(t('sessions.trash.purgeFailed', { error: ioError(error) }), { tone: 'danger' })
+  }
+  loadArchivedAndTrash()
+  void loadSessions()
+}
 
 // ---------------------------------------------------------------------------
 // Data loading
@@ -745,6 +918,7 @@ function loadAll() {
   void refreshApprovals()
   void refreshCost()
   void refreshSsh()
+  loadArchivedAndTrash()
   // 项目清单失败不能拖垮会话列表：分组会退回「未注册目录」桶，UI 仍可用。
   void loadWorkspaces().catch(() => {})
 }
@@ -758,6 +932,7 @@ async function refresh() {
   refreshing.value = true
   try {
     await Promise.all([loadSessions(), loadAgents(), refreshApprovals(), refreshCost(), refreshSsh(), loadWorkspaces().catch(() => [])])
+    loadArchivedAndTrash()
   } finally {
     refreshing.value = false
   }
@@ -768,6 +943,7 @@ function scheduleSessionRefresh() {
   refreshTimer = setTimeout(() => {
     refreshTimer = null
     void loadSessions()
+    loadArchivedAndTrash()
   }, REFRESH_DEBOUNCE_MS)
 }
 
@@ -867,6 +1043,12 @@ async function startTask(text: string, path: string) {
 function openSession(item: SessionItem) {
   inspectKey.value = item.key
   inspectFallback.value = item
+}
+
+// 脉络图节点点击与台账行同语义：开检查抽屉，跳转留给抽屉里的显式动作。
+function openLineageNode(key: string) {
+  const item = allSessions.value.find(entry => entry.key === key)
+  if (item) openSession(item)
 }
 
 function closeInspect() {
@@ -981,6 +1163,56 @@ onUnmounted(teardownLive)
 
 .sessions-io__file {
   display: none;
+}
+
+/* 已归档 / 回收站：与台账同一套扁平行语言（无卡片、细线分隔），
+   但行尾是显式按钮而非图标，因为这里的动作不可逆性更高。 */
+.sessions-recycle {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sessions-recycle__row {
+  align-items: center;
+  display: flex;
+  gap: var(--sp-3);
+  min-height: 44px;
+  padding: 4px var(--sp-2) 4px var(--sp-4);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+.sessions-recycle__row:last-child {
+  border-bottom: none;
+}
+
+.sessions-recycle__main {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.sessions-recycle__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sessions-recycle__title {
+  color: var(--text);
+  font-size: var(--fs-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sessions-recycle__meta {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
 }
 
 /* 分组开关与筛选 chip 同高同形，避免在筛选栏里出现第三个视觉体系。 */

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * LicenseStatus.test.ts — vitest-style tests for LicenseStatus.vue.
  *

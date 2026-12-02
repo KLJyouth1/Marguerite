@@ -4,6 +4,7 @@
 //! 提供最小可用实现，保证设置页「写→读」闭环一致，不出现开关保存后回弹。
 
 use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
@@ -544,6 +545,120 @@ pub(crate) fn plan_json(cfg: &Config) -> Value {
         "checkpoint_interval_steps": cfg.plan.checkpoint_interval_steps,
         "heartbeat_interval_s": cfg.plan.heartbeat_interval_s,
         "step_timeout_secs": cfg.plan.step_timeout_secs,
+    })
+}
+
+/// 角色路由表视图（W3 `agent.roles.get`）：内置表 + 配置覆盖 + 当前生效值，
+/// 全只读投影；前端 `RoleRouteTable.vue` 据此渲染，不需要理解归一化规则。
+fn agent_roles_json(cfg: &Config) -> Value {
+    let builtin: Vec<Value> = crate::agent::multi_strategy::builtin_role_route_table()
+        .iter()
+        .map(|(role, model)| json!({ "role": role, "model": model }))
+        .collect();
+    let configured: BTreeMap<String, String> = cfg
+        .agent
+        .roles
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    // 生效表 = 内置表 ∪ 覆盖表（覆盖优先）；再对每个角色名给出 resolve 结果样例。
+    let mut effective: BTreeMap<String, String> = builtin
+        .iter()
+        .filter_map(|row| {
+            Some((
+                row["role"].as_str()?.to_string(),
+                row["model"].as_str()?.to_string(),
+            ))
+        })
+        .collect();
+    for (role, model) in crate::agent::multi_strategy::role_model_overrides() {
+        effective.insert(role, model);
+    }
+    let effective_rows: Vec<Value> = effective
+        .iter()
+        .map(|(role, model)| json!({ "role": role, "model": model }))
+        .collect();
+    json!({
+        "builtin": builtin,
+        "configured": configured,
+        "effective": effective_rows,
+        "source": "config.yaml + builtin role table",
+    })
+}
+
+/// 确保进程内覆盖表与 `config.yaml` 的 `agent.roles` 同步（幂等；
+/// 每次读写 RPC 前调用，进程首次用到角色路由时自动拾取已持久化的配置）。
+fn ensure_agent_role_overrides_loaded() {
+    static LOADED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    if LOADED.get().is_some() {
+        return;
+    }
+    if let Ok(cfg) = Config::load() {
+        crate::agent::multi_strategy::set_role_model_overrides(&cfg.agent.roles);
+    }
+    let _ = LOADED.set(());
+}
+
+/// `agent.roles.get`（W3，只读）：内置角色路由表 + 用户覆盖 + 生效表。
+pub(crate) fn agent_roles_get(_ctx: &GatewayContext) -> Value {
+    ensure_agent_role_overrides_loaded();
+    match Config::load() {
+        Ok(cfg) => json!({ "ok": true, "roles": agent_roles_json(&cfg) }),
+        Err(error) => json!({
+            "ok": false,
+            "error": format!("角色路由配置读取失败: {error}"),
+        }),
+    }
+}
+
+/// `agent.roles.set`（W3）：整体替换 `agent.roles` 覆盖表。
+///
+/// 写入三同步：① 持久化到 `config.yaml`（`CONFIG_WRITE_LOCK` 下整段读改写）；
+/// ② 同步进程内覆盖表（下一句 `resolve_role_model` 立即生效，无需重启）；
+/// ③ 返回写入后的只读视图（与 get 同一形状，避免「改完不知道生效了没」）。
+pub(crate) fn agent_roles_set(_ctx: &GatewayContext, params: &Value) -> Value {
+    let Some(roles) = params.get("roles").and_then(Value::as_object) else {
+        return json!({
+            "ok": false,
+            "error": "roles 必填且必须是对象：{ \"reviewer\": \"模型名\", … }",
+        });
+    };
+    // 全员字符串校验：非字符串值拒绝（配置面不做静默类型转换）。
+    for (role, model) in roles {
+        if role.trim().is_empty() || model.as_str().map(str::trim).unwrap_or("").is_empty() {
+            return json!({
+                "ok": false,
+                "error": format!("角色路由 `{role}` 的模型名必须是非空字符串"),
+            });
+        }
+    }
+    let parsed: BTreeMap<String, String> = roles
+        .iter()
+        .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string()))
+        .collect();
+    let _guard = CONFIG_WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut cfg = match Config::load() {
+        Ok(cfg) => cfg,
+        Err(error) => {
+            return json!({
+                "ok": false,
+                "error": format!("配置读取失败，未应用角色路由: {error}"),
+            })
+        }
+    };
+    cfg.agent.roles = parsed;
+    if let Err(error) = cfg.save() {
+        return json!({
+            "ok": false,
+            "error": format!("角色路由保存失败: {error}"),
+        });
+    }
+    drop(_guard);
+    // 落盘成功后再同步进程内覆盖表（下一句 resolve_role_model 立即生效）。
+    crate::agent::multi_strategy::set_role_model_overrides(&cfg.agent.roles);
+    json!({
+        "ok": true,
+        "roles": agent_roles_json(&cfg),
     })
 }
 

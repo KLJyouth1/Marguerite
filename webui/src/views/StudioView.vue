@@ -1116,6 +1116,11 @@ async function retryBoot() {
   background: transparent;
   pointer-events: none;
 }
+.studio-stage__canvas :deep(.mode-switch) {
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--bg-elevated) 76%, transparent);
+  backdrop-filter: blur(14px) saturate(1.15);
+}
 .studio-stage__canvas :deep(.studio-canvas__label) {
   padding: 5px 10px;
   border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);

@@ -220,8 +220,14 @@
     bindToolbar();
     observeReveal();
     if (PAGE === 'works') {
+      /* 深链 ?work=<id> 自 2026-12-02 起由页面内的作品详情固定模板接管
+        （works.html 内嵌脚本 window.MargueriteWorkDetail，渲染 #work-detail 区块）。
+         此处不再自动弹出 modal，避免同一作品同屏出现两套详情；作品墙卡片
+         点击仍走 openListing modal，不改变既有交互。 */
       var deepWork = new URLSearchParams(location.search).get('work');
-      if (deepWork) setTimeout(function () { openListing(deepWork); }, 120);
+      if (deepWork && !(window.MargueriteWorkDetail && typeof window.MargueriteWorkDetail.show === 'function')) {
+        setTimeout(function () { openListing(deepWork); }, 120);
+      }
     }
   }
 

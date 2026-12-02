@@ -6,7 +6,7 @@ use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{json, Value};
 
-use crate::persistence::session::SessionInfo;
+use crate::persistence::session::{session_info_from_row, SESSION_INFO_COLUMNS, SessionInfo};
 
 /// 首屏只取够用的可寻址会话；不可寻址/零消息行仍在截断前过滤。
 pub fn list_sessions_page(
@@ -19,28 +19,14 @@ pub fn list_sessions_page(
     let mut offset = 0usize;
     let mut out = Vec::with_capacity(limit);
     while out.len() < limit {
-        let mut stmt = conn.prepare(
-            "SELECT session_id, summary, message_count, state, created_at, updated_at,
-                    tokens_used, project_path, reasoning_effort, context_window
-             FROM sessions WHERE message_count > 0
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {SESSION_INFO_COLUMNS} FROM sessions WHERE message_count > 0
+             AND archived_at IS NULL AND deleted_at IS NULL
              ORDER BY updated_at DESC LIMIT ?1 OFFSET ?2",
-        )?;
+        ))?;
         let rows = stmt.query_map(
             rusqlite::params![batch_size as i64, offset as i64],
-            |row| {
-                Ok(SessionInfo {
-                    session_id: row.get(0)?,
-                    summary: row.get(1)?,
-                    message_count: row.get::<_, i32>(2)? as usize,
-                    state: row.get(3)?,
-                    created_at: row.get(4)?,
-                    updated_at: row.get(5)?,
-                    tokens_used: row.get::<_, i32>(6)? as u32,
-                    project_path: row.get(7)?,
-                    reasoning_effort: row.get(8)?,
-                    context_window: row.get::<_, Option<i64>>(9)?.map(|v| v as u32),
-                })
-            },
+            session_info_from_row,
         )?;
         let mut read = 0usize;
         for row in rows {

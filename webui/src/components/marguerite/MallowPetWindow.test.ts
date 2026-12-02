@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 // MallowPetWindow.test.ts — Mallow 桌宠窗口组件自检。
 //
 // 用真实 DollCompanion.vue 挂载（不 stub 娃娃：本任务的要点就是复用它）。
@@ -7,6 +8,7 @@
 // Run: `npm run test -- MallowPetWindow`（独立 harness，见 review/harness）。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
 import MallowPetWindow from './MallowPetWindow.vue'
 import DollCompanion from './DollCompanion.vue'
 import type { MallowPetAgentEvent } from '../../composables/useMallowPet'
@@ -15,6 +17,7 @@ function mountPet(props: Record<string, unknown> = {}) {
   return mount(MallowPetWindow, {
     props: { ...props },
     attachTo: document.body,
+    global: { plugins: [i18n] },
   })
 }
 
@@ -57,6 +60,9 @@ describe('MallowPetWindow — 渲染与真实事件映射', () => {
   })
 
   it('未知事件不改变娃娃：仍是待机', async () => {
+    // 2026-11-30 Mallow 升级：把假时钟钉在下午 14:00——早上打开桌宠会打招呼
+    // （greeting 2 秒），那是预期行为，不是未知事件的影响；钉住时间才能只测未知事件。
+    vi.setSystemTime(new Date('2026-06-01T14:00:00'))
     const wrapper = mountPet()
     await wrapper.setProps({ agentEvent: { type: 'agent-teleported' } as unknown as MallowPetAgentEvent })
     expect(wrapper.findComponent(DollCompanion).props('state')).toBe('idle')
@@ -70,10 +76,18 @@ describe('MallowPetWindow — 渲染与真实事件映射', () => {
     expect(wrapper.find('[data-testid="mallow-pet-window"]').attributes('data-mode')).toBe('video')
   })
 
-  it('单击娃娃发出 open-chat，不改娃娃状态', async () => {
+  it('单击娃娃发出 open-chat，并摸摸头（petted 1.5 秒后回落）', async () => {
+    // 2026-11-30 Mallow 升级：点击娃娃在打开聊天的同时摸摸头（petted 1.5 秒），
+    // 不是“不改状态”——旧断言已按新行为更新。
+    // 2026-12-02：钉住白天时钟——深夜 23–5 点打开桌宠会进入 dozing（预期行为），
+    // petted 回落后落到 dozing 而非 idle；不钉时间则本用例每晚 23 点后必红。
+    vi.setSystemTime(new Date('2026-06-01T14:00:00'))
     const wrapper = mountPet()
     await wrapper.find('[data-testid="mallow-pet-drag"]').trigger('click')
     expect(wrapper.emitted('open-chat')).toHaveLength(1)
+    expect(wrapper.findComponent(DollCompanion).props('state')).toBe('petted')
+    vi.advanceTimersByTime(1500)
+    await wrapper.vm.$nextTick()
     expect(wrapper.findComponent(DollCompanion).props('state')).toBe('idle')
   })
 })

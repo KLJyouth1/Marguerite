@@ -45,7 +45,7 @@
           :aria-label="t(`glassLab.${def.labelKey}`)"
           @input="onInput(def.key, $event)"
         >
-        <output class="glass-lab__value">{{ glassParams[def.key] }}{{ def.unit === 'px' ? 'px' : '%' }}</output>
+        <output class="glass-lab__value">{{ glassParams[def.key] }} {{ def.unit === 'px' ? 'px' : '%' }}</output>
       </label>
     </div>
 

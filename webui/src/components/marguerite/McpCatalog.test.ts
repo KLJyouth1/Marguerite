@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * McpCatalog.test.ts — vitest-style tests for McpCatalog.vue.
  *

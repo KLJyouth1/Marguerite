@@ -26,7 +26,7 @@ vi.mock('@/components/device-twin/scene/DeviceTwinScene', () => ({
   },
 }))
 
-vi.mock('@/components/pet/detectPetRuntime', () => ({
+vi.mock('@/utils/webglCapability', () => ({
   detectWebGL: () => 'webgl2',
 }))
 

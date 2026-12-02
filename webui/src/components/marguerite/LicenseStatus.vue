@@ -134,8 +134,8 @@ const seatsText = computed(() => {
 <style scoped>
 .license-status {
   padding: 1rem 1.25rem;
-  border: 1px solid var(--line, #e5e0d8);
-  border-radius: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
 .license-status h2 {
   margin: 0 0 0.6rem;
@@ -143,7 +143,7 @@ const seatsText = computed(() => {
 }
 .license-status__state {
   margin: 0;
-  color: var(--text-2, #555);
+  color: var(--ink-soft);
   line-height: 1.7;
 }
 .license-status__list {
@@ -157,7 +157,7 @@ const seatsText = computed(() => {
   align-items: baseline;
 }
 .license-status__list dt {
-  color: var(--text-3, #777);
+  color: var(--ink-soft);
   font-size: 0.9rem;
   white-space: nowrap;
 }
@@ -168,11 +168,11 @@ const seatsText = computed(() => {
 .license-status__badge[data-license-status='expired'],
 .license-status__badge[data-license-status='revoked'],
 .license-status__badge[data-license-status='suspended'] {
-  color: #b3261e;
+  color: var(--danger-ink);
 }
 .license-status__hint {
   margin: 0.75rem 0 0;
-  color: var(--text-3, #777);
+  color: var(--ink-soft);
   font-size: 0.85rem;
   line-height: 1.7;
 }

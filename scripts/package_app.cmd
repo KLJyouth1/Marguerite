@@ -227,7 +227,9 @@ REM artifact_manifest.json BEFORE cargo tauri build consumes them.
 echo [4c] router artifact guard (scripts\check-lfs-models.py)...
 python "%REPO_ROOT%\scripts\check-lfs-models.py" "%TAURI_DIR%\resources\pyengine\src\opensquilla\squilla_router\models\v4.2_phase3_inference"
 if errorlevel 1 (
- echo [pkg][ERROR] router artifact guard failed (missing / LFS pointer / sha256 mismatch)
+ REM 230 行原文以 ")" 结尾，会被 cmd 当作 if 块的提前闭合括号，导致 231/232
+ REM 变成块外无条件执行（LFS 检查全绿也必死）。块内 echo 不用未转义的 ")"。
+ echo [pkg][ERROR] router artifact guard failed: missing or LFS pointer or sha256 mismatch
  echo [pkg][ERROR] re-run: git lfs pull, then python scripts\check-lfs-models.py
  exit /b 1
 )

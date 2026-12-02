@@ -1,10 +1,24 @@
 import { defineConfig, devices } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 import { bootOrchestraSeenStorage } from './e2e/bootSeen'
+import { P0_GATEWAY_PORT, P0_MIN_PASS } from './e2e/gate-contract'
 
 const chromiumExecutablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined
-const baseURL = process.env.OPENSQUILLA_WEBUI_BASE_URL || 'http://127.0.0.1:18791'
+// P0-0 约定：e2e 自起的隔离网关默认落 `18877`（`WEBUI_E2E_PORT` 可覆盖），与
+// `scripts/verify.sh` 的 `check_webui_e2e` 同一端口族 —— 避开用户自己的 `18790`
+// 常驻网关与开发用 `18791`。显式给了 `OPENSQUILLA_WEBUI_BASE_URL` 时以它为准。
+const e2eGatewayPort = Number(process.env.WEBUI_E2E_PORT) || P0_GATEWAY_PORT
+const baseURL =
+  process.env.OPENSQUILLA_WEBUI_BASE_URL || `http://127.0.0.1:${e2eGatewayPort}`
 const managedServer = process.env.OPENSQUILLA_PLAYWRIGHT_MANAGE_WEBUI || ''
+// P0-0 棘轮守卫：谁把 `WEBUI_E2E_BASELINE` 传到配置层，都不许低于承诺下限 ——
+// 棘轮只许收紧（现行基线在 scripts/verify.sh，当前 111）。
+const baselineFromEnv = process.env.WEBUI_E2E_BASELINE
+if (baselineFromEnv !== undefined && Number(baselineFromEnv) < P0_MIN_PASS) {
+  throw new Error(
+    `WEBUI_E2E_BASELINE=${baselineFromEnv} 低于 P0-0 承诺下限 ${P0_MIN_PASS}：棘轮只许收紧`,
+  )
+}
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const parsedBaseURL = new URL(baseURL)
 const gatewayPort = Number(

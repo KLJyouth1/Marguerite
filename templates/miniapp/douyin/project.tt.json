@@ -1,0 +1,10 @@
+{
+  "miniprogramRoot": "./",
+  "compileType": "miniapp",
+  "appid": "ttdummyappid",
+  "projectname": "marguerite-miniapp",
+  "setting": {
+    "es6": true,
+    "urlCheck": false
+  }
+}

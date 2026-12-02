@@ -5,7 +5,7 @@
      真正的跳过发生在 CodingWorkspace / OfficeStudio 的决策点，
      且每次跳过都由它们写审计记录（见接线文档）。 -->
 <template>
-  <section class="full-auth" data-testid="full-authorization-toggle" aria-label="完全授权">
+  <section class="full-auth" data-testid="full-authorization-toggle" :aria-label="t('fullAuthorizationToggle.x60')">
     <label class="full-auth__label">
       <input
         type="checkbox"
@@ -14,7 +14,7 @@
         :aria-describedby="enabled ? 'full-authorization-warning' : undefined"
         @change="onChange"
       />
-      完全授权（跳过审批卡）
+{{ t('fullAuthorizationToggle.x61') }}
     </label>
     <p class="full-auth__description">{{ description }}</p>
     <p
@@ -27,7 +27,7 @@
       {{ warningTitle }}：{{ warningBody }}
     </p>
     <p class="full-auth__audit" data-testid="full-authorization-audit-count">
-      已记录跳过的执行：{{ auditLog.length }} 次
+{{ t('fullAuthorizationToggle.x62') }} {{ auditLog.length }} {{ t('fullAuthorizationToggle.x63') }}
     </p>
   </section>
 </template>
@@ -39,7 +39,9 @@ import {
   FULL_AUTHORIZATION_WARNING_TITLE,
   useFullAuthorization,
 } from '../../composables/useFullAuthorization'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const fullAuth = useFullAuthorization()
 const enabled = fullAuth.enabled
 const auditLog = fullAuth.auditLog
@@ -68,6 +70,6 @@ defineExpose({
 .full-auth { display: flex; flex-direction: column; gap: 6px; }
 .full-auth__label { display: flex; gap: 6px; align-items: center; cursor: pointer; font-size: 13px; }
 .full-auth__description { color: var(--slate-400); font-size: 11px; margin: 0; line-height: 1.6; }
-.full-auth__warning { color: var(--amber, #b45309); font-size: 12px; margin: 0; line-height: 1.6; }
+.full-auth__warning { color: var(--amber); font-size: 12px; margin: 0; line-height: 1.6; }
 .full-auth__audit { color: var(--slate-400); font-size: 11px; margin: 0; }
 </style>

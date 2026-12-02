@@ -772,6 +772,8 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "sessions.patch",
     "sessions.preview",
     "sessions.reset",
+    "sessions.archive",
+    "sessions.restore",
     "sessions.subscribe",
     "sessions.unsubscribe",
     "providers.status",
@@ -2916,6 +2918,19 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         // base-branch 审查：解析 base 的 upstream（若领先）→ `git merge-base` →
         // 只审「实际会合入的改动」。直接 `git diff main` 会把上游提交算成你删的。
         "review.baseBranch" => crate::review::base_branch::review_base_branch(params),
+        // ── W1 红队盲审（`governance::critic`；进程内台账，离线确定性盲审预检）──
+        "review.start" => crate::governance::critic::rpc_start(params),
+        "review.get" => crate::governance::critic::rpc_get(params),
+        "review.list" => crate::governance::critic::rpc_list(params),
+        "review.resolve" => crate::governance::critic::rpc_resolve(params),
+        // ── W2 蓝图门（`governance::blueprint`；复杂/创意任务先审批后执行）──
+        "blueprint.analyze" => crate::governance::blueprint::rpc_analyze(params),
+        "blueprint.draft" => crate::governance::blueprint::rpc_draft(params),
+        "blueprint.get" => crate::governance::blueprint::rpc_get(params),
+        "blueprint.list" => crate::governance::blueprint::rpc_list(params),
+        "blueprint.approve" => crate::governance::blueprint::rpc_approve(params),
+        "blueprint.reject" => crate::governance::blueprint::rpc_reject(params),
+        "blueprint.revise" => crate::governance::blueprint::rpc_revise(params),
         // ── 线 B · 小程序工程生成器 ──────────────────────────────────────────
         // 三平台（wechat/douyin/alipay）模板经 include_str! 编译期内嵌，scaffold
         // 重跑同 root 恒不覆盖（overwritten 恒空）；diagnose/fix 走确定性规则集，
@@ -3342,6 +3357,8 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "sessions.patch" => sessions::sessions_patch(ctx, params),
         "sessions.preview" => sessions::sessions_preview(ctx, params),
         "sessions.reset" => sessions::sessions_reset(ctx, params),
+        "sessions.archive" => sessions::sessions_archive(ctx, params),
+        "sessions.restore" => sessions::sessions_restore(ctx, params),
         "sessions.subscribe" => sessions::sessions_subscribe(ctx, params),
         "sessions.unsubscribe" => sessions::sessions_unsubscribe(ctx, params),
         // ── 会话分支 / 恢复 / 回放（M2 / P0-2：纯 Rust，读写 sessions.db + 本地台账）──
@@ -3414,6 +3431,11 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "usage.taskCost" => crate::usage::task_cost(params),
         "usage.budget.get" => crate::usage::budget_get(params),
         "usage.budget.set" => crate::usage::budget_set(params),
+        // ── W4 长任务实时看板：run 级实时计数器快照（事件走 session.event.run_counters）──
+        "usage.runLive" => crate::usage::live_counters::rpc_run_live(params),
+        // ── W3 角色路由配置面（config.agent.roles + 进程内覆盖表）──
+        "agent.roles.get" => gateway_config::agent_roles_get(ctx),
+        "agent.roles.set" => gateway_config::agent_roles_set(ctx, params),
         // ── 三档模型分层 + 会话预算（5c；Rust 原生，持久化 ~/.marguerite/session_state.json）──
         // 与任务 2（会话级思考强度持久化）同生命周期、共用同一 SessionBudget 口径。
         "model.tier.get" => {
@@ -4674,6 +4696,9 @@ mod local_hub_contract_tests {
             "sessions.resume",
             "sessions.replay",
             "sessions.delete",
+            // 归档 / 回收站恢复：同样 Rust 原生（sessions.db + context 台账）。
+            "sessions.archive",
+            "sessions.restore",
             "sessions.timeline",
             "sessions.timeline.revert",
         ] {
@@ -5152,6 +5177,64 @@ mod r5_ledger_guard_tests {
     fn r5_guard_covers_all_new_methods() {
         assert_eq!(R5_METHODS.len(), 12);
         assert!(RUST_FIRST_METHODS.len() > R5_METHODS.len());
+    }
+}
+
+/// 智能体工程 W1/W2/W4 + W3 角色路由配置面的分派契约守卫：
+/// ① `SUPPORTED_METHODS` 声明（前端 `supportsMethod` 可见）② `dispatch_rust`
+/// 有匹配臂（宣称≠可达）③ 不命中任何 Python 侧车前缀（数据源是 Rust 进程内
+/// 台账，代理到侧车只会拿到 NOT_IMPLEMENTED）。
+#[cfg(test)]
+mod agent_governance_rpc_contract_tests {
+    use super::*;
+    use crate::gateway::protocol::SUPPORTED_METHODS;
+
+    const GOVERNANCE_METHODS: &[&str] = &[
+        // W1 红队盲审
+        "review.start",
+        "review.get",
+        "review.list",
+        "review.resolve",
+        "review.diff",
+        // W2 蓝图门
+        "blueprint.analyze",
+        "blueprint.draft",
+        "blueprint.get",
+        "blueprint.list",
+        "blueprint.approve",
+        "blueprint.reject",
+        "blueprint.revise",
+        // W4 长任务实时看板
+        "usage.runLive",
+        // W3 角色路由配置面
+        "agent.roles.get",
+        "agent.roles.set",
+    ];
+
+    #[test]
+    fn governance_methods_declared_reachable_and_rust_only() {
+        let src = include_str!("methods.rs");
+        for method in GOVERNANCE_METHODS {
+            assert!(
+                SUPPORTED_METHODS.contains(method),
+                "{method} 未在 SUPPORTED_METHODS 声明（前端 supportsMethod 会判 false）"
+            );
+            let arm = format!("\"{method}\" =>");
+            assert!(
+                src.contains(&arm),
+                "{method} 在 dispatch_rust 缺少匹配臂（宣称≠可达）"
+            );
+            assert!(
+                !is_python_method(method),
+                "{method} 数据源是 Rust 进程内台账，不得命中 Python 侧车前缀"
+            );
+        }
+    }
+
+    /// guard 自身不得退化成空集。
+    #[test]
+    fn governance_guard_covers_all_four_workstreams() {
+        assert_eq!(GOVERNANCE_METHODS.len(), 15);
     }
 }
 

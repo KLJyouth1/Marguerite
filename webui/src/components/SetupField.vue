@@ -7,7 +7,7 @@
     :data-show-when="showWhenAttr"
   >
     <div class="control-row__label-block">
-      <label class="control-row__label" :for="fieldId">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
+      <label class="control-row__label" :for="fieldId">{{ field.label }} {{ field.required ? ' *' : '' }}</label>
       <span v-if="field.description" class="control-row__desc">{{ field.description }}</span>
     </div>
     <div class="control-row__control">

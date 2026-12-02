@@ -51,6 +51,7 @@ const ArtifactsView = () => import('@/views/ArtifactsView.vue')
 const ReviewReportView = () => import('@/views/ReviewReportView.vue')
 const MiniappView = () => import('@/views/MiniappView.vue')
 const TeamBoardView = () => import('@/views/TeamBoardView.vue')
+const PetView = () => import('@/views/MallowPetView.vue')
 const DeviceTwinStage = () => import('@/components/device-twin/DeviceTwinStage.vue')
 
 export function defaultRootRedirect(): string {
@@ -95,10 +96,16 @@ export const sharedRoutes: RouteRecordRaw[] = [
   { path: '/chat/new',  name: 'chat-new',  component: ChatView,      meta: { title: 'Chat', icon: 'chat', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'chat' } },
   // Task workspace: the delivery-pipeline surface (steps + deliverables +
   // quality gate). It is a first-class Work destination (primary rail) so it is
-  // discoverable exactly like /skills, /cron and /usage — a URL-only route was
-  // effectively unreachable (no rail row, no push('/task') anywhere). It never
-  // becomes the landing page: defaultRootRedirect() still returns /chat.
-  { path: '/task',      name: 'task',      component: TaskWorkspaceView, meta: { title: 'Task', titleKey: 'task.title', group: 'Work', icon: 'listChecks', nav: 'primary', navOrder: 35, navLabelKey: 'task.title', platforms: ['web', 'desktop'] } },
+  // discoverable exactly like /skills, /cron and /usage. It is reachable via
+  // mode switch: Work 模式的 defaultRoute 就是 '/task'（workspaceMode.ts），
+  // WorkspaceModeSwitcher 会 router.push 到它。（2026-11-30 闭环审计 B-03：
+  // 旧注释“a URL-only route was effectively unreachable (no rail row, no
+  // push('/task') anywhere)”已过时。）It never becomes the landing page:
+  // defaultRootRedirect() still returns /chat.
+  // A-09（2026-11-30）：壳层皮肤。/task 挂 expressive skin 'task-ink'
+  //（webui/src/themes/task-ink/）：路由一切换，App.vue 的 useSurfaceSkin
+  // 就把 content 区换成纸面墨蓝壳（data-skin + 懒加载 skin.css）。
+  { path: '/task',      name: 'task',      component: TaskWorkspaceView, meta: { title: 'Task', titleKey: 'task.title', group: 'Work', icon: 'listChecks', nav: 'primary', navOrder: 35, navLabelKey: 'task.title', platforms: ['web', 'desktop'], skin: 'task-ink' } },
   // Task ledger: 一等 Work 目的地（navOrder 12，紧跟在顶部「新建任务」之后）。
   // 2026-11-02 A6：此前它只挂在折叠「工作」组里且标签叫「会话」，页面 H1 却是
   // 「任务」，点进去像换了一个概念。现在它以「任务记录」进入主 rail —— 同一个
@@ -154,7 +161,9 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // 同样收进 设置 → 扩展 → Graph（CTA 直达本页），侧栏不再重复。
   { path: '/graph', name: 'graph', component: GraphView, meta: { title: 'Graph', icon: 'gitBranch', platforms: ['web', 'desktop'] } },
   // 制片台：剧本 → 分镜 → 场务 → 提示词 → 生成 → 资产 → 画布（一体）。
-  { path: '/studio', name: 'studio', component: StudioView, meta: { title: 'Studio', titleKey: 'studio.view.title', group: 'Work', icon: 'play', nav: 'primary', navOrder: 37, navLabelKey: 'studio.view.title', platforms: ['web', 'desktop'], keepAlive: true } },
+  // A-09：壳层皮肤 'studio-amber'（webui/src/themes/studio-amber/），与
+  // 视频模式同一套琥珀暗室色板；路由切换即换壳（见 /task 注释）。
+  { path: '/studio', name: 'studio', component: StudioView, meta: { title: 'Studio', titleKey: 'studio.view.title', group: 'Work', icon: 'play', nav: 'primary', navOrder: 37, navLabelKey: 'studio.view.title', platforms: ['web', 'desktop'], keepAlive: true, skin: 'studio-amber' } },
   // ── 设计稿画布（人机同屏 / 多智能体协作，CRDT 并发）──
   // 与 /studio 同为「画面」类 Work 目的地，navOrder 37.5 紧贴 37。
   // keepAlive：画布持有视口（pan/zoom）、选区与本地 op 队列，离开重进不该重置。
@@ -173,6 +182,9 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // 娱乐目的地统一归 Extras（侧栏「全部工具 → 实验室」），并在 /games 与设置分区
   // 各留一个直达卡片；主 rail 只保留固定 4 条工作入口，不因内置游戏而膨胀。
   { path: '/riftstrike', name: 'riftstrike', component: RiftStrikeView, meta: { title: 'Rift Strike', titleKey: 'riftstrike.navLabel', group: 'Extras', icon: 'crosshair', navOrder: 25, navLabelKey: 'riftstrike.navLabel', platforms: ['web', 'desktop'], keepAlive: true } },
+  // ── 桌宠（MallowPetView：Mallow 娃娃，纯 SVG/CSS）── 归 Extras 实验组。鲸鱼娘及其
+  // 3D/粒子栈已整体移除，路由保留是为了让 /pet 的既有入口不断链。
+  { path: '/pet', name: 'pet', component: PetView, meta: { title: 'Pet', titleKey: 'petView.title', group: 'Extras', icon: 'sparkles', platforms: ['web', 'desktop'], keepAlive: true } },
   // ── 共享大脑 / Viky 数字生命体（PSI 意识引擎：八维情感 + Φ 存在感 + 相位节律 + 因果推理 + 知识资产）──
   // 归入 Observe 观测诊断分组——只读呈现真实引擎状态（brain.status）。
   { path: '/brain', name: 'brain', component: BrainView, meta: { title: 'Brain', group: 'Observe', icon: 'sparkles', nav: 'primary', navOrder: 83, platforms: ['web', 'desktop'] } },
@@ -200,10 +212,8 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // 归入 Observe 观测诊断分组，与 /harness（运行台账）同组互补。
   // 不设 keepAlive：轮询只在视图挂载期间运行，离开路由即卸载并清理定时器。
   { path: '/team-board', name: 'team-board', component: TeamBoardView, meta: { title: 'Team board', titleKey: 'team.board.title', group: 'Observe', icon: 'agents', nav: 'primary', navOrder: 97, navLabelKey: 'team.board.title', platforms: ['web', 'desktop'] } },
-  // ── 编队实验室（前端骨架 · 全 mock）── /control/formation：
-  // 开关 → 确定性编译 → 组织图 → 编排会话 → 预算与缓存，四个面在同一页演示。
-  // 不占主 rail、不设 keepAlive：它是可直接访问的演示深链，数据未接后端。
-  { path: '/formation', name: 'formation', component: () => import('@/features/formation/FormationView.vue'), meta: { title: 'Formation', platforms: ['web', 'desktop'] } },
+  // ── 编队实验室（FormationDock）── 契约见 FormationDock.test.ts：编队只嵌入
+  // Chat 壳层（App.vue 顶栏入口 + 浮层承载 FormationView），不注册独立路由页。
   // ── 我的文件（产物中心）── 跨会话聚合 artifacts.list { allSessions: true }。
   // 归入 Work 分组：与任务工作区同为「交付物在哪」的视图。
   { path: '/artifacts', name: 'artifacts', component: ArtifactsView, meta: { title: 'My files', titleKey: 'artifacts.title', group: 'Work', icon: 'folder', nav: 'primary', navOrder: 38, navLabelKey: 'artifacts.navLabel', platforms: ['web', 'desktop'], keepAlive: true } },
@@ -227,7 +237,9 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // ── 智能体与专家中心（预设智能体/专家库/蜂群规格）── 归入 Settings 系统/能力分组。
   { path: '/expert-center', name: 'expert-center', component: ExpertCenterView, meta: { title: 'Expert Center', group: 'Settings', icon: 'listChecks', nav: 'primary', navOrder: 85, platforms: ['web', 'desktop'] } },
   // ── 内置工作区编辑器（文件树 + 多标签文本编辑）── 归入 Operate 执行工具分组。
-  { path: '/editor', name: 'editor', component: WorkspaceEditorView, meta: { title: 'Editor', group: 'Operate', icon: 'fileCode', nav: 'primary', navOrder: 86, platforms: ['web', 'desktop'] } },
+  // A-09：壳层皮肤 'editor-mint'（webui/src/themes/editor-mint/），与
+  // 编程模式同一套深青薄荷色板；路由切换即换壳（见 /task 注释）。
+  { path: '/editor', name: 'editor', component: WorkspaceEditorView, meta: { title: 'Editor', group: 'Operate', icon: 'fileCode', nav: 'primary', navOrder: 86, platforms: ['web', 'desktop'], skin: 'editor-mint' } },
   // ── 浏览器驾驶舱（CDP 操控 / JS 控制台 / 截图点击 / 无障碍树）── 归入 Operate 执行工具分组。
   { path: '/browser-cockpit', name: 'browser-cockpit', component: BrowserCockpitView, meta: { title: 'Browser Cockpit', group: 'Operate', icon: 'appWindow', nav: 'primary', navOrder: 88, platforms: ['web', 'desktop'] } },
   // ── 应用自控（本应用 DOM 的语义化操控 + 全路由巡检）── 归入 Operate 执行工具分组。

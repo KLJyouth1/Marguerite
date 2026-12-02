@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * PhoneControlPanel.test.ts — App 端权限通道界面草稿：分级展示、
  * 状态只来自 props、P3 明确不做、授权按钮只发事件不改权限。
@@ -6,8 +7,10 @@
  *
  * Run: `npm run test:unit -- PhoneControlPanel`（独立 harness，见 review/harness）。
  */
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
+import zhHans from '@/locales/zh-Hans.json'
 import PhoneControlPanel from './PhoneControlPanel.vue'
 import { capabilityStatusLabel, phoneLevelLabel } from './phoneControl'
 import type { PhoneCapability } from './phoneControl'
@@ -56,9 +59,14 @@ const CAPABILITIES: PhoneCapability[] = [
 function mountPanel(props: Record<string, unknown> = {}) {
   return mount(PhoneControlPanel, {
     props: { capabilities: CAPABILITIES, ...props },
-    global: { stubs: { DollCompanion: DollStub } },
+    global: { plugins: [i18n], stubs: { DollCompanion: DollStub } },
   })
 }
+
+beforeEach(() => {
+  i18n.global.setLocaleMessage('zh-Hans', zhHans)
+  i18n.global.locale.value = 'zh-Hans'
+})
 
 describe('PhoneControlPanel — 未接线诚实态', () => {
   it('默认 backendWired=false：显示未接线说明，开始控制禁用', () => {

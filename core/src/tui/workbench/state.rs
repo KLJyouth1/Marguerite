@@ -1221,6 +1221,8 @@ impl WorkbenchState {
             EventType::AgentStarted | EventType::AgentStopped => {}
             // 鼠标集群轨迹帧由网关 RPC 发布，TUI 无对应视图状态，忽略。
             EventType::MouseCluster => {}
+            // 长任务实时看板（W4）：run 级用量计数快照由 Web UI 渲染，TUI 无对应视图状态，忽略。
+            EventType::RunCounters => {}
         }
     }
 }

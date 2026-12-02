@@ -71,7 +71,7 @@
                   :value="workspace.id"
                   :disabled="!workspace.available"
                 >
-                  {{ workspace.name }}{{ workspace.available ? '' : ` · ${t('cronSkills.panel.workspaceUnavailable')}` }}
+                  {{ workspace.name }} {{ workspace.available ? '' : ` · ${t('cronSkills.panel.workspaceUnavailable')}` }}
                 </option>
               </select>
               <div class="cron-field__hint">

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * WebAppTester.test.ts — 测试流程、断言列表、报告。
  *
@@ -6,8 +7,10 @@
  *
  * Run: `npm run test:unit -- WebAppTester`（独立 harness，见 review/harness）。
  */
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import i18n from '@/i18n'
+import zhHans from '@/locales/zh-Hans.json'
 import WebAppTester from './WebAppTester.vue'
 import { mapRunnerResults, summarizeResults } from './webAppTester'
 import type { AssertionResult, WebAppAssertion } from './webAppTester'
@@ -21,8 +24,14 @@ const ASSERTIONS: WebAppAssertion[] = [
 function mountTester(props: Record<string, unknown> = {}) {
   return mount(WebAppTester, {
     props: { targetUrl: 'http://localhost:4173/', assertions: ASSERTIONS, ...props },
+    global: { plugins: [i18n] },
   })
 }
+
+beforeEach(() => {
+  i18n.global.setLocaleMessage('zh-Hans', zhHans)
+  i18n.global.locale.value = 'zh-Hans'
+})
 
 describe('WebAppTester — 未接线时诚实', () => {
   it('没有 runner：显示未接线说明，运行后断言全部仍是“未跑”，无报告', async () => {

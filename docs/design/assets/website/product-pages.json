@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-25T03:54:02.240Z",
-  "source": "http://127.0.0.1:56623/product.html",
+  "generatedAt": "2026-12-02T08:34:10.347Z",
+  "source": "http://127.0.0.1:63306/product.html",
   "pages": [
     {
       "label": "product-1440",
@@ -8,18 +8,21 @@
         1440,
         1000
       ],
-      "title": "市场商品 — Marguerite",
-      "status": "数据来自 /api/market/catalog：当前 0 件已上架商品。",
-      "catalogVisible": true,
-      "catalogEmpty": "还没有已上架商品：审核通过并上架后会出现在这里。 回到首页",
-      "errorVisible": false,
+      "title": "加载失败 — Marguerite 市场",
+      "status": "",
+      "catalogVisible": false,
+      "catalogEmpty": "接口已连通，但当前没有已上架商品。这里不补占位条目。",
+      "errorVisible": true,
       "notFoundVisible": false,
       "detailVisible": false,
       "overflowX": false,
       "navMarket": true,
       "navAssets": true,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "label": "product-390",
@@ -27,19 +30,22 @@
         390,
         844
       ],
-      "title": "市场商品 — Marguerite",
-      "status": "数据来自 /api/market/catalog：当前 0 件已上架商品。",
-      "catalogVisible": true,
-      "catalogEmpty": "还没有已上架商品：审核通过并上架后会出现在这里。 回到首页",
-      "errorVisible": false,
+      "title": "加载失败 — Marguerite 市场",
+      "status": "",
+      "catalogVisible": false,
+      "catalogEmpty": "接口已连通，但当前没有已上架商品。这里不补占位条目。",
+      "errorVisible": true,
       "notFoundVisible": false,
       "detailVisible": false,
       "overflowX": false,
       "navMarket": true,
       "navAssets": true,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     }
   ],
-  "pass": true
+  "pass": false
 }

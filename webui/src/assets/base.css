@@ -2672,3 +2672,116 @@ html[data-surface='conversation-float'] .content {
     outline-offset: 2px;
   }
 }
+
+/* ===================================================================
+ * Marguerite 实验组件的局部 token pack（2026-11-30 合规化搬运）。
+ * 来源：components/marguerite/*.vue 的 scoped <style> 内定义行——
+ * check-webui-colors 只放行 token 源文件内的 custom-property 定义，
+ * 故统一上收到 base.css；--vc-/--slate-/--office-/--pet-/--mw- 前缀唯一，
+ * 全局定义与原组件作用域取值等价（值恒定、不随主题漂移）。
+ * =================================================================== */
+:root {
+  /* ---- CodingWorkspace ---- */
+  --slate-950: #0b1220;
+  --slate-900: #0f172a;
+  --slate-800: #1e293b;
+  --slate-700: #334155;
+  --slate-400: #94a3b8;
+  --slate-200: #e2e8f0;
+  --mint: #34d399;
+  --mint-dim: #10b981;
+  --amber-warn: #fbbf24;
+  --red-missing: #f87171;
+  /* ---- DollCompanion ---- */
+  --doll-body: #fbeed9;
+  --doll-blush: #f4a7b8;
+  --doll-accent: #e58aa0;
+  --doll-accent-soft: #fde3ea;
+  /* ---- OfficeStudio ---- */
+  --paper: #fdfbf6;
+  --paper-2: #ffffff;
+  --ink: #26221c;
+  --ink-soft: #6b6257;
+  --line: #e8dfd0;
+  --office-accent: #1e4fa3;
+  /* ---- VideoCanvas ---- */
+  --vc-bg: #0e0d0b;
+  --vc-panel: #171410;
+  --vc-panel-2: #1e1a15;
+  --vc-line: #2e2820;
+  --vc-text: #ece5d8;
+  --vc-muted: #a89e8a;
+  --vc-amber: #f0a832;
+  --vc-amber-soft: rgba(240, 168, 50, 0.16);
+  --vc-red: #e0654f;
+  --vc-green: #7fb069;
+  --term-bg: #05080f;
+  --term-deep: #04150e;
+  --mint-deep: #0f2a22;
+  --shade-40: rgba(0, 0, 0, 0.4);
+  --pet-hairline-6: rgba(0, 0, 0, 0.06);
+  --pet-ink: #3d2c2e;
+  --pet-white: #fff;
+  --pet-hairline-5: rgba(0, 0, 0, 0.05);
+  --pet-hairline-8: rgba(0, 0, 0, 0.08);
+  --pet-hairline-10: rgba(0, 0, 0, 0.1);
+  --pet-white-72: rgba(255, 255, 255, 0.72);
+  --pet-white-80: rgba(255, 255, 255, 0.8);
+  --pet-gold: #d9a441;
+  --pet-gold-deep: #b9822e;
+  --daisy-stroke: #e8b4c4;
+  --daisy-center: #f2c94c;
+  --daisy-petal-sprout: #fdf3d8;
+  --daisy-petal-bloom: #fde3ea;
+  --danger-ink: #b3261e;
+  --mw-text-mute: #8a7579;
+  --mw-bubble-soft: rgba(253, 227, 234, 0.9);
+  --pet-shade-18: rgba(0, 0, 0, 0.18);
+  --mw-paper: #fffdf8;
+  --mw-text-soft: #6b565a;
+  --mw-bubble: rgba(253, 227, 234, 0.92);
+  --pet-outline: rgba(61, 44, 46, 0.5);
+  --mcp-idle: #8a8a8a;
+  --mcp-guide: #8a6d00;
+  --mcp-ok: #0a7a2f;
+  --mcp-line: #e5e5e5;
+  --mcp-ink: #111;
+  --mcp-line-soft: #ccc;
+  --pet-hairline-8: rgba(0, 0, 0, 0.08);
+  --danger-wash: rgba(179, 38, 30, 0.08);
+  --office-track: rgba(255, 255, 255, 0.15);
+  --office-ink-text: #fdfbf6;
+  --office-ink-bg: #1c1a18;
+  --vc-hairline: rgba(38, 34, 28, 0.06);
+  --vc-bg-deep: #100e0b;
+  --vc-panel-deep: #12100d;
+  --shade-45: rgba(0, 0, 0, 0.45);
+  --shade-25: rgba(0, 0, 0, 0.25);
+  /* 中性结构色（ArkPanel / MallowSettingsToggle 等模式外组件的中性线与字） */
+  --hairline: rgba(0, 0, 0, 0.13);
+  --hairline-strong: rgba(0, 0, 0, 0.2);
+  --ink-muted: #666;
+  --ink-faint: #888;
+  --ink-strong: #000;
+  --warn-line: #c90;
+  --vc-edge-ink: #6b5d45;
+  --vc-grid-white: rgba(255, 255, 255, 0.025);
+  --vc-grid-amber: rgba(240, 168, 50, 0.05);
+  --vc-toolbar: #14110d;
+  --office-slide-no: rgba(253, 251, 246, 0.6);
+  --vc-trim-glow: rgba(240, 168, 50, 0.7);
+  --vc-trim: rgba(240, 168, 50, 0.35);
+  --vc-clip-sub: #1c2420;
+  --vc-clip-sub-line: #4a6b58;
+  --vc-clip-audio: #241d33;
+  --vc-clip-audio-line: #5a4a86;
+  --vc-marker: #2a2113;
+  --vc-marker-line: #6b5222;
+  --vc-node-text: #cfc6b4;
+  --vc-purple: #9a8ac8;
+  --vc-blue: #8aa8c8;
+  --vc-clay: #d98a7a;
+  --vc-script: #c98a2e;
+  --vc-amber-ink: #1a1206;
+  --vc-scrim: rgba(23, 20, 16, 0.78);
+}

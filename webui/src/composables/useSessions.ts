@@ -102,6 +102,10 @@ export interface SessionItem {
   live?: RawSessionLive | null
   /** 是否有回合尝试记录（false = 只有运行集合结论，没有历史起止） */
   attemptKnown?: boolean
+  /** 归档时间（毫秒）；null/缺省 = 未归档。归档会话从默认列表隐藏、可恢复 */
+  archivedAt?: number | null
+  /** 软删除时间（毫秒）；null/缺省 = 未删除。回收站 30 天保留期 */
+  deletedAt?: number | null
   contractGaps: string[]
   raw: RawSessionItem
 }
@@ -443,6 +447,8 @@ export function normalizeSessionItem(item: unknown): SessionItem | null {
     failure: normalizeFailure(raw.failure),
     live: normalizeLive(raw.live),
     attemptKnown: raw.attemptKnown === true,
+    archivedAt: timestampValue(raw.archivedAt) ?? timestampValue(raw.archived_at),
+    deletedAt: timestampValue(raw.deletedAt) ?? timestampValue(raw.deleted_at),
     contractGaps: Array.from(new Set(gaps)),
     raw,
   }
@@ -983,6 +989,72 @@ export function groupSessions(items: SessionItem[]): SessionGroup[] {
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
 }
 
+/* ── 会话私有域：滚动位置 + 未发送草稿缓存（PRD §2.2，P1）────────────────
+ *
+ * 三域归属：以下状态是**会话私有**（per-session-key），绝不进全局 store：
+ * 同一会话的滚动位置/草稿只属于那个会话；缓存键就是会话键，切走捕获、
+ * 切回恢复，互不泄漏。模块级 Map 只是宿主，不是全局共享状态 —— 键隔离
+ * 即域隔离（契约测试见 useSessions.viewMemory.test.ts）。
+ */
+
+/** 按会话键缓存的视图记忆：滚动位置 + 未发送草稿文本。 */
+export interface SessionViewMemory {
+  scrollTop: number
+  draft: string
+  savedAtMs: number
+}
+
+/** 缓存容量上限：足够覆盖一次长会话列表，超出后淘汰最早写入的会话。 */
+export const SESSION_VIEW_MEMORY_MAX_ENTRIES = 200
+
+const sessionViewMemory = new Map<string, SessionViewMemory>()
+
+function evictStaleSessionViewMemory(): void {
+  while (sessionViewMemory.size > SESSION_VIEW_MEMORY_MAX_ENTRIES) {
+    const oldest = sessionViewMemory.keys().next().value
+    if (oldest === undefined) return
+    sessionViewMemory.delete(oldest)
+  }
+}
+
+/**
+ * 捕获一个会话的视图记忆（切走前调用）。`memory` 为 null 时清除该会话的
+ * 缓存（例如草稿已被发送/丢弃，不应再恢复旧文本）。
+ */
+export function captureSessionViewMemory(
+  key: string,
+  memory: Omit<SessionViewMemory, 'savedAtMs'> | null,
+): void {
+  const trimmed = key.trim()
+  if (!trimmed) return
+  if (!memory) {
+    sessionViewMemory.delete(trimmed)
+    return
+  }
+  sessionViewMemory.set(trimmed, {
+    scrollTop: Number.isFinite(memory.scrollTop) ? memory.scrollTop : 0,
+    draft: memory.draft,
+    savedAtMs: Date.now(),
+  })
+  evictStaleSessionViewMemory()
+}
+
+/**
+ * 读取一个会话的视图记忆（切回后调用）。只读不取：同一会话再次切走时
+ * 还要覆盖写入；会话被删除/清空时由调用方显式 `captureSessionViewMemory(key, null)`。
+ */
+export function peekSessionViewMemory(key: string): SessionViewMemory | null {
+  const trimmed = key.trim()
+  if (!trimmed) return null
+  return sessionViewMemory.get(trimmed) || null
+}
+
+/** 清除单个会话的视图记忆（会话删除/清空后调用，防止旧草稿复活）。 */
+export function clearSessionViewMemory(key: string): void {
+  const trimmed = key.trim()
+  if (trimmed) sessionViewMemory.delete(trimmed)
+}
+
 export function useSessions(readCallOptions?: RpcCallOptions) {
   const rpc = useRpcStore()
   const sessionsList = ref<RawSessionListEntry[]>([])
@@ -1238,4 +1310,41 @@ export async function patchReasoningSettings(
     reasoningEffort: effort ? effort : null,
     contextWindow: numberValue(data?.contextWindow),
   }
+}
+
+/* ── 归档 / 回收站（P1 会话架构）：动作类辅助，与 patchReasoningSettings 同型 ──
+ *
+ * 三域归属：动作调用无状态（不持有任何会话/工作区数据）；返回值只回包給调用方。
+ */
+
+/** ArchiveSessionsResponse：`changed` 是后端确认落库的键集合。 */
+export interface ArchiveSessionsResponse {
+  ok?: boolean
+  error?: string
+  changed?: string[]
+  errors?: unknown[]
+}
+
+/** RestoreSessionsResponse：`restored` 是后端确认恢复（deleted_at 已清除）的键集合。 */
+export interface RestoreSessionsResponse {
+  ok?: boolean
+  error?: string
+  restored?: string[]
+  errors?: unknown[]
+}
+
+/** 归档 / 取消归档（sessions.archive；archived=false 即取消归档）。 */
+export async function archiveSessions(keys: string[], archived: boolean): Promise<ArchiveSessionsResponse> {
+  const rpc = useRpcStore()
+  const uniqueKeys = [...new Set(keys.map(key => key.trim()).filter(Boolean))]
+  if (uniqueKeys.length === 0) return { ok: true, changed: [] }
+  return rpc.call<ArchiveSessionsResponse>('sessions.archive', { keys: uniqueKeys, archived })
+}
+
+/** 从回收站恢复软删除的会话（sessions.restore，清除 deleted_at）。 */
+export async function restoreSessions(keys: string[]): Promise<RestoreSessionsResponse> {
+  const rpc = useRpcStore()
+  const uniqueKeys = [...new Set(keys.map(key => key.trim()).filter(Boolean))]
+  if (uniqueKeys.length === 0) return { ok: true, restored: [] }
+  return rpc.call<RestoreSessionsResponse>('sessions.restore', { keys: uniqueKeys })
 }

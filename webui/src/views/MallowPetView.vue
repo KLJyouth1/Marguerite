@@ -47,12 +47,23 @@ function onVisibilityChange(): void {
   petWindowRef.value?.restorePet()
 }
 
+/**
+ * 悬浮窗是独立 webview，主窗口的 AppContextMenu 不在这里，浏览器原生右键菜单
+ * 会直接漏出来。娃娃根节点的 @contextmenu.prevent 只覆盖娃娃本体，空白区仍需
+ * 窗口级兜底（与已退役的 PetOverlayView 同一契约，守卫见 AppContextMenu.suppression.test.ts）。
+ */
+function suppressNativeContextMenu(ev: Event): void {
+  ev.preventDefault()
+}
+
 onMounted(() => {
   document.addEventListener('visibilitychange', onVisibilityChange)
+  window.addEventListener('contextmenu', suppressNativeContextMenu)
 })
 
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
+  window.removeEventListener('contextmenu', suppressNativeContextMenu)
 })
 </script>
 

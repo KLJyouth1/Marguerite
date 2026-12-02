@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * BrowserControlPanel.test.ts — 代理侧栏 + 控制权交接 + 任务卡片。
  *
@@ -6,8 +7,10 @@
  *
  * Run: `npm run test:unit -- BrowserControlPanel`（独立 harness，见 review/harness）。
  */
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
+import zhHans from '@/locales/zh-Hans.json'
 import BrowserControlPanel from './BrowserControlPanel.vue'
 import type { AgentTaskItem } from '../../composables/useAgentControl'
 
@@ -26,9 +29,14 @@ const TASKS: AgentTaskItem[] = [
 function mountPanel(props: Record<string, unknown> = {}) {
   return mount(BrowserControlPanel, {
     props: { tasks: TASKS, ...props },
-    global: { stubs: { DollCompanion: DollStub } },
+    global: { plugins: [i18n], stubs: { DollCompanion: DollStub } },
   })
 }
+
+beforeEach(() => {
+  i18n.global.setLocaleMessage('zh-Hans', zhHans)
+  i18n.global.locale.value = 'zh-Hans'
+})
 
 describe('BrowserControlPanel — 未接线时的诚实状态', () => {
   it('默认 backendWired=false：显示未接线说明，开始控制禁用', () => {

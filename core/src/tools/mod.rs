@@ -22,8 +22,14 @@ pub mod git;
 pub mod image_gen;
 pub mod macros;
 pub mod manim_video;
+/// 分层图像编辑契约（layered）：spec 校验 + 三件套命名 + sha256 台账 + 背景字节级门禁。
+/// 像素管线在 scripts/psd_layerize.py（pytoshop 路线），这里只做编排与门禁。
+pub mod layered;
 pub mod media;
 pub mod media_edit;
+/// 统一媒体工作流契约：节点契约 + DAG 禁环/schema 覆盖 + 三级失败分支 + 断点续跑
+/// + 运行证据门禁 + 超分三档诚实标注（画布是编排层，不是第五个执行引擎）。
+pub mod media_workflow;
 pub mod ooxml;
 /// 图片 OCR 工具（`ocr_image` / `ocr_screen`）：引擎在 `vision::system_ocr`，
 /// 这里只做工具面包装与路径收敛。

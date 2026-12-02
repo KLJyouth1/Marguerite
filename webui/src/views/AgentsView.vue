@@ -251,7 +251,7 @@
               <template v-else>
                 <button class="btn btn--ghost" @click="onCancelEdit">{{ t('common.cancel') }}</button>
                 <button class="btn btn--primary" :disabled="!isDirty || saving" @click="onSave">
-                  {{ t('console.agents.saveChanges') }}{{ isDirty ? ' &bull;' : '' }}
+                  {{ t('console.agents.saveChanges') }} {{ isDirty ? ' &bull;' : '' }}
                 </button>
               </template>
             </div>

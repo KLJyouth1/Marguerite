@@ -2018,6 +2018,7 @@ async fn probe_android() -> ToolchainTargetProbe {
 /// - 候选命中只报 `partial`（见 `wechat_state_for_candidate_hit`）；候选
 ///   未命中报 `missing`，但 detail 必须写明“候选路径未经实测确认，可能漏检”。
 /// - 不查 PATH 里的 `cli`：`cli` 这个名字太通用，误报风险高于收益。
+///
 /// Windows 实测确认后，把核实过的路径替换本表，并在实现说明里记录实测结果。
 const WECHAT_DEVTOOLS_CANDIDATE_DIRS: &[&str] = &[
     // Windows 默认安装位置（候选，未实测确认）。

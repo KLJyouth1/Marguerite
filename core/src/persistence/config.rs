@@ -747,6 +747,17 @@ pub struct PermissionsConfig {
     pub default_mode: String,
 }
 
+/// 智能体配置段（`agent.*`）。
+///
+/// `roles` 是角色 → 模型偏好覆盖表（W3 角色路由配置面）：键为角色名（保存原样，
+/// 运行时经 `normalize_role` 归一），值为模型名。命中覆盖表时优先于内置角色表；
+/// 空段 = 全部走 `multi_strategy::builtin_role_route_table` 内置偏好。
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AgentConfig {
+    #[serde(default)]
+    pub roles: std::collections::BTreeMap<String, String>,
+}
+
 /// 主配置结构体
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Config {
@@ -780,6 +791,9 @@ pub struct Config {
     /// 既存不住也读不回，表现为「开了完全权限仍然弹审批」（2026-11-08 真机）。
     #[serde(default)]
     pub permissions: PermissionsConfig,
+    /// 智能体段（`agent.roles`：角色 → 模型偏好覆盖表，W3 角色路由配置面）。
+    #[serde(default)]
+    pub agent: AgentConfig,
     /// 日志配置
     #[serde(default)]
     pub log: LogConfig,

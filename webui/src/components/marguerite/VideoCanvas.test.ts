@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * VideoCanvas.test.ts — 三方合并后 VideoCanvas.vue 的测试（37 项源测试 + 2 项合并新增 = 39 项）。
  *
@@ -17,6 +18,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
+import zhHans from '@/locales/zh-Hans.json'
 import VideoCanvas from './VideoCanvas.vue'
 import type { VideoNode } from './VideoCanvas.vue'
 
@@ -31,7 +34,10 @@ type CanvasVmMerged = {
 }
 
 function mountCanvasA(props: Record<string, unknown> = {}) {
-  return mount(VideoCanvas, { props: { projectTitle: 'Test project', ...props } })
+  return mount(VideoCanvas, {
+    props: { projectTitle: 'Test project', ...props },
+    global: { plugins: [i18n] },
+  })
 }
 
 /** Minimal seed that mirrors the component's own seed shape. */
@@ -362,7 +368,10 @@ type CanvasVmDesign = {
 }
 
 function mountCanvasDesign() {
-  return mount(VideoCanvas, { props: { projectTitle: 'Test project' } })
+  return mount(VideoCanvas, {
+    props: { projectTitle: 'Test project' },
+    global: { plugins: [i18n] },
+  })
 }
 
 describe('VideoCanvas — generation status (ref #2)', () => {
@@ -410,6 +419,8 @@ describe('VideoCanvas — generation status (ref #2)', () => {
 
 describe('VideoCanvas — trajectory cards (ref §5.2)', () => {
   it('storyboard panels show step numbers and a copy action', () => {
+    i18n.global.setLocaleMessage('zh-Hans', zhHans)
+    i18n.global.locale.value = 'zh-Hans'
     const w = mountCanvasDesign()
     const panel = w.find('[data-testid="storyboard-panel-node-shot-1"]')
     expect(panel.exists()).toBe(true)
@@ -420,6 +431,9 @@ describe('VideoCanvas — trajectory cards (ref §5.2)', () => {
   it('copy without a clipboard honestly reports unavailable (jsdom has none)', async () => {
     const w = mountCanvasDesign()
     const vm = w.vm as unknown as CanvasVmDesign
+    // happy-dom ships a navigator.clipboard, jsdom does not. Remove it so the
+    // "clipboard unavailable" fallback is actually the branch under test.
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
     expect((navigator as unknown as { clipboard?: unknown }).clipboard).toBeUndefined()
     vm.copyStep('node-shot-1')
     await w.vm.$nextTick()
@@ -467,7 +481,7 @@ type CanvasVmGen = {
 }
 
 function mountCanvasGen() {
-  return mount(VideoCanvas, { attachTo: document.body })
+  return mount(VideoCanvas, { attachTo: document.body, global: { plugins: [i18n] } })
 }
 
 function nodeStatusGen(wrapper: ReturnType<typeof mountCanvasGen>, id: string) {
@@ -525,7 +539,10 @@ describe('VideoCanvas — markNodeGenerating（本次新增）', () => {
 
 describe('VideoCanvas — 合并契约（ModesView 三方合并版的全部约定）', () => {
   it('暴露合并版 ModesView + useVideoGeneration 需要的全部接口', () => {
-    const wrapper = mount(VideoCanvas, { props: { projectTitle: 'Test project' } })
+    const wrapper = mount(VideoCanvas, {
+    props: { projectTitle: 'Test project' },
+    global: { plugins: [i18n] },
+  })
     const vm = wrapper.vm as unknown as CanvasVmMerged
     // props：initialNodes / initialLinks 由 A 批与生成版测试覆盖；这里只验 expose 面。
     expect(Array.isArray(vm.nodes)).toBe(true)
@@ -538,7 +555,10 @@ describe('VideoCanvas — 合并契约（ModesView 三方合并版的全部约�
   })
 
   it('重生成路径：regenerate → markNodeGenerating → 状态 generating 且发 project-changed、状态栏跟进', async () => {
-    const wrapper = mount(VideoCanvas, { props: { projectTitle: 'Test project' } })
+    const wrapper = mount(VideoCanvas, {
+    props: { projectTitle: 'Test project' },
+    global: { plugins: [i18n] },
+  })
     const vm = wrapper.vm as unknown as CanvasVmMerged
     vm.markNodeReady('node-shot-1', ['shot-1.png'])
     await wrapper.vm.$nextTick()

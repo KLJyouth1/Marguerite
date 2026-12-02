@@ -4,7 +4,7 @@
 >
 > 证据标记沿用 [HarnessMM 整合方案](./2026-11-06-harnessmm-integration-plan.md) §0：`[obs]` 本轮读码核对 ｜ `[run]` 本轮实跑并取得退出码 ｜ `[web]` 公开资料转述 ｜ `[hyp]` 待验证假设 ｜ `[plan]` 打算做。
 >
-> 关联：[Harness 演进架构](./harness-evolution-architecture.md)（本文的演化面不另起炉灶）｜[治理层门禁接线](./2026-11-07-governance-gate-wiring.md)（本文 P0 沿用其「可达性 × 可见度」判据）｜[记忆系统](../memory.md)｜[回合预算](../turn-budget.md)。
+> 关联：`[Harness 演进架构](./harness-evolution-architecture.md)`（本文的演化面不另起炉灶）｜[治理层门禁接线](./2026-11-07-governance-gate-wiring.md)（本文 P0 沿用其「可达性 × 可见度」判据）｜[记忆系统](../memory.md)｜`[回合预算](../turn-budget.md)`。
 
 ## 0. 一段话结论
 
@@ -38,7 +38,7 @@ J-Space 值得借的**不是跑分，是拆法**：它把「防走神」拆成�
 | 工作账本（P1 新增） | [`harness/working_ledger.rs`](../../core/src/harness/working_ledger.rs)：五槽只读投影；`Verified` 只收带独立验证者的证据；`PassTier` 由任务分档推导，`fast` 档不建账本 | [`orchestration/mod.rs`](../../core/src/orchestration/mod.rs) 的 `record_working_ledger`（`dispatch` 收口时写入）；[`gateway/harness_rpc.rs`](../../core/src/gateway/harness_rpc.rs) 的 `harness_working_ledger`（只读 RPC）；[`WorkingLedgerStrip.vue`](../../webui/src/components/chat/WorkingLedgerStrip.vue)（对话页账本条）；`scripts/check_wiring_claims.py` 把两个消费点登记为绊线 | 已接线到界面 `[run]`；只在回合收口投影一次，未注入模型上下文（缺口 G1 未动） |
 | 记忆与知识库注入 | [`gateway/chat.rs::memory_stable_prefix_with_layers`](../../core/src/gateway/chat.rs#L2512-L2532)：多路并行召回合并为单一稳定 System 前缀，总预算 1200 估算 token，拼装顺序固定以保 KV 缓存，含知识库层与新会话首轮交接 | 主对话路径 | 已接线 |
 | 记忆候选台账 | `memory/candidate.rs`；[memory.md](../memory.md) 记录了 hit@5、误注入等 A/B，未达门槛的滚动摘要与分层稀疏层默认关闭 | — | 证据纪律已在 |
-| 回合预算 | [`agent/turn_budget.rs`](../../core/src/agent/turn_budget.rs)（见 [turn-budget.md](../turn-budget.md)）：三档基线、有进展才扩容、只对病态循环止损 | 主对话路径 | 已接线 |
+| 回合预算 | [`agent/turn_budget.rs`](../../core/src/agent/turn_budget.rs)（见 `[turn-budget.md](../turn-budget.md)`）：三档基线、有进展才扩容、只对病态循环止损 | 主对话路径 | 已接线 |
 | 压缩 / 交接 / 开场简报 | `context/compaction.rs`、`context/handoff.rs`（1400 字符）、`context/continuity.rs`（1200 字符） | `chat.rs` 在新会话首轮注入交接 | 已接线 |
 | 演化 | [`harness/meta.rs`](../../core/src/harness/meta.rs#L1-L30)：监控 → 诊断 → 规划 → 沙箱评估 → 版本闭环，默认不自动上线；另有 `harness_evo` | `selfevolve.*` RPC | 机制在，缺机制级开关 |
 | 机制开关 | `core/src` 内 `消融|ablation|kill_switch|feature_flag` 共 5 处命中、分布 4 个文件 | 本轮未逐条阅读 | 是否成体系**未核实** |
@@ -139,7 +139,7 @@ J-Space 值得借的**不是跑分，是拆法**：它把「防走神」拆成�
 
 ### 3.5 演化面：先能消融，再谈学习
 
-- **复用**：[Harness 演进架构](./harness-evolution-architecture.md)已经定了「不另造第三套自进化系统」，本节的演化落在它的提案 → 探针 → 评审 → 灰度链路上。
+- **复用**：`[Harness 演进架构](./harness-evolution-architecture.md)`已经定了「不另造第三套自进化系统」，本节的演化落在它的提案 → 探针 → 评审 → 灰度链路上。
 - **新增（部分实现 `[run]`）**：具名的 `harness.profile` 机制档位（`fast / full / loop` 与该档实际开启的机制），账本快照带同一份机制标签，A/B 可按标签分组。仍未做：门面接线的运行台账级打标（生产上还没有经 `Harness` 的 run，见 §5 P0 行）。
 
 ## 4. 指标与基线合同（预登记，本轮未测量）

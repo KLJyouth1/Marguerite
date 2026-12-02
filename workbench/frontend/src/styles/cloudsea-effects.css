@@ -1,0 +1,90 @@
+/* =====================================================================
+   Cloudsea effects — 云海主题效果层（STYLE-BRIEF §4）
+   ---------------------------------------------------------------------
+   玻璃面板、天空渐变（淡蓝 → Petal → 金色地平线）、云海层、
+   雏菊纹样背景、Mallow 呼吸。全部只引用 --cs-* 变量。
+   注意：渐变 / 辉光 / 玻璃拟态在 Bloom 旧体系中被禁，本文件是
+   Noah 2026-11-29 23:12 PST 明确下令的例外，只限云海主题层，
+   旧 tokens.css / global.css 的值未动。
+   ===================================================================== */
+
+/* ---- 天空渐变：淡蓝 → Petal → 金色地平线 ----
+   用法：挂在应用根容器或标题栏（B 的 App.tsx / CloudseaBackdrop）。 */
+.cs-sky {
+  background: linear-gradient(
+    180deg,
+    var(--cs-sky-top) 0%,
+    var(--cs-sky-mid) 55%,
+    var(--cs-horizon) 100%
+  );
+}
+[data-theme='dark'] .cs-sky {
+  background: linear-gradient(
+    180deg,
+    var(--cs-sky-top) 0%,
+    var(--cs-sky-mid) 55%,
+    var(--cs-horizon) 100%
+  );
+}
+
+/* ---- 玻璃面板 ---- */
+.cs-glass {
+  background: var(--cs-surface-glass);
+  border: 1px solid var(--cs-glass-border);
+  border-radius: var(--cs-radius-2);
+  box-shadow: var(--cs-shadow-soft);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.cs-glass--strong {
+  background: var(--cs-surface-glass-strong);
+}
+.cs-glass--glow {
+  box-shadow: var(--cs-shadow-soft), var(--cs-glow-gold);
+}
+
+/* ---- 云海层：底部云雾带（配合 .cs-clouds 的流动云团） ----
+   用法：天空渐变容器内的底层 div，aria-hidden。 */
+.cs-cloudsea {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 38%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 90% at 50% 115%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 62%),
+    radial-gradient(ellipse 50% 70% at 18% 120%, var(--cs-lavender-soft) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 70% at 84% 120%, var(--cs-horizon) 0%, transparent 65%);
+}
+
+/* ---- 雏菊纹样背景：纯 CSS 径向圆点阵列拼成的雏菊点缀 ----
+   白瓣 + 金心以径向渐变点阵表现，无图片、无 SVG 依赖；
+   仅作低对比装饰，opacity 极低，不抢正文。 */
+.cs-daisy-pattern {
+  background-image:
+    radial-gradient(circle 3px at 24px 24px, var(--cs-daisy-heart) 0 3px, transparent 4px),
+    radial-gradient(circle 9px at 24px 24px, rgba(255, 255, 255, 0.85) 0 9px, transparent 10px),
+    radial-gradient(circle 3px at 96px 72px, var(--cs-daisy-heart) 0 3px, transparent 4px),
+    radial-gradient(circle 9px at 96px 72px, rgba(255, 255, 255, 0.7) 0 9px, transparent 10px);
+  background-size: 120px 96px;
+  background-repeat: repeat;
+}
+
+/* ---- Mallow 呼吸（效果层挂钩，动画本体在 cloudsea-motion.css） ----
+   用法：<div class="cs-mallow cs-breathe">…Mallow SVG…</div>。
+   .cs-mallow 只给尺寸与居中，不规定长相（长相由 B 的 MallowApp.tsx 定）。 */
+.cs-mallow {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.cs-mallow--rail { width: 36px; height: 36px; }
+.cs-mallow--splash { width: 72px; height: 72px; }
+
+/* ---- 减弱动效：呼吸随动效类一并停掉（与 cloudsea-motion.css 一致） ---- */
+@media (prefers-reduced-motion: reduce) {
+  .cs-mallow {
+    animation: none !important;
+  }
+}

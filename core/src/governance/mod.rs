@@ -9,8 +9,10 @@
 //! 降级阶梯 + 质量指标。它默认关闭（`MARGUERITE_RELIABILITY_ENGINE`），不接管现有编排回路。
 
 pub mod brief;
+pub mod blueprint;
 pub mod completion_gate;
 pub mod constitution;
+pub mod critic;
 pub mod decisions;
 pub mod decompose;
 pub mod degradation_ladder;

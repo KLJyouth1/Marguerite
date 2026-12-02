@@ -10,6 +10,10 @@
  *   - 其他失败 → 显示状态码；网络不可达 → 写“接口不可达”。
  *   - 空 → 空态“暂无用量记录”，不补示例数据。
  *   - 接口返回了但某个字段缺失 → 该格写“接口未返回该字段”，不猜、不补 0。
+ * 积分口径（P3 接线，2026-11-30）：接口返回 `credits` 块时只显示积分，
+ * 不显示 token（底层账本仍是 token，换算由后端按公布换算表做，前端不
+ * 算、不写换算率）；接口没给 `credits`（旧后端）时保持原有 token 展示，
+ * 不编造积分数字。分项自带 `credits` 子对象时同样只显示积分。
  */
 (function () {
   'use strict';
@@ -21,6 +25,13 @@
     { key: 'used', label: '已用' },
     { key: 'limit', label: '额度' },
     { key: 'remaining', label: '剩余' },
+  ];
+
+  /** 积分汇总的字段（P3）：接口给了 credits 块时只显示这些，不显示 token。 */
+  var CREDITS_FIELDS = [
+    { key: 'used', label: '已用积分' },
+    { key: 'limit', label: '积分额度' },
+    { key: 'remaining', label: '剩余积分' },
   ];
 
   /** 分项表的列：每一格都只渲染接口实际返回的值。 */
@@ -75,6 +86,22 @@
   function renderTotals(data) {
     var host = $('[data-usage-totals]');
     if (!host) return;
+    var credits = data.credits || null;
+    if (credits) {
+      /* P3 积分口径：接口给了积分块就只显示积分，不显示 token；
+         数字全部来自接口，本文件不算、不写换算率。 */
+      var creditsHtml = '<dl class="usage-totals">';
+      CREDITS_FIELDS.forEach(function (field) {
+        creditsHtml += '<div><dt>' + field.label + '</dt><dd>' + text(credits[field.key]) + '</dd></div>';
+      });
+      creditsHtml += '<div><dt>单位</dt><dd>' + text(credits.unit) + '</dd></div>';
+      creditsHtml += '</dl>';
+      if (credits.basis) {
+        creditsHtml += '<p class="usage-note">' + credits.basis + '</p>';
+      }
+      host.innerHTML = creditsHtml;
+      return;
+    }
     var totals = data.totals || data.summary || null;
     var unit = data.unit || (totals && totals.unit) || null;
     if (!totals) {
@@ -88,6 +115,18 @@
     html += '<div><dt>单位</dt><dd>' + text(unit) + '</dd></div>';
     html += '</dl>';
     host.innerHTML = html;
+  }
+
+  /** 分项某格的值：分项自带 credits 子对象时只显示积分，不显示 token。 */
+  function itemCell(item, key) {
+    var credits = item && item.credits;
+    if (credits && (key === 'used' || key === 'limit' || key === 'remaining')) {
+      return credits[key];
+    }
+    if (credits && key === 'unit') {
+      return credits.unit || '积分';
+    }
+    return item[key];
   }
 
   function renderItems(items, noItemsField) {
@@ -109,7 +148,7 @@
     items.forEach(function (item) {
       html += '<tr>';
       ITEM_COLUMNS.forEach(function (col) {
-        html += '<td>' + text(item[col.key]) + '</td>';
+        html += '<td>' + text(itemCell(item, col.key)) + '</td>';
       });
       html += '</tr>';
     });

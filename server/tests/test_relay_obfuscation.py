@@ -75,6 +75,7 @@ def _reset_transport_and_sleeper(relay):
     relay.TEST_TRANSPORT = None
     relay.SLEEPER = original_sleeper
     relay.reset_obfuscation_state()
+    relay.reset_circuit_breaker()
 
 
 def _enable(monkeypatch, **extra):

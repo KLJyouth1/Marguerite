@@ -17,7 +17,7 @@ import pytest
 
 from app.auth import hash_password
 from app.db import connect
-from test_license import invite_for
+from tests.test_license import invite_for
 
 PASSWORD = "license-api-password"
 

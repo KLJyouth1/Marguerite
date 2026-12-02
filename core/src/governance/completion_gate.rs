@@ -251,6 +251,37 @@ impl RequiredArtifactsReport {
     pub fn all_ok(&self) -> bool {
         self.missing.is_empty() && self.empty.is_empty() && self.invalid.is_empty()
     }
+
+    /// 人类可读汇总：缺失 / 为空 / 容器非法三类逐项列出；全部通过时回显计数。
+    /// 供计划运行器把「产物未通过容器核验」的失败原因写进步骤 summary / 错误事件。
+    pub fn human_summary(&self) -> String {
+        if self.all_ok() {
+            return format!("{} 项必需产物全部通过核验", self.required.len());
+        }
+        let mut parts: Vec<String> = Vec::new();
+        if !self.missing.is_empty() {
+            parts.push(format!(
+                "缺失 {} 项（{}）",
+                self.missing.len(),
+                self.missing.join(", ")
+            ));
+        }
+        if !self.empty.is_empty() {
+            parts.push(format!(
+                "空文件 {} 项（{}）",
+                self.empty.len(),
+                self.empty.join(", ")
+            ));
+        }
+        if !self.invalid.is_empty() {
+            parts.push(format!(
+                "容器非法 {} 项（{}）",
+                self.invalid.len(),
+                self.invalid.join(", ")
+            ));
+        }
+        parts.join("；")
+    }
 }
 
 /// 完成门禁裁决结果。

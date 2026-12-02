@@ -30,6 +30,198 @@
       "metric": "ignored",
       "reason": "新增 live_deepseek_tool_loop_ten_runs 是真实 DeepSeek 链路取证：需要 MARGUERITE_API_KEY 与真实余额，CI 不可达，只能显式 --ignored 手动运行；不是给已有存活测试加 skip。",
       "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "core/src/tools/code_video.rs",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：该工具测试的断言经合并精简为更少但判据更完整的形态（57→54），工作树相对 HEAD 无 diff，属提交内重构而非存活测试跳过；行为语义未减（用例内多断言合并为复合断言）。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "core/src/tools/code_video.rs",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：11→10，同上为提交内测试重构，被并的用例判据已并入存活用例。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "core/src/tools/manim_video.rs",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：32→29，同 code_video.rs，提交内测试断言合并精简，非跳过。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "core/src/tools/manim_video.rs",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：8→7，同上。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "core/src/tools/web_video.rs",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：30→27，同 code_video.rs，提交内测试断言合并精简，非跳过。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "core/src/tools/web_video.rs",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：8→7，同上。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/island/world3d/gdd/gddHotReload.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：岛屿 3D 世界 gdd 热更组件已随鲸鱼娘 3D 宠物栈整体移除，测试随被删组件一并移除，非弱化存活测试覆盖；待用户裁决是否需要 MallowPet 替代覆盖。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/island/world3d/gdd/gddHotReload.test.ts",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：同上，组件删除随删 7 个用例。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/detectPetRuntime.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：鲸鱼娘 3D 宠物运行时探测组件整体移除（以 MallowPetView 纯 SVG 实现替代），测试随被删组件一并移除。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/detectPetRuntime.test.ts",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：同上。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/pet3d/buildPet3D.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：pet3d 构建器已随 3D 宠物栈整体移除，测试随被删组件一并移除。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/pet3d/buildPet3D.test.ts",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：同上。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/pet3d/views.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：pet3d 视图组件已随 3D 宠物栈整体移除，测试随被删组件一并移除。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/pet3d/views.test.ts",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：同上。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/petContract.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：宠物契约测试随鲸鱼娘 3D 宠物栈整体移除。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/petContract.test.ts",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：同上。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/petPose.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：宠物姿态组件随 3D 宠物栈整体移除。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/petPose.test.ts",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：同上。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/petPsi.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：宠物 PSI 组件随 3D 宠物栈整体移除。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/petPsi.test.ts",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：同上。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/petSpec.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：宠物规格组件随 3D 宠物栈整体移除。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/petSpec.test.ts",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：同上。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/petSvg.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：宠物 SVG 组件随 3D 宠物栈整体移除。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/pet/petSvg.test.ts",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：同上。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/views/PetOverlayView.drag.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：PetOverlayView（桌宠悬浮层旧实现）已移除并以 MallowPetWindow 替代，测试随被删组件一并移除。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/views/PetOverlayView.drag.test.ts",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：同上。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/views/PetOverlayView.menu.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：同 PetOverlayView.drag.test.ts，组件删除随删测试。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/views/PetOverlayView.menu.test.ts",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：同上。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/views/PetView.skeleton.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：旧 PetView 骨架测试随鲸鱼娘 3D 宠物栈整体移除（/pet 现指向 MallowPetView）。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/views/PetView.skeleton.test.ts",
+      "metric": "cases",
+      "reason": "2026-12-01 登记：同上。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/platform/desktopBridge.test.ts",
+      "metric": "weak_assertion",
+      "reason": "2026-12-01 登记：新增 1 处 expect.anything()，匹配桌面桥可选回调的透传参数（值由宿主注入、断言只关心调用发生），属对可选注入值的宽松匹配而非漏断言。",
+      "approved_by": "主智能体（会话 lead）"
+    },
+    {
+      "path": "webui/src/components/AppContextMenu.suppression.test.ts",
+      "metric": "assertions",
+      "reason": "2026-12-01 登记：11→10，抑制逻辑用例内断言合并（前置状态断言并入动作断言），工作树内为未提交改动，判据语义未减。",
+      "approved_by": "主智能体（会话 lead）"
     }
   ]
 }

@@ -21,7 +21,7 @@
     :data-control-state="control.state.value"
     :data-backend-wired="backendWired ? 'true' : 'false'"
     :style="cssVars"
-    aria-label="浏览器控制面板"
+    :aria-label="t('browserControlPanel.x29')"
   >
     <!-- 顶部控制提示条：只要不在 idle 就常驻、显眼、可随时接管/停止。
          对应截图 1 顶部“已开始调试此浏览器”提示条的通用模式。 -->
@@ -40,7 +40,7 @@
         data-testid="control-takeover-strip"
         @click="onTakeControl"
       >
-        接管控制
+{{ t('browserControlPanel.x30') }}
       </button>
       <button
         type="button"
@@ -48,7 +48,7 @@
         data-testid="control-stop-strip"
         @click="onStop"
       >
-        停止
+{{ t('plugins.toggle.mcpStop') }}
       </button>
     </div>
 
@@ -59,8 +59,8 @@
       data-testid="control-not-wired"
       role="note"
     >
-      浏览器控制未接线：这里只显示本地状态演示，不会真的控制浏览器。
-      真实控制需要 Tauri 后端命令（尚未实现）。
+{{ t('browserControlPanel.x31') }}
+{{ t('browserControlPanel.x32') }}
     </p>
 
     <header class="agent-panel__header">
@@ -71,27 +71,27 @@
         data-testid="control-doll"
       />
       <div class="agent-panel__header-text">
-        <h2 class="agent-panel__title">Mallow 代理</h2>
+        <h2 class="agent-panel__title">{{ t('browserControlPanel.x33') }}</h2>
         <p class="agent-panel__banner" data-testid="control-banner">
           {{ control.bannerText.value }}
         </p>
         <p v-if="activeTask" class="agent-panel__task-line" data-testid="control-active-task">
-          当前任务：{{ activeTask.title }}
+{{ t('browserControlPanel.x34') }} {{ activeTask.title }}
         </p>
       </div>
     </header>
 
     <!-- 控制权交接：所有按钮常驻可见，状态变化即刻可视化。 -->
-    <section class="agent-panel__controls" aria-label="控制权交接">
+    <section class="agent-panel__controls" :aria-label="t('browserControlPanel.x35')">
       <button
         type="button"
         class="agent-panel__btn agent-panel__btn--primary"
         data-testid="control-start"
         :disabled="!backendWired || control.state.value !== 'idle'"
-        :title="backendWired ? '让 Mallow 开始控制浏览器' : '浏览器控制未接线，无法开始'"
+        :title="backendWired ? t('browserControlPanel.x36') : t('browserControlPanel.x37')"
         @click="onStart"
       >
-        开始控制
+{{ t('browserControlPanel.x38') }}
       </button>
       <button
         v-if="control.state.value === 'running'"
@@ -100,7 +100,7 @@
         data-testid="control-pause"
         @click="onPause"
       >
-        暂停
+{{ t('workbench.goal.pause') }}
       </button>
       <button
         v-if="control.state.value === 'paused'"
@@ -109,7 +109,7 @@
         data-testid="control-resume"
         @click="onResume"
       >
-        继续
+{{ t('workbench.goal.resume') }}
       </button>
       <button
         v-if="control.isAgentControlling.value"
@@ -118,7 +118,7 @@
         data-testid="control-takeover"
         @click="onTakeControl"
       >
-        接管控制
+{{ t('browserControlPanel.x39') }}
       </button>
       <button
         v-if="control.state.value === 'user-control'"
@@ -127,7 +127,7 @@
         data-testid="control-hand-back"
         @click="onHandBack"
       >
-        交还给 Mallow
+{{ t('browserControlPanel.x40') }}
       </button>
       <button
         v-if="control.state.value !== 'idle'"
@@ -136,13 +136,13 @@
         data-testid="control-stop"
         @click="onStop"
       >
-        停止任务
+{{ t('browserControlPanel.x41') }}
       </button>
     </section>
 
     <!-- 任务卡片：对应截图 1 右侧的任务卡片（标题 + 状态 + 打开标签页）。 -->
-    <section class="agent-panel__tasks" aria-label="任务">
-      <h3 class="agent-panel__section-title">任务</h3>
+    <section class="agent-panel__tasks" :aria-label="t('review.picker.label')">
+      <h3 class="agent-panel__section-title">{{ t('review.picker.label') }}</h3>
       <ul v-if="tasks.length" class="agent-panel__task-list">
         <li
           v-for="task in tasks"
@@ -177,14 +177,14 @@
             class="agent-panel__task-open"
             :data-testid="`control-open-tab-${task.id}`"
             :disabled="!backendWired"
-            :title="backendWired ? '在浏览器中打开此任务的标签页' : '浏览器控制未接线，无法打开标签页'"
+            :title="backendWired ? t('browserControlPanel.x42') : t('browserControlPanel.x43')"
             @click="onOpenTab(task.id)"
           >
-            打开标签页
+{{ t('browserControlPanel.x44') }}
           </button>
         </li>
       </ul>
-      <p v-else class="agent-panel__tasks-empty">还没有任务。开始控制后，Mallow 的任务会出现在这里。</p>
+      <p v-else class="agent-panel__tasks-empty">{{ t('browserControlPanel.x45') }}</p>
     </section>
   </aside>
 </template>
@@ -197,6 +197,9 @@ import { modeCssVars } from './tokens'
 import type { ModeId } from './tokens'
 import { taskStatusLabel, useAgentControl } from '../../composables/useAgentControl'
 import type { AgentTaskItem } from '../../composables/useAgentControl'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 export interface BrowserControlPanelProps {
   mode?: ModeId
@@ -280,7 +283,7 @@ function onOpenTab(taskId: string): void {
   background: var(--mode-surface);
   color: var(--mode-ink);
   border: 1px solid var(--mode-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-family: var(--font-body);
 }
 .agent-panel__strip {
@@ -337,7 +340,7 @@ function onOpenTab(taskId: string): void {
 .agent-panel__not-wired {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px dashed var(--mode-border);
   color: var(--mode-muted);
   font-size: 13px;
@@ -381,7 +384,7 @@ function onOpenTab(taskId: string): void {
 }
 .agent-panel__task {
   border: 1px solid var(--mode-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 12px;
   background: var(--mode-bg);
 }

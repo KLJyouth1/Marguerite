@@ -23,7 +23,7 @@
     <header class="modes__header">
       <DollCompanion :state="dollState" :mode="mode" :size="96" />
       <div class="modes__title">
-        <h1>Marguerite 模式</h1>
+        <h1>{{ t('modesView.x72') }}</h1>
         <!-- Level 1/2 of progressive disclosure: one status line is the
              only status outlet. Click it to expand the request list. -->
         <button
@@ -40,7 +40,7 @@
           <span class="modes__status-caret" aria-hidden="true">{{ tasksOpen ? '▴' : '▾' }}</span>
         </button>
       </div>
-      <nav class="modes__switch" aria-label="模式切换">
+      <nav class="modes__switch" :aria-label="t('modesView.x73')">
         <button
           v-for="m in modes"
           :key="m.id"
@@ -62,17 +62,17 @@
       id="modes-task-list"
       class="modes__tasks"
       data-testid="mode-task-list"
-      aria-label="已发出的请求"
+      :aria-label="t('modesView.x74')"
     >
-      <h2 class="modes__tasks-title">已发出的请求</h2>
+      <h2 class="modes__tasks-title">{{ t('modesView.x75') }}</h2>
       <ul v-if="requests.length" class="modes__tasks-list">
         <li v-for="req in requests" :key="req.id" class="modes__task" data-testid="mode-task">
           <span class="modes__task-dot" aria-hidden="true" />
           <span class="modes__task-label">{{ req.label }}</span>
-          <span class="modes__task-state">已请求 · 待宿主确认</span>
+          <span class="modes__task-state">{{ t('modesView.x76') }}</span>
         </li>
       </ul>
-      <p v-else class="modes__tasks-empty">还没有发出请求。发一条消息或在某个模式里开始一项工作，这里会出现记录。</p>
+      <p v-else class="modes__tasks-empty">{{ t('modesView.x77') }}</p>
     </section>
 
     <main class="modes__body">
@@ -82,11 +82,11 @@
         data-testid="video-gen-notice"
         role="status"
       >
-        <strong>生成服务未就绪</strong>
+        <strong>{{ t('modesView.x78') }}</strong>
         <span>{{ generationNotice.message }}</span>
         <code>{{ generationNotice.code }}</code>
         <button type="button" data-testid="video-gen-notice-dismiss" @click="dismissGenerationNotice">
-          知道了
+{{ t('modesView.x79') }}
         </button>
       </div>
       <VideoCanvas
@@ -94,6 +94,7 @@
         ref="videoCanvasRef"
         :initial-nodes="savedProject?.nodes"
         :initial-links="savedProject?.links"
+        :initial-character="savedProject?.character ?? undefined"
         @project-changed="onProjectChanged"
         @regenerate-requested="onVideoRegenerate"
         @request-generation="onVideoGeneration"
@@ -111,8 +112,11 @@
         @doc-type-change="onOfficeDocType"
       />
       <section v-else class="modes__home">
-        <p>选一个模式开始吧。娃娃会一直陪着你。</p>
+        <p>{{ t('modesView.x80') }}</p>
       </section>
+      <!-- Skill Garden (P2 stage 1): embedded garden section, filtered by
+           the current mode. Seeds are local + traceable; no backend calls. -->
+      <SkillGarden :mode="mode" data-testid="modes-garden" />
     </main>
 
     <!-- Conversation: bubbles, no avatars on rows (ref #1). -->
@@ -120,7 +124,7 @@
       v-if="messages.length"
       class="modes__chat"
       data-testid="modes-chat"
-      aria-label="对话"
+      :aria-label="t('taskBall.conversation.title')"
     >
       <div
         v-for="msg in messages"
@@ -139,7 +143,7 @@
             data-testid="msg-copy"
             @click="copyMessage(msg.id)"
           >
-            {{ copiedId === msg.id ? '已复制' : '复制' }}
+            {{ copiedId === msg.id ? t('settings.memoryImport.copiedPrompt') : t('contextMenu.copy') }}
           </button>
         </div>
       </div>
@@ -152,7 +156,7 @@
           type="button"
           class="modes__composer-attach"
           data-testid="composer-attach"
-          aria-label="添加附件"
+          :aria-label="t('modesView.x81')"
           @click="onAttach"
         >
           +
@@ -162,7 +166,7 @@
           class="modes__composer-input"
           data-testid="composer-input"
           rows="1"
-          aria-label="给 Marguerite 发消息"
+          :aria-label="t('modesView.x82')"
           placeholder=""
           @keydown.enter.exact.prevent="sendComposer"
         />
@@ -171,7 +175,7 @@
           type="button"
           class="modes__composer-send"
           data-testid="composer-send"
-          aria-label="发送"
+          :aria-label="t('terminal.send')"
           :disabled="!composerText.trim()"
           @click="sendComposer"
         >
@@ -182,7 +186,7 @@
           type="button"
           class="modes__composer-stop"
           data-testid="composer-stop"
-          aria-label="停止"
+          :aria-label="t('plugins.toggle.mcpStop')"
           @click="stopWorking"
         >
           ■
@@ -198,15 +202,19 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import DollCompanion from './DollCompanion.vue'
-import VideoCanvas, { type CanvasLink, type VideoNode } from './VideoCanvas.vue'
+import VideoCanvas, { type CanvasLink, type CharacterSheet, type VideoNode } from './VideoCanvas.vue'
 import CodingWorkspace from './CodingWorkspace.vue'
 import OfficeStudio from './OfficeStudio.vue'
+import SkillGarden from './SkillGarden.vue'
 import { isModeId, modeCssVars, type ModeId } from './tokens'
 import { loadStoredProject, saveStoredProject } from './modesProjectStorage'
 import type { DollState } from './DollCompanion.vue'
 import { useCapabilityPacks } from '../../capabilities/packs/store'
 import { useVideoGeneration, type VideoCanvasHandle, type VideoNodeKind } from './useVideoGeneration'
 import { resolveVideoExport } from '../../composables/useVideoExportHonesty'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 /**
  * initialMode exists so the router can deep-link straight into a mode,
@@ -281,7 +289,7 @@ const statusText = computed(() => {
 
 let reqCounter = 0
 let msgCounter = 0
-let workTimers: Array<ReturnType<typeof setTimeout>> = []
+let workTimers: number[] = []
 
 function nowTime(): string {
   return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -310,27 +318,29 @@ function scheduleIdle(ms = 1500): void {
 
 /* ── Video project persistence (A6, minimal honest step) ───── */
 /** Restored once at setup; passed to VideoCanvas as initialNodes /
- *  initialLinks. Null (absent / malformed / wrong shape) means the
- *  canvas falls back to its seed project. Storage is localStorage only —
- *  no cloud sync, no file-level persistence (later item). */
+ *  initialLinks / initialCharacter. Null (absent / malformed / wrong
+ *  shape) means the canvas falls back to its seed project. Storage is
+ *  localStorage only — no cloud sync, no file-level persistence (later
+ *  item). A-07: the character sheet (three turnarounds + lock) rides in
+ *  the same payload, so a refresh no longer loses the reference card. */
 const savedProject = loadStoredProject()
 
 /** Debounced write: VideoCanvas emits on every mutation (including drag
- *  moves), so the write waits 300ms of quiet. A pending write is flushed
+ *  moves), so the write waits var(--dur-enter) of quiet. A pending write is flushed
  *  synchronously on unmount instead of being dropped. */
-let pendingProject: { nodes: VideoNode[]; links: CanvasLink[] } | null = null
-let saveTimer: ReturnType<typeof setTimeout> | null = null
+let pendingProject: { nodes: VideoNode[]; links: CanvasLink[]; character?: CharacterSheet } | null = null
+let saveTimer: number | null = null
 function flushProjectSave(): void {
   if (saveTimer) {
     window.clearTimeout(saveTimer)
     saveTimer = null
   }
   if (pendingProject) {
-    saveStoredProject(pendingProject.nodes, pendingProject.links)
+    saveStoredProject(pendingProject.nodes, pendingProject.links, pendingProject.character)
     pendingProject = null
   }
 }
-function onProjectChanged(project: { nodes: VideoNode[]; links: CanvasLink[] }): void {
+function onProjectChanged(project: { nodes: VideoNode[]; links: CanvasLink[]; character?: CharacterSheet }): void {
   pendingProject = project
   if (saveTimer) window.clearTimeout(saveTimer)
   saveTimer = window.setTimeout(flushProjectSave, 300)
@@ -560,7 +570,7 @@ defineExpose({
   color: var(--mode-ink);
   font-family: var(--font-body);
   /* Mode switch: background + accent cross-fade, never a snap (ref §5.2). */
-  transition: background-color 260ms ease-out, color 260ms ease-out;
+  transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out);
 }
 /* Scrim header (ref #5): frosted, translucent, no solid bar, no
    divider line — content fades underneath instead of hitting a rule. */
@@ -632,11 +642,11 @@ defineExpose({
   border: 1px solid var(--mode-muted);
   background: transparent;
   color: var(--mode-ink);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 8px 14px;
   cursor: pointer;
   font: inherit;
-  transition: background-color 220ms ease-out, border-color 220ms ease-out, color 220ms ease-out;
+  transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out);
 }
 .modes__switch button.is-active {
   background: var(--mode-accent);
@@ -660,9 +670,9 @@ defineExpose({
   gap: 8px;
   margin-bottom: 12px;
   padding: 10px 12px;
-  border: 1px solid #b3261e;
-  border-radius: 12px;
-  background: rgba(179, 38, 30, 0.08);
+  border: 1px solid var(--danger-ink);
+  border-radius: var(--radius-md);
+  background: var(--danger-wash);
   font-size: 13px;
 }
 .modes__gen-notice code {
@@ -675,7 +685,7 @@ defineExpose({
   border: 1px solid var(--mode-muted);
   background: transparent;
   color: var(--mode-ink);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 4px 10px;
   cursor: pointer;
   font: inherit;
@@ -686,7 +696,7 @@ defineExpose({
   margin: 0 20px;
   padding: 12px 14px;
   border: 1px solid var(--mode-border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--mode-surface);
 }
 .modes__tasks-title {
@@ -771,7 +781,7 @@ defineExpose({
   align-items: center;
   margin-top: 4px;
   opacity: 0;
-  transition: opacity 150ms ease-out;
+  transition: opacity var(--dur-fast) var(--ease-out);
 }
 .msg:hover .msg__meta,
 .msg:focus-within .msg__meta {
@@ -814,7 +824,7 @@ defineExpose({
   background: color-mix(in srgb, var(--mode-surface) 72%, transparent);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px var(--pet-hairline-8);
 }
 .modes__composer-attach {
   flex-shrink: 0;
@@ -867,7 +877,7 @@ defineExpose({
   width: 32px;
   height: 32px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mode-accent);
   color: var(--mode-bg);
   font-size: 12px;

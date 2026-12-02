@@ -1,0 +1,87 @@
+/* =====================================================================
+   Cloudsea design tokens — 云海主题（App 视觉改版，2026-11-30）
+   ---------------------------------------------------------------------
+   来源：STYLE-BRIEF §3/§4。色板每色皆有来源：品牌 palette.json
+   （Ink / Paper / Petal / Brand Blue / Strike）或 20 秒版第 4 支视频
+   clip-promo-04.mp4 的抽帧取色（见 docs/design/app-visual-refresh-2026-11-30.md）。
+
+   例外声明：Bloom 旧体系（tokens.css / global.css）明确禁渐变 / 辉光 /
+   玻璃拟态。本文件是 Noah 2026-11-29 23:12 PST 明确下令的例外，
+   只限新“云海”主题层；新文件叠加，旧 tokens.css / global.css 的值
+   一字未动。本文件所有变量以 --cs- 为前缀，不与 Bloom 变量重名。
+   ===================================================================== */
+
+:root {
+  /* ---- 天空与地平线（帧取色） ---- */
+  --cs-sky-top: #a9c6e8;      /* 帧：淡蓝天空 */
+  --cs-sky-mid: #e9f0ff;      /* 品牌 Petal（palette.json） */
+  --cs-horizon: #f7e3b0;      /* 帧：金色晨光地平线 */
+  --cs-gold: #e8b96a;         /* 帧：晨光金 */
+  --cs-gold-deep: #b98a2e;    /* 帧金加深（浅底文字用） */
+  --cs-lavender: #cbb8e6;     /* 帧：云海薰衣草 */
+  --cs-lavender-soft: #e6def5; /* 帧薰衣草淡化 */
+  --cs-petal-pink: #efa8bc;   /* 帧：飘落花瓣粉 */
+  --cs-daisy-heart: #f2b705;  /* 帧：雏菊花心金 */
+  --cs-teal: #256b73;         /* 帧：小屋木门青 */
+  --cs-stone: #5b5b68;        /* 帧：石砌小屋 slate */
+
+  /* ---- 品牌锚点（palette.json，不可凭记忆改） ---- */
+  --cs-ink: #0b0e14;          /* 品牌 Ink */
+  --cs-paper: #f7f7f8;        /* 品牌 Paper */
+  --cs-brand: #1a56db;        /* 品牌蓝（主操作色，不变） */
+  --cs-strike: #f56600;       /* 品牌 Strike（面积 ≤4%：花心、i 点、动作/焦点/运行脉冲） */
+
+  /* ---- 玻璃表面（浅色） ---- */
+  --cs-surface-glass: rgba(255, 255, 255, 0.72);
+  --cs-surface-glass-strong: rgba(255, 255, 255, 0.88);
+  --cs-glass-border: rgba(255, 255, 255, 0.65);
+
+  /* ---- 辉光与柔阴影（浅色） ---- */
+  --cs-glow-gold: 0 0 24px rgba(232, 185, 106, 0.45);
+  --cs-shadow-soft: 0 8px 32px rgba(27, 42, 74, 0.10);
+
+  /* ---- 圆角 ---- */
+  --cs-radius-1: 10px;
+  --cs-radius-2: 14px;
+  --cs-radius-3: 20px;
+  --cs-radius-pill: 999px;
+
+  /* ---- 动效时长 ---- */
+  --cs-t-enter: 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  --cs-t-breathe: 2.4s ease-in-out infinite;
+  --cs-t-petal: 14s linear infinite;
+  --cs-t-cloud: 70s linear infinite;
+}
+
+[data-theme='dark'] {
+  /* ---- 黄昏云海（深色主题） ---- */
+  --cs-sky-top: #1b2a4a;      /* 黄昏云海：天空 */
+  --cs-sky-mid: #3a2e5c;      /* 黄昏云海：薰衣草 */
+  --cs-horizon: #8a6a2f;      /* 黄昏云海：地平线金 */
+  --cs-gold: #e8b96a;         /* 晨光金（深色下仍作点缀金） */
+  --cs-gold-deep: #e8b96a;    /* 深底上用亮金作文字 */
+  --cs-lavender: #cbb8e6;
+  --cs-lavender-soft: #3a2e5c;
+  --cs-petal-pink: #efa8bc;
+  --cs-daisy-heart: #f2b705;
+  --cs-teal: #256b73;
+  --cs-stone: #5b5b68;
+
+  /* ---- 品牌锚点（深色） ---- */
+  --cs-ink: #e9f0ff;          /* 深色下正文用 Petal */
+  --cs-paper: #0b0e14;        /* 深色下纸面即 Ink */
+  --cs-brand: #60a5fa;        /* 品牌蓝（深色，palette.json Dark UI） */
+  --cs-strike: #f56600;
+
+  /* ---- 玻璃表面（深色） ---- */
+  --cs-surface-glass: rgba(22, 29, 41, 0.72);
+  --cs-surface-glass-strong: rgba(22, 29, 41, 0.88);
+  --cs-glass-border: rgba(255, 255, 255, 0.10);
+
+  /* ---- 辉光与柔阴影（深色） ---- */
+  --cs-glow-gold: 0 0 24px rgba(232, 185, 106, 0.35);
+  --cs-shadow-soft: 0 8px 32px rgba(0, 0, 0, 0.45);
+
+  /* 圆角与动效时长与浅色一致（不重复定义即继承 :root 值；
+     此处不写，保持单一真源）。 */
+}

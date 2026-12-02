@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * useMallowChatState — unit tests (vitest style).
  *

@@ -60,6 +60,9 @@ pub fn artifacts_list(params: &Value) -> Value {
             "ts": a.ts,
             "mime": a.mime.as_deref().unwrap_or(""),
             "session_key": a.session_key,
+            // 产物血缘（PRD §2.3）：展示「由哪个会话产出」。与 session_key 同源，
+            // 只是给前端一个语义化字段，不造第二份事实。
+            "produced_by_session": a.session_key,
             "sha256": a.sha256.as_deref().unwrap_or(""),
             // 磁盘实况：登记过不等于还在（可能被移动/删除/外部清理）。
             // 用登记时的绝对路径核验；相对路径的 cwd 不是会话工作区。
@@ -80,6 +83,8 @@ fn artifact_value(a: &ArtifactEntry) -> Value {
         "ts": a.ts,
         "mime": a.mime.as_deref().unwrap_or(""),
         "session_key": a.session_key,
+        // 产物血缘（PRD §2.3）：`artifacts.get` 必须能回答「由哪个会话产出」。
+        "produced_by_session": a.session_key,
         "sha256": a.sha256.as_deref().unwrap_or(""),
         "present": std::path::Path::new(a.abs_path.as_deref().unwrap_or(&a.path)).is_file(),
     })

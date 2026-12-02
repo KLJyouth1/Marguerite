@@ -65,7 +65,7 @@
               </template>
               <template v-if="action.download_size_bytes">
                 <dt>{{ t('chat.metaSetup.downloadSize') }}</dt>
-                <dd>{{ action.download_size_is_minimum ? '≥ ' : '' }}{{ formatBytes(action.download_size_bytes) }}</dd>
+                <dd>{{ action.download_size_is_minimum ? '≥ ' : '' }} {{ formatBytes(action.download_size_bytes) }}</dd>
               </template>
             </dl>
             <p

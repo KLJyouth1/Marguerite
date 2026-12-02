@@ -12,6 +12,8 @@ import { ModelLabPanel } from './features/ModelLabPanel';
 import { DirectorPanel } from './features/DirectorPanel';
 import { AssetsPanel } from './features/AssetsPanel';
 import { AuditPanel } from './features/AuditPanel';
+import { GelabPanel } from './features/GelabPanel';
+import { ArkPanel } from './features/ArkPanel';
 
 export type PanelId =
   | 'overview'
@@ -25,7 +27,9 @@ export type PanelId =
   | 'harness'
   | 'research'
   | 'orchestrate'
-  | 'modellab';
+  | 'modellab'
+  | 'gelab'
+  | 'ark';
 
 /** Left-nav grouping. Declared data, not switch branches — the shell renders groups in order. */
 export type PanelGroup = 'create' | 'intelligence' | 'assets' | 'runtime';
@@ -60,6 +64,8 @@ export const PANELS: PanelMeta[] = [
   { id: 'modellab', label: 'Model Lab', description: 'BPE · attention math', icon: 'atom', group: 'intelligence' },
   { id: 'memory', label: 'Memory', description: '7-layer explorer', icon: 'layers', group: 'assets' },
   { id: 'harness', label: 'Harness', description: 'Codex adapters', icon: 'cpu', group: 'assets' },
+  { id: 'gelab', label: 'Android 操控', description: 'GELab-Zero · 真机操控（骨架）', icon: 'cpu', group: 'runtime' },
+  { id: 'ark', label: '方舟', description: '项目进度 · 烂尾预警 · 灵感速记', icon: 'route', group: 'create' },
   { id: 'overview', label: 'Overview', description: 'Live workbench telemetry', icon: 'pulse', group: 'runtime' },
 ];
 
@@ -81,4 +87,6 @@ export const panelRegistry: Record<PanelId, ComponentType> = {
   knowledge: KnowledgePanel,
   harness: HarnessPanel,
   research: ResearchPanel,
+  gelab: GelabPanel,
+  ark: ArkPanel,
 };

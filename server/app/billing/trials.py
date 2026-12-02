@@ -4,11 +4,130 @@ from __future__ import annotations
 from app.errors import ApiError
 from app.multitenant.audit import write_audit
 from app.multitenant.quota import period_bounds
-from app.multitenant.util import new_id, now_ms
+from app.multitenant.util import json_text, new_id, now_ms
 
 from . import features, quota_ledger
+from . import state as order_state
 
 DAY_MS = 24 * 60 * 60 * 1000
+
+# 注册试用：30 天；授予方固定写 system:register，与人工发放的试用区分开。
+TRIAL_DAYS = 30
+TRIAL_GRANTED_BY = "system:register"
+
+
+def ensure_trial_plan(connection, at_ms: int | None = None):
+    """幂等保证试用计划行存在，返回该行。
+
+    008 迁移只在首次应用时播种；已应用过的库靠这里补齐。注册路径每次都调，
+    保证注册永不因计划行缺失而失败；运营改过试用行时 ON CONFLICT DO NOTHING
+    原样保留，绝不覆盖。
+    """
+    from .migrate import TRIAL_PLAN
+
+    at = at_ms if at_ms is not None else now_ms()
+    plan = TRIAL_PLAN
+    connection.execute(
+        """INSERT INTO mt_plans
+        (code,version,name,price_minor,currency,token_quota,edg_quota,quota_period,
+         token_soft_limit,token_hard_limit,edg_soft_limit,edg_hard_limit,
+         token_overage_policy,edg_overage_policy,active,features_json,tier_id,updated_at_ms)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(code) DO NOTHING""",
+        (plan["code"], plan["version"], plan["name"], plan["price_minor"], plan["currency"],
+         plan["token_quota"], plan["edg_quota"], plan["quota_period"],
+         plan["token_soft_limit"], plan["token_hard_limit"],
+         plan["edg_soft_limit"], plan["edg_hard_limit"],
+         plan["token_overage_policy"], plan["edg_overage_policy"], plan["active"],
+         plan["features_json"], plan["tier_id"], at),
+    )
+    row = connection.execute("SELECT * FROM mt_plans WHERE code=?", (plan["code"],)).fetchone()
+    if row is None:
+        raise ApiError(500, "TRIAL_PLAN_MISSING", "试用计划行缺失")
+    return row
+
+
+def grant_at_registration(connection, *, org_id: str, user_id: str, base_url: str = "",
+                          at_ms: int | None = None) -> dict:
+    """注册时授试用：与付费组织同形，缺一不可——
+
+    mt_trials 行 + $0 试用订单 + mt_entitlements 行。只调现成的 grant 不够：
+    它不建 entitlement，预检能过、结算必炸（QuotaService.ensure_period 要求
+    mt_entitlements 行，否则 409 QUOTA_NOT_CONFIGURED）。
+
+    绝不走 PaymentService.create_order：它的自助 tier 门禁会挡 0 元档，且
+    _mark_paid 会触发 rewards/coupons/receipts/referrals，
+    referrals.reward_on_first_paid 绝不能对 $0 试用跑（见 referrals 的
+    trial_id 排除逻辑）。本函数只写订单/权益/额度/能力/审计五类行。
+    """
+    at = at_ms if at_ms is not None else now_ms()
+    plan = ensure_trial_plan(connection, at_ms=at)
+    trial_id = new_id()
+    ends = at + TRIAL_DAYS * DAY_MS
+    connection.execute(
+        """INSERT INTO mt_trials(id,org_id,plan_code,plan_version,days,status,starts_at_ms,ends_at_ms,
+        granted_by,revoked_at_ms,created_at_ms) VALUES(?,?,?,?,?,'active',?,?,?,NULL,?)""",
+        (trial_id, org_id, plan["code"], plan["version"], TRIAL_DAYS, at, ends, TRIAL_GRANTED_BY, at),
+    )
+    order_id = new_id()
+    snapshot = (base_url or "").rstrip("/")
+    connection.execute(
+        """INSERT INTO mt_orders
+        (id,org_id,user_id,idempotency_key,plan_code,plan_version,plan_snapshot_json,
+         campaign_snapshot_json,coupon_code,coupon_snapshot_json,discount_minor,balance_applied_minor,
+         amount_minor,payable_minor,currency,provider,provider_order_id,status,
+         callback_base_url,notify_url,payment_split_json,trial_id,created_at_ms,updated_at_ms,paid_at_ms,refunded_at_ms)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'created',?,?,?,?,?,?,NULL,NULL)""",
+        (order_id, org_id, user_id, f"trial:{org_id}", plan["code"], plan["version"],
+         json_text(dict(plan)), "{}", None, "[]", 0, 0, 0, 0, plan["currency"], "sandbox", None,
+         snapshot, f"{snapshot}/api/v1/payments/sandbox/callback",
+         json_text({"balance_minor": 0, "provider_minor": 0}), trial_id, at, at),
+    )
+    order = dict(connection.execute("SELECT * FROM mt_orders WHERE id=?", (order_id,)).fetchone())
+    # created → pending → paid：状态机白名单不允许 created 直跳 paid。
+    order = order_state.transition(connection, order, "pending", actor_type="system",
+                                   actor_id=TRIAL_GRANTED_BY, reason="注册试用", at_ms=at)
+    order = order_state.transition(connection, order, "paid", actor_type="system",
+                                   actor_id=TRIAL_GRANTED_BY, reason="注册试用 $0", at_ms=at)
+    connection.execute("UPDATE mt_orders SET paid_at_ms=? WHERE id=?", (at, order_id))
+    entitlement_id = new_id()
+    connection.execute(
+        """INSERT INTO mt_entitlements
+        (id,org_id,plan_code,plan_version,source_order_id,status,starts_at_ms,ends_at_ms,revoked_at_ms,created_at_ms)
+        VALUES(?,?,?,?,?,'active',?,?,NULL,?) ON CONFLICT(source_order_id) DO NOTHING""",
+        (entitlement_id, org_id, plan["code"], plan["version"], order_id, at, ends, at),
+    )
+    entitlement = connection.execute(
+        "SELECT * FROM mt_entitlements WHERE source_order_id=?", (order_id,),
+    ).fetchone()
+    if entitlement is None or entitlement["plan_version"] != plan["version"] or entitlement["org_id"] != org_id:
+        raise ApiError(409, "ENTITLEMENT_CONFLICT", "试用订单来源权益不一致")
+    # 与 _mark_paid 同款：source_type='period' + source_id='{order_id}:{period_start}'。
+    # QuotaService.ensure_period 用同一 source_id 授额，账本唯一键
+    # (org_id,unit,period_start_ms,reason,source_type,source_id) 命中后
+    # ON CONFLICT DO NOTHING，立即授额与结算授额绝不双倍。
+    grant_start, _ = period_bounds(plan["quota_period"], at)
+    grants = quota_ledger.grant_plan(
+        connection, org_id=org_id, plan=plan, source_type="period",
+        source_id=f"{order_id}:{grant_start}", at_ms=at,
+    )
+    feature_keys = features.grant_plan_features(
+        connection, org_id=org_id, plan=plan, source_type="trial", source_id=trial_id,
+        granted_by=TRIAL_GRANTED_BY, ends_at_ms=ends, at_ms=at,
+    )
+    write_audit(connection, org_id=org_id, actor_type="system", actor_id=TRIAL_GRANTED_BY,
+                action="trial.grant", object_type="trial", object_id=trial_id,
+                after={"plan_code": plan["code"], "days": TRIAL_DAYS, "ends_at_ms": ends,
+                       "quota": grants, "features": feature_keys, "reason": "register"}, at_ms=at)
+    write_audit(connection, org_id=org_id, actor_type="system", actor_id=TRIAL_GRANTED_BY,
+                action="entitlement.grant", object_type="entitlement", object_id=entitlement["id"],
+                after={"source_order_id": order_id, "plan_version": plan["version"]}, at_ms=at)
+    return {
+        "trial": dict(connection.execute("SELECT * FROM mt_trials WHERE id=?", (trial_id,)).fetchone()),
+        "order": dict(connection.execute("SELECT * FROM mt_orders WHERE id=?", (order_id,)).fetchone()),
+        "entitlement": dict(entitlement),
+        "quota_grants": grants,
+        "feature_keys": feature_keys,
+    }
 
 
 def _trial(connection, trial_id: str):

@@ -1,4 +1,66 @@
 {
+  "agentGovernance": {
+    "review": {
+      "title": "Red-team blind review",
+      "empty": "No blind review has been requested yet",
+      "criticModel": "Critic model",
+      "heterogeneous": "Heterogeneous model",
+      "sameSource": "Same source (honestly flagged)",
+      "isolated": "Context-isolated",
+      "sentBack": "Sent back with evidence",
+      "approved": "Approved",
+      "issues": "Issues",
+      "evidence": "Evidence",
+      "suggestion": "Suggested rework",
+      "resolve": "Resolve",
+      "rework": "Accept rework",
+      "override": "Override (requires reason)"
+    },
+    "blueprint": {
+      "title": "Task blueprint",
+      "required": "Complex/creative task: an approved blueprint is required before execution",
+      "notRequired": "Simple task: no blueprint needed",
+      "status": {
+        "draft": "Draft — awaiting approval",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "needs_revision": "Needs revision"
+      },
+      "goal": "Goal",
+      "steps": "Steps",
+      "constraints": "Constraints",
+      "acceptance": "Acceptance criteria",
+      "risks": "Risks",
+      "version": "Version",
+      "draft": "Draft blueprint",
+      "approve": "Approve",
+      "reject": "Reject",
+      "revise": "Revise (invalidates approval)"
+    },
+    "roleRoute": {
+      "title": "Agent role routing (read-only)",
+      "role": "Role",
+      "model": "Preferred model",
+      "source": "Source",
+      "sourceBuiltin": "Built-in",
+      "sourceOverride": "Configured override",
+      "empty": "No role routes"
+    },
+    "liveRun": {
+      "title": "Live run stats",
+      "empty": "No live counters for this run/session",
+      "llmCalls": "LLM calls",
+      "totalTokens": "Total tokens",
+      "promptTokens": "Prompt",
+      "completionTokens": "Completion",
+      "cacheRead": "Cache read",
+      "budget": "Budget",
+      "warned80": "80% budget warning fired",
+      "exhausted100": "Budget exhausted",
+      "terminal": "Finished",
+      "reconciled": "Reconciled with usage ledger — zero tail delta"
+    }
+  },
   "account": {
     "sidebar": {
       "signIn": "Sign in",
@@ -105,6 +167,10 @@
       "taskQuality": {
         "name": "Task execution & quality",
         "desc": "EngineHealth task quality card + plan/run dock"
+      },
+      "pet": {
+        "name": "Mallow Pet",
+        "desc": "Mallow desktop companion: pure SVG/CSS, 15 states"
       }
     }
   },
@@ -288,7 +354,20 @@
     },
     "saved": "Saved",
     "saveFailed": "Save failed",
-    "callFailed": "Call failed (the gateway must support pages.*)"
+    "callFailed": "Call failed (the gateway must support pages.*)",
+    "card": {
+      "title": "Knowledge Card lint (compiled Wiki L1 gate)",
+      "subtitle": "Structural checks on existing knowledge pages following the Knowledge Card convention: broken links / duplicate titles / claims without evidence / stale pages / orphan pages / evidence without a locator anchor.",
+      "ok": "No issues found.",
+      "kinds": {
+        "brokenSupersedes": "Broken link (supersedes target does not exist)",
+        "duplicateTitle": "Duplicate title",
+        "claimWithoutEvidence": "Claim without evidence",
+        "stalePage": "Stale page",
+        "orphanPage": "Orphan page",
+        "unanchoredEvidence": "Evidence without a locator anchor"
+      }
+    }
   },
   "taskBall": {
     "title": "Task ball",
@@ -1188,7 +1267,10 @@
     "wallpaper": "Wallpaper",
     "brain": "Shared Brain",
     "mcp": "MCP",
-    "tools": "Tools"
+    "tools": "Tools",
+    "pet": "Mallow Pet",
+    "pet-overlay": "Desktop Pet Window",
+    "modes": "Modes"
   },
   "market": {
     "title": "Market",
@@ -2364,7 +2446,8 @@
       "doctor": "Doctor",
       "workspace": "Workspace & Tools",
       "insights": "Runtime Insights",
-      "library": "Skills & Assets"
+      "library": "Skills & Assets",
+      "pet": "Pet"
     },
     "ext": {
       "plugins": {
@@ -2444,6 +2527,13 @@
         "sec3": "Use key-based SSH auth; keep passwords and tokens out of the repository.",
         "docs": "Radmin VPN docs",
         "sampleComment": "ssh -L 18790:127.0.0.1:18790 <user>{'@'}<host>   # forward local port to the peer gateway"
+      },
+      "pet": {
+        "title": "Pet",
+        "desc": "Mallow pet: an in-page pet plus a Desktop Pet Window toggle.",
+        "hint": "The in-page pet floats over the interface and can be dragged anywhere; its position is remembered.",
+        "toggleLabel": "Show in-page pet",
+        "openPreview": "Open pet page"
       }
     },
     "budget": {
@@ -3096,7 +3186,6 @@
       "verdictModels": "{count} models · e.g. {samples}",
       "verdictSampleJoiner": ", ",
       "failureAuth": "The provider rejected this API key.",
-      "failureCredits": "This account has no credits left.",
       "failureRateLimited": "The provider is rate-limiting requests — try again in a moment.",
       "failureOverloaded": "The provider is overloaded — try again in a moment.",
       "failureModelNotFound": "The provider doesn't recognize this model id.",
@@ -3136,7 +3225,8 @@
       "modelMetadataProvenance": "Live provider list · official values when available, catalog fallback otherwise",
       "emptyStep1": "Add your first model provider and paste its API key to verify credentials.",
       "emptyStep2": "Connect a provider to verify credentials and choose available models.",
-      "emptyStep3": "Pick the models you want to use across the app."
+      "emptyStep3": "Pick the models you want to use across the app.",
+      "failureUpstreamCredits": "This account has no credits left."
     },
     "preset": {
       "summary": "Routing template: {label}",
@@ -4198,11 +4288,38 @@
       "running": "Running",
       "chats": "Tasks",
       "automations": "Automations",
-      "channels": "Channels"
+      "channels": "Channels",
+      "archived": "Archived",
+      "trash": "Trash"
     },
     "search": {
       "placeholder": "Search tasks…",
       "ariaLabel": "Search tasks"
+    },
+    "archived": {
+      "empty": "No archived tasks",
+      "emptyBody": "Choose “Archive” in a sidebar row menu to hide a task from the list; restore it here anytime."
+    },
+    "lineage": {
+      "ariaLabel": "Session lineage",
+      "title": "Session lineage",
+      "subtitle": "{count} fork link(s) across sessions",
+      "forkBadge": "forked"
+    },
+    "trash": {
+      "empty": "Trash is empty",
+      "emptyBody": "Deleted tasks stay here for 30 days and can be restored; they are purged automatically afterwards.",
+      "restore": "Restore",
+      "unarchive": "Unarchive",
+      "purge": "Delete forever",
+      "purgeTitle": "Delete task forever",
+      "purgeBody": "Permanently delete \"{title}\"? The transcript and messages will be removed from disk immediately. This cannot be undone.",
+      "purgeConfirm": "Delete forever",
+      "purged": "Permanently deleted \"{title}\"",
+      "purgeFailed": "Failed to delete forever: {error}",
+      "restored": "Restored \"{title}\"",
+      "restoreFailed": "Failed to restore: {error}",
+      "retentionHint": "Auto-deleted in about {days} days"
     },
     "delete": {
       "title": "Delete task",
@@ -4494,6 +4611,18 @@
       "diagnosePrompt": "Please troubleshoot this Marguerite configuration using the client context and doctor report below. Prefer applicable in-app Settings. When hasTerminalWorkflow is false, do not suggest bare Marguerite commands; an owned Desktop gateway is managed by the app. Data transfer means backup followed by whole-data replacement, never a merge. An optional migration item is not a fault and may remain visible after transfer. Explain and guide only: do not migrate data, restart the gateway, write settings, or claim changes were performed.",
       "environment": "Environment",
       "latency": "Latency"
+    },
+    "phone": {
+      "title": "Mobile project assistant",
+      "task": "Task to share",
+      "select": "Select a session",
+      "issue": "Generate read-only pairing code",
+      "close": "Revoke mobile access to this task",
+      "open": "Open read-only mobile view",
+      "issued": "One-time pairing code: {code} (valid for 5 minutes).",
+      "closed": "Devices revoked: {count}. Unused pairing codes have been cleared.",
+      "unexpected": "The gateway returned an unexpected result.",
+      "failed": "Request failed: {error}"
     }
   },
   "console": {
@@ -7901,7 +8030,17 @@
     "shareSelectAssistant": "Select at least one assistant reply to rerun",
     "livePreviewOnly": "Live updates need the desktop core",
     "livePreviewOnlyDescription": "Only the Python preview backend is running, so this conversation is read-only. Document generation is available.",
-    "liveSendBlockedPreview": "Sending needs the desktop core. Only the Python preview backend is running — your draft is saved."
+    "liveSendBlockedPreview": "Sending needs the desktop core. Only the Python preview backend is running — your draft is saved.",
+    "sourceFetch": {
+      "fetched": "Page fetched",
+      "indexed": "Index only",
+      "failed": "Fetch failed",
+      "hint": "These labels describe page retrieval. Claim verification is separate."
+    },
+    "daySep": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    }
   },
   "shared": {
     "loading": "Loading",
@@ -8001,6 +8140,9 @@
       "deleteSessionDone": "Session deleted",
       "deleteSessionFailed": "Failed to delete session",
       "resetConversation": "Clear conversation",
+      "archiveConversation": "Archive",
+      "archiveSessionDone": "Task archived — restore it from Task history → Archived",
+      "archiveSessionFailed": "Failed to archive task",
       "resetSessionTitle": "Clear conversation",
       "resetSessionBody": "Clear the conversation of task \"{title}\"? This deletes {count} messages. Session settings and generated files are kept. This cannot be undone.",
       "resetSessionBodyNoCount": "Clear the conversation of task \"{title}\"? This deletes this task's messages. Session settings and generated files are kept. This cannot be undone.",
@@ -8754,7 +8896,11 @@
       "urlFailed": "URL install failed",
       "empty": "No plugins match the current filter.",
       "boundary": "Toggles rewrite registry.json and re-run dependency injection. Declarative plugins have no native entry point; their features are provided by the native RPCs listed in “Third-party plugin adaptation”."
-    }
+    },
+    "officialPackage": "Import official skill package",
+    "packageConfirm": "Confirm installation",
+    "packagePermissions": "Installation writes to the local skills directory. This prompt-only package requests no tools.",
+    "packageInvalid": "Select local-skill-router.zip from the official website."
   },
   "shell": {
     "agentDock": {
@@ -9688,8 +9834,69 @@
       "openSandbox": "Sandbox guide",
       "deny": "Decline",
       "revoke": "Revoke",
-      "sandboxNote": "Sandbox — no real OAuth connected: this version performs no real verification, so completing the sandbox steps will not show “Authorized”."
+      "sandboxNote": "Sandbox — no real OAuth connected: this version performs no real verification, so completing the sandbox steps will not show “Authorized”.",
+      "sandboxOAuthPending": "Sandbox OAuth started: waiting for a sandbox account to be provided. This is a state record only — no request is sent to the service and no external page is opened.",
+      "startSandboxOAuth": "Start sandbox OAuth"
     }
+  },
+  "garden": {
+    "title": "Skill Garden",
+    "intro": "Community-grown skills, templates and MCP services. Every entry is traceable to its source and passed the L1 automatic scan; none is exempt from review.",
+    "seedCount": "Showing {count} of {total} seed items",
+    "searchLabel": "Search",
+    "searchPlaceholder": "Search by name or description…",
+    "scopeMode": "This mode",
+    "scopeAll": "All modes",
+    "typeAll": "All types",
+    "typeSkill": "Skill",
+    "typeTemplate": "Template",
+    "typeMcp": "MCP service",
+    "trustScore": "Trust score {score} / 100",
+    "trustFormula": "Trust score = L1 scan passed (+40) + traceable source (+20) + Ark acceptance note (+20) + human Verified (+20). Seeds currently score 60 at most: no human review and no real Ark acceptance record yet.",
+    "trustPartL1": "L1 automatic scan passed ({points} points)",
+    "trustPartSource": "Traceable source ({points} points)",
+    "trustPartArk": "Ark acceptance note ({points} points)",
+    "trustPartVerified": "Human Verified ({points} points)",
+    "l1Passed": "L1 passed",
+    "l2Pending": "Human review pending",
+    "sourceLabel": "Source:",
+    "versionLabel": "Version {version}",
+    "permissionsLabel": "Permissions (each with its reason):",
+    "docsLink": "Official docs",
+    "arkVariantNote": "Ark variant of {arkSkillId}: a generalised form of the Ark skill, reviewed like any other entry.",
+    "arkNoAcceptance": "No real Ark acceptance record yet — no endorsement is claimed.",
+    "install": "Install locally",
+    "uninstall": "Uninstall",
+    "installedNote": "Installed locally (recorded in this browser only; no backend involved).",
+    "goToMcp": "Request authorisation on the MCP page",
+    "details": "Details & reviews",
+    "noRatings": "No reviews yet — only users who installed and used it can rate.",
+    "reviewNeedsInstall": "Install it first: only installed users can rate.",
+    "reviewPlaceholder": "Write a short review…",
+    "saveReview": "Save review",
+    "reviewSaved": "Review saved locally.",
+    "publishTitle": "Publish to the Garden",
+    "publishHint": "Paste a manifest (JSON). The L1 automatic scan runs first: manifest check, permission list, secret scan and declared network calls. A failed scan is rejected outright and never enters the human queue.",
+    "manifestPlaceholder": "Paste the manifest JSON here…",
+    "runScan": "Run L1 scan",
+    "scanPassed": "L1 scan passed — you can submit it to the human review queue.",
+    "scanFailedCount": "L1 scan failed ({count} item(s)). Fix the items below and scan again; failed submissions never enter the human queue.",
+    "publishInvalidJson": "Not valid JSON: paste a manifest object and scan again.",
+    "submitReview": "Submit to human review",
+    "submitOk": "Submitted to the human review queue (pending human review).",
+    "queueTitle": "Human review queue",
+    "queueNote": "Human review is done by Noah and a core user in the cold-start period and is not yet scheduled; 3–5 working days is a design target, not a promise. The queue below is the real local record — nothing here pretends a reviewer is already looking at it.",
+    "queueEmpty": "The review queue is empty.",
+    "queuePending": "Pending human review",
+    "updateAvailableAt": "Available after rescan + 12-hour delay: {at}",
+    "updateDelayNote": "Updates are rescanned and only pushed after a 12-hour delay.",
+    "arkTitle": "Attach to an Ark task",
+    "arkHint": "Attach this Garden entry to an Ark task. The link is recorded locally, and a log line is generated for pasting into the Ark task log.",
+    "arkTaskPlaceholder": "Ark task ID, e.g. T-03",
+    "arkAttach": "Attach",
+    "arkAttached": "Attached — the log line below is ready to paste into the Ark task log.",
+    "empty": "No entries match.",
+    "intentBadge": "Matched by your intent"
   },
   "memory": {
     "gov": {
@@ -10769,6 +10976,10 @@
       "blocker": {
         "provider": "Image-output provider must be declared in the model profile.",
         "executor": "packs.execute has no image branch yet."
+      },
+      "field": {
+        "title": "Title",
+        "size": "Size"
       }
     },
     "database": {
@@ -10779,7 +10990,9 @@
       },
       "field": {
         "engine": "Engine",
-        "content": "Requirements"
+        "content": "Requirements",
+        "table": "Table",
+        "columns": "Columns (name TYPE per line)"
       },
       "degraded": "Database connector is not wired.",
       "blocker": {
@@ -10795,7 +11008,9 @@
       },
       "field": {
         "stack": "Stack",
-        "content": "Requirements"
+        "content": "Requirements",
+        "title": "Title",
+        "path": "GET path"
       },
       "degraded": "Backend scaffolding templates are not wired.",
       "blocker": {
@@ -10811,12 +11026,81 @@
       },
       "field": {
         "framework": "Framework",
-        "content": "Requirements"
+        "content": "Requirements",
+        "title": "Title"
       },
       "degraded": "Frontend scaffolding templates are not wired.",
       "blocker": {
         "template": "No scaffold templates + dependency cache.",
         "visual": "Visual acceptance (screenshot baselines) not wired."
+      }
+    },
+    "ark": {
+      "field": {
+        "projectSlug": "Project slug",
+        "projectName": "Project name",
+        "input": "Idea / requirements / task",
+        "arkRoot": "Ark folder"
+      }
+    },
+    "arkDirection": {
+      "name": "Ark: Direction",
+      "desc": "Turn a vague idea into a written go / hold / no-go decision.",
+      "action": {
+        "decide": "Decide direction"
+      },
+      "degraded": "Ark Direction is declared only — no executor wired yet.",
+      "blocker": {
+        "executor": "No packs.execute executor for ark-direction yet (stage 4 integration).",
+        "files": "No local ark/ file read/write link yet (panel reads user-picked files only)."
+      }
+    },
+    "arkRequirements": {
+      "name": "Ark: Requirements",
+      "desc": "Break the direction decision into a verifiable requirements list and scope.",
+      "action": {
+        "specify": "Specify requirements"
+      },
+      "degraded": "Ark Requirements is declared only — no executor wired yet.",
+      "blocker": {
+        "executor": "No packs.execute executor for ark-requirements yet (stage 4 integration).",
+        "files": "No local ark/ file read/write link yet (panel reads user-picked files only)."
+      }
+    },
+    "arkDevelop": {
+      "name": "Ark: Develop",
+      "desc": "Drive implementation by task breakdown, logging progress as you go.",
+      "action": {
+        "build": "Build by tasks"
+      },
+      "degraded": "Ark Develop is declared only — no executor wired yet.",
+      "blocker": {
+        "executor": "No packs.execute executor for ark-develop yet (stage 4 integration).",
+        "files": "No local ark/ file read/write link yet (panel reads user-picked files only)."
+      }
+    },
+    "arkTest": {
+      "name": "Ark: Test",
+      "desc": "Verify against the checklist and quality gate; nothing unqualified enters acceptance.",
+      "action": {
+        "verify": "Verify quality gate"
+      },
+      "degraded": "Ark Test is declared only — no executor wired yet.",
+      "blocker": {
+        "executor": "No packs.execute executor for ark-test yet (stage 4 integration).",
+        "files": "No local ark/ file read/write link yet (panel reads user-picked files only)."
+      }
+    },
+    "arkAccept": {
+      "name": "Ark: Acceptance",
+      "desc": "Check every requirement, decide ship / rework / archive, and close the project.",
+      "action": {
+        "accept": "Accept & close"
+      },
+      "degraded": "Ark Acceptance is declared only — no executor wired yet.",
+      "blocker": {
+        "executor": "No packs.execute executor for ark-accept yet (stage 4 integration).",
+        "files": "No local ark/ file read/write link yet (panel reads user-picked files only)."
       }
     }
   },
@@ -11032,6 +11316,12 @@
       "wireLinkLast": "Last frame → first frame",
       "wireLinkImage": "First frame",
       "wireUnlink": "Disconnect first frame",
+      "deleteShot": "Delete shot",
+      "deleteShotTitle": "Delete this shot: the shot, its scene reference, the canvas node and the workflow nodes and links are removed; generated video files are kept. Saved with the usual debounce, no undo.",
+      "removeFromCanvas": "Remove from canvas",
+      "removeShotNodeTitle": "Only removes this node from the canvas: the shot stays in the project and reappears in Flow mode",
+      "removeAssetNodeTitle": "Only removes this node from the canvas: the asset file itself is kept",
+      "removeNodeTitle": "Only removes this node from the canvas",
       "wireFirstFrameOf": "First frame: {name}"
     },
     "stage": {
@@ -11488,7 +11778,9 @@
       "work": "Work office",
       "workShort": "Work",
       "code": "Code engineering",
-      "codeShort": "Code"
+      "codeShort": "Code",
+      "home": "Home overview",
+      "homeShort": "Home"
     },
     "nav": {
       "primaryLabel": "Workspace navigation",
@@ -11540,5 +11832,520 @@
       "errorUnauthenticated": "Not signed in: sign in to view your license.",
       "errorUnavailable": "License service unavailable."
     }
+  },
+  "petOverlay": {
+    "handleTitle": "Drag to move the pet · double-click to pet · right-click for the menu",
+    "stageAria": "Marguerite Desktop Pet Window",
+    "menuTitle": "Pet menu",
+    "pet": "Stroke",
+    "feed": "Give a treat",
+    "openSettings": "Open settings",
+    "switchSkin": "Switch skin",
+    "hide": "Hide Desktop Pet Window"
+  },
+  "conversationNames": {
+    "edit": "Conversation names",
+    "user": "What should I call you?",
+    "assistant": "Assistant name",
+    "note": "Saved in this browser, including on shared devices.",
+    "save": "Save names",
+    "hello": "Hello {user}, I’m {assistant}.",
+    "error": "Browser storage is unavailable."
+  },
+  "pet": {
+    "menu": {
+      "title": "Pet menu",
+      "interact": "Interact",
+      "hide": "Hide pet",
+      "settings": "Pet settings",
+      "dragHint": "Hold and drag to move anywhere on screen"
+    },
+    "sidebar": {
+      "title": "Mallow",
+      "mood": "Mood",
+      "affinity": "Affinity",
+      "interact": "Interact",
+      "showOverlay": "Show desktop pet",
+      "hideOverlay": "Hide desktop pet",
+      "openFull": "Open full page",
+      "unavailable": "Unavailable"
+    }
+  },
+  "providerGuides": {
+    "skills": "Skill platforms · Official setup guides",
+    "skillSteps": "Choose a skill in the official directory. Check its publisher, version and permissions before following its installation instructions. Reload your skills and run a read-only example to verify the result. Opening the directory does not install a skill.",
+    "mcp": "DiDi and McDonald’s · Official setup guides",
+    "didi": "DiDi developer guide",
+    "mcd": "McDonald’s China developer guide",
+    "didiSteps": "Request an MCP key with your DiDi account and configure Streamable HTTP as documented. Try a place search in the sandbox first. Production orders incur real charges.",
+    "mcdSteps": "Request an MCP token on the open platform. Configure the Bearer credential in a client that supports the Authorization header, then query the campaign calendar.",
+    "callEvidence": "These links provide official guidance only. Listing tools confirms discovery. Verify availability by checking the result of a successful read-only tools/call with your account in the target environment."
+  },
+  "petView": {
+    "title": "Pet",
+    "subtitle": "(mood-driven animation)",
+    "overlay": {
+      "unsupportedTitle": "Desktop pet window is unavailable here (desktop edition required)",
+      "hide": "Hide pet window",
+      "show": "Show pet window",
+      "note": "Desktop pet window is a separate always-on-top window (outside the taskbar, draggable, double-click to pet); the in-page pet has its own switch under Settings → Pet.",
+      "lastError": " Last action failed: {error}",
+      "unknownError": "unknown error"
+    },
+    "refresh": "Refresh",
+    "render": {
+      "aria": "Render mode and view",
+      "modeAria": "Render mode",
+      "svg": "2.5D vector",
+      "3d": "3D",
+      "3dTitleOk": "True 3D: switch front / 45° / side / back",
+      "3dTitleUnsupported": "WebGL is unavailable in this environment",
+      "viewsAria": "View",
+      "autoRotate": "Auto-rotate",
+      "webglHint": "WebGL is unavailable here, so rendering fell back to 2.5D vector (the character stays complete, only the 3D views are missing)."
+    },
+    "view": {
+      "front": "Front",
+      "threeQuarter": "45° side",
+      "side": "Side",
+      "back": "Back"
+    },
+    "stats": {
+      "energyAffection": "Energy {energy}/100 · Affection {affection}",
+      "tasks": "✅ Tasks {count}",
+      "tools": "🔧 Tools {count}",
+      "observed": "📖 Observed {tokens} tok"
+    },
+    "mind": {
+      "hint": "It watches every streamed output and tool call: completed tasks earn experience with a celebration, and long idle periods curl it up for a nap."
+    },
+    "psi": {
+      "title": "🧠 Viky · PSI consciousness engine",
+      "meta": "Phase rhythm: {circadian} · Dominant mood: {dominant}",
+      "loading": "Reading engine state…",
+      "dim": {
+        "valence": "Valence",
+        "arousal": "Arousal",
+        "curiosity": "Curiosity",
+        "confidence": "Confidence",
+        "connection": "Connection",
+        "growth": "Growth",
+        "certainty": "Certainty",
+        "existence": "Existence"
+      },
+      "hint": "The pet is Viky's embodied layer: eight emotion dimensions drive its expressions in real time, reading only real engine state.",
+      "off": "PSI consciousness engine (brain.status) is not connected; the pet falls back to local moods."
+    },
+    "actions": {
+      "pet": "Stroke",
+      "feed": "Give a treat"
+    },
+    "hint": "Energy decays by 1 every 10 seconds; below 20 it becomes groggy. Interacting restores energy and raises affection.",
+    "skins": {
+      "title": "Choose a skin"
+    },
+    "skin": {
+      "cat": {
+        "name": "Orange Tabby Apprentice",
+        "desc": "Calico cat · classic cute"
+      },
+      "blue": {
+        "name": "Daisy Sprite",
+        "desc": "Daisy sprite · bride maiden"
+      },
+      "pink": {
+        "name": "Sakura Sprite",
+        "desc": "Sakura sprite · petal princess"
+      },
+      "purple": {
+        "name": "Lavender Sprite",
+        "desc": "Lavender sprite · purple-mist maiden"
+      },
+      "green": {
+        "name": "Clover Sprite",
+        "desc": "Clover sprite · lucky maiden"
+      },
+      "generic": "{kind} skin",
+      "princess": {
+        "name": "Princess Marguerite · Starry Night",
+        "desc": "Silver-lilac hair · daisy crown · aquamarine · starry shimmer"
+      }
+    },
+    "mood": {
+      "normal": "Sunning",
+      "happy": "Wagging happily",
+      "sleepy": "Curled up",
+      "working": "On patrol",
+      "excited": "Bouncing around",
+      "sad": "Head down",
+      "celebrate": "Celebrating!",
+      "thinking": "Thinking",
+      "laughing": "Amused",
+      "attentive": "Watching closely",
+      "curious": "Looking around",
+      "alert": "Ears perked"
+    },
+    "error": {
+      "contractGuard": "[contract guard] pet.list returned {actual} skins ≠ expected {expected}; showing the catalog anyway and recording the drift.",
+      "skinLoad": "Failed to load the skin catalog (offline fallback active): {error}",
+      "setSkin": "Failed to switch skin",
+      "action": "Action {action} failed",
+      "renderFallback": "3D canvas error; fell back to 2.5D vector: {reason}",
+      "renderInit": "3D render initialization failed; fell back to 2.5D vector: {error}"
+    }
+  },
+  "auditLedger": {
+    "x1": "Action audit ledger",
+    "x2": "Audit ledger",
+    "x3": "Total",
+    "x4": "items — completed",
+    "x5": " · failed",
+    "x6": " · denied",
+    "x7": " · stopped",
+    "x8": " · not executed",
+    "x9": "Tier",
+    "x10": "L0 observe",
+    "x11": "L1 local reversible",
+    "x12": "L2 local irreversible",
+    "x13": "L3 external / sensitive",
+    "x14": "Clear ledger",
+    "x15": " · target:",
+    "x16": "Approval records:",
+    "x17": "Approval records: none (this item was not recorded as completed)",
+    "x18": "Before-action screenshot",
+    "x19": "Before",
+    "x20": "After-action screenshot",
+    "x21": "After",
+    "x22": "No screenshot evidence",
+    "x23": "Replay (view only, never re-runs)",
+    "x24": "No operations recorded yet. What actually happened shows up here; what never happened never will.",
+    "x25": "Replay:",
+    "x26": "This operation has no screenshot evidence.",
+    "x27": "Replay only shows what was recorded at the time; it never re-runs the operation.",
+    "x28": "Close replay",
+    "replayShotAlt": "Replay screenshot {n}"
+  },
+  "browserControlPanel": {
+    "x29": "Browser control panel",
+    "x30": "Take over",
+    "x31": "Browser control not wired: this is a local status demo only — it never controls a browser.",
+    "x32": "Real control needs Tauri backend commands (not implemented yet).",
+    "x33": "Mallow agent",
+    "x34": "Current task:",
+    "x35": "Control handover",
+    "x36": "Let Mallow start controlling the browser",
+    "x37": "Browser control not wired — cannot start",
+    "x38": "Start control",
+    "x39": "Take over",
+    "x40": "Hand back to Mallow",
+    "x41": "Stop task",
+    "x42": "Open this task’s tab in the browser",
+    "x43": "Browser control not wired — cannot open tab",
+    "x44": "Open tab",
+    "x45": "No tasks yet. Once control starts, Mallow’s tasks appear here."
+  },
+  "codingWorkspace": {
+    "x46": "Active goal:",
+    "x47": "— none yet",
+    "x48": "Recent requests:",
+    "x49": "Terminal lines:",
+    "x50": "(collapsed by default — expand to view)",
+    "x51": "Full authorization is on: Run / Test execute directly without approval cards; every run is recorded in the local approval ledger.",
+    "x52": "Confirm before run",
+    "x53": "Confirm before run",
+    "x54": "A request will be made for project ",
+    "x55": " requesting",
+    "x56": ". This layer executes no commands; it hands the request to the host.",
+    "x57": "Always allow for this project",
+    "x58": "Collapse terminal",
+    "x59": "Expand terminal",
+    "alreadyCurrentTitle": "This is already the current target", 
+    "switchTargetTitle": "Switch to the {label} project: directory, file tree and editor switch with it", 
+    "currentTarget": "Current target", 
+    "setAsCurrent": "Set as current target", 
+    "reprobeTitle": "Run toolchain detection again (all targets are re-probed together); results are written back to this card", 
+    "reprobe": "Re-detect toolchain", 
+    "buildTitle": "The build backend is not wired up: the button stays disabled until it is", 
+    "build": "Build"
+  },
+  "fullAuthorizationToggle": {
+    "x60": "Full authorization",
+    "x61": "Full authorization (skip approval cards)",
+    "x62": "Skipped executions recorded:",
+    "x63": "times"
+  },
+  "mallowPetWindow": {
+    "x64": ". Click to open chat, right-click for the menu.",
+    "x65": "Something went wrong — click me to open chat",
+    "x66": "Open chat",
+    "x67": "Costume (follow mode)",
+    "x68": "Do-not-disturb: on (click to turn off)",
+    "x69": "Do-not-disturb: off (click to turn on)",
+    "x70": "Got it — clear the error state",
+    "x71": "Hide Mallow",
+    "x72": "Got it"
+  },
+  "modesView": {
+    "x72": "Marguerite modes",
+    "x73": "Mode switch",
+    "x74": "Requests sent",
+    "x75": "Requests sent",
+    "x76": "Requested · awaiting host confirmation",
+    "x77": "No requests yet. Send a message or start work in a mode and the record appears here.",
+    "x78": "Generation service not ready",
+    "x79": "Got it",
+    "x80": "Pick a mode to get started. The doll will keep you company.",
+    "x81": "Add attachment",
+    "x82": "Message Marguerite"
+  },
+  "officeStudio": {
+    "x83": "Full authorization is on: .docx / .pptx export runs directly without confirmation cards; every export is recorded in the local approval ledger.",
+    "x84": "Confirm before export",
+    "x85": "Confirm before export",
+    "x86": "Export .",
+    "x87": "Requires the office-docs call to produce real files. On confirm, the .docx/.pptx is generated and downloaded; failures show an error code.",
+    "x88": "Delivery records",
+    "x89": "Assistant notes:",
+    "x90": "Download again"
+  },
+  "phoneControlPanel": {
+    "x91": "Phone device control panel",
+    "x92": "Take over",
+    "x93": "App-side device control not wired: this only shows the permission channel and control status — it never actually",
+    "x94": "operate the phone. Real control requires the host to read permission status via platform APIs and pass it in.",
+    "x95": "Phone device control",
+    "x96": "Control handover",
+    "x97": "Let Mallow start controlling the phone",
+    "x98": "App-side device control not wired — cannot start",
+    "x99": "Start control",
+    "x100": "Take over",
+    "x101": "Hand back to Mallow",
+    "x102": "Stop task",
+    "x103": "Permission channels",
+    "x104": "Permission channels (per service, per permission, revocable)",
+    "x105": " · requires:",
+    "x106": "Marguerite doesn’t do this:",
+    "x107": "Open system settings to enable",
+    "x108": "Granted — revocable anytime in system settings.",
+    "x109": "This device or system version doesn’t support this capability.",
+    "x110": "No registered capabilities yet. They appear here once the host registers them."
+  },
+  "taskHeartbeatBar": {
+    "x111": "Tasks & heartbeat",
+    "x112": "Scheduled tasks",
+    "x113": "Scheduled tasks",
+    "x114": "items",
+    "x115": "No scheduled tasks.",
+    "x116": "Every",
+    "x117": "(paused)",
+    "x118": "Never run yet",
+    "x119": "Next run:",
+    "x120": "Run one heartbeat now",
+    "x121": "Heartbeat interval not reached yet — try again later",
+    "x122": "Run heartbeat",
+    "x123": "Pause heartbeat",
+    "x124": "Resume heartbeat",
+    "x125": "Today's tasks",
+    "x126": "No tasks for today yet.",
+    "markDone": "Mark done: {title}",
+    "markUndone": "Mark not done: {title}"
+  },
+  "videoCanvas": {
+    "x127": "Step",
+    "x128": "of"
+  },
+  "webAppTester": {
+    "x129": "Web app testing",
+    "x130": "Web app testing",
+    "x131": "No target URL specified",
+    "x132": "Test executor not wired: the assertion list is only a plan to run — nothing has actually run yet.",
+    "x133": "Running requires a backend or browser driver to provide the executor.",
+    "x134": "Test run failed:",
+    "x135": "Assertions",
+    "x136": "Expected:",
+    "x137": "Actual:",
+    "x138": "No assertions yet. Add assertions first, then run the tests.",
+    "x139": "Tests running…",
+    "x140": "Test report",
+    "x141": "passed ·",
+    "x142": "failed ·",
+    "x143": "skipped ·",
+    "x144": "not run",
+    "x145": "ran at",
+    "x146": "Some assertions failed — fix them before running again.",
+    "x147": "All assertions in this run passed."
+  },
+  "deviceControlBar": {
+    "x1": "Device control bar",
+    "x2": "Device control not wired: this shows local status only — it never actually controls the desktop.",
+    "x3": "Real control requires Tauri backend commands (not implemented, not compiled, not verified on a real machine).",
+    "x4": "Device control",
+    "x5": "Control scope:",
+    "x6": "Current action:",
+    "x7": "Let Mallow start controlling the desktop",
+    "x8": "Device control not wired — cannot start",
+    "x9": "Pending approvals (",
+    "x10": "No pending requests. Local irreversible and external/sensitive actions will wait for your decision here."
+  },
+  "mallowGrowthBadge": {
+    "progressAria": "Growth progress {percent}%"
+  },
+  "faraPrompt": {
+    "title": "Run Computer Use on a local model?",
+    "subtitle": "Fara-7B (vLLM) is already running on this machine and can take over browser control.",
+    "noCreditsLabel": "No credits spent: ",
+    "noCredits": "local inference goes through no relay and creates no upstream bill, so the model calls in this task cost no credits.",
+    "experimentalLabel": "Experimental model: ",
+    "experimental": "Fara-7B is an experimental Microsoft release that runs in a sandbox; it is not meant for sensitive data or high-risk actions.",
+    "confirmLabel": "You still approve the critical steps: ",
+    "confirm": "purchases, payments, sending mail, sign-ins and submitting applications stop and wait for you instead of running on their own.",
+    "env": "Environment: {verdict} · vLLM {vllm}",
+    "missing": "Still to confirm: {items}",
+    "useLocal": "Use the local model",
+    "useCloud": "Keep the cloud model",
+    "neverAsk": "Do not ask again",
+    "hint": "Once you pick the local model, Computer Use tasks run on Fara-7B on this machine. You can switch back to the cloud model in Settings at any time.",
+    "verdictReady": "ready - the local model is available",
+    "verdictNotReady": "not ready - the local model is unavailable",
+    "verdictUnverified": "unverified - environment status unknown",
+    "vllmReachable": "reachable",
+    "vllmUnreachable": "unreachable",
+    "vllmUnverified": "unverified",
+    "envLatency": "({ms} ms)"
+  },
+  "arkPanel": {
+    "title": "Collaboration Ark",
+    "subtitle": "Direction → Requirements → Develop → Test → Acceptance · Local Markdown is the single source of truth",
+    "loadLabel": "Read local ark/ files",
+    "ignored": "Ignored {count} non-Ark file(s) ({files})",
+    "sourceHost": "Source: host-supplied snapshot of local ark/ files.",
+    "sourcePicked": "Source: {count} project(s) of local Markdown files you just picked (parsed on this machine, not uploaded).",
+    "emptyTitle": "No Ark project read yet.",
+    "emptyBody1": "Copy the templates (docs/design/ark-skills/templates/) to local ark/projects/<project-slug>/, fill in 01-direction.md, 02-requirements.md, 03-tasks.md and worklog.md, then pick those .md files with the entry above to see the panel.",
+    "emptyBody2": "Auto-discovering the ark/ folder on your machine is not wired (there is no such backend interface), and it will not guess where your projects are; this stays empty until you pick files. That is the real state, not a bug.",
+    "viewsLabel": "Panel views",
+    "views": {
+      "overview": "Overview",
+      "project": "Project",
+      "log": "Log"
+    },
+    "stage": "Stage",
+    "status": "Status",
+    "progress": "Progress",
+    "noTasks": "Unknown (no tasks)",
+    "lastActive": "Last active",
+    "idleDays": "{days} day(s) idle",
+    "unknown": "Unknown",
+    "mallow": "Mallow",
+    "noSignal": "No signal",
+    "tier": {
+      "ok": "Normal",
+      "remind": "Reminder",
+      "warn": "Warning",
+      "risk": "At-risk"
+    },
+    "mallowState": {
+      "working": "Working",
+      "done": "Done",
+      "celebrate": "Celebrating",
+      "error": "Error",
+      "thinking": "Thinking",
+      "idle": "No signal"
+    },
+    "openProject": "Open project",
+    "halfDone": "Half-done area",
+    "noStalled": "No stalled projects: every project updated within 7 days.",
+    "nextStep": "Next step",
+    "notRecorded": "(not recorded in the log)",
+    "today": "Today",
+    "noToday": "No in-progress task today.",
+    "weekly": "Half-done weekly report",
+    "weeklyMoved": "Moved this week: {items}",
+    "weeklyMovedNone": "Moved this week: none",
+    "weeklyStalled": "Stalled another week: {items}",
+    "weeklyStalledNone": "Stalled another week: no last-week tier record, not shown",
+    "weeklyRescue": "Rescue one this week (only one): {name}",
+    "weeklyRescueNone": "Rescue one this week (only one): no stalled project, nothing to rescue",
+    "projectLabel": "Project",
+    "pipelineLabel": "Stage pipeline",
+    "stageName": {
+      "direction": "Direction",
+      "requirements": "Requirements",
+      "develop": "Develop",
+      "test": "Test",
+      "accept": "Acceptance"
+    },
+    "boardLabel": "Task board",
+    "column": {
+      "todo": "To do",
+      "inProgress": "In progress",
+      "toVerify": "To verify",
+      "done": "Done"
+    },
+    "columnEmpty": "None",
+    "estimate": "est. {estimate}",
+    "notFilled": "not set",
+    "risks": "Risks & blockers",
+    "noRisks": "No blockers, tier normal.",
+    "blockedItem": "Blocked: {task}",
+    "idleTier": "{days} day(s) idle, tier: {tier}",
+    "resume": "Resume summary",
+    "resumeWhere": "Where it stopped",
+    "resumeNext": "What is next",
+    "resumeBlockers": "What is blocking",
+    "resumeFiles": "Key files",
+    "resumeDecisions": "Key decisions",
+    "noBlockedRecord": "No recorded blocker",
+    "logNote": "Below is a read-only rendering of worklog.md. Write-back is not wired: to append to the log, edit ark/projects/{slug}/worklog.md in your editor, then pick the files again.",
+    "noLog": "This project has no log entries yet.",
+    "loadErrorNoArk": "No recognizable Ark file among the picked files (need one of 01-direction.md / 03-tasks.md / worklog.md inside a project folder).",
+    "loadErrorRead": "Failed to read files: {error}"
+  },
+  "mallowSettings": {
+    "ariaLabel": "Mallow desktop pet",
+    "title": "Mallow pet",
+    "desc": "Show Mallow on the desktop (168×208). Turning it off hides the pet and keeps it hidden at next launch; you can turn it back on anytime.",
+    "on": "On",
+    "off": "Off"
+  },
+  "credits": {
+    "title": "Credits",
+    "balance": "Credit balance",
+    "used": "Used",
+    "limit": "Limit",
+    "remaining": "Remaining",
+    "unit": "credits",
+    "modelName": "Marguerite Dedicated Model · Express",
+    "lowBalance": "Low balance: {count} credits left. Top up to keep using relay.",
+    "exhausted": "Out of credits. The current task was completed; top up before the next request.",
+    "deferred": "{count} credits will be deducted after your next top-up.",
+    "byokFallback": "Relay is unavailable — please use your own API key (BYOK) for this request.",
+    "repricingNotice": "Pricing update: conversion rates change on {date}. Rates for credits you already own stay unchanged.",
+    "throttled": "Quota throttled. Retry after {ms} ms.",
+    "quotaExceeded": "Quota exceeded. The current task was completed; top up before the next request."
+  },
+  "companion": {
+    "title": "Companion",
+    "close": "Close panel",
+    "tabToday": "Today",
+    "tabTasks": "Tasks",
+    "tabMemory": "Memory",
+    "tabMallow": "Mallow",
+    "running": "Running",
+    "approvals": "Approvals",
+    "growth": "Mallow growth",
+    "affection": "Affection",
+    "streak": "Streak days",
+    "mallowName": "Mallow",
+    "openMallow": "Open desktop pet",
+    "openMallowDesc": "Floating window, always on top",
+    "quickTask": "Task workspace",
+    "quickTaskDesc": "Steps, deliverables and quality gate",
+    "quickCron": "Scheduled tasks",
+    "quickCronDesc": "Recurring reminders and skills",
+    "quickMemory": "Memory",
+    "quickMemoryDesc": "Everything remembered on this device",
+    "quickMallow": "Desktop pet",
+    "quickMallowDesc": "Mallow floating window"
   }
 }

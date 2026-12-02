@@ -21,7 +21,7 @@
     :data-control-state="device.control.state.value"
     :data-backend-wired="backendWired ? 'true' : 'false'"
     :style="cssVars"
-    aria-label="手机设备控制面板"
+    :aria-label="t('phoneControlPanel.x91')"
   >
     <div
       v-if="device.control.state.value !== 'idle'"
@@ -38,7 +38,7 @@
         data-testid="phone-takeover-strip"
         @click="onTakeControl"
       >
-        接管控制
+{{ t('phoneControlPanel.x92') }}
       </button>
       <button
         type="button"
@@ -46,7 +46,7 @@
         data-testid="phone-stop-strip"
         @click="onStop"
       >
-        停止
+{{ t('plugins.toggle.mcpStop') }}
       </button>
     </div>
 
@@ -56,8 +56,8 @@
       data-testid="phone-not-wired"
       role="note"
     >
-      App 端设备操控未接线：这里只展示权限通道与控制状态，不会真的
-      操作手机。真实操控需要宿主经平台 API 实读权限状态后传入。
+{{ t('phoneControlPanel.x93') }}
+{{ t('phoneControlPanel.x94') }}
     </p>
 
     <header class="phone-panel__header">
@@ -68,23 +68,23 @@
         data-testid="phone-doll"
       />
       <div class="phone-panel__header-text">
-        <h2 class="phone-panel__title">手机设备控制</h2>
+        <h2 class="phone-panel__title">{{ t('phoneControlPanel.x95') }}</h2>
         <p class="phone-panel__banner" data-testid="phone-banner">
           {{ device.bannerText.value }}
         </p>
       </div>
     </header>
 
-    <section class="phone-panel__controls" aria-label="控制权交接">
+    <section class="phone-panel__controls" :aria-label="t('phoneControlPanel.x96')">
       <button
         type="button"
         class="phone-panel__btn phone-panel__btn--primary"
         data-testid="phone-start"
         :disabled="!backendWired || device.control.state.value !== 'idle'"
-        :title="backendWired ? '让 Mallow 开始控制手机' : 'App 端设备操控未接线，无法开始'"
+        :title="backendWired ? t('phoneControlPanel.x97') : t('phoneControlPanel.x98')"
         @click="onStart"
       >
-        开始控制
+{{ t('phoneControlPanel.x99') }}
       </button>
       <button
         v-if="device.control.isAgentControlling.value"
@@ -93,7 +93,7 @@
         data-testid="phone-takeover"
         @click="onTakeControl"
       >
-        接管控制
+{{ t('phoneControlPanel.x100') }}
       </button>
       <button
         v-if="device.control.state.value === 'user-control'"
@@ -102,7 +102,7 @@
         data-testid="phone-hand-back"
         @click="onHandBack"
       >
-        交还给 Mallow
+{{ t('phoneControlPanel.x101') }}
       </button>
       <button
         v-if="device.control.state.value !== 'idle'"
@@ -111,13 +111,13 @@
         data-testid="phone-stop"
         @click="onStop"
       >
-        停止任务
+{{ t('phoneControlPanel.x102') }}
       </button>
     </section>
 
     <!-- 权限通道：每项能力一行，分级 P0–P3（见设计稿 §7）。 -->
-    <section class="phone-panel__capabilities" aria-label="权限通道">
-      <h3 class="phone-panel__section-title">权限通道（分服务、分权限、可撤销）</h3>
+    <section class="phone-panel__capabilities" :aria-label="t('phoneControlPanel.x103')">
+      <h3 class="phone-panel__section-title">{{ t('phoneControlPanel.x104') }}</h3>
       <ul v-if="capabilities.length" class="phone-panel__cap-list">
         <li
           v-for="cap in capabilities"
@@ -134,11 +134,11 @@
             </span>
           </div>
           <p class="phone-panel__cap-meta">
-            {{ phoneLevelLabel(cap.level) }} · 需要：{{ cap.permission }}
+            {{ phoneLevelLabel(cap.level) }} {{ t('phoneControlPanel.x105') }} {{ cap.permission }}
           </p>
           <p class="phone-panel__cap-desc">{{ cap.description }}</p>
           <p v-if="cap.level === 'P3'" class="phone-panel__cap-refusal">
-            Marguerite 不做这个：{{ cap.description }}
+{{ t('phoneControlPanel.x106') }} {{ cap.description }}
           </p>
           <button
             v-if="cap.level !== 'P3' && cap.status === 'not-granted'"
@@ -147,18 +147,18 @@
             :data-testid="`phone-cap-grant-${cap.id}`"
             @click="emit('open-system-settings', cap.id)"
           >
-            去系统设置开启
+{{ t('phoneControlPanel.x107') }}
           </button>
           <p v-if="cap.status === 'granted'" class="phone-panel__cap-note">
-            已授予，可在系统设置里随时撤销。
+{{ t('phoneControlPanel.x108') }}
           </p>
           <p v-if="cap.status === 'not-available'" class="phone-panel__cap-note">
-            此设备或系统版本不支持该能力。
+{{ t('phoneControlPanel.x109') }}
           </p>
         </li>
       </ul>
       <p v-else class="phone-panel__cap-empty">
-        还没有登记的能力。能力由宿主登记后出现在这里。
+{{ t('phoneControlPanel.x110') }}
       </p>
     </section>
   </section>
@@ -173,6 +173,9 @@ import type { ModeId } from './tokens'
 import { capabilityStatusLabel, phoneLevelLabel } from './phoneControl'
 import type { PhoneCapability } from './phoneControl'
 import { useDeviceControl } from '../../composables/useDeviceControl'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 export type { PhoneCapability, PhoneCapabilityStatus, PhonePermissionLevel } from './phoneControl'
 
@@ -233,7 +236,7 @@ defineExpose({ device })
   background: var(--mode-surface);
   color: var(--mode-ink);
   border: 1px solid var(--mode-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-family: var(--font-body);
 }
 .phone-panel__strip {
@@ -288,7 +291,7 @@ defineExpose({ device })
 .phone-panel__not-wired {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px dashed var(--mode-border);
   color: var(--mode-muted);
   font-size: 13px;
@@ -328,7 +331,7 @@ defineExpose({ device })
 }
 .phone-panel__cap {
   border: 1px solid var(--mode-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 12px;
   background: var(--mode-bg);
 }

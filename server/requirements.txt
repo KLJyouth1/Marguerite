@@ -58,5 +58,14 @@ segno==1.6.6
 # 懒加载——SQLite 默认路径不需要它；版本为 2026-11-30 当天 PyPI 最新）
 PyMySQL==1.2.4
 
+# tests/test_mysql_dialect.py 的 MySQL 方言解析/翻译断言（2026-12-01 补录：测试
+# 导入 sqlglot 但清单漏钉，收集期 ModuleNotFoundError 曾把整个 server 单测打断）
+sqlglot==30.35.0
+
+# tests/test_pricing_engine.py 的时区用例（ZoneInfo('UTC') 等）。Windows 没有系统 tz
+# 数据库，zoneinfo 全靠它；2026-12-01 实测缺失时 20+ 用例报
+# ZoneInfoNotFoundError / 价格卡时区名非法，故按上面 sqlglot 同一教训钉进清单。
+tzdata==2026.6
+
 # 传递依赖（anyio / h11 / click 等）交给 pip 解析；能锁的兼容性约束只有上面
 # fastapi ↔ starlette 这一对，其余由这两个包自身的元数据决定。

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * OfficeStudio.test.ts — vitest + @vue/test-utils.
  * Run from the webui: `npm run test:unit -- OfficeStudio`
@@ -20,8 +21,14 @@
  * pack, and the busy state. They do not call the real gateway.
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+// 必须用 Node 自己的 URL：happy-dom 的 URL 会把 file:// 基准解析成
+// http://localhost:3000/…，fileURLToPath 随即报 "URL must be of scheme file"。
+import { URL as NodeURL, fileURLToPath } from 'node:url'
 import { nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
+import i18n from '@/i18n'
+import zhHans from '@/locales/zh-Hans.json'
 import OfficeStudio from './OfficeStudio.vue'
 
 /** The fake store behind `@/capabilities/packs/store` (hoisted: the
@@ -106,7 +113,7 @@ type OfficeVm = {
 }
 
 function mountStudio(initialDocType: 'enterprise' | 'deck' | 'paper' = 'enterprise') {
-  return mount(OfficeStudio, { props: { initialDocType } })
+  return mount(OfficeStudio, { props: { initialDocType }, global: { plugins: [i18n] } })
 }
 
 /**
@@ -126,12 +133,24 @@ async function approveExport(wrapper: ReturnType<typeof mountStudio>, format: Pa
 }
 
 beforeEach(() => {
+  i18n.global.locale.value = 'en'
   vi.clearAllMocks()
   mocks.activePack.value = { id: 'office-docs' }
   mocks.run.mockResolvedValue(okResult('docx'))
   urlStubs.createObjectURL = vi.fn((_blob: Blob) => 'blob:mock-url')
   urlStubs.revokeObjectURL = vi.fn()
-  vi.stubGlobal('URL', { ...URL, createObjectURL: urlStubs.createObjectURL, revokeObjectURL: urlStubs.revokeObjectURL })
+  // Subclass rather than spread: `{ ...URL }` drops the constructor, and every
+  // later `new URL(...)` (vite's `?raw` resolution included) then dies with
+  // "URL is not a constructor".
+  class StubURL extends URL {
+    static createObjectURL(blob: Blob) {
+      return urlStubs.createObjectURL(blob)
+    }
+    static revokeObjectURL(url: string) {
+      return urlStubs.revokeObjectURL(url)
+    }
+  }
+  vi.stubGlobal('URL', StubURL)
 })
 
 afterEach(() => {
@@ -205,6 +224,8 @@ describe('OfficeStudio', () => {
   })
 
   it('export .md downloads for real and lands as a delivery card', async () => {
+    i18n.global.setLocaleMessage('zh-Hans', zhHans)
+    i18n.global.locale.value = 'zh-Hans'
     const wrapper = mountStudio()
     const vm = wrapper.vm as unknown as OfficeVm
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
@@ -472,6 +493,8 @@ describe('OfficeStudio', () => {
   })
 
   it('the approval card names office-docs and warns that failures show an error code', async () => {
+    i18n.global.setLocaleMessage('zh-Hans', zhHans)
+    i18n.global.locale.value = 'zh-Hans'
     const wrapper = mountStudio()
     await wrapper.find('[data-testid="export-docx"]').trigger('click')
     await nextTick()
@@ -512,7 +535,16 @@ describe('OfficeStudio', () => {
 
   it('accent is one ink-blue for every doc type (ref #12, source check)', async () => {
     const raw = await import('./OfficeStudio.vue?raw')
-    expect(raw.default).toContain('--office-accent: #1e4fa3')
+    // ?raw 只对 .vue 可靠，令牌表要按 layers.contract.test.ts 的既有写法从磁盘读。
+    const tokens = readFileSync(
+      fileURLToPath(new NodeURL('../../assets/base.css', import.meta.url)),
+      'utf8',
+    )
+    // 单一墨蓝登记在令牌表里，SFC 只消费 var(--office-accent)。
+    expect(tokens).toContain('--office-accent: #1e4fa3')
+    // 组件内不得再声明 --office-accent：per-type 覆盖会重新分裂配色，
+    // 而写成 var(--office-accent) 的自我引用会解析为 guaranteed-invalid，把颜色整个吃掉。
+    expect(raw.default).not.toMatch(/--office-accent\s*:/)
     expect(raw.default).not.toContain('#b7791f')
     expect(raw.default).not.toContain('#c0392b')
     expect(raw.default).not.toContain('#1e4a7a')

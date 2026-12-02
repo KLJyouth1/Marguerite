@@ -41,7 +41,8 @@ describe('首屏页面标题', () => {
 
     // 默认参数（afterEach 的实际调用方式）此时才允许写标题
     expect(applyRouteTitle(petRoute)).toBe(true)
-    expect(document.title).toBe('鲸鱼娘 — Marguerite')
+    // 走 nav.pet（鲸鱼娘已随桌宠合并退役，zh-Hans 现值 = 'Mallow 桌宠'）。
+    expect(document.title).toBe('Mallow 桌宠 — Marguerite')
   })
 
   it('routeTitle 在缺少 key 时兜底行为不变', () => {

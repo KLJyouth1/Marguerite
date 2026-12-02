@@ -1,5 +1,14 @@
 {
   "schema": "marguerite.security-audit-allowlist/1",
   "_note": "每条豁免必须给出上游无修复的证据与复核期限；豁免只能随通告消失而删除（security-audit.mjs 会对过期豁免判红）。",
-  "entries": []
+  "entries": [
+    {
+      "ghsa": "GHSA-g3hv-75wg-m249",
+      "reason": "2026-12-01 登记：moderate 级 ReDoS 类通告，受影响面全部是构建/测试工具链的传递依赖（@vue/test-utils、editorconfig、js-beautify、minimatch），只进 devDependencies，不进运行时 bundle；截至登记日上游未发含修复的版本（npm audit 显示 no patched version），无可在仓库内落地的修复动作。复核期限：随上游修复版发布即解除豁免并升级。"
+    },
+    {
+      "ghsa": "GHSA-qxr8-q827-836c",
+      "reason": "2026-12-01 登记：moderate 级 glob/minimatch 家族 DoS 通告（braceExpand/ globparts 放大），经 @vue/test-utils、glob、js-beautify 传递引入，全部是 devDependencies 工具链路径，不进运行时 bundle；截至登记日上游未发含修复的版本，无可在仓库内落地的修复动作。复核期限：随上游修复版发布即解除豁免并升级。"
+    }
+  ]
 }

@@ -300,6 +300,18 @@ pub fn register_builtin_tools_with_roots(
                         return err("research 需要非空的 query 参数".into(), "INVALID_PARAMS");
                     }
                     let pipeline = cap.research(&query, None).await;
+                    // not_configured 必须如实报错，不得把占位/未配置的终态
+                    // 包装成「研究完成」成功——否则调用方会把离线占位当真实结论。
+                    if pipeline.status == "not_configured" {
+                        return err(
+                            format!(
+                                "{}\n\n{}",
+                                pipeline.final_report,
+                                "占位实现不得返回研究成功。"
+                            ),
+                            "RESEARCH_NOT_CONFIGURED",
+                        );
+                    }
                     ok(format!(
                         "研究完成（{} 个步骤，状态 {}）。\n\n{}",
                         pipeline.steps.len(),

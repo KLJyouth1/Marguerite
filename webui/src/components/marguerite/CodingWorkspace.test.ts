@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * CodingWorkspace.test.ts — vitest + @vue/test-utils.
  * Run from the webui: `npm run test:unit -- CodingWorkspace`
@@ -6,6 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
 import CodingWorkspace, { type CodingProject, type TargetStatus } from './CodingWorkspace.vue'
 
 const projects: CodingProject[] = [
@@ -48,7 +50,10 @@ const targets: TargetStatus[] = [
 
 describe('CodingWorkspace', () => {
   it('switches directory, file tree, editor file and tool context together', async () => {
-    const wrapper = mount(CodingWorkspace, { props: { projects, targets, initialProjectId: 'android' } })
+    const wrapper = mount(CodingWorkspace, {
+      props: { projects, targets, initialProjectId: 'android' },
+      global: { plugins: [i18n] },
+    })
     const vm = wrapper.vm as unknown as {
       switchProject: (id: string) => boolean
       currentDirectory: string
@@ -86,7 +91,10 @@ describe('CodingWorkspace', () => {
   })
 
   it('an unknown project id changes nothing', () => {
-    const wrapper = mount(CodingWorkspace, { props: { projects, targets, initialProjectId: 'android' } })
+    const wrapper = mount(CodingWorkspace, {
+      props: { projects, targets, initialProjectId: 'android' },
+      global: { plugins: [i18n] },
+    })
     const vm = wrapper.vm as unknown as { switchProject: (id: string) => boolean; currentDirectory: string }
     expect(vm.switchProject('does-not-exist')).toBe(false)
     expect(vm.currentDirectory).toBe('/home/noah/projects/android-app')
@@ -94,7 +102,10 @@ describe('CodingWorkspace', () => {
   })
 
   it('shows a missing toolchain as missing, never as ready', () => {
-    const wrapper = mount(CodingWorkspace, { props: { projects, targets } })
+    const wrapper = mount(CodingWorkspace, {
+      props: { projects, targets },
+      global: { plugins: [i18n] },
+    })
     const android = wrapper.find('[data-testid="target-card-android"]')
     expect(android.text()).toContain('Missing')
     expect(android.text()).toContain('Gradle not detected.')
@@ -105,18 +116,28 @@ describe('CodingWorkspace', () => {
   })
 
   it('run/test requests are logged, not executed or faked as success', async () => {
-    const wrapper = mount(CodingWorkspace, { props: { projects, targets } })
+    const wrapper = mount(CodingWorkspace, {
+      props: { projects, targets },
+      global: { plugins: [i18n] },
+    })
     await wrapper.find('[data-testid="run-btn"]').trigger('click')
+    await wrapper.find('[data-testid="approval-allow"]').trigger('click')
+    await nextTick()
     expect(wrapper.find('[data-testid="last-request"]').text()).toContain('not executed')
     expect(wrapper.find('[data-testid="terminal-pane"]').text()).toContain('not executed')
     expect(wrapper.emitted('run-requested')?.[0][0]).toEqual({ kind: 'run', projectId: 'android' })
 
     await wrapper.find('[data-testid="test-btn"]').trigger('click')
+    await wrapper.find('[data-testid="approval-allow"]').trigger('click')
+    await nextTick()
     expect(wrapper.emitted('run-requested')?.[1][0]).toEqual({ kind: 'test', projectId: 'android' })
   })
 
   it('renders the file tree and editor for the active project', () => {
-    const wrapper = mount(CodingWorkspace, { props: { projects, targets } })
+    const wrapper = mount(CodingWorkspace, {
+      props: { projects, targets },
+      global: { plugins: [i18n] },
+    })
     expect(wrapper.find('[data-testid="file-tree"]').text()).toContain('MainActivity.kt')
     expect((wrapper.find('[data-testid="editor"]').element as HTMLTextAreaElement).value).toContain('// android entry')
   })

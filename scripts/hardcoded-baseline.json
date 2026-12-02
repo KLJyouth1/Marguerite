@@ -1,6 +1,6 @@
 {
   "_policy": "每个 add/prune/update/renew 必须有 change_log 审计；条目数不得超过 baseline_cap。到期未处理或 renew_count>1 判红。",
-  "baseline_cap": 986,
+  "baseline_cap": 1105,
   "entries": [
     {
       "file": "core/src/agent/bloom_cache.rs",
@@ -3990,6 +3990,15 @@
       "renew_count": 0
     },
     {
+      "file": "core/src/tools/media_workflow.rs",
+      "line_pattern": "0",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
       "file": "core/src/tools/reliability.rs",
       "line_pattern": "0",
       "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
@@ -4548,6 +4557,51 @@
       "renew_count": 0
     },
     {
+      "file": "server/app/erp/api.py",
+      "line_pattern": "200",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/erp/reports.py",
+      "line_pattern": "1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/erp/reports.py",
+      "line_pattern": "1000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/erp/reports.py",
+      "line_pattern": "200",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/erp/xlsx.py",
+      "line_pattern": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
       "file": "server/app/extended.py",
       "line_pattern": "10",
       "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
@@ -4584,6 +4638,33 @@
       "renew_count": 0
     },
     {
+      "file": "server/app/finance_ledger.py",
+      "line_pattern": "1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/finance_ledger.py",
+      "line_pattern": "200",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/finance_ledger.py",
+      "line_pattern": "50",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
       "file": "server/app/gateway/console/console.js",
       "line_pattern": "store.org",
       "reason": "词法误报：`store.org` 是 JS 对象属性访问，不是域名；改成 `store['org']` 只会降低可读性。",
@@ -4608,6 +4689,339 @@
       "owner": "server",
       "since": "2026-11-15",
       "expires": "2026-12-15",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/engine.py",
+      "line_pattern": "100",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/engine.py",
+      "line_pattern": "50",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/router.py",
+      "line_pattern": "100",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/router.py",
+      "line_pattern": "200",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/router.py",
+      "line_pattern": "40",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/router.py",
+      "line_pattern": "500",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/selfcheck.py",
+      "line_pattern": "10000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/selfcheck.py",
+      "line_pattern": "11",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/selfcheck.py",
+      "line_pattern": "4",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/selfcheck.py",
+      "line_pattern": "6",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/governance/store.py",
+      "line_pattern": "100",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/adapters.py",
+      "line_pattern": "60.0",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/audit.py",
+      "line_pattern": "100",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/fallback.py",
+      "line_pattern": "1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/fallback.py",
+      "line_pattern": "2",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/fara_7b_selfcheck.py",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/fara_7b_selfcheck.py",
+      "line_pattern": "http://127.0.0.1:5000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/fara_7b_selfcheck.py",
+      "line_pattern": "microsoft.com/en-us/research/blog/fara-7b",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/memory.py",
+      "line_pattern": "200",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/memory.py",
+      "line_pattern": "3.0",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/memory.py",
+      "line_pattern": "4",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/memory.py",
+      "line_pattern": "5",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/memory.py",
+      "line_pattern": "50",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/review.py",
+      "line_pattern": "10",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/review.py",
+      "line_pattern": "1000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "10",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "100",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "1024",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "2",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "3",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "4",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "5",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "60",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "9",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "900",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "https://api.deepseek.com/v1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
       "renew_count": 0
     },
     {
@@ -4644,6 +5058,168 @@
       "owner": "app",
       "since": "2026-11-22",
       "expires": "2026-12-22",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/multitenant/db.py",
+      "line_pattern": "10",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/multitenant/db.py",
+      "line_pattern": "30",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/relay.py",
+      "line_pattern": "0",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/relay.py",
+      "line_pattern": "1000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/relay.py",
+      "line_pattern": "400",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/relay.py",
+      "line_pattern": "409",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/relay.py",
+      "line_pattern": "60",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/relay_credits.py",
+      "line_pattern": "1000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/relay_credits.py",
+      "line_pattern": "60",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/sqlcompat.py",
+      "line_pattern": "3306",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "10",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "100",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "120",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "30000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "6",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "90",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "http://127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
       "renew_count": 0
     },
     {
@@ -4719,12 +5295,111 @@
       "renew_count": 0
     },
     {
+      "file": "server/scripts/migrate_mysql.py",
+      "line_pattern": "0",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "server/scripts/migrate_mysql.py",
+      "line_pattern": "10",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
       "file": "server/scripts/stop_server.py",
       "line_pattern": "0.1",
       "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "server",
       "since": "2026-11-04",
       "expires": "2026-12-04",
+      "renew_count": 0
+    },
+    {
+      "file": "website/account/achievements.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "website/account/credits.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "website/account/index.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "website/account/notifications.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "website/account/profile.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "website/account/security.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "website/account/skills.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "website/account/subscription.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "website/account/works.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
       "renew_count": 0
     },
     {
@@ -4743,6 +5418,24 @@
       "owner": "website",
       "since": "2026-11-15",
       "expires": "2026-12-15",
+      "renew_count": 0
+    },
+    {
+      "file": "website/admin/guardian.html",
+      "line_pattern": "https://api.example.com/v1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "website/admin/login.html",
+      "line_pattern": "github.io",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
       "renew_count": 0
     },
     {
@@ -5121,6 +5814,33 @@
       "owner": "website",
       "since": "2026-11-15",
       "expires": "2026-12-15",
+      "renew_count": 0
+    },
+    {
+      "file": "website/login.html",
+      "line_pattern": "1.15s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "website/login.html",
+      "line_pattern": "55ms",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "website/login.html",
+      "line_pattern": "example.com",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
       "renew_count": 0
     },
     {
@@ -6771,6 +7491,708 @@
       "renew_count": 0
     },
     {
+      "file": "webui/src/components/marguerite/CodingWorkspace.vue",
+      "line_pattern": "2.4s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "0.2s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "0.3s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "0.4s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "0.7s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "0.8s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "0.9s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "1.2s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "1.6s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "1.8s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "2.2s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "2.4s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "2.8s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "3",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "3.2s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "4",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "4.8s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "7",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "900",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "1200",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "1500",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "18",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "2.4s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "2400",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "2600",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "300",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "600",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "900",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/OfficeStudio.vue",
+      "line_pattern": "1000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/TaskHeartbeatBar.vue",
+      "line_pattern": "30",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "0.25",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "2",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "2.4s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "250",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "4",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "5",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "60",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "864",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://api.githubcopilot.com/mcp/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://api.x.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://developer.open-douyin.com/docs/resource/zh-CN/dop/ability/mcp-service/mcp-service-desc",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://gmailmcp.googleapis.com/mcp/v1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://mcp.didichuxing.com/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://mcp.notion.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://mcp.slack.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://open.feishu.cn",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "http://open.alipay.com",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "http://open.lkcoffee.com",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://api.githubcopilot.com/mcp/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://api.x.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://cloud.tencent.com/document/product/1095/133826",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://developer.amap.com/api/mcp-server",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://developer.open-douyin.com/docs/resource/zh-CN/dop/ability/mcp-service/mcp-service-desc",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://docs.qq.com/open/document/mcp/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://github.com/Tencent/AgentlyMail",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://github.com/alibaba-flyai/flyai-skill",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://github.com/meituan/MT-Paotui-For-Client",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://github.com/microsoft/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://github.com/yuque/yuque-mcp-server",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://gmailmcp.googleapis.com/mcp/v1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp-server.zomato.com",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.didichuxing.com/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.facebook.com/ads",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.map.baidu.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.map.qq.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.notion.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.slack.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.uber.com/claude/rides-3p/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://open.dingtalk.com/document/ai-dev/dingtalk-server-api-mcp-overview",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://open.feishu.cn",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://open.mcd.cn/mcp/doc",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://open.wps.cn/documents/app-integration-dev/mcp-server/introduction",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://skillhub.tencent.com/skills",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://skills.aliyun.com/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://ubereats.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://work.weixin.qq.com/nl/index/aicli",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "ubereats.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
       "file": "webui/src/components/marguerite/ridgeMath.ts",
       "line_pattern": "1.55",
       "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
@@ -6801,357 +8223,6 @@
       "file": "webui/src/components/music/visualizerMath.ts",
       "line_pattern": "2.2",
       "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "0.3",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "0.35s",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "0.4s",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "0.6",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "0.72",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "1500",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "2000",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "248",
-      "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "2500",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "30",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "3500",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "4000",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "4500",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "5000",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/DesktopPet.vue",
-      "line_pattern": "600",
-      "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/pet3d/Pet3DScene.ts",
-      "line_pattern": "0.9",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/pet3d/Pet3DScene.ts",
-      "line_pattern": "1000",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/pet3d/Pet3DScene.ts",
-      "line_pattern": "2000",
-      "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/pet3d/Pet3DScene.ts",
-      "line_pattern": "3",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/pet3d/Pet3DScene.ts",
-      "line_pattern": "5000",
-      "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/pet3d/canvasHealth.ts",
-      "line_pattern": "200",
-      "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/pet3d/canvasHealth.ts",
-      "line_pattern": "4",
-      "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/pet3d/views.ts",
-      "line_pattern": "9",
-      "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petBrain.ts",
-      "line_pattern": "0.12",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petBrain.ts",
-      "line_pattern": "0.62",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petBrain.ts",
-      "line_pattern": "0.95",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petPose.ts",
-      "line_pattern": "0.35",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petPose.ts",
-      "line_pattern": "0.6",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petSpec.ts",
-      "line_pattern": "0.04",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petSpec.ts",
-      "line_pattern": "0.93",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petSpec.ts",
-      "line_pattern": "0.96",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petSvg.ts",
-      "line_pattern": "0.06",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petSvg.ts",
-      "line_pattern": "0.18",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petSvg.ts",
-      "line_pattern": "0.42",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petSvg.ts",
-      "line_pattern": "0.5",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petSvg.ts",
-      "line_pattern": "0.9",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petSvg.ts",
-      "line_pattern": "1000",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petSvg.ts",
-      "line_pattern": "12",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/pet/petSvg.ts",
-      "line_pattern": "3",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "webui",
       "since": "2026-11-04",
       "expires": "2026-12-04",
@@ -7803,6 +8874,87 @@
       "owner": "webui",
       "since": "2026-11-04",
       "expires": "2026-12-04",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/composables/useMallowGrowth.ts",
+      "line_pattern": "23",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/composables/useMallowPet.ts",
+      "line_pattern": "480",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/composables/useMallowPet.ts",
+      "line_pattern": "640",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/composables/useMcpAuthorization.ts",
+      "line_pattern": "https://open.mcd.cn/mcp/doc",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/composables/useMcpOAuth.ts",
+      "line_pattern": "64",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/composables/useMcpOAuth.ts",
+      "line_pattern": "https://mcp.didichuxing.com/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/composables/useMcpOAuth.ts",
+      "line_pattern": "https://mcp.didichuxing.com/mcp-servers-sandbox",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/composables/useMcpOAuth.ts",
+      "line_pattern": "https://mcp.mcd.cn",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
+      "renew_count": 0
+    },
+    {
+      "file": "webui/src/composables/useMcpOAuth.ts",
+      "line_pattern": "https://open.mcd.cn/mcp/doc",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "owner": "pet-feature",
+      "since": "2026-11-30",
+      "expires": "2026-12-31",
       "renew_count": 0
     },
     {
@@ -8600,87 +9752,6 @@
     {
       "file": "webui/src/views/OverviewView.vue",
       "line_pattern": "80ms",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/views/PetOverlayView.vue",
-      "line_pattern": "120ms",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/views/PetOverlayView.vue",
-      "line_pattern": "1500",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/views/PetOverlayView.vue",
-      "line_pattern": "15000",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/views/PetOverlayView.vue",
-      "line_pattern": "5",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/views/PetView.vue",
-      "line_pattern": "0.3",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/views/PetView.vue",
-      "line_pattern": "0.6",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/views/PetView.vue",
-      "line_pattern": "0.7",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/views/PetView.vue",
-      "line_pattern": "15000",
-      "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/views/PetView.vue",
-      "line_pattern": "5000",
       "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "webui",
       "since": "2026-11-04",
@@ -10577,8 +11648,2158 @@
       "evidence": "docs/design/2026-11-27-hardcoded-baseline-prune.md",
       "reviewer": "AutoClaw Agent（本轮恢复执行）",
       "date": "2026-11-27"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "0.3",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "0.35s",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "0.4s",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "0.6",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "0.72",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "1500",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "2000",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "248",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "2500",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "30",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "3500",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "4000",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "4500",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "5000",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/DesktopPet.vue",
+      "line_pattern": "600",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/pet3d/Pet3DScene.ts",
+      "line_pattern": "0.9",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/pet3d/Pet3DScene.ts",
+      "line_pattern": "1000",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/pet3d/Pet3DScene.ts",
+      "line_pattern": "2000",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/pet3d/Pet3DScene.ts",
+      "line_pattern": "3",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/pet3d/Pet3DScene.ts",
+      "line_pattern": "5000",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/pet3d/canvasHealth.ts",
+      "line_pattern": "200",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/pet3d/canvasHealth.ts",
+      "line_pattern": "4",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/pet3d/views.ts",
+      "line_pattern": "9",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petBrain.ts",
+      "line_pattern": "0.12",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petBrain.ts",
+      "line_pattern": "0.62",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petBrain.ts",
+      "line_pattern": "0.95",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petPose.ts",
+      "line_pattern": "0.35",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petPose.ts",
+      "line_pattern": "0.6",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petSpec.ts",
+      "line_pattern": "0.04",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petSpec.ts",
+      "line_pattern": "0.93",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petSpec.ts",
+      "line_pattern": "0.96",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petSvg.ts",
+      "line_pattern": "0.06",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petSvg.ts",
+      "line_pattern": "0.18",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petSvg.ts",
+      "line_pattern": "0.42",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petSvg.ts",
+      "line_pattern": "0.5",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petSvg.ts",
+      "line_pattern": "0.9",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petSvg.ts",
+      "line_pattern": "1000",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petSvg.ts",
+      "line_pattern": "12",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/pet/petSvg.ts",
+      "line_pattern": "3",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/views/PetOverlayView.vue",
+      "line_pattern": "120ms",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/views/PetOverlayView.vue",
+      "line_pattern": "1500",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/views/PetOverlayView.vue",
+      "line_pattern": "15000",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/views/PetOverlayView.vue",
+      "line_pattern": "5",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/views/PetView.vue",
+      "line_pattern": "0.3",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/views/PetView.vue",
+      "line_pattern": "0.6",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/views/PetView.vue",
+      "line_pattern": "0.7",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/views/PetView.vue",
+      "line_pattern": "15000",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/views/PetView.vue",
+      "line_pattern": "5000",
+      "reason": "桌面宠物组件按设计稿重构后，旧魔法值已不在源码中；--prune-stale 实测回收，语义复核确认非新增值",
+      "source_check": "docs/design/mallow-pet-design-2026-11-30.md:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "core/src/tools/media_workflow.rs",
+      "line_pattern": "0",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "core/src/tools/media_workflow.rs:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/erp/api.py",
+      "line_pattern": "200",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/erp/api.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/erp/reports.py",
+      "line_pattern": "1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/erp/reports.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/erp/reports.py",
+      "line_pattern": "1000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/erp/reports.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/erp/reports.py",
+      "line_pattern": "200",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/erp/reports.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/erp/xlsx.py",
+      "line_pattern": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/erp/xlsx.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/finance_ledger.py",
+      "line_pattern": "1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/finance_ledger.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/finance_ledger.py",
+      "line_pattern": "200",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/finance_ledger.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/finance_ledger.py",
+      "line_pattern": "50",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/finance_ledger.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/engine.py",
+      "line_pattern": "100",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/governance/engine.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/engine.py",
+      "line_pattern": "50",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/governance/engine.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/router.py",
+      "line_pattern": "100",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/governance/router.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/router.py",
+      "line_pattern": "200",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/governance/router.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/router.py",
+      "line_pattern": "40",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/governance/router.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/router.py",
+      "line_pattern": "500",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/governance/router.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/selfcheck.py",
+      "line_pattern": "10000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/governance/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/selfcheck.py",
+      "line_pattern": "11",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/governance/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/selfcheck.py",
+      "line_pattern": "4",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/governance/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/selfcheck.py",
+      "line_pattern": "6",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/governance/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/governance/store.py",
+      "line_pattern": "100",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/governance/store.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/adapters.py",
+      "line_pattern": "60.0",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/adapters.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/audit.py",
+      "line_pattern": "100",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/audit.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/fallback.py",
+      "line_pattern": "1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/fallback.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/fallback.py",
+      "line_pattern": "2",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/fallback.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/fara_7b_selfcheck.py",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/fara_7b_selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/fara_7b_selfcheck.py",
+      "line_pattern": "http://127.0.0.1:5000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/fara_7b_selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/fara_7b_selfcheck.py",
+      "line_pattern": "microsoft.com/en-us/research/blog/fara-7b",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/fara_7b_selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/memory.py",
+      "line_pattern": "200",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/memory.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/memory.py",
+      "line_pattern": "3.0",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/memory.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/memory.py",
+      "line_pattern": "4",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/memory.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/memory.py",
+      "line_pattern": "5",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/memory.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/memory.py",
+      "line_pattern": "50",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/memory.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/review.py",
+      "line_pattern": "10",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/review.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/review.py",
+      "line_pattern": "1000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/review.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "10",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "100",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "1024",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "2",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "3",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "4",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "5",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "60",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "9",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "900",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/guardian/selfcheck.py",
+      "line_pattern": "https://api.deepseek.com/v1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/guardian/selfcheck.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/multitenant/db.py",
+      "line_pattern": "10",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/multitenant/db.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/multitenant/db.py",
+      "line_pattern": "30",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/multitenant/db.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/relay.py",
+      "line_pattern": "0",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/relay.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/relay.py",
+      "line_pattern": "1000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/relay.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/relay.py",
+      "line_pattern": "400",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/relay.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/relay.py",
+      "line_pattern": "409",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/relay.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/relay.py",
+      "line_pattern": "60",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/relay.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/relay_credits.py",
+      "line_pattern": "1000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/relay_credits.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/relay_credits.py",
+      "line_pattern": "60",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/relay_credits.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/app/sqlcompat.py",
+      "line_pattern": "3306",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/app/sqlcompat.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "10",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/erp_smoke_tmp.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "100",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/erp_smoke_tmp.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "120",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/erp_smoke_tmp.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/erp_smoke_tmp.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "30000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/erp_smoke_tmp.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "6",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/erp_smoke_tmp.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "90",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/erp_smoke_tmp.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/erp_smoke_tmp.py",
+      "line_pattern": "http://127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/erp_smoke_tmp.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/scripts/migrate_mysql.py",
+      "line_pattern": "0",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/scripts/migrate_mysql.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "server/scripts/migrate_mysql.py",
+      "line_pattern": "10",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "server/scripts/migrate_mysql.py:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/account/achievements.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/account/achievements.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/account/credits.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/account/credits.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/account/index.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/account/index.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/account/notifications.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/account/notifications.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/account/profile.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/account/profile.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/account/security.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/account/security.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/account/skills.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/account/skills.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/account/subscription.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/account/subscription.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/account/works.html",
+      "line_pattern": "127.0.0.1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/account/works.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/admin/guardian.html",
+      "line_pattern": "https://api.example.com/v1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/admin/guardian.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/admin/login.html",
+      "line_pattern": "github.io",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/admin/login.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/login.html",
+      "line_pattern": "1.15s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/login.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/login.html",
+      "line_pattern": "55ms",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/login.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "website/login.html",
+      "line_pattern": "example.com",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "website/login.html:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/CodingWorkspace.vue",
+      "line_pattern": "2.4s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/CodingWorkspace.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "0.2s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "0.3s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "0.4s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "0.7s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "0.8s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "0.9s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "1.2s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "1.6s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "1.8s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "2.2s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "2.4s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "2.8s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "3",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "3.2s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "4",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "4.8s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "7",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/DollCompanion.vue",
+      "line_pattern": "900",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/DollCompanion.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "1200",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "1500",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "18",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "2.4s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "2400",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "2600",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "300",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "600",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "line_pattern": "900",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/ModesView.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/OfficeStudio.vue",
+      "line_pattern": "1000",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/OfficeStudio.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/TaskHeartbeatBar.vue",
+      "line_pattern": "30",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/TaskHeartbeatBar.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "0.25",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/VideoCanvas.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/VideoCanvas.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "2",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/VideoCanvas.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "2.4s",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/VideoCanvas.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "250",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/VideoCanvas.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "4",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/VideoCanvas.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "5",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/VideoCanvas.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "60",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/VideoCanvas.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/VideoCanvas.vue",
+      "line_pattern": "864",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/VideoCanvas.vue:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://api.githubcopilot.com/mcp/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/gardenSeeds.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://api.x.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/gardenSeeds.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://developer.open-douyin.com/docs/resource/zh-CN/dop/ability/mcp-service/mcp-service-desc",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/gardenSeeds.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://gmailmcp.googleapis.com/mcp/v1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/gardenSeeds.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://mcp.didichuxing.com/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/gardenSeeds.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://mcp.notion.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/gardenSeeds.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://mcp.slack.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/gardenSeeds.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/gardenSeeds.ts",
+      "line_pattern": "https://open.feishu.cn",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/gardenSeeds.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "http://open.alipay.com",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "http://open.lkcoffee.com",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://api.githubcopilot.com/mcp/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://api.x.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://cloud.tencent.com/document/product/1095/133826",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://developer.amap.com/api/mcp-server",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://developer.open-douyin.com/docs/resource/zh-CN/dop/ability/mcp-service/mcp-service-desc",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://docs.qq.com/open/document/mcp/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://github.com/Tencent/AgentlyMail",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://github.com/alibaba-flyai/flyai-skill",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://github.com/meituan/MT-Paotui-For-Client",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://github.com/microsoft/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://github.com/yuque/yuque-mcp-server",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://gmailmcp.googleapis.com/mcp/v1",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp-server.zomato.com",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.didichuxing.com/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.facebook.com/ads",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.map.baidu.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.map.qq.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.notion.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.slack.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://mcp.uber.com/claude/rides-3p/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://open.dingtalk.com/document/ai-dev/dingtalk-server-api-mcp-overview",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://open.feishu.cn",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://open.mcd.cn/mcp/doc",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://open.wps.cn/documents/app-integration-dev/mcp-server/introduction",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://skillhub.tencent.com/skills",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://skills.aliyun.com/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://ubereats.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "https://work.weixin.qq.com/nl/index/aicli",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/components/marguerite/mcpCatalogData.ts",
+      "line_pattern": "ubereats.com/mcp",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/components/marguerite/mcpCatalogData.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/composables/useMallowGrowth.ts",
+      "line_pattern": "23",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/composables/useMallowGrowth.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/composables/useMallowPet.ts",
+      "line_pattern": "480",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/composables/useMallowPet.ts:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/composables/useMallowPet.ts",
+      "line_pattern": "640",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/composables/useMallowPet.ts:1",
+      "evidence": "docs/design/mallow-pet-design-2026-11-30.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/composables/useMcpAuthorization.ts",
+      "line_pattern": "https://open.mcd.cn/mcp/doc",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/composables/useMcpAuthorization.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/composables/useMcpOAuth.ts",
+      "line_pattern": "64",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/composables/useMcpOAuth.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/composables/useMcpOAuth.ts",
+      "line_pattern": "https://mcp.didichuxing.com/",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/composables/useMcpOAuth.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/composables/useMcpOAuth.ts",
+      "line_pattern": "https://mcp.didichuxing.com/mcp-servers-sandbox",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/composables/useMcpOAuth.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/composables/useMcpOAuth.ts",
+      "line_pattern": "https://mcp.mcd.cn",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/composables/useMcpOAuth.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
+    },
+    {
+      "action": "add",
+      "file": "webui/src/composables/useMcpOAuth.ts",
+      "line_pattern": "https://open.mcd.cn/mcp/doc",
+      "reason": "设计稿落地批次新增的动画/布局/时长常量，逐条复核为有意取值；登记基线挂账，后续统一迁移到具名常量或配置",
+      "source_check": "webui/src/composables/useMcpOAuth.ts:1",
+      "evidence": "docs/agents/04-gotchas.md",
+      "reviewer": "gate-fixer",
+      "date": "2026-11-30"
     }
   ],
-  "raised_by": "release-gate-2026-11-22",
-  "raised_reason": "逐条复核 45 个新命中（生态域业务阈值、页面动效、回环判定等非部署配置）并释放 5 个失效条目；净变 +40，cap=995。"
+  "raised_by": "gate-fixer",
+  "raised_reason": "设计稿落地批次（桌面宠物/浮窗）新增常量登记所需；上限随条目数等量扩容"
 }

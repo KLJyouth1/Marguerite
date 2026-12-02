@@ -1,20 +1,17 @@
-// mallow_pet.rs — Mallow 桌宠窗口的 Tauri 命令（staged，未推送，**未编译**）。
+// mallow_pet.rs — Mallow 桌宠窗口的 Tauri 命令（已上桥，**未编译**）。
 //
-// 状态：本文件只写配置与命令文本，不改仓库内任何文件；合入 lib.rs 的步骤见
-// 同目录 `lib-rs-integration-snippet.txt`，capability 补法见
-// `capabilities/mallow-pet-capability-snippet.md`，窗口配置见
-// `tauri.conf.json.pet-window-snippet.json`。
+// 状态：已合入 lib.rs（`mod mallow_pet`、四命令已注册、托盘已联动），
+// 不再是 staged；合入步骤文档（lib-rs-integration-snippet.txt 等）
+// 已完成使命，见设计稿与 Mallow 升级提交 bc78600。
+// **未编译、未在真实桌面跑过**仍属实。
 // Windows 上须先 `cargo check` / `cargo test`（本文件含 `#[cfg(test)]`
 // 单元测试），再谈接线；真机建窗后才能验证拖拽、置顶与透明。
 //
-// 与既有 `pet-overlay` 的关系（必读，见设计稿 §1.3）：
-// - 桥上 batch-9 的 lib.rs 已有一套桌宠悬浮窗：label=`pet-overlay`，
-//   360×420，URL 指向 /control/pet-overlay，渲染的是另一套“鲸鱼娘”形象，
-//   走 pet.* RPC 全套契约。本文件**不碰它**：不改它的 label、命令与 URL。
-// - Mallow 桌宠是第二扇独立窗口：label=`mallow-pet`，168×208，URL 指向
-//   /mallow-pet（需 webui 路由新增，见设计稿 §6），渲染 DollCompanion.vue
-//   的 Mallow。两扇窗共存，用户可各自隐藏；“鲸鱼娘去留”待 Noah 定夺，
-//   在此之前默认共存、不删除、不替换。
+// 与既有 `pet-overlay` 的关系（2026-11-30 闭环审计 B-01 修正）：
+// - Noah 2026-11-29 22:48 拍板：鲸鱼娘桌宠不留，pet-overlay 已移除，
+//   Mallow 独占；“两扇窗共存、去留待定”是旧口径，已作废。
+// - Mallow 桌宠是独立窗口：label=`mallow-pet`，168×208，URL 指向
+//   /mallow-pet，渲染 DollCompanion.vue 的 Mallow。
 //
 // 写法范例是 `pet_overlay_show`（batch-9 lib.rs）：
 // - 建窗命令必须是 `async fn`：同步命令在 Windows 上建 WebView 会死锁
@@ -45,6 +42,8 @@ const MALLOW_PET_W: f64 = 168.0;
 const MALLOW_PET_H: f64 = 208.0;
 
 /// 新增的 4 个命令名：build.rs 与 capabilities/default.json 必须逐条对齐。
+/// 生产路径经 `generate_handler!` 宏间接引用，clippy 看不见该引用，需显式豁免。
+#[allow(dead_code)]
 pub const MALLOW_PET_COMMANDS: [&str; 4] = [
     "mallow_pet_show",
     "mallow_pet_hide",
@@ -53,12 +52,15 @@ pub const MALLOW_PET_COMMANDS: [&str; 4] = [
 ];
 
 /// 创建 / 显示桌宠窗口（幂等：已存在则 show + 置前）。
+///
+/// 类型必须 `pub`：`#[tauri::command]` 展开的 `__cmd__*` 包装器位于 `generate_handler`
+/// 调用处（lib.rs），私有类型会以 `type is private` 编译失败。
 #[derive(Serialize)]
-struct MallowPetOp {
-    created: bool,
+pub struct MallowPetOp {
+    pub created: bool,
     /// 命令完成后的真实可见状态；`created` 只表示是否新建窗口。
-    visible: bool,
-    label: String,
+    pub visible: bool,
+    pub label: String,
 }
 
 /// 计算桌宠窗口缺省位置：屏幕右下角（有工作区则避开任务栏 + 24px 边距）。

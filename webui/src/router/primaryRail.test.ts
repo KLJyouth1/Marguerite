@@ -43,7 +43,15 @@ describe('route baseline (no new pages)', () => {
   // changedAt: 2026-11-25（新增 /riftstrike 一条路由记录；基线 61 → 62）
   //   /riftstrike = 裂隙行动桌面内嵌入口（网关同源托管 + iframe），同时登记到
   //   设置 → 资源库 → 实验室，左栏主 rail 直达；不是意图外的复制页。
-  const ROUTE_RECORD_BASELINE = 62
+  // changedAt: 2026-12-02（62 → 63，净 +1，三条账目）：
+  //   /modes = 三模式枢纽：路由早已存在（nav:'primary'、navOrder 37.6）但基线一直
+  //     漏计这一条，本次补账（连同设置分区的目的地卡片）。
+  //   /pet = Mallow 桌宠页：随 origin/muse-bridge 合并上桥（鲸鱼娘已删除，Mallow 独占）。
+  //   /formation = 编队实验室改为 Chat 壳层内嵌浮层（FormationDock，契约见其测试），
+  //     不再注册独立路由页（−1）。
+  //   净账：+2（modes 补计、pet 新增）− 1（formation 移除）= 63；两条新增都在
+  //   knownPaths 断言里可达，不是意图外的复制页。
+  const ROUTE_RECORD_BASELINE = 63
 
   it('keeps the route-record count at the frozen baseline', () => {
     const total = sharedRoutes.length + webRoutes.length + desktopRoutes.length
@@ -97,7 +105,10 @@ describe('sidebar permanent entries', () => {
 
 describe('no functionality was lost by removing rail entries', () => {
   const knownPaths = new Set(
-    [...sharedRoutes, ...webRoutes, ...desktopRoutes].map(route => String(route.path)),
+    [...sharedRoutes, ...webRoutes, ...desktopRoutes].map(route =>
+      // '/modes/:mode?' 这类可选参数路由按目的卡的真实 path 前缀归一。
+      String(route.path).replace(/\/:[^/]+.*$/, ''),
+    ),
   )
   const destinations = new Set(destinationPaths())
   // 左栏仍然直接承载的路径（以及对话与设置两个非路由入口）。

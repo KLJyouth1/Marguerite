@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * CodingWorkspace.toolchain.test.ts — toolchain cards are honest by default.
  *
@@ -23,6 +24,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import i18n from '@/i18n'
 import CodingWorkspace from './CodingWorkspace.vue'
 import type { TargetStatus } from './CodingWorkspace.vue'
 
@@ -39,7 +41,7 @@ vi.mock('../../composables/useToolchainProbe', async (importOriginal) => {
 })
 
 function mountWorkspace(props: { targets?: TargetStatus[] } = {}) {
-  return mount(CodingWorkspace, { props })
+  return mount(CodingWorkspace, { props, global: { plugins: [i18n] } })
 }
 
 const CARD_IDS = ['android', 'wechat', 'ios', 'web'] as const

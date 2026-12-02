@@ -789,10 +789,10 @@ class TestEndToEndWithFakeMysql:
         assert "TEXT PRIMARY KEY" in row[0]
         # 种子数据在。
         assert connection.execute("SELECT COUNT(*) FROM license_tiers").fetchone()[0] >= 1
-        # 多租户版本门：001-010 全在。
+        # 多租户版本门：001-012 全在（011_finance_ledger / 012_erp_mvp 已随 ERP MVP 批次入库）。
         versions = {row[0] for row in connection.execute(
             "SELECT version FROM mt_schema_migrations").fetchall()}
-        assert len(versions) == 10, f"多租户版本门缺失: {sorted(versions)}"
+        assert len(versions) == 12, f"多租户版本门缺失: {sorted(versions)}"
         connection.close()
 
     def test_copy_verify_and_tamper(self, tmp_path):
@@ -808,7 +808,8 @@ class TestEndToEndWithFakeMysql:
             position = {table: i for i, table in enumerate(order)}
             for table, parents in fk_map.items():
                 for parent in parents:
-                    if parent in position:
+                    # 自引用外键（如账目树 parent 指回本表）不构成前后序约束。
+                    if parent in position and parent != table:
                         assert position[parent] < position[table], f"{parent} 应在 {table} 之前"
             target = FakeMysqlConnection()
             total = 0

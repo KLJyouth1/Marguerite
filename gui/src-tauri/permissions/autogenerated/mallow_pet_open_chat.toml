@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mallow-pet-open-chat"
+description = "Enables the mallow_pet_open_chat command without any pre-configured scope."
+commands.allow = ["mallow_pet_open_chat"]
+
+[[permission]]
+identifier = "deny-mallow-pet-open-chat"
+description = "Denies the mallow_pet_open_chat command without any pre-configured scope."
+commands.deny = ["mallow_pet_open_chat"]

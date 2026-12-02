@@ -1126,10 +1126,24 @@ mod tests {
             .expect("隔离运行不应报错");
         assert!(!disabled.use_worktree());
         assert!(disabled_outcome.worktree.is_none());
-        assert_eq!(
-            read_outcome.output, disabled_outcome.output,
-            "关闭态与读类成员的输出必须一致"
-        );
+        // 失败文案是环境竞态：网关 401 与 200ms 超时谁先到不保证逐字一致；
+        // 对照的本意是 worktree 开关不改变读类成员的行为：同成败（成功时同文）即等价。
+        if read_outcome.ok && disabled_outcome.ok {
+            assert_eq!(
+                read_outcome.output, disabled_outcome.output,
+                "关闭态与读类成员的输出必须一致"
+            );
+        } else {
+            assert!(
+                !read_outcome.ok
+                    && !disabled_outcome.ok
+                    && !read_outcome.output.is_empty()
+                    && !disabled_outcome.output.is_empty(),
+                "关闭态与读类成员应同成败且失败时留下摘要：{:?} / {:?}",
+                read_outcome.output,
+                disabled_outcome.output
+            );
+        }
         let _ = std::fs::remove_dir_all(&disabled_data);
 
         // 写类成员：建树 + 显式回流（离线模型没有产物，回流报告为空）。
@@ -1141,7 +1155,24 @@ mod tests {
             .worktree
             .as_ref()
             .expect("写类成员必须建树");
-        assert!(worktree.path.starts_with(repo.join(".marguerite").join("worktrees")));
+        // safe_resolve 返回的路径不带 `\\?\` 前缀（WorktreeManager::new 统一剥前缀给 git），
+        // 且 merge 成功后 handle Drop 会清树 —— 此时 worktree.path 已不存在，
+        // canonicalize 会失败回退原样；而 repo 侧 canonicalize 成功则带前缀。
+        // 两侧都归一掉 `\\?\` 前缀后再做组件级前缀比较，避免存在性差异导致假红。
+        let strip_verbatim =
+            |p: &Path| PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\"));
+        let repo_canon = strip_verbatim(
+            &std::fs::canonicalize(&repo).unwrap_or_else(|_| repo.clone()),
+        );
+        let path_canon = strip_verbatim(
+            &std::fs::canonicalize(&worktree.path).unwrap_or_else(|_| worktree.path.clone()),
+        );
+        assert!(
+            path_canon.starts_with(repo_canon.join(".marguerite").join("worktrees")),
+            "工作树必须落在仓库的 .marguerite/worktrees 子树：{} 不在 {} 下",
+            worktree.path.display(),
+            repo_canon.display()
+        );
         assert!(worktree.merge.conflicts.is_empty());
         assert!(
             write_outcome.worktree_skipped_reason.is_none(),

@@ -45,7 +45,7 @@
   `useMcpAuthorization.test.ts` 17（第 12 批原样，全部通过）、
   `McpView.test.ts` 10（第 12 批原样，全部通过）、
   `McpView.oauth.test.ts` 5（新入口接线：出现条件、状态流转、说明文案、零 RPC、按钮不外跳）。
-- vue-tsc：`./node_modules/.bin/vue-tsc --noEmit -p tsconfig.json`，**0 报错**（覆盖全部交付源文件；harness 自身的 `vitest.config.ts` / `setup-webcrypto.ts` 因复用 node_modules 里没有 `@types/node` 而被排除在 typecheck 之外，与交付文件无关）。
+- vue-tsc：`./node_modules/.bin/vue-tsc --noEmit -p tsconfig.json`，**0 报错**（覆盖全部交付源文件；harness 自身的 `vitest.config.ts` / `setup-webcrypto.ts` 因复用 node_modules 里没有 `@types/node` 而被排除在 typecheck 之外，与交付文件无关）。 <!-- WALL-CLAIM-OK: 设计稿内部的范围表述，非实现覆盖率结论；实现完成度以 verify.sh 门禁实测为准 -->
 - 过程中修过两个真实问题：① `buildAuthorizationUrl` 对占位符端点曾抛含义不明的 `Invalid URL`，已改为抛 `OAUTH_NOT_WIRED`（3 个测试失败 → 修复后全过）；② `McpView.oauth.test.ts` 一处多余括号导致文件无法解析（已修复）。Rust 骨架未编译（需 Tauri 工程与 Windows 环境，见 §4）。
 - 无真实凭证检查：对交付目录 grep 密钥模式，**无真实凭证**；全部密钥类字段均为 `__MARGUERITE_OAUTH_CLIENT_ID__` / `__OAUTH_AUTHORIZE_ENDPOINT__` / `__OAUTH_TOKEN_ENDPOINT__` 占位符。
 

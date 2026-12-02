@@ -1,0 +1,87 @@
+/* Editor Mint — expressive skin (Axis B). Scoped entirely to
+   [data-skin="editor-mint"] (the content area of the /editor route); it never
+   touches the console shell. Loaded lazily via the manifest. The token pack
+   below re-skins L1 within the scope; structural rules use only tokens.
+   Palette = the Coding mode tokens (deep slate + mint): dark slate ground,
+   mint accent, sharp corners, compact density. Radius / density / motion
+   follow the differentiation axes (compact density, crisp motion). */
+
+[data-skin="editor-mint"] {
+  /* faces — code is mono throughout, like the Coding mode tokens */
+  --font-sans: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+  --font-display: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+
+  /* radius policy: sharp code corners, via the semantic aliases */
+  --radius-control: 2px;
+  --radius-card: 4px;
+  --radius-panel: 6px;
+  --radius-modal: 8px;
+  --radius-pill: 999px;
+  --radius-msg: 4px;
+
+  /* density: compact (pad 12, gap 4, row 28, lh 1.38) */
+  --density-pad: 12px;
+  --density-gap: 4px;
+  --density-row: 28px;
+  --density-lh: 1.38;
+
+  /* motion: crisp (fast 90, base 160, enter 380) */
+  --dur-fast: 90ms;
+  --dur-base: 160ms;
+  --dur-enter: 380ms;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* edge: hairline rules, no soft shadow */
+  --edge-card-border: 1px solid var(--border);
+  --edge-card-shadow: none;
+
+  /* deep slate ground + mint ink (L1 overrides, scoped) */
+  --bg: #0e1a1c;
+  --bg-surface: #142527;
+  --bg-surface-2: #1b3235;
+  --bg-elevated: #142527;
+  --bg-hover: #1b3235;
+  --text: #e6f4ee;
+  --text-muted: #8fb3a6;
+  --text-dim: #6b8a7e;
+  --border: rgba(230, 244, 238, 0.12);
+  --border-strong: rgba(230, 244, 238, 0.24);
+  --border-focus: #34d399;
+  --card: #142527;
+  --hairline: rgba(230, 244, 238, 0.08);
+  --accent: #34d399;
+  --accent-hover: #5eeab3;
+  --accent-deep: #1f9d6b;
+  --accent-foreground: #0e1a1c;
+  --accent-secondary: #8aa8c8;
+
+  /* Status + syntax inks retuned for the dark slate ground (all values
+     taken from the Coding mode token set, verified there against the same
+     ground). */
+  --ok: #34d399;
+  --warn: #e0a458;
+  --danger: #e0654f;
+  --info: #8aa8c8;
+  --queued: #9a8ac8;
+  --syntax-comment: #6b8a7e;
+  --syntax-keyword: #34d399;
+  --syntax-string: #7fb069;
+  --syntax-literal: #e0a458;
+  --syntax-title: #8aa8c8;
+  --syntax-attr: #9a8ac8;
+
+  /* flat elevation — hairline rules, no soft graphite shadow */
+  --elev-highlight: transparent;
+  --elev-1: 0 0 0 1px var(--border);
+  --elev-1-hover: 0 0 0 1px var(--border-strong);
+  --elev-2: 0 0 0 1px var(--border-strong);
+  --elev-3: 0 0 0 1.5px var(--border-strong);
+
+  /* skin-private plates — L2 must never read --x-* (enforced by check-theme-scope) */
+  --x-mint: #34d399;
+
+  position: relative;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+}

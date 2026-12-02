@@ -32,7 +32,7 @@
 
 | 改动 | 建议 |
 | --- | --- |
-| 路由 | 在 `sharedRoutes.ts` 加一条模式路由，组件指向已推送的 `ModesView.vue`（如需按现有约定移到 `webui/src/views/`，随约定走）。建议同时支持按模式直达，例如 `/modes/:mode?` 或 `?mode=coding`，把参数传给 `initialMode`；非法模式由组件回落到视频。 |
+| 路由 | 在 `sharedRoutes.ts` 加一条模式路由，组件指向已推送的 `ModesView.vue`（如需按现有约定移到 `webui/src/views/`，随约定走）。建议同时支持按模式直达，例如 `/modes/:mode?` 或 `?mode=coding`，把参数传给 `initialMode`；非法模式由组件回落到视频。（勘误 2026-12-01，B-05(A)：未移——组件实际留在 `webui/src/components/marguerite/ModesView.vue`，见 §6 路由懒加载导入；`webui/src/views/` 下无 `ModesView.vue`。） |
 | 左侧导航 | 加“模式”入口，至少链视频/编程/办公三个直达项（分别传 `initialMode`），不要只加一个总入口又让用户二次点击。 |
 | 替换文件 | 用本目录的 `ModesView.vue` 覆盖 `webui/src/components/marguerite/ModesView.vue`，新增 `ModesView.test.ts` 到同一目录。不要改动其他四个组件。 |
 | 不做的事 | 不改 Rust 核心、不新增 Tauri 命令、不改 `master`、不碰官网三支视频与雏菊动效、不提黑色小屋（Noah 已说先放一边，后面找到出处再补）。 |

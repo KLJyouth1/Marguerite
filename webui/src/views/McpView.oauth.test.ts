@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * McpView.oauth.test.ts — “开始沙箱授权”入口的接线测试（2026-11-30）。
  *

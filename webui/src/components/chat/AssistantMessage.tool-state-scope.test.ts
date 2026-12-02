@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, reactive, ref, type App } from 'vue'
+import { createPinia } from 'pinia'
 
 import i18n from '@/i18n'
 import type {
@@ -109,6 +110,9 @@ describe('AssistantMessage tool disclosure scope', () => {
     const app = createApp(Host)
     mountedApps.push(app)
     app.use(i18n)
+    // showReceipt 放宽后（有真实工具记录的已完成回合也渲染回执），本用例的夹具会
+    // 挂载 DeliveryReceiptCard，其 setup 里 useRpcStore() 需要活跃 Pinia。
+    app.use(createPinia())
     app.mount(el)
     await nextTick()
 

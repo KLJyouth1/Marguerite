@@ -214,7 +214,7 @@
           Export .pptx — via office pack
         </button>
       </div>
-      <p v-if="fullAuthEnabled" class="office__full-auth-note" data-testid="full-auth-notice" role="status">完全授权已开启：.docx / .pptx 导出不再弹出确认卡，直接执行；每次导出都会记入本地审批记录。</p>
+      <p v-if="fullAuthEnabled" class="office__full-auth-note" data-testid="full-auth-notice" role="status">{{ t('officeStudio.x83') }}</p>
       <p v-if="exportNote" class="office__export-note" data-testid="export-note" role="status">{{ exportNote }}</p>
     </footer>
 
@@ -222,25 +222,25 @@
          layer, so it asks first. Shield + title + explanation +
          "Allow once" first + "Decline". .md / .html stay direct:
          they download locally and never leave the browser. -->
-    <div v-if="pendingPack" class="office__approval" data-testid="approval-card" role="alertdialog" aria-label="导出前确认">
+    <div v-if="pendingPack" class="office__approval" data-testid="approval-card" role="alertdialog" :aria-label="t('officeStudio.x84')">
       <svg class="office__approval-shield" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
         <path d="M12 2 L20 5 V11 C20 16.5 16.5 20.5 12 22 C7.5 20.5 4 16.5 4 11 V5 Z" fill="none" stroke="currentColor" stroke-width="1.8" />
         <path d="M8.5 12 L11 14.5 L15.5 9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
       <div class="office__approval-body">
-        <h3>导出前确认</h3>
-        <p>导出 .{{ pendingPack }} 需要调用 office-docs 生成真实文件。确认后将生成并下载 .docx/.pptx，失败会显示错误码。</p>
+        <h3>{{ t('officeStudio.x85') }}</h3>
+        <p>{{ t('officeStudio.x86') }} {{ pendingPack }} {{ t('officeStudio.x87') }}</p>
       </div>
       <div class="office__approval-actions">
-        <button type="button" data-testid="approval-allow" class="office__btn office__btn--primary" @click="approvePack">允许一次</button>
-        <button type="button" data-testid="approval-deny" class="office__btn" @click="denyPack">拒绝</button>
+        <button type="button" data-testid="approval-allow" class="office__btn office__btn--primary" @click="approvePack">{{ t('chat.approval.allowOnce') }}</button>
+        <button type="button" data-testid="approval-deny" class="office__btn" @click="denyPack">{{ t('evolve.recordRejected') }}</button>
       </div>
     </div>
 
     <!-- Delivery cards (ref #2 / §5.2): what was produced arrives as
          a card — expandable, actionable — never as a bare "done" line.
          The serif note is the assistant's voice; chrome stays sans. -->
-    <div v-if="deliveries.length" class="office__deliveries" data-testid="delivery-list" aria-label="交付记录">
+    <div v-if="deliveries.length" class="office__deliveries" data-testid="delivery-list" :aria-label="t('officeStudio.x88')">
       <article
         v-for="d in deliveries"
         :key="d.id"
@@ -250,7 +250,7 @@
         <div class="office__delivery-body">
           <h3>{{ d.title }}</h3>
           <p class="office__delivery-status">{{ deliveryStatusLabel(d.status) }}</p>
-          <p class="office__delivery-note">助手批注：{{ d.note }}</p>
+          <p class="office__delivery-note">{{ t('officeStudio.x89') }} {{ d.note }}</p>
         </div>
         <div class="office__delivery-actions">
           <button
@@ -259,13 +259,13 @@
             class="office__small-btn"
             :data-testid="`delivery-redownload-${d.id}`"
             @click="redownload(d.id)"
-          >再次下载</button>
+          >{{ t('officeStudio.x90') }}</button>
           <button
             type="button"
             class="office__small-btn"
             :data-testid="`delivery-dismiss-${d.id}`"
             @click="dismissDelivery(d.id)"
-          >关闭</button>
+          >{{ t('updates.dialog.close') }}</button>
         </div>
       </article>
     </div>
@@ -276,6 +276,9 @@
 import { computed, onUnmounted, ref } from 'vue'
 import { useCapabilityPacks } from '@/capabilities/packs/store'
 import { useFullAuthorization } from '../../composables/useFullAuthorization'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
@@ -899,12 +902,6 @@ defineExpose({
    The old per-type accents (enterprise gold, deck stage-red,
    paper ink-blue) are retired. */
 .office {
-  --paper: #fdfbf6;
-  --paper-2: #ffffff;
-  --ink: #26221c;
-  --ink-soft: #6b6257;
-  --line: #e8dfd0;
-  --office-accent: #1e4fa3;
   background: var(--paper);
   color: var(--ink);
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -915,9 +912,10 @@ defineExpose({
   min-height: 100%;
   box-sizing: border-box;
 }
-.office--enterprise { --office-accent: #1e4fa3; } /* unified ink-blue */
-.office--deck { --office-accent: #1e4fa3; }      /* unified ink-blue */
-.office--paper { --office-accent: #1e4fa3; }     /* unified ink-blue */
+/* The accent is the single global --office-accent token (base.css), never
+   re-declared per type — a self-reference here would resolve to the
+   guaranteed-invalid value and silently strip the color from every
+   var(--office-accent) usage inside the element. */
 .office h2 { font-size: 28px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
 .office h3 { font-size: 19px; margin: 0 0 8px; }
 .office p { margin: 0; line-height: 1.65; }
@@ -926,7 +924,7 @@ defineExpose({
   color: var(--ink);
   background: var(--paper-2);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 8px 10px;
   width: 100%;
   box-sizing: border-box;
@@ -944,19 +942,19 @@ defineExpose({
   cursor: pointer;
   color: var(--ink);
 }
-.office__type-btn--active { background: var(--office-accent); border-color: var(--office-accent); color: #fff; }
+.office__type-btn--active { background: var(--office-accent); border-color: var(--office-accent); color: var(--pet-white); }
 .office__panel { max-width: 860px; width: 100%; margin: 0 auto; }
 .office__status { margin: 0; color: var(--ink-soft); font-size: 13px; }
 /* Serif is the document / assistant voice (ref §3.2). */
 .doc, .doc input, .doc textarea,
 .office__delivery-note { font-family: Georgia, 'Times New Roman', serif; }
-.doc { background: var(--paper-2); border: 1px solid var(--line); border-radius: 4px; padding: 40px 48px; box-shadow: 0 2px 12px rgba(38, 34, 28, 0.06); }
+.doc { background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius-xs); padding: 40px 48px; box-shadow: 0 2px 12px var(--vc-hairline); }
 .doc__cover { text-align: center; border-bottom: 1px solid var(--line); padding-bottom: 24px; margin-bottom: 24px; }
 .doc__kicker { text-transform: uppercase; letter-spacing: 0.18em; font-size: 12px; color: var(--office-accent); }
 .doc__title-input { font-size: 30px; font-weight: 600; text-align: center; border: none; margin: 12px 0 6px; }
 .doc__subtitle-input { text-align: center; border: none; color: var(--ink-soft); font-style: italic; }
 .doc__meta { color: var(--ink-soft); margin-top: 12px; }
-.doc__toc { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 16px 20px; margin-bottom: 24px; }
+.doc__toc { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 16px 20px; margin-bottom: 24px; }
 .doc__toc ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.8; }
 .doc__section { margin-bottom: 24px; }
 .doc__section h3 { color: var(--office-accent); }
@@ -970,9 +968,9 @@ defineExpose({
 .deck { display: flex; flex-direction: column; gap: 16px; }
 .deck__canvas {
   aspect-ratio: 16 / 9;
-  background: #1c1a18;
-  color: #fdfbf6;
-  border-radius: 8px;
+  background: var(--office-ink-bg);
+  color: var(--office-ink-text);
+  border-radius: var(--radius-sm);
   padding: 5% 6%;
   display: flex;
   flex-direction: column;
@@ -986,12 +984,12 @@ defineExpose({
 .deck__bullets { font-size: 18px; line-height: 1.7; margin: 0; padding-left: 22px; font-family: system-ui, sans-serif; }
 .deck__bar-row { display: flex; align-items: center; gap: 10px; font-family: system-ui, sans-serif; }
 .deck__bar-label { width: 70px; }
-.deck__bar-track { flex: 1; background: rgba(255, 255, 255, 0.15); border-radius: 999px; height: 14px; overflow: hidden; }
+.deck__bar-track { flex: 1; background: var(--office-track); border-radius: 999px; height: 14px; overflow: hidden; }
 .deck__bar-fill { display: block; height: 100%; background: var(--office-accent); }
-.deck__slide-no { color: rgba(253, 251, 246, 0.6); font-size: 13px; font-family: system-ui, sans-serif; }
+.deck__slide-no { color: var(--office-slide-no); font-size: 13px; font-family: system-ui, sans-serif; }
 .deck__controls { display: flex; flex-direction: column; gap: 10px; }
 .deck__thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
-.deck__thumb { font-family: system-ui, sans-serif; background: var(--paper-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+.deck__thumb { font-family: system-ui, sans-serif; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px; cursor: pointer; }
 .deck__thumb--active { border-color: var(--office-accent); color: var(--office-accent); font-weight: 600; }
 .deck__notes-label { font-weight: 600; }
 .deck__timer { display: flex; align-items: center; gap: 10px; font-family: system-ui, sans-serif; }
@@ -1014,24 +1012,24 @@ defineExpose({
   font-family: system-ui, sans-serif;
   background: var(--paper-2);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 7px 12px;
   cursor: pointer;
   color: var(--ink);
   font-size: 14px;
 }
-.office__btn--primary { background: var(--office-accent); border-color: var(--office-accent); color: #fff; }
+.office__btn--primary { background: var(--office-accent); border-color: var(--office-accent); color: var(--pet-white); }
 .office__btn--pack { color: var(--ink-soft); font-style: italic; }
 .office__export { border-top: 1px solid var(--line); padding-top: 16px; }
 .office__export-group { display: flex; gap: 10px; flex-wrap: wrap; }
 .office__export-note { margin-top: 10px; color: var(--ink-soft); font-style: italic; }
-.office__full-auth-note { margin-top: 10px; color: var(--amber, #b45309); font-size: 12px; }
+.office__full-auth-note { margin-top: 10px; color: var(--amber); font-size: 12px; }
 
 /* Approval card (ref #9): shield + title + explanation; "Allow once"
    (ink-blue, first) vs "Decline" (ghost). */
 .office__approval {
   display: flex; gap: 12px; align-items: flex-start;
-  background: var(--paper-2); border: 1px solid var(--office-accent); border-radius: 8px; padding: 14px;
+  background: var(--paper-2); border: 1px solid var(--office-accent); border-radius: var(--radius-sm); padding: 14px;
 }
 .office__approval-shield { color: var(--office-accent); flex-shrink: 0; margin-top: 2px; }
 .office__approval-body { flex: 1; min-width: 0; }
@@ -1044,7 +1042,7 @@ defineExpose({
 .office__delivery {
   display: flex; gap: 12px; align-items: flex-start; justify-content: space-between;
   background: var(--paper-2); border: 1px solid var(--line); border-left: 3px solid var(--office-accent);
-  border-radius: 8px; padding: 14px;
+  border-radius: var(--radius-sm); padding: 14px;
 }
 .office__delivery-body h3 { margin: 0 0 4px; font-size: 16px; }
 .office__delivery-status { color: var(--ink-soft); font-size: 13px; }

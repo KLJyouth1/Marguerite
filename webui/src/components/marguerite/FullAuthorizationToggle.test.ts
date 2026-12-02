@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * FullAuthorizationToggle.test.ts — vitest + @vue/test-utils.
  *
@@ -12,6 +13,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
+import zhHans from '@/locales/zh-Hans.json'
 import FullAuthorizationToggle from './FullAuthorizationToggle.vue'
 import {
   FULL_AUTHORIZATION_AUDIT_KEY,
@@ -34,13 +37,15 @@ async function setChecked(
 }
 
 beforeEach(() => {
+  i18n.global.setLocaleMessage('zh-Hans', zhHans)
+  i18n.global.locale.value = 'zh-Hans'
   localStorage.removeItem(FULL_AUTHORIZATION_PREFS_KEY)
   localStorage.removeItem(FULL_AUTHORIZATION_AUDIT_KEY)
 })
 
 describe('FullAuthorizationToggle', () => {
   it('默认关闭：复选框未勾选，不显示风险提示', () => {
-    const wrapper = mount(FullAuthorizationToggle)
+    const wrapper = mount(FullAuthorizationToggle, { global: { plugins: [i18n] } })
     const box = wrapper.find('[data-testid="full-authorization-checkbox"]')
     expect((box.element as HTMLInputElement).checked).toBe(false)
     expect(wrapper.find('[data-testid="full-authorization-warning"]').exists()).toBe(false)
@@ -48,7 +53,7 @@ describe('FullAuthorizationToggle', () => {
   })
 
   it('勾选后开启：出现风险提示文案，偏好写入 localStorage', async () => {
-    const wrapper = mount(FullAuthorizationToggle)
+    const wrapper = mount(FullAuthorizationToggle, { global: { plugins: [i18n] } })
     await setChecked(wrapper, true)
     const warning = wrapper.find('[data-testid="full-authorization-warning"]')
     expect(warning.exists()).toBe(true)
@@ -62,7 +67,7 @@ describe('FullAuthorizationToggle', () => {
   })
 
   it('取消勾选后关闭：提示消失，偏好写回关闭', async () => {
-    const wrapper = mount(FullAuthorizationToggle)
+    const wrapper = mount(FullAuthorizationToggle, { global: { plugins: [i18n] } })
     await setChecked(wrapper, true)
     expect(wrapper.find('[data-testid="full-authorization-warning"]').exists()).toBe(true)
     await setChecked(wrapper, false)
@@ -75,14 +80,14 @@ describe('FullAuthorizationToggle', () => {
       FULL_AUTHORIZATION_PREFS_KEY,
       JSON.stringify({ enabled: true, enabledAt: '2026-11-30T05:00:00.000Z' }),
     )
-    const wrapper = mount(FullAuthorizationToggle)
+    const wrapper = mount(FullAuthorizationToggle, { global: { plugins: [i18n] } })
     expect((wrapper.find('[data-testid="full-authorization-checkbox"]').element as HTMLInputElement).checked).toBe(true)
     expect(wrapper.find('[data-testid="full-authorization-warning"]').exists()).toBe(true)
   })
 
   it('非法偏好回退默认关闭：复选框未勾选，无风险提示', () => {
     localStorage.setItem(FULL_AUTHORIZATION_PREFS_KEY, '{"enabled":"yes"}')
-    const wrapper = mount(FullAuthorizationToggle)
+    const wrapper = mount(FullAuthorizationToggle, { global: { plugins: [i18n] } })
     expect((wrapper.find('[data-testid="full-authorization-checkbox"]').element as HTMLInputElement).checked).toBe(false)
     expect(wrapper.find('[data-testid="full-authorization-warning"]').exists()).toBe(false)
   })
@@ -111,7 +116,7 @@ describe('FullAuthorizationToggle', () => {
         },
       ]),
     )
-    const wrapper = mount(FullAuthorizationToggle)
+    const wrapper = mount(FullAuthorizationToggle, { global: { plugins: [i18n] } })
     expect(wrapper.find('[data-testid="full-authorization-audit-count"]').text()).toContain('2 次')
   })
 })

@@ -1,0 +1,91 @@
+/* Task Ink — expressive skin (Axis B). Scoped entirely to
+   [data-skin="task-ink"] (the content area of the /task route); it never
+   touches the console shell. Loaded lazily via the manifest. The token pack
+   below re-skins L1 within the scope; structural rules use only tokens.
+   Palette = the Office mode tokens (paper + ink blue): warm paper ground,
+   ink-blue accent, roomy serif reading. Radius / density / motion follow
+   the differentiation axes (standard density, glide motion). */
+
+[data-skin="task-ink"] {
+  /* faces */
+  --font-sans: "Source Serif 4", Georgia, serif;
+  --font-display: "Source Serif 4", Georgia, "Times New Roman", serif;
+
+  /* radius policy: soft paper corners, via the semantic aliases */
+  --radius-control: 2px;
+  --radius-card: 12px;
+  --radius-panel: 12px;
+  --radius-modal: 16px;
+  --radius-pill: 999px;
+  --radius-msg: 12px;
+
+  /* density: standard, roomy reading (pad 16, gap 12, row 36, lh 1.65) */
+  --density-pad: 16px;
+  --density-gap: 12px;
+  --density-row: 36px;
+  --density-lh: 1.65;
+
+  /* motion: glide (fast 140, base 260, enter 600) */
+  --dur-fast: 140ms;
+  --dur-base: 260ms;
+  --dur-enter: 600ms;
+  --ease-standard: cubic-bezier(0.25, 0.8, 0.25, 1);
+
+  /* edge: hairline rules, no soft shadow */
+  --edge-card-border: 1px solid var(--border);
+  --edge-card-shadow: none;
+
+  /* warm paper ground + ink (L1 overrides, scoped) */
+  --bg: #fdf8ef;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f6efe0;
+  --bg-elevated: #ffffff;
+  --bg-hover: #f6efe0;
+  --text: #1d2433;
+  --text-muted: #667085;
+  --text-dim: #8a94a6;
+  --border: rgba(29, 36, 51, 0.12);
+  --border-strong: rgba(29, 36, 51, 0.24);
+  --border-focus: #1e4fa3;
+  --card: #ffffff;
+  --hairline: rgba(29, 36, 51, 0.08);
+  --accent: #1e4fa3;
+  --accent-hover: #2a5fb8;
+  --accent-deep: #163d7a;
+  --accent-foreground: #fdf8ef;
+  --accent-secondary: #2e7d5b;
+
+  /* Status + syntax inks retuned for the light paper ground (all values
+     taken from the Office mode token set, verified there against the same
+     ground). */
+  --ok: #2e7d5b;
+  --warn: #7a4e07;
+  --danger: #b3261e;
+  --info: #1d4f7a;
+  --queued: #5a3e8e;
+  --syntax-comment: #667085;
+  --syntax-keyword: #1e4fa3;
+  --syntax-string: #2e7d5b;
+  --syntax-literal: #7a4e07;
+  --syntax-title: #1d4f7a;
+  --syntax-attr: #5a3e8e;
+
+  /* flat elevation — hairline rules, no soft shadow */
+  --elev-highlight: transparent;
+  --elev-1: 0 0 0 1px var(--border);
+  --elev-1-hover: 0 0 0 1px var(--border-strong);
+  --elev-2: 0 0 0 1px var(--border-strong);
+  --elev-3: 0 0 0 1.5px var(--border-strong);
+
+  /* skin-private plates — L2 must never read --x-* (enforced by check-theme-scope) */
+  --x-ink: #1e4fa3;
+  --x-measure: 68ch;
+
+  position: relative;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+/* Paper reading measure for long-form task text. */
+[data-skin="task-ink"] p { max-width: var(--x-measure); }

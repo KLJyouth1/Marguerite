@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * CodingWorkspace.iosCard.test.ts — iOS 卡片的显示开关是用户说了算。
  *
@@ -23,6 +24,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import i18n from '@/i18n'
 import CodingWorkspace from './CodingWorkspace.vue'
 import type { TargetStatus } from './CodingWorkspace.vue'
 import { TOOLCHAIN_DISPLAY_PREFS_KEY } from '../../composables/useToolchainDisplayPrefs'
@@ -40,7 +42,7 @@ vi.mock('../../composables/useToolchainProbe', async (importOriginal) => {
 })
 
 function mountWorkspace(props: { targets?: TargetStatus[] } = {}, attachTo?: HTMLElement) {
-  return mount(CodingWorkspace, { props, attachTo })
+  return mount(CodingWorkspace, { props, attachTo, global: { plugins: [i18n] } })
 }
 
 /**

@@ -260,6 +260,14 @@ fn transport_plan(class: ProviderErrorClass) -> FailurePlan {
             3,
             false,
         ),
+        // 沙箱护栏拦截是确定性的：重试只会重复被拦，必须让用户调整沙箱/网络策略。
+        ProviderErrorClass::SandboxBlocked => plan(
+            FailureClass::Transport,
+            vec![Remediation::RequestUserInput, Remediation::ReportToUser],
+            false,
+            0,
+            true,
+        ),
         // 鉴权失败是确定性的：重试只会重复 401，必须请用户修配置。
         ProviderErrorClass::AuthFailed => plan(
             FailureClass::Transport,

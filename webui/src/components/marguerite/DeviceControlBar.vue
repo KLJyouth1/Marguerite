@@ -26,7 +26,7 @@
     :data-control-state="device.control.state.value"
     :data-backend-wired="backendWired ? 'true' : 'false'"
     :style="cssVars"
-    aria-label="设备控制条"
+    :aria-label="t('deviceControlBar.x1')"
   >
     <!-- 顶部控制提示条：只要不在 idle 就常驻、显眼、可随时接管/停止。 -->
     <div
@@ -47,7 +47,7 @@
         data-testid="device-takeover-strip"
         @click="onTakeControl"
       >
-        接管控制
+{{ t('browserControlPanel.x30') }}
       </button>
       <button
         type="button"
@@ -55,7 +55,7 @@
         data-testid="device-stop-strip"
         @click="onStop"
       >
-        停止
+{{ t('plugins.toggle.mcpStop') }}
       </button>
     </div>
 
@@ -66,8 +66,8 @@
       data-testid="device-not-wired"
       role="note"
     >
-      设备控制未接线：这里只显示本地状态演示，不会真的操控桌面。
-      真实操控需要 Tauri 后端命令（尚未实现、未编译、未真机验证）。
+{{ t('deviceControlBar.x2') }}
+{{ t('deviceControlBar.x3') }}
     </p>
 
     <header class="device-bar__header">
@@ -78,34 +78,34 @@
         data-testid="device-doll"
       />
       <div class="device-bar__header-text">
-        <h2 class="device-bar__title">设备控制</h2>
+        <h2 class="device-bar__title">{{ t('deviceControlBar.x4') }}</h2>
         <p class="device-bar__banner" data-testid="device-banner">
           {{ device.bannerText.value }}
         </p>
         <p class="device-bar__scope" data-testid="device-scope">
-          控制范围：{{ scopeLabel }}
+{{ t('deviceControlBar.x5') }} {{ scopeLabel }}
         </p>
         <p
           v-if="device.currentAction.value"
           class="device-bar__current"
           data-testid="device-current-action"
         >
-          当前操作：{{ device.currentAction.value.label }}
+{{ t('deviceControlBar.x6') }} {{ device.currentAction.value.label }}
         </p>
       </div>
     </header>
 
     <!-- 控制权交接：所有按钮常驻可见，状态变化即刻可视化。 -->
-    <section class="device-bar__controls" aria-label="控制权交接">
+    <section class="device-bar__controls" :aria-label="t('browserControlPanel.x35')">
       <button
         type="button"
         class="device-bar__btn device-bar__btn--primary"
         data-testid="device-start"
         :disabled="!backendWired || device.control.state.value !== 'idle'"
-        :title="backendWired ? '让 Mallow 开始控制桌面' : '设备控制未接线，无法开始'"
+        :title="backendWired ? t('deviceControlBar.x7') : t('deviceControlBar.x8')"
         @click="onStart"
       >
-        开始控制
+{{ t('browserControlPanel.x38') }}
       </button>
       <button
         v-if="device.control.state.value === 'running'"
@@ -114,7 +114,7 @@
         data-testid="device-pause"
         @click="onPause"
       >
-        暂停
+{{ t('workbench.goal.pause') }}
       </button>
       <button
         v-if="device.control.state.value === 'paused'"
@@ -123,7 +123,7 @@
         data-testid="device-resume"
         @click="onResume"
       >
-        继续
+{{ t('workbench.goal.resume') }}
       </button>
       <button
         v-if="device.control.isAgentControlling.value"
@@ -132,7 +132,7 @@
         data-testid="device-takeover"
         @click="onTakeControl"
       >
-        接管控制
+{{ t('browserControlPanel.x30') }}
       </button>
       <button
         v-if="device.control.state.value === 'user-control'"
@@ -141,7 +141,7 @@
         data-testid="device-hand-back"
         @click="onHandBack"
       >
-        交还给 Mallow
+{{ t('browserControlPanel.x40') }}
       </button>
       <button
         v-if="device.control.state.value !== 'idle'"
@@ -150,14 +150,14 @@
         data-testid="device-stop"
         @click="onStop"
       >
-        停止任务
+{{ t('browserControlPanel.x41') }}
       </button>
     </section>
 
     <!-- 审批卡入口：待批请求列表。批准是后端事实，这里只发事件。 -->
-    <section class="device-bar__approvals" aria-label="待审批">
+    <section class="device-bar__approvals" :aria-label="t('chat.timeline.status.pending')">
       <h3 class="device-bar__section-title">
-        待审批（{{ device.pendingApprovals.value.length }}）
+{{ t('deviceControlBar.x9') }} {{ device.pendingApprovals.value.length }}）
       </h3>
       <ul v-if="device.pendingApprovals.value.length" class="device-bar__approval-list">
         <li
@@ -169,7 +169,7 @@
           <p class="device-bar__approval-title">
             {{ req.action.label }}（{{ tierLabel(req.tier) }}）
           </p>
-          <p class="device-bar__approval-target">目标：{{ req.action.target }}</p>
+          <p class="device-bar__approval-target">{{ t('expertCenter.rerunGoalOnly') }} {{ req.action.target }}</p>
           <p v-if="req.action.detail" class="device-bar__approval-detail">
             {{ req.action.detail }}
           </p>
@@ -180,7 +180,7 @@
               :data-testid="`device-approve-${req.id}`"
               @click="onApprove(req.id)"
             >
-              允许一次
+{{ t('chat.approval.allowOnce') }}
             </button>
             <button
               type="button"
@@ -188,13 +188,13 @@
               :data-testid="`device-deny-${req.id}`"
               @click="onDeny(req.id)"
             >
-              拒绝
+{{ t('evolve.recordRejected') }}
             </button>
           </div>
         </li>
       </ul>
       <p v-else class="device-bar__approvals-empty">
-        没有待审批的请求。本地不可逆与对外/敏感动作出现时，会在这里等你决定。
+{{ t('deviceControlBar.x10') }}
       </p>
     </section>
   </aside>
@@ -202,6 +202,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { CSSProperties } from 'vue'
 import DollCompanion from './DollCompanion.vue'
 import { modeCssVars } from './tokens'
@@ -227,6 +228,8 @@ const props = withDefaults(defineProps<DeviceControlBarProps>(), {
   allowedTargets: () => [],
   scopeLabel: '未指定项目',
 })
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   /** 每次控制权变化：宿主借此通知后端；后端失败不影响本地状态。 */
@@ -298,7 +301,7 @@ defineExpose({ device })
   background: var(--mode-surface);
   color: var(--mode-ink);
   border: 1px solid var(--mode-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-family: var(--font-body);
 }
 .device-bar__strip {
@@ -360,7 +363,7 @@ defineExpose({ device })
 .device-bar__not-wired {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px dashed var(--mode-border);
   color: var(--mode-muted);
   font-size: 13px;
@@ -403,7 +406,7 @@ defineExpose({ device })
 }
 .device-bar__approval {
   border: 1px solid var(--mode-error);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 12px;
   background: var(--mode-bg);
 }

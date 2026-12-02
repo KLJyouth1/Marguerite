@@ -1,6 +1,6 @@
 # Marguerite 脚本批处理设计稿（CodeMode 启发）
 
-日期：2026-11-30；状态：设计稿，未实现；不改仓库任何文件。
+日期：2026-11-30；状态：已实现为库代码，未接进产品入口（见 `qoder-implementation-2026-11-30.md`）。
 来源：Qoder 第 5 轮竞品对比调研（2026-11-30，调研文档未随附） §4-D。名字“脚本批处理”是有意不用 Qoder 的
 CodeMode 名；`QODER_ENABLE_CODE_MODE=1` 等 Qoder 配置一律不抄。
 

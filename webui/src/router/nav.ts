@@ -24,7 +24,7 @@ export type NavGroupId = 'Work' | 'Operate' | 'Observe' | 'Settings' | 'Extras'
 // Unified three-tier grouping, shared with the GUI sidebar (核心 / 治理 / 实验室):
 // - core      : Work + Operate   → 核心（对话/会话/沙箱/文件/自动化/操作类执行）
 // - governance: Observe + Settings → 治理（诊断/能力/路由/统计/设置）
-// - lab       : Extras           → 实验室（德州扑克/鲸鱼娘/视觉取证等玩具，默认折叠）
+// - lab       : Extras           → 实验室（德州扑克/Mallow 桌宠/视觉取证等玩具，默认折叠）
 export type NavCategory = 'core' | 'governance' | 'lab'
 
 export const NAV_CATEGORY: Record<NavGroupId, NavCategory> = {
@@ -102,6 +102,13 @@ function navTitle(route: RouteRecordRaw): string {
   return String(route.meta?.title || route.name || route.path)
 }
 
+// 导航链接必须是「可直接 push 的路径」。路由记录里的可选参数路径
+// （'/modes/:mode?'）作为链接点击时会把字面量 ':mode?' 当成参数值塞进页面，
+// 所以对外统一收敛成静态前缀 '/modes'，进页面后由 ModesView 自己选默认模式。
+export function navPathOf(routePath: string): string {
+  return routePath.replace(/\/:[A-Za-z0-9_]+\?$/, '') || routePath
+}
+
 export function getNavigationItems(slot: NavigationSlot): NavigationItem[] {
   const platform = getPlatform()
   return navRoutes
@@ -109,7 +116,7 @@ export function getNavigationItems(slot: NavigationSlot): NavigationItem[] {
     .filter((route) => routePlatforms(route.meta?.platforms).includes(platform.id))
     .sort((a, b) => Number(a.meta?.navOrder || 0) - Number(b.meta?.navOrder || 0))
     .map((route) => ({
-      path: route.path,
+      path: navPathOf(route.path),
       title: navTitle(route),
       icon: (route.meta?.icon || 'home') as IconName,
     }))
@@ -152,7 +159,9 @@ export function getPrimaryRail(): NavigationItem[] {
  * 只被一处引用的 i18n key。找不到路由时回退到路径本身（不会渲染空白行）。
  */
 export function getNavLabelForPath(path: string): string {
-  const route = navRoutes.find(item => item.path === path)
+  // 目的地卡片登记的是可导航路径（'/modes'），路由记录可能带可选参数
+  // （'/modes/:mode?'），两边都按 navPathOf 归一化后再比。
+  const route = navRoutes.find(item => navPathOf(item.path) === navPathOf(path))
   return route ? navTitle(route) : path
 }
 
@@ -163,7 +172,7 @@ export function getWorkNavigationSection(): NavigationItem[] {
   const groupOf = new Map(
     navRoutes
       .filter((route) => route.meta?.nav === 'primary')
-      .map((route) => [route.path, route.meta?.group ?? 'Operate']),
+      .map((route) => [navPathOf(route.path), route.meta?.group ?? 'Operate']),
   )
   return getNavigationItems('primary').filter(
     (item) => groupOf.get(item.path) === 'Work' && item.path !== '/chat',

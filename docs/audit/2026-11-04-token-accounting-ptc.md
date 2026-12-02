@@ -26,7 +26,7 @@
 efae4f9f90415f824877e05ec82d97e3bf7f5fb38c760cc64138c4a8c5ac3bee
 ```
 
-分析脚本：[`analyze_token_traces.py`](analyze_token_traces.py)。它只用 Python 标准库，源 trace 与 DB 均只读；token 直接读取 provider 的 `session.event.usage` / `usage_events`，**不是字符估算**。
+分析脚本：`[`analyze_token_traces.py`](analyze_token_traces.py)`。它只用 Python 标准库，源 trace 与 DB 均只读；token 直接读取 provider 的 `session.event.usage` / `usage_events`，**不是字符估算**。
 
 ```powershell
 $env:PYTHONUTF8 = "1"

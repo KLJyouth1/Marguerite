@@ -23,6 +23,8 @@ use crate::persistence::config::Config;
 pub mod query_service;
 /// Run/session/model 维度的 token 归因台账。
 pub mod attribution;
+/// 长任务实时看板（W4）：run 级实时计数器 + 预算阈值事件 + 终态对账。
+pub mod live_counters;
 
 #[cfg(test)]
 mod attribution_tests;
@@ -1261,8 +1263,13 @@ pub fn record_attributed_with_trace_latency(
         usage.cache_read_input_tokens as u64,
     );
     if let Some(ledger) = LEDGER.get() {
-        if let Err(e) = ledger.record_attributed_with_latency(run_id, session, model, usage, latency_ms) {
-            tracing::warn!(err = %e, "用量台账记录失败");
+        match ledger.record_attributed_with_latency(run_id, session, model, usage, latency_ms) {
+            Ok(()) => {
+                // 长任务实时看板（W4）：计数器只在台账写入成功后推进 —— 与台账
+                // 同源同刻，`live_counters::finalize` 对账尾差恒为零。
+                live_counters::observe(run_id, session, model, usage);
+            }
+            Err(e) => tracing::warn!(err = %e, "用量台账记录失败"),
         }
         // 用量实时事件：发布 `session.event.usage` 让前端即时刷新（替代 15s 轮询）。
         // 网关总线未注册（CLI / 测试）时静默跳过。

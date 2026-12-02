@@ -7,8 +7,8 @@ import sqlite3
 from fastapi.testclient import TestClient
 
 from app.db import sqlite_path
-from test_api import bundle_bytes, upload
-from test_license import decoded, resign
+from tests.test_api import bundle_bytes, upload
+from tests.test_license import decoded, resign
 
 
 def make_asset(client: TestClient, auth_headers: dict[str, str], visibility: str = "private", asset_id: str = "private-asset") -> bytes:

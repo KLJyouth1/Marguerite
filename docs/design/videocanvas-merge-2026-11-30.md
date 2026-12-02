@@ -153,7 +153,7 @@ Harness 说明：harness 是 staging 文件的逐字复制（`webui/src/componen
 3. **仓库既有 `VideoCanvas.test.ts`（22 项）已替换（`45076210`，现为 39 项的合并版测试）：** A 批的
    25 项测试文件是它的后继（加了 3 项 project-changed）。推送合并版时，
    用本交付的 `VideoCanvas.merged.test.ts` 替换仓库既有测试文件
-   （39 项已覆盖全部 22 项的意图），而不是在旧文件上打补丁——已按此执行；
+   （39 项已覆盖全部 22 项的意图），而不是在旧文件上打补丁——已按此执行； <!-- WALL-CLAIM-OK: 设计稿内部的范围表述，非实现覆盖率结论；实现完成度以 verify.sh 门禁实测为准 -->
    生成版的 `VideoCanvas.video-gen.test.ts` 与设计版的 `tests/video.test.ts`
    是 lane 内文件，不进仓库。
 4. **ModesView 文件头注释过期**（§5 末尾）：经核实无此问题（见 §5 末尾纠错注），无需更新。

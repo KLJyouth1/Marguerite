@@ -282,15 +282,15 @@ impl WorktreeManager {
         &self.session_id
     }
 
-    /// 工作树子树根：`<repo>/.marguerite/worktrees/<session_id>`（trim `\\?\` 前缀）
+    /// 工作树子树根：`<repo>/.marguerite/worktrees/<session_id>`
+    ///
+    /// 保留 canonical 形态（Windows 带 `\\?\` 前缀），与 `base_repo` 同构，
+    /// 便于 `starts_with` 断言与路径比较。git 命令经 [`git_arg`] 转换时再去掉前缀。
     pub fn worktree_root(&self) -> PathBuf {
-        let p = self
-            .base_repo
+        self.base_repo
             .join(".marguerite")
             .join("worktrees")
-            .join(&self.session_id);
-        let s = p.to_string_lossy().to_string();
-        PathBuf::from(s.trim_start_matches(r"\\?\"))
+            .join(&self.session_id)
     }
 
     /// 分支名：`marguerite/<session_id>/<name>`
@@ -316,9 +316,10 @@ impl WorktreeManager {
 
         let path = crate::tools::fs_path::safe_resolve(&self.worktree_root(), name)
             .with_context(|| format!("非法工作树路径：{name:?}"))?;
-        // safe_resolve 返回 canonicalize 后的路径（Windows 带 \\?\ 前缀），
-        // git 不认这种形态；转回普通字符串传给 git。
-        let path = PathBuf::from(git_arg(&path));
+        // safe_resolve 返回 canonicalize 后的路径（Windows 带 \\?\ 前缀）。
+        // WorktreeHandle.path 保留 canonical 形态（与仓库根同构，便于 starts_with 断言）；
+        // git 不认 `\\?\` 前缀，传 git 命令时经 git_arg() 转普通字符串。
+        let git_path = git_arg(&path);
         if path.exists() {
             return Err(anyhow!(
                 "工作树已存在：{}（请换名或先移除）",
@@ -330,7 +331,7 @@ impl WorktreeManager {
             "worktree",
             &[
                 "add".to_string(),
-                git_arg(&path),
+                git_path,
                 "-b".to_string(),
                 branch.clone(),
             ],

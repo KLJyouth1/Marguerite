@@ -127,7 +127,7 @@ describe('授权 URL 构造', () => {
 })
 
 describe('回调解析：先验 state，再处理 error / code', () => {
-  function callback(session: ReturnType<typeof createOAuthSession>, query: string): string {
+  function callback(_session: ReturnType<typeof createOAuthSession>, query: string): string {
     return `${MARGUERITE_OAUTH_CALLBACK}?${query}`
   }
 

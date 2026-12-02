@@ -63,7 +63,10 @@ const IMAGE_DEFAULT_ENDPOINT: &str = "/v1/images/generations";
 const IMAGE_ALLOWED_SIZES: [&str; 3] = ["1024x1024", "1536x1024", "1024x1536"];
 
 /// 解析出的图像服务商（可直接发请求的全部信息；`api_key` 仅内存持有）。
+#[derive(Debug)]
 struct ImageProvider {
+    /// 仅测试断言解析出的档案 id；非测试代码经 provider/model 间接使用。
+    #[allow(dead_code)]
     profile_id: String,
     provider: String,
     base_url: String,
@@ -73,6 +76,7 @@ struct ImageProvider {
 }
 
 /// 图像服务商解析失败（调用方原样放进 `ok:false` 的结果 JSON）。
+#[derive(Debug)]
 struct ImageResolveError {
     code: &'static str,
     error: String,
@@ -92,6 +96,12 @@ fn image_endpoint_for(base_url: &str, declared: Option<&str>) -> String {
             return endpoint.to_string();
         }
         let path = endpoint.strip_prefix('/').unwrap_or(endpoint);
+        // 避免 base 已含 /v1 而声明路径又带 /v1 前缀时重复（如 base=…/v1 + /v1/images/edits）。
+        let path = if base.ends_with("/v1") && path.starts_with("v1/") {
+            path.strip_prefix("v1/").unwrap_or(path)
+        } else {
+            path
+        };
         return format!("{base}/{path}");
     }
     if base.ends_with("/v1") {
@@ -875,6 +885,8 @@ mod tests {
             (duration - 30.0).abs() < 0.2,
             "时长应约 30s，实际 {duration}"
         );
+    }
+
     #[test]
     fn image_size_validation_accepts_only_declared_sizes() {
         assert!(image_size_is_valid("1024x1024"));

@@ -69,6 +69,7 @@ const emit = defineEmits<{
   (e: 'refresh'): void
   (e: 'rename', payload: { key: string; title: string }): void
   (e: 'reset', key: string): void
+  (e: 'archive', key: string): void
   (e: 'delete', key: string): void
   (e: 'bulk-delete', keys: string[]): void
   (e: 'reorder', payload: { draggedKey: string; targetKey: string; position: 'before' | 'after' }): void
@@ -768,6 +769,13 @@ function requestReset(row: SidebarConversationItem) {
   emit('reset', row.key)
 }
 
+// 归档：低风险动作不弹确认（确认与 toast 都在 App.vue）。归档不是删除 ——
+// 会话仍在任务记录页「已归档」分区可见、可恢复。
+function requestArchive(row: SidebarConversationItem) {
+  closeMenu()
+  emit('archive', row.key)
+}
+
 function emitProjectPin(row: SidebarConversationItem) {
   closeMenu()
   if (!row.workspaceId) return
@@ -1273,6 +1281,15 @@ function onSelectRow(row: SidebarConversationItem) {
                 >
                   <Icon name="refresh" :size="14" />
                   <span>{{ t('shared.sidebar.resetConversation') }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="sidebar-row-menu__item"
+                  role="menuitem"
+                  @click.stop="requestArchive(row)"
+                >
+                  <Icon name="archive" :size="14" />
+                  <span>{{ t('shared.sidebar.archiveConversation') }}</span>
                 </button>
                 <button
                   type="button"

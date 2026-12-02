@@ -33,7 +33,43 @@ pub struct SessionInfo {
     pub reasoning_effort: Option<String>,
     /// 会话级上下文窗口覆盖（token 数；None = 回退全局模型配置）
     pub context_window: Option<u32>,
+    /// 归档时间（RFC3339；None = 未归档）。归档会话从默认列表隐藏、可恢复。
+    pub archived_at: Option<String>,
+    /// 软删除时间（RFC3339；None = 未删除）。软删除进回收站，保留期后物理清理。
+    pub deleted_at: Option<String>,
 }
+
+/// `sessions.list` 的视图口径：默认 / 已归档 / 回收站（P1 会话架构）。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SessionListView {
+    /// 默认视图：归档与软删除一律排除（侧栏口径）。
+    Active,
+    /// 已归档：`archived_at` 非空且未软删除。
+    Archived,
+    /// 回收站：`deleted_at` 非空（30 天保留期，到期物理清理）。
+    Trash,
+}
+
+/// 行 → [`SessionInfo`]（列序 = `SESSION_INFO_COLUMNS`；读取方 SQL 必须按此顺序取列）。
+pub(crate) fn session_info_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionInfo> {
+    Ok(SessionInfo {
+        session_id: row.get(0)?,
+        summary: row.get(1)?,
+        message_count: row.get::<_, i32>(2)? as usize,
+        state: row.get(3)?,
+        created_at: row.get(4)?,
+        updated_at: row.get(5)?,
+        tokens_used: row.get::<_, i32>(6)? as u32,
+        project_path: row.get(7)?,
+        reasoning_effort: row.get(8)?,
+        context_window: row.get::<_, Option<i64>>(9)?.map(|v| v as u32),
+        archived_at: row.get(10)?,
+        deleted_at: row.get(11)?,
+    })
+}
+
+/// [`session_info_from_row`] 消费的列清单（与 `sessions` 表列名一致）。
+pub(crate) const SESSION_INFO_COLUMNS: &str = "session_id, summary, message_count, state, created_at, updated_at, tokens_used, project_path, reasoning_effort, context_window, archived_at, deleted_at";
 
 /// `sessions.search` 的单条对话命中。
 #[derive(Debug, Clone)]
@@ -326,6 +362,27 @@ impl SessionManager {
         if !has_attachments_col {
             db.execute_batch("ALTER TABLE session_messages ADD COLUMN attachments TEXT;")?;
         }
+        // 迁移（P1 会话架构）：归档与软删除时间戳。只增列：旧库 NULL = 未归档/
+        // 未删除（诚实降级，行为与迁移前完全一致）。
+        // - `archived_at`：`sessions.archive` 写入；默认列表与侧栏排除已归档行；
+        // - `deleted_at`：`sessions.delete` 默认软删除写入，回收站 30 天保留期
+        //   到期后由 `purge_deleted_expired` 物理清理。
+        let has_archived_col: bool = db
+            .prepare("PRAGMA table_info(sessions)")?
+            .query_map([], |row| row.get::<_, String>(1))?
+            .filter_map(|r| r.ok())
+            .any(|name| name == "archived_at");
+        if !has_archived_col {
+            db.execute_batch("ALTER TABLE sessions ADD COLUMN archived_at TEXT;")?;
+        }
+        let has_deleted_col: bool = db
+            .prepare("PRAGMA table_info(sessions)")?
+            .query_map([], |row| row.get::<_, String>(1))?
+            .filter_map(|r| r.ok())
+            .any(|name| name == "deleted_at");
+        if !has_deleted_col {
+            db.execute_batch("ALTER TABLE sessions ADD COLUMN deleted_at TEXT;")?;
+        }
         db.execute_batch(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_session_messages_client_id
              ON session_messages(session_id, client_message_id)
@@ -383,14 +440,16 @@ impl SessionManager {
         {
             // INSERT OR REPLACE 会重置未列出的列；项目归属与会话级预算必须沿用旧行。
             tx.execute(
-                "INSERT OR REPLACE INTO sessions (session_id, summary, state, message_count, tokens_used, created_at, updated_at, project_path, project_paths, agent_id, reasoning_effort, context_window)
+                "INSERT OR REPLACE INTO sessions (session_id, summary, state, message_count, tokens_used, created_at, updated_at, project_path, project_paths, agent_id, reasoning_effort, context_window, archived_at, deleted_at)
                  VALUES (?1, ?2, ?3, ?4, ?5,
                          COALESCE((SELECT created_at FROM sessions WHERE session_id = ?1), ?6), ?6,
                          COALESCE((SELECT project_path FROM sessions WHERE session_id = ?1), NULL),
                          COALESCE((SELECT project_paths FROM sessions WHERE session_id = ?1), NULL),
                          COALESCE((SELECT agent_id FROM sessions WHERE session_id = ?1), NULL),
                          COALESCE((SELECT reasoning_effort FROM sessions WHERE session_id = ?1), NULL),
-                         COALESCE((SELECT context_window FROM sessions WHERE session_id = ?1), NULL))",
+                         COALESCE((SELECT context_window FROM sessions WHERE session_id = ?1), NULL),
+                         (SELECT archived_at FROM sessions WHERE session_id = ?1),
+                         (SELECT deleted_at FROM sessions WHERE session_id = ?1))",
                 rusqlite::params![session_id, summary, state, message_count as i32, tokens, now],
             )?;
 
@@ -444,13 +503,15 @@ impl SessionManager {
         let tx = db.unchecked_transaction()?;
         {
             tx.execute(
-                "INSERT OR REPLACE INTO sessions (session_id, summary, state, message_count, tokens_used, created_at, updated_at, project_path, project_paths, agent_id, reasoning_effort, context_window)
+                "INSERT OR REPLACE INTO sessions (session_id, summary, state, message_count, tokens_used, created_at, updated_at, project_path, project_paths, agent_id, reasoning_effort, context_window, archived_at, deleted_at)
                  VALUES (?1, ?2, ?3, ?4, ?5,
                          COALESCE((SELECT created_at FROM sessions WHERE session_id = ?1), ?6), ?6, ?7,
                          COALESCE((SELECT project_paths FROM sessions WHERE session_id = ?1), NULL),
                          COALESCE((SELECT agent_id FROM sessions WHERE session_id = ?1), NULL),
                          COALESCE((SELECT reasoning_effort FROM sessions WHERE session_id = ?1), NULL),
-                         COALESCE((SELECT context_window FROM sessions WHERE session_id = ?1), NULL))",
+                         COALESCE((SELECT context_window FROM sessions WHERE session_id = ?1), NULL),
+                         (SELECT archived_at FROM sessions WHERE session_id = ?1),
+                         (SELECT deleted_at FROM sessions WHERE session_id = ?1))",
                 rusqlite::params![session_id, summary, state, message_count as i32, tokens, now, project_path],
             )?;
 
@@ -493,26 +554,12 @@ impl SessionManager {
         limit: usize,
     ) -> Result<Vec<SessionInfo>> {
         let db = self.db()?;
-        let mut stmt = db.prepare(
-            "SELECT session_id, summary, message_count, state, created_at, updated_at, tokens_used, project_path, reasoning_effort, context_window
-             FROM sessions WHERE project_path = ?1 ORDER BY updated_at DESC LIMIT ?2",
-        )?;
+        let mut stmt = db.prepare(&format!(
+            "SELECT {SESSION_INFO_COLUMNS} FROM sessions WHERE project_path = ?1 ORDER BY updated_at DESC LIMIT ?2"
+        ))?;
 
         let results = stmt
-            .query_map(rusqlite::params![project_path, limit as i64], |row| {
-                Ok(SessionInfo {
-                    session_id: row.get(0)?,
-                    summary: row.get(1)?,
-                    message_count: row.get::<_, i32>(2)? as usize,
-                    state: row.get(3)?,
-                    created_at: row.get(4)?,
-                    updated_at: row.get(5)?,
-                    tokens_used: row.get::<_, i32>(6)? as u32,
-                    project_path: row.get(7)?,
-                    reasoning_effort: row.get(8)?,
-                    context_window: row.get::<_, Option<i64>>(9)?.map(|v| v as u32),
-                })
-            })?
+            .query_map(rusqlite::params![project_path, limit as i64], session_info_from_row)?
             .filter_map(|r| r.ok())
             .collect();
 
@@ -534,27 +581,15 @@ impl SessionManager {
         // JSON 序列化得到 `"D:\\proj"`（含引号与转义），正好用作 LIKE 锚点。
         let needle = serde_json::to_string(project_path)?;
         let pattern = format!("%{needle}%");
-        let mut stmt = db.prepare(
-            "SELECT session_id, summary, message_count, state, created_at, updated_at, tokens_used, project_path, reasoning_effort, context_window, project_paths
-             FROM sessions WHERE project_path = ?1 OR project_paths LIKE ?2
-             ORDER BY updated_at DESC LIMIT ?3",
-        )?;
+        let mut stmt = db.prepare(&format!(
+            "SELECT {SESSION_INFO_COLUMNS}, project_paths FROM sessions WHERE project_path = ?1 OR project_paths LIKE ?2 ORDER BY updated_at DESC LIMIT ?3"
+        ))?;
         let rows = stmt.query_map(
             rusqlite::params![project_path, pattern, limit as i64],
             |row| {
-                let info = SessionInfo {
-                    session_id: row.get(0)?,
-                    summary: row.get(1)?,
-                    message_count: row.get::<_, i32>(2)? as usize,
-                    state: row.get(3)?,
-                    created_at: row.get(4)?,
-                    updated_at: row.get(5)?,
-                    tokens_used: row.get::<_, i32>(6)? as u32,
-                    project_path: row.get(7)?,
-                    reasoning_effort: row.get(8)?,
-                    context_window: row.get::<_, Option<i64>>(9)?.map(|v| v as u32),
-                };
-                let raw: Option<String> = row.get(10)?;
+                // 共享列（0..=11）复用同一映射；`project_paths` 紧随其后（第 12 列）。
+                let info = session_info_from_row(row)?;
+                let raw: Option<String> = row.get(12)?;
                 Ok((info, raw))
             },
         )?;
@@ -674,12 +709,34 @@ impl SessionManager {
         }
     }
 
-    /// 列出会话
+    fn query_sessions_view(&self, limit: Option<usize>, view: SessionListView) -> Result<Vec<SessionInfo>> {
+        let db = self.db()?;
+        // SQLite 的 `LIMIT -1` 表示不限量。
+        let limit_param: i64 = limit.map(|l| l as i64).unwrap_or(-1);
+        // 视图口径只在 WHERE 层切换：同一套列、同一套排序，三种视图零复制。
+        let view_filter = match view {
+            SessionListView::Active => "archived_at IS NULL AND deleted_at IS NULL",
+            SessionListView::Archived => "archived_at IS NOT NULL AND deleted_at IS NULL",
+            SessionListView::Trash => "deleted_at IS NOT NULL",
+        };
+        let sql = format!(
+            "SELECT {SESSION_INFO_COLUMNS} FROM sessions WHERE {view_filter} ORDER BY updated_at DESC LIMIT ?1"
+        );
+        let mut stmt = db.prepare(&sql)?;
+        let results = stmt
+            .query_map(rusqlite::params![limit_param], session_info_from_row)?
+            .filter_map(|r| r.ok())
+            .collect();
+
+        Ok(results)
+    }
+
+    /// 列出会话（默认视图：不含已归档与软删除）
     pub fn list_sessions(&self, limit: usize) -> Result<Vec<SessionInfo>> {
         self.query_sessions(Some(limit))
     }
 
-    /// 列出**全部**会话（新的在前，无上限）。
+    /// 列出**全部**会话（新的在前，无上限，默认视图）。
     ///
     /// `sessions.list` 必须**先按 key 契约过滤再截断**：先 `LIMIT` 再过滤会让
     /// 历史探针残留（真机库 196/325 行是 `ws.*` / `qa*` 这类裸键）挤掉真实
@@ -689,33 +746,17 @@ impl SessionManager {
     }
 
     fn query_sessions(&self, limit: Option<usize>) -> Result<Vec<SessionInfo>> {
-        let db = self.db()?;
-        // SQLite 的 `LIMIT -1` 表示不限量。
-        let limit_param: i64 = limit.map(|l| l as i64).unwrap_or(-1);
-        let mut stmt = db.prepare(
-            "SELECT session_id, summary, message_count, state, created_at, updated_at, tokens_used, project_path, reasoning_effort, context_window
-             FROM sessions ORDER BY updated_at DESC LIMIT ?1",
-        )?;
+        self.query_sessions_view(limit, SessionListView::Active)
+    }
 
-        let results = stmt
-            .query_map(rusqlite::params![limit_param], |row| {
-                Ok(SessionInfo {
-                    session_id: row.get(0)?,
-                    summary: row.get(1)?,
-                    message_count: row.get::<_, i32>(2)? as usize,
-                    state: row.get(3)?,
-                    created_at: row.get(4)?,
-                    updated_at: row.get(5)?,
-                    tokens_used: row.get::<_, i32>(6)? as u32,
-                    project_path: row.get(7)?,
-                    reasoning_effort: row.get(8)?,
-                    context_window: row.get::<_, Option<i64>>(9)?.map(|v| v as u32),
-                })
-            })?
-            .filter_map(|r| r.ok())
-            .collect();
+    /// 列出已归档会话（新的在前；不含已软删除的）。
+    pub fn list_archived_sessions(&self) -> Result<Vec<SessionInfo>> {
+        self.query_sessions_view(None, SessionListView::Archived)
+    }
 
-        Ok(results)
+    /// 列出回收站会话（软删除未到期的；新的在前）。
+    pub fn list_deleted_sessions(&self) -> Result<Vec<SessionInfo>> {
+        self.query_sessions_view(None, SessionListView::Trash)
     }
 
     /// 每个会话最后一条消息的时间戳（RFC3339），供 `sessions.list` 计算闲置时长。
@@ -818,6 +859,53 @@ impl SessionManager {
         Ok(())
     }
 
+    /// 归档 / 取消归档（P1 会话架构）。
+    ///
+    /// 写 `archived_at`（归档）或置 NULL（恢复）。行不存在返回 `Ok(false)`，
+    /// 由调用方决定如何向用户报告「会话不存在」，不在这一层伪造成功。
+    pub fn set_archived(&self, session_id: &str, archived: bool) -> Result<bool> {
+        let db = self.db()?;
+        let stamp = archived.then(|| Utc::now().to_rfc3339());
+        let updated = db.execute(
+            "UPDATE sessions SET archived_at = ?2 WHERE session_id = ?1",
+            rusqlite::params![session_id, stamp],
+        )?;
+        Ok(updated > 0)
+    }
+
+    /// 软删除 / 从回收站恢复（P1 会话架构）。
+    ///
+    /// 写 `deleted_at`（软删）或置 NULL（恢复）。行不存在返回 `Ok(false)`。
+    /// 30 天保留期由调用方经 [`Self::purge_deleted_expired`] 物理清理。
+    pub fn set_deleted(&self, session_id: &str, deleted: bool) -> Result<bool> {
+        let db = self.db()?;
+        let stamp = deleted.then(|| Utc::now().to_rfc3339());
+        let updated = db.execute(
+            "UPDATE sessions SET deleted_at = ?2 WHERE session_id = ?1",
+            rusqlite::params![session_id, stamp],
+        )?;
+        Ok(updated > 0)
+    }
+
+    /// 物理清理保留期已满的回收站会话，返回被清理的会话键。
+    ///
+    /// 每个键走 [`Self::delete_session`]（级联消息行），与旧的硬删除同一数据面。
+    pub fn purge_deleted_expired(&self, retention_days: i64) -> Result<Vec<String>> {
+        let db = self.db()?;
+        let cutoff = (Utc::now() - chrono::Duration::days(retention_days)).to_rfc3339();
+        let mut stmt = db.prepare(
+            "SELECT session_id FROM sessions WHERE deleted_at IS NOT NULL AND deleted_at < ?1",
+        )?;
+        let expired: Vec<String> = stmt
+            .query_map(rusqlite::params![cutoff], |row| row.get::<_, String>(0))?
+            .filter_map(|r| r.ok())
+            .collect();
+        for key in &expired {
+            self.delete_session(key)?;
+        }
+        Ok(expired)
+    }
+
     /// 已落盘的用户消息条数（稳定回合序号的唯一来源）。
     ///
     /// 只统计 `role='user'`：一次用户输入 = 一个回合；工具/assistant 行不改变序号。
@@ -836,23 +924,9 @@ impl SessionManager {
     pub fn get_session(&self, session_id: &str) -> Result<Option<SessionInfo>> {
         let db = self.db()?;
         let result = db.query_row(
-            "SELECT session_id, summary, message_count, state, created_at, updated_at, tokens_used, project_path, reasoning_effort, context_window
-             FROM sessions WHERE session_id = ?1",
+            &format!("SELECT {SESSION_INFO_COLUMNS} FROM sessions WHERE session_id = ?1"),
             rusqlite::params![session_id],
-            |row| {
-                Ok(SessionInfo {
-                    session_id: row.get(0)?,
-                    summary: row.get(1)?,
-                    message_count: row.get::<_, i32>(2)? as usize,
-                    state: row.get(3)?,
-                    created_at: row.get(4)?,
-                    updated_at: row.get(5)?,
-                    tokens_used: row.get::<_, i32>(6)? as u32,
-                    project_path: row.get(7)?,
-                    reasoning_effort: row.get(8)?,
-                    context_window: row.get::<_, Option<i64>>(9)?.map(|v| v as u32),
-                })
-            },
+            session_info_from_row,
         );
 
         match result {
@@ -1729,25 +1803,11 @@ impl SessionManager {
     /// 按 bot 列出会话（新的在前）。
     pub fn list_sessions_by_agent(&self, agent_id: &str, limit: usize) -> Result<Vec<SessionInfo>> {
         let db = self.db()?;
-        let mut stmt = db.prepare(
-            "SELECT session_id, summary, message_count, state, created_at, updated_at, tokens_used, project_path, reasoning_effort, context_window
-             FROM sessions WHERE agent_id = ?1 ORDER BY updated_at DESC LIMIT ?2",
-        )?;
+        let mut stmt = db.prepare(&format!(
+            "SELECT {SESSION_INFO_COLUMNS} FROM sessions WHERE agent_id = ?1 ORDER BY updated_at DESC LIMIT ?2"
+        ))?;
         let results = stmt
-            .query_map(rusqlite::params![agent_id.trim(), limit as i64], |row| {
-                Ok(SessionInfo {
-                    session_id: row.get(0)?,
-                    summary: row.get(1)?,
-                    message_count: row.get::<_, i32>(2)? as usize,
-                    state: row.get(3)?,
-                    created_at: row.get(4)?,
-                    updated_at: row.get(5)?,
-                    tokens_used: row.get::<_, i32>(6)? as u32,
-                    project_path: row.get(7)?,
-                    reasoning_effort: row.get(8)?,
-                    context_window: row.get::<_, Option<i64>>(9)?.map(|v| v as u32),
-                })
-            })?
+            .query_map(rusqlite::params![agent_id.trim(), limit as i64], session_info_from_row)?
             .filter_map(|r| r.ok())
             .collect();
         Ok(results)

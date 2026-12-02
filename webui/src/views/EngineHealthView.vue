@@ -251,7 +251,7 @@
           <tr v-for="p in models.profiles" :key="p.id">
             <td><b>{{ p.label }}</b><code class="engine-code">{{ p.id }}</code></td>
             <td>{{ p.provider }} / {{ p.model }}</td>
-            <td>{{ p.kind }}{{ p.builtin ? t('engineHealth.builtinSuffix') : '' }}</td>
+            <td>{{ p.kind }} {{ p.builtin ? t('engineHealth.builtinSuffix') : '' }}</td>
             <td>{{ p.active ? t('engineHealth.currentMark') : '' }}</td>
             <td>{{ p.copilot ? t('engineHealth.copilotMark') : '' }}</td>
             <td class="engine-actions">

@@ -60,7 +60,8 @@
     "approved": {
       "DesignView.vue": "设计稿画布（/design，navOrder 37.5）：人机同屏 + CRDT 并发，与 /studio 同为 Work 目的地；先于本轮存在，属于未登记的真实页面，补登而非新增",
       "StudioView.vue": "制片台（/studio）：剧本→分镜→场务→提示词→生成→资产→选片的一体工作区；本轮为其补了 selectedClipAssetId 后端字段与选片只读投影",
-      "RiftStrikeView.vue": "裂隙行动（/riftstrike，Extras 组，navOrder 25）：内置 3D 搜打撤游戏，网关同源托管 /control/play/riftstrike/ 经 iframe 内嵌，保留指针锁定/全屏/localStorage；入口在 /games 卡片与设置→资源库→实验室，不占主 rail（2026-11-25 登记）"
+      "RiftStrikeView.vue": "裂隙行动（/riftstrike，Extras 组，navOrder 25）：内置 3D 搜打撤游戏，网关同源托管 /control/play/riftstrike/ 经 iframe 内嵌，保留指针锁定/全屏/localStorage；入口在 /games 卡片与设置→资源库→实验室，不占主 rail（2026-11-25 登记）",
+      "MallowPetView.vue": "桌宠 Mallow 娃娃（/pet 路由复用名 PetView 的实现组件，纯 SVG/CSS）：鲸鱼娘 3D/粒子栈整体移除后的替代实现，路由 /pet 既有入口不断链（2026-12-01 登记）"
     }
   },
   "routes": {
@@ -129,7 +130,9 @@
       "/design": "设计稿画布页（DesignView，navOrder 37.5，Work 组），与 /studio 相邻；先于本轮存在，补登",
       "/market": "模型/资产市场（MarketShell，navOrder 81，Settings 组）：primary 侧栏第四入口，PRIMARY_RAIL_PATHS 与 nav 测试已引用；补登",
       "/studio": "制片台（StudioView，navOrder 37，Work 组）：选片闭环的前端入口，本轮改动直接相关",
-      "/riftstrike": "裂隙行动游戏页（RiftStrikeView，Extras 组，navOrder 25）：路由记录基线已随 61→62 在 primaryRail.test.ts 登记（changedAt 2026-11-25）；入口在 /games 卡片与设置分区，不占主 rail"
+      "/riftstrike": "裂隙行动游戏页（RiftStrikeView，Extras 组，navOrder 25）：路由记录基线已随 61→62 在 primaryRail.test.ts 登记（changedAt 2026-11-25）；入口在 /games 卡片与设置分区，不占主 rail",
+      "/mallow-pet": "桌宠 Tauri 透明窗口路由（desktopRoutes.ts，MallowPetView，不挂侧栏/顶栏、不进导航）：桌宠悬浮窗加载页，desktopRoutes.test.ts 回归锚点钉住其注册行为（2026-12-01 登记）",
+      "/modes/:mode?": "Marguerite 模式页（ModesView，Work 组，navOrder 37.6，紧贴 /studio 与 /design）：:mode 可选参数直达视频/编程/办公某一模式，非法值由 ModesView 回落（2026-12-01 登记）"
     }
   }
 }

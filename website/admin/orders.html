@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>订单 — Marguerite 运营后台</title>
+<meta name="description" content="订单列表：造血两条线（Pro 订阅、集市抽成）的订单从这里看。">
+<link rel="canonical" href="orders.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="订单 — Marguerite 运营后台">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="../assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="../site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="../styles.css">
+<script>document.documentElement.classList.add('js');</script>
+<link rel="stylesheet" href="../assets/nav/nav.css">
+<link rel="stylesheet" href="../assets/atlas/atlas.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav">
+  <div class="nav__inner">
+    <a class="brand" href="../index.html" aria-label="Marguerite 首页"><img class="brand__lockup" src="../assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" loading="eager" decoding="async"></a>
+    <nav class="nav__links" aria-label="主导航"><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a></nav>
+    <div class="nav__auth" id="siteAuth" data-auth="guest" aria-label="账户"></div>
+    <button class="nav__toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navMenu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="nav__mobile" id="navMenu" aria-label="移动端导航" hidden><a href="../index.html">首页</a><a href="../ecosystem.html" title="生态市场：技能 / 游戏 / 作品">生态市场</a>
+      <a href="../pro.html">产品</a><a href="../license.html">服务档位</a><a href="../market.html">商品市场</a><a href="../assets.html">资产库</a><a href="../docs.html">文档</a><a href="../download.html">下载</a><div class="nav__auth-mobile" id="siteAuthMobile" aria-label="账户"></div></nav>
+</header>
+<main id="main">
+  <div class="wrap admin">
+
+<aside class="admin-nav" aria-label="后台导航">
+  <p class="admin-nav__kicker">运营后台</p>
+  <label class="admin-search" for="adminSearch">全局搜索
+    <input type="search" id="adminSearch" data-admin-search placeholder="搜页面名直达，例如“审核”" autocomplete="off">
+  </label>
+  <p class="admin-search__note">第一版只支持搜页面名与分区名直达；搜用户 / 订单 / Skill 对象需后端接口，对象搜索未接通。</p>
+  <div data-admin-search-results aria-live="polite"></div>
+  <nav aria-label="后台分区">
+    <ul class="admin-nav__list">
+<li><a href="index.html">总览</a></li>
+<li><a href="users.html">用户</a></li>
+<li class="admin-nav__group" aria-label="审核"><span>审核</span><ul>
+<li><a href="review-skills.html">Skill 上架审核</a></li>
+<li><a href="review-demos.html">Demo 广场内容审核</a></li>
+</ul></li>
+<li class="admin-nav__group" aria-label="订单与财务"><span>订单与财务</span><ul>
+<li><a href="orders.html" aria-current="page" class="is-current">订单</a></li>
+<li><a href="finance.html">财务总览</a></li>
+</ul></li>
+<li><a href="analytics.html">数据看板</a></li>
+<li><a href="audit.html">审计日志</a></li>
+<li class="admin-nav__group" aria-label="开关与公告"><span>开关与公告</span><ul>
+<li><a href="flags.html">功能开关</a></li>
+<li><a href="announcements.html">公告发布</a></li>
+</ul></li>
+<li><a href="settings.html">后台设置</a></li>
+    </ul>
+  </nav>
+  <div class="admin-nav__steward" aria-label="超级智能监管守护大管家">
+    <a class="admin-nav__steward-link" href="guardian.html">超级智能监管守护大管家</a>
+    <p>大管家指挥台：晨报、审批队列、九个子智能体名册、审计日志、模型配置、抖音分区。它的每一次自动操作都要像人一样进审计日志，不得有无日志的自动操作。</p>
+  </div>
+  <p class="admin-nav__rbac">无权限的分区在导航里不显示；直接访问无权限的分区显示“无权限”，不返回空列表冒充“暂无数据”。当前管理员身份未验证，无法按角色过滤导航；权限 enforcement 需后端，静态页面的隐藏导航不是安全边界。</p>
+</aside>
+    <div class="admin-main">
+      <p class="admin-auth" data-admin-auth role="status">正在确认登录态与角色…</p>
+      <p data-login-host-note role="status" hidden></p>
+      <div data-admin-login hidden>
+        <h2>未登录（HTTP 401）：请先登录后再查看。</h2>
+        <p>后台与个人中心是同一套登录，登录后按角色决定能看到哪些分区。<a href="../login.html">先去登录</a>。未登录时本页不渲染数据表格、不显示“暂无数据”。</p>
+      </div>
+      <div data-admin-data>
+
+<header class="sec-head">
+  <h1 class="sec-title">订单</h1>
+  <p class="sec-take">造血两条线（Pro 订阅、集市抽成）的钱从这里看。分成争议大多不是“比例吵架”，而是“收款人是谁、能不能改、多久到”这些程序问题，程序先写死、再上页。</p>
+</header>
+<p class="admin-src">数据来源：<strong>未接通</strong>：<code>/api/v1/admin/orders（列表 / 详情）</code>。支付与财务总览没有真实商户数据；第一版只能是“未接通”状态页 + 接口契约说明，不得展示示例订单、示例金额、示例分成。</p><p class="admin-src">可见角色：所有者、管理员、财务角色、只读角色；审核角色不可见金额与结算明细。</p>
+<h2>筛选</h2>
+<p><label>状态 <select disabled><option>全部</option><option>待支付</option><option>已支付</option><option>已退款</option></select></label>
+<label>品类 <select disabled><option>Pro 订阅订单</option><option>Skill 成交</option><option>模板成交</option></select></label>
+<label>时间 <input type="date" disabled></label>
+<button class="btn btn--sm" type="button" disabled>导出 CSV</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/orders（导出）</code></span></p>
+<h2>订单列表</h2>
+<div class="admin-table-wrap"><table class="admin-table">
+<thead><tr><th scope="col">订单号</th><th scope="col">买家</th><th scope="col">金额</th><th scope="col">状态</th><th scope="col">时间</th></tr></thead>
+<tbody><tr><td colspan="5">未接通：接口未部署，无法读取数据。本格不是空态——接口返回空数组时才显示“暂无记录”。需要的接口：<code>/api/v1/admin/orders</code></td></tr></tbody>
+</table></div>
+<h2>订单详情结构</h2>
+<p class="admin-note">点进一行才是详情页：订单基本信息 + 关联的订阅 / 发票 / 创作者分成记录。详情页待订单列表接口接通后开通。</p>
+<h2>分成程序（先写死在页面说明区）</h2>
+<ul>
+  <li>首次发布者为收款人、不可更改。</li>
+  <li>不支持分账（合作者私下分）。</li>
+  <li>免费发布后不可转付费。</li>
+  <li>结算周期与到账方式待支付通道跑通后写明，在那之前页面只写“待支付通道跑通后公布”，不写日期。</li>
+</ul>
+<p><a href="finance.html">去财务总览（渠道管理、结算总览、对账视图、提现管理）</a></p>
+
+      </div>
+      <noscript><p class="admin-note">这个页面需要启用 JavaScript。启用后按接口返回展示；接口不可用时只显示失败原因；后台接口未接通时所有数据卡片只显示“未接通”。</p></noscript>
+    </div>
+  </div>
+</main>
+
+<footer class="foot"><div class="wrap"><p class="foot__tag"><a href="../index.html">返回首页</a> · <a href="../account.html">我的订单、许可与设备</a> · <a href="index.html">运营后台总览</a> · <a href="../license.html">服务档位</a> · <a href="../download.html">下载</a></p></div><!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
+<img class="foot__cabin" src="../assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
+</footer>
+<script src="../login-host-guard.js" defer></script>
+<script src="admin.js" defer></script>
+<script src="../site-auth.js" defer></script>
+<script src="../assets/brand-bloom.js" defer></script>
+<script src="../assets/nav/nav.js" defer></script>
+
+</body>
+</html>

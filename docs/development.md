@@ -205,12 +205,12 @@ Web 端仅由回环网关（127.0.0.1）托管，不开放公网。四端共享�
 
 ## 回合预算与桌面端重建
 
-- **自适应预算**：基线与配置项、扩容与病态止损规则见 [`docs/turn-budget.md`](turn-budget.md)。
+- **自适应预算**：基线与配置项、扩容与病态止损规则见 `[`docs/turn-budget.md`](turn-budget.md)`。
   核心约束：不再用固定步数/固定 token 掐断推进中的任务；只在同一工具同参 3 次、连续空转、
   审批被拒后重试同一命令、连续 5 分钟无状态变化时止损。
 - **桌面端重建与替换**：`npm run build`（webui）→ `cargo build -p marguerite-gui`（debug）
   或 `--release` → 备份 `%LOCALAPPDATA%\Marguerite\marguerite-gui.exe` 与 `webui\dist` →
-  覆盖替换。完整可复制命令见 [`docs/turn-budget.md`](turn-budget.md) §8。
+  覆盖替换。完整可复制命令见 `[`docs/turn-budget.md`](turn-budget.md)` §8。
   **只改源码不替换安装目录** = 用户重启后仍跑旧二进制（历史反复踩过的坑）。
 
 ## 运行时可靠性：独立调度与回合断点

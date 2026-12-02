@@ -141,6 +141,24 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "cron.list",
     "usage.status",
     "usage.query",
+    // ── W4 长任务实时看板：run 级实时计数器（`usage::live_counters`）──
+    "usage.runLive",
+    // ── W1 红队盲审（`governance::critic`；进程内台账，侧车无对应语义）──
+    "review.start",
+    "review.get",
+    "review.list",
+    "review.resolve",
+    // ── W2 蓝图门（`governance::blueprint`；复杂/创意任务先审批后执行）──
+    "blueprint.analyze",
+    "blueprint.draft",
+    "blueprint.get",
+    "blueprint.list",
+    "blueprint.approve",
+    "blueprint.reject",
+    "blueprint.revise",
+    // ── W3 角色路由配置面（`config.agent.roles` + 进程内覆盖表）──
+    "agent.roles.get",
+    "agent.roles.set",
     // 运行时模式（mode.get 只读 / mode.switch 异步切换）
     "mode.get",
     "mode.switch",
@@ -648,6 +666,9 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "sessions.patch",
     "sessions.preview",
     "sessions.reset",
+    // 归档 / 回收站恢复（P1 会话架构；Rust 原生读写 sessions.db，不走侧车）
+    "sessions.archive",
+    "sessions.restore",
     "sessions.search",
     "sessions.subscribe",
     "sessions.unsubscribe",

@@ -17,15 +17,15 @@
     :data-mode="mode"
     :data-run-state="runState"
     :style="cssVars"
-    aria-label="Web 应用测试"
+    :aria-label="t('webAppTester.x129')"
   >
     <header class="web-tester__header">
-      <h3 class="web-tester__title">Web 应用测试</h3>
+      <h3 class="web-tester__title">{{ t('webAppTester.x130') }}</h3>
       <p v-if="targetUrl" class="web-tester__target" data-testid="tester-target">
-        目标：{{ targetUrl }}
+{{ t('expertCenter.rerunGoalOnly') }} {{ targetUrl }}
       </p>
       <p v-else class="web-tester__target" data-testid="tester-target">
-        未指定目标地址
+{{ t('webAppTester.x131') }}
       </p>
     </header>
 
@@ -35,8 +35,8 @@
       data-testid="tester-not-wired"
       role="note"
     >
-      测试执行器未接线：断言清单只是待执行的计划，尚未真正跑过。
-      需要后端或浏览器驱动提供执行器后才能运行。
+{{ t('webAppTester.x132') }}
+{{ t('webAppTester.x133') }}
     </p>
     <p
       v-if="runState === 'error' && lastError"
@@ -44,10 +44,10 @@
       data-testid="tester-error"
       role="alert"
     >
-      测试执行失败：{{ lastError }}
+{{ t('webAppTester.x134') }} {{ lastError }}
     </p>
 
-    <ul class="web-tester__assertions" aria-label="断言清单">
+    <ul class="web-tester__assertions" :aria-label="t('webAppTester.x135')">
       <li
         v-for="assertion in assertions"
         :key="assertion.id"
@@ -63,14 +63,14 @@
         </span>
         <span class="web-tester__assertion-label">{{ assertion.label }}</span>
         <span v-if="assertion.expected" class="web-tester__assertion-expected">
-          期望：{{ assertion.expected }}
+{{ t('webAppTester.x136') }} {{ assertion.expected }}
         </span>
         <span
           v-if="resultOf(assertion.id).actual"
           class="web-tester__assertion-actual"
           :data-testid="`tester-assertion-actual-${assertion.id}`"
         >
-          实际：{{ resultOf(assertion.id).actual }}
+{{ t('webAppTester.x137') }} {{ resultOf(assertion.id).actual }}
         </span>
         <span
           v-if="resultOf(assertion.id).message"
@@ -80,7 +80,7 @@
         </span>
       </li>
     </ul>
-    <p v-if="!assertions.length" class="web-tester__empty">还没有断言。先加断言，再运行测试。</p>
+    <p v-if="!assertions.length" class="web-tester__empty">{{ t('webAppTester.x138') }}</p>
 
     <div class="web-tester__actions">
       <button
@@ -90,7 +90,7 @@
         :disabled="runState === 'running' || !assertions.length"
         @click="runTests"
       >
-        {{ runState === 'running' ? '测试进行中…' : '运行测试' }}
+        {{ runState === 'running' ? t('webAppTester.x139') : t('chat.turnSuggestions.runTests') }}
       </button>
     </div>
 
@@ -100,19 +100,19 @@
       data-testid="tester-report"
       role="status"
     >
-      <h4 class="web-tester__report-title">测试报告</h4>
+      <h4 class="web-tester__report-title">{{ t('webAppTester.x140') }}</h4>
       <p class="web-tester__report-summary" data-testid="tester-report-summary">
-        {{ report.passed }} 通过 · {{ report.failed }} 失败 · {{ report.skipped }} 跳过 ·
-        {{ report.notRun }} 未跑
+        {{ report.passed }} {{ t('webAppTester.x141') }} {{ report.failed }} {{ t('webAppTester.x142') }} {{ report.skipped }} {{ t('webAppTester.x143') }}
+        {{ report.notRun }} {{ t('webAppTester.x144') }}
       </p>
       <p class="web-tester__report-time" data-testid="tester-report-time">
-        运行于 {{ report.ranAt }}
+{{ t('webAppTester.x145') }} {{ report.ranAt }}
       </p>
       <p v-if="report.failed > 0" class="web-tester__report-verdict">
-        有断言未通过，请先修复再重新运行。
+{{ t('webAppTester.x146') }}
       </p>
       <p v-else-if="report.passed > 0" class="web-tester__report-verdict">
-        本次运行的断言全部通过。
+{{ t('webAppTester.x147') }}
       </p>
     </div>
   </section>
@@ -135,6 +135,9 @@ import type {
   WebAppTestRunState,
   WebAppTestRunner,
 } from './webAppTester'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 export interface WebAppTesterProps {
   mode?: ModeId
@@ -206,7 +209,7 @@ async function runTests(): Promise<void> {
   background: var(--mode-surface);
   color: var(--mode-ink);
   border: 1px solid var(--mode-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-family: var(--font-body);
 }
 .web-tester__title {
@@ -224,7 +227,7 @@ async function runTests(): Promise<void> {
 .web-tester__error {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px dashed var(--mode-border);
   color: var(--mode-muted);
   font-size: 13px;
@@ -248,7 +251,7 @@ async function runTests(): Promise<void> {
   gap: 4px 10px;
   align-items: baseline;
   border: 1px solid var(--mode-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 10px 12px;
   background: var(--mode-bg);
   font-size: 13px;

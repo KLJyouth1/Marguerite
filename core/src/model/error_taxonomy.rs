@@ -52,6 +52,9 @@ pub enum ProviderErrorClass {
     Timeout,
     /// 网络层失败：连接失败 / 中途断开（无 HTTP 状态，且非超时）。
     Network,
+    /// 沙箱出口护栏拦截：网络层失败，但稳定码为 `SANDBOX_NETWORK_BLOCKED`（与
+    /// `NETWORK` 区分），且不可重试（非瞬态，重试无效）。
+    SandboxBlocked,
     /// 服务端错误（HTTP 5xx）。
     Server,
     /// 被 provider 的内容/使用政策拒绝（HTTP 400/403/422 + policy 类错误码）。
@@ -69,6 +72,7 @@ impl ProviderErrorClass {
             Self::Quota => "QUOTA_EXCEEDED",
             Self::Timeout => "TIMEOUT",
             Self::Network => "NETWORK",
+            Self::SandboxBlocked => "SANDBOX_NETWORK_BLOCKED",
             Self::Server => "SERVER",
             Self::RefusedByPolicy => "REFUSED_BY_POLICY",
             Self::Other => "OTHER",
@@ -86,6 +90,7 @@ impl ProviderErrorClass {
             Self::Timeout => "timeout",
             // 5xx 与连接失败对用户是同一个行动：provider 暂时不可用 → 稍后重试。
             Self::Network | Self::Server => "provider_unreachable",
+            Self::SandboxBlocked => "provider_unreachable",
             Self::RefusedByPolicy => "refused_by_policy",
             Self::Other => "unknown",
         }
@@ -194,6 +199,13 @@ impl ProviderError {
             provider: String::new(),
             occurred_at: Utc::now().to_rfc3339(),
         }
+    }
+
+    /// 沙箱出口护栏拦截（`egress_guard::check` 拒绝外联）：独立归类为
+    /// [`ProviderErrorClass::SandboxBlocked`]，稳定码 `SANDBOX_NETWORK_BLOCKED`。
+    /// 安全文案走无状态码网络失败分支；护栏给出的具体拦截原因只进 detail（诊断用）。
+    pub fn sandbox_network_blocked(detail: impl Into<String>) -> Self {
+        Self::new(ProviderErrorClass::SandboxBlocked, detail)
     }
 
     /// 由 HTTP 状态码 + 原始正文构造（经 [`ProviderErrorClass::from_status`] 归类）。
@@ -368,6 +380,9 @@ fn safe_message(class: ProviderErrorClass, status: Option<u16>) -> String {
         }
         ProviderErrorClass::Network => {
             "Could not reach the model provider (network error).".to_string()
+        }
+        ProviderErrorClass::SandboxBlocked => {
+            "The model provider request was blocked by the sandbox network guard.".to_string()
         }
         ProviderErrorClass::Server => {
             with_status("The model provider is temporarily unavailable. Please retry later.")

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * McpView.test.ts — vitest-style tests for the McpCatalog wiring in McpView.vue.
  *

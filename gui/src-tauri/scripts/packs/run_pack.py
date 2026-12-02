@@ -8,6 +8,7 @@
   audio-editing  trim / concat / denoise / generate
   office-docs    pptx / xlsx
   three-d-gaussian plan / export     （无本地引擎 → 只给参数、计划与外部工具桥）
+  image-design   design              （OpenAI 兼容 /images/generations，密钥只经环境变量注入）
   其余包         显式返回 PACK_NOT_WIRED（不假装执行）
 
 约定：
@@ -19,6 +20,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import shutil
@@ -26,6 +28,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -446,6 +450,129 @@ def three_d_plan(params: dict, output_dir: Path, action: str) -> dict:
     }
 
 
+# ── 图像设计（image-design / design）─────────────────────────────────────
+# 服务商解析在 Rust 侧（core/src/gateway/packs.rs）：本函数只做 HTTP 调用与
+# 落盘。密钥只从进程环境变量 MARGUERITE_PACK_IMAGE_API_KEY 读（由 Rust 网关
+# 在 spawn 时注入，绝不进 request.json）；密钥绝不进任何错误文本与日志：
+# HTTP 报错只报状态码，不回显错误体；本函数不打印任何环境变量。
+
+IMAGE_ALLOWED_SIZES = {"1024x1024", "1536x1024", "1024x1536"}
+IMAGE_API_KEY_ENV = "MARGUERITE_PACK_IMAGE_API_KEY"
+IMAGE_HTTP_TIMEOUT_SECONDS = 120
+IMAGE_MIME = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
+
+
+def image_extension_for_bytes(data: bytes) -> str | None:
+    """按魔数认图片类型：只认 PNG / JPEG / WebP；其余一律拒收（不落盘）。"""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if data.startswith(b"RIFF") and len(data) >= 12 and data[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def image_design(params: dict, output_dir: Path, image_cfg: dict | None) -> dict:
+    """调 OpenAI 兼容 /images/generations 生成一张图并落盘。
+
+    文件名取节点 id（`params.nodeId`，前端 useVideoGeneration 传入），
+    经 `safe_name` 清洗后加扩展名；魔数决定扩展名（PNG/JPEG/WebP），
+    缺省 nodeId 时用 `shot`。只用标准库 urllib，不新增依赖。
+    """
+    if not isinstance(image_cfg, dict) or not str(image_cfg.get("imageEndpoint", "")).strip():
+        return fail(
+            "IMAGE_PROVIDER_UNRESOLVED",
+            "没有可用的图像模型档案：未解析出图像服务商（Rust 侧应在调 runner 前解析）。"
+            "去设置页添加一个出图模型档案后再重试。",
+        )
+    prompt = str(params.get("prompt", "")).strip()
+    if not prompt:
+        return fail("IMAGE_BAD_PARAMS", "图像提示词（prompt）不可为空。")
+    size = str(params.get("size", "1024x1024")).strip()
+    if size not in IMAGE_ALLOWED_SIZES:
+        return fail(
+            "IMAGE_BAD_SIZE",
+            f"不支持的图像尺寸：{size}（只支持 1024x1024 / 1536x1024 / 1024x1536）。",
+        )
+    node_id = safe_name(str(params.get("nodeId", "shot") or "shot"))
+    model = str(image_cfg.get("model", "")).strip()
+    endpoint = str(image_cfg.get("imageEndpoint", "")).strip()
+    if not model or not endpoint:
+        return fail("IMAGE_PROVIDER_UNRESOLVED", "图像服务商配置不完整（缺 model 或 imageEndpoint）。")
+    api_key = os.environ.get(IMAGE_API_KEY_ENV, "")
+    body = json.dumps({"model": model, "prompt": prompt, "size": size, "n": 1}).encode("utf-8")
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    request = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=IMAGE_HTTP_TIMEOUT_SECONDS) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        # 只报状态码与原因短语：错误体不回显（不把上游诊断原文原样带回）；
+        # 密钥只在请求头里，绝不在此出现。
+        if exc.code in (401, 403):
+            return fail(
+                "IMAGE_AUTH_FAILED",
+                f"图像服务商鉴权失败（HTTP {exc.code}）。",
+                remedy="去设置页重新为该图像档案配置密钥，或检查绑定后重试。",
+            )
+        if exc.code == 429:
+            return fail(
+                "IMAGE_QUOTA_EXCEEDED",
+                f"图像服务商额度不足或被限流（HTTP {exc.code}）。",
+                remedy="稍后重试，或更换有额度的图像档案。",
+            )
+        return fail("IMAGE_GENERATE_FAILED", f"图像服务商返回 HTTP {exc.code}。")
+    except urllib.error.URLError as exc:
+        return fail("IMAGE_GENERATE_FAILED", f"无法连接图像服务商：{exc.reason}。")
+    except TimeoutError:
+        return fail("IMAGE_TIMEOUT", f"图像生成超时（>{IMAGE_HTTP_TIMEOUT_SECONDS}s）。")
+    except (ValueError, UnicodeDecodeError) as exc:
+        return fail("IMAGE_GENERATE_FAILED", f"图像服务商响应不可解析：{exc}。")
+
+    first = {}
+    try:
+        data = payload.get("data") or []
+        first = data[0] if data else {}
+    except (IndexError, AttributeError, TypeError):
+        first = {}
+    if not isinstance(first, dict):
+        return fail("IMAGE_GENERATE_FAILED", "图像服务商未返回可用图片数据。")
+    image_bytes: bytes | None = None
+    if isinstance(first.get("b64_json"), str) and first["b64_json"]:
+        try:
+            image_bytes = base64.b64decode(first["b64_json"], validate=True)
+        except (ValueError, base64.binascii.Error):
+            return fail("IMAGE_GENERATE_FAILED", "图像服务商返回的 base64 图片无法解码。")
+    elif isinstance(first.get("url"), str) and first["url"]:
+        try:
+            with urllib.request.urlopen(first["url"], timeout=IMAGE_HTTP_TIMEOUT_SECONDS) as response:
+                image_bytes = response.read()
+        except urllib.error.HTTPError as exc:
+            return fail("IMAGE_GENERATE_FAILED", f"图片下载失败（HTTP {exc.code}）。")
+        except (urllib.error.URLError, TimeoutError) as exc:
+            return fail("IMAGE_GENERATE_FAILED", f"图片下载失败：{exc}。")
+    else:
+        return fail("IMAGE_GENERATE_FAILED", "图像服务商未返回图片（data[0] 既无 b64_json 也无 url）。")
+    if not image_bytes:
+        return fail("IMAGE_GENERATE_FAILED", "图像服务商返回了空图片数据。")
+    ext = image_extension_for_bytes(image_bytes)
+    if ext is None:
+        return fail("IMAGE_GENERATE_FAILED", "图像服务商返回的不是 PNG/JPEG/WebP 图片。")
+    out = output_dir / f"{node_id}.{ext}"
+    ensure_new(out)
+    out.write_bytes(image_bytes)
+    return {
+        "ok": True,
+        "files": [{"name": out.name, "path": str(out), "mime": IMAGE_MIME[ext], "bytes": out.stat().st_size}],
+        "preview": {"kind": "none"},
+        "summary": f"图片已生成（{model}，{size}）",
+        "evidence": {"model": model, "size": size},
+    }
+
+
 # ── 入口 ────────────────────────────────────────────────────────────────────
 
 
@@ -511,6 +638,13 @@ def main() -> int:
             result = three_d_plan(params, output_dir, action) if action in ("plan", "export") else fail(
                 "PACK_BAD_INPUT", f"未知 3D 动作：{action}"
             )
+        elif pack_id == "image-design":
+            image_cfg = request.get("image") if isinstance(request.get("image"), dict) else None
+            result = (
+                image_design(params, output_dir, image_cfg)
+                if action == "design"
+                else fail("PACK_BAD_INPUT", f"未知图像动作：{action}")
+            )
         else:
             result = fail(
                 "PACK_NOT_WIRED",
@@ -542,3 +676,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

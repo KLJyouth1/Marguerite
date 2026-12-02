@@ -183,7 +183,9 @@ def rule_dead_internal_link(pages: dict[str, str]) -> list[Finding]:
                     continue
                 if target.startswith(("/", "mailto:", "tel:", "data:", "javascript:")):
                     continue
-                resolved = (SITE / target.lstrip("./")).resolve()
+                # 相对链接按「页面所在目录」解析（子目录页面引用同目录脚本 / ../上级资源），
+                # 不能一律按站点根解析——2026-12-02：website/admin/ 下的页面因此被整批误报死链。
+                resolved = ((ROOT / path).parent / target).resolve()
                 try:
                     resolved.relative_to(SITE.resolve())
                 except ValueError:
@@ -287,6 +289,12 @@ def self_test() -> int:
     got = [f.rule for f in rule_dead_internal_link(
         {"website/x.html": '<a href="assets/nope.png">x</a>'})]
     checks.append(("站内资源死链被抓", got == ["dead_internal_link"]))
+    got = [f.rule for f in rule_dead_internal_link(
+        {"website/admin/x.html": '<script src="admin.js"></script><a href="../site-auth.js">s</a>'})]
+    checks.append(("子目录页面的同目录与上级链接按页面位置解析", got == []))
+    got = [f.rule for f in rule_dead_internal_link(
+        {"website/admin/x.html": '<a href="nope.html">x</a>'})]
+    checks.append(("子目录页面的站内死链被抓", got == ["dead_internal_link"]))
 
     got = [f.rule for f in rule_remote_script(
         {"website/x.html": '<script src="https://cdn.example/x.js"></script>'})]

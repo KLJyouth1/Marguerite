@@ -161,6 +161,10 @@ Build:
 
 - `webui/src/views/` — new `ModesView.vue` (or per-mode views if the
   router already has a modes entry point; check first).
+  > 勘误（2026-12-01，B-05(A)）：核查确认 `ModesView.vue` 实际落在
+  > `webui/src/components/marguerite/ModesView.vue`（路由 `sharedRoutes.ts`
+  > 懒加载导入，提交 `71878a1b`）；`webui/src/views/` 下无此文件。
+  > 上文是写稿时的待确认计划，已过时。
 - `webui/src/components/marguerite/` — new: `DollCompanion.vue`,
   `VideoCanvas.vue`, `CodingWorkspace.vue`, `OfficeStudio.vue`.
 - `webui/src/design/` or existing tokens file — per-mode tokens.

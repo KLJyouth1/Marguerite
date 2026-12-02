@@ -28,7 +28,7 @@ function zIndexBodies(css: string, selector: string): string[] {
 const layersCss = loadCss('./layers.css')
 const baseCss = loadCss('../assets/base.css')
 const bootCss = loadCss('../assets/boot.css')
-const petCss = loadCss('../components/pet/DesktopPet.vue')
+const petCss = loadCss('../components/marguerite/MallowPetWindow.vue')
 const settingsCss = loadCss('../components/settings/SettingsDialog.vue')
 const modalShellCss = loadCss('../components/ModalShell.vue')
 const confirmSource = readFileSync(fileURLToPath(new URL('../components/ConfirmModal.vue', import.meta.url)), 'utf8')
@@ -85,8 +85,8 @@ describe('app-level overlays reference layer tokens', () => {
     ['base.css .sidebar', baseCss, '.sidebar', 'drawer'],
     ['base.css .sidebar-scrim', baseCss, '.sidebar-scrim', 'drawer-scrim'],
     ['base.css .mobile-tabbar', baseCss, '.mobile-tabbar', 'aux'],
-    ['DesktopPet .desktop-pet', petCss, '.desktop-pet', 'pet'],
-    ['DesktopPet .pet-menu', petCss, '.pet-menu', 'pet-menu'],
+    ['MallowPetWindow .pet-window', petCss, '.pet-window', 'pet'],
+    ['MallowPetWindow .pet-menu', petCss, '.pet-menu', 'pet-menu'],
     ['SettingsDialog .settings-overlay', settingsCss, '.settings-overlay', 'modal'],
     ['ModalShell .modal-overlay', modalShellCss, '.modal-overlay', 'modal'],
     ['ModalShell .modal-shell--top', modalShellCss, '.modal-overlay.modal-shell--top', 'modal-top'],

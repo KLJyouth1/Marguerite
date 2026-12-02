@@ -1,0 +1,17 @@
+src/components/marguerite/OfficeStudio.vue:988: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). .deck__slide-no { color: rgba(253, 251, 246, 0.6); font-size: 13px; font-family: system-ui, sans-serif; }
+src/components/marguerite/VideoCanvas.vue:1045: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). background: rgba(23, 20, 16, 0.78);
+src/components/marguerite/VideoCanvas.vue:1110: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). .vc-btn--amber { background: var(--vc-amber); border-color: var(--vc-amber); color: #1a1206; font-weight: 650; }
+src/components/marguerite/VideoCanvas.vue:1202: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). .vc-node--script { border-left-color: #c98a2e; }
+src/components/marguerite/VideoCanvas.vue:1203: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). .vc-node--character { border-left-color: #d98a7a; }
+src/components/marguerite/VideoCanvas.vue:1204: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). .vc-node--scene { border-left-color: #8aa8c8; }
+src/components/marguerite/VideoCanvas.vue:1206: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). .vc-node--audio { border-left-color: #9a8ac8; }
+src/components/marguerite/VideoCanvas.vue:1207: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). .vc-node--edit { border-left-color: #7fb069; }
+src/components/marguerite/VideoCanvas.vue:1215: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). .vc-node-prompt { margin: 0 0 6px; color: #cfc6b4; font-size: 12px; line-height: 1.45; }
+src/components/marguerite/VideoCanvas.vue:1298: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). background: #2a2113; border: 1px solid #6b5222; border-radius: 4px; padding: 0 4px; overflow: hidden;
+src/components/marguerite/VideoCanvas.vue:1301: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). .vc-clip--audio { background: #241d33; border-color: #5a4a86; }
+src/components/marguerite/VideoCanvas.vue:1302: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). .vc-clip--subtitles { background: #1c2420; border-color: #4a6b58; }
+src/components/marguerite/VideoCanvas.vue:1304: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). .vc-trim { width: 6px; height: 100%; flex-shrink: 0; cursor: ew-resize; background: rgba(240, 168, 50, 0.35); border-radius: 2px; }
+src/components/marguerite/VideoCanvas.vue:1307: raw color literal; use a base.css token or color-mix(in srgb, var(--token) …). pointer-events: none; box-shadow: 0 0 6px rgba(240, 168, 50, 0.7);
+src/components/marguerite/LicenseStatus.vue:146: --text-2 is never defined. color: var(--text-2);
+src/components/marguerite/LicenseStatus.vue:160: --text-3 is never defined. color: var(--text-3);
+src/components/marguerite/LicenseStatus.vue:175: --text-3 is never defined. color: var(--text-3);

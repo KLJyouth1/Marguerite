@@ -146,6 +146,19 @@
       <p v-if="wikiNotice" :class="wikiOK ? 'ok' : 'err'" role="status">{{ wikiNotice }}</p>
     </section>
 
+    <section class="kb-card" data-testid="kb-card-lint">
+      <h2>{{ t('knowledgePages.card.title') }}</h2>
+      <p class="kb-sub">{{ t('knowledgePages.card.subtitle') }}</p>
+      <p v-if="cardIssues.length === 0" class="ok" role="status">{{ t('knowledgePages.card.ok') }}</p>
+      <ul v-else>
+        <li v-for="issue in cardIssues" :key="`${issue.pageId}:${issue.kind}:${issue.detail}`">
+          <strong>{{ pageTitle(issue.pageId) }}</strong>
+          <span class="meta">{{ t(`knowledgePages.card.kinds.${issue.kind}`) }}</span>
+          <code v-if="issue.detail" class="kb-hash">{{ issue.detail }}</code>
+        </li>
+      </ul>
+    </section>
+
     <section class="kb-card">
       <h2>{{ t('knowledgePages.all.title', { count: pages.length }) }}</h2>
       <ErrorState v-if="pagesError" :message="pagesError" :on-retry="load" />
@@ -169,6 +182,10 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ErrorState from '@/components/ErrorState.vue'
 import { useRpcStore } from '@/stores/rpc'
+import {
+  lintKnowledgePages,
+  type KnowledgeCardIssue,
+} from '@/utils/knowledgeCard'
 
 const { t } = useI18n()
 
@@ -184,6 +201,18 @@ interface PageInfo {
 
 const rpc = useRpcStore()
 const pages = ref<PageInfo[]>([])
+
+/* ── Knowledge Card lint（编译式 Wiki L1 结构闸）────────────────────────
+ * 解析约定与 core/src/kb/knowledge_card.rs::render_markdown 是同一份格式；
+ * Rust 侧是权威实现，这里只对现有知识页做同口径的结构检查。
+ */
+const CARD_STALE_AFTER_MS = 30 * 24 * 60 * 60 * 1000
+const cardIssues = computed<KnowledgeCardIssue[]>(() =>
+  lintKnowledgePages(pages.value, Date.now(), CARD_STALE_AFTER_MS),
+)
+function pageTitle(pageId: string): string {
+  return pages.value.find((page) => page.id === pageId)?.title ?? pageId
+}
 const visibleCount = ref(20)
 const visiblePages = computed(() => pages.value.slice(0, visibleCount.value))
 const pagesError = ref('')

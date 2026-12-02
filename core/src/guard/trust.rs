@@ -496,14 +496,20 @@ mod tests {
     /// SQLite 依赖进程级环境变量 + 全局单例，测试全部串行化。
     static TRUST_TESTS_LOCK: Mutex<()> = Mutex::new(());
 
-    fn with_temp_db(tag: &str) -> (String, std::path::PathBuf) {
+    /// 串行化别名：新测试统一用 `lock_tests()`，旧测试直接锁 `TRUST_TESTS_LOCK`。
+    fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
+        TRUST_TESTS_LOCK.lock().unwrap()
+    }
+
+    /// 返回 (临时目录, db 路径, 环境变量守卫)。守卫 Drop 时清除
+    /// `MARGUERITE_TRUST_DB` 覆盖，防跨测试污染。
+    fn with_temp_db(tag: &str) -> (std::path::PathBuf, std::path::PathBuf, crate::tests::test_serialization::EnvVarGuard) {
         let dir = std::env::temp_dir().join(format!("marguerite_trust_t_{}_{}", tag, std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("trust.db");
-        // 进程级覆盖路径（一次性设置；测试串行保证不互相污染）
-        std::env::set_var("MARGUERITE_TRUST_DB", path.as_os_str());
-        (format!("sess_{}", tag), path)
+        let guard = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_TRUST_DB", path.as_os_str());
+        (dir, path, guard)
     }
 
     #[test]
@@ -521,7 +527,7 @@ mod tests {
     #[test]
     fn medium_trust_session_scoped_not_persisted() {
         let _g = TRUST_TESTS_LOCK.lock().unwrap();
-        let (tdb, path) = with_temp_db("m1");
+        let (tdb, path, _db_env) = with_temp_db("m1");
         let mut s = TrustStore::new();
         s.grant(TrustLevel::Medium, "exec", Some("agent".into()), "sess_x");
         // 同会话命中
@@ -540,7 +546,7 @@ mod tests {
     #[test]
     fn high_trust_persists_across_restore() {
         let _g = TRUST_TESTS_LOCK.lock().unwrap();
-        let (tdb, path) = with_temp_db("h1");
+        let (tdb, path, _db_env) = with_temp_db("h1");
         let mut s = TrustStore::new();
         s.grant(TrustLevel::High, "*", Some("agent".into()), "sess_x");
         s.persist().unwrap();
@@ -589,7 +595,7 @@ mod tests {
     #[test]
     fn low_trust_persists_across_restore() {
         let _g = TRUST_TESTS_LOCK.lock().unwrap();
-        let (tdb, path) = with_temp_db("l1");
+        let (tdb, path, _db_env) = with_temp_db("l1");
         let mut s = TrustStore::new();
         s.grant(TrustLevel::Low, "edit_file", None, "sess_x");
         s.persist().unwrap();
@@ -760,7 +766,7 @@ mod tests {
     #[test]
     fn expired_trust_stops_matching_and_is_purged_on_restore() {
         let _g = TRUST_TESTS_LOCK.lock().unwrap();
-        let (tdb, path) = with_temp_db("exp1");
+        let (tdb, path, _db_env) = with_temp_db("exp1");
         let mut s = TrustStore::new();
         // ttl=0 → 立即过期
         s.grant_scoped(TrustLevel::High, "delete", None, "sess_e", None, Some(0));
@@ -792,7 +798,7 @@ mod tests {
     #[test]
     fn legacy_database_without_new_columns_is_migrated() {
         let _g = TRUST_TESTS_LOCK.lock().unwrap();
-        let (tdb, path) = with_temp_db("mig1");
+        let (tdb, path, _db_env) = with_temp_db("mig1");
         {
             let db = rusqlite::Connection::open(&path).unwrap();
             db.execute_batch(

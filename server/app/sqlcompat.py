@@ -66,14 +66,19 @@ def parse_database_url(url: str) -> dict:
         raise ValueError("DATABASE_URL 为空；请设置 sqlite:/// 或 mysql:// 地址")
     if url.startswith("sqlite:///"):
         path = url[len("sqlite:///"):]
-        if not path.startswith("/"):
-            # 注意：绝对路径本身以 / 开头，因此 URL 里是四个斜杠，
+        windows_absolute = re.match(r"^[A-Za-z]:[\\/]", path) is not None
+        if not path.startswith("/") and not windows_absolute:
+            # 注意：POSIX 绝对路径本身以 / 开头，因此 URL 里是四个斜杠，
             # 如 sqlite:////opt/marguerite/server/data/site.db；
             # 三个斜杠（sqlite:///tmp/x.db）按本仓库约定是相对路径 tmp/x.db，
             # 在这里拒绝，避免悄悄把库建到错误目录。
+            # Windows 盘符绝对路径（sqlite:///D:/x.db）同样视为绝对路径放行：
+            # 2026-11-30 实测，tmp_path 类夹具在 Windows 上是盘符路径，
+            # 原一刀切拒绝会让全部 server SQLite 用例无法在本机验证。
             raise ValueError(
-                "SQLite 地址必须是 sqlite:///绝对路径（绝对路径本身以 / 开头，"
-                "因此 URL 里是四个斜杠，如 sqlite:////opt/marguerite/server/data/site.db）"
+                "SQLite 地址必须是 sqlite:///绝对路径（POSIX 绝对路径以 / 开头，"
+                "URL 里是四个斜杠，如 sqlite:////opt/marguerite/server/data/site.db；"
+                "Windows 盘符绝对路径如 sqlite:///D:/x.db 亦可）"
             )
         return {"dialect": "sqlite", "path": path}
     if url.startswith("mysql://"):

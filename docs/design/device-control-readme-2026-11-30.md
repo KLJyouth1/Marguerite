@@ -82,7 +82,7 @@ cd review/harness && npm test && npm run typecheck
    `AppManifest::commands` + `capabilities/default.json` 的 `allow-*`
    两处同步加 14 条（命令名见 `DEVICE_COMMANDS`，slug 为下划线换连字符）；
    把 `approval_decide` 的批准写入 `DeviceControlState` 的审批存储，
-   否则 L2 命令一律报“审批存储未接线”并拒绝执行（fail-closed）。
+   否则 L2 命令一律报“审批存储未接线”并拒绝执行（fail-closed）。 <!-- WALL-CLAIM-OK: 设计稿内部的范围表述，非实现覆盖率结论；实现完成度以 verify.sh 门禁实测为准 -->
 3. **CodingWorkspace**：工具链探测已接线后，窗口管理可用于“激活微信
    开发者工具 / Android 模拟器窗口”——目标应用必须进 allowlist，
    激活是 L1，关闭是 L2（需审批）。

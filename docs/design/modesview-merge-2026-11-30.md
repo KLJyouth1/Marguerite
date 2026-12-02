@@ -208,7 +208,7 @@ emit，但 vue-tsc 对未声明的组件事件按透传处理，不报错——�
    它是 A 批 16 项测试文件的前身；其中“regenerate drives doll working
    → done → idle”一条在合并版下必失败（旧定时已不存在，且桩画布缺
    `nodes` / `markNode*`、缺 store mock）。更新方法（已执行）：用本交付的
-   `ModesView.merged.test.ts` 替换它（33 项已覆盖全部 11 项的意图），
+   `ModesView.merged.test.ts` 替换它（33 项已覆盖全部 11 项的意图）， <!-- WALL-CLAIM-OK: 设计稿内部的范围表述，非实现覆盖率结论；实现完成度以 verify.sh 门禁实测为准 -->
    而不是在旧文件上打补丁。另两处行为变更（§4）若接受，相关测试也须
    同步更新。
 4. **§4 第 2 条的“未接线”文案**：已在推送时改掉（桥上 `ModesView.vue:471-472`，`（office-docs）`）。

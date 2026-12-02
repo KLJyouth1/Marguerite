@@ -455,7 +455,8 @@ impl FleetRouter {
 /// 审计结论：`Team`/`SubAgentManager` 目前只按 `intent`/`complexity` 走 [`ModelRouter`]，
 /// 角色专属模型偏好未被消费（`TeamMember` 仅用 `role` 做聚合标签/依赖/事件，不参与选路）。
 /// 本函数提供「角色 → 模型名」的确定性映射，供上层在角色级选路时调用：
-/// 命中内置角色表返回其偏好模型，未命中（或空角色）回退 `default`。
+/// 命中配置覆盖表（[`set_role_model_overrides`]，W3 `agent.roles`）或内置角色表
+/// 返回其偏好模型，未命中（或空角色）回退 `default`。
 ///
 /// 内置常见角色表（键大小写/分隔符不敏感，见 [`normalize_role`]）：
 /// - `architect` / `architecture` → `deepseek-v4-pro`（架构设计需强推理）
@@ -468,12 +469,59 @@ pub fn resolve_role_model(role: &str, default: &str) -> String {
     if normalized.is_empty() {
         return default.to_string();
     }
+    // 配置覆盖表（W3 `agent.roles`）优先于内置表：用户显式指定的角色路由必须生效。
+    if let Ok(overrides) = ROLE_MODEL_OVERRIDES.read() {
+        if let Some(model) = overrides.get(&normalized) {
+            if !model.trim().is_empty() {
+                return model.clone();
+            }
+        }
+    }
     for (key, model) in builtin_role_models() {
         if normalized == *key {
             return (*model).to_string();
         }
     }
     default.to_string()
+}
+
+/// 配置覆盖表（W3）：进程内角色 → 模型偏好，优先于内置表。
+/// 由 `agent.roles.set` RPC 写入；空表 = 全部走内置角色表（零行为变化）。
+static ROLE_MODEL_OVERRIDES: std::sync::RwLock<std::collections::BTreeMap<String, String>> =
+    std::sync::RwLock::new(std::collections::BTreeMap::new());
+
+/// 用一张覆盖表整体替换进程内角色路由覆盖（W3 `agent.roles` 配置面）。
+/// 键按 [`normalize_role`] 归一后保存，值原样保存；空模型值视为未设置（跳过）。
+pub fn set_role_model_overrides(overrides: &std::collections::BTreeMap<String, String>) {
+    let normalized: std::collections::BTreeMap<String, String> = overrides
+        .iter()
+        .filter(|(_, model)| !model.trim().is_empty())
+        .map(|(role, model)| (normalize_role(role), model.clone()))
+        .filter(|(role, _)| !role.is_empty())
+        .collect();
+    if let Ok(mut slot) = ROLE_MODEL_OVERRIDES.write() {
+        *slot = normalized;
+    }
+}
+
+/// 清空覆盖表（回到纯内置角色表；测试与「恢复默认」用）。
+pub fn clear_role_model_overrides() {
+    if let Ok(mut slot) = ROLE_MODEL_OVERRIDES.write() {
+        slot.clear();
+    }
+}
+
+/// 只读导出当前生效的覆盖表（`agent.roles.get` 的数据源之一）。
+pub fn role_model_overrides() -> std::collections::BTreeMap<String, String> {
+    ROLE_MODEL_OVERRIDES
+        .read()
+        .map(|slot| slot.clone())
+        .unwrap_or_default()
+}
+
+/// 内置角色路由表（只读导出：`agent.roles.get` 与前端角色路由表 UI 的数据源）。
+pub fn builtin_role_route_table() -> &'static [(&'static str, &'static str)] {
+    builtin_role_models()
 }
 
 /// 规范化角色名：转小写并去掉分隔符（`-`/`_`/空白等），使 `Code-Review` / `code_review`
@@ -775,5 +823,41 @@ mod tests {
         assert_eq!(resolve_role_model("unknown-role", "fallback"), "fallback");
         assert_eq!(resolve_role_model("", "fallback"), "fallback");
         assert_eq!(resolve_role_model("   ", "fallback"), "fallback");
+    }
+
+    /// W3：配置覆盖表优先于内置表；空表时行为与之前完全一致。
+    #[test]
+    fn role_model_overrides_take_precedence_over_builtin_table() {
+        clear_role_model_overrides();
+        // 基线：内置表照常生效。
+        assert_eq!(resolve_role_model("reviewer", "fb"), "deepseek-v4-pro");
+
+        let mut overrides = std::collections::BTreeMap::new();
+        overrides.insert("Reviewer".to_string(), "glm-5-air".to_string());
+        set_role_model_overrides(&overrides);
+        assert_eq!(resolve_role_model("reviewer", "fb"), "glm-5-air");
+        assert_eq!(resolve_role_model("RE-VIEWER", "fb"), "glm-5-air");
+        // 未覆盖的角色仍走内置表。
+        assert_eq!(resolve_role_model("coder", "fb"), "deepseek-v4-flash");
+        // 未登记角色仍回退 default。
+        assert_eq!(resolve_role_model("unknown-role", "fb"), "fb");
+
+        // 空模型值视为未设置：跳过，不阻断内置表。
+        let mut with_empty = std::collections::BTreeMap::new();
+        with_empty.insert("coder".to_string(), "   ".to_string());
+        set_role_model_overrides(&with_empty);
+        assert_eq!(resolve_role_model("coder", "fb"), "deepseek-v4-flash");
+
+        clear_role_model_overrides();
+        assert_eq!(resolve_role_model("reviewer", "fb"), "deepseek-v4-pro");
+        // 导出与生效表一致。
+        assert!(role_model_overrides().is_empty());
+    }
+
+    #[test]
+    fn builtin_role_route_table_is_readonly_export() {
+        assert!(builtin_role_route_table()
+            .iter()
+            .any(|(role, _)| *role == "critic"));
     }
 }

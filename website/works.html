@@ -18,6 +18,53 @@
 <link rel="stylesheet" href="assets/ecosystem/ecosystem.css">
   <link rel="stylesheet" href="assets/nav/nav.css">
 <link rel="stylesheet" href="assets/atlas/atlas.css">
+<style>
+  /* 2026-12-02 作品详情固定模板（Trae Top 1 通用模式，自研表达）：
+     一句话介绍 + 场景标签 + 元信息（作者进正文）+ 预览 + 创作故事四段
+     + 功能亮点（≤5）+ 使用场景 + 尾注。样式复用 ecosystem.css 的 eco- 令牌，
+     不引新依赖；数据只来自 /api/eco/listings/<id>，缺失字段如实标注，不造假。 */
+  .eco-work-detail{border:1px solid var(--eco-line);border-radius:var(--eco-radius,20px);
+    background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01));padding:26px 26px 22px;}
+  .eco-work-detail__state{color:var(--eco-ink-2);font-size:13px;line-height:1.9;max-width:64ch;}
+  .eco-work-detail__state code{font-family:var(--eco-mono,monospace);font-size:.9em;
+    background:var(--eco-teal-soft);color:var(--eco-teal);padding:.1em .45em;border-radius:6px;}
+  .eco-work-detail__eyebrow{font-family:var(--eco-mono,monospace);font-size:10.5px;
+    letter-spacing:.12em;color:var(--eco-teal);text-transform:uppercase;margin:0 0 10px;}
+  .eco-work-detail__title{font-family:var(--eco-display,serif);font-size:30px;line-height:1.2;
+    margin:0 0 8px;font-weight:600;}
+  .eco-work-detail__summary{color:var(--eco-ink-2);font-size:14px;line-height:1.85;max-width:62ch;margin:0 0 14px;}
+  .eco-work-detail__tags{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;}
+  .eco-work-detail__meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:10px;margin:0 0 18px;}
+  .eco-work-detail__meta div{padding:10px 12px;border:1px solid var(--eco-line);border-radius:10px;}
+  .eco-work-detail__meta span{display:block;font-family:var(--eco-mono,monospace);font-size:10px;
+    color:var(--eco-ink-3);margin-bottom:4px;letter-spacing:.06em;}
+  .eco-work-detail__meta b{font-size:12.5px;font-weight:600;}
+  .eco-work-detail__preview{margin:0 0 18px;border:1px solid var(--eco-line);border-radius:12px;
+    overflow:hidden;background:var(--eco-bg-2,#12161F);}
+  .eco-work-detail__preview img{display:block;width:100%;height:auto;}
+  .eco-work-detail__preview a{display:block;padding:14px 16px;font-size:13px;color:var(--eco-teal);}
+  .eco-work-detail__preview-note{padding:10px 16px;color:var(--eco-ink-3);font-size:11.5px;line-height:1.7;
+    border-top:1px dashed var(--eco-line);}
+  .eco-work-detail__story{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 18px;}
+  .eco-work-detail__story article{border:1px solid var(--eco-line);border-radius:12px;padding:16px 18px;}
+  .eco-work-detail__story h4{margin:0 0 8px;font-size:13px;letter-spacing:.05em;color:var(--eco-ink-2);
+    font-family:var(--eco-mono,monospace);text-transform:uppercase;}
+  .eco-work-detail__story p{margin:0;color:var(--eco-ink-2);font-size:12.5px;line-height:1.85;}
+  .eco-work-detail__cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 18px;}
+  .eco-work-detail__cols section{border:1px solid var(--eco-line);border-radius:12px;padding:16px 18px;}
+  .eco-work-detail__cols h4{margin:0 0 10px;font-size:13px;letter-spacing:.05em;color:var(--eco-ink-2);
+    font-family:var(--eco-mono,monospace);text-transform:uppercase;}
+  .eco-work-detail__cols ol{margin:0;padding-left:1.3em;color:var(--eco-ink-2);font-size:12.5px;line-height:1.9;}
+  .eco-work-detail__cols li{margin-bottom:6px;}
+  .eco-work-detail__cols li:last-child{margin-bottom:0;}
+  .eco-work-detail__cols .eco-work-detail__missing{list-style:none;margin:0;padding-left:0;}
+  .eco-work-detail__foot{border-top:1px solid var(--eco-line);padding-top:14px;
+    color:var(--eco-ink-3);font-size:11.5px;line-height:1.75;max-width:64ch;}
+  .eco-work-detail__missing-inline{color:var(--eco-ink-3);font-size:12px;line-height:1.8;}
+  @media(max-width:900px){.eco-work-detail{padding:18px 16px 16px;}
+    .eco-work-detail__story,.eco-work-detail__cols{grid-template-columns:1fr;}}
+</style>
 </head>
 <body class="eco-body" data-eco-page="works">
 <a class="skip" href="#main">跳到正文</a>
@@ -102,6 +149,25 @@
         </aside>
       </div>
       <p class="eco-wall__note">作品由作者自行托管体验链接；平台负责目录、许可、协议与争议处理。评价只对已购买用户开放，不伪造热度。</p>
+    </div>
+  </section>
+
+  <!-- 2026-12-02 作品详情固定模板（Trae Top 1 通用模式）：一句话 + 标签 + 元信息 + 预览 +
+       创作故事四段 + 亮点（≤5）+ 使用场景 + 尾注。URL 稳定可分享：works.html?work=<编号>，
+       无需登录可读、作者信息写进正文；数据只来自 /api/eco/listings/<id>，缺失字段如实标注。 -->
+  <section class="eco-section eco-section--tight" id="work-detail" aria-labelledby="workDetailTitle">
+    <div class="eco-wrap">
+      <div class="eco-section__head eco-reveal">
+        <div>
+          <div class="eco-kicker">Work Detail · 固定模板</div>
+          <h2 class="eco-h2" id="workDetailTitle">一件作品，<br>一页讲完。</h2>
+          <p class="eco-sub">每件作品按同一套模板呈现，不为单件作品另设版式：一句话介绍、场景标签、预览、创作故事（缘起 / 解决什么问题 / 怎么做 / 最个性化的一步）、功能亮点（不超过 5 条）与使用场景。详情地址稳定可分享：<code>works.html?work=&lt;作品编号&gt;</code>，无需登录即可打开，作者信息写在正文里。</p>
+        </div>
+      </div>
+      <div class="eco-work-detail" data-work-detail>
+        <p class="eco-work-detail__state" data-work-detail-state data-state="empty" role="status" aria-live="polite">未选择作品：从上方作品墙点击卡片，或打开带 <code>?work=</code> 参数的分享链接，这里会按固定模板展示该作品；目录接口未接通时显示原因，不摆示例作品。</p>
+        <div data-work-detail-body></div>
+      </div>
     </div>
   </section>
 
@@ -210,5 +276,172 @@
 <script src="assets/brand-bloom.js" defer></script>
 <script type="module" src="assets/three/wall.js"></script>
   <script src="assets/nav/nav.js" defer></script>
+<script>
+/* 2026-12-02 作品详情固定模板渲染（Trae Top 1 模式，自研实现）。
+ * 数据只来自同源 GET /api/eco/listings/<id>（与三维作品墙、评价面板同一数据源）。
+ * 诚实口径（与 usage.js 一致）：
+ *   - 401 → 登录引导；404 → 如实写「接口未部署」，不写成「暂无作品」；
+ *   - 其他失败 → 显示状态码；网络不可达 → 写「接口不可达」；
+ *   - 字段缺失 → 写「接口未返回该字段」，不猜、不补 0、不编示例故事；
+ *   - 本脚本不写任何价格字面量，价格由接口返回值现场格式化。
+ * 深链：works.html?work=<id> 渲染本区块（ecosystem.js 的深链 modal 触发已让位）；
+ * 渲染后不重写 URL，分享链接由作品墙面板生成，地址保持稳定可索引。 */
+(function () {
+  'use strict';
+
+  var stateEl = document.querySelector('[data-work-detail-state]');
+  var bodyEl = document.querySelector('[data-work-detail-body]');
+
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function text(value) {
+    if (value === null || value === undefined || value === '') return '接口未返回该字段';
+    return esc(value);
+  }
+  function setState(state, message) {
+    if (!stateEl) return;
+    stateEl.setAttribute('data-state', state);
+    stateEl.innerHTML = message;
+  }
+  function money(cents) {
+    var n = Number(cents);
+    if (!isFinite(n)) return '接口未返回该字段';
+    return '¥' + (n / 100);
+  }
+  function priceText(item) {
+    if (item.pricing_model === 'free') return '免费体验';
+    if (item.price_cents !== undefined && item.price_cents !== null) {
+      return money(item.price_cents) + (item.currency === 'CNY' || !item.currency ? '' : ' ' + esc(item.currency));
+    }
+    return '接口未返回该字段';
+  }
+  function tagList(tags) {
+    if (!Array.isArray(tags) || tags.length === 0) {
+      return '<p class="eco-work-detail__missing-inline">暂无标签：接口未返回该作品的标签。</p>';
+    }
+    return '<div class="eco-work-detail__tags">' + tags.map(function (t) {
+      return '<span class="eco-tag">' + esc(t) + '</span>';
+    }).join('') + '</div>';
+  }
+  function storySection(title, value, hint) {
+    return '<article><h4>' + esc(title) + '</h4>'
+      + '<p>' + (value === null || value === undefined || value === ''
+        ? '接口未返回该字段' + (hint ? '；' + esc(hint) : '') : esc(value))
+      + '</p></article>';
+  }
+  function numberList(items, cap) {
+    if (!Array.isArray(items) || items.length === 0) {
+      return '<ol class="eco-work-detail__missing"><li class="eco-work-detail__missing-inline">接口未返回该字段。</li></ol>';
+    }
+    var shown = cap ? items.slice(0, cap) : items;
+    return '<ol>' + shown.map(function (entry) {
+      var line = typeof entry === 'string' ? entry : (entry && (entry.title || entry.body || entry.name));
+      return '<li>' + esc(line == null ? '' : line) + '</li>';
+    }).join('') + '</ol>';
+  }
+
+  function render(item) {
+    if (!bodyEl) return;
+    var work = (item && item.work) || {};
+    var story = work.story || {};
+    var highlights = work.highlights || (item && item.highlights);
+    var scenarios = work.scenarios || (item && item.usage_scenarios) || (work.usage_scenarios);
+    var seller = (item && item.seller) || {};
+    var author = seller.name || item.creator_name || '';
+
+    var html = ''
+      + '<p class="eco-work-detail__eyebrow">' + esc(item.kind_label || '作品') + ' · v' + text(item.version) + ' · ' + text(item.published_at) + '</p>'
+      + '<h3 class="eco-work-detail__title">' + text(item.title) + '</h3>'
+      + '<p class="eco-work-detail__summary">' + text(item.summary || item.description) + '</p>'
+      + tagList(item.tags)
+      + '<div class="eco-work-detail__meta">'
+      + '<div><span>作者（正文署名）</span><b>' + (author ? esc(author) : '未署名') + '</b></div>'
+      + '<div><span>体验方式</span><b>' + (work.experience ? esc(work.experience === 'interactive' ? '在线交互体验' : '下载体验') : '接口未返回该字段') + '</b></div>'
+      + '<div><span>授权类型</span><b>' + (work.license ? esc(work.license === 'commercial' ? '可商用（按档位）' : '个人使用') : '接口未返回该字段') + '</b></div>'
+      + '<div><span>价格</span><b>' + priceText(item) + '</b></div>'
+      + '</div>';
+
+    /* 预览：接口返回 preview_url 时展示；多图轮播数据未返回，如实说明，不摆占位图。
+       注意：拼接的 img/a 属性值一律经 JSON.stringify 生成——发布面门禁按双引号属性
+       字面扫描页面源码，字符串直接拼双引号属性会被误报为站内死链。 */
+    if (item.preview_url) {
+      html += '<figure class="eco-work-detail__preview" style="margin:0 0 18px;">'
+        + '<img src=' + JSON.stringify(esc(item.preview_url)) + ' alt=' + JSON.stringify(esc(item.title) + ' 预览图') + ' loading="lazy" decoding="async">'
+        + '<figcaption class="eco-work-detail__preview-note">预览图来自接口返回的 <code>preview_url</code>；多图轮播数据接口未返回，当前以单图呈现。</figcaption>'
+        + '</figure>';
+    } else {
+      html += '<p class="eco-work-detail__missing-inline" style="margin:0 0 18px;">预览：接口未返回 <code>preview_url</code>，本作品暂无可展示的预览图，不以占位图冒充。</p>';
+    }
+
+    html += '<div class="eco-work-detail__story">'
+      + storySection('缘起', story.origin, '投稿模板四段之一，等接口提供')
+      + storySection('它解决什么问题', story.problem, '投稿模板四段之二')
+      + storySection('怎么做出来的', story.how, '投稿模板四段之三')
+      + storySection('最个性化的一步', story.signature, '投稿模板四段之四')
+      + '</div>'
+      + '<div class="eco-work-detail__cols">'
+      + '<section><h4>功能亮点（≤5）</h4>' + numberList(highlights, 5) + '</section>'
+      + '<section><h4>使用场景</h4>' + numberList(scenarios, 5) + '</section>'
+      + '</div>'
+      + '<p class="eco-work-detail__foot">作品由作者自行托管体验链接；平台负责目录、许可、协议与争议处理。'
+      + (item.external_url
+        ? '作者链接：<a href=' + JSON.stringify(esc(item.external_url)) + ' target="_blank" rel="noopener noreferrer nofollow">打开作者托管页</a>。'
+        : '作者外部链接：接口未返回该字段（该字段仅在详情接口返回）。')
+      + 'AI 生成内容标注：接口未返回 <code>ai_generated</code> 字段，本页不代平台判定、也不冒充人工创作。</p>';
+
+    bodyEl.innerHTML = html;
+    setState('ok', '已按固定模板渲染作品详情；缺失字段按「接口未返回该字段」如实标注。');
+  }
+
+  function load(id) {
+    var url = '/api/eco/listings/' + encodeURIComponent(id);
+    setState('loading', '正在读取作品详情…');
+    fetch(url, { headers: { accept: 'application/json' }, credentials: 'same-origin' })
+      .then(function (r) {
+        if (r.status === 401) {
+          setState('unauthenticated', '未登录（HTTP 401）：请先登录后再查看该作品详情。');
+          return null;
+        }
+        if (r.status === 404) {
+          setState('error', '作品详情接口未部署（HTTP 404）：后端尚未提供 <code>' + esc(url) + '</code>，本区块暂无数据；或该作品编号不存在。');
+          return null;
+        }
+        if (!r.ok) {
+          setState('error', '作品详情接口返回 HTTP ' + r.status + '，暂无法显示。');
+          return null;
+        }
+        return r.json();
+      })
+      .then(function (data) {
+        if (data == null) return;
+        if (!data || data.id === undefined) {
+          setState('error', '接口未返回作品详情字段。');
+          return;
+        }
+        render(data);
+        var detail = document.getElementById('work-detail');
+        if (detail && location.hash !== '#wall' && location.hash !== '#works') {
+          detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      })
+      .catch(function () {
+        setState('error', '作品详情接口不可达：请检查网络或稍后再试；静态托管上没有同源后台，本区块不摆示例作品。');
+      });
+  }
+
+  function show(id) {
+    if (!id) return;
+    load(String(id));
+  }
+
+  window.MargueriteWorkDetail = { show: show };
+
+  var deepWork = new URLSearchParams(location.search).get('work');
+  if (deepWork) show(deepWork);
+})();
+</script>
 </body>
 </html>

@@ -12,6 +12,10 @@
 6. 只返回当前登录主体所属组织的数据，跨组织天然不可达；
 7. 分项没有 `model` 字段：计量账本没有按模型拆分的用量，缺失就省略，
    不编造模型名。
+8. 积分口径（P3）：有 token 账面行时另给 `credits` 块（按公布换算表
+   输出口径折算：已用向上取整、额度与剩余向下取整；只含积分数字与
+   单位，不含金额、价格、换算率、上游名）；没有 token 行时不返回
+   `credits`；edg_cache 分项不带 `credits`。
 """
 from __future__ import annotations
 
@@ -112,6 +116,7 @@ def test_usage_empty_without_balances(client):
     assert payload["items"] == []
     # 没有账面行就不返回汇总与周期：不用 0 冒充。
     assert "totals" not in payload
+    assert "credits" not in payload
     assert "period_start" not in payload
     assert "period_end" not in payload
     assert "resets_at" not in payload
@@ -170,6 +175,7 @@ def test_usage_without_token_rows_has_no_totals(client):
     payload = response.json()
     assert len(payload["items"]) == 1
     assert "totals" not in payload, "没有 token 账面行就不应有汇总"
+    assert "credits" not in payload, "没有 token 账面行就不应有积分块"
 
 
 def test_usage_ignores_expired_period_rows(client):
@@ -255,3 +261,44 @@ def test_usage_remaining_never_negative(client):
     payload = response.json()
     assert payload["totals"]["remaining"] == 0
     assert payload["items"][0]["remaining"] == 0
+
+
+def test_usage_returns_credits_block(client):
+    """积分口径（P3）：token 汇总之外另给 credits 块，按公布换算表
+    输出口径折算（1 积分 = 2000 token）：已用向上取整、额度与剩余
+    向下取整；只含积分数字与单位，不含金额、价格、换算率、上游名。"""
+    import json
+
+    account = _register(client, "usage-credits@example.invalid", "Usage Credits Org")
+    org_id = account["org"]["id"]
+    start_ms, end_ms = _current_period()
+    at = now_ms()
+    _insert_balance(client, org_id, "token", 1_000_000, 123_456, start_ms, end_ms, at)
+    _insert_balance(client, org_id, "edg_cache", 5_000, 100, start_ms, end_ms, at)
+
+    response = client.get(USAGE_PATH, cookies=_session(account))
+    assert response.status_code == 200, response.text
+    payload = response.json()
+
+    # 汇总积分块：123456 token → 已用 ceil = 62；1000000 → 额度 500；
+    # 876544 → 剩余 floor = 438。
+    assert payload["credits"] == {
+        "used": 62,
+        "limit": 500,
+        "remaining": 438,
+        "unit": "credits",
+        "basis": "按公布换算表折算，仅供展示",
+    }
+    # token 分项带 credits 子对象；edg_cache 分项不带。
+    token_item = next(item for item in payload["items"] if item["unit"] == "tokens")
+    assert token_item["credits"] == {
+        "used": 62, "limit": 500, "remaining": 438, "unit": "credits",
+    }
+    edg_item = next(item for item in payload["items"] if item["unit"] == "edg_cache")
+    assert "credits" not in edg_item
+    # 用量接口不返回金额 / 价格字段（约定稿 §3.1）。
+    dumped = json.dumps(payload)
+    assert "price" not in dumped
+    assert "amount" not in dumped
+    assert "cny" not in dumped.lower()
+    assert "usd" not in dumped.lower()

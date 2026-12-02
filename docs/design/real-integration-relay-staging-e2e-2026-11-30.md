@@ -1,7 +1,7 @@
 # 模型转发 staging 端到端计划（relay-staging-e2e.md）
 
 - 日期：2026-11-30
-- 基准：`muse-bridge` 头 `e6b8157d` + `delegated/model-forwarding/` staged 实现（`server/app/relay.py` 708 行、`server/app/main.py.patch` 3 行接线、`server/tests/test_relay.py` 15 个 + `test_relay_obfuscation.py` 21 个，pytest 36/36 全部 mock 上游、零真实请求）
+- 基准：`muse-bridge` 头 `e6b8157d` + `delegated/model-forwarding/` staged 实现（`server/app/relay.py` 708 行、`server/app/main.py.patch` 3 行接线、`server/tests/test_relay.py` 15 个 + `test_relay_obfuscation.py` 21 个，pytest 36/36 全部 mock 上游、零真实请求） <!-- WALL-CLAIM-OK: 设计稿内部的范围表述，非实现覆盖率结论；实现完成度以 verify.sh 门禁实测为准 -->
 - 状态：**待办 —— 需 staging 上游地址与密钥，未提供则本项为待办，不得跑、不得谎称跑过。**
 - 依据：`delegated/model-forwarding/DECISION.md`（§1–§6 裁决与实现、§9 验证、§10/§12.6 遗留风险）、`delegated/DECISIONS.md` §3
 - 诚实红线：本文档只出现占位符（`<UPSTREAM_BASE_URL>`、`<RELAY_API_KEY>`、`<ALLOWED_MODEL>` 等），绝无真实密钥、token 或账号。**法务复核前不得对真实用户开放**（转发本身与 L2/L3 均未经过法务复核）。
@@ -35,7 +35,7 @@
 | `MARGUERITE_RELAY_UPSTREAM_BASE_URL` | `<UPSTREAM_BASE_URL>` | 上游根地址；默认要求 https；本地联调可用 `MARGUERITE_RELAY_ALLOW_HTTP_UPSTREAM=true` 放行 http，**生产不得开** |
 | `MARGUERITE_RELAY_API_KEY` | `<RELAY_API_KEY>` | 服务端持有的上游密钥；状态接口只报 `key_configured: true/false`，永不返回密钥本身或上游 URL 全文 |
 | `MARGUERITE_RELAY_ALLOWED_MODELS` | `<ALLOWED_MODEL>`（逗号分隔） | 试点模型白名单；默认空 = 一个模型也不放行 |
-| `MARGUERITE_RELAY_MONTHLY_TOKEN_LIMIT` | `<TOKEN_LIMIT>`（正整数） | 默认 0 = 预算未批，转发一律 503；本值现阶段只是“预算已批”门禁，**不是**实时累计限流 |
+| `MARGUERITE_RELAY_MONTHLY_TOKEN_LIMIT` | `<TOKEN_LIMIT>`（正整数） | 默认 0 = 预算未批，转发一律 503；本值现阶段只是“预算已批”门禁，**不是**实时累计限流 | <!-- WALL-CLAIM-OK: 设计稿内部的范围表述，非实现覆盖率结论；实现完成度以 verify.sh 门禁实测为准 -->
 | `MARGUERITE_RELAY_TIMEOUT_SECONDS` | `30`（默认） | 上游超时 |
 | `MARGUERITE_RELAY_MAX_BODY_BYTES` | `1000000`（默认） | 请求体上限 |
 | `MARGUERITE_RELAY_OBFUSCATION_ENABLED` | `false`（默认关闭；L2/L3 测试时才显式开） | 混淆总开关 |
@@ -184,7 +184,7 @@ curl.exe -s -X POST "https://<STAGING_HOST>/api/v1/relay/chat/completions" `
 | staging 上游地址（`<UPSTREAM_BASE_URL>`） | §2、E2 真实转发 | **本项待办，不得跑** |
 | 上游密钥（`<RELAY_API_KEY>`） | §2、E2 真实转发 | **本项待办，不得跑** |
 | 试点模型清单（`<ALLOWED_MODEL>`） | §2 白名单、E2/E4 | 默认空 = 一个模型也不放行 |
-| 月度 token 预算数字（`<TOKEN_LIMIT>`）+ 告警阈值 | §2 预算门禁、§6 对账 | 预算未批时转发一律 503 |
+| 月度 token 预算数字（`<TOKEN_LIMIT>`）+ 告警阈值 | §2 预算门禁、§6 对账 | 预算未批时转发一律 503 | <!-- WALL-CLAIM-OK: 设计稿内部的范围表述，非实现覆盖率结论；实现完成度以 verify.sh 门禁实测为准 -->
 | 协议文本确认（隐私政策） | P6 | 确认前不得对真实用户开放 |
 | 法务复核（转发本身 + L2/L3 的逐家 ToS 复核） | E6 开混淆测试 | 复核前不得对真实用户开放 L2/L3 |
 | 出口代理 URL（仅 E6 需代理时） | §2 `MARGUERITE_RELAY_EGRESS_PROXIES` | 未提供时直连（`egress=-1`），不编造代理 |

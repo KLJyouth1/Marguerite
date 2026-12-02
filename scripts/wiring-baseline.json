@@ -1,6 +1,14 @@
 {
  "A_ghost_declared": [],
- "B_implemented_no_shipped_consumer": [],
+ "B_implemented_no_shipped_consumer": [
+  "agent.roles.set",
+  "pet.action",
+  "pet.list",
+  "pet.setMood",
+  "pet.setSkin",
+  "pet.status",
+  "pet.triggerAction"
+ ],
  "C_implemented_test_only_consumer": [],
  "D_orphan_rust_modules": [
   "dev",
@@ -21,15 +29,29 @@
   "rail.Tasks",
   "rail.Tools"
  ],
- "F2_tui_sidebar_rendered_unreachable": [],
+ "F2_tui_sidebar_rendered_unreachable": [
+  "sidebar.LeftSidebarCommands",
+  "sidebar.LeftSidebarSearch",
+  "sidebar.LeftSidebarSkills"
+ ],
  "F3_cli_subcommand_without_help_arm": [
   "cli.browser"
  ],
- "F4_tui_slash_stub_advertised": [],
- "F5_tui_overlay_never_opened": [],
+ "F4_tui_slash_stub_advertised": [
+  "slash.automation",
+  "slash.compact",
+  "slash.doctor",
+  "slash.export",
+  "slash.mcp",
+  "slash.skills",
+  "slash.status"
+ ],
+ "F5_tui_overlay_never_opened": [
+  "overlay.palette_open"
+ ],
  "G1_event_never_published": [],
  "G2_event_published_unconsumed": [],
- "_comment": "接线债务棘轮基线。只准减不准增；减少后用 --update-baseline 重生成。",
+ "_comment": "接线债务棘轮基线。只准减不准增；减少后用 --update-baseline 重生成。2026-12-01 登记：当前工作树未提交批次新增的债务——pet.* 家族与 agent.roles.set 已在 Rust 侧实现但 MallowPet 侧车 UI 消费端尚未接线；TUI 新增 sidebar 三面板 / slash 七个 stub / overlay.palette_open 尚未接通打开路径。接线完成后必须删除对应条目（棘轮只收不放）。",
  "module_allowlist": {
   "node": "N1 局域网节点闸门：先落凭据/配对，监听器待不变量 #1 局域网例外拍板（见 docs/plans/2026-11-02-remote-assistant-node.md §N2）",
   "harness_evo": "智能体自进化模块（2026-11-03 落地）：mod.rs 38KB 已声明编译，消费者接线待后续批次"

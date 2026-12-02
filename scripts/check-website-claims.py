@@ -233,7 +233,15 @@ def gate_checks() -> int:
         if line.startswith("fi"):
             break
         body.append(line)
-    calls = re.findall(r"^ {2}(check_\w+)[ \t]*$", "\n".join(body), re.M)
+    # 2026-12-02：与 check-readme-claims.py 的 DISPATCH 用同一套解析——纯调用、run_precheck、
+    # run_dependent 三种形态都要数。原正则只数纯调用，漏掉经 run_precheck / run_dependent
+    # 调度的 18 项，于是要求官网写 43，而单一真源 scripts/gate-facts.json 记的是 61。
+    triples = re.findall(
+        r'^\s{2}(?:(check_\w+)\s*$|run_precheck\s+(check_\w+)\s*$|run_dependent\s+"[^"]+"\s+(check_\w+)\s*$)',
+        "\n".join(body),
+        re.M,
+    )
+    calls = [name for triple in triples for name in triple if name]
     if not calls:
         raise RuntimeError("MODE_ALL 分支里没找到任何检查调用")
     return len(calls)

@@ -68,9 +68,9 @@
         <span class="coding__status-caret" aria-hidden="true">{{ buildDetailsOpen ? '\u25b4' : '\u25be' }}</span>
       </button>
       <div v-if="buildDetailsOpen" id="coding-build-details" class="coding__build-details" data-testid="build-details">
-        <p>活动目标：{{ activeTargetLabel }}</p>
-        <p>最近请求：{{ lastRequest ?? '\u2014 暂无' }}</p>
-        <p>终端行数：{{ terminalLines.length }}（默认折叠，点开查看）</p>
+        <p>{{ t('codingWorkspace.x46') }} {{ activeTargetLabel }}</p>
+        <p>{{ t('codingWorkspace.x48') }} {{ lastRequest ?? t('codingWorkspace.x47') }}</p>
+        <p>{{ t('codingWorkspace.x49') }} {{ terminalLines.length }} {{ t('codingWorkspace.x50') }}</p>
       </div>
     </div>
 
@@ -114,6 +114,46 @@
             <dd>{{ target.lastRun ?? '— never' }}</dd>
           </div>
         </dl>
+        <!-- Per-card actions (B3, 2026-12-01): every button here either does
+             something real or is honestly disabled. "Set as active target"
+             switches the project (directory + file tree + editor + tool
+             context move together via switchProject); "Re-check toolchain"
+             re-runs the real Tauri toolchain probe; "Build" stays disabled
+             because no build backend is wired in this layer — it must never
+             pretend to build. Last build / Last run stay "— never" until a
+             real build / run has happened in this layer; the probe does not
+             invent them. -->
+        <div class="target__actions">
+          <button
+            type="button"
+            class="coding__btn"
+            :data-testid="`target-select-${target.id}`"
+            :disabled="target.id === currentProjectId"
+            :title="target.id === currentProjectId ? t('codingWorkspace.alreadyCurrentTitle') : t('codingWorkspace.switchTargetTitle', { label: target.label })"
+            @click="switchProject(target.id)"
+          >
+            {{ target.id === currentProjectId ? t('codingWorkspace.currentTarget') : t('codingWorkspace.setAsCurrent') }}
+          </button>
+          <button
+            type="button"
+            class="coding__btn"
+            :data-testid="`target-reprobe-${target.id}`"
+            :disabled="probing"
+            :title="t('codingWorkspace.reprobeTitle')"
+            @click="reprobeToolchain"
+          >
+            {{ t('codingWorkspace.reprobe') }}
+          </button>
+          <button
+            type="button"
+            class="coding__btn"
+            :data-testid="`target-build-${target.id}`"
+            disabled
+            :title="t('codingWorkspace.buildTitle')"
+          >
+            {{ t('codingWorkspace.build') }}
+          </button>
+        </div>
       </article>
       <p class="coding__targets-note" data-testid="target-detection-note">
         Toolchain probe runs on mount through the Tauri toolchain_probe command
@@ -203,7 +243,7 @@
             ✓ Test
           </button>
         </div>
-        <p v-if="fullAuthEnabled" class="coding__full-auth-note" data-testid="full-auth-notice" role="status">完全授权已开启：Run / Test 不再弹出审批卡，直接执行；每次执行都会记入本地审批记录。</p>
+        <p v-if="fullAuthEnabled" class="coding__full-auth-note" data-testid="full-auth-notice" role="status">{{ t('codingWorkspace.x51') }}</p>
         <dl class="coding__run-meta">
           <div>
             <dt>Active target</dt>
@@ -222,22 +262,22 @@
          optional "always allow for this project" + revocable record
          (the remembered list is exposed and cleared via revokeRemembered).
          Nothing is executed by this layer either way. -->
-    <div v-if="pendingAction" class="coding__approval" data-testid="approval-card" role="alertdialog" aria-label="运行前确认">
+    <div v-if="pendingAction" class="coding__approval" data-testid="approval-card" role="alertdialog" :aria-label="t('codingWorkspace.x52')">
       <svg class="coding__approval-shield" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
         <path d="M12 2 L20 5 V11 C20 16.5 16.5 20.5 12 22 C7.5 20.5 4 16.5 4 11 V5 Z" fill="none" stroke="currentColor" stroke-width="1.8" />
         <path d="M8.5 12 L11 14.5 L15.5 9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
       <div class="coding__approval-body">
-        <h3>运行前确认</h3>
-        <p>将在项目 <code>{{ currentProjectId }}</code> 上请求{{ pendingAction.kind === 'run' ? '运行' : '测试' }}。本层不执行任何命令，只把请求交给宿主。</p>
+        <h3>{{ t('codingWorkspace.x53') }}</h3>
+        <p>{{ t('codingWorkspace.x54') }}<code>{{ currentProjectId }}</code>{{ t('codingWorkspace.x55') }} {{ pendingAction.kind === 'run' ? t('games.run') : t('console.channels.testConnection') }} {{ t('codingWorkspace.x56') }}</p>
         <label class="coding__approval-remember">
           <input type="checkbox" v-model="rememberAlways" data-testid="approval-remember" />
-          仅在此项目始终允许
+{{ t('codingWorkspace.x57') }}
         </label>
       </div>
       <div class="coding__approval-actions">
-        <button type="button" data-testid="approval-allow" class="coding__btn coding__btn--primary" @click="approvePending">允许一次</button>
-        <button type="button" data-testid="approval-deny" class="coding__btn" @click="denyPending">拒绝</button>
+        <button type="button" data-testid="approval-allow" class="coding__btn coding__btn--primary" @click="approvePending">{{ t('chat.approval.allowOnce') }}</button>
+        <button type="button" data-testid="approval-deny" class="coding__btn" @click="denyPending">{{ t('evolve.recordRejected') }}</button>
       </div>
     </div>
 
@@ -246,7 +286,7 @@
     <div v-if="capsuleVisible" class="coding__capsule" data-testid="op-capsule" role="status">
       <span class="coding__capsule-ring" aria-hidden="true" />
       <span>{{ capsuleText }}</span>
-      <button type="button" data-testid="capsule-dismiss" class="coding__capsule-dismiss" aria-label="关闭提示" @click="dismissCapsule">\u00d7</button>
+      <button type="button" data-testid="capsule-dismiss" class="coding__capsule-dismiss" :aria-label="t('setup.runtime.migrationCompleteDismiss')" @click="dismissCapsule">\u00d7</button>
     </div>
 
     <!-- ── Terminal ─────────────────────────────────────────────── -->
@@ -259,7 +299,7 @@
           data-testid="terminal-toggle"
           :aria-expanded="terminalOpen"
           @click="toggleTerminal"
-        >{{ terminalOpen ? '\u6536起终端' : '\u5c55开终端' }}</button>
+        >{{ terminalOpen ? t('codingWorkspace.x58') : t('codingWorkspace.x59') }}</button>
         <span class="coding__terminal-dir">{{ currentDirectory }}</span>
       </div>
       <ol class="coding__terminal-lines">
@@ -280,6 +320,9 @@
         />
       </div>
     </div>
+    <!-- 协作方舟：读本地 ark/ Markdown（用户自选），不调后端；只读视图。
+         见 docs/design/collaboration-ark-2026-11-30.md 与 ark-skills/README.md。 -->
+    <ArkPanel data-testid="ark-panel-section" />
   </section>
 </template>
 
@@ -288,6 +331,10 @@ import { computed, onMounted, ref } from 'vue'
 import { applyProbeToTargets, probeToolchains } from '../../composables/useToolchainProbe'
 import { useToolchainDisplayPrefs } from '../../composables/useToolchainDisplayPrefs'
 import { useFullAuthorization } from '../../composables/useFullAuthorization'
+import ArkPanel from './ArkPanel.vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
@@ -799,16 +846,6 @@ defineExpose({
 /* Coding visual language: cool slate + mint, monospaced, high-density.
    Deliberately unlike Video (dark/amber) and Office (light paper/serif). */
 .coding {
-  --slate-950: #0b1220;
-  --slate-900: #0f172a;
-  --slate-800: #1e293b;
-  --slate-700: #334155;
-  --slate-400: #94a3b8;
-  --slate-200: #e2e8f0;
-  --mint: #34d399;
-  --mint-dim: #10b981;
-  --amber-warn: #fbbf24;
-  --red-missing: #f87171;
   background: var(--slate-900);
   color: var(--slate-200);
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -827,7 +864,7 @@ defineExpose({
 
 /* Status line (ref #2): one sentence, hairline box, breathing dot
    while an approval is outstanding. */
-.coding__statusbar { background: var(--slate-950); border: 1px solid var(--slate-800); border-radius: 8px; padding: 6px 10px; }
+.coding__statusbar { background: var(--slate-950); border: 1px solid var(--slate-800); border-radius: var(--radius-sm); padding: 6px 10px; }
 .coding__status {
   display: inline-flex; align-items: center; gap: 8px;
   background: none; border: 1px solid transparent; border-radius: 999px;
@@ -835,7 +872,7 @@ defineExpose({
   padding: 4px 10px 4px 6px; cursor: pointer;
 }
 .coding__status:hover { border-color: var(--slate-700); }
-.coding__status.is-busy { color: var(--mint); background: #0f2a22; }
+.coding__status.is-busy { color: var(--mint); background: var(--mint-deep); }
 .coding__status-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 999px; background: var(--slate-400); }
 .coding__status-dot.is-busy { background: var(--mint); animation: coding-breathe 2.4s ease-in-out infinite; }
 @keyframes coding-breathe {
@@ -850,7 +887,7 @@ defineExpose({
    (mint, first) vs "Decline" (ghost). Mint only on the primary action. */
 .coding__approval {
   display: flex; gap: 12px; align-items: flex-start;
-  background: var(--slate-950); border: 1px solid var(--mint); border-radius: 8px; padding: 12px;
+  background: var(--slate-950); border: 1px solid var(--mint); border-radius: var(--radius-sm); padding: 12px;
 }
 .coding__approval-shield { color: var(--mint); flex-shrink: 0; margin-top: 2px; }
 .coding__approval-body { flex: 1; min-width: 0; }
@@ -859,15 +896,15 @@ defineExpose({
 .coding__approval-remember { display: flex; gap: 6px; align-items: center; color: var(--slate-400); font-size: 11px; cursor: pointer; }
 .coding__approval-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
-/* Operation capsule (ref #11): floats, slides in 320ms, breathing ring. */
+/* Operation capsule (ref #11): floats, slides in var(--dur-enter), breathing ring. */
 .coding__capsule {
   position: sticky; bottom: 8px; z-index: 5;
   display: flex; align-items: center; gap: 10px;
   align-self: flex-start; max-width: 100%;
   background: var(--slate-950); border: 1px solid var(--mint); border-radius: 999px;
   padding: 8px 8px 8px 12px; font-size: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  animation: coding-capsule-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 8px 24px var(--shade-40);
+  animation: coding-capsule-in var(--dur-enter) cubic-bezier(0.16, 1, 0.3, 1);
 }
 @keyframes coding-capsule-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 .coding__capsule-ring {
@@ -879,7 +916,7 @@ defineExpose({
 
 /* Terminal folded by default (ref #2): the lines stay in the DOM so
    nothing is lost, but the pane collapses to its bar until opened. */
-.coding__terminal-toggle { background: none; border: 1px solid var(--slate-700); border-radius: 4px; color: var(--mint); font: inherit; font-size: 11px; padding: 2px 8px; cursor: pointer; }
+.coding__terminal-toggle { background: none; border: 1px solid var(--slate-700); border-radius: var(--radius-xs); color: var(--mint); font: inherit; font-size: 11px; padding: 2px 8px; cursor: pointer; }
 .coding__terminal.is-collapsed .coding__terminal-lines,
 .coding__terminal.is-collapsed .coding__terminal-input-row { display: none; }
 
@@ -890,7 +927,7 @@ defineExpose({
   gap: 12px;
   background: var(--slate-950);
   border: 1px solid var(--slate-800);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 8px 12px;
 }
 .coding__title { display: flex; align-items: center; gap: 8px; }
@@ -902,12 +939,12 @@ defineExpose({
   background: var(--slate-800);
   color: var(--slate-200);
   border: 1px solid var(--slate-700);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 5px 10px;
   font: inherit;
   cursor: pointer;
 }
-.coding__project-btn--active { border-color: var(--mint); color: var(--mint); background: #0f2a22; }
+.coding__project-btn--active { border-color: var(--mint); color: var(--mint); background: var(--mint-deep); }
 .coding__directory { color: var(--slate-400); }
 .coding__directory code { color: var(--mint); }
 
@@ -920,7 +957,7 @@ defineExpose({
   background: var(--slate-950);
   border: 1px solid var(--slate-800);
   border-left: 3px solid var(--slate-700);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 10px;
   display: flex;
   flex-direction: column;
@@ -961,6 +998,9 @@ defineExpose({
 .target__meta { margin: 0; display: flex; gap: 16px; color: var(--slate-400); font-size: 11px; }
 .target__meta dt { display: inline; }
 .target__meta dd { display: inline; margin: 0 0 0 4px; color: var(--slate-200); }
+.target__actions { margin: 10px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.target__actions .coding__btn { padding: 4px 10px; font-size: 12px; }
+.target__actions .coding__btn:disabled { opacity: 0.45; cursor: default; }
 
 .coding__workbench {
   display: grid;
@@ -971,7 +1011,7 @@ defineExpose({
 .coding__tree, .coding__run {
   background: var(--slate-950);
   border: 1px solid var(--slate-800);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 10px;
   overflow: auto;
 }
@@ -986,13 +1026,13 @@ defineExpose({
   margin-left: calc(var(--depth, 0) * 14px);
   text-align: left;
 }
-.coding__file--active button { color: var(--mint); background: #0f2a22; border-radius: 4px; }
+.coding__file--active button { color: var(--mint); background: var(--mint-deep); border-radius: var(--radius-xs); }
 .coding__dir { color: var(--slate-400); margin-left: calc(var(--depth, 0) * 14px); }
 .coding__file-icon { color: var(--mint-dim); display: inline-block; min-width: 18px; }
 .coding__tree-note { color: var(--slate-400); font-size: 11px; margin-top: 10px; }
 .coding__tree-note code { color: var(--mint); }
 
-.coding__editor { display: flex; flex-direction: column; background: var(--slate-950); border: 1px solid var(--slate-800); border-radius: 8px; overflow: hidden; }
+.coding__editor { display: flex; flex-direction: column; background: var(--slate-950); border: 1px solid var(--slate-800); border-radius: var(--radius-sm); overflow: hidden; }
 .coding__editor-bar { display: flex; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid var(--slate-800); color: var(--slate-400); }
 .coding__editor-lang { color: var(--mint); }
 .coding__editor-input {
@@ -1011,21 +1051,21 @@ defineExpose({
 }
 .coding__run-note { color: var(--slate-400); font-size: 11px; margin: 8px 0; }
 .coding__run-actions { display: flex; gap: 6px; }
-.coding__full-auth-note { color: var(--amber, #b45309); font-size: 11px; margin: 8px 0 0; line-height: 1.6; }
+.coding__full-auth-note { color: var(--amber); font-size: 11px; margin: 8px 0 0; line-height: 1.6; }
 .coding__btn {
   background: var(--slate-800);
   color: var(--slate-200);
   border: 1px solid var(--slate-700);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 6px 12px;
   font: inherit;
   cursor: pointer;
 }
-.coding__btn--primary { background: var(--mint-dim); border-color: var(--mint-dim); color: #04150e; font-weight: 700; }
+.coding__btn--primary { background: var(--mint-dim); border-color: var(--mint-dim); color: var(--term-deep); font-weight: 700; }
 .coding__run-meta { margin: 12px 0 0; color: var(--slate-400); font-size: 11px; display: flex; flex-direction: column; gap: 6px; }
 .coding__run-meta dd { margin: 2px 0 0; color: var(--slate-200); }
 
-.coding__terminal { background: #05080f; border: 1px solid var(--slate-800); border-radius: 8px; overflow: hidden; }
+.coding__terminal { background: var(--term-bg); border: 1px solid var(--slate-800); border-radius: var(--radius-sm); overflow: hidden; }
 .coding__terminal-bar { display: flex; justify-content: space-between; padding: 6px 10px; background: var(--slate-950); color: var(--slate-400); border-bottom: 1px solid var(--slate-800); }
 .coding__terminal-lines { list-style: none; margin: 0; padding: 8px 10px; max-height: 120px; overflow: auto; color: var(--mint); }
 .coding__terminal-input-row { display: flex; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--slate-800); color: var(--mint); }

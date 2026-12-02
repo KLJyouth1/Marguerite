@@ -374,7 +374,7 @@ webui **5700 passed / 10 failed / 2 skipped（605 个文件）**；`audit-wiring
 |---|---|
 | `cargo test -p marguerite-core --lib` | 5594 passed / 7 failed / 38 ignored（2026-11-06 实测；ignored 上界于 2026-11-25 刷新） |
 | core 集成测试（`core/tests/{e2e,plugin_manifest_gate,plugin_patch_gate,tui_model_panel}`） | 离线且确定性；`third_party/` 缺失时 `third_party_integration` 记 `[SKIP]`（跳过永不计入通过） |
-| `webui` 单测（Vitest） | 6426 passed / 0 failed（685 个文件），2026-11-24 全量实测；共 6428 条，2 skipped |
+| `webui` 单测（Vitest） | 7060 passed / 0 failed（734 个文件），2026-12-02 全量实测；共 7062 条，2 skipped —— 2026-12-01 记录的 3 处聊天虚拟滚动失败（ChatMessageList.virtual ×2、chat-surface-v2.virtual.contract ×1）在本次运行中未复现 |
 | `pyengine` 单测（pytest，`tests/unit`） | 834 passed / 1 failed / 7 skipped（15.02s，2026-11-06 实测） |
 | `pyengine` 网关契约（pytest，`tests/test_gateway`） | 本轮无法证实：进度停在 55%，无 pytest 汇总；不填当前通过 / 失败 / 跳过数 |
 | `pyengine` 契约族（pytest，`tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}`） | 4445 passed / 12 failed / 391 skipped（六目录分别实测，2026-11-06） |

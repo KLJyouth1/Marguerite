@@ -149,7 +149,7 @@
               {{ formatTime(row.observation.evidence.probed_at_ms) }} · HTTP {{ row.observation.evidence.http_status ?? '—' }}
               · {{ row.observation.evidence.provider_code || t('settings.modelAccess.evidence.noCode') }} · {{ row.observation.evidence.sample || t('settings.modelAccess.evidence.notSampled') }}
             </p>
-            <p v-if="row.observation.accepted_value">{{ t('settings.modelAccess.evidence.accepted') }}{{ row.observation.accepted_value }}</p>
+            <p v-if="row.observation.accepted_value">{{ t('settings.modelAccess.evidence.accepted') }} {{ row.observation.accepted_value }}</p>
             <p v-if="row.observation.detail">{{ row.observation.detail }}</p>
           </template>
           <p v-else>{{ t('settings.modelAccess.evidence.none') }}</p>

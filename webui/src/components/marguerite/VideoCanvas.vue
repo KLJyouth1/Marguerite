@@ -129,7 +129,6 @@
       <!-- ── Centre: canvas + storyboard ──────────────────────── -->
       <div class="vc-centre">
         <div
-          ref="canvasEl"
           class="vc-canvas-wrap"
           data-testid="canvas"
           @pointermove="onCanvasPointerMove"
@@ -192,6 +191,15 @@
                   ⬤ Connect
                 </button>
                 <button
+                  type="button"
+                  class="vc-btn vc-btn--ghost vc-btn--sm vc-btn--danger"
+                  :aria-label="`Delete ${node.title}`"
+                  :data-testid="`delete-${node.id}-btn`"
+                  @click.stop="deleteNode(node.id)"
+                >
+                  Delete
+                </button>
+                <button
                   v-if="node.kind === 'shot'"
                   type="button"
                   class="vc-btn vc-btn--amber vc-btn--sm"
@@ -242,7 +250,7 @@
                 <span class="vc-board-meta">
                   <span class="vc-timecode">{{ formatTimecode(shot.durationSec ?? 0) }}</span>
                   <span>{{ shot.status }}</span>
-                  <span>第 {{ shotIndex + 1 }} / {{ shotNodes.length }} 步</span>
+                  <span>{{ t('videoCanvas.x127') }} {{ shotIndex + 1 }} / {{ shotNodes.length }} {{ t('videoCanvas.x128') }}</span>
                 </span>
                 <span class="vc-board-actions">
                   <button
@@ -302,6 +310,32 @@
             <p class="vc-inspector-assets">
               Assets: {{ selectedNode.assets.length ? selectedNode.assets.join(', ') : 'none yet' }}
             </p>
+            <div v-if="selectedNodeLinks.length" class="vc-inspector-links" data-testid="inspector-links">
+              <p class="vc-field-label">Links</p>
+              <p
+                v-for="link in selectedNodeLinks"
+                :key="link.id"
+                class="vc-link-row"
+              >
+                <span>{{ nodeTitle(link.from) }} → {{ nodeTitle(link.to) }}</span>
+                <button
+                  type="button"
+                  class="vc-btn vc-btn--ghost vc-btn--sm vc-btn--danger"
+                  :data-testid="`delete-link-${link.id}-btn`"
+                  @click="deleteLink(link.id)"
+                >
+                  Delete link
+                </button>
+              </p>
+            </div>
+            <button
+              type="button"
+              class="vc-btn vc-btn--ghost vc-btn--danger"
+              data-testid="delete-selected-node-btn"
+              @click="deleteNode(selectedNode.id)"
+            >
+              Delete node
+            </button>
             <p class="vc-inspector-note">
               Generation is not run by this canvas. “Generate” only emits a
               <code>request-generation</code> event for the host to hand to the existing
@@ -400,6 +434,9 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 /* ── Types ─────────────────────────────────────────────────── */
 
@@ -460,6 +497,9 @@ export interface VideoCanvasProps {
   projectTitle?: string
   initialNodes?: VideoNode[]
   initialLinks?: CanvasLink[]
+  /** Restored character sheet (A-07): three turnaround references + lock.
+   *  Absent / malformed → the default empty, unlocked sheet. */
+  initialCharacter?: CharacterSheet
   /** Pixels per second on the timeline. */
   pxPerSec?: number
 }
@@ -468,6 +508,7 @@ const props = withDefaults(defineProps<VideoCanvasProps>(), {
   projectTitle: 'Untitled project',
   initialNodes: undefined,
   initialLinks: undefined,
+  initialCharacter: undefined,
   pxPerSec: 28,
 })
 
@@ -477,7 +518,7 @@ const emit = defineEmits<{
   (e: 'export-requested', payload: { readyShotIds: string[] }): void
   (e: 'node-focus', payload: { nodeId: string }): void
   (e: 'link-created', payload: CanvasLink): void
-  (e: 'project-changed', payload: { nodes: VideoNode[]; links: CanvasLink[] }): void
+  (e: 'project-changed', payload: { nodes: VideoNode[]; links: CanvasLink[]; character: CharacterSheet }): void
 }>()
 
 /* ── Constants ─────────────────────────────────────────────── */
@@ -557,18 +598,35 @@ const nodes = reactive<VideoNode[]>(
 const links = reactive<CanvasLink[]>(
   props.initialLinks ? props.initialLinks.map((l) => ({ ...l })) : seedLinks(),
 )
-const character = reactive<CharacterSheet>({
-  locked: false,
-  turnarounds: { front: null, side: null, back: null },
-})
+/** Restored character sheet (A-07): only a well-shaped value is trusted;
+ *  anything else falls back to the default empty, unlocked sheet so a
+ *  corrupt stored card can never break the canvas. */
+function isValidCharacter(value: unknown): value is CharacterSheet {
+  if (!value || typeof value !== 'object') return false
+  const c = value as Record<string, unknown>
+  if (typeof c.locked !== 'boolean') return false
+  const t = c.turnarounds as Record<string, unknown> | null
+  if (!t || typeof t !== 'object') return false
+  return turnaroundSlots.every((slot) => t[slot] === null || typeof t[slot] === 'string')
+}
+function defaultCharacter(): CharacterSheet {
+  return { locked: false, turnarounds: { front: null, side: null, back: null } }
+}
+
+const character = reactive<CharacterSheet>(
+  isValidCharacter(props.initialCharacter)
+    ? { locked: props.initialCharacter.locked, turnarounds: { ...props.initialCharacter.turnarounds } }
+    : defaultCharacter(),
+)
 /* ── Project change notifications (host persistence) ──────── */
-/** Emit a plain (non-reactive) snapshot whenever nodes or links change,
- *  so the host (ModesView) can persist the project. No `immediate`:
- *  the initial seed / restored project must NOT be re-emitted on mount,
- *  or the host would overwrite a stored project with the seed.
- *  Debouncing the write is the host's job — this emit is cheap. */
+/** Emit a plain (non-reactive) snapshot whenever nodes, links or the
+ *  character sheet change, so the host (ModesView) can persist the
+ *  project. No `immediate`: the initial seed / restored project must NOT
+ *  be re-emitted on mount, or the host would overwrite a stored project
+ *  with the seed. Debouncing the write is the host's job — this emit is
+ *  cheap. */
 watch(
-  () => [nodes, links],
+  () => [nodes, links, character],
   () => {
     emit('project-changed', {
       // Plain copies, not structuredClone: props arrive as reactive
@@ -576,6 +634,7 @@ watch(
       // DataCloneError on them (same reason as the props copy above).
       nodes: nodes.map((n) => ({ ...n, assets: [...n.assets] })),
       links: links.map((l) => ({ ...l })),
+      character: { locked: character.locked, turnarounds: { ...character.turnarounds } },
     })
   },
   { deep: true },
@@ -592,7 +651,6 @@ const panX = ref(0)
 const panY = ref(0)
 const playheadSec = ref(0)
 const isPlaying = ref(false)
-const canvasEl = ref<HTMLElement | null>(null)
 
 let playTimer: ReturnType<typeof setInterval> | null = null
 let drag: { nodeId: string; offsetX: number; offsetY: number } | null = null
@@ -600,6 +658,14 @@ let drag: { nodeId: string; offsetX: number; offsetY: number } | null = null
 /* ── Derived state ─────────────────────────────────────────── */
 
 const selectedNode = computed(() => nodes.find((n) => n.id === selectedNodeId.value) ?? null)
+/** Links touching the selected node (A-06): the inspector lists them so a
+ *  link can be deleted without hunting for it on the canvas — the SVG
+ *  edges themselves are pointer-events: none. */
+const selectedNodeLinks = computed(() =>
+  selectedNodeId.value
+    ? links.filter((l) => l.from === selectedNodeId.value || l.to === selectedNodeId.value)
+    : [],
+)
 const shotNodes = computed(() =>
   nodes.filter((n) => n.kind === 'shot').slice().sort((a, b) => (a.shotNumber ?? 0) - (b.shotNumber ?? 0)),
 )
@@ -791,6 +857,38 @@ function createLink(from: string, to: string): CanvasLink | null {
   return link
 }
 
+/* ── Deleting (A-06) ───────────────────────────────────────── */
+/**
+ * Delete one node and every link touching it — a link is only meaningful
+ * between two live nodes, so dangling edges are removed rather than left
+ * behind. Selection / focus / link-source pointing at the node are
+ * cleared with it. Shot numbers stay stable: deleting a shot leaves a
+ * gap instead of renumbering surviving shots (their numbers are
+ * referenced by the storyboard, the timeline and in-flight generation).
+ * The reactive mutation flows through the existing `project-changed`
+ * watch, so the host persists the deletion like any other change.
+ */
+function deleteNode(id: string): boolean {
+  const index = nodes.findIndex((n) => n.id === id)
+  if (index === -1) return false
+  nodes.splice(index, 1)
+  for (let i = links.length - 1; i >= 0; i -= 1) {
+    if (links[i].from === id || links[i].to === id) links.splice(i, 1)
+  }
+  if (selectedNodeId.value === id) selectedNodeId.value = null
+  if (focusedNodeId.value === id) focusedNodeId.value = null
+  if (connectingFromId.value === id) connectingFromId.value = null
+  return true
+}
+
+/** Delete one link. Returns false when the id does not exist. */
+function deleteLink(id: string): boolean {
+  const index = links.findIndex((l) => l.id === id)
+  if (index === -1) return false
+  links.splice(index, 1)
+  return true
+}
+
 function onCanvasBackgroundClick(): void {
   connectingFromId.value = null
 }
@@ -975,6 +1073,8 @@ defineExpose({
   shotNodes,
   addNode,
   selectNode,
+  deleteNode,
+  deleteLink,
   focusNode,
   focusShot,
   createLink,
@@ -998,16 +1098,6 @@ defineExpose({
 /* Dark studio · warm amber · dense professional grid.
    Deliberately unlike Coding (cool slate/mint) and Office (light paper). */
 .video-canvas {
-  --vc-bg: #0e0d0b;
-  --vc-panel: #171410;
-  --vc-panel-2: #1e1a15;
-  --vc-line: #2e2820;
-  --vc-text: #ece5d8;
-  --vc-muted: #a89e8a;
-  --vc-amber: #f0a832;
-  --vc-amber-soft: rgba(240, 168, 50, 0.16);
-  --vc-red: #e0654f;
-  --vc-green: #7fb069;
   --vc-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
   display: flex;
   flex-direction: column;
@@ -1018,7 +1108,7 @@ defineExpose({
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 13px;
   border: 1px solid var(--vc-line);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
@@ -1051,14 +1141,14 @@ defineExpose({
   justify-content: space-between;
   gap: 16px;
   padding: 14px 16px 12px;
-  background: rgba(23, 20, 16, 0.78);
+  background: var(--vc-scrim);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
 }
 /* Generation status bar (ref #2): the single status outlet. */
 .vc-statusbar {
   border-bottom: 1px solid var(--vc-line);
-  background: #14110d;
+  background: var(--vc-toolbar);
   padding: 6px 12px;
 }
 .vc-status {
@@ -1092,7 +1182,7 @@ defineExpose({
 .vc-steps { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .vc-step {
   display: flex; align-items: center; gap: 8px;
-  background: var(--vc-panel); border: 1px solid var(--vc-line); border-radius: 6px;
+  background: var(--vc-panel); border: 1px solid var(--vc-line); border-radius: var(--radius-sm);
   padding: 6px 10px; color: var(--vc-text); font: inherit; font-size: 12px;
   cursor: pointer; text-align: left;
 }
@@ -1110,13 +1200,13 @@ defineExpose({
   border: 1px solid var(--vc-line);
   background: var(--vc-panel-2);
   color: var(--vc-text);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 7px 12px;
   font: inherit;
   cursor: pointer;
 }
 .vc-btn:hover { border-color: var(--vc-amber); }
-.vc-btn--amber { background: var(--vc-amber); border-color: var(--vc-amber); color: #1a1206; font-weight: 650; }
+.vc-btn--amber { background: var(--vc-amber); border-color: var(--vc-amber); color: var(--vc-amber-ink); font-weight: 650; }
 .vc-btn--amber:hover { filter: brightness(1.08); }
 .vc-btn--ghost { background: transparent; }
 .vc-btn--sm { padding: 4px 8px; font-size: 12px; }
@@ -1130,7 +1220,7 @@ defineExpose({
   flex: 1;
   min-height: 0;
 }
-.vc-rail { display: flex; flex-direction: column; gap: 12px; padding: 12px; overflow-y: auto; background: #12100d; }
+.vc-rail { display: flex; flex-direction: column; gap: 12px; padding: 12px; overflow-y: auto; background: var(--vc-panel-deep); }
 .vc-rail--left { border-right: 1px solid var(--vc-line); }
 .vc-rail--right { border-left: 1px solid var(--vc-line); }
 .vc-centre { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -1138,19 +1228,19 @@ defineExpose({
 .vc-panel {
   background: var(--vc-panel);
   border: 1px solid var(--vc-line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 12px;
 }
 .vc-panel-title { margin: 0 0 8px; color: var(--vc-text); }
 .vc-panel-head { display: flex; justify-content: space-between; align-items: center; }
 .vc-panel-note, .vc-inspector-note, .vc-export-honest { color: var(--vc-muted); font-size: 11px; line-height: 1.5; }
-.vc-lock { background: none; border: 1px solid var(--vc-line); color: var(--vc-text); border-radius: 5px; padding: 3px 7px; font-size: 11px; cursor: pointer; }
+.vc-lock { background: none; border: 1px solid var(--vc-line); color: var(--vc-text); border-radius: var(--radius-xs); padding: 3px 7px; font-size: 11px; cursor: pointer; }
 
 /* Palette */
 .vc-palette { display: grid; gap: 6px; }
 .vc-palette-btn {
   display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
-  background: var(--vc-panel-2); border: 1px solid var(--vc-line); border-radius: 6px;
+  background: var(--vc-panel-2); border: 1px solid var(--vc-line); border-radius: var(--radius-sm);
   padding: 8px 10px; color: var(--vc-text); cursor: pointer; text-align: left;
 }
 .vc-palette-btn:hover { border-color: var(--vc-amber); }
@@ -1160,13 +1250,13 @@ defineExpose({
 /* Character sheet */
 .vc-turnarounds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
 .vc-turnaround {
-  border: 1px dashed var(--vc-line); border-radius: 6px; padding: 8px 6px;
+  border: 1px dashed var(--vc-line); border-radius: var(--radius-sm); padding: 8px 6px;
   display: flex; flex-direction: column; gap: 6px; min-height: 84px; background: var(--vc-panel-2);
 }
 .vc-turnaround.is-empty { color: var(--vc-muted); }
 .vc-turnaround-asset { font-size: 11px; line-height: 1.35; word-break: break-word; }
 .vc-turnaround-empty { font-size: 11px; }
-.vc-turnaround-set { background: none; border: 1px solid var(--vc-line); color: var(--vc-amber); border-radius: 4px; padding: 3px 5px; font-size: 10px; cursor: pointer; }
+.vc-turnaround-set { background: none; border: 1px solid var(--vc-line); color: var(--vc-amber); border-radius: var(--radius-xs); padding: 3px 5px; font-size: 10px; cursor: pointer; }
 .vc-lock-note { color: var(--vc-amber); font-size: 11px; }
 
 /* Canvas */
@@ -1175,21 +1265,21 @@ defineExpose({
   flex: 1;
   min-height: 340px;
   overflow: hidden;
-  background-color: #100e0b;
+  background-color: var(--vc-bg-deep);
   background-image:
-    linear-gradient(rgba(240, 168, 50, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(240, 168, 50, 0.05) 1px, transparent 1px),
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    linear-gradient(var(--vc-grid-amber) 1px, transparent 1px),
+    linear-gradient(90deg, var(--vc-grid-amber) 1px, transparent 1px),
+    linear-gradient(var(--vc-grid-white) 1px, transparent 1px),
+    linear-gradient(90deg, var(--vc-grid-white) 1px, transparent 1px);
   background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
 }
 .vc-canvas { position: relative; width: 1400px; height: 760px; }
 .vc-edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.vc-edge { fill: none; stroke: #6b5d45; stroke-width: 1.5; }
+.vc-edge { fill: none; stroke: var(--vc-edge-ink); stroke-width: 1.5; }
 .vc-edge.is-focused { stroke: var(--vc-amber); stroke-width: 2; }
 .vc-link-hint {
   position: absolute; left: 12px; bottom: 12px; margin: 0; padding: 8px 10px;
-  background: var(--vc-amber-soft); border: 1px solid var(--vc-amber); border-radius: 6px; color: var(--vc-amber); font-size: 12px;
+  background: var(--vc-amber-soft); border: 1px solid var(--vc-amber); border-radius: var(--radius-sm); color: var(--vc-amber); font-size: 12px;
 }
 .vc-canvas-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--vc-muted); }
 
@@ -1199,21 +1289,21 @@ defineExpose({
   min-height: 168px;
   background: var(--vc-panel);
   border: 1px solid var(--vc-line);
-  border-left: 3px solid #6b5d45;
-  border-radius: 8px;
+  border-left: 3px solid var(--vc-edge-ink);
+  border-radius: var(--radius-sm);
   padding: 10px 12px;
   cursor: grab;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 18px var(--shade-45);
 }
 .vc-node:active { cursor: grabbing; }
-.vc-node.is-focused, .vc-node.is-selected { border-color: var(--vc-amber); box-shadow: 0 0 0 1px var(--vc-amber), 0 6px 18px rgba(0, 0, 0, 0.45); }
+.vc-node.is-focused, .vc-node.is-selected { border-color: var(--vc-amber); box-shadow: 0 0 0 1px var(--vc-amber), 0 6px 18px var(--shade-45); }
 .vc-node.is-link-source { border-color: var(--vc-amber); border-style: dashed; }
-.vc-node--script { border-left-color: #c98a2e; }
-.vc-node--character { border-left-color: #d98a7a; }
-.vc-node--scene { border-left-color: #8aa8c8; }
+.vc-node--script { border-left-color: var(--vc-script); }
+.vc-node--character { border-left-color: var(--vc-clay); }
+.vc-node--scene { border-left-color: var(--vc-blue); }
 .vc-node--shot { border-left-color: var(--vc-amber); }
-.vc-node--audio { border-left-color: #9a8ac8; }
-.vc-node--edit { border-left-color: #7fb069; }
+.vc-node--audio { border-left-color: var(--vc-purple); }
+.vc-node--edit { border-left-color: var(--vc-green); }
 .vc-node-head { display: flex; justify-content: space-between; align-items: center; }
 .vc-node-status { font-family: var(--vc-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--vc-muted); }
 .vc-node.is-ready .vc-node-status { color: var(--vc-green); }
@@ -1221,13 +1311,13 @@ defineExpose({
 .vc-node.is-failed .vc-node-status { color: var(--vc-red); }
 .vc-node-title { margin: 6px 0 4px; font-size: 13px; font-weight: 650; }
 .vc-node-meta { display: flex; gap: 8px; margin: 0 0 6px; color: var(--vc-muted); font-size: 11px; }
-.vc-node-prompt { margin: 0 0 6px; color: #cfc6b4; font-size: 12px; line-height: 1.45; }
+.vc-node-prompt { margin: 0 0 6px; color: var(--vc-node-text); font-size: 12px; line-height: 1.45; }
 .vc-node-assets { margin: 0 0 8px; color: var(--vc-muted); font-size: 11px; }
 /* Generating media card: shimmer placeholder, layout-stable (ref §5.2).
    Fixed height, no layout jump while generating. */
 .vc-node-shimmer { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .vc-node-shimmer-bar {
-  display: block; height: 10px; border-radius: 5px;
+  display: block; height: 10px; border-radius: var(--radius-xs);
   background: linear-gradient(90deg, var(--vc-panel-2) 25%, var(--vc-amber-soft) 50%, var(--vc-panel-2) 75%);
   background-size: 200% 100%;
   animation: vc-shimmer 2.4s ease-in-out infinite;
@@ -1245,15 +1335,19 @@ defineExpose({
 .vc-node-foot { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
 .vc-port { background: none; border: none; color: var(--vc-muted); font-size: 11px; cursor: pointer; padding: 2px 0; }
 .vc-port:hover { color: var(--vc-amber); }
+.vc-btn--danger { color: var(--vc-red); }
+.vc-btn--danger:hover { border-color: var(--vc-red); }
+.vc-inspector-links { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.vc-link-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; color: var(--vc-muted); font-size: 12px; }
 
 /* Storyboard */
-.vc-storyboard { border-top: 1px solid var(--vc-line); background: #12100d; padding: 10px 12px; }
+.vc-storyboard { border-top: 1px solid var(--vc-line); background: var(--vc-panel-deep); padding: 10px 12px; }
 .vc-storyboard-head { display: flex; justify-content: space-between; align-items: baseline; }
 .vc-storyboard-count { color: var(--vc-muted); font-family: var(--vc-mono); font-size: 11px; }
 .vc-storyboard-strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 2px; }
 .vc-board-panel {
   display: flex; gap: 8px; align-items: center; min-width: 220px;
-  background: var(--vc-panel); border: 1px solid var(--vc-line); border-radius: 6px;
+  background: var(--vc-panel); border: 1px solid var(--vc-line); border-radius: var(--radius-sm);
   padding: 8px; color: var(--vc-text); cursor: pointer; text-align: left;
 }
 .vc-board-panel:hover, .vc-board-panel.is-focused { border-color: var(--vc-amber); }
@@ -1262,7 +1356,7 @@ defineExpose({
 .vc-board-panel.is-failed { border-left: 3px solid var(--vc-red); }
 .vc-board-thumb {
   width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center;
-  background: var(--vc-panel-2); border: 1px solid var(--vc-line); border-radius: 4px;
+  background: var(--vc-panel-2); border: 1px solid var(--vc-line); border-radius: var(--radius-xs);
   font-family: var(--vc-mono); color: var(--vc-amber); font-weight: 700;
 }
 .vc-board-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -1271,7 +1365,7 @@ defineExpose({
 .vc-board-actions { display: flex; gap: 6px; margin-top: 4px; }
 .vc-board-copy {
   background: none; border: 1px solid var(--vc-line); color: var(--vc-amber);
-  border-radius: 4px; padding: 3px 7px; font-size: 11px; cursor: pointer;
+  border-radius: var(--radius-xs); padding: 3px 7px; font-size: 11px; cursor: pointer;
 }
 .vc-board-copy:hover { border-color: var(--vc-amber); }
 .vc-board-empty { color: var(--vc-muted); font-size: 12px; }
@@ -1283,7 +1377,7 @@ defineExpose({
 .vc-field-label { display: block; margin-bottom: 4px; }
 .vc-field-input {
   width: 100%; box-sizing: border-box; background: var(--vc-panel-2); border: 1px solid var(--vc-line);
-  border-radius: 6px; color: var(--vc-text); padding: 8px; font: inherit; resize: vertical;
+  border-radius: var(--radius-sm); color: var(--vc-text); padding: 8px; font: inherit; resize: vertical;
 }
 .vc-field-input:focus { outline: 1px solid var(--vc-amber); }
 .vc-inspector-assets, .vc-inspector-empty { color: var(--vc-muted); font-size: 12px; line-height: 1.5; }
@@ -1294,7 +1388,7 @@ defineExpose({
 .vc-export-actions { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
 
 /* Timeline */
-.vc-timeline { border-top: 1px solid var(--vc-line); background: #100e0b; padding: 10px 12px 12px; }
+.vc-timeline { border-top: 1px solid var(--vc-line); background: var(--vc-bg-deep); padding: 10px 12px 12px; }
 .vc-timeline-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .vc-transport { display: flex; align-items: center; gap: 10px; }
 .vc-timeline-note { color: var(--vc-muted); font-size: 11px; }
@@ -1304,16 +1398,16 @@ defineExpose({
 .vc-track-lane { position: relative; flex: 1; }
 .vc-clip {
   position: absolute; top: 4px; height: 26px; display: flex; align-items: center; justify-content: space-between;
-  background: #2a2113; border: 1px solid #6b5222; border-radius: 4px; padding: 0 4px; overflow: hidden;
+  background: var(--vc-marker); border: 1px solid var(--vc-marker-line); border-radius: var(--radius-xs); padding: 0 4px; overflow: hidden;
   font-size: 11px; white-space: nowrap;
 }
-.vc-clip--audio { background: #241d33; border-color: #5a4a86; }
-.vc-clip--subtitles { background: #1c2420; border-color: #4a6b58; }
+.vc-clip--audio { background: var(--vc-clip-audio); border-color: var(--vc-clip-audio-line); }
+.vc-clip--subtitles { background: var(--vc-clip-sub); border-color: var(--vc-clip-sub-line); }
 .vc-clip-label { overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
-.vc-trim { width: 6px; height: 100%; flex-shrink: 0; cursor: ew-resize; background: rgba(240, 168, 50, 0.35); border-radius: 2px; }
+.vc-trim { width: 6px; height: 100%; flex-shrink: 0; cursor: ew-resize; background: var(--vc-trim); border-radius: var(--radius-xs); }
 .vc-playhead {
   position: absolute; top: 0; bottom: 0; width: 2px; background: var(--vc-amber);
-  pointer-events: none; box-shadow: 0 0 6px rgba(240, 168, 50, 0.7);
+  pointer-events: none; box-shadow: 0 0 6px var(--vc-trim-glow);
 }
 
 @media (prefers-reduced-motion: reduce) {

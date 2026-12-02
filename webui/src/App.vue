@@ -127,6 +127,7 @@
       @rename="onRenameSession"
       @reset="onResetSession"
       @delete="onDeleteSession"
+      @archive="onArchiveSession"
       @bulk-delete="onBulkDeleteSessions"
       @reorder="onReorderSidebarSession"
       @session-pin="onPinSidebarSession"
@@ -315,6 +316,15 @@
         class="topbar-right"
         :class="{ 'topbar-right--attention': appStore.approvalCount > 0 }"
       >
+        <button
+          type="button"
+          class="sidebar-dock-toggle topbar-toggle"
+          :aria-label="t('companion.title')"
+          :aria-expanded="companionOpen"
+          @click="companionOpen = !companionOpen"
+        >
+          <Icon name="appWindow" :size="18" />
+        </button>
         <TopbarStatusBand
           :connection="gatewayReadiness"
           :model="topbarModelLabel"
@@ -329,6 +339,9 @@
           @open-approvals="openBlockedApprovalSession"
           @open-status="onTopbarStatusSummary"
         />
+        <!-- 编队实验室入口：只在聊天页顶栏出现（契约 FormationDock.test.ts），
+             浮层内承载 FormationView；无独立路由页。 -->
+        <FormationDock v-if="isChatRoute" />
         <!-- 顶部下拉的可见入口：通知 / 审批 / 系统状态。独立于状态带，
              保证 full/compact/ultra 三档都有同一个可操作目标。 -->
         <button
@@ -557,6 +570,15 @@
   <!-- 应用级右键菜单：桌面端不再弹 Chromium 默认菜单（重新加载/另存为/检查） -->
   <AppContextMenu />
 
+  <!-- 四支柱同伴面板（视觉调研 2026-12-02 · muse.ai 右panel）：Today/任务/记忆/Mallow。 -->
+  <CompanionPanel
+    v-if="companionOpen"
+    :running-count="topbarRunningTaskCount"
+    :approval-count="topbarApprovalCount"
+    @close="companionOpen = false"
+    @navigate="onCompanionNavigate"
+  />
+
   <!-- Shell overlay seam: contributions that own a corner of the screen rather
        than a row in a bar (the Attention Shelf lives here). Renders nothing at
        all while the slot is empty, so this line cannot shift the layout. -->
@@ -595,6 +617,7 @@ import { useWorkspaceStatus } from './composables/sessions/useWorkspaceStatus'
 import { provideHostExitEvidence } from './composables/useHostExitEvidence'
 import {
   arrangeSidebarSections,
+  archiveSessions,
   useSessions,
   type SessionItem,
   type SidebarSection,
@@ -612,6 +635,7 @@ import ConfirmModal from './components/ConfirmModal.vue'
 import ProjectWorkspaceEditDialog from './components/ProjectWorkspaceEditDialog.vue'
 import UpdateBanner from './components/UpdateBanner.vue'
 import UpdateDialog from './components/UpdateDialog.vue'
+import FormationDock from '@/features/formation/FormationDock.vue'
 import OnboardingOverlay from './components/OnboardingOverlay.vue'
 import BootOrchestra from './components/boot/BootOrchestra.vue'
 import DesktopUpdateIndicator from './components/DesktopUpdateIndicator.vue'
@@ -671,6 +695,7 @@ import { shellTopbarHeight, shellTopbarTier } from '@/composables/shell/shellLay
 import { useShellCopy } from '@/composables/shell/shellCopy'
 import { useActiveProject } from '@/composables/useActiveProject'
 import TopbarStatusBand from '@/components/shell/TopbarStatusBand.vue'
+import CompanionPanel from '@/components/shell/CompanionPanel.vue'
 import TopDropPanel from '@/components/shell/TopDropPanel.vue'
 import { useLlmProfiles } from '@/composables/useLlmProfiles'
 import { bindingMatches, formatBinding } from './utils/keychord'
@@ -960,6 +985,12 @@ const { bottomRoutes, primaryRail } = useNavigation()
 // Axis-B: the active expressive skin for the routed content area (meta.skin).
 const { skinId, variants } = useSurfaceSkin()
 const { pushToast } = useToasts()
+// 四支柱同伴面板开关（顶栏按钮触发）。
+const companionOpen = ref(false)
+function onCompanionNavigate(route: string) {
+  companionOpen.value = false
+  void router.push(route)
+}
 const { confirm } = useConfirm()
 const projectWorkspaces = useProjectWorkspaces()
 const freshTaskDraft = useFreshTaskDraft()
@@ -2046,6 +2077,30 @@ async function onBulkDeleteSessions(keys: string[]) {
   if (wasCurrentDeleted && deleted.has(currentKey)) {
     void openDefaultDraft()
   }
+}
+
+// 归档（≠ 删除）：会话壳与数据全部保留，侧栏默认隐藏，随时可在任务记录页
+// 「已归档」分区恢复（sessions.archive {archived:false}）。低风险动作（PRD §5.2）：
+// 不弹确认，toast 内告知恢复位置。归档不是删除事件，不派发 sessions.deleted。
+async function onArchiveSession(key: string) {
+  if (!key) return
+  try {
+    const result = await archiveSessions([key], true)
+    const changed = new Set(result?.changed || [])
+    if (!changed.has(key)) {
+      throw new Error(result?.error || 'sessions.archive returned no change')
+    }
+  } catch (err: unknown) {
+    console.warn('[App] sessions.archive error:', errorDetail(err))
+    pushToast(t('shared.sidebar.archiveSessionFailed'), { tone: 'danger' })
+    return
+  }
+  pushToast(t('shared.sidebar.archiveSessionDone'), { tone: 'ok' })
+  const archived = new Set([key])
+  forgetSessions(archived)
+  sessionTaskAttention.removeMany(archived)
+  appStore.removePendingApprovalsForSessions(archived)
+  await loadSessions()
 }
 
 async function onDeleteSession(key: string) {

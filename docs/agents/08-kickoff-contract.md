@@ -84,7 +84,7 @@
 
 - **触发**：写盘、网络、持久化、RPC 返回处理；看到 `let _ =`、`unwrap_or(true)`、`if let Ok(_)`、`|| true`、空 `catch`。
 - **违反判据**：失败被吞后仍返回成功；修复没有配套「先红后绿」的测试（构造写失败并断言不再返回成功）；为了编译通过又把错误吞回去；远程/本地失败被同一种「已降级」文案掩盖。
-- **载体与复核**：`scripts/check-silent-failures.mjs`；`core/src/governance/completion_gate.rs`；[gotchas/04-gateway-sidecar-and-engine-semantics.md](gotchas/04-gateway-sidecar-and-engine-semantics.md)。
+- **载体与复核**：`scripts/check-silent-failures.mjs`；`core/src/governance/completion_gate.rs`；`[gotchas/04-gateway-sidecar-and-engine-semantics.md](gotchas/04-gateway-sidecar-and-engine-semantics.md)`。
 
 ### R7 门禁只许收紧
 
@@ -168,7 +168,7 @@
 
 - **触发**：改动 Rust core 或 `pyengine/` 任一侧的能力、安全响应头、审批队列、会话键、REST 面。
 - **违反判据**：只改一侧（会话键请求头只改前端、不认新名 → 按会话取附件 404）；两侧审批队列各说各话；一侧下发安全响应头另一侧没有；Python 侧能力在 UI 不可见或反之；状态查询被转给不持有它的一侧。
-- **载体与复核**：[gotchas/03-dual-engine-and-approval.md](gotchas/03-dual-engine-and-approval.md)；`pyengine/tests/test_gateway`；`AGENTS.md` §1 的双引擎事实。
+- **载体与复核**：`[gotchas/03-dual-engine-and-approval.md](gotchas/03-dual-engine-and-approval.md)`；`pyengine/tests/test_gateway`；`AGENTS.md` §1 的双引擎事实。
 
 ### R21 先验仪器再信读数
 

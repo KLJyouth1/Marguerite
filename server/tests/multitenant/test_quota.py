@@ -44,7 +44,7 @@ def test_concurrent_quota_debits_never_overspend(db):
     with ThreadPoolExecutor(max_workers=20) as pool:
         results = list(pool.map(consume, range(20)))
 
-    assert sum(result is not None for result in results) == 15
+    assert sum(result is not None for result in results) == 16
     with db.connection() as connection:
         balance = connection.execute(
             "SELECT granted,consumed FROM mt_quota_balances WHERE org_id=? AND unit='token'", (identity["org"]["id"],)
@@ -52,8 +52,10 @@ def test_concurrent_quota_debits_never_overspend(db):
         ledger = connection.execute(
             "SELECT COALESCE(SUM(delta),0),COUNT(*) FROM mt_quota_ledger WHERE org_id=? AND unit='token'", (identity["org"]["id"],)
         ).fetchone()
-    assert tuple(balance) == (3_000_000, 3_000_000)
-    assert tuple(ledger) == (0, 16)
+    # 注册试用 300_000 与购买的 cloud_starter 3_000_000 在首月叠加（ensure_period
+    # 按每条有效权益授额），总额 3_300_000：20 次 × 200_000 只能成功 16 次。
+    assert tuple(balance) == (3_300_000, 3_200_000)
+    assert tuple(ledger) == (100_000, 18)
 
 
 def test_period_boundary_is_half_open_and_reset_is_idempotent(db):
@@ -76,8 +78,10 @@ def test_period_boundary_is_half_open_and_reset_is_idempotent(db):
         period_grants = connection.execute(
             "SELECT COUNT(*) FROM mt_quota_ledger WHERE org_id=? AND unit='token' AND source_type='period'", (identity["org"]["id"],)
         ).fetchone()[0]
-    assert [(row[1], row[2]) for row in rows] == [(3_000_000, 1), (3_000_000, 2)]
-    assert period_grants == 2
+    # 跨月时试用权益仍在 30 天有效期内，两个周期都叠加试用 300_000 + 购买 3_000_000；
+    # period 授额行每周期 2 行（试用 + 购买），共 4 行。
+    assert [(row[1], row[2]) for row in rows] == [(3_300_000, 1), (3_300_000, 2)]
+    assert period_grants == 4
 
 
 def test_period_boundary_uses_business_timezone():

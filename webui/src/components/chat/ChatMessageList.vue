@@ -1,5 +1,15 @@
 <template>
-  <template v-for="(message, index) in messages" :key="chatMessageKey(message, index)">
+  <!-- 长会话虚拟滚动：窗口外的行不挂载；窗口上下各一段纯高度 spacer
+       （.chat-virtual-pad）撑起滚动几何，行高由 useDynamicWindow 实测校准。
+       短会话（≤ VIRTUAL_MIN_ROWS 行）保持全量渲染：小列表不值得付测量与
+       窗口重算的成本，DOM 形状也与既有契约测试保持一致。 -->
+  <div
+    v-if="virtualEnabled"
+    class="chat-virtual-pad"
+    :style="{ height: `${topPad}px` }"
+    aria-hidden="true"
+  />
+  <template v-for="{ item: message, index, key: rowKey } in renderedRows" :key="rowKey">
     <!-- 单一阅读列：历史水合与实时气泡共用同一行容器。行内容器（.msg-ai /
          .msg-user / .chat-compaction-event）在自己的 scoped 规则里就是左对齐的
          「上限宽度 + 左起点」，本组件不再叠加任何 `>` 覆盖（覆盖只在某一种 DOM
@@ -10,8 +20,10 @@
         'chat-turn-row--group-start': message.showHeader,
         'chat-turn-row--group-cont': !message.showHeader
           && (message.displayRole === 'user' || message.displayRole === 'assistant'),
+        'chat-turn-row--message-target': highlightedMessageId === rowKey,
       }"
-      :data-chat-turn-row="chatMessageKey(message, index)"
+      :data-chat-turn-row="rowKey"
+      :ref="bindRowRef(rowKey)"
     >
       <slot
         v-if="message.isRouterStrip"
@@ -104,14 +116,21 @@
       />
     </div>
   </template>
+  <div
+    v-if="virtualEnabled"
+    class="chat-virtual-pad"
+    :style="{ height: `${bottomPad}px` }"
+    aria-hidden="true"
+  />
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type ComponentPublicInstance } from 'vue'
 import AssistantMessage from '@/components/chat/AssistantMessage.vue'
 import CompactionEvent from '@/components/chat/CompactionEvent.vue'
 import SystemMessage from '@/components/chat/SystemMessage.vue'
 import UserMessage from '@/components/chat/UserMessage.vue'
+import { useDynamicWindow } from '@/composables/useDynamicWindow'
 import type {
   ChatRenderedMessage,
   ChatToolCall,
@@ -150,7 +169,67 @@ const props = defineProps<{
   /** B2：会话里存在可修订方案卡时，失败轮次的卡片提供「改计划」出口。 */
   canReplan?: boolean
   isStreaming?: boolean
+  /** 虚拟滚动容器（.chat-thread 本体）：传入且消息超过阈值时启用窗口化渲染。 */
+  scrollContainer?: HTMLElement | null
+  /** 虚拟窗口上下各多渲染几行（默认 6）。 */
+  virtualOverscan?: number
+  /** 未实测行的预估行高（px，默认 72）。 */
+  virtualEstimateHeight?: number
+  /** 消息跳转目标（revealMessageTarget）：命中的行容器加 --message-target 修饰类。 */
+  highlightedMessageId?: string
 }>()
+
+// ── 虚拟滚动（useDynamicWindow）────────────────────────────────────────────
+// ChatView 传入 .chat-thread 作为滚动容器；行高先按预估、渲染后由 ResizeObserver
+// 实测校准，窗口随之收紧。历史向前补页（prepend）时由组合式函数做像素补偿，
+// 视口不被顶走。短会话不启用（见 VIRTUAL_MIN_ROWS 注释）。
+const VIRTUAL_MIN_ROWS = 50
+
+const dynamicWindow = useDynamicWindow({
+  items: computed(() => props.messages),
+  scrollContainer: computed(() => props.scrollContainer ?? null),
+  getKey: chatMessageKey,
+  estimateHeight: computed(() => props.virtualEstimateHeight ?? 72),
+  overscan: computed(() => props.virtualOverscan ?? 6),
+})
+
+const virtualEnabled = computed(
+  () => !!props.scrollContainer && props.messages.length > VIRTUAL_MIN_ROWS,
+)
+
+interface RenderedRow {
+  item: ChatRenderedMessage
+  index: number
+  key: string
+}
+
+/** 窗口内行（虚拟模式）或全部行（普通模式）：模板只认这一份行数据。 */
+const renderedRows = computed<RenderedRow[]>(() => {
+  if (!virtualEnabled.value) {
+    return props.messages.map((item, index) => ({ item, index, key: chatMessageKey(item, index) }))
+  }
+  return dynamicWindow.visible.value.map(row => ({ item: row.item, index: row.index, key: row.key }))
+})
+
+const topPad = computed(() => dynamicWindow.topPad.value)
+const bottomPad = computed(() => dynamicWindow.bottomPad.value)
+
+// 模板 :ref 需要每键稳定的函数身份：若每渲染都换新闭包，Vue 会对每行先调
+// 旧 ref(null) 再调新 ref(el)，把组合式函数里的测量订阅抖成 unobserve→observe。
+const rowRefHandlers = new Map<string, (el: Element | ComponentPublicInstance | null) => void>()
+function bindRowRef(key: string): (el: Element | ComponentPublicInstance | null) => void {
+  let handler = rowRefHandlers.get(key)
+  if (!handler) {
+    handler = el => dynamicWindow.setRowRef(key, el instanceof Element ? el : null)
+    rowRefHandlers.set(key, handler)
+  }
+  return handler
+}
+
+defineExpose({
+  /** 滚动容器对准第 index 行（消息跳转用；无容器时为空操作）。 */
+  scrollToIndex: (index: number) => dynamicWindow.scrollToIndex(index),
+})
 
 defineEmits<{
   editMessage: [message: ChatRenderedMessage]
@@ -271,5 +350,19 @@ function turnStartTs(index: number): string | number | null {
 
 .chat-turn-row--group-start {
   --chat-row-pad-top: 0.625rem;
+}
+
+/* ── 虚拟滚动 spacer ────────────────────────────────────────────────────────
+   参与阅读列的块流但绝不参与 flex 分配（flex: 0 0 auto + 行内高度）：任何
+   布局算法都不能把它压缩或伸展，滚动几何只交给 useDynamicWindow。
+   守卫：src/styles/chat-surface-v2.virtual.contract.test.ts */
+.chat-virtual-pad {
+  flex: 0 0 auto;
+}
+
+/* 消息跳转目标行：revealMessageTarget 命中后的短时视觉锚（1.6s）——左侧一道
+   accent 内嵌条，与 chat-surface-v2 的选中/引用语汇同族，不引入新色。 */
+.chat-turn-row--message-target {
+  box-shadow: inset 2px 0 0 0 color-mix(in srgb, var(--accent) 52%, transparent);
 }
 </style>

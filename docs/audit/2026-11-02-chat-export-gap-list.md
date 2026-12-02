@@ -2,7 +2,7 @@
 
 > 范围：用户上传的 13 份 Trae 会话导出 + Trae 本机未导出记录 + 仓库真实代码对账。
 > 只读：未改 `webui/src`、`core/src`，未 commit/stash/切分支，未新增依赖，未跑长时间全量构建。
-> 机读版：[`2026-11-02-chat-export-gap-list.json`](2026-11-02-chat-export-gap-list.json)；Trae 探测证据：`PROBE-EVIDENCE.md`：`trae-export-2026-11-02/PROBE-EVIDENCE.md`（本机工作记录，未随仓库发布）。
+> 机读版：`[`2026-11-02-chat-export-gap-list.json`](2026-11-02-chat-export-gap-list.json)`；Trae 探测证据：`PROBE-EVIDENCE.md`：`trae-export-2026-11-02/PROBE-EVIDENCE.md`（本机工作记录，未随仓库发布）。
 
 ---
 

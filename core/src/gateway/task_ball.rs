@@ -587,16 +587,17 @@ mod tests {
     use crate::events::EventBus;
     use crate::persistence::config::Config;
     use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
-    use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+    use std::sync::{Arc, Mutex};
     use std::time::Instant;
 
-    /// 进程内注册表是全局可变状态：用例必须串行，否则「已读后不再返回」这类断言
-    /// 会被兄弟用例的 push 打乱（同 `local_hub_contract_tests` 的教训）。
-    fn gate() -> MutexGuard<'static, ()> {
-        static G: OnceLock<Mutex<()>> = OnceLock::new();
-        G.get_or_init(|| Mutex::new(()))
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+    /// 串行闸：`task_ball` 的状态（注册表 + 全局宿主槽位）是进程级全局可变状态，
+    /// 用例并行会互相打乱（同 `local_hub_contract_tests` 的教训）。
+    /// 必须与 `methods.rs` 的 taskBall 契约测试共用进程唯一串行闸
+    /// [`crate::tests::test_serialization`]：那边的用例会 `install_permissive_host()`，
+    /// 这边的 `ctx()` 会 `clear_host()`，两把锁并行时宿主会被对端中途清掉
+    /// （实测 `taskBall.show` 报 `HOST_UNAVAILABLE`）。
+    fn gate() -> tokio::sync::MutexGuard<'static, ()> {
+        crate::tests::test_serialization::lock_blocking()
     }
 
     fn ctx() -> GatewayContext {

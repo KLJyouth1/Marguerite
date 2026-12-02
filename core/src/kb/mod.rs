@@ -13,15 +13,22 @@ pub mod gateway;
 pub mod graph;
 pub mod hybrid;
 pub mod integrity;
+pub mod knowledge_card;
 pub mod project_graph;
 pub mod store;
 pub mod wiki;
 
 pub use denoiser::{filter_documents, noise_reason, NoiseReport};
-pub use graph::{Edge, KnowledgeGraph, RelationKind};
+pub use graph::{
+    Edge, KnowledgeGraph, PatternTripleExtractor, RelationKind, Triple, TripleExtractor,
+    TripleOrigin,
+};
 pub use hybrid::{HybridResult, HybridRetriever};
 pub use integrity::{
     audit, audit_sources, IntegrityReport, SourceAuditReport, SourceDrift, SourceVerdict,
+};
+pub use knowledge_card::{
+    lint_cards, render_markdown, supersede, KnowledgeCard, KnowledgeLayer, LintIssue, LintKind,
 };
 pub use store::{apply_changes, ApplyReport, KbSource, KnowledgeBase, RetrievalResult};
 pub use wiki::{generate as generate_repo_wiki, WikiReport, WIKI_TAG};

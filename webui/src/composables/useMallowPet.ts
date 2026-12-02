@@ -1,7 +1,14 @@
 // useMallowPet.ts — Mallow 桌宠的状态机与窗口行为（纯逻辑层，不依赖 Tauri）。
 //
-// 状态：staged，未推送，未在真实桌面跑过；Rust 侧见 gui/src-tauri/src/mallow_pet.rs（未编译）。
+// 状态：已上桥；未在真实桌面跑过；Rust 侧见 gui/src-tauri/src/mallow_pet.rs（已合入 lib.rs，未编译）。
 // 设计见 `mallow-pet-design-2026-11-30.md`。
+//
+// Mallow 升级（2026-11-30，第 4 路：桌宠与聊天页集成）：
+// - 状态文案扩到全项目统一的 15 态（见 MALLOW_PET_STATE_LABELS）。
+// - 新增短暂表达态（transient）：摸摸头 petted、早上打招呼 greeting——
+//   只由真实事件触发（真实点击 / 真实本地时钟），到期自动回落到之前的状态。
+// - 深夜 dozing 是粘性态：23–5 点打开时进入，直到下一个真实事件才离开。
+// - 其余既有 API（prefs、位置、事件类型）保持兼容，只加不改。
 //
 // 诚实规则（全任务质量门，见 REVIEW.md §8）：
 // - 娃娃只映射真实 Agent 事件。没有事件时就是待机（idle），绝不凭空
@@ -28,8 +35,45 @@ export const MALLOW_PET_EDGE_MARGIN_PX = 24
 export const MALLOW_PET_DONE_DWELL_MS = 4000
 export const MALLOW_PET_CELEBRATE_DWELL_MS = 3000
 
+/** 摸摸头 petted 的停留时长：点娃娃后眯眼笑 1.5 秒再回落。 */
+export const MALLOW_PET_PAT_MS = 1500
+/** 早上打招呼 greeting 的停留时长：2 秒后回落到之前的状态。 */
+export const MALLOW_PET_GREETING_MS = 2000
+/** 打招呼时段：早上 6–10 点（含 10 点，与 useMallowGrowth.greetingForHour 的 morning 一致）。 */
+export const MALLOW_PET_GREETING_HOUR_START = 6
+export const MALLOW_PET_GREETING_HOUR_END = 10
+/** 深夜时段：23–5 点（含 5 点，与 useMallowGrowth.shouldRemindRest 一致）。 */
+export const MALLOW_PET_LATE_NIGHT_START_HOUR = 23
+export const MALLOW_PET_LATE_NIGHT_END_HOUR = 5
+/** 深夜提醒文案：只显示一次，不骚扰。 */
+export const MALLOW_PET_LATE_NIGHT_REMINDER = '夜深了，早点休息'
+
+/** 早上 6–10 点（含端点）是否打招呼；非法小时返回 false。 */
+export function isMallowGreetingHour(hour: number): boolean {
+  return (
+    typeof hour === 'number' &&
+    Number.isInteger(hour) &&
+    hour >= 0 &&
+    hour <= 23 &&
+    hour >= MALLOW_PET_GREETING_HOUR_START &&
+    hour <= MALLOW_PET_GREETING_HOUR_END
+  )
+}
+
+/** 深夜 23–5 点（含端点）是否提醒休息；非法小时返回 false。 */
+export function isMallowLateNightHour(hour: number): boolean {
+  return (
+    typeof hour === 'number' &&
+    Number.isInteger(hour) &&
+    hour >= 0 &&
+    hour <= 23 &&
+    (hour >= MALLOW_PET_LATE_NIGHT_START_HOUR || hour <= MALLOW_PET_LATE_NIGHT_END_HOUR)
+  )
+}
+
 export const MALLOW_PET_MODES: readonly ModeId[] = ['video', 'coding', 'office', 'home']
 
+/** 全项目统一的 15 态文案（穷举，与 DollCompanion.vue 的 DollState 一一对应）。 */
 export const MALLOW_PET_STATE_LABELS: Record<DollState, string> = {
   idle: '待机',
   listening: '倾听中',
@@ -38,6 +82,14 @@ export const MALLOW_PET_STATE_LABELS: Record<DollState, string> = {
   done: '已完成',
   error: '出错了',
   celebrating: '庆祝',
+  looking: '在看你呢',
+  puzzled: '有点困惑',
+  dozing: '打盹中',
+  petted: '被摸摸头，好开心',
+  proud: '有点小骄傲',
+  shy: '有点害羞',
+  greeting: '在打招呼',
+  attentive: '认真听着',
 }
 
 /** 宿主喂给桌宠的真实 Agent 事件。来源只能是主窗口 / 网关的真实任务流。 */
@@ -220,6 +272,12 @@ export interface UseMallowPet {
   /** 最近一次被接受的真实事件；DND 丢弃的事件不进这里。 */
   lastEvent: Ref<MallowPetAgentEvent | null>
   applyAgentEvent: (event: MallowPetAgentEvent | null | undefined) => MallowPetAgentEventOutcome
+  /** 真实点击摸摸头：切 petted MALLOW_PET_PAT_MS 后回落到之前的状态；勿扰时返回 false 且不变。 */
+  pat: () => boolean
+  /** 真实本地时钟在早上 6–10 点时切 greeting MALLOW_PET_GREETING_MS 后回落；否则返回 false。 */
+  greetIfMorning: (hour: number) => boolean
+  /** 真实本地时钟在深夜 23–5 点时切 dozing（粘性，直到下一个真实事件）；否则返回 false。 */
+  restIfLateNight: (hour: number) => boolean
   clearError: () => boolean
   setMode: (mode: ModeId | unknown) => boolean
   setDnd: (dnd: boolean) => void
@@ -265,11 +323,72 @@ export function useMallowPet(options: UseMallowPetOptions = {}): UseMallowPet {
   let dwellTimer: ReturnType<typeof setTimeout> | null = null
   let dragOffset: PetPosition | null = null
 
+  // 短暂表达态（petted / greeting）的回落目标：只记“进入表达态之前”的
+  // 真实状态；表达态期间再次触发只续期，不把表达态本身当成回落目标。
+  let transientTimer: ReturnType<typeof setTimeout> | null = null
+  let transientFallback: DollState | null = null
+
   function clearDwellTimer(): void {
     if (dwellTimer !== null) {
       clearTimeout(dwellTimer)
       dwellTimer = null
     }
+  }
+
+  function clearTransientTimer(): void {
+    if (transientTimer !== null) {
+      clearTimeout(transientTimer)
+      transientTimer = null
+    }
+    transientFallback = null
+  }
+
+  /** 进入短暂表达态 ms 毫秒，到期回落到进入前的真实状态。
+   *  若回落目标是 done / celebrating，按原 dwell 重新计时（表情停留，
+   *  不是二次断言“任务完成了”）。 */
+  function beginTransientState(next: DollState, ms: number): void {
+    if (transientTimer !== null) {
+      // 已在表达态里：只续期，回落目标保持第一次进入前的真实状态。
+      clearTimeout(transientTimer)
+      transientTimer = null
+    } else {
+      transientFallback = dollState.value
+      clearDwellTimer()
+    }
+    dollState.value = next
+    transientTimer = setTimeout(() => {
+      transientTimer = null
+      const fallback = transientFallback ?? 'idle'
+      transientFallback = null
+      dollState.value = fallback
+      if (fallback === 'done') armDwell(MALLOW_PET_DONE_DWELL_MS)
+      else if (fallback === 'celebrating') armDwell(MALLOW_PET_CELEBRATE_DWELL_MS)
+    }, ms)
+  }
+
+  /** 真实点击摸摸头：petted 1.5 秒后回落。勿扰时不反应（不调、不记）。 */
+  function pat(): boolean {
+    if (dnd.value) return false
+    beginTransientState('petted', MALLOW_PET_PAT_MS)
+    return true
+  }
+
+  /** 真实本地时钟在早上 6–10 点：greeting 2 秒后回落；其他时段 / 勿扰 / 当前不是待机返回 false。
+   *  打招呼绝不遮住一个真实状态（例如 error）：只有待机时才打招呼。 */
+  function greetIfMorning(hour: number): boolean {
+    if (dnd.value || dollState.value !== 'idle' || !isMallowGreetingHour(hour)) return false
+    beginTransientState('greeting', MALLOW_PET_GREETING_MS)
+    return true
+  }
+
+  /** 真实本地时钟在深夜 23–5 点：进入粘性 dozing，直到下一个真实事件；
+   *  其他时段 / 勿扰 / 当前不是待机返回 false。提醒文案由组件层显示一次。 */
+  function restIfLateNight(hour: number): boolean {
+    if (dnd.value || dollState.value !== 'idle' || !isMallowLateNightHour(hour)) return false
+    clearTransientTimer()
+    clearDwellTimer()
+    dollState.value = 'dozing'
+    return true
   }
 
   /** 新事件到达即清掉旧的 dwell 计时；done/celebrating 到期回 idle。 */
@@ -299,6 +418,8 @@ export function useMallowPet(options: UseMallowPetOptions = {}): UseMallowPet {
     if (dnd.value) {
       return { applied: false, reason: 'do-not-disturb', state: dollState.value }
     }
+    // 真实事件到达：短暂表达态立即让位，不等它自然回落。
+    clearTransientTimer()
     clearDwellTimer()
     const next = EVENT_TO_STATE[event.type as MallowPetAgentEventType]
     dollState.value = next
@@ -312,6 +433,7 @@ export function useMallowPet(options: UseMallowPetOptions = {}): UseMallowPet {
    *  不是“任务好了”：下一次真实事件来之前娃娃回到待机，不伪造完成。 */
   function clearError(): boolean {
     if (dollState.value !== 'error') return false
+    clearTransientTimer()
     clearDwellTimer()
     dollState.value = 'idle'
     return true
@@ -329,7 +451,8 @@ export function useMallowPet(options: UseMallowPetOptions = {}): UseMallowPet {
   function setDnd(next: boolean): void {
     dnd.value = next
     if (next) {
-      // 进勿扰立即静止：清掉 dwell、回到待机；进行中的事件不补发。
+      // 进勿扰立即静止：清掉 dwell 与短暂表达态、回到待机；进行中的事件不补发。
+      clearTransientTimer()
       clearDwellTimer()
       dollState.value = 'idle'
     }
@@ -375,6 +498,7 @@ export function useMallowPet(options: UseMallowPetOptions = {}): UseMallowPet {
   }
 
   function dispose(): void {
+    clearTransientTimer()
     clearDwellTimer()
     dragging.value = false
     dragOffset = null
@@ -390,6 +514,9 @@ export function useMallowPet(options: UseMallowPetOptions = {}): UseMallowPet {
     statusText,
     lastEvent,
     applyAgentEvent,
+    pat,
+    greetIfMorning,
+    restIfLateNight,
     clearError,
     setMode,
     setDnd,

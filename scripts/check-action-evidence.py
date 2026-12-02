@@ -116,6 +116,7 @@ FILE_VERBS = {"download", "upload", "synccontent", "record", "export"}
 METHOD_TOKEN_CLASS = {
     "workspaces.open": "file",
     "poker.start": "exec",
+    "review.start": "exec",
     "memory.import.start": "exec",
     "desktop.attach": "exec",
     "desktop.launch": "exec",

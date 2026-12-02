@@ -15,9 +15,34 @@
  * - invoke 失败 / 超时 / 返回体非法时， outcome.ok 为 false，result 为
  *   全 `unchecked`，reason 写明原因——失败绝不写成 `missing`；
  * - 后端某目标返回空 checks 时，合并保留前端既有清单（不凭空清掉）；
- * - 不在 Tauri 壳内运行时 invoke 会抛错，同样走失败分支（保持 unchecked）。
+ * - 不在 Tauri 壳内运行时没有 `window.__TAURI__`，默认 invoke 直接 reject，
+ *   同样走失败分支（保持 unchecked）。
  */
-import { invoke as tauriInvoke } from '@tauri-apps/api/core'
+
+/**
+ * 默认 invoke：走运行时注入的 `window.__TAURI__` 全局（Tauri v2 +
+ * `withGlobalTauri`，与 TitleBarControls / PetOverlayView 的既有探测一致）。
+ * web 包刻意不安装 `@tauri-apps/api`（静态导入会让 `vite build` 失败）；
+ * 壳外没有该全局 → reject，由 probeToolchains 的 catch 走失败分支。
+ */
+function defaultInvoke(
+  command: string,
+  args?: Record<string, unknown>,
+): Promise<unknown> {
+  const scope = window as unknown as {
+    __TAURI__?: {
+      core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> }
+    }
+  }
+  const core = scope.__TAURI__?.core
+  const invokeFn = core?.invoke
+  if (typeof invokeFn !== 'function') {
+    return Promise.reject(
+      new Error('toolchain_probe unavailable: not inside the Tauri shell'),
+    )
+  }
+  return invokeFn.call(core, command, args)
+}
 
 export type ToolchainProbeTargetId = 'android' | 'wechat' | 'ios' | 'web'
 
@@ -46,7 +71,7 @@ export interface ToolchainProbeResult {
   targets: ToolchainProbeTarget[]
 }
 
-/** 可注入的 invoke（测试用假 invoke；默认用 @tauri-apps/api 的真 invoke）。 */
+/** 可注入的 invoke（测试用假 invoke；默认走 `window.__TAURI__` 全局）。 */
 export type ToolchainProbeInvoke = (
   command: string,
   args?: Record<string, unknown>,
@@ -176,7 +201,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 export async function probeToolchains(
   options: ToolchainProbeOptions = {},
 ): Promise<ToolchainProbeOutcome> {
-  const invokeFn = options.invoke ?? tauriInvoke
+  const invokeFn = options.invoke ?? defaultInvoke
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   try {
     const raw = await withTimeout(invokeFn(PROBE_COMMAND), timeoutMs)

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * OfficeStudio.fullAuthorization.test.ts — vitest + @vue/test-utils.
  *
@@ -12,6 +13,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
+import i18n from '@/i18n'
 import OfficeStudio from './OfficeStudio.vue'
 import {
   FULL_AUTHORIZATION_AUDIT_KEY,
@@ -66,7 +68,7 @@ type OfficeVm = {
 }
 
 function mountStudio() {
-  return mount(OfficeStudio, { props: { initialDocType: 'enterprise' } })
+  return mount(OfficeStudio, { props: { initialDocType: 'enterprise' }, global: { plugins: [i18n] } })
 }
 
 function presetEnabled(): void {

@@ -12,7 +12,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { detectWebGL } from '@/components/pet/detectPetRuntime'
+import { detectWebGL } from '@/utils/webglCapability'
 import CacheStrip from '@/components/chat/CacheStrip.vue'
 import { IslandGameScene, type IslandGameTier, type SceneHud } from '@/components/island/game/IslandGameScene'
 import { useEngineBridge } from '@/components/island/game/useEngineBridge'

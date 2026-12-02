@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-11-25T03:53:59.489Z",
-  "source": "http://127.0.0.1:56623",
-  "apiBase": "http://127.0.0.1:18899",
+  "generatedAt": "2026-12-02T08:34:07.630Z",
+  "source": "http://127.0.0.1:63306",
+  "apiBase": "http://127.0.0.1:18793",
   "pages": [
     {
       "label": "market-1440",
@@ -51,11 +51,16 @@
       "navMarket": true,
       "navAssets": true,
       "grid": true,
-      "items": 4,
-      "gridText": "作免费作品v1.0.0石英 · 运营仪表盘原型一块能讲清楚业务的深色数据界面：KPI、趋势、漏斗、留存与商品表都在同一套节奏里。仪表盘数据可视化SaaS免费查看交付 →作免费作品v1.0.0雾岛 · 交互叙事场景一座会随滚动呼吸的雾中岛屿：轻量视差、章节式叙事，没有视频与外部依赖。交互叙事视差场景设计免费查看交付 →设",
+      "items": 1,
+      "gridText": "没有符合条件的作品换个分类或清空搜索；没有真实目录时就保持空态。",
       "bridgeHeld": true,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "label": "ecosystem-390",
@@ -69,11 +74,16 @@
       "navMarket": true,
       "navAssets": true,
       "grid": true,
-      "items": 4,
-      "gridText": "作免费作品v1.0.0石英 · 运营仪表盘原型一块能讲清楚业务的深色数据界面：KPI、趋势、漏斗、留存与商品表都在同一套节奏里。仪表盘数据可视化SaaS免费查看交付 →作免费作品v1.0.0雾岛 · 交互叙事场景一座会随滚动呼吸的雾中岛屿：轻量视差、章节式叙事，没有视频与外部依赖。交互叙事视差场景设计免费查看交付 →设",
+      "items": 1,
+      "gridText": "没有符合条件的作品换个分类或清空搜索；没有真实目录时就保持空态。",
       "bridgeHeld": true,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "label": "assets-1440",
@@ -87,14 +97,18 @@
       "navMarket": true,
       "navAssets": true,
       "status": "",
-      "empty": "后台已连接：/api/assets 返回 5 个已审核资产，下载地址直接指向后台。",
+      "empty": "资产接口失败：/api/assets 返回 HTTP 401。本页保持空态，不显示任何虚构条目。",
       "emptyVisible": true,
       "catalogCards": 0,
       "detailLinks": 0,
-      "assetCards": 5,
+      "assetCards": 0,
       "bridgeHeld": true,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "label": "assets-390",
@@ -108,15 +122,19 @@
       "navMarket": true,
       "navAssets": true,
       "status": "",
-      "empty": "后台已连接：/api/assets 返回 5 个已审核资产，下载地址直接指向后台。",
+      "empty": "资产接口失败：/api/assets 返回 HTTP 401。本页保持空态，不显示任何虚构条目。",
       "emptyVisible": true,
       "catalogCards": 0,
       "detailLinks": 0,
-      "assetCards": 5,
+      "assetCards": 0,
       "bridgeHeld": true,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     }
   ],
-  "pass": true
+  "pass": false
 }

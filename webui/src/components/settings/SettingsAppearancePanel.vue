@@ -22,6 +22,10 @@ import { useRouterVisualEffectsPreference } from '@/composables/useRouterVisualE
 import { useComposerFloatingPreference } from '@/composables/useComposerFloatingPreference'
 import { ambience, ambienceState } from '@/composables/useAmbience'
 import GlassLab from '@/components/settings/GlassLab.vue'
+import MallowSettingsToggle from '@/components/marguerite/MallowSettingsToggle.vue'
+import { getTauriInvoke } from '@/utils/tauriBridge'
+
+const tauriInvoke = getTauriInvoke()
 import {
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
@@ -639,6 +643,11 @@ onBeforeUnmount(stopCustomStepRepeat)
         />
       </div>
     </div>
+
+    <!-- Mallow 桌宠开关：设置页此前 0 引用（闭环审计 A-04）。
+         invoke 走 window.__TAURI__ 桥（webui 无 @tauri-apps/api 依赖），
+         不在桌面壳里时组件只写偏好并明示下次启动生效。 -->
+    <MallowSettingsToggle :invoke="tauriInvoke" />
   </section>
 </template>
 

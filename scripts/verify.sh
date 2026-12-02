@@ -267,9 +267,10 @@ check_core_build() {
 # 发布的 third_party/plugin-examples，缺失时登记 [SKIP]（跳过 ≠ 通过）。
 # macro_live 故意不选（需要真实 API key）；perf 是性能基准，仅手动跑（scripts/bench）。
 check_core_integration_tests() {
-  # main_agent_capability_upgrade 钉住三态、脱敏与产物真实性；与 Python strict
-  # 用例共用同一个 run_check（不新增顶层检查项，38 项对账不变）。
-  local tests="e2e plugin_manifest_gate plugin_patch_gate tui_model_panel main_agent_capability_upgrade"
+  # main_agent_capability_upgrade 的三态、脱敏与产物真实性由同 run_check 内的
+  # scripts/test_main_agent_capability_upgrade.py 覆盖（与 Python strict 用例共用，
+  # 不新增顶层检查项）；cargo 侧只跑真实存在的集成测试目标。
+  local tests="e2e plugin_manifest_gate plugin_patch_gate tui_model_panel"
   local args=()
   local t
   for t in $tests; do args+=(--test "$t"); done
@@ -361,7 +362,7 @@ PYENGINE_PY_MODULES=(pytest anyio httpx structlog typer rich pydantic websockets
 WORKBENCH_PY_MODULES=(pytest fastapi httpx pydantic)
 # server/requirements.txt 的硬依赖（可 import 部分）。`python_multipart` 是分发名
 # `python-multipart` 的模块名：app/main.py 用了 File/Form/UploadFile，缺它建路由即报错。
-SERVER_PY_MODULES=(pytest fastapi starlette pydantic httpx uvicorn cryptography python_multipart)
+SERVER_PY_MODULES=(pytest fastapi starlette pydantic httpx uvicorn cryptography python_multipart tzdata)
 
 PY=""
 PY_REASON=""

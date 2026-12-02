@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * useMcpAuthorization.test.ts — MCP 授权诚实状态机的测试。
  *

@@ -11,7 +11,7 @@
  * 同一档 low，中端机只能在「全开」与「全关」之间二选一（与桌宠修复前的缺陷同类）。
  */
 
-import { detectWebGL } from '../pet/detectPetRuntime'
+import { detectWebGL } from '../../utils/webglCapability'
 import type { IslandQualityTier } from './islandSpec'
 
 export type IslandRuntimeQuality = IslandQualityTier | 'fallback'

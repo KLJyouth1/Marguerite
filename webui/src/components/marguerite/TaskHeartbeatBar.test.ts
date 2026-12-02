@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * TaskHeartbeatBar.test.ts — 预定任务、Heartbeat、今日列表。
  *
@@ -5,12 +6,13 @@
  *
  * Run: `npm run test:unit -- TaskHeartbeatBar`（独立 harness，见 review/harness）。
  */
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
+import zhHans from '@/locales/zh-Hans.json'
 import TaskHeartbeatBar from './TaskHeartbeatBar.vue'
 
 const NOW = Date.parse('2026-11-30T12:00:00+08:00')
-const THIRTY_MIN = 30 * 60_000
 
 function mountBar(props: Record<string, unknown> = {}) {
   return mount(TaskHeartbeatBar, {
@@ -31,8 +33,14 @@ function mountBar(props: Record<string, unknown> = {}) {
       ],
       ...props,
     },
+    global: { plugins: [i18n] },
   })
 }
+
+beforeEach(() => {
+  i18n.global.setLocaleMessage('zh-Hans', zhHans)
+  i18n.global.locale.value = 'zh-Hans'
+})
 
 describe('TaskHeartbeatBar — 渲染', () => {
   it('预定任务计数与状态如实渲染', () => {
@@ -45,7 +53,11 @@ describe('TaskHeartbeatBar — 渲染', () => {
   it('Heartbeat 显示间隔、上次运行与下次运行', () => {
     const wrapper = mountBar()
     expect(wrapper.find('[data-testid="heartbeat-interval"]').text()).toContain('每 30 分钟')
-    expect(wrapper.find('[data-testid="heartbeat-last-run"]').text()).toContain('11:20')
+    // 组件按进程本地时区显示；测试进程的时区并不固定（可能不是 +08:00），
+    // 期望值必须由同一输入按同一规则推出，不能写死“11:20”。
+    const lastRunLocal = new Date('2026-11-30T11:20:00+08:00')
+    const expectedLastRun = `${lastRunLocal.getMonth() + 1}月${lastRunLocal.getDate()}日 ${String(lastRunLocal.getHours()).padStart(2, '0')}:${String(lastRunLocal.getMinutes()).padStart(2, '0')}`
+    expect(wrapper.find('[data-testid="heartbeat-last-run"]').text()).toContain(expectedLastRun)
     // 上次 11:20 + 30 分钟 = 11:50，已过期（now 12:00）→ 即将运行
     expect(wrapper.find('[data-testid="heartbeat-next-run"]').text()).toContain('即将运行')
   })

@@ -9,7 +9,7 @@
     <ul v-if="report.findings.length" class="gate-report__list">
       <li v-for="(f, i) in report.findings" :key="i" :class="'v-' + f.verdict">
         <span class="gate-report__v">{{ verdictLabel(f.verdict) }}</span>
-        <b>{{ f.element }}</b>{{ t('gateReport.findingSeparator') }}{{ f.detail }}
+        <b>{{ f.element }}</b>{{ t('gateReport.findingSeparator') }} {{ f.detail }}
       </li>
     </ul>
   </div>

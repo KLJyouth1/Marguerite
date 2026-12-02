@@ -44,5 +44,18 @@ def grant_plan(connection, *, org_id: str, plan, source_type: str, source_id: st
                 WHERE org_id=? AND unit=? AND period_start_ms=?""",
                 (amount, at_ms, org_id, unit, balance["period_start_ms"]),
             )
+            # 上限必须覆盖总额度：先建行的上限来自第一条权益（如注册试用 300_000），
+            # 后续购买只加 granted 不抬上限，额度会消费不到。只抬不降；单权益时
+            # granted 与 hard_limit 本就相等，是空操作。
+            row = connection.execute(
+                "SELECT granted,hard_limit FROM mt_quota_balances WHERE org_id=? AND unit=? AND period_start_ms=?",
+                (org_id, unit, balance["period_start_ms"]),
+            ).fetchone()
+            if row is not None and int(row["hard_limit"]) < int(row["granted"]):
+                connection.execute(
+                    """UPDATE mt_quota_balances SET hard_limit=?,updated_at_ms=?
+                    WHERE org_id=? AND unit=? AND period_start_ms=?""",
+                    (int(row["granted"]), at_ms, org_id, unit, balance["period_start_ms"]),
+                )
         result[unit] = amount
     return result

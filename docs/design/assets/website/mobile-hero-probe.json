@@ -1,9 +1,9 @@
 {
   "emulation": "390x844 / isMobile / hasTouch / 4x CPU",
-  "probeElapsedMs": 2901,
-  "dismissedBy": "auto-clock (tap did not dismiss within 250ms)",
-  "splashAfterTap": true,
-  "bodyLockedAfterTap": true,
+  "probeElapsedMs": 5365,
+  "dismissedBy": "touch",
+  "splashAfterTap": false,
+  "bodyLockedAfterTap": false,
   "scrollBefore": 0,
   "scrollAfter": 225,
   "scrollDelta": 225,

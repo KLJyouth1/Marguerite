@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mallow-pet-toggle"
+description = "Enables the mallow_pet_toggle command without any pre-configured scope."
+commands.allow = ["mallow_pet_toggle"]
+
+[[permission]]
+identifier = "deny-mallow-pet-toggle"
+description = "Denies the mallow_pet_toggle command without any pre-configured scope."
+commands.deny = ["mallow_pet_toggle"]

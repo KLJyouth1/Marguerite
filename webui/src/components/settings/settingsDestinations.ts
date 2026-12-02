@@ -43,6 +43,9 @@ export const DESTINATION_SECTIONS: DestinationSection[] = [
           // 工作流/导演台」。登记到这里后，设置 → 工作区 与 ⌘K 均可直达。
           { path: '/studio', icon: 'play', workspace: true },
           { path: '/design', icon: 'image', workspace: true },
+          // 三模式中枢（视频/编程/办公）：路由 nav:'primary'，此前既没登记进
+          // 设置分区、链接又写成 '/modes/:mode?'，等于从界面上进不去。
+          { path: '/modes', icon: 'mode', workspace: true },
           { path: '/editor', icon: 'fileCode', workspace: true },
           { path: '/terminal', icon: 'command', workspace: true },
           { path: '/browser-cockpit', icon: 'appWindow', workspace: true },
@@ -139,6 +142,9 @@ export const DESTINATION_SECTIONS: DestinationSection[] = [
           { path: '/island', icon: 'blocks' },
           { path: '/island-game', icon: 'play' },
           { path: '/device-twin', icon: 'blocks' },
+          // Mallow 桌宠页（/pet，Extras 组）：随 muse-bridge 上桥，登记后设置与
+          // ⌘K 都能直达；桌宠本体仍在 Tauri 独立窗口里由 mallow_pet_show 管。
+          { path: '/pet', icon: 'sparkles' },
         ],
       },
     ],

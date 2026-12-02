@@ -16,14 +16,14 @@
     class="task-bar"
     :data-mode="mode"
     :style="cssVars"
-    aria-label="任务与心跳"
+    :aria-label="t('taskHeartbeatBar.x111')"
   >
     <!-- 预定任务：对应截图 2 右侧“2项预定任务”。 -->
-    <section class="task-bar__section" aria-label="预定任务">
+    <section class="task-bar__section" :aria-label="t('taskHeartbeatBar.x112')">
       <h3 class="task-bar__title">
-        预定任务
+{{ t('taskHeartbeatBar.x113') }}
         <span class="task-bar__count" data-testid="heartbeat-scheduled-count">
-          {{ scheduledTasks.length }} 项
+          {{ scheduledTasks.length }} {{ t('taskHeartbeatBar.x114') }}
         </span>
       </h3>
       <ul v-if="scheduledTasks.length" class="task-bar__list">
@@ -44,35 +44,35 @@
             :disabled="task.status === 'running'"
             @click="onRunNow(task.id)"
           >
-            立即运行
+{{ t('cronSkills.list.runNow') }}
           </button>
         </li>
       </ul>
-      <p v-else class="task-bar__empty">没有预定任务。</p>
+      <p v-else class="task-bar__empty">{{ t('taskHeartbeatBar.x115') }}</p>
     </section>
 
     <!-- Heartbeat：对应截图 2 右侧“Heartbeat 每 30 分钟”。 -->
     <section class="task-bar__section" aria-label="Heartbeat">
       <h3 class="task-bar__title">Heartbeat</h3>
       <p class="task-bar__heartbeat-line" data-testid="heartbeat-interval">
-        每 {{ heartbeat.intervalMinutes }} 分钟
-        <span v-if="!heartbeat.enabled">（已暂停）</span>
+{{ t('taskHeartbeatBar.x116') }} {{ heartbeat.intervalMinutes }} {{ t('cronSkills.panel.minutes') }}
+        <span v-if="!heartbeat.enabled">{{ t('taskHeartbeatBar.x117') }}</span>
       </p>
       <p class="task-bar__heartbeat-line" data-testid="heartbeat-last-run">
-        上次运行：{{ heartbeat.lastRunAt ? formatTime(heartbeat.lastRunAt) : '尚未运行过' }}
+        上次运行：{{ heartbeat.lastRunAt ? formatTime(heartbeat.lastRunAt) : t('taskHeartbeatBar.x118') }}
       </p>
       <p class="task-bar__heartbeat-line" data-testid="heartbeat-next-run">
-        下次运行：{{ nextRunText }}
+{{ t('taskHeartbeatBar.x119') }} {{ nextRunText }}
       </p>
       <button
         type="button"
         class="task-bar__heartbeat-now"
         data-testid="heartbeat-fire-now"
         :disabled="!heartbeat.enabled || !heartbeatDue"
-        :title="heartbeatDue ? '立即运行一次心跳' : '未到心跳间隔，请稍后再试'"
+        :title="heartbeatDue ? t('taskHeartbeatBar.x120') : t('taskHeartbeatBar.x121')"
         @click="onHeartbeatNow"
       >
-        立即运行心跳
+{{ t('taskHeartbeatBar.x122') }}
       </button>
       <button
         type="button"
@@ -81,16 +81,16 @@
         :aria-pressed="heartbeat.enabled"
         @click="onToggleHeartbeat"
       >
-        {{ heartbeat.enabled ? '暂停心跳' : '恢复心跳' }}
+        {{ heartbeat.enabled ? t('taskHeartbeatBar.x123') : t('taskHeartbeatBar.x124') }}
       </button>
     </section>
 
     <!-- 今日任务：对应截图 2 右侧“今天”列表。 -->
-    <section class="task-bar__section" aria-label="今天的任务">
+    <section class="task-bar__section" :aria-label="t('taskHeartbeatBar.x125')">
       <h3 class="task-bar__title">
-        今天
+{{ t('chat.daySep.today') }}
         <span class="task-bar__count" data-testid="heartbeat-today-count">
-          {{ doneToday }} / {{ todayTasks.length }} 已完成
+          {{ doneToday }} / {{ todayTasks.length }} {{ t('workbench.goal.status.completed') }}
         </span>
       </h3>
       <ul v-if="todayTasks.length" class="task-bar__list">
@@ -107,7 +107,7 @@
             class="task-bar__today-toggle"
             :data-testid="`heartbeat-today-toggle-${task.id}`"
             :aria-pressed="task.done"
-            :aria-label="task.done ? `标记未完成：${task.title}` : `标记已完成：${task.title}`"
+            :aria-label="task.done ? t('taskHeartbeatBar.markUndone', { title: task.title }) : t('taskHeartbeatBar.markDone', { title: task.title })"
             @click="onToggleToday(task.id)"
           >
             {{ task.done ? '✓' : '○' }}
@@ -117,7 +117,7 @@
           <span v-if="task.time" class="task-bar__item-time">{{ task.time }}</span>
         </li>
       </ul>
-      <p v-else class="task-bar__empty">今天还没有任务。</p>
+      <p v-else class="task-bar__empty">{{ t('taskHeartbeatBar.x126') }}</p>
     </section>
   </aside>
 </template>
@@ -130,6 +130,9 @@ import type { ModeId } from './tokens'
 import { nextHeartbeatAt, shouldFireHeartbeat } from '../../composables/useAgentControl'
 import { scheduledStatusLabel } from './taskHeartbeat'
 import type { ScheduledTaskStatus } from './taskHeartbeat'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 export interface ScheduledTask {
   id: string
@@ -246,7 +249,7 @@ function onToggleToday(taskId: string): void {
   background: var(--mode-surface);
   color: var(--mode-ink);
   border: 1px solid var(--mode-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-family: var(--font-body);
 }
 .task-bar__title {
@@ -273,7 +276,7 @@ function onToggleToday(taskId: string): void {
   gap: 4px 10px;
   align-items: baseline;
   border: 1px solid var(--mode-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 10px 12px;
   background: var(--mode-bg);
   font-size: 13px;

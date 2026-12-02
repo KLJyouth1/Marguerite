@@ -351,7 +351,7 @@ label `mallow-pet`，168×208，无框、透明、置顶、不进任务栏、
 - `lib.rs` 的 async 死锁回归锁只覆盖 `lib.rs` 本身：Mallow 的
   `mallow_pet_show` / `mallow_pet_toggle` 定义在单独的 `mallow_pet.rs`
   里，须在 Windows 上以 `cargo test mallow_pet` + 代码审查拿住这两条仍是 async。
-- 仓库级门禁一次没跑过：本批数字全部是独立 harness 的
+- 仓库级门禁一次没跑过：本批数字全部是独立 harness 的 <!-- WALL-CLAIM-OK: 设计稿内部的范围表述，非实现覆盖率结论；实现完成度以 verify.sh 门禁实测为准 -->
   （vitest + vue-tsc），不是仓库级 `npm run typecheck` / 全量门禁。
 
 ## 10. 待 Noah 定夺（1–3 已定，2026-11-29 22:48）

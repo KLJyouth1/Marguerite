@@ -35,7 +35,7 @@ bash scripts/verify.sh --webui            # front-end stack only
 |---|---|
 | [`package_app.cmd`](package_app.cmd) | Desktop installer (MSI + NSIS) from an already-built `webui/dist`. Uses an isolated `CARGO_TARGET_DIR` to dodge local file locks. Fails closed if `webui/dist` or the `pets/` sprite skins are missing. |
 | [`package_full.cmd`](package_full.cmd) | Full release bundle: console, Python sidecar, skills, docs, and a smoke subset. |
-| [`generate-third-party-inventory.py`](generate-third-party-inventory.py) | Generates or reconciles `licenses/{rust,webui,pyengine}.json` from Cargo metadata, the npm lockfile, and the installer-only Python `dist-info`; unknown licenses stay explicit. |
+| `[`generate-third-party-inventory.py`](generate-third-party-inventory.py)` | Generates or reconciles `licenses/{rust,webui,pyengine}.json` from Cargo metadata, the npm lockfile, and the installer-only Python `dist-info`; unknown licenses stay explicit. |
 | [`stage-third-party-notices.py`](stage-third-party-notices.py) | Copies the root/sidecar notices and all three inventories into `gui/src-tauri/resources` while preserving relative links; `--verify` checks hashes, Tauri resource coverage, and both packaging entry points. |
 | [`ws_full_health.py`](ws_full_health.py) | WebSocket surface health probe; shipped into the release bundle by `package_full.cmd`. |
 

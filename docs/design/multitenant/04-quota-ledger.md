@@ -16,7 +16,7 @@ snapshot_net                 = granted - consumed
 一致                         = ledger_net == snapshot_net
 ```
 
-消费流水 delta 为负； granted 与 consumed 均为非负累计值。退款回收写负 delta 并减少 granted，快照净额可因“已消费超过剩余授予”成为负值，后续授予先抵负额，任何消费仍要求 `granted-consumed >= amount`。
+消费流水 delta 为负； granted 与 consumed 均为非负累计值。退款只回收未使用的额度（`recover_grant`：回收量 ≤ granted − consumed，守卫条件 `granted-consumed >= amount`，否则报 409 `QUOTA_REFUND_CONFLICT`），快照净额 `granted − consumed` 永不为负，不存在“后续授予先抵负额”。任何消费仍要求 `granted-consumed >= amount`。注意：这是 token / EDG 配额账本的快照口径，与积分余额无关——积分余额下限为 0、永不为负（结算扣到 0 为止，缺口记入 `mt_deferred_debts`，见计费文档 §13 决定 3），两处“余额”不得混读。
 
 数据库拒绝 UPDATE/DELETE 账本与审计；业务修复只能追加冲正流水，不能改历史。对账任务必须同时按 org、unit、period 比较流水和快照，任何差异都失败，不以快照反改真相源。
 

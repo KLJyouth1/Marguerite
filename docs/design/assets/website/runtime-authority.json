@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-25T03:54:14.250Z",
-  "source": "http://127.0.0.1:56623/index.html",
+  "generatedAt": "2026-12-02T08:34:22.020Z",
+  "source": "http://127.0.0.1:63306/index.html",
   "loading": "same-origin HTTP (Playwright Chromium); no file:// page",
   "cpuThrottle": 4,
   "viewports": [
@@ -10,10 +10,10 @@
         390,
         844
       ],
-      "lcpMs": 640,
+      "lcpMs": 1244,
       "cls": 0,
-      "firstFrameMs": 252,
-      "interactiveMs": 644,
+      "firstFrameMs": 224,
+      "interactiveMs": 1245,
       "overflowX": false,
       "scrollWidth": 390,
       "bodyOverflowY": "auto",
@@ -31,10 +31,10 @@
         768,
         1024
       ],
-      "lcpMs": 884,
+      "lcpMs": 1720,
       "cls": 0,
-      "firstFrameMs": 100,
-      "interactiveMs": 92,
+      "firstFrameMs": 112,
+      "interactiveMs": 87,
       "overflowX": false,
       "scrollWidth": 768,
       "bodyOverflowY": "auto",
@@ -52,10 +52,10 @@
         1024,
         550
       ],
-      "lcpMs": 836,
+      "lcpMs": 216,
       "cls": 0,
-      "firstFrameMs": 88,
-      "interactiveMs": 83,
+      "firstFrameMs": 216,
+      "interactiveMs": 1548,
       "overflowX": false,
       "scrollWidth": 1024,
       "bodyOverflowY": "auto",
@@ -73,10 +73,10 @@
         1440,
         1000
       ],
-      "lcpMs": 792,
+      "lcpMs": 304,
       "cls": 0,
-      "firstFrameMs": 100,
-      "interactiveMs": 750,
+      "firstFrameMs": 304,
+      "interactiveMs": 224,
       "overflowX": false,
       "scrollWidth": 1440,
       "bodyOverflowY": "auto",
@@ -94,10 +94,10 @@
         1920,
         1080
       ],
-      "lcpMs": 940,
+      "lcpMs": 1356,
       "cls": 0,
-      "firstFrameMs": 104,
-      "interactiveMs": 83,
+      "firstFrameMs": 584,
+      "interactiveMs": 477,
       "overflowX": false,
       "scrollWidth": 1920,
       "bodyOverflowY": "auto",
@@ -112,10 +112,10 @@
   ],
   "mobileHero": {
     "emulation": "390x844 / isMobile / hasTouch / 4x CPU",
-    "probeElapsedMs": 2901,
-    "dismissedBy": "auto-clock (tap did not dismiss within 250ms)",
-    "splashAfterTap": true,
-    "bodyLockedAfterTap": true,
+    "probeElapsedMs": 5365,
+    "dismissedBy": "touch",
+    "splashAfterTap": false,
+    "bodyLockedAfterTap": false,
     "scrollBefore": 0,
     "scrollAfter": 225,
     "scrollDelta": 225,
@@ -131,107 +131,107 @@
     ],
     "requests": [
       {
-        "url": "http://127.0.0.1:56623/index.html",
+        "url": "http://127.0.0.1:63306/index.html",
         "resourceType": "document",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/styles.css",
+        "url": "http://127.0.0.1:63306/styles.css",
         "resourceType": "stylesheet",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/nav/nav.css",
+        "url": "http://127.0.0.1:63306/assets/nav/nav.css",
         "resourceType": "stylesheet",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/video/splash-poster.jpg",
+        "url": "http://127.0.0.1:63306/assets/video/splash-poster.jpg",
         "resourceType": "image",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/brand/svg/marguerite-logo-horizontal-dark.svg",
+        "url": "http://127.0.0.1:63306/assets/brand/svg/marguerite-logo-horizontal-dark.svg",
         "resourceType": "image",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/video/hero-poster.jpg",
+        "url": "http://127.0.0.1:63306/assets/video/hero-poster.jpg",
         "resourceType": "image",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/cases/pelican-04-give-back.webp",
+        "url": "http://127.0.0.1:63306/assets/cases/pelican-04-give-back.webp",
         "resourceType": "image",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/pricing.js",
+        "url": "http://127.0.0.1:63306/pricing.js",
         "resourceType": "script",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/motion.js",
+        "url": "http://127.0.0.1:63306/motion.js",
         "resourceType": "script",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/main.js",
+        "url": "http://127.0.0.1:63306/main.js",
         "resourceType": "script",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/brand/quantum/quantum-mark.js",
+        "url": "http://127.0.0.1:63306/assets/brand/quantum/quantum-mark.js",
         "resourceType": "script",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/brand-bloom.js",
+        "url": "http://127.0.0.1:63306/assets/brand-bloom.js",
         "resourceType": "script",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/nav/nav.js",
+        "url": "http://127.0.0.1:63306/assets/nav/nav.js",
         "resourceType": "script",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/ui/chat.webp",
+        "url": "http://127.0.0.1:63306/assets/ui/chat.webp",
         "resourceType": "image",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/ui/settings.webp",
+        "url": "http://127.0.0.1:63306/assets/ui/settings.webp",
         "resourceType": "image",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/ui/pet.webp",
+        "url": "http://127.0.0.1:63306/assets/ui/pet.webp",
         "resourceType": "image",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/cases/pelican-01-ride.webp",
+        "url": "http://127.0.0.1:63306/assets/cases/pelican-01-ride.webp",
         "resourceType": "image",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/video/splash.mp4",
+        "url": "http://127.0.0.1:63306/assets/video/splash.mp4",
         "resourceType": "media",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/video/clip-promo-bg.mp4",
+        "url": "http://127.0.0.1:63306/assets/video/clip-promo-bg.mp4",
         "resourceType": "media",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/api/health",
+        "url": "http://127.0.0.1:63306/api/health",
         "resourceType": "fetch",
         "phase": "initial"
       },
       {
-        "url": "http://127.0.0.1:56623/assets/brand/svg/marguerite-mark-dark.svg",
+        "url": "http://127.0.0.1:63306/assets/brand/svg/marguerite-mark-dark.svg",
         "resourceType": "image",
         "phase": "initial"
       }
@@ -243,7 +243,7 @@
     "navigatorOnLine": false,
     "introInitiallyPresent": true,
     "introExited": true,
-    "lcpMs": 808,
+    "lcpMs": 444,
     "cls": 0,
     "overflowX": false,
     "bodyOverflowY": "auto",
@@ -301,11 +301,16 @@
       "navMarket": true,
       "navAssets": true,
       "grid": true,
-      "items": 4,
-      "gridText": "作免费作品v1.0.0石英 · 运营仪表盘原型一块能讲清楚业务的深色数据界面：KPI、趋势、漏斗、留存与商品表都在同一套节奏里。仪表盘数据可视化SaaS免费查看交付 →作免费作品v1.0.0雾岛 · 交互叙事场景一座会随滚动呼吸的雾中岛屿：轻量视差、章节式叙事，没有视频与外部依赖。交互叙事视差场景设计免费查看交付 →设",
+      "items": 1,
+      "gridText": "没有符合条件的作品换个分类或清空搜索；没有真实目录时就保持空态。",
       "bridgeHeld": true,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "label": "ecosystem-390",
@@ -319,11 +324,16 @@
       "navMarket": true,
       "navAssets": true,
       "grid": true,
-      "items": 4,
-      "gridText": "作免费作品v1.0.0石英 · 运营仪表盘原型一块能讲清楚业务的深色数据界面：KPI、趋势、漏斗、留存与商品表都在同一套节奏里。仪表盘数据可视化SaaS免费查看交付 →作免费作品v1.0.0雾岛 · 交互叙事场景一座会随滚动呼吸的雾中岛屿：轻量视差、章节式叙事，没有视频与外部依赖。交互叙事视差场景设计免费查看交付 →设",
+      "items": 1,
+      "gridText": "没有符合条件的作品换个分类或清空搜索；没有真实目录时就保持空态。",
       "bridgeHeld": true,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "label": "assets-1440",
@@ -337,14 +347,18 @@
       "navMarket": true,
       "navAssets": true,
       "status": "",
-      "empty": "后台已连接：/api/assets 返回 5 个已审核资产，下载地址直接指向后台。",
+      "empty": "资产接口失败：/api/assets 返回 HTTP 401。本页保持空态，不显示任何虚构条目。",
       "emptyVisible": true,
       "catalogCards": 0,
       "detailLinks": 0,
-      "assetCards": 5,
+      "assetCards": 0,
       "bridgeHeld": true,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "label": "assets-390",
@@ -358,14 +372,18 @@
       "navMarket": true,
       "navAssets": true,
       "status": "",
-      "empty": "后台已连接：/api/assets 返回 5 个已审核资产，下载地址直接指向后台。",
+      "empty": "资产接口失败：/api/assets 返回 HTTP 401。本页保持空态，不显示任何虚构条目。",
       "emptyVisible": true,
       "catalogCards": 0,
       "detailLinks": 0,
-      "assetCards": 5,
+      "assetCards": 0,
       "bridgeHeld": true,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     }
   ],
   "productPages": [
@@ -375,18 +393,21 @@
         1440,
         1000
       ],
-      "title": "市场商品 — Marguerite",
-      "status": "数据来自 /api/market/catalog：当前 0 件已上架商品。",
-      "catalogVisible": true,
-      "catalogEmpty": "还没有已上架商品：审核通过并上架后会出现在这里。 回到首页",
-      "errorVisible": false,
+      "title": "加载失败 — Marguerite 市场",
+      "status": "",
+      "catalogVisible": false,
+      "catalogEmpty": "接口已连通，但当前没有已上架商品。这里不补占位条目。",
+      "errorVisible": true,
       "notFoundVisible": false,
       "detailVisible": false,
       "overflowX": false,
       "navMarket": true,
       "navAssets": true,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "label": "product-390",
@@ -394,18 +415,21 @@
         390,
         844
       ],
-      "title": "市场商品 — Marguerite",
-      "status": "数据来自 /api/market/catalog：当前 0 件已上架商品。",
-      "catalogVisible": true,
-      "catalogEmpty": "还没有已上架商品：审核通过并上架后会出现在这里。 回到首页",
-      "errorVisible": false,
+      "title": "加载失败 — Marguerite 市场",
+      "status": "",
+      "catalogVisible": false,
+      "catalogEmpty": "接口已连通，但当前没有已上架商品。这里不补占位条目。",
+      "errorVisible": true,
       "notFoundVisible": false,
       "detailVisible": false,
       "overflowX": false,
       "navMarket": true,
       "navAssets": true,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     }
   ],
   "productStates": {
@@ -429,8 +453,10 @@
         "hasUpdateCompare": false,
         "hasRebuy": false,
         "hasUnavailable": false,
-        "consoleErrors": [],
-        "pass": true
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        ],
+        "pass": false
       },
       {
         "state": "purchased_inactive",
@@ -450,8 +476,10 @@
         "hasUpdateCompare": false,
         "hasRebuy": false,
         "hasUnavailable": false,
-        "consoleErrors": [],
-        "pass": true
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        ],
+        "pass": false
       },
       {
         "state": "active",
@@ -471,8 +499,10 @@
         "hasUpdateCompare": false,
         "hasRebuy": false,
         "hasUnavailable": false,
-        "consoleErrors": [],
-        "pass": true
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        ],
+        "pass": false
       },
       {
         "state": "update_available",
@@ -492,8 +522,10 @@
         "hasUpdateCompare": true,
         "hasRebuy": false,
         "hasUnavailable": false,
-        "consoleErrors": [],
-        "pass": true
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        ],
+        "pass": false
       },
       {
         "state": "refund_pending",
@@ -513,8 +545,10 @@
         "hasUpdateCompare": false,
         "hasRebuy": false,
         "hasUnavailable": false,
-        "consoleErrors": [],
-        "pass": true
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        ],
+        "pass": false
       },
       {
         "state": "revoked",
@@ -535,8 +569,10 @@
         "hasUpdateCompare": false,
         "hasRebuy": true,
         "hasUnavailable": false,
-        "consoleErrors": [],
-        "pass": true
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        ],
+        "pass": false
       },
       {
         "state": "unavailable",
@@ -545,11 +581,13 @@
         "hasNotPurchasedCopy": true,
         "hasLicenseBlock": false,
         "hasTiers": 1,
-        "consoleErrors": [],
-        "pass": true
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        ],
+        "pass": false
       }
     ],
-    "pass": true
+    "pass": false
   },
   "keyboard": {
     "expected": 21,
@@ -565,7 +603,11 @@
     "scrollBehavior": "auto",
     "pass": true
   },
-  "failures": [],
-  "pass": true,
-  "exitCode": 0
+  "failures": [
+    "market pages: ecosystem-1440,ecosystem-390,assets-1440,assets-390",
+    "product pages: product-1440,product-390",
+    "product states: not_purchased,purchased_inactive,active,update_available,refund_pending,revoked,unavailable"
+  ],
+  "pass": false,
+  "exitCode": 1
 }

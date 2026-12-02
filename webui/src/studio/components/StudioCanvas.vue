@@ -523,6 +523,63 @@ function unlink(shotId: string) {
   void store.unlinkFirstFrame(shotId)
 }
 
+/**
+ * 删除镜头（StudioCanvas 一侧的 A-06 同类缺口，2026-12-01）。
+ * 级联删除：shots 里的一行、所属分场的 shotIds 引用、free 模式画布上
+ * 指向该镜头的节点、该镜头的工作流节点与连线；选中态被删时落到首个
+ * 剩余镜头（无剩余时为空串，与 store 的 boot 约定一致）。
+ * 镜头编号（S 号）按剩余顺序重排，保持连续。
+ * 已生成的产物（assets）不删：它们是已落盘的文件，删镜头 ≠ 删文件；
+ * 首帧连线随镜头对象一起消失，不留悬空引用。
+ * 保存走既有防抖：store.markDirty()（touch → save）；镜头删减会触发
+ * 画布已有的 shots watch，装配顺序随之同步。删除立即生效，无撤销。
+ */
+function deleteShot(shotId: string): boolean {
+  const data = project.value
+  if (!data) return false
+  const index = data.shots.findIndex(shot => shot.id === shotId)
+  if (index === -1) return false
+  data.shots.splice(index, 1)
+  for (const scene of data.scenes) {
+    scene.shotIds = scene.shotIds.filter(id => id !== shotId)
+  }
+  data.canvas.nodes = data.canvas.nodes.filter(
+    node => !(node.kind === 'shot' && node.refId === shotId),
+  )
+  const workflowNodeIds = new Set(
+    data.workflow.nodes.filter(node => node.shotId === shotId).map(node => node.id),
+  )
+  data.workflow.nodes = data.workflow.nodes.filter(node => node.shotId !== shotId)
+  data.workflow.edges = data.workflow.edges.filter(
+    edge => !workflowNodeIds.has(edge.from) && !workflowNodeIds.has(edge.to),
+  )
+  ;[...data.shots]
+    .sort((a, b) => a.index - b.index)
+    .forEach((shot, i) => { shot.index = i + 1 })
+  if (store.selectedShotId === shotId) {
+    store.selectedShotId = data.shots[0]?.id ?? ''
+  }
+  store.markDirty()
+  return true
+}
+
+/**
+ * 删除画布节点（仅 free 模式有独立节点可删；flow 模式的节点由 shots
+ * 算出，没有独立节点，删镜头请用 deleteShot）。
+ * 只移出画布：kind 为 'shot' 的节点被移出后镜头本身仍在项目里，切回
+ * flow 模式会重新出现；资产节点被移出后资产文件本身不删。
+ * 保存同样走 store.markDirty()。删除立即生效，无撤销。
+ */
+function removeNode(nodeId: string): boolean {
+  const data = project.value
+  if (!data || mode.value !== 'free') return false
+  const index = data.canvas.nodes.findIndex(node => node.id === nodeId)
+  if (index === -1) return false
+  data.canvas.nodes.splice(index, 1)
+  store.markDirty()
+  return true
+}
+
 function onWheel(event: WheelEvent) {
   if (event.ctrlKey || event.metaKey) {
     event.preventDefault()
@@ -754,6 +811,15 @@ watch(
 )
 
 function onGlobalKeydown(event: KeyboardEvent) {
+  if (event.key === 'Delete') {
+    // A-06 同款：选中镜头后按 Delete 删除该镜头。输入框 / 文本域 /
+    // 预览 / 搜索 / 播放 / 接线进行中时不触发，避免误触。
+    const target = event.target as HTMLElement | null
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
+    if (preview.value || searchOpen.value || assemblyPlaying.value || wiring.value) return
+    if (store.selectedShotId) deleteShot(store.selectedShotId)
+    return
+  }
   if (event.key !== 'Escape') return
   // Esc 的第一顺位是取消进行中的接线，其次收起断开菜单。
   if (wiring.value) {
@@ -989,6 +1055,24 @@ onBeforeUnmount(() => {
               <span class="card__index">S{{ shotById(node.refId)!.index }}</span>
               <span class="card__title">{{ shotById(node.refId)!.title || t('studio.canvas.shotFallback') }}</span>
               <span class="dot" :class="`dot--${shotById(node.refId)!.status}`" />
+              <!-- 删除镜头（A-06 同类）：级联删镜头、分场引用、画布节点与工作流
+                   节点/连线；已生成的视频文件不删。文案暂用中文原文，待补
+                   studio.canvas.deleteShot / removeFromCanvas i18n 键。 -->
+              <button
+                type="button"
+                class="mini card__delete"
+                :data-testid="`studio-shot-delete-${shotById(node.refId)!.id}`"
+                :title="t('studio.canvas.deleteShotTitle')"
+                @click.stop="deleteShot(shotById(node.refId)!.id)"
+              >{{ t('studio.canvas.deleteShot') }}</button>
+              <button
+                v-if="mode === 'free'"
+                type="button"
+                class="mini card__delete"
+                :data-testid="`studio-node-remove-${node.id}`"
+                :title="t('studio.canvas.removeShotNodeTitle')"
+                @click.stop="removeNode(node.id)"
+              >{{ t('studio.canvas.removeFromCanvas') }}</button>
             </div>
             <div
               class="shot-media"
@@ -1091,6 +1175,14 @@ onBeforeUnmount(() => {
             <div class="card__head">
               <span class="card__index card__index--asset">{{ t('studio.canvas.assetLabel') }}</span>
               <span class="card__title">{{ assetById(node.refId)!.name }}</span>
+              <button
+                v-if="mode === 'free'"
+                type="button"
+                class="mini card__delete"
+                :data-testid="`studio-node-remove-${node.id}`"
+                :title="t('studio.canvas.removeAssetNodeTitle')"
+                @click.stop="removeNode(node.id)"
+              >{{ t('studio.canvas.removeFromCanvas') }}</button>
             </div>
             <div class="card__media">
               <video
@@ -1119,6 +1211,14 @@ onBeforeUnmount(() => {
           <template v-else>
             <div class="card__head">
               <span class="card__index">{{ t('studio.canvas.noteLabel') }}</span>
+              <button
+                v-if="mode === 'free'"
+                type="button"
+                class="mini card__delete"
+                :data-testid="`studio-node-remove-${node.id}`"
+                :title="t('studio.canvas.removeNodeTitle')"
+                @click.stop="removeNode(node.id)"
+              >{{ t('studio.canvas.removeFromCanvas') }}</button>
             </div>
             <div class="card__note">{{ t('studio.canvas.noteBody') }}</div>
           </template>
@@ -1586,6 +1686,12 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   font-size: 11px;
+  flex: 0 0 auto;
+}
+/* 卡片删除按钮：贴到 head 右端；危险操作只用文字按钮，不做红色强调
+   （与画布其余 mini 按钮同一视觉层级，避免误点时的视觉惊吓）。 */
+.card__delete {
+  margin-left: auto;
   flex: 0 0 auto;
 }
 .card__index {

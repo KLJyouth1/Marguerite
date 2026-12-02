@@ -133,15 +133,21 @@ pub fn lexical_first(
     )
 }
 
+/// 零证据噪声口径：低于该值的候选分视为无证据（同 `pages.rs` 的噪声过滤阈值）。
+/// hash 碎噪声会压低分位线，让截断失效；真实语义噪声实测从 0.014 起（见
+/// `recall_probe` 档位分布注释），0.01 口径只挡碎噪声、不伤弱证据。
+pub const ZERO_EVIDENCE_EPSILON: f64 = 0.01;
+
 /// 本轮候选的 P25 截断线（最近秩）。只统计正证据；没有正证据时返回 `None`。
 ///
 /// 与 `0.60 × best` 不同，这里使用候选分布本身：同样的最佳分，候选尾部形状不同，
-/// 截断线就不同。零分候选不参与分位计算，避免大量零证据把截断线压成零。
+/// 截断线就不同。零证据候选（含哈希碎噪声，见 [`ZERO_EVIDENCE_EPSILON`]）不参与分位
+/// 计算，避免大量零证据把截断线压成零。
 pub fn cutoff(scores: &[f64]) -> Option<f64> {
     let mut positive: Vec<f64> = scores
         .iter()
         .copied()
-        .filter(|score| score.is_finite() && *score > 0.0)
+        .filter(|score| score.is_finite() && *score > ZERO_EVIDENCE_EPSILON)
         .collect();
     if positive.is_empty() {
         return None;
@@ -246,8 +252,10 @@ mod tests {
 
     #[test]
     fn cutoff_is_the_nearest_rank_p25_of_positive_candidates() {
+        // 0.01 现在被 [`ZERO_EVIDENCE_EPSILON`] 挡在正证据分布外（不参与分位）；
+        // 第二行的「噪声占位」改用 0.02（> ε）以保持 6 个正候选 → P25 最近秩第 2 位 = 0.6。
         assert_eq!(cutoff(&[0.01, 0.7, 0.8, 0.9, 1.0]), Some(0.7));
-        assert_eq!(cutoff(&[0.01, 0.6, 0.7, 0.8, 0.9, 1.0]), Some(0.6));
+        assert_eq!(cutoff(&[0.02, 0.6, 0.7, 0.8, 0.9, 1.0]), Some(0.6));
         assert_eq!(cutoff(&[0.0, 0.2, 0.4]), Some(0.2));
         assert_eq!(cutoff(&[f64::NAN, 0.0]), None);
     }

@@ -113,7 +113,7 @@ import { createLumpedThermalModel, type ThermalState } from './sim/LumpedThermal
 import { MetadataCatalog } from './model/MetadataCatalog'
 import type { PartMetadata } from './model/PartNode'
 import { FRIDGE_ROOT } from './devices/fridge/FridgeModel'
-import { detectWebGL } from '../pet/detectPetRuntime'
+import { detectWebGL } from '@/utils/webglCapability'
 import { DeviceTwinScene, type TwinQuality } from './scene/DeviceTwinScene'
 import { useRpcStore } from '@/stores/rpc'
 

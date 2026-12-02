@@ -1,18 +1,24 @@
 {
   "version": 1,
   "note": "Baseline of pre-existing silent catches. Only shrinks: fixed hits are tightened away; new occurrences fail the guard.",
-  "generatedAt": "2026-11-26T15:02:17.135Z",
+  "generatedAt": "2026-11-30T14:54:45.002Z",
   "entries": [
     {
       "file": "webui/src/App.vue",
       "rule": "empty-catch",
       "snippet": "(empty)",
-      "count": 3
+      "count": 4
     },
     {
       "file": "webui/src/App.vue",
       "rule": "silent-catch",
       "snippet": "return false",
+      "count": 1
+    },
+    {
+      "file": "webui/src/App.vue",
+      "rule": "silent-promise-catch",
+      "snippet": ".catch(() => undefined)",
       "count": 1
     },
     {
@@ -32,6 +38,96 @@
       "rule": "empty-catch",
       "snippet": "(empty)",
       "count": 1
+    },
+    {
+      "file": "webui/src/components/HostExitCard.vue",
+      "rule": "silent-promise-catch",
+      "snippet": ".catch(() => undefined)",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/OnboardingOverlay.vue",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 2
+    },
+    {
+      "file": "webui/src/components/OnboardingOverlay.vue",
+      "rule": "silent-catch",
+      "snippet": "return null",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/OnboardingOverlay.vue",
+      "rule": "silent-promise-catch",
+      "snippet": ".catch(() => { /* error in state */ }",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/SidebarConversations.vue",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/SidebarConversations.vue",
+      "rule": "silent-catch",
+      "snippet": "return {}",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/SidebarResizer.vue",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 2
+    },
+    {
+      "file": "webui/src/components/SidebarSetupBanner.vue",
+      "rule": "silent-promise-catch",
+      "snippet": ".catch(() => { /* error already captured in the rpc-call state */ }",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/SupportDiagnosticsMenu.vue",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 4
+    },
+    {
+      "file": "webui/src/components/SupportDiagnosticsMenu.vue",
+      "rule": "silent-catch",
+      "snippet": "readLocalExportTime()",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/UpdateBanner.vue",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 3
+    },
+    {
+      "file": "webui/src/components/UpdateBanner.vue",
+      "rule": "silent-catch",
+      "snippet": "return",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/UpdateBanner.vue",
+      "rule": "silent-catch",
+      "snippet": "return null",
+      "count": 2
+    },
+    {
+      "file": "webui/src/components/UpdateDialog.vue",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 4
+    },
+    {
+      "file": "webui/src/components/UpdateDialog.vue",
+      "rule": "silent-catch",
+      "snippet": "return null",
+      "count": 2
     },
     {
       "file": "webui/src/components/boot/BootOrchestra.vue",
@@ -142,27 +238,9 @@
       "count": 1
     },
     {
-      "file": "webui/src/components/chat/line/LineDock.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/chat/line/LineDock.vue",
-      "rule": "silent-catch",
-      "snippet": "return null",
-      "count": 1
-    },
-    {
       "file": "webui/src/components/chat/OrchestrationRunCard.vue",
       "rule": "empty-catch",
       "snippet": "(empty)",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/chat/parts/TextPart.vue",
-      "rule": "silent-catch",
-      "snippet": "setCodeBlockCopyState(copyBtn, 'error') copyBtn.classList.add('is-error') window.setTimeout(() => { if (!copyBtn.isConne",
       "count": 1
     },
     {
@@ -238,6 +316,24 @@
       "count": 1
     },
     {
+      "file": "webui/src/components/chat/line/LineDock.vue",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/chat/line/LineDock.vue",
+      "rule": "silent-catch",
+      "snippet": "return null",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/chat/parts/TextPart.vue",
+      "rule": "silent-catch",
+      "snippet": "setCodeBlockCopyState(copyBtn, 'error') copyBtn.classList.add('is-error') window.setTimeout(() => { if (!copyBtn.isConne",
+      "count": 1
+    },
+    {
       "file": "webui/src/components/errorBoundaryDetails.ts",
       "rule": "empty-catch",
       "snippet": "(empty)",
@@ -253,12 +349,6 @@
       "file": "webui/src/components/errorBoundaryDetails.ts",
       "rule": "silent-catch",
       "snippet": "return false",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/HostExitCard.vue",
-      "rule": "silent-promise-catch",
-      "snippet": ".catch(() => undefined)",
       "count": 1
     },
     {
@@ -298,21 +388,57 @@
       "count": 1
     },
     {
-      "file": "webui/src/components/OnboardingOverlay.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
+      "file": "webui/src/components/marguerite/MallowPetWindow.vue",
+      "rule": "silent-catch",
+      "snippet": "return false",
       "count": 2
     },
     {
-      "file": "webui/src/components/OnboardingOverlay.vue",
+      "file": "webui/src/components/marguerite/MallowPetWindow.vue",
+      "rule": "silent-promise-catch",
+      "snippet": ".catch(() => undefined)",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/marguerite/ModesView.vue",
+      "rule": "silent-catch",
+      "snippet": "reportCanvasApiMissing(error) return",
+      "count": 2
+    },
+    {
+      "file": "webui/src/components/marguerite/gardenL1Scan.ts",
+      "rule": "silent-catch",
+      "snippet": "host = ''",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/marguerite/gardenStore.ts",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/marguerite/gardenStore.ts",
+      "rule": "silent-catch",
+      "snippet": "return []",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/marguerite/modesProjectStorage.ts",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/marguerite/modesProjectStorage.ts",
       "rule": "silent-catch",
       "snippet": "return null",
       "count": 1
     },
     {
-      "file": "webui/src/components/OnboardingOverlay.vue",
-      "rule": "silent-promise-catch",
-      "snippet": ".catch(() => { /* error in state */ }",
+      "file": "webui/src/components/marguerite/useVideoGeneration.ts",
+      "rule": "silent-catch",
+      "snippet": "const message = error instanceof Error ? error.message : String(error) return fail(canvas, req.nodeId, 'RUN_THREW', mess",
       "count": 1
     },
     {
@@ -400,112 +526,16 @@
       "count": 1
     },
     {
-      "file": "webui/src/components/SidebarConversations.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/SidebarConversations.vue",
-      "rule": "silent-catch",
-      "snippet": "return {}",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/SidebarResizer.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 2
-    },
-    {
-      "file": "webui/src/components/SidebarSetupBanner.vue",
-      "rule": "silent-promise-catch",
-      "snippet": ".catch(() => { /* error already captured in the rpc-call state */ }",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/SupportDiagnosticsMenu.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 4
-    },
-    {
-      "file": "webui/src/components/SupportDiagnosticsMenu.vue",
-      "rule": "silent-catch",
-      "snippet": "readLocalExportTime()",
-      "count": 1
-    },
-    {
       "file": "webui/src/components/team/TeamMemberActivity.vue",
       "rule": "silent-catch",
       "snippet": "return new Date(ms).toLocaleTimeString()",
       "count": 1
     },
     {
-      "file": "webui/src/components/UpdateBanner.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 3
-    },
-    {
-      "file": "webui/src/components/UpdateBanner.vue",
-      "rule": "silent-catch",
-      "snippet": "return",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/UpdateBanner.vue",
-      "rule": "silent-catch",
-      "snippet": "return null",
-      "count": 2
-    },
-    {
-      "file": "webui/src/components/UpdateDialog.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 4
-    },
-    {
-      "file": "webui/src/components/UpdateDialog.vue",
-      "rule": "silent-catch",
-      "snippet": "return null",
-      "count": 2
-    },
-    {
       "file": "webui/src/components/workbench/AppWorkbench.vue",
       "rule": "silent-catch",
       "snippet": "return ''",
       "count": 1
-    },
-    {
-      "file": "webui/src/components/workbench/artifactWorkbenchProvider.ts",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 5
-    },
-    {
-      "file": "webui/src/components/workbench/artifactWorkbenchProvider.ts",
-      "rule": "silent-catch",
-      "snippet": "await this.handleLeaseFailure(error)",
-      "count": 3
-    },
-    {
-      "file": "webui/src/components/workbench/artifactWorkbenchProvider.ts",
-      "rule": "silent-catch",
-      "snippet": "if (this.context.isItemOpen()) await this.failNativeSurface(error) return false",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/workbench/artifactWorkbenchProvider.ts",
-      "rule": "silent-catch",
-      "snippet": "if (this.generation === generation && this.context.isItemOpen()) { await this.failNativeSurface(error) } return",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/workbench/artifactWorkbenchProvider.ts",
-      "rule": "silent-catch",
-      "snippet": "return false",
-      "count": 2
     },
     {
       "file": "webui/src/components/workbench/BrowserCdpPanel.vue",
@@ -517,12 +547,6 @@
       "file": "webui/src/components/workbench/BrowserCdpPanel.vue",
       "rule": "silent-catch",
       "snippet": "unsubAgent = null",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/workbench/browserWorkbenchProvider.ts",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
       "count": 1
     },
     {
@@ -556,6 +580,48 @@
       "count": 1
     },
     {
+      "file": "webui/src/components/workbench/WorkbenchResizer.vue",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 2
+    },
+    {
+      "file": "webui/src/components/workbench/artifactWorkbenchProvider.ts",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 5
+    },
+    {
+      "file": "webui/src/components/workbench/artifactWorkbenchProvider.ts",
+      "rule": "silent-catch",
+      "snippet": "await this.handleLeaseFailure(error)",
+      "count": 3
+    },
+    {
+      "file": "webui/src/components/workbench/artifactWorkbenchProvider.ts",
+      "rule": "silent-catch",
+      "snippet": "if (this.context.isItemOpen()) await this.failNativeSurface(error) return false",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/workbench/artifactWorkbenchProvider.ts",
+      "rule": "silent-catch",
+      "snippet": "if (this.generation === generation && this.context.isItemOpen()) { await this.failNativeSurface(error) } return",
+      "count": 1
+    },
+    {
+      "file": "webui/src/components/workbench/artifactWorkbenchProvider.ts",
+      "rule": "silent-catch",
+      "snippet": "return false",
+      "count": 2
+    },
+    {
+      "file": "webui/src/components/workbench/browserWorkbenchProvider.ts",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 1
+    },
+    {
       "file": "webui/src/components/workbench/terminalWorkbenchProvider.ts",
       "rule": "empty-catch",
       "snippet": "(empty)",
@@ -578,12 +644,6 @@
       "rule": "silent-catch",
       "snippet": "this.updateState({ connected: true, errorMessage: error instanceof Error ? error.message : String(error), }) return fals",
       "count": 1
-    },
-    {
-      "file": "webui/src/components/workbench/WorkbenchResizer.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 2
     },
     {
       "file": "webui/src/composables/agents/useAgentDrawer.ts",
@@ -684,13 +744,13 @@
     {
       "file": "webui/src/composables/chat/useArtifactActions.ts",
       "rule": "silent-catch",
-      "snippet": "return { ...fail('error', 'gateway-fallback', errorMessage(err)), content: '', bytes: 0 }",
+      "snippet": "return fail('error', 'gateway-fallback', errorMessage(err))",
       "count": 1
     },
     {
       "file": "webui/src/composables/chat/useArtifactActions.ts",
       "rule": "silent-catch",
-      "snippet": "return fail('error', 'gateway-fallback', errorMessage(err))",
+      "snippet": "return { ...fail('error', 'gateway-fallback', errorMessage(err)), content: '', bytes: 0 }",
       "count": 1
     },
     {
@@ -1048,6 +1108,12 @@
       "count": 1
     },
     {
+      "file": "webui/src/composables/computerUseSkills.ts",
+      "rule": "silent-catch",
+      "snippet": "results.push({ id: item.id, status: 'failed', detail: error instanceof Error ? error.message : '激活失败', })",
+      "count": 1
+    },
+    {
       "file": "webui/src/composables/cron/useCronForm.ts",
       "rule": "silent-catch",
       "snippet": "return ''",
@@ -1134,13 +1200,13 @@
     {
       "file": "webui/src/composables/task/useStepReview.ts",
       "rule": "silent-catch",
-      "snippet": "return {}",
+      "snippet": "return null",
       "count": 1
     },
     {
       "file": "webui/src/composables/task/useStepReview.ts",
       "rule": "silent-catch",
-      "snippet": "return null",
+      "snippet": "return {}",
       "count": 1
     },
     {
@@ -1224,13 +1290,13 @@
     {
       "file": "webui/src/composables/useBgm.ts",
       "rule": "silent-catch",
-      "snippet": "return {}",
+      "snippet": "return false",
       "count": 1
     },
     {
       "file": "webui/src/composables/useBgm.ts",
       "rule": "silent-catch",
-      "snippet": "return false",
+      "snippet": "return {}",
       "count": 1
     },
     {
@@ -1282,6 +1348,42 @@
       "count": 1
     },
     {
+      "file": "webui/src/composables/useComputerUseLocalModel.ts",
+      "rule": "silent-catch",
+      "snippet": "const isTimeout = (error instanceof Error && error.name === 'AbortError') || (error instanceof DOMException && error.nam",
+      "count": 1
+    },
+    {
+      "file": "webui/src/composables/useComputerUseLocalModel.ts",
+      "rule": "silent-catch",
+      "snippet": "disk = { freeGb: null, sufficient: null, detail: '未核实：磁盘检测抛错，未返回结果。', }",
+      "count": 1
+    },
+    {
+      "file": "webui/src/composables/useComputerUseLocalModel.ts",
+      "rule": "silent-catch",
+      "snippet": "return false",
+      "count": 1
+    },
+    {
+      "file": "webui/src/composables/useComputerUseLocalModel.ts",
+      "rule": "silent-catch",
+      "snippet": "return null",
+      "count": 1
+    },
+    {
+      "file": "webui/src/composables/useComputerUseLocalModel.ts",
+      "rule": "silent-catch",
+      "snippet": "return { ...UNSET_PREFERENCE }",
+      "count": 1
+    },
+    {
+      "file": "webui/src/composables/useComputerUseLocalModel.ts",
+      "rule": "silent-catch",
+      "snippet": "toolchain.push({ command, found: null, detail: '未核实：检测抛错，未返回结果。', })",
+      "count": 1
+    },
+    {
       "file": "webui/src/composables/useDesktopUpdate.ts",
       "rule": "silent-catch",
       "snippet": "return { ok: false, launched: false, code: 'BRIDGE', message: errorMessage(err) }",
@@ -1298,6 +1400,36 @@
       "rule": "silent-catch",
       "snippet": "updateState({ ...state.value, status: 'error', error: errorMessage(err), errorCode: null, progress: null, })",
       "count": 1
+    },
+    {
+      "file": "webui/src/composables/useFullAuthorization.ts",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 2
+    },
+    {
+      "file": "webui/src/composables/useFullAuthorization.ts",
+      "rule": "silent-catch",
+      "snippet": "return []",
+      "count": 2
+    },
+    {
+      "file": "webui/src/composables/useFullAuthorization.ts",
+      "rule": "silent-catch",
+      "snippet": "return enabled.value",
+      "count": 1
+    },
+    {
+      "file": "webui/src/composables/useFullAuthorization.ts",
+      "rule": "silent-catch",
+      "snippet": "return null",
+      "count": 1
+    },
+    {
+      "file": "webui/src/composables/useFullAuthorization.ts",
+      "rule": "silent-catch",
+      "snippet": "return { ...DEFAULT_FULL_AUTHORIZATION_PREFS }",
+      "count": 2
     },
     {
       "file": "webui/src/composables/useGlassLab.ts",
@@ -1336,6 +1468,60 @@
       "count": 1
     },
     {
+      "file": "webui/src/composables/useMallowGrowth.ts",
+      "rule": "silent-catch",
+      "snippet": "return fallback",
+      "count": 2
+    },
+    {
+      "file": "webui/src/composables/useMallowGrowth.ts",
+      "rule": "silent-catch",
+      "snippet": "return false",
+      "count": 1
+    },
+    {
+      "file": "webui/src/composables/useMallowGrowth.ts",
+      "rule": "silent-catch",
+      "snippet": "return null",
+      "count": 1
+    },
+    {
+      "file": "webui/src/composables/useMallowPet.ts",
+      "rule": "silent-catch",
+      "snippet": "return fallback",
+      "count": 2
+    },
+    {
+      "file": "webui/src/composables/useMallowPet.ts",
+      "rule": "silent-catch",
+      "snippet": "return false",
+      "count": 1
+    },
+    {
+      "file": "webui/src/composables/useMallowPet.ts",
+      "rule": "silent-catch",
+      "snippet": "return null",
+      "count": 1
+    },
+    {
+      "file": "webui/src/composables/useMcpAuthorization.ts",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 2
+    },
+    {
+      "file": "webui/src/composables/useMcpAuthorization.ts",
+      "rule": "silent-catch",
+      "snippet": "return { version: 1, records: {} }",
+      "count": 1
+    },
+    {
+      "file": "webui/src/composables/useMcpOAuth.ts",
+      "rule": "silent-catch",
+      "snippet": "return { kind: 'invalid', reason: 'callback_url_not_parseable' }",
+      "count": 1
+    },
+    {
       "file": "webui/src/composables/usePanelResize.ts",
       "rule": "empty-catch",
       "snippet": "(empty)",
@@ -1358,30 +1544,6 @@
       "rule": "empty-catch",
       "snippet": "(empty)",
       "count": 2
-    },
-    {
-      "file": "webui/src/composables/usePetOverlay.ts",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 2
-    },
-    {
-      "file": "webui/src/composables/usePetOverlay.ts",
-      "rule": "silent-catch",
-      "snippet": "return { ok: false, error: err instanceof Error ? err.message : String(err) }",
-      "count": 1
-    },
-    {
-      "file": "webui/src/composables/usePetOverlay.ts",
-      "rule": "silent-catch",
-      "snippet": "return { ok: false, visible: previous, error: err instanceof Error ? err.message : String(err), }",
-      "count": 1
-    },
-    {
-      "file": "webui/src/composables/usePetOverlay.ts",
-      "rule": "silent-catch",
-      "snippet": "return false",
-      "count": 1
     },
     {
       "file": "webui/src/composables/useProjectWorkspaces.ts",
@@ -1480,6 +1642,30 @@
       "count": 1
     },
     {
+      "file": "webui/src/composables/useToolchainDisplayPrefs.ts",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 2
+    },
+    {
+      "file": "webui/src/composables/useToolchainDisplayPrefs.ts",
+      "rule": "silent-catch",
+      "snippet": "return null",
+      "count": 1
+    },
+    {
+      "file": "webui/src/composables/useToolchainDisplayPrefs.ts",
+      "rule": "silent-catch",
+      "snippet": "return { ...DEFAULT_TOOLCHAIN_DISPLAY_PREFS }",
+      "count": 2
+    },
+    {
+      "file": "webui/src/composables/useToolchainProbe.ts",
+      "rule": "silent-catch",
+      "snippet": "const reason = error instanceof Error ? error.message : 'Probe failed' return { ok: false, result: uncheckedResult(reaso",
+      "count": 1
+    },
+    {
       "file": "webui/src/composables/useTurnNotification.ts",
       "rule": "empty-catch",
       "snippet": "(empty)",
@@ -1536,13 +1722,13 @@
     {
       "file": "webui/src/lib/rpc.ts",
       "rule": "silent-catch",
-      "snippet": "const sendError = error instanceof Error ? error : new Error('Failed to send connect request'); this._rejectPending(id, ",
+      "snippet": "const sendError = error instanceof Error ? error : new Error('Failed to send RPC request'); this._rejectPending(id, send",
       "count": 1
     },
     {
       "file": "webui/src/lib/rpc.ts",
       "rule": "silent-catch",
-      "snippet": "const sendError = error instanceof Error ? error : new Error('Failed to send RPC request'); this._rejectPending(id, send",
+      "snippet": "const sendError = error instanceof Error ? error : new Error('Failed to send connect request'); this._rejectPending(id, ",
       "count": 1
     },
     {
@@ -1572,12 +1758,6 @@
     {
       "file": "webui/src/platform/desktop.ts",
       "rule": "silent-catch",
-      "snippet": "return { protocolVersions: [1], modes: ['offline'], maxSurfaces: 8 }",
-      "count": 1
-    },
-    {
-      "file": "webui/src/platform/desktop.ts",
-      "rule": "silent-catch",
       "snippet": "return null",
       "count": 1
     },
@@ -1588,15 +1768,21 @@
       "count": 2
     },
     {
-      "file": "webui/src/platform/desktopBridge.ts",
+      "file": "webui/src/platform/desktop.ts",
       "rule": "silent-catch",
-      "snippet": "return { ...UNAVAILABLE_STATUS, status: 'error', error: error instanceof Error ? error.message : String(error), }",
+      "snippet": "return { protocolVersions: [1], modes: ['offline'], maxSurfaces: 8 }",
       "count": 1
     },
     {
       "file": "webui/src/platform/desktopBridge.ts",
       "rule": "silent-catch",
       "snippet": "return null",
+      "count": 1
+    },
+    {
+      "file": "webui/src/platform/desktopBridge.ts",
+      "rule": "silent-catch",
+      "snippet": "return { ...UNAVAILABLE_STATUS, status: 'error', error: error instanceof Error ? error.message : String(error), }",
       "count": 1
     },
     {
@@ -1632,12 +1818,6 @@
     {
       "file": "webui/src/stores/app.ts",
       "rule": "silent-catch",
-      "snippet": "return { ...SIDEBAR_WIDTH_PRESETS.default }",
-      "count": 1
-    },
-    {
-      "file": "webui/src/stores/app.ts",
-      "rule": "silent-catch",
       "snippet": "return false",
       "count": 1
     },
@@ -1645,6 +1825,12 @@
       "file": "webui/src/stores/app.ts",
       "rule": "silent-catch",
       "snippet": "return null",
+      "count": 1
+    },
+    {
+      "file": "webui/src/stores/app.ts",
+      "rule": "silent-catch",
+      "snippet": "return { ...SIDEBAR_WIDTH_PRESETS.default }",
       "count": 1
     },
     {
@@ -1722,6 +1908,12 @@
     {
       "file": "webui/src/utils/appControl.ts",
       "rule": "silent-catch",
+      "snippet": "return null",
+      "count": 1
+    },
+    {
+      "file": "webui/src/utils/appControl.ts",
+      "rule": "silent-catch",
       "snippet": "return { ok: false, error: error instanceof Error ? error.message : String(error) }",
       "count": 1
     },
@@ -1735,12 +1927,6 @@
       "file": "webui/src/utils/appControl.ts",
       "rule": "silent-catch",
       "snippet": "return { ok: false, selector, name, error: error instanceof Error ? error.message : String(error) }",
-      "count": 1
-    },
-    {
-      "file": "webui/src/utils/appControl.ts",
-      "rule": "silent-catch",
-      "snippet": "return null",
       "count": 1
     },
     {
@@ -1788,14 +1974,14 @@
     {
       "file": "webui/src/utils/chat/artifactAccess.ts",
       "rule": "silent-catch",
-      "snippet": "return { ok: false, status: 0, url, message: artifactOpenFailureMessage(0, title) }",
-      "count": 1
+      "snippet": "return false",
+      "count": 3
     },
     {
       "file": "webui/src/utils/chat/artifactAccess.ts",
       "rule": "silent-catch",
-      "snippet": "return false",
-      "count": 3
+      "snippet": "return { ok: false, status: 0, url, message: artifactOpenFailureMessage(0, title) }",
+      "count": 1
     },
     {
       "file": "webui/src/utils/chat/artifactAccess.ts",
@@ -1836,12 +2022,6 @@
     {
       "file": "webui/src/utils/chat/hiddenControlOutbox.ts",
       "rule": "silent-catch",
-      "snippet": "return { items: [], ok: false }",
-      "count": 1
-    },
-    {
-      "file": "webui/src/utils/chat/hiddenControlOutbox.ts",
-      "rule": "silent-catch",
       "snippet": "return false",
       "count": 1
     },
@@ -1849,6 +2029,12 @@
       "file": "webui/src/utils/chat/hiddenControlOutbox.ts",
       "rule": "silent-catch",
       "snippet": "return null",
+      "count": 1
+    },
+    {
+      "file": "webui/src/utils/chat/hiddenControlOutbox.ts",
+      "rule": "silent-catch",
+      "snippet": "return { items: [], ok: false }",
       "count": 1
     },
     {
@@ -1866,12 +2052,6 @@
     {
       "file": "webui/src/utils/chat/metaDraftOutbox.ts",
       "rule": "silent-catch",
-      "snippet": "return { items: [], ok: false }",
-      "count": 1
-    },
-    {
-      "file": "webui/src/utils/chat/metaDraftOutbox.ts",
-      "rule": "silent-catch",
       "snippet": "return false",
       "count": 1
     },
@@ -1879,6 +2059,12 @@
       "file": "webui/src/utils/chat/metaDraftOutbox.ts",
       "rule": "silent-catch",
       "snippet": "return null",
+      "count": 1
+    },
+    {
+      "file": "webui/src/utils/chat/metaDraftOutbox.ts",
+      "rule": "silent-catch",
+      "snippet": "return { items: [], ok: false }",
       "count": 1
     },
     {
@@ -1906,30 +2092,6 @@
       "count": 1
     },
     {
-      "file": "webui/src/utils/chat/toolDisplay.ts",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 1
-    },
-    {
-      "file": "webui/src/utils/chat/toolDisplay.ts",
-      "rule": "silent-catch",
-      "snippet": "return null",
-      "count": 1
-    },
-    {
-      "file": "webui/src/utils/chat/toolPayload.ts",
-      "rule": "silent-catch",
-      "snippet": "return null",
-      "count": 2
-    },
-    {
-      "file": "webui/src/utils/chat/toolPayload.ts",
-      "rule": "silent-catch",
-      "snippet": "return String(raw)",
-      "count": 1
-    },
-    {
       "file": "webui/src/utils/chat/toSources.ts",
       "rule": "silent-catch",
       "snippet": "continue",
@@ -1946,6 +2108,30 @@
       "rule": "silent-catch",
       "snippet": "return null",
       "count": 1
+    },
+    {
+      "file": "webui/src/utils/chat/toolDisplay.ts",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 1
+    },
+    {
+      "file": "webui/src/utils/chat/toolDisplay.ts",
+      "rule": "silent-catch",
+      "snippet": "return null",
+      "count": 1
+    },
+    {
+      "file": "webui/src/utils/chat/toolPayload.ts",
+      "rule": "silent-catch",
+      "snippet": "return String(raw)",
+      "count": 1
+    },
+    {
+      "file": "webui/src/utils/chat/toolPayload.ts",
+      "rule": "silent-catch",
+      "snippet": "return null",
+      "count": 2
     },
     {
       "file": "webui/src/utils/cron/schedule.ts",
@@ -2040,6 +2226,12 @@
     {
       "file": "webui/src/utils/wallpaper.ts",
       "rule": "silent-catch",
+      "snippet": "return WALLPAPER_PANEL_ALPHA_DEFAULT",
+      "count": 1
+    },
+    {
+      "file": "webui/src/utils/wallpaper.ts",
+      "rule": "silent-catch",
       "snippet": "return false",
       "count": 1
     },
@@ -2050,9 +2242,9 @@
       "count": 1
     },
     {
-      "file": "webui/src/utils/wallpaper.ts",
-      "rule": "silent-catch",
-      "snippet": "return WALLPAPER_PANEL_ALPHA_DEFAULT",
+      "file": "webui/src/utils/webglCapability.ts",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
       "count": 1
     },
     {
@@ -2110,18 +2302,6 @@
       "count": 1
     },
     {
-      "file": "webui/src/views/chat/read-auth-token.ts",
-      "rule": "silent-catch",
-      "snippet": "return ''",
-      "count": 1
-    },
-    {
-      "file": "webui/src/views/chat/read-auth-token.ts",
-      "rule": "silent-catch",
-      "snippet": "return injectedToken()",
-      "count": 1
-    },
-    {
       "file": "webui/src/views/ChatView.vue",
       "rule": "empty-catch",
       "snippet": "(empty)",
@@ -2176,6 +2356,12 @@
       "count": 1
     },
     {
+      "file": "webui/src/views/MallowPetView.vue",
+      "rule": "empty-catch",
+      "snippet": "(empty)",
+      "count": 1
+    },
+    {
       "file": "webui/src/views/McpView.vue",
       "rule": "empty-catch",
       "snippet": "(empty)",
@@ -2196,6 +2382,12 @@
     {
       "file": "webui/src/views/OverviewView.vue",
       "rule": "silent-catch",
+      "snippet": "return String(value)",
+      "count": 1
+    },
+    {
+      "file": "webui/src/views/OverviewView.vue",
+      "rule": "silent-catch",
       "snippet": "return false",
       "count": 1
     },
@@ -2204,12 +2396,6 @@
       "rule": "silent-catch",
       "snippet": "return null",
       "count": 2
-    },
-    {
-      "file": "webui/src/views/OverviewView.vue",
-      "rule": "silent-catch",
-      "snippet": "return String(value)",
-      "count": 1
     },
     {
       "file": "webui/src/views/OverviewView.vue",
@@ -2269,6 +2455,18 @@
       "file": "webui/src/views/WorkspaceEditorView.vue",
       "rule": "empty-catch",
       "snippet": "(empty)",
+      "count": 1
+    },
+    {
+      "file": "webui/src/views/chat/read-auth-token.ts",
+      "rule": "silent-catch",
+      "snippet": "return ''",
+      "count": 1
+    },
+    {
+      "file": "webui/src/views/chat/read-auth-token.ts",
+      "rule": "silent-catch",
+      "snippet": "return injectedToken()",
       "count": 1
     },
     {

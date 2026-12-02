@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.email_templates import render_email, render_link_email
 from app.auth import hash_password
-from test_api import bundle_bytes, metadata, upload
+from tests.test_api import bundle_bytes, metadata, upload
 
 
 def verify_mfa(client: TestClient, pending: dict) -> dict:

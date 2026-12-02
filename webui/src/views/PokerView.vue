@@ -47,7 +47,7 @@
       <section class="poker-seats">
         <div v-for="p in room.players" :key="p.seat" class="poker-seat" :class="{ 'poker-seat--turn': isTurn(p.seat), 'poker-seat--folded': p.folded }">
           <div class="poker-seat__head">
-            <span class="poker-seat__name">{{ p.name }}{{ p.seat === room.dealer_seat ? ' · ' + t('poker.dealer') : '' }}{{ p.is_human ? ' · ' + t('poker.you') : '' }}</span>
+            <span class="poker-seat__name">{{ p.name }} {{ p.seat === room.dealer_seat ? ' · ' + t('poker.dealer') : '' }} {{ p.is_human ? ' · ' + t('poker.you') : '' }}</span>
             <span class="poker-seat__tokens">Token {{ p.tokens }}</span>
           </div>
           <div class="poker-seat__cards">

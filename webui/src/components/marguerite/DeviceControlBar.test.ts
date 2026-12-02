@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * DeviceControlBar.test.ts — 设备控制条：未接线诚实态、控制权交接、
  * 审批卡入口（允许一次只发事件，不在前端写成已批准）。
@@ -6,8 +7,10 @@
  *
  * Run: `npm run test:unit -- DeviceControlBar`（独立 harness，见 review/harness）。
  */
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
+import zhHans from '@/locales/zh-Hans.json'
 import DeviceControlBar from './DeviceControlBar.vue'
 import type { DeviceAction } from '../../composables/useDeviceControl'
 
@@ -20,7 +23,7 @@ const DollStub = {
 function mountBar(props: Record<string, unknown> = {}) {
   return mount(DeviceControlBar, {
     props: { scopeLabel: '当前项目 · 微信开发者工具', ...props },
-    global: { stubs: { DollCompanion: DollStub } },
+    global: { plugins: [i18n], stubs: { DollCompanion: DollStub } },
   })
 }
 
@@ -41,6 +44,11 @@ const DELETE_FILE: DeviceAction = {
   target: 'C:/proj/old.txt',
   label: '删除旧文件',
 }
+
+beforeEach(() => {
+  i18n.global.setLocaleMessage('zh-Hans', zhHans)
+  i18n.global.locale.value = 'zh-Hans'
+})
 
 describe('DeviceControlBar — 未接线时的诚实状态', () => {
   it('默认 backendWired=false：显示未接线说明，开始控制禁用，无控制条', () => {

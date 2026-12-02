@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-25T03:54:09.213Z",
-  "source": "http://127.0.0.1:56623/product.html?id=<fixture>",
+  "generatedAt": "2026-12-02T08:34:17.166Z",
+  "source": "http://127.0.0.1:63306/product.html?id=<fixture>",
   "fixture": "fixture: artifacts/marketplace-purchase-states-2026-11-14.json + contract §4/§5",
   "screenshots": "product-state-<state>-fixture.png",
   "rows": [
@@ -22,8 +22,10 @@
       "hasUpdateCompare": false,
       "hasRebuy": false,
       "hasUnavailable": false,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "state": "purchased_inactive",
@@ -43,8 +45,10 @@
       "hasUpdateCompare": false,
       "hasRebuy": false,
       "hasUnavailable": false,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "state": "active",
@@ -64,8 +68,10 @@
       "hasUpdateCompare": false,
       "hasRebuy": false,
       "hasUnavailable": false,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "state": "update_available",
@@ -85,8 +91,10 @@
       "hasUpdateCompare": true,
       "hasRebuy": false,
       "hasUnavailable": false,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "state": "refund_pending",
@@ -106,8 +114,10 @@
       "hasUpdateCompare": false,
       "hasRebuy": false,
       "hasUnavailable": false,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "state": "revoked",
@@ -128,8 +138,10 @@
       "hasUpdateCompare": false,
       "hasRebuy": true,
       "hasUnavailable": false,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     },
     {
       "state": "unavailable",
@@ -138,9 +150,11 @@
       "hasNotPurchasedCopy": true,
       "hasLicenseBlock": false,
       "hasTiers": 1,
-      "consoleErrors": [],
-      "pass": true
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pass": false
     }
   ],
-  "pass": true
+  "pass": false
 }

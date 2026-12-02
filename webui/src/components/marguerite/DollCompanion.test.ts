@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * DollCompanion — unit tests (vitest style, no runner needed here).
  *
@@ -39,6 +40,10 @@ function mockMatchMedia(matches: boolean) {
     dispatchEvent: vi.fn(),
   } as unknown as MediaQueryList
   vi.stubGlobal('matchMedia', vi.fn(() => mql))
+  // 2026-11-30 Mallow 升级：组件读的是 window.matchMedia，不是全局 matchMedia——
+  // 在 happy-dom 里两者是不同属性，只 stub 全局组件看不到（旧版组件读全局，
+  // 所以旧 mock 够用；新版按浏览器惯例读 window.matchMedia）。两个都置上。
+  window.matchMedia = vi.fn(() => mql) as unknown as typeof window.matchMedia
   return mql
 }
 
@@ -181,9 +186,13 @@ describe('DollCompanion — reduced motion', () => {
     vi.unstubAllGlobals()
   })
 
-  it('marks reduced motion when the OS prefers it', () => {
+  it('marks reduced motion when the OS prefers it', async () => {
     mockMatchMedia(true)
     const wrapper = mount(DollCompanion, { props: { state: 'celebrating' } })
+    // 2026-11-30 Mallow 升级：组件在 onMounted 里读 matchMedia，ref 变化后的
+    // 重渲染要等一个 tick；同步断言只能看到首帧（reducedMotion=false）。
+    // 首帧动效本来就由 CSS 的 @media (prefers-reduced-motion) 守住，这里只等 JS 侧更新。
+    await wrapper.vm.$nextTick()
     expect(wrapper.attributes('data-reduced-motion')).toBe('true')
     expect(wrapper.classes()).toContain('doll--reduced-motion')
   })
@@ -198,8 +207,10 @@ describe('DollCompanion — reduced motion', () => {
   it('component CSS contains a prefers-reduced-motion guard', async () => {
     // Source-level guard: the SFC must ship the media query, so motion is
     // killed even if the JS matchMedia path is unavailable.
-    const fs = await import('node:fs')
-    const src = fs.readFileSync(new URL('./DollCompanion.vue', import.meta.url), 'utf-8')
+    // 2026-11-30 Mallow 升级：不用 new URL + readFileSync 读源码——在 Vite 模块
+    // 运行器里 import.meta.url 不是 file: URL（new URL 会抛
+    // "The URL must be of scheme file"）；改用 ?raw 导入源码文本。
+    const src = (await import('./DollCompanion.vue?raw')).default as string
     expect(src).toContain('@media (prefers-reduced-motion: reduce)')
     expect(src).toContain('animation: none')
   })

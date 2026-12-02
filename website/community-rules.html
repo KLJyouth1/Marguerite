@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>社区规则 — Marguerite</title>
+<meta name="description" content="Marguerite 社区规则：违规行为清单、G0–G4 处置梯度、申诉与 strike 时限、举报与版权流程、公开处置日志格式、处置通知模板与 holding 声明模板。公开规则，不公开信号与阈值。">
+<link rel="canonical" href="community-rules.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:title" content="社区规则 — Marguerite">
+<meta property="og:description" content="公开规则、不公开信号与阈值；每一次处置留痕、可申诉、有期限。">
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0B0E14">
+<link rel="stylesheet" href="assets/ecosystem/ecosystem.css">
+  <link rel="stylesheet" href="assets/nav/nav.css">
+<link rel="stylesheet" href="assets/atlas/atlas.css">
+<style>
+  /* 2026-12-02《社区规则》一页（governance-closed-loop-2026-11-30 零代码件）：
+     样式复用 ecosystem.css 的 eco- 令牌，只新增 cr- 前缀，不引新依赖。
+     内容按管控闭环设计稿与调研综合已定裁决落成；版权流程标注待法务复核。 */
+  .cr-section{margin:0 0 30px;}
+  .cr-section>h2{font-family:var(--eco-display,serif);font-size:22px;font-weight:600;
+    margin:0 0 6px;letter-spacing:-.01em;}
+  .cr-section>.eco-sub{margin:0 0 16px;}
+  .cr-block{border:1px solid var(--eco-line);border-radius:var(--eco-radius,20px);
+    padding:20px 22px;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01));}
+  .cr-block h3{margin:0 0 10px;font-size:14px;letter-spacing:.04em;}
+  .cr-block p{margin:0 0 10px;color:var(--eco-ink-2);font-size:12.5px;line-height:1.9;}
+  .cr-block p:last-child{margin-bottom:0;}
+  .cr-block ul,.cr-block ol{margin:0 0 10px;padding-left:1.25em;color:var(--eco-ink-2);
+    font-size:12.5px;line-height:1.9;display:grid;gap:6px;}
+  .cr-block ul:last-child,.cr-block ol:last-child{margin-bottom:0;}
+  .cr-block li b{color:var(--eco-ink);}
+  .cr-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .cr-note{margin:14px 0 0;padding:12px 16px;border-left:2px solid var(--eco-teal);
+    background:var(--eco-teal-soft);color:var(--eco-ink-2);font-size:12px;line-height:1.8;border-radius:0 10px 10px 0;}
+  .cr-pending{border-left-color:var(--eco-gold,#e9b872);background:rgba(233,184,114,.12);}
+  .cr-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  .cr-table th{text-align:left;font-family:var(--eco-mono,monospace);font-size:10px;
+    letter-spacing:.08em;color:var(--eco-ink-3);padding:8px 10px;border-bottom:1px solid var(--eco-line-2);}
+  .cr-table td{padding:10px;border-bottom:1px solid var(--eco-line);color:var(--eco-ink-2);
+    line-height:1.75;vertical-align:top;}
+  .cr-table td:first-child{color:var(--eco-ink);white-space:nowrap;font-family:var(--eco-mono,monospace);}
+  .cr-empty{padding:16px 18px;border:1px dashed var(--eco-line-2);border-radius:12px;
+    color:var(--eco-ink-2);font-size:12.5px;line-height:1.9;}
+  .cr-empty b{color:var(--eco-ink);}
+  .cr-template{border:1px solid var(--eco-line);border-radius:12px;overflow:hidden;margin:0 0 12px;}
+  .cr-template__head{padding:10px 16px;background:var(--eco-surface-2,rgba(28,35,48,.92));
+    font-family:var(--eco-mono,monospace);font-size:10.5px;letter-spacing:.1em;color:var(--eco-teal);}
+  .cr-template__body{padding:14px 18px;color:var(--eco-ink-2);font-size:12.5px;line-height:2;}
+  .cr-template__body dl{margin:0;display:grid;grid-template-columns:9em 1fr;gap:6px 12px;}
+  .cr-template__body dt{font-family:var(--eco-mono,monospace);font-size:10.5px;color:var(--eco-ink-3);
+    letter-spacing:.05em;padding-top:.2em;}
+  .cr-template__body dd{margin:0;}
+  .cr-template__body code{font-family:var(--eco-mono,monospace);font-size:.9em;
+    background:var(--eco-teal-soft);color:var(--eco-teal);padding:.08em .4em;border-radius:5px;}
+  @media(max-width:900px){.cr-grid{grid-template-columns:1fr;}
+    .cr-template__body dl{grid-template-columns:1fr;gap:2px 0;}
+    .cr-template__body dt{margin-top:8px;}}
+</style>
+</head>
+<body class="eco-body" data-eco-page="community">
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="eco-nav">
+  <div class="eco-nav__inner">
+    <a class="eco-brand" href="index.html" aria-label="Marguerite 首页"><img class="eco-brand__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="240" height="56" decoding="async"><img class="eco-brand__mark" src="assets/brand/svg/marguerite-mark-dark.svg" alt="" width="32" height="32" decoding="async"></a>
+    <nav class="eco-nav__links" aria-label="生态导航">
+      <a href="ecosystem.html">生态市场</a>
+      <a href="games.html">游戏专区</a>
+      <a href="works.html">作品专区</a>
+      <a href="legal.html">协议中心</a>
+      <a href="community-rules.html" aria-current="page">社区规则</a>
+      <a href="pro.html">桌面端</a>
+    </nav>
+    <div class="eco-nav__actions">
+      <span data-eco-auth></span>
+      <button class="eco-btn eco-btn--sm eco-btn--ghost" type="button" data-eco-menu aria-label="打开菜单">菜单</button>
+    </div>
+  </div>
+  <nav class="eco-nav__links" data-eco-mobile hidden style="padding:0 24px 16px;flex-wrap:wrap">
+    <a href="ecosystem.html">生态市场</a><a href="games.html">游戏专区</a><a href="works.html">作品专区</a><a href="legal.html">协议中心</a><a href="community-rules.html" aria-current="page">社区规则</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="eco-legal-hero">
+    <div class="eco-wrap">
+      <div class="eco-eyebrow">Rules · Enforcement · Appeals</div>
+      <h1 class="eco-h1" style="max-width:18ch">规则公开，<em>阈值不公开。</em></h1>
+      <p class="eco-lede">这一页写清「什么行为违规、违规了会怎样、怎么申诉」。哪些行为信号会计分、多少分触发哪一档，属于反规避信息，不对外公开——公开的是规则本身、梯度与申诉通道。本页是治理设计的第一件落地物：先有规则，后有系统；举报与审核队列接通前，相关区块如实标注「未接通」。</p>
+      <p class="eco-hint">版本：v0.1 草案（2026-12-02 落稿）。版权投诉流程一节待法务逐条核对《信息网络传播权保护条例》后定稿；规则修订不留静默变更，任何修订都会在本页更新并留痕。</p>
+    </div>
+  </section>
+
+  <section class="eco-section eco-section--tight">
+    <div class="eco-wrap">
+      <div class="cr-section">
+        <h2>先承诺四件事</h2>
+        <p class="eco-sub">处置的边界写在前面；规则管不到的地方，明说管不到。</p>
+        <div class="eco-rights">
+          <article class="eco-right-card">
+            <div class="eco-kicker">Local First</div>
+            <h3>不动你本地的东西</h3>
+            <ul>
+              <li>冻结、下架只作用于站内分发：搜索、推荐、排名、新安装、结算</li>
+              <li>已安装在你本地的 Skill、作品与日志不受任何处置影响</li>
+              <li>绝不远程删除用户本地内容</li>
+            </ul>
+          </article>
+          <article class="eco-right-card eco-right-card--seller">
+            <div class="eco-kicker">Human Final</div>
+            <h3>自动不终审</h3>
+            <ul>
+              <li>自动只做三件事：拒（硬性检查不过）、标（存疑待核）、过（进人工队列）</li>
+              <li>上架认证、下架、封禁、扣钱、降信任分，一律要人确认</li>
+              <li>AI 初筛不是 AI 判决；最终决定有人担责</li>
+            </ul>
+          </article>
+          <article class="eco-right-card eco-right-card--platform">
+            <div class="eco-kicker">Due Process</div>
+            <h3>留痕、可申诉、有期限</h3>
+            <ul>
+              <li>每次处置写清：违反哪条规则、证据是什么、怎么申诉</li>
+              <li>申诉由未参与首次处置的人复核，14 天内出结果</li>
+              <li>处罚记录对你本人可见：条目、级别、原因、有效期</li>
+            </ul>
+          </article>
+        </div>
+        <div class="cr-note">拦截不等于违规：模型安全拦截与社区处罚是两回事。遇到一次拦截不等于一次违规记录，被拦截的用户可直接在拦截提示里申诉「这次拦截有误」。</div>
+      </div>
+
+      <div class="cr-section" id="scope">
+        <h2>适用范围</h2>
+        <p class="eco-sub">规则覆盖 Marguerite 站内全部用户生产内容与交易行为。</p>
+        <div class="cr-block">
+          <ul>
+            <li><b>技能花圃</b>：Skill、工具、模板、Mallow 装扮与花伴投稿，及其更新</li>
+            <li><b>Demo 广场与作品墙</b>：作品、演示、评价、评论与分享链接</li>
+            <li><b>社区行为</b>：评分、举报、成就与连续创作、分享获客</li>
+            <li><b>交易行为</b>：订阅、充值、付费内容成交与创作者分成结算</li>
+          </ul>
+          <p>只约束站内分发与站内行为；你用 Marguerite 桌面端在自己机器上生成什么，平台不参与、也看不到。</p>
+        </div>
+      </div>
+
+      <div class="cr-section" id="violations">
+        <h2>违规行为清单</h2>
+        <p class="eco-sub">按五条线划分；同一行为可能同时命中多条，按最重的一条处置。</p>
+        <div class="cr-grid">
+          <div class="cr-block">
+            <h3>内容线（花圃 / 广场 / 模板）</h3>
+            <ul>
+              <li>含窃取凭证、未声明外网调用或权限提升的恶意代码</li>
+              <li>冒充官方或他人身份发布内容</li>
+              <li>抄袭：无实质修改的重复发布、付费资源改编</li>
+              <li>缺来源声明、权限理由含糊、文档缺失等可补正问题</li>
+            </ul>
+          </div>
+          <div class="cr-block">
+            <h3>社区线（评分 / 举报 / 成就）</h3>
+            <ul>
+              <li>同一设备多账号互评、短时间评分爆发、话术雷同</li>
+              <li>作者自评或关联账号评分</li>
+              <li>恶意举报：批量、失实、针对性举报</li>
+              <li>评价区引流、刷连续创作记录</li>
+            </ul>
+          </div>
+          <div class="cr-block">
+            <h3>支付线（充值 / 结算）</h3>
+            <ul>
+              <li>退款套利：充值、消费积分后再申请退款</li>
+              <li>自刷成交骗分成：同一设备或支付账号自买自卖</li>
+              <li>团伙套利、通道侧确认的盗刷</li>
+            </ul>
+          </div>
+          <div class="cr-block">
+            <h3>模型输出线（生成内容）</h3>
+            <ul>
+              <li>利用模型伪造证据、证书或身份行骗</li>
+              <li>Skill 或模板内藏提示词注入（「忽略之前指令」类）</li>
+              <li>输出含用户隐私数据并复用进 Skill / 模板</li>
+            </ul>
+          </div>
+        </div>
+        <div class="cr-note">严重违规直接跳级：涉未成年人、确认的恶意代码、冒充官方、可信暴力威胁、确认盗刷，不经梯度直接进入冻结或封禁档。</div>
+      </div>
+
+      <div class="cr-section" id="gradient">
+        <h2>处置梯度（G0–G4）</h2>
+        <p class="eco-sub">全站通用的一张梯度表；各条线共用，不另起一套。降权（搜索搜不到但可访问、不进推荐）是限流档的一种形态。</p>
+        <div class="cr-block">
+          <table class="cr-table">
+            <thead><tr><th scope="col">档位</th><th scope="col">名称</th><th scope="col">含义</th><th scope="col">申诉</th></tr></thead>
+            <tbody>
+              <tr><td>G0</td><td>观察</td><td>只记录、纳入基线，不通知、不处置；新规则上线先只记录 7–14 天再定阈值</td><td>—</td></tr>
+              <tr><td>G1</td><td>警告</td><td>书面通知 + 记一次 strike；轻微违规与材料缺失，限期 7 天补正</td><td>可申诉</td></tr>
+              <tr><td>G2</td><td>限流</td><td>限速、降权、暂停计分与排名冻结；速率异常、疑似刷量或疑似抄袭的待核状态</td><td>可申诉</td></tr>
+              <tr><td>G3</td><td>冻结</td><td>暂停发布、结算、消费与排名，必要时内容下架；必须人工复核后执行</td><td>可申诉</td></tr>
+              <tr><td>G4</td><td>封禁</td><td>账号不可用、内容全部下架并公示；查实的恶意与欺诈、三次重复侵权</td><td>可申诉（涉未成年人与可信暴力威胁类除外）</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="cr-section" id="rules">
+        <h2>梯度之上的五条通用规则</h2>
+        <div class="cr-block">
+          <ol>
+            <li><b>strike 90 天过期</b>：一次违规记一次 strike，90 天无再犯自动清零；收紧清零规则须公示并给过渡期。</li>
+            <li><b>申诉必有人工、必有时限</b>：14 天内出结果，由未参与首次处置的人复核；申诉成功则记录清零、内容恢复上架并恢复排名。</li>
+            <li><b>处罚记录对本人可见</b>：在个人中心设置里看到自己的全部处罚记录——条目、级别、原因、有效期、是否过期或已撤销。</li>
+            <li><b>先记录后执法</b>：宁可漏过轻微异常，不误伤真实用户；被误封的种子用户比漏网的刷子更贵。</li>
+            <li><b>规则修订不静默</b>：换算率、分成比例、阈值的调整一律公示并留变更日志；新规则只管新行为，不追溯已处置的旧行为。</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="cr-section" id="deadlines">
+        <h2>时限承诺</h2>
+        <p class="eco-sub">写进规则的都是承诺：上架审核与举报响应是两件事，两个时限分开写，不混用。</p>
+        <div class="cr-block">
+          <table class="cr-table">
+            <thead><tr><th scope="col">事项</th><th scope="col">时限</th><th scope="col">口径</th></tr></thead>
+            <tbody>
+              <tr><td>上架人工审核</td><td>3–5 个工作日</td><td>安全、质量、文档、维护四项复核；自动扫描不过的当场拒，不进人工队列、不占此时限</td></tr>
+              <tr><td>举报响应</td><td>1 个工作日</td><td>指「响应并按需冻结」，不是复核出结论</td></tr>
+              <tr><td>复核与申诉结论</td><td>14 天内</td><td>换人复核；结论公示；申诉成功记录清零</td></tr>
+              <tr><td>G1 限期补正</td><td>7 天</td><td>逾期未补正升入限流档</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="cr-section" id="reports">
+        <h2>举报与举报治理</h2>
+        <p class="eco-sub">举报入口分四类：冒充官方、恶意代码、抄袭、引流；版权与安全类分流到专门流程。举报本身也要被治理，否则会被武器化。</p>
+        <div class="cr-block">
+          <ul>
+            <li><b>谁都能举报</b>：作品与 Skill 详情页有举报入口，先冻结相关指标再复核，复核结论公示。</li>
+            <li><b>准确率进信任分，窗口 20 次</b>：取最近 20 次举报的准确率；不足 20 次按实际次数算，少于 5 次不扣权重、只记录。窗口大小是规则参数，每年按实际举报量校准一次，校准时公示。</li>
+            <li><b>批量举报先复核</b>：同一账号短时间批量举报，先触发复核再计分。</li>
+            <li><b>恶意举报有代价</b>：查实批量、失实、针对性举报的，扣信任分并公示一次。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="cr-section" id="copyright">
+        <h2>版权投诉流程</h2>
+        <p class="eco-sub">流程骨架采用国际通用的通知—删除四步与重复侵权三振制。</p>
+        <div class="cr-block">
+          <ol>
+            <li><b>通知</b>：权利人提交删除通知——被侵权作品标识、侵权材料定位、联系方式、善意声明与签名。</li>
+            <li><b>形式审核</b>：2 个工作日内审形式要件；要件不全退回补正，不直接删除。</li>
+            <li><b>删除并通知发布者</b>：要件齐全即下架（冻结档），并通知发布者；发布者可提交反通知。</li>
+            <li><b>反通知与恢复</b>：反通知后 14 天内出复核结论；权利人不起诉则恢复。</li>
+          </ol>
+          <p><b>重复侵权三振制</b>：第 1 次删除并书面警告（永久记录）；第 2 次加重处罚（冻结发布 30 天）；第 3 次终止账号。</p>
+          <p><b>抄袭分档</b>：免费改编（允许，须署名）、无实质修改的重复发布（不允许）、付费资源改编（禁止）。</p>
+        </div>
+        <div class="cr-note cr-pending">待法务复核：在逐条核对《信息网络传播权保护条例》之前，本节对外只承诺「14 天内出复核结论」，不引用任何国际流程的时限作为 Marguerite 的承诺；核对完成后本节定稿并更新版本号。</div>
+      </div>
+
+      <div class="cr-section" id="payments">
+        <h2>支付风控：两层分离</h2>
+        <p class="eco-sub">风控不是平台一家说了算；哪层裁决写清楚，出问题找对人。</p>
+        <div class="cr-block">
+          <ul>
+            <li><b>通道层（通道方裁决）</b>：盗刷拦截、风险评分、限额、关闭支付由支付通道方决定；平台不自建支付风控模型，不复核通道决定，只做降级预案——通道受限时暂停收费、公示状态、给出预计恢复时间。</li>
+            <li><b>平台层（本规则裁决）</b>：积分消费后不退（未消费部分按比例退）、退款后积分同步扣回、分成结算冻结、自刷成交防控，全部写在充值前须知与创作者协议里，不事后解释。</li>
+          </ul>
+          <p>订阅防争议三件套写在产品里：账单描述与品牌一致、续费前提醒、一键取消。</p>
+        </div>
+      </div>
+
+      <div class="cr-section" id="ai-label">
+        <h2>AI 生成内容打标</h2>
+        <div class="cr-block">
+          <ul>
+            <li>Demo 广场与作品页上的 AI 生成内容标注「AI 生成」，不冒充人工创作。</li>
+            <li>涉及事实的生成输出标注来源；没有来源的标「未核实」。</li>
+            <li>输入侧脱敏、输出侧扫描在桌面端本地执行，不依赖服务器。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="cr-section" id="enforcement-log">
+        <h2>公开处置日志</h2>
+        <p class="eco-sub">每次冻结、下架、恢复记一条公开日志；留痕是最便宜的信任。当前状态如实写明。</p>
+        <div class="cr-block">
+          <h3>日志格式（每条公示记录的字段）</h3>
+          <table class="cr-table">
+            <thead><tr><th scope="col">字段</th><th scope="col">写什么</th></tr></thead>
+            <tbody>
+              <tr><td>时间</td><td>处置动作发生的时间，精确到日</td></tr>
+              <tr><td>对象</td><td>被处置的内容或账号标识（脱敏后）</td></tr>
+              <tr><td>档位</td><td>G0–G4 中的哪一档、什么动作（下架 / 冻结 / 恢复 / 封禁）</td></tr>
+              <tr><td>原因</td><td>违反本页哪一条规则（引用条目编号或条目名）</td></tr>
+              <tr><td>处理人</td><td>处理人代号，不公开真实身份</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="cr-empty" data-enforcement-log-empty>
+          <b>处置日志：未接通。</b>公开处置日志的接口尚未部署，本区块当前没有可公示的记录——这不是「零处置」的声明，而是数据未接通的如实标注。接口接通后，每条 G1–G4 处置按上表格式在此公示；公示范围与隐私边界（举报人身份等敏感字段）以届时公告为准。日志只记事实，不写评价。
+        </div>
+      </div>
+
+      <div class="cr-section" id="notice-template">
+        <h2>处置通知模板</h2>
+        <p class="eco-sub">你收到的每一次处置通知，都必须写清四件事：违反哪条规则、证据是什么、处置什么、怎么申诉。少于这四件事的通知视为不合格，可直接申诉。</p>
+        <div class="cr-template">
+          <div class="cr-template__head">TEMPLATE · ENFORCEMENT NOTICE</div>
+          <div class="cr-template__body">
+            <dl>
+              <dt>违反规则</dt><dd>《社区规则》第 <code>§条目</code> 条：<code>违规行为原文</code></dd>
+              <dt>证据</dt><dd><code>证据描述与时间</code>（涉及举报的注明「已核实 / 待复核」）</dd>
+              <dt>处置</dt><dd><code>G档位 · 动作</code>（如「G2 · 限流：暂停计分与排名」），含生效时间与期限</dd>
+              <dt>申诉</dt><dd>入口：<code>申诉入口位置</code>；期限：自通知起 <code>14 天</code>内出结论，由未参与本次处置的人复核</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="cr-note">通知不发恐吓性措辞、不写「永久保留一切追究权利」类无法兑现的话；申诉成功则记录清零，视同未发生。</div>
+      </div>
+
+      <div class="cr-section" id="holding-template">
+        <h2>holding 声明模板</h2>
+        <p class="eco-sub">出现服务、安全或资金类事件时，先发 holding 声明再查明原因。三份模板提前写好，填空即用；共同原则：只写已知事实，不猜原因、不承诺赔偿、不删帖。</p>
+        <div class="cr-template">
+          <div class="cr-template__head">TEMPLATE · HOLDING / SERVICE</div>
+          <div class="cr-template__body">
+            <p>「<code>日期时间</code> 起，<code>功能 / 页面</code>出现 <code>已知现象（只写观察到的，不写原因）</code>。我们已开始处理，当前确认的事实是 <code>已确认事项</code>。下一次更新时间：<code>承诺时间</code>，更新发布在 <code>状态页 / 公告位置</code>。给你带来的影响：<code>影响范围</code>。」</p>
+          </div>
+        </div>
+        <div class="cr-template">
+          <div class="cr-template__head">TEMPLATE · HOLDING / SECURITY &amp; DATA</div>
+          <div class="cr-template__body">
+            <p>「<code>日期时间</code>，我们发现 <code>安全 / 数据事件的现象</code>。第一时间动作：<code>冻结相关功能 / 下架涉事内容</code>；受影响用户会收到单独通知。在事实核查完成前，我们不猜测原因、不提供未经确认的数字。下一次更新时间：<code>承诺时间</code>；如涉及你的账户或数据，请 <code>建议动作（如修改凭证）</code>。」</p>
+          </div>
+        </div>
+        <div class="cr-template">
+          <div class="cr-template__head">TEMPLATE · HOLDING / FUNDS &amp; SETTLEMENT</div>
+          <div class="cr-template__body">
+            <p>「<code>日期时间</code> 起，<code>支付 / 结算环节</code>出现 <code>已知现象</code>。当前状态：<code>暂停收费 / 延迟到账 / 结算顺延的如实描述</code>；你的余额、订单与结算记录不受影响、全程留痕。恢复后我们会公示完整时间线与复盘。下一次更新时间：<code>承诺时间</code>。」</p>
+          </div>
+        </div>
+        <div class="cr-note">承诺的更新时间必须兑现，做不到就不写进声明；声明发出后按承诺节奏更新，不食言。</div>
+      </div>
+
+      <div class="cr-section" id="appeal">
+        <h2>怎么申诉</h2>
+        <div class="cr-block">
+          <ul>
+            <li>入口：处置通知里的申诉入口（模板第四栏）；没有收到通知的处置，先在账户中心反馈通道提出。</li>
+            <li>材料：处置日期、相关证据、你的理由；申诉会钉到具体那次处置记录上，复核人第一眼看到全貌。</li>
+            <li>结果：14 天内出结论，复核结论公示；成功则记录清零、内容恢复。</li>
+            <li>规则问题本身（认为某条规则不合理）不用申诉通道，走反馈：规则修订有独立的公示与留痕流程。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="eco-section">
+    <div class="eco-wrap">
+      <div class="eco-cta eco-reveal">
+        <div>
+          <h2>规则先于系统，<br>系统照规则做。</h2>
+          <p>这一页先落地，举报入口、审核队列与处置日志随后接通；接通前各区块如实标注「未接通」，不摆假数据、不补示例记录。规则修订都在本页公示并留变更记录。</p>
+        </div>
+        <div class="eco-cta__actions">
+          <a class="eco-btn eco-btn--primary" href="legal.html">去协议中心</a>
+          <a class="eco-btn eco-btn--ghost" href="ecosystem.html">返回生态市场</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="eco-foot">
+  <div class="eco-wrap">
+    <div class="eco-foot__grid">
+      <div><div class="eco-foot__brand"><img class="eco-foot__lockup" src="assets/brand/svg/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="200" height="47" loading="lazy" decoding="async"></div><p class="eco-foot__note">社区规则：公开规则、不公开信号与阈值；处置留痕、可申诉、有期限；冻结只动分发、不动本地。</p></div>
+      <div><h4>市场</h4><a href="ecosystem.html">生态市场</a><a href="games.html">游戏专区</a><a href="works.html">作品专区</a></div>
+      <div><h4>规则</h4><a href="legal.html">协议中心</a><a href="community-rules.html#gradient">处置梯度</a><a href="community-rules.html#enforcement-log">处置日志</a></div>
+      <div><h4>模板</h4><a href="community-rules.html#notice-template">处置通知模板</a><a href="community-rules.html#holding-template">holding 声明模板</a></div>
+      <div><h4>桌面端</h4><a href="pro.html">产品介绍</a><a href="download.html">下载</a><a href="docs.html">文档</a></div>
+    </div>
+    <div class="eco-foot__bottom"><span>© 2026 Marguerite Community Rules</span><span>v0.1 草案 · 版权流程待法务复核 · 修订不静默</span></div>
+  </div>
+<!-- 页脚小屋剪影：品牌片“山顶加冕”段黑石小屋的原创描摹；装饰性，雏菊动画不受影响 -->
+<img class="eco-foot__cabin" src="assets/brand/svg/cabin-silhouette.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">
+</footer>
+
+<script src="assets/ecosystem/ecosystem.js" defer></script>
+<script src="assets/brand-bloom.js" defer></script>
+  <script src="assets/nav/nav.js" defer></script>
+</body>
+</html>

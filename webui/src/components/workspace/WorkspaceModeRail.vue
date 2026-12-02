@@ -10,6 +10,12 @@
   behind "全部工具"; the disclosure also restores the full navigation index and
   recent-conversation ledger, so hiding the inbox here removes noise without
   deleting a single route or deep link.
+
+  A-08 follow-up (2026-12-01): the call-to-action branches on the unified
+  mode ids (`video | coding | office | home`). Home is the mode chooser, not
+  a workbench, so it has no "start something" action and the button is
+  hidden there — no `workspace.new.home` i18n key exists and none is
+  invented in this batch.
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -45,13 +51,19 @@ const createItems = computed(() =>
 const groups = computed(() => (props.showAll ? getGroupedNavigation() : []))
 
 const cta = computed(() => {
-  if (mode.value.id === 'megvideo') {
+  if (mode.value.id === 'video') {
     return { label: t('workspace.new.megvideo'), to: '/studio?new=1', icon: 'plus' as const }
   }
-  if (mode.value.id === 'work') {
+  if (mode.value.id === 'office') {
     return { label: t('workspace.new.work'), to: '/chat/new', icon: 'plus' as const }
   }
-  return { label: t('workspace.new.code'), to: '/editor', icon: 'plus' as const }
+  if (mode.value.id === 'coding') {
+    return { label: t('workspace.new.code'), to: '/editor', icon: 'plus' as const }
+  }
+  // Home is the mode chooser, not a workbench: there is nothing to start
+  // here, so no call-to-action. (No `workspace.new.home` key exists and
+  // none is invented in this batch.)
+  return null
 })
 
 function isActive(path: string): boolean {
@@ -71,7 +83,7 @@ function go(path: string) {
       <span class="workspace-rail__mode-hint">{{ t('workspace.mode.current') }}</span>
     </div>
 
-    <button class="workspace-rail__cta" type="button" @click="go(cta.to)">
+    <button v-if="cta" class="workspace-rail__cta" type="button" @click="go(cta.to)">
       <Icon :name="cta.icon" :size="15" />
       <span>{{ cta.label }}</span>
     </button>
@@ -151,6 +163,7 @@ function go(path: string) {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
 .workspace-rail__mode {
   display: flex;
   align-items: baseline;
@@ -159,6 +172,7 @@ function go(path: string) {
   color: var(--text-dim);
   font-size: var(--fs-2xs);
 }
+
 .workspace-rail__mode-dot {
   width: 6px;
   height: 6px;
@@ -166,17 +180,20 @@ function go(path: string) {
   background: var(--accent);
   flex: none;
 }
+
 .workspace-rail__mode-label {
   color: var(--text);
   font-size: var(--fs-xs);
   font-weight: 700;
 }
+
 .workspace-rail__mode-hint {
   margin-left: auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .workspace-rail__cta {
   display: flex;
   align-items: center;
@@ -193,14 +210,17 @@ function go(path: string) {
   font-weight: 600;
   cursor: pointer;
 }
+
 .workspace-rail__cta:hover {
   background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
+
 .workspace-rail__nav {
   display: flex;
   flex-direction: column;
   gap: 1px;
 }
+
 .workspace-rail__section {
   margin: var(--sp-2) 0 2px;
   padding: 0 var(--sp-2);
@@ -210,6 +230,7 @@ function go(path: string) {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
 .workspace-rail__item {
   display: flex;
   align-items: center;
@@ -226,24 +247,29 @@ function go(path: string) {
   text-align: left;
   cursor: pointer;
 }
+
 .workspace-rail__item:hover {
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
+
 .workspace-rail__item.is-active {
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
+
 .workspace-rail__item--small {
   min-height: 28px;
   font-size: var(--fs-2xs);
 }
+
 .workspace-rail__item-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .workspace-rail__all {
   display: flex;
   align-items: center;
@@ -260,24 +286,30 @@ function go(path: string) {
   font-size: var(--fs-2xs);
   cursor: pointer;
 }
+
 .workspace-rail__all:hover {
   color: var(--text);
 }
+
 .workspace-rail__all .icon {
   transition: transform var(--dur-fast) var(--ease-standard);
 }
+
 .workspace-rail__all .icon.is-open {
   transform: rotate(180deg);
 }
+
 .workspace-rail__groups {
   min-height: 0;
   max-height: 42vh;
   overflow: auto;
   padding-top: var(--sp-1);
 }
+
 .workspace-rail__group {
   margin-bottom: var(--sp-2);
 }
+
 .workspace-rail__group-title {
   margin: 0 0 2px;
   padding: 0 var(--sp-2);

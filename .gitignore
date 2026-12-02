@@ -360,3 +360,14 @@ vitest-report.json
 # 于是 check-secrets 把同一把 key 报 24 次。磁盘上原样保留，只挡在发布面之外。
 /.preview/.marguerite-upgrade-backups/
 /.scnet-export/
+
+# 2026-12-02: Android build outputs, machine-local files and another session's scratch area
+# must never enter the commit set (mobile/android/build alone holds 1500+ generated files).
+mobile/android/build/
+mobile/android/.gradle/
+mobile/android/.kotlin/
+mobile/android/.mimosa/
+mobile/android/local.properties
+.work/
+.zwork_check.py
+.zwork_i18n.py

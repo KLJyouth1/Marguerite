@@ -115,14 +115,13 @@ describe('接线守卫 —— 任何一环被删，浏览器菜单就会重新�
     expect(app).toMatch(/<AppContextMenu\s*\/>/)
   })
 
-  it('DesktopPet.vue（页内宠物）根节点必须保留 @contextmenu.prevent 自有菜单', () => {
-    const pet = src('./pet/DesktopPet.vue')
-    expect(pet).toMatch(/@contextmenu\.prevent="onContextMenu"/)
+  it('MallowPetWindow.vue（唯一桌宠）根节点必须保留 @contextmenu.prevent 自有菜单', () => {
+    const pet = src('./marguerite/MallowPetWindow.vue')
+    expect(pet).toMatch(/@contextmenu\.prevent="openMenu"/)
   })
 
-  it('PetOverlayView.vue（悬浮窗宠物）必须保留根处理 + 窗口级兜底抑制', () => {
-    const overlay = src('../views/PetOverlayView.vue')
-    expect(overlay).toMatch(/@contextmenu\.prevent="onContextMenu"/)
+  it('MallowPetView.vue（桌宠窗口宿主）必须保留窗口级兜底抑制', () => {
+    const overlay = src('../views/MallowPetView.vue')
     expect(overlay).toMatch(/window\.addEventListener\('contextmenu',\s*suppressNativeContextMenu\)/)
   })
 })

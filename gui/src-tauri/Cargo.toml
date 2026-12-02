@@ -33,6 +33,10 @@ marguerite-core = { path = "../../core" }
 ring = { version = "0.17.14", optional = true }
 ureq = { version = "2.12.1", optional = true }
 
+[dev-dependencies]
+# recovery.rs 的夹具要真开 SQLite 库文件；与 core 同版本同特性，避免两套 sqlite 符号。
+rusqlite = { version = "0.31", features = ["bundled"] }
+
 [features]
 default = ["public"]
 public = ["dep:ring", "dep:ureq"]

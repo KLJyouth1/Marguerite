@@ -352,7 +352,7 @@ function onKeydown(event: KeyboardEvent) {
         :class="{ 'setup-model-combobox__label--with-info': field.description && field.descriptionPresentation === 'info' }"
         :for="fieldId"
       >
-        {{ field.label }}{{ field.required ? ' *' : '' }}
+        {{ field.label }} {{ field.required ? ' *' : '' }}
         <span
           v-if="field.description && field.descriptionPresentation === 'info'"
           class="setup-model-combobox__info"

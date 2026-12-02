@@ -26,6 +26,7 @@
  */
 import { ref, type Ref } from 'vue'
 import type { PackRunResult } from '../../capabilities/packs/store'
+import type { VideoExportCanvasHandle } from '@/composables/useVideoExportHonesty'
 
 export type VideoNodeKind = 'script' | 'character' | 'scene' | 'shot' | 'audio' | 'edit'
 
@@ -35,8 +36,9 @@ export interface GenerationRequest {
   prompt: string
 }
 
-/** VideoCanvas 通过 defineExpose 交给 host 的最小操作面。 */
-export interface VideoCanvasHandle {
+/** VideoCanvas 通过 defineExpose 交给 host 的最小操作面（含导出收尾方法，
+ *  收尾签名以 useVideoExportHonesty 的 VideoExportCanvasHandle 为单一事实源）。 */
+export interface VideoCanvasHandle extends VideoExportCanvasHandle {
   nodes: Array<{ id: string; kind: VideoNodeKind; prompt: string; status: string }>
   /** 角色卡（turnarounds 三视图 + 锁定态），用于提示词级角色一致性后缀。 */
   character?: { locked: boolean; turnarounds: Record<string, string | null> }

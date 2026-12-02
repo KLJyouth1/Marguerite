@@ -149,7 +149,7 @@
             class="sk-detail__install-row"
             :class="{ 'sk-detail__install-row--toolchain': usesMetaToolchainSetup(i.kind) }"
           >
-            <span>{{ i.label || t('cronSkills.skillDetail.installVia', { kind: i.kind }) }}{{ i.bins?.length ? ` (${i.bins.join(', ')})` : '' }}</span>
+            <span>{{ i.label || t('cronSkills.skillDetail.installVia', { kind: i.kind }) }} {{ i.bins?.length ? ` (${i.bins.join(', ')})` : '' }}</span>
             <span v-if="usesMetaToolchainSetup(i.kind)" class="sk-dim sk-detail__toolchain-guidance">
               {{ t('cronSkills.skillDetail.toolchainSetupGuidance') }}
             </span>

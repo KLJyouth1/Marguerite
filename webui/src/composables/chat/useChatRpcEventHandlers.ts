@@ -301,6 +301,11 @@ export interface UseChatRpcEventHandlersOptions {
    * `about:blank`）。可选：未接线的调用方回退到直接派发侧栏打开事件。
    */
   openBrowserWorkbench?: (url: string) => void
+  /**
+   * Provider 网络等待/恢复横幅（core `agent/stream_loop.rs` 的 `status` 事件，
+   * phase=waiting_network / network_recovered）。可选：未接线的调用方零开销。
+   */
+  onProviderNetworkRecovery?: (payload: { phase?: string }) => void
 }
 
 type ChatDoneUsageFields = {

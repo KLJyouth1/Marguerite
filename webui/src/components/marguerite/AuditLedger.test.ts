@@ -1,10 +1,13 @@
+// @vitest-environment happy-dom
 /**
  * AuditLedger.test.ts — 审计台账渲染：汇总、筛选、截图存证、回放只看不重做。
  *
  * Run: `npm run test:unit -- AuditLedger`（独立 harness，见 review/harness）。
  */
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
+import zhHans from '@/locales/zh-Hans.json'
 import AuditLedger from './AuditLedger.vue'
 import type { DeviceAuditEntry } from '../../composables/useDeviceAudit'
 
@@ -48,8 +51,16 @@ const ENTRIES: DeviceAuditEntry[] = [
 ]
 
 function mountLedger(props: Record<string, unknown> = {}) {
-  return mount(AuditLedger, { props: { entries: ENTRIES, ...props } })
+  return mount(AuditLedger, {
+    props: { entries: ENTRIES, ...props },
+    global: { plugins: [i18n] },
+  })
 }
+
+beforeEach(() => {
+  i18n.global.setLocaleMessage('zh-Hans', zhHans)
+  i18n.global.locale.value = 'zh-Hans'
+})
 
 describe('AuditLedger — 汇总与渲染', () => {
   it('汇总只数已记入的条目', () => {

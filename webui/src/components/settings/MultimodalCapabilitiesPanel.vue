@@ -27,7 +27,7 @@
           @change="onProfileChange(($event.target as HTMLSelectElement).value)"
         >
           <option v-for="p in profiles" :key="p.id" :value="p.id">
-            {{ p.label }} · {{ p.model }}{{ p.active ? '（主模型）' : '' }}{{ p.deprecated ? '（已下线）' : '' }}
+            {{ p.label }} · {{ p.model }} {{ p.active ? '（主模型）' : '' }} {{ p.deprecated ? '（已下线）' : '' }}
           </option>
         </select>
       </label>

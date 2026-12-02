@@ -52,8 +52,8 @@
     {
       "id": "WEBSITE_CLAIMS_CI_DOCS",
       "kind": "ci_wiring",
-      "document": "docs/agents/gotchas/06-frontend-and-doc-claims.md",
-      "quote": "已接入 CI `docs` job",
+      "document": "docs/agents/06-doc-cli-drift.md",
+      "quote": "run: python3 scripts/check-website-claims.py",
       "script": "scripts/check-website-claims.py",
       "job": "docs"
     },

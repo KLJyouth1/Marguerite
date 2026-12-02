@@ -559,6 +559,30 @@ struct ToolScopeView {
 }
 
 impl ToolRegistry {
+    /// scoped 注册表的执行前护栏：工具被策略拒绝时返回 `ToolResult::Error`
+    /// 并记录一条 Denied 轨迹；未挂 scope 的注册表直接放行（返回 `None`）。
+    pub(crate) fn preflight_scope(
+        &self,
+        name: &str,
+        args: &HashMap<String, String>,
+    ) -> Option<ToolResult> {
+        let scope = self.scope.as_ref()?;
+        let canonical = scope.parent.canonical_tool_name(name);
+        let (code, reason) = scope
+            .policy
+            .check(&scope.workspace, &canonical, args)
+            .err()?;
+        scope.policy.record(ToolTraceRecord {
+            tool: canonical,
+            args: summarize_args(args),
+            verdict: ToolVerdict::Denied { code: code.clone(), reason: reason.clone() },
+            ok: None,
+            output_preview: None,
+        });
+        scope.policy.denials.fetch_add(1, Ordering::Relaxed);
+        Some(ToolResult::Error { message: reason, code })
+    }
+
     /// 创建新的工具注册表
     pub fn new() -> Self {
         Self {
