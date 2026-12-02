@@ -72,6 +72,7 @@
             </div>
           </div>
           <textarea
+            ref="editorAreaRef"
             v-model="activeContent"
             class="editor-area"
             spellcheck="false"
@@ -80,6 +81,21 @@
           <div class="editor-status">
             <span>{{ activePath }}</span>
             <span>{{ t('workspaceEditor.status', { lines: activeLines, chars: activeContent.length }) }}</span>
+            <!-- 跳到行（§3.3-①）：只做定位，不做高亮/LSP/诊断——编辑器仍是
+                 <textarea>，没有这些能力就不明说有。 -->
+            <label class="editor-jump">
+              <span>{{ t('workspaceEditor.jumpToLine') }}</span>
+              <input
+                v-model="jumpLineInput"
+                class="editor-jump__input"
+                type="number"
+                min="1"
+                :aria-label="t('workspaceEditor.jumpToLine')"
+                data-testid="editor-jump-line"
+                @keydown.enter="jumpToLineInputGo"
+              />
+              <button class="btn btn--sm btn--ghost" type="button" :disabled="!jumpLineInput.trim()" @click="jumpToLineInputGo">{{ t('workspaceEditor.jumpToLineGo') }}</button>
+            </label>
             <button class="btn btn--sm btn--primary" :disabled="busy || !activeDirty" @click="saveTab(activePath)">{{ t('common.save') }}</button>
           </div>
         </template>
@@ -140,6 +156,53 @@
       </div>
       <pre v-if="codeResult" class="editor-codeintel__result">{{ codeResult }}</pre>
 
+      <!-- 仓库地图常驻结构化面板（§3.3-②）：当前上下文 = 已打开文件 + 最近一次
+           repo_map 的结构化结果（文件/符号/排序权重），不再只回显原文。
+           边是标识符文本推断，不是 AST 调用图——面板只列文件与符号，不画调用关系；
+           点文件打开、点符号打开并跳到该行。 -->
+      <div class="editor-repomap" data-testid="editor-repomap">
+        <div class="editor-repomap__head">
+          <span>{{ t('workspaceEditor.repoMap.title') }}</span>
+          <span v-if="repoMapSummary" class="editor-repomap__meta">{{ repoMapSummary }}</span>
+        </div>
+        <div class="editor-repomap__open">
+          <span class="editor-repomap__label">{{ t('workspaceEditor.repoMap.openFiles') }}</span>
+          <ul v-if="tabs.length" class="editor-repomap__list">
+            <li v-for="tab in tabs" :key="tab.path">
+              <button type="button" class="editor-repomap__file" :class="{ 'is-active': tab.path === activePath }" @click="activePath = tab.path">
+                <span>{{ tab.name }}</span>
+                <span v-if="tab.dirty" class="editor-open-dot">●</span>
+              </button>
+              <span class="editor-repomap__path">{{ tab.path }}</span>
+            </li>
+          </ul>
+          <p v-else class="editor-repomap__empty">{{ t('workspaceEditor.repoMap.noOpenFiles') }}</p>
+        </div>
+        <div v-if="repoMap" class="editor-repomap__map">
+          <p v-if="repoMap.notes.length" class="editor-repomap__note">{{ repoMap.notes.join('；') }}</p>
+          <ul v-if="repoMap.files.length" class="editor-repomap__list">
+            <li v-for="file in repoMap.files" :key="file.path" class="editor-repomap__file-row">
+              <button type="button" class="editor-repomap__file" @click="openRepoMapFile(file.path)">
+                <span>{{ file.path }}</span>
+              </button>
+              <span class="editor-repomap__rank">{{ t('workspaceEditor.repoMap.rank', { rank: file.rank }) }}</span>
+              <span v-if="file.symbolsTruncated" class="editor-repomap__trunc">{{ t('workspaceEditor.repoMap.symbolsTruncated') }}</span>
+              <ul v-if="file.symbols.length" class="editor-repomap__symbols">
+                <li v-for="sym in file.symbols" :key="`${sym.kind}:${sym.name}:${sym.line}`">
+                  <button type="button" class="editor-repomap__symbol" @click="openRepoMapSymbol(file.path, sym.line)">
+                    <code>{{ sym.kind }} {{ sym.name }} :{{ sym.line }}</code>
+                  </button>
+                </li>
+              </ul>
+              <p v-else class="editor-repomap__empty">{{ t('workspaceEditor.repoMap.noSymbols') }}</p>
+            </li>
+          </ul>
+          <p v-else class="editor-repomap__empty">{{ t('workspaceEditor.repoMap.emptyMap') }}</p>
+          <p v-if="repoMap.truncated" class="editor-repomap__note">{{ t('workspaceEditor.repoMap.truncated') }}</p>
+        </div>
+        <p v-else class="editor-repomap__empty">{{ repoMapMessage || t('workspaceEditor.repoMap.empty') }}</p>
+      </div>
+
       <!-- 复用清单：同一区块内的结果展示（不新开视图）。生成前先查已有组件/token/函数/RPC。 -->
       <div class="editor-reuse" data-testid="editor-reuse">
         <div class="editor-reuse__head">
@@ -186,7 +249,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import ErrorState from '@/components/ErrorState.vue'
@@ -269,6 +332,90 @@ const codeQuery = ref('')
 const codeBusy = ref('')
 const codeResult = ref('')
 
+/* ── 仓库地图结构化结果（§3.3-②）──────────────────────────────────
+ * `codeintel.repo_map` 返回的不只是文本：`repoMap.files[]` 自带结构
+ * （path / rank / symbols[{kind,name,line}] / outEdges / inEdges）与
+ * provenance（边类型 INFERRED_IDENTIFIER）。旧代码只取了 `text` 原文回显，
+ * 这里把结构接进常驻面板；形状不符合预期时回落到原文回显并明说未解析，
+ * 绝不把未知形状画成表。 */
+interface RepoMapSymbol { name: string; kind: string; line: number }
+interface RepoMapFile {
+  path: string
+  rank: number
+  symbols: RepoMapSymbol[]
+  symbolsTruncated: boolean
+  outEdges: number
+  inEdges: number
+}
+interface RepoMapData {
+  files: RepoMapFile[]
+  totalFiles: number
+  totalSymbols: number
+  estimatedTokens: number
+  truncated: boolean
+  notes: string[]
+  focus: string[]
+}
+const repoMap = ref<RepoMapData | null>(null)
+const repoMapMessage = ref('')
+
+const repoMapSummary = computed(() => {
+  const map = repoMap.value
+  if (!map) return ''
+  return t('workspaceEditor.repoMap.summary', {
+    files: map.totalFiles,
+    symbols: map.totalSymbols,
+    tokens: map.estimatedTokens,
+  })
+})
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null
+}
+
+function parseRepoMap(raw: unknown): RepoMapData | null {
+  const map = asRecord(raw)
+  if (!map || !Array.isArray(map.files) || typeof map.totalFiles !== 'number') return null
+  const files: RepoMapFile[] = []
+  for (const entry of map.files as unknown[]) {
+    const f = asRecord(entry)
+    if (!f || typeof f.path !== 'string' || !Array.isArray(f.symbols)) continue
+    const symbols: RepoMapSymbol[] = []
+    for (const s of f.symbols as unknown[]) {
+      const sym = asRecord(s)
+      if (!sym || typeof sym.name !== 'string' || typeof sym.kind !== 'string' || typeof sym.line !== 'number') continue
+      symbols.push({ name: sym.name, kind: sym.kind, line: sym.line })
+    }
+    files.push({
+      path: f.path,
+      rank: typeof f.rank === 'number' ? f.rank : 0,
+      symbols,
+      symbolsTruncated: f.symbolsTruncated === true,
+      outEdges: typeof f.outEdges === 'number' ? f.outEdges : 0,
+      inEdges: typeof f.inEdges === 'number' ? f.inEdges : 0,
+    })
+  }
+  const notes = Array.isArray(map.notes)
+    ? (map.notes as unknown[]).filter((n): n is string => typeof n === 'string')
+    : []
+  const focus = Array.isArray(map.focus)
+    ? (map.focus as unknown[]).filter((n): n is string => typeof n === 'string')
+    : []
+  return {
+    files,
+    totalFiles: map.totalFiles,
+    totalSymbols: typeof map.totalSymbols === 'number'
+      ? map.totalSymbols
+      : files.reduce((n, f) => n + f.symbols.length, 0),
+    estimatedTokens: typeof map.estimatedTokens === 'number' ? map.estimatedTokens : 0,
+    truncated: map.truncated === true,
+    notes,
+    focus,
+  }
+}
+
 async function codeIntelOp(method: 'codeintel.index' | 'codeintel.search' | 'codeintel.symbols' | 'codeintel.repo_map') {
   if (codeBusy.value) return
   codeBusy.value = method
@@ -284,10 +431,24 @@ async function codeIntelOp(method: 'codeintel.index' | 'codeintel.search' | 'cod
   }
   try {
     const data = await rpc.call<Record<string, unknown>>(method, params)
-    const map = data.repoMap as { text?: unknown } | undefined
-    codeResult.value = method === 'codeintel.repo_map' && typeof map?.text === 'string'
-      ? map.text
-      : `${method}: ${JSON.stringify(data).slice(0, 400)}`
+    if (method === 'codeintel.repo_map') {
+      const parsed = parseRepoMap(data.repoMap)
+      if (parsed) {
+        repoMap.value = parsed
+        repoMapMessage.value = ''
+        codeResult.value = ''
+      } else {
+        // 形状不符合预期：原文回显，并明说结构未解析，不把未知形状画成表。
+        repoMap.value = null
+        repoMapMessage.value = t('workspaceEditor.repoMap.unparsed')
+        const map = data.repoMap as { text?: unknown } | undefined
+        codeResult.value = typeof map?.text === 'string'
+          ? map.text
+          : `${method}: ${JSON.stringify(data).slice(0, 400)}`
+      }
+      return
+    }
+    codeResult.value = `${method}: ${JSON.stringify(data).slice(0, 400)}`
   } catch (e) {
     codeResult.value = `${method} 失败：${e instanceof Error ? e.message : String(e)}`
   } finally { codeBusy.value = '' }
@@ -609,13 +770,92 @@ async function saveAll() {
   }
 }
 
+const editorAreaRef = ref<HTMLTextAreaElement | null>(null)
+const jumpLineInput = ref('')
+
+/** 跳到当前活动文件的第 line 行（1-based）：选中整行并滚入视野。
+ *  只做定位，不做高亮/LSP/诊断——编辑器仍是 <textarea>，没有这些能力
+ *  就不明说有。行号越界时夹到最后一行，不报错、不跳错文件。 */
+function jumpToLine(line: number): void {
+  const tab = activeTab.value
+  const area = editorAreaRef.value
+  if (!tab || !area) return
+  const total = activeLines.value
+  const target = Math.min(Math.max(1, Math.floor(line)), Math.max(1, total))
+  void nextTick(() => {
+    const content = tab.content
+    const lines = content.split('\n')
+    let start = 0
+    for (let i = 0; i < target - 1; i++) start += lines[i].length + 1
+    const end = start + (lines[target - 1]?.length ?? 0)
+    area.focus()
+    area.setSelectionRange(start, end)
+    // 选区聚焦一般会把光标滚入视野；再按实测行高显式滚一次，避免
+    // 不同平台下只选中行却不滚动。
+    const cs = getComputedStyle(area)
+    const lineHeight = Number.parseFloat(cs.lineHeight) || 0
+    if (lineHeight > 0) {
+      area.scrollTop = Math.max(0, (target - 1) * lineHeight - area.clientHeight / 3)
+    }
+  })
+}
+
+function jumpToLineInputGo(): void {
+  const line = Number.parseInt(jumpLineInput.value.trim(), 10)
+  if (Number.isFinite(line) && line > 0) jumpToLine(line)
+}
+
 /**
  * Absolute-looking path on either platform: `/unix/...`, `C:\...`, `C:/...` or
- * a UNC `\\host\share`. Relative names are ignored so a hand-edited query can
- * never make the editor read a path relative to the gateway's CWD.
+ * a UNC `\\host\share`. Relative names are never resolved against the
+ * gateway's CWD (that would let a hand-edited query read outside the
+ * workspace); see resolveEditorPath — relatives only resolve against the
+ * editor's own workspace root.
  */
 function looksAbsolutePath(path: string): boolean {
   return /^(?:[A-Za-z]:[\\/]|\/|\\\\)/.test(path)
+}
+
+/** 把深链路径解析成可打开的绝对路径：绝对路径原样用；相对路径（审查命中
+ *  的 file 就是这种，git diff 相对工作区根）以编辑器自己的工作区根
+ *  （treeRoot）为基准拼接。拼不出时返回 ''，调用方按原有逻辑回落，
+ *  不猜、不静默打开别的文件。 */
+function resolveEditorPath(raw: string): string {
+  const path = raw.trim()
+  if (!path) return ''
+  if (looksAbsolutePath(path)) return path
+  const root = treeRoot.value.trim()
+  if (!root) return ''
+  const sep = root.endsWith('/') || root.endsWith('\\') ? '' : '/'
+  return `${root}${sep}${path.replace(/^\.\//, '')}`
+}
+
+/** 快速打开的深链：定位目录 + 打开文件；路径不合法时原样交给调用方回落。 */
+async function openPathFromQuery(raw: unknown, rawRoot?: unknown, rawLine?: unknown): Promise<boolean> {
+  const queryPath = typeof raw === 'string' ? raw.trim() : ''
+  const queryRoot = typeof rawRoot === 'string' ? rawRoot.trim() : ''
+  if (queryRoot && looksAbsolutePath(queryRoot)) treeRoot.value = queryRoot
+  const resolved = resolveEditorPath(queryPath)
+  if (!resolved) return false
+  const directory = directoryOf(resolved)
+  treePath.value = directory
+  await loadTree(directory)
+  await openFile(resolved)
+  const line = typeof rawLine === 'string' ? Number.parseInt(rawLine, 10) : Number.NaN
+  if (Number.isFinite(line) && line > 0) jumpToLine(line)
+  return true
+}
+
+/** 仓库地图点文件/符号：打开文件，符号再跳到所在行。 */
+async function openRepoMapFile(path: string): Promise<void> {
+  const resolved = resolveEditorPath(path)
+  if (!resolved) return
+  await openFile(resolved)
+}
+
+async function openRepoMapSymbol(path: string, line: number): Promise<void> {
+  await openRepoMapFile(path)
+  jumpToLine(line)
 }
 
 /** Containing directory, preserving the root itself (`/`, `C:\`). */
@@ -630,25 +870,17 @@ function directoryOf(path: string): string {
   return /^[A-Za-z]:$/.test(head) ? trimmed.slice(0, cut + 1) : head
 }
 
-/** 快速打开的深链：定位目录 + 打开文件；路径不合法时原样交给调用方回落。 */
-async function openPathFromQuery(raw: unknown, rawRoot?: unknown): Promise<boolean> {
-  const queryPath = typeof raw === 'string' ? raw.trim() : ''
-  if (!queryPath || !looksAbsolutePath(queryPath)) return false
-  const queryRoot = typeof rawRoot === 'string' ? rawRoot.trim() : ''
-  if (queryRoot && looksAbsolutePath(queryRoot)) treeRoot.value = queryRoot
-  const directory = directoryOf(queryPath)
-  treePath.value = directory
-  await loadTree(directory)
-  await openFile(queryPath)
-  return true
-}
-
 // 已经在 /editor 上再次快速打开另一个文件时，路由不会重挂载本视图，所以查询参数
-// 的变化必须自己接住；只响应 `?path=`，其余查询变化一概忽略。
+// 的变化必须自己接住；响应 `?path=` 与 `?line=`，其余查询变化一概忽略。
+// 只有行号变化时（文件已打开），直接跳行，不重新打开文件。
 watch(
-  () => route.query.path,
-  (next) => {
-    if (next) void openPathFromQuery(next, route.query.root)
+  () => [route.query.path, route.query.line] as const,
+  ([nextPath, nextLine]) => {
+    if (nextPath) void openPathFromQuery(nextPath, route.query.root, nextLine)
+    else if (nextLine) {
+      const line = Number.parseInt(String(nextLine), 10)
+      if (Number.isFinite(line) && line > 0) jumpToLine(line)
+    }
   },
 )
 
@@ -671,7 +903,7 @@ onMounted(async () => {
 
   // 快速打开（Ctrl/⌘+P）的深链：`?path=<绝对文件路径>` 先把文件树定位到其所在
   // 目录，再把该文件打开成标签页。没有该查询参数时保持原来的「工作区根」落地行为。
-  if (await openPathFromQuery(route.query.path, route.query.root)) return
+  if (await openPathFromQuery(route.query.path, route.query.root, route.query.line)) return
 
   void loadTree(treePath.value || treeRoot.value)
   void loadReuseStats()
@@ -723,6 +955,27 @@ onMounted(async () => {
 .editor-stage--focus .editor-main { min-height: calc(100vh - 200px); }
 .editor-stage--focus .editor-area { min-height: calc(100vh - 250px); }
 .editor-status { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--hairline); font-size: var(--fs-2xs); color: var(--text-dim); }
+.editor-jump { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
+.editor-jump__input { width: 72px; min-height: 28px; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); font: inherit; }
+
+/* ── 仓库地图常驻结构化面板 ── */
+.editor-repomap { display: grid; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--hairline); }
+.editor-repomap__head { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; justify-content: space-between; color: var(--text); font-size: var(--fs-xs); font-weight: 600; }
+.editor-repomap__meta { color: var(--text-dim); font-weight: 400; }
+.editor-repomap__label { color: var(--text-muted); font-size: var(--fs-xs); }
+.editor-repomap__list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; max-height: 220px; overflow: auto; }
+.editor-repomap__file { padding: 2px 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-family: var(--font-mono); font-size: var(--fs-xs); text-align: left; cursor: pointer; }
+.editor-repomap__file:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.editor-repomap__file.is-active { color: var(--accent); }
+.editor-repomap__path { color: var(--text-dim); font-size: var(--fs-2xs); overflow-wrap: anywhere; }
+.editor-repomap__file-row { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; padding: 4px 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 4%, transparent); }
+.editor-repomap__rank { color: var(--text-dim); font-size: var(--fs-2xs); }
+.editor-repomap__trunc { color: var(--text-dim); font-size: var(--fs-2xs); }
+.editor-repomap__symbols { list-style: none; flex: 1 1 100%; margin: 0; padding: 0 0 0 12px; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.editor-repomap__symbol { padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: var(--fs-2xs); cursor: pointer; }
+.editor-repomap__symbol:hover { text-decoration: underline; }
+.editor-repomap__note { margin: 0; color: var(--text-muted); font-size: var(--fs-xs); }
+.editor-repomap__empty { margin: 6px 0 0; color: var(--text-dim); font-size: var(--fs-xs); }
 .editor-status span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-empty { padding: 24px; color: var(--text-dim); font-size: var(--fs-xs); text-align: center; }
 .editor-empty--big { display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; min-height: 50vh; }

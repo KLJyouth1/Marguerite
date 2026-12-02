@@ -256,6 +256,27 @@
             <dd data-testid="last-request">{{ lastRequest ?? '— none yet' }}</dd>
           </div>
         </dl>
+
+        <!-- 结构化测试结果（§3.3-③）：只解析真实输出（粘贴 / 终端行 /
+             宿主 testOutput prop）。Run / Test 按钮本身仍禁用——执行后端
+             未接线，这里不执行任何命令，只解析已有的输出文本。 -->
+        <div class="coding__tests" data-testid="test-results">
+          <h4>{{ t('testResults.title') }}</h4>
+          <p class="coding__tests-note">{{ t('testResults.hint') }}</p>
+          <textarea
+            v-model="pastedTestOutput"
+            data-testid="test-output-input"
+            class="coding__tests-input"
+            :placeholder="t('testResults.pastePlaceholder')"
+            :aria-label="t('testResults.pastePlaceholder')"
+            spellcheck="false"
+          />
+          <div class="coding__tests-actions">
+            <button type="button" data-testid="test-parse-pasted" class="coding__btn" :disabled="!pastedTestOutput.trim()" @click="parsePastedTests">{{ t('testResults.parsePasted') }}</button>
+            <button type="button" data-testid="test-parse-terminal" class="coding__btn" :disabled="terminalLines.length === 0" @click="parseTerminalTests">{{ t('testResults.parseTerminal') }}</button>
+          </div>
+          <TestResultsTable :summary="testSummary" />
+        </div>
       </aside>
     </div>
 
@@ -334,11 +355,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { applyProbeToTargets, probeToolchains } from '../../composables/useToolchainProbe'
 import { useToolchainDisplayPrefs } from '../../composables/useToolchainDisplayPrefs'
 import { useFullAuthorization } from '../../composables/useFullAuthorization'
 import ArkPanel from './ArkPanel.vue'
+import TestResultsTable from './TestResultsTable.vue'
+import { parseTestOutput, type TestResultsSummary } from '../../utils/testResults'
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
@@ -548,6 +572,8 @@ const props = defineProps<{
   projects?: CodingProject[]
   targets?: TargetStatus[]
   initialProjectId?: string
+  /** 宿主喂入的真实测试输出（有才解析）；平时为空，不伪造。 */
+  testOutput?: string | null
 }>()
 
 /* Probe state: real results from the Tauri toolchain_probe command.
@@ -588,6 +614,29 @@ const activeToolContext = ref('')
 const terminalLines = ref<string[]>([])
 const terminalInput = ref('')
 const lastRequest = ref<string | null>(null)
+
+/* ── 结构化测试结果（§3.3-③）────────────────────────────────────────
+ * 解析器只认真实输出：粘贴的文本，或终端当前已有的行（今天只是种子行，
+ * 解析结果就是「未解析」，不伪装成用例）。宿主也可经 testOutput prop
+ * 喂真实输出。0 用例 = 未解析，绝不渲染成通过。 */
+const { t } = useI18n()
+const pastedTestOutput = ref('')
+const testSummary = ref<TestResultsSummary | null>(null)
+
+function parsePastedTests(): void {
+  testSummary.value = parseTestOutput(pastedTestOutput.value)
+}
+
+function parseTerminalTests(): void {
+  testSummary.value = parseTestOutput(terminalLines.value.join('\n'))
+}
+
+watch(
+  () => props.testOutput,
+  (next) => {
+    if (typeof next === 'string' && next.trim()) testSummary.value = parseTestOutput(next)
+  },
+)
 const terminalOpen = ref(false)
 const buildDetailsOpen = ref(false)
 const pendingAction = ref<{ kind: 'run' | 'test' } | null>(null)
@@ -841,6 +890,9 @@ defineExpose({
   terminalOpen,
   buildDetailsOpen,
   buildStatus,
+  testSummary,
+  parsePastedTests,
+  parseTerminalTests,
   currentProjectId,
   currentDirectory,
   fileTree,
@@ -1084,6 +1136,18 @@ defineExpose({
 .coding__btn--primary { background: var(--mint-dim); border-color: var(--mint-dim); color: #04150e; font-weight: 700; }
 .coding__run-meta { margin: 12px 0 0; color: var(--slate-400); font-size: 11px; display: flex; flex-direction: column; gap: 6px; }
 .coding__run-meta dd { margin: 2px 0 0; color: var(--slate-200); }
+
+/* 结构化测试结果（§3.3-③）：只解析真实输出，不执行命令。 */
+.coding__tests { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--slate-800); display: flex; flex-direction: column; gap: 6px; }
+.coding__tests h4 { margin: 0; font-size: 12px; color: var(--slate-200); }
+.coding__tests-note { color: var(--slate-400); font-size: 11px; line-height: 1.6; }
+.coding__tests-input {
+  width: 100%; min-height: 72px; padding: 8px; box-sizing: border-box;
+  background: var(--slate-950); color: var(--slate-200);
+  border: 1px solid var(--slate-700); border-radius: 6px;
+  font: inherit; font-size: 11px; line-height: 1.5; resize: vertical;
+}
+.coding__tests-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
 .coding__terminal { background: #05080f; border: 1px solid var(--slate-800); border-radius: 8px; overflow: hidden; }
 .coding__terminal-bar { display: flex; justify-content: space-between; padding: 6px 10px; background: var(--slate-950); color: var(--slate-400); border-bottom: 1px solid var(--slate-800); }

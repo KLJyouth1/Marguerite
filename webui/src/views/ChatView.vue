@@ -948,7 +948,17 @@
       <span class="chat-usage-strip__item">{{ t('chat.usage.ttft', { ms: lastTtftMs === null ? '—' : lastTtftMs + ' ms' }) }}</span>
       <span class="chat-usage-strip__item">{{ t('chat.usage.sessionTokens', { n: sessionUsage.total }) }}</span>
       <span class="chat-usage-strip__item">{{ t('chat.usage.rounds', { n: sessionUsage.turns }) }}</span>
-      <span v-if="sessionUsage.cacheHitPct !== null" class="chat-usage-strip__item">{{ t('chat.usage.cacheHitRate', { pct: sessionUsage.cacheHitPct }) }}</span>
+      <!-- 缓存指标由 CacheStrip 分开显示（服务端前缀覆盖 / 合格请求命中率），不再把
+           两把不同量纲的尺子合成一个数。coverage 即 sessionUsage.cacheHitPct：
+           provider 回报的 cache_read / 总输入（useUsageTotals.cacheHitRate，
+           与用量页同源）；请求命中率不在 session.event.usage 帧里，传 null
+           如实显示「—」，绝不推断；本地前缀计数本路径没有，不挂 client 项。
+           只在真的观测到 cached>0（cacheHitPct 非 null）时才渲染，与旧行为一致。 -->
+      <CacheStrip
+        v-if="sessionUsage.cacheHitPct !== null"
+        :coverage-pct="sessionUsage.cacheHitPct"
+        :request-hit-rate-pct="null"
+      />
       <!-- 真实能力降级：安全模式未就绪时如实说明，不在页脚假装已隔离。 -->
       <span
         v-if="runModeDegradedReason"
@@ -1142,6 +1152,7 @@ import ActivityDisclosure from '@/components/chat/ActivityDisclosure.vue'
 import HeartbeatWaitIndicator from '@/components/chat/HeartbeatWaitIndicator.vue'
 import AssistantActivityTimeline from '@/components/chat/AssistantActivityTimeline.vue'
 import ChatArtifactList from '@/components/chat/ChatArtifactList.vue'
+import CacheStrip from '@/components/chat/CacheStrip.vue'
 import ChatForkTransitionOverlay from '@/components/chat/ChatForkTransitionOverlay.vue'
 import ChatHeaderActions from '@/components/chat/ChatHeaderActions.vue'
 import DollCompanion from '@/components/marguerite/DollCompanion.vue'

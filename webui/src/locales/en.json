@@ -358,7 +358,27 @@
       "additions": "Added",
       "deletions": "Removed",
       "issues": "Issues"
-    }
+    },
+    "gate": {
+      "markedComplete": "Review passed — completion receipt below.",
+      "blockedTitle": "Cannot mark complete: review errors",
+      "receiptTitle": "Completion receipt",
+      "marking": "Re-verifying…",
+      "allowedTitle": "Review gate passed",
+      "receiptArtifacts": "Artifacts",
+      "receiptVerification": "Verification",
+      "receiptChanges": "Changes",
+      "receiptGaps": "Unattested: {items}",
+      "blockedBody": "{n} error issue(s) block completion. Fix them and re-review; the mark-complete entry appears only after all error issues are gone.",
+      "receiptFailed": "Completion receipt could not be loaded — completion not marked.",
+      "reverifyFailed": "Re-verification failed to load a report — completion not marked.",
+      "receiptChecks": "Checks passed",
+      "markComplete": "Mark complete",
+      "reverifyBlocked": "Re-verification found {n} error issue(s) — completion blocked.",
+      "allowedBody": "No error issues. Marking complete re-verifies first, then shows the delivery receipt as the completion record.",
+      "receiptNote": "Review dimension passed. The full backend gate (artifacts / time pressure / placation) remains authoritative."
+    },
+    "openInEditor": "Open in editor at this line"
   },
   "taskOverlay": {
     "aria": "{count} tasks running",
@@ -490,7 +510,22 @@
       "function": "Function",
       "trait": "Trait",
       "rpc": "RPC"
-    }
+    },
+    "repoMap": {
+      "symbolsTruncated": "symbols truncated",
+      "unparsed": "Repo map shape not recognized — showing raw text.",
+      "summary": "{files} files · {symbols} symbols · ~{tokens} tokens",
+      "openFiles": "Open files",
+      "rank": "rank {rank}",
+      "noOpenFiles": "No files open.",
+      "truncated": "Map truncated by the token budget: raise maxTokens or narrow the focus.",
+      "empty": "No repo map yet — run codeintel.repo_map to generate one.",
+      "noSymbols": "No symbols.",
+      "emptyMap": "The map contains no files.",
+      "title": "Current context · Repo Map"
+    },
+    "jumpToLine": "Jump to line",
+    "jumpToLineGo": "Go"
   },
   "games": {
     "title": "Built-in mini games",
@@ -12042,5 +12077,28 @@
     "repricingNotice": "Pricing update: conversion rates change on {date}. Rates for credits you already own stay unchanged.",
     "throttled": "Quota throttled. Retry after {ms} ms.",
     "quotaExceeded": "Quota exceeded. The current task was completed; top up before the next request."
+  },
+  "testResults": {
+    "empty": "No test output parsed yet.",
+    "total": "{n} total",
+    "status": {
+      "failed": "Failed",
+      "passed": "Passed",
+      "skipped": "Skipped"
+    },
+    "skipped": "{n} skipped",
+    "hint": "Parses real test output only — paste it, or parse the terminal lines. Unparsed output is never shown as passed.",
+    "failed": "{n} failed",
+    "title": "Test results",
+    "pastePlaceholder": "Paste test output here (cargo test / pytest / vitest / jest / mocha)…",
+    "parseTerminal": "Parse terminal output",
+    "colName": "Case",
+    "colStatus": "Status",
+    "passed": "{n} passed",
+    "parsePasted": "Parse pasted output",
+    "unparsed": "Could not parse: no test cases recognized. This is not a pass.",
+    "colDuration": "Duration",
+    "runnerSummary": "Runner said: {summary}",
+    "colFailure": "Failure"
   }
 }

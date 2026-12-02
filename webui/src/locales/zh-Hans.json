@@ -358,7 +358,27 @@
       "additions": "新增行",
       "deletions": "删除行",
       "issues": "问题"
-    }
+    },
+    "gate": {
+      "markedComplete": "审查通过，完成回执见下方。",
+      "blockedTitle": "无法标记完成：审查有 error 命中",
+      "receiptTitle": "完成回执",
+      "marking": "重新审查中…",
+      "allowedTitle": "审查门禁通过",
+      "receiptArtifacts": "产物",
+      "receiptVerification": "验证",
+      "receiptChanges": "改动",
+      "receiptGaps": "未佐证：{items}",
+      "blockedBody": "{n} 条 error 命中阻断完成。请修复后重新审查，error 清零后才会出现标记完成入口。",
+      "receiptFailed": "完成回执拉取失败，未标记完成。",
+      "reverifyFailed": "重新审查未返回报告，未标记完成。",
+      "receiptChecks": "通过的检查",
+      "markComplete": "标记完成",
+      "reverifyBlocked": "重新审查发现 {n} 条 error 命中，无法标记完成。",
+      "allowedBody": "无 error 命中。标记完成时会先重新审查，再拉取交付回执作为完成证据。",
+      "receiptNote": "审查维门禁通过；完整门禁（产物/时长/敷衍检测）以后端 completion_gate 为准。"
+    },
+    "openInEditor": "在编辑器中打开该行"
   },
   "taskOverlay": {
     "aria": "{count} 个任务运行中",
@@ -490,7 +510,22 @@
       "function": "函数",
       "trait": "特征",
       "rpc": "RPC 方法"
-    }
+    },
+    "repoMap": {
+      "symbolsTruncated": "符号已截断",
+      "unparsed": "仓库地图结构未识别，显示原文。",
+      "summary": "{files} 文件 · {symbols} 符号 · 约 {tokens} token",
+      "openFiles": "已打开文件",
+      "rank": "权重 {rank}",
+      "noOpenFiles": "没有打开的文件。",
+      "truncated": "地图因 token 预算被截断：提高 maxTokens 或缩小 focus。",
+      "empty": "尚未生成仓库地图，点击 codeintel.repo_map 生成。",
+      "noSymbols": "无符号。",
+      "emptyMap": "地图中没有文件。",
+      "title": "当前上下文 · 仓库地图"
+    },
+    "jumpToLine": "跳到行",
+    "jumpToLineGo": "跳转"
   },
   "games": {
     "title": "内置小游戏",
@@ -12042,5 +12077,28 @@
     "repricingNotice": "调价公告：换算率将于 {date} 起调整，已购积分的换算率不变。",
     "throttled": "用量受限，请 {ms} 毫秒后重试。",
     "quotaExceeded": "额度已超。本次任务已完成，下次请求前请先充值。"
+  },
+  "testResults": {
+    "empty": "还没有解析过测试输出。",
+    "total": "共 {n}",
+    "status": {
+      "failed": "失败",
+      "passed": "通过",
+      "skipped": "跳过"
+    },
+    "skipped": "{n} 跳过",
+    "hint": "只解析真实测试输出：粘贴输出，或解析终端现有行。未解析绝不显示为通过。",
+    "failed": "{n} 失败",
+    "title": "测试结果",
+    "pastePlaceholder": "在此粘贴测试输出（cargo test / pytest / vitest / jest / mocha）…",
+    "parseTerminal": "解析终端输出",
+    "colName": "用例",
+    "colStatus": "状态",
+    "passed": "{n} 通过",
+    "parsePasted": "解析粘贴的输出",
+    "unparsed": "无法解析：没有识别出任何用例。这不是通过。",
+    "colDuration": "耗时",
+    "runnerSummary": "运行器自报：{summary}",
+    "colFailure": "失败原因"
   }
 }
