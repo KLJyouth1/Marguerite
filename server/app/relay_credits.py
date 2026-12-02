@@ -1,7 +1,9 @@
 """中转站积分计费：换算表与结算规则（P3 接线，2026-11-30）。
 
-本模块是积分计费的**纯计算层**：只依赖标准库，不 import 仓库内任何
-模块，因此可独立测试、也可被 ``relay.py`` 以文件路径加载。
+本模块是积分计费的**纯计算层**：除 ``allocate_recharge_to_debts``
+一项自 ``finance_ledger`` 单源 re-export 外，只依赖标准库，不 import
+仓库内其他模块，因此可独立测试、也可被 ``relay.py`` 以文件路径加载
+（finance_ledger 本身只依赖标准库；三档 import 回落见文件头 import 段）。
 
 数字来源（只此一处为准，不许手改）：
 ``docs/design/relay-credits-pricing-2026-11-30.md`` §3.2 换算表与
@@ -28,7 +30,7 @@
 换算率：引擎的 ``rates_for_card`` 必须逐项等于本表对应行，由
 ``server/app/pricing/selfcheck.py`` §1 锁死——自检直接读本模块的
 ``CREDIT_RATES`` 做对照，不是抄一份字面值。之所以不改成“运行时
-查价格卡推导”：本模块必须保持只依赖标准库（``relay.py`` 会按文件
+查价格卡推导”：本模块除单源 re-export 外只依赖标准库（``relay.py`` 会按文件
 路径独立加载它），而价格卡注册表是纯内存、未做持久化，运行时无
 唯一事实来源可查。
 
@@ -50,6 +52,38 @@ import json
 import math
 from dataclasses import dataclass
 from datetime import date
+
+# ── 单源化（2026-12-02，第 3 批 3a）：allocate_recharge_to_debts 的唯一
+# 定义在 finance_ledger.py，本模块只 re-export，不再重复定义。三档回落
+# 覆盖全部加载方式（顺序即优先级）：包内导入（uvicorn app.main:app，
+# server/ 在 sys.path）→ 同目录顶层模块（pytest 把 server/app 放在
+# sys.path 时）→ 按本文件同目录的 finance_ledger.py 加载（relay.py 的
+# _credits_module 文件路径回落、或测试单独加载本文件时）。裸写
+# ``from finance_ledger import ...`` 一行会在包内运行时失败（main.py
+# 未把 server/app 加入 sys.path），故不用单行 import。
+try:
+    from app.finance_ledger import allocate_recharge_to_debts
+except ImportError:
+    try:
+        from finance_ledger import allocate_recharge_to_debts
+    except ImportError:
+        def _load_allocate_from_sibling():
+            """独立加载：按与本文件同目录的 finance_ledger.py 加载。"""
+            import importlib.util
+            import sys
+            from pathlib import Path
+
+            spec = importlib.util.spec_from_file_location(
+                "finance_ledger",
+                Path(__file__).resolve().parent / "finance_ledger.py",
+            )
+            module = importlib.util.module_from_spec(spec)
+            sys.modules["finance_ledger"] = module
+            spec.loader.exec_module(module)
+            return module.allocate_recharge_to_debts
+
+        allocate_recharge_to_debts = _load_allocate_from_sibling()
+        del _load_allocate_from_sibling
 
 # ── 锚与包口径（定价文档 §3.1 / §5；计算器 PRICING 口径）────────────
 ANCHOR_USD_PER_CREDIT = 0.0024  # 锚：1 积分 = 0.0024 美元上游成本
@@ -111,38 +145,9 @@ def deferred_debt_blocked(open_credits: int) -> bool:
     return max(0, int(open_credits)) >= DEFERRED_DEBT_CAP_CREDITS
 
 
-def allocate_recharge_to_debts(debts, recharge_credits: int) -> dict:
-    """充值抵扣未结欠账的纯计算：按创建时间顺序逐笔结清。
-
-    ``debts`` 是未结欠账行，每行含 ``id`` / ``credits``（正整数）/
-    ``created_at_ms``；``recharge_credits`` 是本次充值积分。返回
-    ``{"settled": [{"id", "credits"}], "settled_credits": int,
-    "remaining_credits": int}``——``remaining_credits`` 是抵扣完后
-    才能记入余额的部分。只做纯计算，不碰数据库、不改账本流水；
-    调用方按返回的 ``settled`` 逐行把状态置 ``settled``。
-    只整笔结清：剩余充值不够整笔结清下一笔时即停止，剩余部分记入
-    余额，不拆笔、不跳过（保持先到先得的顺序；拆笔会改写欠账行
-    金额，丢了原始欠账数）。
-    """
-    remaining = max(0, int(recharge_credits))
-    ordered = sorted(
-        (d for d in (debts or []) if int(d.get("credits", 0)) > 0),
-        key=lambda d: (int(d.get("created_at_ms", 0)), str(d.get("id", ""))),
-    )
-    settled: list[dict] = []
-    settled_credits = 0
-    for debt in ordered:
-        amount = int(debt["credits"])
-        if remaining < amount:
-            break
-        settled.append({"id": str(debt["id"]), "credits": amount})
-        settled_credits += amount
-        remaining -= amount
-    return {
-        "settled": settled,
-        "settled_credits": settled_credits,
-        "remaining_credits": remaining,
-    }
+# allocate_recharge_to_debts：单源化后唯一定义在 finance_ledger.py，
+# 本模块在文件头 re-export；此处不再重复定义。调用方（relay.py 经
+# _credits_module、测试）一律走本模块属性，不改调用处。
 
 
 class UnknownModelError(ValueError):
