@@ -18,6 +18,7 @@ import base64
 import json
 import logging
 import os
+import re
 import secrets
 import time
 from typing import Callable
@@ -80,6 +81,64 @@ def env_config() -> dict[str, str] | None:
         return None
     values["platform_cert_path"] = os.environ.get("WECHAT_PLATFORM_CERT_PATH", "").strip()
     return values
+
+
+#: 必填 6 项（与 env_config() 的 keys 完全一致）；缺任一即未配置。
+REQUIRED_FIELDS = ("mchid", "appid", "api_v3_key", "merchant_key_path", "serial_no", "notify_url")
+_FIELD_LABELS = {
+    "mchid": "微信商户号（WECHAT_MCHID）",
+    "appid": "AppID（WECHAT_APPID）",
+    "api_v3_key": "APIv3 密钥（WECHAT_APIV3_KEY）",
+    "merchant_key_path": "商户证书路径（WECHAT_CERT_PATH）",
+    "serial_no": "证书序列号（WECHAT_CERT_SERIAL）",
+    "notify_url": "回调地址（WECHAT_NOTIFY_URL）",
+}
+
+
+def validate_config(values: dict[str, str] | None = None) -> list[dict[str, str]]:
+    """逐项校验微信支付配置，返回缺失/无效项（只含字段名与原因，不含任何密钥值）。
+
+    供后台 GET /api/admin/payment 回显“缺什么、为什么不可用”，以及保存时复核。
+    不抛异常：调用方按返回列表决定 mode 保持 unconfigured 还是置为可用。
+    """
+    if values is None:
+        values = {field: os.environ.get(env, "").strip() for field, env in {
+            "mchid": "WECHAT_MCHID", "appid": "WECHAT_APPID",
+            "api_v3_key": "WECHAT_APIV3_KEY", "merchant_key_path": "WECHAT_CERT_PATH",
+            "serial_no": "WECHAT_CERT_SERIAL", "notify_url": "WECHAT_NOTIFY_URL",
+        }.items()}
+        values["platform_cert_path"] = os.environ.get("WECHAT_PLATFORM_CERT_PATH", "").strip()
+    issues: list[dict[str, str]] = []
+    for field in REQUIRED_FIELDS:
+        if not values.get(field):
+            issues.append({"field": field, "reason": f"{_FIELD_LABELS[field]}未填写"})
+    if values.get("appid") and not re.fullmatch(r"wx[0-9a-f]{16}", values["appid"]):
+        issues.append({"field": "appid",
+                       "reason": "AppID 格式错误：微信 AppID 以 wx 开头、共 18 位（wx + 16 位十六进制字符），不是管理员账号名"})
+    if values.get("mchid") and not values["mchid"].isdigit():
+        issues.append({"field": "mchid", "reason": "商户号格式错误：微信商户号为纯数字"})
+    if values.get("api_v3_key") and len(values["api_v3_key"].encode("utf-8")) != 32:
+        issues.append({"field": "api_v3_key",
+                       "reason": f"APIv3 密钥必须是 32 字节，当前为 {len(values['api_v3_key'].encode('utf-8'))} 字节"})
+    cert_path = values.get("merchant_key_path") or ""
+    if cert_path and not os.path.isfile(cert_path):
+        issues.append({"field": "merchant_key_path",
+                       "reason": "商户证书文件不存在：请确认服务器上的证书路径填写正确且文件已上传"})
+    platform_path = values.get("platform_cert_path") or ""
+    if platform_path and not os.path.isfile(platform_path):
+        issues.append({"field": "platform_cert_path",
+                       "reason": "微信平台证书文件不存在（可选；填了就必须指向服务器上真实存在的文件）"})
+    notify_url = values.get("notify_url") or ""
+    if notify_url and not notify_url.startswith("https://"):
+        issues.append({"field": "notify_url", "reason": "回调地址必须是 https:// 开头的公网地址"})
+    return issues
+
+
+def config_status() -> dict:
+    """当前微信支付配置状态：configured 为真当且仅当 6 项齐全且全部校验通过。"""
+    issues = validate_config()
+    missing = [item["field"] for item in issues if item["reason"].endswith("未填写")]
+    return {"configured": not issues, "missing": missing, "issues": issues}
 
 
 class WechatNativeProvider:

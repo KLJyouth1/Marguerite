@@ -314,6 +314,17 @@ def main() -> int:
         "core_tests", "webui_tests", "phase_ms",
     }
     bad: list[str] = []
+    # P0-5（2026-12-08）：首页用量口径统一为“约 400 亿 token（估算）”，真实值 300–600 亿，
+    # 口径更新于 2026-12-02；“万亿”“2000 个版本”“5 个大仓库”已废弃，不得重现。
+    # 注意：field-notes.html 仍保留 69 个仓库的统计块（定义待 Noah 确认），故只在首页断言。
+    if "万亿" in site:
+        bad.append("website/index.html: 仍有已废弃的“万亿”用量口径（应为约 400 亿 token（估算））")
+    if "2000" in site:
+        bad.append("website/index.html: 仍有已废弃的“2000 个版本”口径（无来源，已删除）")
+    if "300–600 亿" not in site:
+        bad.append("website/index.html: 用量区缺少“300–600 亿”真实值区间")
+    if "2026-12-02" not in site:
+        bad.append("website/index.html: 用量区缺少口径更新日期“2026-12-02”")
     for key in claims:
         if key in field_keys:
             want, source = field_claims[key], "website/field-notes.html"

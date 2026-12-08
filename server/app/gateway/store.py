@@ -9,7 +9,7 @@ from app.multitenant.util import new_id, now_ms
 
 from .channel import ChannelConfig, ModelSpec, build_channel, channel_class
 from .pricing import to_minor, wallet_micros
-from .secrets import seal
+from .secrets import seal, vault_ready
 
 # HARDCODED-CONSTANTS
 # 网关日志/用量/审计列表的分页边界。
@@ -100,6 +100,18 @@ def _build_from_input(data: dict[str, Any], existing: Any | None = None) -> Chan
     ).strip()
     credential_secret = existing["credential_secret"] if existing is not None else ""
     supplied_secret = data.get("credential_secret")
+    # vault 接线缺口修复（P0-1）：此前 vault 形态不传 secret 也能落库（无密钥
+    # 的 vault 渠道），且密钥未配时要等 seal() 抛 500 才暴露。改为在落库前
+    # 显式校验，与管理台 model-flow 的 _validate_model_credential 同口径：
+    # 缺 secret 报 422，密钥未配/过短报 503，不再沉底成通用 500。
+    if credential_kind == "vault":
+        if not supplied_secret and not (existing is not None and existing["credential_secret"]):
+            raise ApiError(422, "CREDENTIAL_SECRET_REQUIRED", "选择后台加密保存时必须填写 API Key")
+        if supplied_secret and not vault_ready():
+            raise ApiError(
+                503, "GW_SECRET_KEY_MISSING",
+                "服务器尚未配置 GW_SECRET_KEY，无法加密保存 API Key；请先配置后重启服务",
+            )
     if supplied_secret:
         credential_secret = seal(str(supplied_secret))
     if credential_kind != "vault":
@@ -157,8 +169,7 @@ def _insert_channel(connection, config: ChannelConfig, org_id: str | None) -> No
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             config.id, org_id, config.name, config.kind, config.provider, config.source_type, config.base_url,
-            config.credential_kind, config.credential_ref, config.credential_secret,
-            config.authorization_ref,
+            config.credential_kind, config.credential_ref, config.credential_secret, config.authorization_ref,
             json.dumps([model.to_dict() for model in config.models], ensure_ascii=False),
             config.priority, config.weight, 1 if config.enabled else 0,
             json.dumps(config.health, ensure_ascii=False), at, at,
@@ -247,7 +258,6 @@ def routes_for_model(connection, public_id: str) -> list[tuple[Any, ModelSpec]]:
         if model is not None:
             routes.append((row, model))
     return routes
-
 
 def create_request(connection, *, request_id: str, org_id: str, key_id: str, channel_id: str | None,
                    idempotency_key: str | None, public_model: str, upstream_provider: str,

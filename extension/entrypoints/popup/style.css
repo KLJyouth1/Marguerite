@@ -1,0 +1,17 @@
+:root { font-family: system-ui, sans-serif; line-height: 1.5; color-scheme: light dark; }
+body { margin: 0; min-width: 320px; }
+#app { padding: 14px; }
+h1 { font-size: 17px; margin: 0 0 8px; }
+h2 { font-size: 14px; margin: 14px 0 6px; }
+.status { font-size: 15px; font-weight: 700; margin: 6px 0; }
+.dot.ok { color: #16a34a; } .dot.degraded { color: #d97706; }
+.dot.down, .dot.disconnected { color: #dc2626; }
+.row { display: flex; gap: 8px; margin: 10px 0; }
+.stat { flex: 1; border: 1px solid #d1d5db; border-radius: 8px; padding: 8px; font-size: 13px; }
+.item { border: 1px solid #e5e7eb; border-radius: 8px; padding: 6px 8px; margin: 6px 0; font-size: 13px; }
+.item .t { font-weight: 600; }
+.muted { color: #6b7280; font-size: 12px; }
+.warn { color: #b91c1c; font-weight: 600; }
+.actions { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+.btn { cursor: pointer; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.btn.primary { background: #111827; color: #fff; border-color: #111827; }

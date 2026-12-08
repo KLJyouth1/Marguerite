@@ -849,6 +849,22 @@ def main() -> int:
           all(v == "未接通" for k, v in finance.finance_console_status().items()
               if k != "note"))
 
+    print("== 16. 超脑 Phase 1（A1/A2/A3/A7 + 接线） ==")
+    # 新增检查在 superbrain/selfcheck_ext.py（sb1–sb18）：探针判定、
+    # 健康时间线、诊断规则、维护轮转/清理审批门/证书三档、备份复用、
+    # 完整性清单、平台运维接线、路由只挂本路。纯逻辑，不发网络、
+    # 不读真实密钥。superbrain 不可导入时记一项失败，不静默跳过。
+    try:
+        from superbrain import selfcheck_ext  # noqa: E402
+    except Exception as exc:  # noqa: BLE001
+        check("sb0-superbrain-import", False, repr(exc))
+    else:
+        for _name, _fn in selfcheck_ext.superbrain_checks():
+            try:
+                check(_name, bool(_fn()))
+            except Exception as exc:  # noqa: BLE001
+                check(_name, False, repr(exc))
+
     print(f"\n通过 {len(PASSES)} 项，失败 {len(FAILURES)} 项")
     if FAILURES:
         print("失败项：" + ", ".join(FAILURES))

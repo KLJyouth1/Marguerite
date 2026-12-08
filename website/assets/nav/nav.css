@@ -112,7 +112,10 @@
 /* 目录面板 --------------------------------------------------------------- */
 .mg-mega {
   position: absolute;
-  top: calc(100% + 1px);
+  /* P1-8：原来 top: calc(100% + 1px)，1px 缝既不属于页头也不属于面板，
+     指针经过时触发 header pointerleave → 210ms 后面板关闭，慢速移向
+     面板链接必关。改为紧贴页头，缝消除后关闭只由离开页头/面板触发。 */
+  top: 100%;
   left: 0;
   right: 0;
   z-index: 80;
@@ -723,6 +726,14 @@
 }
 
 /* 页面已是深色底，导航面板统一用暖白墨色与低饱和分色 ------------------- */
+/* P1-8：面板（.mg-mega, z-index 80）活在页头的层叠上下文里，遮罩
+   .mg-scrim 是 body 下的 fixed 层（z-index 46）。页头层级必须高于 46，
+   面板才点得到；原来只有 .bar 靠本文件一条规则抬到 60，.nav（styles.css
+   z-index 50）与 .eco-nav（ecosystem.css z-index 50）靠各页样式“恰好”
+   高于 46，哪天某页改了页头层级，面板就会被遮罩盖住、点链接只剩关闭。
+   现在三类页头统一由 nav.css 自己保证 60，不再依赖各页样式。 */
+header.nav.mg-host,
+header.eco-nav.mg-host,
 header.bar.mg-host {
   z-index: 60;
 }

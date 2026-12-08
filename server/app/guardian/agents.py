@@ -180,14 +180,46 @@ def get_agent(agent_id: str) -> Optional[AgentDefinition]:
     return None
 
 
-def roster_summary() -> list[dict]:
+def roster_summary(defense=None) -> list[dict]:
     """指挥台名册视图的静态定义部分（状态、成本、失败日志等动态字段
-    未接通，页面上诚实标“未接通”，不在此伪造）。"""
-    return [{
-        "id": a.id, "name": a.name, "duty": a.duty,
-        "governance_line": a.governance_line,
-        "highest_risk_action": a.highest_risk_action,
-        "tools": list(a.tools),
-        "tools_excluded": list(a.tools_excluded),
-        "status": "未接通", "cost": "未接通", "failure_log": "未接通",
-    } for a in AGENTS]
+    未接通，页面上诚实标“未接通”，不在此伪造）。
+
+    2026-12-08 超脑 Phase 1 A4：传入 DefenseEngine 实例（defense 参数）
+    时，只有 agent-security 一项接真实数据（状态来自防御器的实测快照）；
+    其余 8 个没有数据源，继续诚实标“未接通”。不传 defense 时行为与
+    原来完全一致（全员“未接通”）。"""
+    rows = []
+    for a in AGENTS:
+        row = {
+            "id": a.id, "name": a.name, "duty": a.duty,
+            "governance_line": a.governance_line,
+            "highest_risk_action": a.highest_risk_action,
+            "tools": list(a.tools),
+            "tools_excluded": list(a.tools_excluded),
+            "status": "未接通", "cost": "未接通", "failure_log": "未接通",
+        }
+        if defense is not None and a.id == "agent-security":
+            snapshot = security_agent_status(defense)
+            row["status"] = "已接通（防御器实时数据）"
+            row["defense_snapshot"] = snapshot
+        rows.append(row)
+    return rows
+
+
+def security_agent_status(defense) -> dict:
+    """安全守护子智能体的真实状态：直接取 DefenseEngine 的实测快照。
+
+    参数 defense 是 server/app/superbrain/defense.py 的 DefenseEngine
+    实例（只要求它有 status_snapshot() 方法，不在此 import 超脑模块，
+    避免 Guardian 依赖超脑）。快照里只有计数与风险榜摘要，不含密钥。"""
+    snapshot = defense.status_snapshot()
+    return {
+        "connected": True,
+        "source": snapshot.get("source", "superbrain-defense"),
+        "active_ip_bans": snapshot.get("active_ip_bans"),
+        "active_account_locks": snapshot.get("active_account_locks"),
+        "manual_review_pending": snapshot.get("manual_review_pending"),
+        "risk_top": snapshot.get("risk_top"),
+        "events_recorded": snapshot.get("events_recorded"),
+        "at": snapshot.get("at"),
+    }

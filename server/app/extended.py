@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 import hashlib
@@ -44,6 +44,7 @@ from .multitenant.api import current_identity as mt_current_identity
 from .multitenant.api import database as multitenant_database
 from .multitenant.base_url import base_url_warning, cookie_secure_for_request, public_base_url
 from .multitenant.payments import PaymentService
+from .multitenant.wechat_pay import config_status as wechat_config_status
 from .storage import export_license_tiers, tier_dict
 
 router = APIRouter()
@@ -428,6 +429,7 @@ def get_smtp(_: None = Depends(require_admin)):
         "host": os.environ.get("SMTP_HOST", ""),
         "port": int(os.environ.get("SMTP_PORT", "587")),
         "tls": os.environ.get("SMTP_TLS", "true").lower() == "true",
+        "implicit_tls": int(os.environ.get("SMTP_PORT", "587")) == 465,
         "username": os.environ.get("SMTP_USERNAME", ""),
         "password_configured": bool(os.environ.get("SMTP_PASSWORD")),
         "from_address": os.environ.get("SMTP_FROM", ""),
@@ -462,6 +464,46 @@ def put_smtp(payload: SmtpInput, request: Request, _: dict = Depends(require_rol
     return get_smtp()
 
 
+@router.post("/api/admin/smtp/test")
+def test_smtp(_: dict = Depends(require_roles("owner"))):
+    """真实验证 SMTP 连通性：只做连接 + EHLO + 可选 login，不发邮件。
+
+    返回 {reachable, authenticated, tls_mode, detail}；配置缺失或连通失败时
+    reachable 为 False，不抛错，便于管理台如实显示“尚未验证/验证失败”而非静态文案。
+    tls_mode 取值：implicit（465 隐式 TLS）、starttls、none。
+    """
+    host = os.environ.get("SMTP_HOST", "")
+    try:
+        port = int(os.environ.get("SMTP_PORT", "587"))
+    except ValueError:
+        return {"reachable": False, "authenticated": False, "tls_mode": "none",
+                "detail": "SMTP 端口不是有效数字"}
+    tls = os.environ.get("SMTP_TLS", "true").lower() == "true"
+    tls_mode = "implicit" if port == 465 else ("starttls" if tls else "none")
+    if not host or not os.environ.get("SMTP_FROM", ""):
+        return {"reachable": False, "authenticated": False, "tls_mode": tls_mode,
+                "detail": "SMTP 未配置：缺少 SMTP_HOST 或 SMTP_FROM"}
+    username = os.environ.get("SMTP_USERNAME", "")
+    try:
+        with _open_smtp(host, port, tls) as smtp:
+            code, _ = smtp.ehlo()
+            if not 200 <= code < 300:
+                return {"reachable": False, "authenticated": False, "tls_mode": tls_mode,
+                        "detail": f"SMTP EHLO 未通过（{code}）"}
+            authenticated = False
+            if username:
+                smtp.login(username, os.environ.get("SMTP_PASSWORD", ""))
+                authenticated = True
+    except (OSError, smtplib.SMTPException) as exc:
+        return {"reachable": False, "authenticated": False, "tls_mode": tls_mode,
+                "detail": f"SMTP 连接失败：{type(exc).__name__}：{exc}"}
+    if authenticated:
+        detail = f"SMTP 连接成功（{host}:{port}，{tls_mode}），账号已通过验证"
+    else:
+        detail = f"SMTP 连接成功（{host}:{port}，{tls_mode}），未配置登录账号"
+    return {"reachable": True, "authenticated": authenticated, "tls_mode": tls_mode, "detail": detail}
+
+
 PAYMENT_ENV = {
     "mchid": "WECHAT_MCHID", "appid": "WECHAT_APPID", "cert_path": "WECHAT_CERT_PATH",
     "platform_cert_path": "WECHAT_PLATFORM_CERT_PATH",
@@ -478,17 +520,49 @@ def payment_configured() -> bool:
 def get_payment(_: None = Depends(require_admin)):
     result = {field: os.environ.get(key, "") for field, key in PAYMENT_ENV.items()}
     result["api_v3_key_configured"] = bool(os.environ.get("WECHAT_APIV3_KEY"))
-    result["configured"] = payment_configured()
-    result["mode"] = "wechat_native" if result["configured"] else "unconfigured"
+    status = wechat_config_status()
+    result["configured"] = status["configured"]
+    result["mode"] = "wechat_native" if status["configured"] else "unconfigured"
+    # 缺什么、为什么不可用：只回字段名与原因，不回任何密钥值。
+    result["missing"] = status["missing"]
+    result["issues"] = status["issues"]
     result["unconfigured_code"] = "PAYMENT_NOT_CONFIGURED"
     return result
 
 
+def _validate_payment_save(payload: PaymentInput) -> None:
+    """保存前校验新值（只校验本次提交的非空字段；空字段表示保持原值，不校验）。
+
+    曾有事故：AppID 栏被存成管理员账号名（非 wx 开头），且保存时空字段会把
+    已存的其它项清空。两项都在这里堵住：格式不对直接 422 拒绝写入；空字段
+    一律不写入 .env。"""
+    if payload.appid and not re.fullmatch(r"wx[0-9a-f]{16}", payload.appid):
+        raise ApiError(422, "PAYMENT_CONFIG_INVALID",
+                       "AppID 格式错误：微信 AppID 以 wx 开头、共 18 位（wx + 16 位十六进制字符），请填写微信开放平台的 AppID，不是管理员账号名")
+    if payload.mchid and not payload.mchid.isdigit():
+        raise ApiError(422, "PAYMENT_CONFIG_INVALID", "商户号格式错误：微信商户号为纯数字")
+    if payload.api_v3_key and len(payload.api_v3_key.encode("utf-8")) != 32:
+        raise ApiError(422, "PAYMENT_CONFIG_INVALID", "APIv3 密钥必须是 32 字节")
+    if payload.notify_url and not payload.notify_url.startswith("https://"):
+        raise ApiError(422, "PAYMENT_CONFIG_INVALID", "回调地址必须是 https:// 开头的公网地址")
+    if payload.cert_path and not os.path.isfile(payload.cert_path):
+        raise ApiError(422, "PAYMENT_CONFIG_INVALID", "商户证书文件不存在：请先把证书上传到服务器，再填写服务器上的真实路径")
+    if payload.platform_cert_path and not os.path.isfile(payload.platform_cert_path):
+        raise ApiError(422, "PAYMENT_CONFIG_INVALID", "微信平台证书文件不存在：请先把证书上传到服务器，再填写服务器上的真实路径")
+
+
 @router.put("/api/admin/payment")
 def put_payment(payload: PaymentInput, request: Request, _: dict = Depends(require_roles("owner"))):
-    updates = {key: getattr(payload, field) for field, key in PAYMENT_ENV.items()}
+    _validate_payment_save(payload)
+    # 空字段 = 保持已保存的值，不覆盖。旧写法把全部字段（含空串）原样写入 .env，
+    # 只填一项保存就会把其余已填项清空；APIv3 密钥之前已是这个语义（留空不变），
+    # 现将其扩展到全部字段。想清空某项须由运维直接改服务器 .env。
+    updates = {key: getattr(payload, field) for field, key in PAYMENT_ENV.items()
+               if getattr(payload, field)}
     if payload.api_v3_key:
         updates["WECHAT_APIV3_KEY"] = payload.api_v3_key
+    if not updates:
+        raise ApiError(422, "PAYMENT_CONFIG_EMPTY", "没有可写入的支付配置字段（空字段表示保持原值，不会清空已有配置）")
     update_env(updates)
     with closing(connect(request.app.state.settings.database_url)) as connection:
         audit(connection, request, "payment.update", "wechat", "updated", {"secret_changed": bool(payload.api_v3_key)})
@@ -574,6 +648,23 @@ async def wechat_notify(request: Request):
     return {"code": "SUCCESS", "message": "成功"}
 
 
+@contextmanager
+def _open_smtp(host: str, port: int, tls: bool):
+    """打开 SMTP 连接：465 端口走隐式 TLS（SMTP_SSL），其余端口保持 SMTP + STARTTLS。
+
+    465 是隐式 TLS 端口，SMTP + starttls() 在此端口上必然握手失败；
+    tls 配置只对非 465 端口有意义，465 下忽略。
+    """
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=10) as smtp:
+            yield smtp
+    else:
+        with smtplib.SMTP(host, port, timeout=10) as smtp:
+            if tls:
+                smtp.starttls()
+            yield smtp
+
+
 def record_email(settings, kind: str, recipient: str, result: str, reason: str = "", base_url_snapshot: str = "") -> None:
     with closing(connect(settings.database_url)) as connection:
         connection.execute(
@@ -614,9 +705,8 @@ def send_email(payload: EmailSendInput, request: Request, _: dict = Depends(requ
     message.set_content(rendered["body"])
     message.add_alternative(rendered["html"], subtype="html")
     try:
-        with smtplib.SMTP(host, int(os.environ["SMTP_PORT"]), timeout=10) as smtp:
-            if os.environ.get("SMTP_TLS", "true").lower() == "true":
-                smtp.starttls()
+        with _open_smtp(host, int(os.environ["SMTP_PORT"]),
+                        os.environ.get("SMTP_TLS", "true").lower() == "true") as smtp:
             username = os.environ.get("SMTP_USERNAME", "")
             if username:
                 smtp.login(username, os.environ.get("SMTP_PASSWORD", ""))
@@ -687,6 +777,24 @@ def put_email_template(kind: str, payload: EmailTemplateInput, request: Request,
               {"subject": payload.subject, "body_length": len(payload.body)})
         connection.commit()
     return _template_view(kind, row["subject"], row["body"], "custom")
+
+
+@router.post("/api/admin/email/templates/{kind}/reset")
+def reset_email_template(kind: str, request: Request,
+                         _: dict = Depends(require_roles("owner", "operator"))):
+    """恢复默认模板：删除 mt_email_templates 的覆盖行，后续渲染回落到代码默认值。
+
+    覆盖行正文缺必需变量时每次保存都会被校验挡回（死锁态），本接口是不经校验
+    的唯一出口；不改 TEMPLATE_VARIABLES，不手写默认正文。
+    """
+    if kind not in TEMPLATES:
+        raise ApiError(404, "EMAIL_TEMPLATE_NOT_FOUND", "邮件模板不存在")
+    with closing(connect(request.app.state.settings.database_url)) as connection:
+        connection.execute("DELETE FROM mt_email_templates WHERE kind=?", (kind,))
+        audit(connection, request, "email_template.reset", kind, "reset_to_default",
+              {"subject": TEMPLATES[kind][0]})
+        connection.commit()
+    return _template_view(kind, *TEMPLATES[kind], "default")
 
 
 @router.post("/api/admin/email/templates/{kind}/preview")

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
+import functools
 import hashlib
 import hmac
 import logging
@@ -29,6 +31,8 @@ SCRYPT_N = 32_768
 SCRYPT_R = 8
 SCRYPT_P = 1
 _SMTP_TIMEOUT_SECONDS = 10
+# email_messages.type 与模板 kind 共用同一套取值；_delivery 的 purpose 在此映射。
+_EMAIL_MESSAGE_KIND = {"verify": "registration_verification", "recovery": "password_reset"}
 _LOGIN_FAILURE_COUNT_INITIAL = 0
 _LOGIN_FAILURE_COUNT_STEP = 1
 _LOGIN_LOCKOUT_MS = 15 * 60 * 1000
@@ -179,6 +183,23 @@ def validate_avatar(value: str) -> str:
     raise ApiError(422, "AVATAR_INVALID", "头像只支持 http(s) 链接或 png/jpeg/webp/gif 的 data URL")
 
 
+def _flush_email_log_on_error(method):
+    """方法装饰器：_delivery 的 SMTP 失败会回滚主事务，失败日志须在回滚后补写。
+
+    _delivery 把待写记录挂在 ApiError.extra["email_log"] 上；本装饰器在方法
+    的事务退出（已回滚）后用独立连接写入 email_messages。其它异常（无
+    email_log）直接原样抛出；补写失败只记 warning，绝不掩盖原异常。
+    """
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        try:
+            return method(self, *args, **kwargs)
+        except ApiError as exc:
+            self._flush_email_failure_log(exc)
+            raise
+    return wrapper
+
+
 class AuthService:
     def __init__(self, db, *, privacy_salt: str, mail_mode: str = "sandbox", smtp: dict | None = None) -> None:
         self.db = db
@@ -235,6 +256,74 @@ class AuthService:
         if problem is not None:
             raise ApiError(status.HTTP_503_SERVICE_UNAVAILABLE, problem[0], problem[1])
 
+    @contextmanager
+    def _open_smtp(self):
+        """打开 SMTP 连接：465 端口走隐式 TLS（SMTP_SSL），其余端口保持 SMTP + STARTTLS。
+
+        465 是隐式 TLS 端口，SMTP + starttls() 在此端口上必然握手失败；
+        tls 配置只对非 465 端口有意义，465 下忽略。
+        """
+        host = self.smtp["host"]
+        port = int(self.smtp["port"])
+        if port == 465:
+            with smtplib.SMTP_SSL(host, port, timeout=_SMTP_TIMEOUT_SECONDS) as smtp:
+                yield smtp
+        else:
+            with smtplib.SMTP(host, port, timeout=_SMTP_TIMEOUT_SECONDS) as smtp:
+                if self.smtp.get("tls", True):
+                    smtp.starttls()
+                yield smtp
+
+    def _record_admin_email(self, connection, *, kind: str, email: str, result: str,
+                            reason: str = "", base_url_snapshot: str = "", at_ms: int) -> None:
+        """在调用方事务内写一行 email_messages（管理台“发送记录”读这张表）。
+
+        只记 smtp 模式的真实发送尝试（sent/failed，与 record_email 的取值一致）；
+        沙箱模式不写——它不是真实发送，delivery 已在 mt_email_deliveries 与响应里标明。
+        管理台日志绝不能反过来拖垮注册：写失败只记 warning，不抛错。
+        """
+        try:
+            connection.execute(
+                """INSERT INTO email_messages
+                (at, type, recipient, template, result, failure_reason, retry_count,
+                 provider_message_id, base_url_snapshot)
+                VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?)""",
+                (iso_ms(at_ms), kind, email, kind, result, reason, base_url_snapshot),
+            )
+        except Exception as exc:  # noqa: BLE001 - 日志写入失败不得中断注册/补发主流程
+            logging.warning("email_messages 写入失败（kind=%s）：%s", kind, exc)
+
+    def _record_admin_email_detached(self, *, kind: str, email: str, result: str,
+                                     reason: str = "", base_url_snapshot: str = "", at_ms: int) -> None:
+        """用独立连接写 email_messages：主事务回滚后调用，行内写会随回滚消失。
+
+        仿照 extended.py::record_email 自带连接的做法；写失败只记 warning，不抛错。
+        只在事务已退出（回滚完成）后调用——SQLite 下 BEGIN IMMEDIATE 持有写锁，
+        事务未退出时独立连接写会直接报 database is locked。
+        """
+        try:
+            with self.db.connection() as connection:
+                self._record_admin_email(
+                    connection, kind=kind, email=email, result=result, reason=reason,
+                    base_url_snapshot=base_url_snapshot, at_ms=at_ms,
+                )
+        except Exception as exc:  # noqa: BLE001 - 同上
+            logging.warning("email_messages 独立写入失败（kind=%s）：%s", kind, exc)
+
+    def _flush_email_failure_log(self, exc: ApiError) -> None:
+        """回滚后补写 SMTP 失败行：_delivery 把待写记录挂在 ApiError.extra["email_log"] 上。
+
+        由 _flush_email_log_on_error 在方法事务退出后调用；无待写记录时是空操作。
+        """
+        pending = (exc.extra or {}).get("email_log") if isinstance(exc, ApiError) else None
+        if not pending:
+            return
+        self._record_admin_email_detached(
+            kind=pending["kind"], email=pending["email"], result="failed",
+            reason=pending.get("reason", ""), base_url_snapshot=pending.get("base_url_snapshot", ""),
+            at_ms=pending["at_ms"],
+        )
+
     def _delivery(self, connection, *, user_id: str, email: str, purpose: str, base_url: str, at_ms: int) -> dict:
         self._assert_mail_ready()
         raw = secrets.token_urlsafe(32)
@@ -247,10 +336,13 @@ class AuthService:
         )
         route = "verify-email" if purpose == "verify" else "password/reset"
         url = f"{base_url}/api/v1/auth/{route}?token={quote(raw)}"
+        kind = _EMAIL_MESSAGE_KIND.get(purpose, purpose)
         result = "sandbox"
         if self.mail_mode == "smtp":
+            # 链接模板的键是 verify/reset；令牌 purpose 的 recovery 在此映射为 reset，
+            # 否则找回口令在 smtp 模式下会以 ValueError 500（桥头既有问题，见报告 R6）。
             rendered = render_link_email(
-                purpose=purpose,
+                purpose="reset" if purpose == "recovery" else purpose,
                 recipient=email,
                 url=url,
                 expires_minutes=max(1, ttl // MS_PER_MINUTE),
@@ -263,27 +355,41 @@ class AuthService:
             message.set_content(rendered["body"])
             message.add_alternative(rendered["html"], subtype="html")
             try:
-                with smtplib.SMTP(self.smtp["host"], int(self.smtp["port"]), timeout=_SMTP_TIMEOUT_SECONDS) as smtp:
-                    if self.smtp.get("tls", True):
-                        smtp.starttls()
+                with self._open_smtp() as smtp:
                     if self.smtp.get("username"):
                         smtp.login(self.smtp["username"], self.smtp.get("password", ""))
                     smtp.send_message(message)
                 result = "accepted"
             except (OSError, smtplib.SMTPException) as exc:
-                raise ApiError(status.HTTP_502_BAD_GATEWAY, "SMTP_SEND_FAILED", "SMTP 发送失败，账号/令牌事务已回滚") from exc
+                # 主事务即将回滚：行内写会一并消失。把待写记录挂在异常上，
+                # 由外层方法装饰器在事务回滚后用独立连接补写（见 _flush_email_log_on_error）。
+                raise ApiError(
+                    status.HTTP_502_BAD_GATEWAY, "SMTP_SEND_FAILED",
+                    "SMTP 发送失败，账号/令牌事务已回滚",
+                    extra={"email_log": {
+                        "kind": kind, "email": email, "reason": type(exc).__name__,
+                        "base_url_snapshot": base_url, "at_ms": at_ms,
+                    }},
+                ) from exc
         connection.execute(
             """INSERT INTO mt_email_deliveries
             (id,user_id,email,purpose,mode,result,base_url_snapshot,created_at_ms)
             VALUES(?,?,?,?,?,?,?,?)""",
             (new_id(), user_id, email, purpose, self.mail_mode, result, base_url, at_ms),
         )
+        if result == "accepted":
+            # 成功路径随主事务一起提交；若后续步骤回滚，本行也一并消失，不留幽灵“已发送”。
+            self._record_admin_email(
+                connection, kind=kind, email=email, result="sent",
+                base_url_snapshot=base_url, at_ms=at_ms,
+            )
         delivery = {"mode": self.mail_mode, "result": result, "base_url_snapshot": base_url}
         if self.mail_mode == "sandbox":
             delivery["debug_url"] = url
             delivery["warning"] = "沙箱邮件模式：未真实发送，仅返回调试链接；生产请把 MT_MAIL_MODE 设为 smtp"
         return delivery
 
+    @_flush_email_log_on_error
     def register(self, *, email: str, password: str, org_name: str, device_name: str, client_ip: str,
                  base_url: str, referral_code: str = "", display_name: str = "",
                  agreements: list[dict] | None = None,
@@ -547,6 +653,7 @@ class AuthService:
             )
             return public_user(updated)
 
+    @_flush_email_log_on_error
     def forgot_password(self, email: str, base_url: str) -> dict:
         email = normalize_email(email)
         # 先做邮件能力预检：SMTP 未配置时对所有邮箱返回同一条 503，避免探测邮箱是否注册。
@@ -560,6 +667,7 @@ class AuthService:
                 connection, user_id=row["id"], email=email, purpose="recovery", base_url=base_url.rstrip("/"), at_ms=at,
             )
 
+    @_flush_email_log_on_error
     def _send_account_mail(self, email: str, base_url: str, purpose: str) -> dict:
         email = normalize_email(email)
         self._assert_mail_ready()
@@ -576,6 +684,7 @@ class AuthService:
     def send_verification(self, email: str, base_url: str) -> dict:
         return self._send_account_mail(email, base_url, "verify")
 
+    @_flush_email_log_on_error
     def send_verification_for_user(self, user_id: str, base_url: str) -> dict:
         """登录账户自助补发验证邮件；无需知道邮箱，也避免按邮箱枚举账户。"""
         at = now_ms()
@@ -592,9 +701,22 @@ class AuthService:
             ).fetchone()
             if latest is not None and at - int(latest["created_at_ms"]) < _VERIFICATION_COOLDOWN_MS:
                 retry = max(1, (_VERIFICATION_COOLDOWN_MS - (at - int(latest["created_at_ms"]))) // 1000)
+                last = connection.execute(
+                    """SELECT mode, result FROM mt_email_deliveries
+                    WHERE user_id=? AND purpose='verify' ORDER BY created_at_ms DESC LIMIT 1""",
+                    (user_id,),
+                ).fetchone()
+                if last is None:
+                    last_hint, last_mode, last_result = "上一封发送记录未知", None, None
+                elif last["mode"] == "sandbox":
+                    last_hint, last_mode, last_result = "上一封未真实发送（沙箱模式）", last["mode"], last["result"]
+                else:
+                    last_hint, last_mode, last_result = "上一封已发送", last["mode"], last["result"]
                 raise ApiError(
                     status.HTTP_429_TOO_MANY_REQUESTS, "EMAIL_RATE_LIMITED",
-                    f"验证邮件发送过于频繁，请 {retry} 秒后再试",
+                    f"验证邮件发送过于频繁，请 {retry} 秒后再试；{last_hint}",
+                    extra={"mode": last_mode, "last_delivery_result": last_result,
+                           "retry_after_seconds": retry},
                 )
             delivery = self._delivery(
                 connection, user_id=user_id, email=user["email"], purpose="verify",

@@ -95,6 +95,24 @@
 <section class="admin-card" aria-label="待审核 Skill 数"><h3>待审核 Skill 数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/skills</code></p><p><a href="review-skills.html">去 Skill 上架审核队列</a></p></section><section class="admin-card" aria-label="待处理举报数"><h3>待处理举报数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/review/reports</code>（举报队列；此前误写为 Skill 队列接口，2026-11-30 闭环审计 D-05 已修正）</p><p><a href="review-skills.html">去审核队列（举报关联的条目在该队列中处理）</a></p></section><section class="admin-card" aria-label="待结算分成笔数"><h3>待结算分成笔数</h3><p><em class="admin-badge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/finance</code></p><p><a href="finance.html">去财务总览</a></p></section><section class="admin-card" aria-label="待复核舆情数"><h3>待复核舆情数</h3><p><em class="admin-badge" id="guardianOpinionBadge">未接通</em></p><p class="admin-note">需要的接口：<code>/api/v1/admin/guardian/opinion</code>（待部署）</p><p class="admin-note">舆情分级 N1/N2/N3 按管控稿 §7；舆情本身不是证据，舆情触发的是“复核”，不是“处置”。</p></section><section class="admin-card" aria-label="大管家待决"><h3>大管家待决</h3><p><em class="admin-badge" id="guardianPendingBadge">未接通</em></p><p class="admin-note">审批队列数、未完成领域数、告警数。需要的接口：<code>/api/v1/admin/guardian/pending</code>（待部署）</p><p><a href="#approval">去审批队列</a></p></section>
 </div>
 
+<h2 id="superbrain">超脑值班</h2>
+<p class="admin-note">超脑分区：状态灯、告警列表、审批队列、kill-switch、扩展 token 吊销、权限开关。沿用本页总览原则——只展示异常与待决，正常状态折叠；沉默纪律——平时只报异常与待决，每天一封晨报，不刷屏。接口：<code>/api/superbrain/*</code>（见 <code>server/app/superbrain/alerts_api.py</code>，仅 owner 可调；扩展只读端点 <code>/api/superbrain/extension/status</code> 用短期 token）。接口未部署或未登录时本分区只显示“未接通”，不编数字、不做假执行。</p>
+<p><em class="admin-badge" data-sb-mail-badge>未接通</em> <span class="admin-note" data-sb-mail-note>正在确认超脑接口…</span></p>
+<div class="admin-grid">
+<section class="admin-card" aria-label="超脑状态灯"><h3>状态灯</h3><p data-sb-status>未接通：超脑接口待部署。</p><p class="admin-note">kill-switch 模式 / 防御实际模式 / 未确认告警数 / 待升级数。正常时只显示一行，不展开。</p></section>
+<section class="admin-card" aria-label="告警列表"><h3>告警列表</h3><p data-sb-alerts>未接通：无真实告警源。</p><p class="admin-note">同一根因 1 小时内只发一次，重复只计数；page 立即走邮件，ticket 10 分钟未确认升级邮件，info 只进晨报。</p></section>
+<section class="admin-card" aria-label="超脑审批队列"><h3>审批队列（超脑）</h3><p data-sb-approvals>未接通：超脑审批队列待部署。</p><p class="admin-note">与上方“审批队列”同一口径：沉默即拒绝；高风险动作一律走审批卡片。</p></section>
+<section class="admin-card" aria-label="kill-switch"><h3>kill-switch</h3><p class="admin-note">两个闸，不是同一个按钮：停自动防御（回 log_only）与接管（之后所有动作都要 Noah 点）。启用前必演练。</p><p><button class="btn btn--sm" type="button" data-sb-kill-stop disabled>停自动防御（回 log_only）</button> <button class="btn btn--sm" type="button" data-sb-kill-takeover disabled>接管（之后都要 Noah 点）</button> <button class="btn btn--sm" type="button" data-sb-kill-resume disabled>恢复常态</button></p><p class="admin-note" data-sb-kill-note>未接通：kill-switch 接口待部署，按钮禁用。</p></section>
+<section class="admin-card" aria-label="扩展 token"><h3>扩展 token</h3><p data-sb-tokens>未接通：token 列表待部署。</p><p class="admin-note">token 短期（默认 24 小时，最长 7 天）、绑定设备、只调超脑接口，不能调用户 / 财务 / 支付接口；明文只在签发时显示一次，服务端只存哈希。</p><p><button class="btn btn--sm" type="button" data-sb-tokens-revoke-all disabled>一键吊销全部扩展 token</button> <span class="admin-note" data-sb-tokens-note>未接通：按钮禁用。</span></p></section>
+<section class="admin-card" aria-label="扩展权限开关"><h3>权限开关（扩展）</h3><p class="admin-note">扩展能力四档，各自可开可关，关掉即失效，无需重装；扩展本身由另一路实现，本分区只留接口与 UI 占位。</p><ul class="admin-todos">
+<li>观察（健康 / 告警 / 审批只读）— <span data-sb-perm-observe>未接通</span></li>
+<li>通知（浏览器通知与角标）— <span data-sb-perm-notify>未接通</span></li>
+<li>触发已批准的维护动作 — <span data-sb-perm-act>未接通</span></li>
+<li>起草修复（diff 展示，批准后才执行）— <span data-sb-perm-draft>未接通</span></li>
+</ul><p class="admin-note">扩展 host 权限仅 <code>https://marguerite.gxggm.com/*</code>；token 只放 <code>chrome.storage.session</code>，不存密钥明文。</p></section>
+</div>
+<p class="admin-note">误报反馈：告警列表里每条未确认告警可点“误报”，该根因规则自动降档一级（page → ticket → info）并记录；降档只影响此后新收的同根因告警，不改写历史。邮件通道诚实状态：沙箱模式（<code>MT_MAIL_MODE=sandbox</code>）下显示“未发出”，绝不显示“已发送”；上线前置：<code>MT_MAIL_MODE=smtp</code> + 已验证的 SMTP。</p>
+
 <h2>晨报</h2>
 <p><em class="admin-badge" id="guardianBriefBadge">未接通</em></p>
 <p class="admin-note">晨报（昨夜做了什么、待决什么、可忽略什么）+ 实时审批队列双形态。需要的接口：<code>/api/v1/admin/guardian/morning-brief</code>（待部署）。大管家是 24 小时运营场景，晨报不能只抄“早上摘要 5 分钟”。</p>
@@ -306,5 +324,57 @@
 })();
 </script>
 
+<script>
+(function () {
+  var badge = document.querySelector('[data-sb-mail-badge]');
+  var note = document.querySelector('[data-sb-mail-note]');
+  var statusEl = document.querySelector('[data-sb-status]');
+  var alertsEl = document.querySelector('[data-sb-alerts]');
+  var killNote = document.querySelector('[data-sb-kill-note]');
+  function setDisabled(sel, disabled) {
+    document.querySelectorAll(sel).forEach(function (b) { b.disabled = disabled; });
+  }
+  function post(path, onOk) {
+    fetch(path, {method: 'POST', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'}, body: '{}'}})
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
+      .then(onOk)
+      .catch(function (e) { if (killNote) killNote.textContent = '操作失败：' + e.message + '（未执行）。'; });
+  }
+  fetch('/api/superbrain/status', {credentials: 'same-origin'})
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
+    .then(function (d) {
+      var mail = d.mail || {};
+      if (badge) badge.textContent = mail.delivers_mail ? '邮件通道：可投递' : '邮件通道：未发出';
+      if (note) note.textContent = mail.detail || '';
+      if (statusEl) statusEl.textContent = 'kill-switch：' + d.kill_switch.mode
+        + '（防御实际模式：' + d.kill_switch.defense_effective_mode + '）'
+        + '；未确认告警 ' + d.alerts_unacknowledged + ' 条；待升级 ' + d.due_escalations + ' 条。';
+      if (alertsEl) alertsEl.textContent = d.alerts_unacknowledged
+        ? ('有 ' + d.alerts_unacknowledged + ' 条未确认告警（见告警列表接口 /api/superbrain/alerts）。')
+        : '暂无未确认告警。';
+      if (killNote) killNote.textContent = 'kill-switch 已接通：操作前请确认，切换会记入历史。';
+      setDisabled('[data-sb-kill-stop],[data-sb-kill-takeover],[data-sb-kill-resume],[data-sb-tokens-revoke-all]', false);
+    })
+    .catch(function () {
+      if (note) note.textContent = '超脑接口未接通或未登录：本分区不编数字，按钮保持禁用。';
+    });
+  document.querySelectorAll('[data-sb-kill-stop]').forEach(function (b) {
+    b.addEventListener('click', function () { post('/api/superbrain/kill-switch/stop-defense', function () { location.reload(); }); });
+  });
+  document.querySelectorAll('[data-sb-kill-takeover]').forEach(function (b) {
+    b.addEventListener('click', function () { post('/api/superbrain/kill-switch/takeover', function () { location.reload(); }); });
+  });
+  document.querySelectorAll('[data-sb-kill-resume]').forEach(function (b) {
+    b.addEventListener('click', function () { post('/api/superbrain/kill-switch/resume', function () { location.reload(); }); });
+  });
+  document.querySelectorAll('[data-sb-tokens-revoke-all]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!window.confirm('确定吊销全部扩展 token？已签发的扩展将立即失效。')) return;
+      post('/api/superbrain/tokens/revoke-all', function (r) { alert('已吊销 ' + r.revoked_count + ' 个 token。'); location.reload(); });
+    });
+  });
+})();
+</script>
 </body>
 </html>

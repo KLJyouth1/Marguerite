@@ -165,6 +165,7 @@
 
   function openMega(groupId, trigger) {
     window.clearTimeout(closeTimer);
+    window.clearTimeout(openTimer);
     activeTrigger = trigger || nav.querySelector('[data-mg-parent="' + groupId + '"]') || null;
     if (!activeTrigger) return;
     mega.dataset.spotlight = groupId;
@@ -178,6 +179,9 @@
 
   function closeMega(restoreFocus) {
     if (!mega.classList.contains('is-open')) return;
+    /* P1-8：悬停待开的 openTimer 必须一并清掉，否则 Esc/遮罩/缩放关闭后
+       80ms 内到期的定时器会把面板重新打开（关闭失效）。 */
+    window.clearTimeout(openTimer);
     mega.classList.remove('is-open');
     mega.setAttribute('aria-hidden', 'true');
     mega.setAttribute('inert', '');
@@ -192,22 +196,26 @@
 
   function scheduleClose() {
     window.clearTimeout(closeTimer);
+    window.clearTimeout(openTimer);
     closeTimer = window.setTimeout(function () {
       if (header.matches(':focus-within') || mega.matches(':hover')) return;
       closeMega(false);
-    }, 210);
+    }, 300);
   }
 
   triggers.forEach(function (trigger) {
     var groupId = trigger.dataset.mgParent;
 
+    /* P1-8：悬停已能展开，点击不再做“开关”——原来悬停开、点击关，
+       鼠标用户点一下分类反而把刚展开的面板关掉（悬停与点击打架）。
+       现在点击只做“确认进入”：未开则打开、已开则把焦点送进该组首链；
+       关闭只走 Esc / 遮罩 / 页头外点击 / 焦点离开页头。 */
     trigger.addEventListener('click', function (event) {
       event.preventDefault();
-      if (mega.classList.contains('is-open') && mega.dataset.spotlight === groupId) {
-        closeMega(false);
-      } else {
-        openMega(groupId, trigger);
-      }
+      window.clearTimeout(closeTimer);
+      openMega(groupId, trigger);
+      var first = mega.querySelector('.mg-group[data-mg-group="' + groupId + '"] .mg-group__link');
+      if (first) first.focus({ preventScroll: true });
     });
 
     trigger.addEventListener('pointerenter', function () {
@@ -237,6 +245,16 @@
         openMega(groupId, trigger);
         var first = mega.querySelector('.mg-group[data-mg-group="' + groupId + '"] .mg-group__link');
         if (first) first.focus({ preventScroll: true });
+      } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        /* P1-8：键盘也能在 01–04 间横移（原来只有 ArrowDown 进面板）。 */
+        event.preventDefault();
+        var step = event.key === 'ArrowRight' ? 1 : -1;
+        var index = triggers.indexOf(trigger);
+        var next = triggers[(index + step + triggers.length) % triggers.length];
+        if (next) {
+          next.focus({ preventScroll: true });
+          openMega(next.dataset.mgParent, next);
+        }
       }
     });
   });
@@ -255,6 +273,12 @@
   });
 
   header.addEventListener('pointerleave', scheduleClose);
+
+  /* P1-8：指针回到页头即取消待关闭（配合 nav.css 去掉面板顶部 1px 缝，
+     慢速移向面板不再先关后面板）。 */
+  header.addEventListener('pointerenter', function () {
+    window.clearTimeout(closeTimer);
+  });
 
   header.addEventListener('focusout', function () {
     window.setTimeout(function () {
@@ -445,4 +469,85 @@
     })[0];
     return found ? found.id : 'product';
   }
+})();
+
+
+/* ============================================================================
+   Marguerite · 页脚站点信息（ICP 备案号 / 联系方式）与下载页签名状态
+   数据来自公开接口 GET /api/site-info（server/app/site_info.py）。
+   未填的项不显示、不编造；接口失败或未配置时静默不插入任何内容。
+   与上方导航 IIFE 独立：导航早退（无 header）时本段仍执行。
+   复用已有样式类（.foot__end / .dl__note），不改动页脚雏菊动效与视频。
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  function ready(fn) {
+    if (document.readyState !== 'loading') fn();
+    else document.addEventListener('DOMContentLoaded', fn);
+  }
+
+  function text(value) { return String(value == null ? '' : value); }
+
+  ready(function () {
+    var footer = document.querySelector('footer.foot');
+    var verify = document.querySelector('.dl__verify');
+    if (!footer && !verify) return;
+    if (footer && footer.querySelector('[data-site-info]')) return;
+
+    fetch('/api/site-info', { credentials: 'same-origin' })
+      .then(function (resp) { return resp.ok ? resp.json() : null; })
+      .then(function (data) {
+        if (!data) return;
+        /* ---- 页脚：备案号 + 联系方式（仅当至少一项已填） ---- */
+        if (footer) {
+          var contact = data.contact || {};
+          var line = document.createElement('p');
+          line.className = 'foot__end';
+          line.setAttribute('data-site-info', '');
+          if (text(data.icp_number)) {
+            var link = document.createElement('a');
+            link.href = 'https://beian.miit.gov.cn/';
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = text(data.icp_number);
+            line.appendChild(link);
+          }
+          var contactText = [];
+          if (text(contact.contact_email)) contactText.push('邮箱 ' + text(contact.contact_email));
+          if (text(contact.contact_qq)) contactText.push('QQ ' + text(contact.contact_qq));
+          if (text(contact.contact_wechat)) contactText.push('微信 ' + text(contact.contact_wechat));
+          if (text(contact.contact_phone)) contactText.push('电话 ' + text(contact.contact_phone));
+          if (text(contact.contact_address)) contactText.push('地址 ' + text(contact.contact_address));
+          if (contactText.length) {
+            if (line.childNodes.length) line.appendChild(document.createTextNode(' · '));
+            line.appendChild(document.createTextNode('联系方式：' + contactText.join(' · ')));
+          }
+          if (line.childNodes.length) {
+            var end = footer.querySelector('.foot__end');
+            if (end && end.parentNode === footer) footer.insertBefore(line, end.nextSibling);
+            else footer.appendChild(line);
+          }
+        }
+        /* ---- 下载页：签名安排（仅当已配置；不改动原有未签名提示） ---- */
+        var signing = data.signing || {};
+        if (verify && signing.configured && !verify.querySelector('[data-signing-status]')) {
+          var note = document.createElement('p');
+          note.className = 'dl__note';
+          note.setAttribute('data-signing-status', '');
+          var msg = '代码签名安排：已配置';
+          if (text(signing.provider)) msg += '（' + text(signing.provider) + '）';
+          if (text(signing.expiry)) msg += '，证书有效期至 ' + text(signing.expiry);
+          if (signing.status === '证书已过期') msg += '——证书已过期，请更新证书后再签发安装包。';
+          else if (signing.status === '证书即将过期') msg += '——证书即将过期，请留意续期。';
+          else if (signing.status === '证书文件不存在') msg += '——服务器上找不到证书文件，请检查证书路径后再签发安装包。';
+          else msg += '；新版本安装包将使用该证书签名。当前已发布版本仍未签名，下载后请继续核对 SHA-256。';
+          note.textContent = msg;
+          var first = verify.querySelector('p');
+          if (first) verify.insertBefore(note, first.nextSibling);
+          else verify.appendChild(note);
+        }
+      })
+      .catch(function () { /* 公开信息读不到时不打扰页面：不插入任何内容 */ });
+  });
 })();

@@ -68,7 +68,11 @@
     q: '', sort: 'featured', pricing: '', featuredOnly: false,
     user: readJSON(LS_USER, null), wallet: readJSON(LS_WALLET, null),
     library: readJSON(LS_LIBRARY, []), pendingListing: null, activeListing: null,
-    authenticated: false
+    authenticated: false,
+    /* P1-7：会话是否已向 /api/v1/auth/session 要到结论。未结论前顶栏不画
+       “登录 / 注册”（见 renderAuthState 待确认分支），已登录用户刷新后
+       不再先错后对。 */
+    sessionResolved: false
   };
 
   function readJSON(key, fallback) {
@@ -236,6 +240,10 @@
   // -------------------------------------------------------------------------
   function loadSiteSession() {
     api('/api/v1/auth/session').then(function (data) {
+      /* P1-7：有结论就记下来。已登录：把用户写入本地缓存，下次进页先按
+         缓存画个人中心、再由本次探测复核，不再每次刷新都先闪访客态；
+         明确未登录：清掉旧缓存（别处登出后本页不再拿旧缓存冒充登录态）。 */
+      state.sessionResolved = true;
       if (data && data.authenticated && data.user) {
         state.authenticated = true;
         state.user = {
@@ -243,9 +251,19 @@
           name: data.user.display_name || data.user.email || '官网用户',
           real: true
         };
-        renderAuthState();
+        writeJSON(LS_USER, state.user);
+      } else {
+        state.authenticated = false;
+        state.user = null;
+        try { localStorage.removeItem(LS_USER); } catch (e) {}
       }
-    }).catch(function () { /* 静态预览没有会话接口，保持访客态 */ });
+      renderAuthState();
+    }).catch(function () {
+      /* 静态预览没有会话接口：标记已结论，用缓存用户（有则显示个人中心，
+         无则显示访客态），不再无期限停在待确认态。 */
+      state.sessionResolved = true;
+      renderAuthState();
+    });
   }
 
   function renderMode() {
@@ -500,6 +518,15 @@
 
   function renderAuthState() {    var host = $('[data-eco-auth]');
     if (!host) return;
+    /* P1-7 待确认分支：无缓存用户、会话又没结论时顶栏留空（aria-busy），
+       不先画“登录 / 注册”；有缓存用户时直接画个人中心，探测回来再复核。
+       原来启动即画访客态，已登录用户每次刷新都要先看一眼错误状态。 */
+    if (!state.sessionResolved && !state.user) {
+      host.innerHTML = '';
+      host.setAttribute('aria-busy', 'true');
+      return;
+    }
+    host.removeAttribute('aria-busy');
     if (state.user) {
       host.innerHTML = '<button class="eco-user" type="button" data-eco-account>'
         + '<span class="eco-user__avatar">' + esc((state.user.name || state.user.email || 'M').slice(0, 1).toUpperCase()) + '</span>'
@@ -512,6 +539,9 @@
     var walletHost = $('[data-eco-wallet]');
     if (walletHost) {
       if (state.user && state.user.real) {
+        /* P1-7：缓存用户在探测复核前不读钱包——否则未登录时先闪一次
+           “钱包暂不可用”，复核后又改回“登录后查看钱包”。 */
+        if (!state.sessionResolved) return;
         walletHost.textContent = '钱包加载中…';
         api('/api/eco/wallet').then(function (data) {
           walletHost.textContent = (data.points || 0) + ' 积分 · 余额 ¥' + money(data.credits_cents || 0);

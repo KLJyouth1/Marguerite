@@ -104,7 +104,11 @@ class PaymentService:
             if config:
                 try:
                     self.wechat = WechatNativeProvider(**config)
-                except ValueError as exc:
+                except (ValueError, OSError) as exc:
+                    # 证书路径指向不存在/不可读的文件时 _load_private_key 抛 OSError，
+                    # 只捕 ValueError 会让每次构造 PaymentService 都崩溃，连沙箱/余额
+                    # 订单也跟着不可用；此处与 marketplace/service.py 的做法一致，
+                    # 记下原因 fail-closed，只在真正选微信支付时返回 503。
                     self.wechat = None
                     self._wechat_error = str(exc)
             else:
@@ -226,6 +230,14 @@ class PaymentService:
             )
             snapshot = base_url.rstrip("/")
             notify_url = f"{snapshot}/api/v1/payments/{provider}/callback"
+            if provider == "wechat":
+                # 实际发给微信的 notify_url 取自 WECHAT_NOTIFY_URL（见 WechatNativeProvider），
+                # 订单行里存的回调地址必须与之一致，否则事后按订单查回调地址会查到
+                # 一个微信根本不会调用的地址。配置缺失时 create_order 前面已由
+                # _wechat() 拒绝，不会走到这里；这里只做一致性兜底。
+                wechat_cfg = wechat_env_config()
+                if wechat_cfg:
+                    notify_url = wechat_cfg["notify_url"]
             connection.execute(
                 """INSERT INTO mt_orders
                 (id,org_id,user_id,idempotency_key,plan_code,plan_version,plan_snapshot_json,
@@ -394,11 +406,11 @@ class PaymentService:
                 (provider, event_id, order["id"], event_type, verified["payload_hash"], at),
             )
             if event_type == "paid" and order["status"] == "paid":
-                return {"order": self._order(order), "duplicate": True, "mode": "sandbox"}
+                return {"order": self._order(order), "duplicate": True, "mode": provider}
             if event_type == "refunded" and order["status"] == "refunded":
-                return {"order": self._order(order), "duplicate": True, "mode": "sandbox"}
+                return {"order": self._order(order), "duplicate": True, "mode": provider}
             if event_type == "failed" and order["status"] == "failed":
-                return {"order": self._order(order), "duplicate": True, "mode": "sandbox"}
+                return {"order": self._order(order), "duplicate": True, "mode": provider}
             if event_type == "paid":
                 result = self._mark_paid(connection, order, event_id, at,
                                          actor_type="system", actor_id=provider)

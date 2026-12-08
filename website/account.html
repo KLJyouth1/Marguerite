@@ -37,6 +37,12 @@
   /* 2026-11-30 七小时冲刺·商业化分路：只加用量入口卡片，不动三块数据与 account.js。
      用量单独成页（usage.html），数字只来自 /api/v1/account/usage；不在本页补计数。 */
   .usage-link{margin:0 0 2.6rem;padding:1rem 1.2rem;border:1px solid var(--line, #e5e0d8);border-radius:.8rem;color:var(--text-2);font-size:.95rem;line-height:1.7;}
+  /* 套餐与边界（P1-6）：只展示试用默认档位与目录已声明的值；目录未声明的项写“未声明”，
+     后端未返回的注册时间写“未报告”，不写 0、不留空。 */
+  .plan-list{margin:0 0 1rem;}
+  .plan-list div{display:flex;gap:1rem;padding:.35rem 0;border-bottom:1px solid var(--line, #e5e0d8);}
+  .plan-list dt{flex:0 0 6rem;color:var(--text-2);}
+  .plan-list dd{margin:0;}
 </style>
 </head>
 <body>
@@ -70,8 +76,25 @@
       </div>
 
       <div class="usage-link">
-        <p>用量单独成页：<a href="usage.html">查看我的用量</a>。数据来自 <code>/api/v1/account/usage</code>；该接口未部署时会如实显示状态，不补示例数据。首页“约 3 万亿 token”是全站累计口径，不是个人用量。</p>
+        <p>用量单独成页：<a href="usage.html">查看我的用量</a>。数据来自 <code>/api/v1/account/usage</code>；该接口未部署时会如实显示状态，不补示例数据。首页“约 400 亿 token（估算）”是全站累计口径，不是个人用量。</p>
       </div>
+
+      <section class="account-section" id="plan" aria-labelledby="planTitle">
+        <h2 id="planTitle">我的套餐与边界</h2>
+        <p class="account-state" data-account-state="plan" data-state="ok" role="status">默认档位为试用权益：价格 ¥0、月度额度 300,000 token、有效期 30 天。账户接口未返回档位字段前按此默认档位展示；白名单、RPM、并发与密钥上限按后台目录试用档实际值——目录里没有试用档，故显示“未声明”。</p>
+        <dl class="plan-list">
+          <div><dt>注册时间</dt><dd>未报告</dd></div>
+          <div><dt>套餐</dt><dd>试用（默认档位）</dd></div>
+          <div><dt>价格</dt><dd>¥0</dd></div>
+          <div><dt>月度额度</dt><dd>300,000 token</dd></div>
+          <div><dt>有效期</dt><dd>30 天</dd></div>
+          <div><dt>模型白名单</dt><dd>未声明</dd></div>
+          <div><dt>RPM</dt><dd>未声明</dd></div>
+          <div><dt>并发</dt><dd>未声明</dd></div>
+          <div><dt>密钥上限</dt><dd>未声明</dd></div>
+        </dl>
+        <p class="account-state">上次同步：<span data-account-synced>未同步</span></p>
+      </section>
 
       <section class="account-section" id="orders" aria-labelledby="ordersTitle">
         <h2 id="ordersTitle">我的订单</h2>

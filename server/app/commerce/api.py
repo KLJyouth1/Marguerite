@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query, Request
 
 from app.auth import require_admin
+from app.config import production_mode
 from app.errors import ApiError
 
 from . import store
@@ -64,9 +65,10 @@ def public_catalog(request: Request):
     catalog["payments"] = {
         "methods": PaymentService(_db(request)).available_providers(),
         "wechat": bool(wechat_env_config()),
-        "sandbox": bool(os.environ.get("SANDBOX_PAYMENT_SECRET", "")) and not os.environ.get(
-            "MARGUERITE_ENV", ""
-        ).lower().startswith("prod"),
+        # 与 available_providers() 用同一口径 production_mode()（MARGUERITE_ENV
+        # 为 production/prod 时才算生产）；旧写法用 startswith("prod") 判断，
+        # 与 production_mode() 不一致时 methods 与 sandbox 标志会互相矛盾。
+        "sandbox": bool(os.environ.get("SANDBOX_PAYMENT_SECRET", "")) and not production_mode(),
     }
     return catalog
 

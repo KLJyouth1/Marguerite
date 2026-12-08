@@ -55,6 +55,8 @@
     email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
     emailtpl: '<path d="M6 3h9l5 5v13H6z"/><path d="M14 3v6h6M9 13h6M9 17h6"/>',
     stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    siteinfo: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14 0 18M12 3c-3 3.5-3 14 0 18"/>',
+    empty: '<path d="M4 13h4l2 3h4l2-3h4"/><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M5 13l1.5-8h11L19 13"/>',
     payment: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
     features: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     audit: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
@@ -72,7 +74,7 @@
     {label: '开始', items: ['guide', 'overview']},
     {label: '模型与商业', items: ['models', 'usage', 'economy', 'rewards', 'entitlements', 'plans', 'orders', 'billing']},
     {label: '用户与权益', items: ['mtusers', 'users', 'tiers', 'balances', 'applications', 'coupons', 'trials']},
-    {label: '内容与站点', items: ['campaigns', 'assets', 'email', 'emailtpl', 'stats']},
+    {label: '内容与站点', items: ['campaigns', 'assets', 'email', 'emailtpl', 'stats', 'siteinfo']},
     {label: '生态与后台', items: ['eco', 'admins']},
     {label: '系统', items: ['payment', 'features', 'audit', 'backup']}
   ];
@@ -92,6 +94,7 @@
     users: {title:'用户与授权', description:'授权用户与后台管理员分表分权；创建用户、调整四档授权、吊销授权均调用真实接口并写审计。', empty:'暂无授权用户。使用上方表单创建账号并分配档位。', fields:[['email / password','授权账号与登录口令，不进入管理员表'],['tier_id','四档授权之一，与 admin_role 无关'],['license_status','active / revoked']], operations:'创建用户、改档、吊销；账号口令可激活并获取签名 entitlement。'},
     assets: {title:'资产上传与审核', description:'上传默认 public 且进入 pending；审核后仍按 visibility 逐请求校验 entitlement。下载前再次核对磁盘 SHA256。', empty:'暂无资产。上传真实 bundle 后会出现在审核队列。', fields:[['file','≤200 MiB，.marguerite-bundle / .zip'],['metadata','id、kind、license、min_kernel、name、version、description'],['status / visibility','审核状态与 public / private / organization']], operations:'上传、批准、拒绝、设置可见性；私有读取与下载分别要求对应 feature key。'},
     stats: {title:'下载与统计', description:'计数直接来自 SQLite，不使用估算；IP 与 User-Agent 只保存加盐摘要。', empty:'暂无下载记录。资产公开下载后，这里会出现真实记录。', fields:[['assets_total','全部资产记录数'],['downloads_total','通过哈希校验的下载次数'],['campaigns_active','当前时间窗口内活动数']], operations:'查看汇总与最近 200 条下载。'},
+    siteinfo: {title:'站点信息', description:'ICP 备案号、页脚联系方式与代码签名安排的唯一收口；未填的项前台不显示、不编造。证书只登记“安排”，不代表当前已发布安装包已签名。', empty:'尚未填写站点信息；页脚不显示备案号与联系方式，下载页只保留“未签名、请核对 SHA-256”提示。', fields:[['icp_number','ICP 备案号，例如 京ICP备12345678号-1；留空表示未备案'],['contact_email / contact_qq / contact_wechat / contact_phone / contact_address','页脚联系方式；只填要公开的项'],['provider / cert_path / thumbprint / expiry','代码签名安排：提供方、证书文件服务器路径、指纹、到期日'],['status','派生状态：未配置 / 已配置 / 证书文件不存在 / 证书即将过期 / 证书已过期']], operations:'分别保存 ICP 备案号、页脚联系方式、代码签名安排；保存后须重启后端生效。'},
     email: {title:'邮件配置与发送记录', description:'SMTP 未配置时发送返回 SMTP_NOT_CONFIGURED；营销邮件仅发给当前已同意收件人并带退订链接。', empty:'暂无发送记录。每次成功、未配置或失败都会追加记录。', fields:[['host / port / TLS','SMTP 连接参数'],['username / password','账号与仅写入 .env 的密码'],['from / reply_to','发件人与回信地址'],['type','注册验证、审核通知、邀请码、营销']], operations:'保存配置、发送邮件、查看结果与失败原因。'},
     payment: {title:'站点与支付', description:'站点基址可空并立即生效；空值按当前访问地址推导。微信支付参数填全后，前台套餐与账户中心才显示第三方支付。', empty:'尚未配置支付参数；当前不会创建真实支付。', fields:[], operations:''},
     applications: {title:'申请、邀请码与试用', description:'状态机：pending → approved/rejected；审核通过按所选档位生成一次性邀请码，可用于授权激活；试用记录与正式授权分开。', empty:'暂无申请。公开申请入口提交后会出现在这里。', fields:[['application','邮箱、理由、状态、审核备注与通知'],['invite','一次性、7 天有效、可吊销、绑定四档之一'],['trial','兑换后 14 天展示试用记录，不代替正式授权']], operations:'选档审核、发送审核/邀请通知、吊销未使用邀请码、查看试用状态。'},
@@ -136,7 +139,7 @@
     }
     return body;
   }
-  function empty(text) { return `<div class="empty">${text}</div>`; }
+  function empty(text, next) { return `<div class="empty" role="status"><span class="empty__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONS.empty}</svg></span><p>${text}</p>${next ? `<p class="empty__next">下一步：${esc(next)}</p>` : ''}</div>`; }
   function retryButton(id) { return `<button type="button" class="quiet" data-retry="${id}">重试</button>`; }
   function bindRetry(id, handler) {
     const el = document.querySelector(`[data-au-action="${id}"], [data-retry="${id}"]`);
@@ -160,7 +163,7 @@
   const modelStatusPill = (s) => `<span class="pill ${s==='published'?'ok':s==='draft'?'warn':'bad'}">${({published:'已上架',draft:'草稿',hidden:'已隐藏'})[s]||s}</span>`;
   const panelTable = (title, rows, cols, actions, emptyText='暂无记录') => `<div class="panel"><h3>${title}</h3>${rows.length?`<div class="table-wrap" role="region" aria-label="${esc(title)}表格" tabindex="0"><table class="data"><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}${actions?'<th>操作</th>':''}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${typeof c[0]==='function'?c[0](r):esc(r[c[0]] ?? '')}</td>`).join('')}${actions?`<td>${actions(r)}</td>`:''}</tr>`).join('')}</tbody></table></div>`:empty(emptyText)}</div>`;
   function table(rows, columns, actions, emptyText, label) {
-    if (!rows.length) return empty(emptyText || views[current].empty);
+    if (!rows.length) return empty(emptyText || views[current].empty, emptyText ? '' : (views[current].operations || ''));
     const head = columns.map(c=>`<th>${c[1]}</th>`).join('') + (actions?'<th>操作</th>':'');
     const body = rows.map(row=>`<tr>${columns.map(c=>`<td>${typeof c[0]==='function'?c[0](row):esc(row[c[0]] ?? '')}</td>`).join('')}${actions?`<td>${actions(row)}</td>`:''}</tr>`).join('');
     return `<div class="table-wrap" role="region" aria-label="${esc(label || views[current]?.title || '数据')}表格" tabindex="0"><table class="data"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
@@ -524,7 +527,7 @@
       </section>
       <section class="card table-card">
         <div class="card__head"><div><h3>最近订单</h3><p>按创建时间倒序；状态与金额来自订单主表。</p></div><button class="text-link" type="button" data-goto="orders">全部订单 →</button></div>
-        ${recentRows ? `<div class="table-wrap"><table class="data"><thead><tr><th>订单 / 组织</th><th>计划</th><th>应付</th><th>状态</th><th>渠道</th><th>创建时间</th></tr></thead><tbody>${recentRows}</tbody></table></div>` : '<div class="empty">暂无订单。创建组织并下单后，这里会出现真实记录。</div>'}
+        ${recentRows ? `<div class="table-wrap"><table class="data"><thead><tr><th>订单 / 组织</th><th>计划</th><th>应付</th><th>状态</th><th>渠道</th><th>创建时间</th></tr></thead><tbody>${recentRows}</tbody></table></div>` : empty('暂无订单。创建组织并下单后，这里会出现真实记录。')}
         <div class="table-card__foot"><span>共 ${num(counts.orders || 0)} 笔订单 · 已付 ${num(counts.paid_orders || 0)} 笔</span><span>最近 ${num(orders.length)} 笔参与聚合</span></div>
       </section>
       <section class="panel">
@@ -616,7 +619,7 @@
           {name:'version', label:'对外版本', required:true, placeholder:'2026.11', hint:'对外身份的一部分，不能留空'},
           {name:'upstream_model', label:'上游模型名（仅管理员可见）', required:true, placeholder:'upstream-model-v1'},
           {name:'provider', label:'上游提供方', required:true, placeholder:'your-provider'},
-          {name:'base_url', label:'上游地址', required:true, placeholder:'https://upstream.example/v1'},
+          {name:'base_url', label:'上游地址', required:true, hint:'填写真实上游地址；留空无法保存'},
           {name:'channel_name', label:'渠道名称（可空）', placeholder:'主渠道 / 备用渠道', advanced:true},
           {name:'channel_kind', label:'渠道类型', type:'select', options:kindOptions, value:'openai_self_hosted', advanced:true},
           {name:'credential_kind', label:'凭据方式', type:'select', options:credentialOptions, value:'vault', hint:'后台加密保存只写不读；环境变量需运维预先配置'},
@@ -1263,22 +1266,62 @@
       const [config,site]=await Promise.all([api('/api/admin/payment'),api('/api/admin/site')]);
       const siteForm = form('site-form',[{name:'site_base_url',label:'站点域名 / 对外基址（可空）',wide:true,value:site.site_base_url}], '保存站点基址');
       const paymentForm = form('payment-form',[
-        {name:'mchid',label:'微信商户号',value:config.mchid},
-        {name:'appid',label:'AppID',value:config.appid},
-        {name:'api_v3_key',label:'APIv3 密钥（留空不变）',type:'password'},
-        {name:'cert_path',label:'商户私钥证书路径',value:config.cert_path,wide:true},
-        {name:'platform_cert_path',label:'微信平台证书路径（回调验签）',value:config.platform_cert_path,wide:true},
-        {name:'cert_serial',label:'证书序列号',value:config.cert_serial},
-        {name:'notify_url',label:'回调 URL',wide:true,value:config.notify_url}
+        {name:'mchid',label:'微信商户号',value:config.mchid,autocomplete:'off',placeholder:'10 位纯数字商户号',hint:'微信支付商户平台的商户号（纯数字），不是账号名'},
+        {name:'appid',label:'AppID',value:config.appid,autocomplete:'off',placeholder:'wx + 16 位字符，共 18 位',hint:'微信开放平台的 AppID，以 wx 开头；填管理员账号名会被服务端拒绝'},
+        {name:'api_v3_key',label:'APIv3 密钥（留空不变）',type:'password',autocomplete:'new-password'},
+        {name:'cert_path',label:'商户私钥证书路径',value:config.cert_path,wide:true,autocomplete:'off',placeholder:'服务器上的证书绝对路径，例如 /etc/marguerite/certs/apiclient_key.pem',hint:'留空表示保持已保存的值；证书须先上传到服务器'},
+        {name:'platform_cert_path',label:'微信平台证书路径（回调验签）',value:config.platform_cert_path,wide:true,autocomplete:'off',hint:'可选；留空表示保持已保存的值'},
+        {name:'cert_serial',label:'证书序列号',value:config.cert_serial,autocomplete:'off'},
+        {name:'notify_url',label:'回调 URL',wide:true,value:config.notify_url,autocomplete:'off',placeholder:'https://marguerite.gxggm.com/api/v1/payments/wechat/callback',hint:'必须是 https 公网地址；留空表示保持已保存的值'}
       ], '保存支付参数');
       $('view-actions').innerHTML=`<div class="payment-layout"><div class="payment-column">`
-        + `<div class="panel hint">当前：${config.configured?'微信 Native 支付参数已填全，真实下单在官网套餐与账户中心':'支付参数未填全，系统不会创建支付订单'}；mode=${esc(config.mode)}</div>`
+        + `<div class="panel hint">当前：${config.configured?'微信 Native 支付参数已填全，真实下单在官网套餐与账户中心':'支付参数未填全，系统不会创建支付订单'}；mode=${esc(config.mode)}${(!config.configured && config.issues && config.issues.length)?'；缺失/无效：'+esc(config.issues.map(i=>i.reason).join('；')):''}</div>`
         + siteForm
         + `<div class="panel hint">生效地址：${esc(site.effective_base_url)}${site.warning?`；${esc(site.warning)}`:''}</div>`
         + `</div><div class="payment-column payment-column--wide">${paymentForm}</div></div>`;
       $('view-content').innerHTML=`<div class="panel"><div class="actions"><a class="button" href="/pro.html#plans" target="_blank" rel="noopener">打开前台套餐</a><a class="button quiet" href="/account/#orders" target="_blank" rel="noopener">查看账户订单</a></div><p class="hint" style="margin-top:10px">${config.configured?'支付参数已填全。前台可选择余额抵扣或第三方支付；余额不足部分才创建第三方待支付订单，支付成功回调后自动发放权益。':'PAYMENT_NOT_CONFIGURED：支付参数未填全，前台只展示余额支付；不会用沙箱或假成功替代真实支付。'} 密钥只写入本机 .env，读取时脱敏，保存后需重启服务生效。</p></div>`;
       bind('site-form',async f=>{await api('/api/admin/site',{method:'PUT',json:dataOf(f)});});
       bind('payment-form',async f=>{const d=dataOf(f);await api('/api/admin/payment',{method:'PUT',json:d});});
+    },
+    async siteinfo() {
+      const [info, signing] = await Promise.all([api('/api/admin/site-info'), api('/api/admin/code-signing')]);
+      const INFO_LABELS = {icp_number:'ICP 备案号', contact_email:'联系邮箱', contact_qq:'QQ', contact_wechat:'微信', contact_phone:'联系电话', contact_address:'联系地址'};
+      const icpForm = form('icp-form', [
+        {name:'icp_number', label:'ICP 备案号', value: info.icp_number, autocomplete:'off', placeholder:'京ICP备12345678号-1', hint:'留空表示未备案，前台不显示。格式：省份简称 + ICP备 + 数字 + 号，可带 -N 后缀'}
+      ], '保存备案号');
+      const contactForm = form('contact-form', [
+        {name:'contact_email', label:'联系邮箱', value: info.contact_email, autocomplete:'off', placeholder:'admin@gxggm.com', hint:'只填要公开的邮箱；留空不显示'},
+        {name:'contact_qq', label:'QQ', value: info.contact_qq, autocomplete:'off', hint:'5–12 位数字；留空不显示'},
+        {name:'contact_wechat', label:'微信', value: info.contact_wechat, autocomplete:'off', hint:'微信号；留空不显示'},
+        {name:'contact_phone', label:'联系电话', value: info.contact_phone, autocomplete:'off', hint:'留空不显示'},
+        {name:'contact_address', label:'联系地址', value: info.contact_address, wide:true, autocomplete:'off', hint:'留空不显示'}
+      ], '保存联系方式');
+      let signingStatus;
+      if (!signing.configured) {
+        signingStatus = '代码签名：未配置。下载页继续显示“安装包未做代码签名，请核对 SHA-256”。';
+      } else {
+        signingStatus = '代码签名：' + esc(signing.status);
+        if (signing.provider) signingStatus += '；提供方：' + esc(signing.provider);
+        if (signing.expiry) signingStatus += '；证书到期日：' + esc(signing.expiry);
+        if (signing.days_to_expiry !== null && signing.days_to_expiry !== undefined) signingStatus += signing.days_to_expiry < 0 ? '（已过期 ' + (-signing.days_to_expiry) + ' 天）' : '（剩余 ' + signing.days_to_expiry + ' 天）';
+        if (signing.cert_file_exists === false) signingStatus += '；服务器上找不到证书文件，请检查路径';
+      }
+      const signingForm = form('signing-form', [
+        {name:'provider', label:'证书提供方 / 颁发机构', value: signing.provider, autocomplete:'off', placeholder:'例如 DigiCert / Sectigo', hint:'留空表示未配置'},
+        {name:'cert_path', label:'证书文件路径', value: signing.cert_path, wide:true, autocomplete:'off', placeholder:'/etc/marguerite/certs/code-signing.pfx', hint:'证书文件在服务器上的绝对路径；须先把证书文件上传到服务器'},
+        {name:'thumbprint', label:'证书指纹', value: signing.thumbprint, autocomplete:'off', placeholder:'SHA-1 40 位或 SHA-256 64 位十六进制，可含冒号分隔', hint:'可选；用于核对证书身份'},
+        {name:'expiry', label:'证书到期日', value: signing.expiry, autocomplete:'off', placeholder:'2027-06-30', hint:'YYYY-MM-DD；到期前 30 天起显示“即将过期”'},
+        {name:'note', label:'备注', value: signing.note, type:'textarea', wide:true, autocomplete:'off', placeholder:'例如：证书办理进度、保管方式、续费提醒', hint:'仅后台可见，不展示给前台'}
+      ], '保存签名安排');
+      $('view-actions').innerHTML = `<div class="payment-layout"><div class="payment-column">`
+        + `<div class="panel hint">当前：${info.configured ? '站点信息已填写' : '站点信息未填写，页脚不显示备案号与联系方式'}${info.missing && info.missing.length ? '；未填：' + esc(info.missing.map(k => INFO_LABELS[k] || k).join('、')) : ''}</div>`
+        + icpForm
+        + contactForm
+        + `</div><div class="payment-column payment-column--wide"><div class="panel hint">${signingStatus}</div>${signingForm}</div></div>`;
+      $('view-content').innerHTML = `<div class="panel"><p class="hint" style="margin-top:0">保存后须重启后端生效；值只写入本机 .env。证书只登记“安排”：下载页的“安装包未做代码签名”提示，在真正签发的安装包上架前保持不变；签发后请随安装包一起更新下载页文案。</p></div>`;
+      bind('icp-form', async f => { await api('/api/admin/site-info', {method:'PUT', json: dataOf(f)}); });
+      bind('contact-form', async f => { await api('/api/admin/site-info', {method:'PUT', json: dataOf(f)}); });
+      bind('signing-form', async f => { await api('/api/admin/code-signing', {method:'PUT', json: dataOf(f)}); });
     },
     async applications() {
       const [apps,invites,trials,tiers]=await Promise.all([api('/api/admin/applications'),api('/api/admin/invites'),api('/api/admin/trials'),api('/api/license-tiers')]);
@@ -1443,7 +1486,7 @@
       const rows = await api('/api/admin/admin-users');
       const roleOptions = [{value:'operator',label:'operator（运营）'},{value:'reviewer',label:'reviewer（审核）'},{value:'owner',label:'owner（超管）'}];
       $('view-actions').innerHTML = form('admin-user-form', [
-        {name:'username',label:'管理员账号',required:true,minlength:3,max:64,placeholder:'ops-alice'},
+        {name:'username',label:'管理员账号',required:true,minlength:3,max:64},
         {name:'password',label:'初始口令（至少 12 位）',type:'password',required:true,minlength:12},
         {name:'role',label:'角色',type:'select',options:roleOptions,value:'operator'}
       ], '创建管理员并签发密钥') + '<div id="admin-key-result"></div>';

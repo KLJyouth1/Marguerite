@@ -278,9 +278,28 @@ a:hover{text-decoration:underline}
         });
       }
       return r.json().catch(function () { return {}; });
-    }).then(function () {
-      if (status) status.textContent = '登录成功，正在进入账户中心…';
-      location.href = '/account/';
+    }).then(function (data) {
+      var text = '登录成功，正在进入账户中心…';
+      var waitMs = 0;
+      if (mode === 'register') {
+        var delivery = data && data.delivery;
+        if (delivery && delivery.mode === 'sandbox') {
+          text = '注册成功，但当前为沙箱邮件模式，验证邮件未真实发送；请联系管理员把邮件模式切换为 SMTP 后再补发验证邮件。';
+          waitMs = 5000;
+        } else if (delivery && delivery.result === 'accepted') {
+          text = '注册成功，验证邮件已发送，请查收邮箱完成验证。';
+          waitMs = 4000;
+        } else if (delivery) {
+          text = '注册成功，验证邮件发送状态：' + delivery.mode + '/' + delivery.result + '。';
+          waitMs = 4000;
+        } else {
+          text = '注册成功，正在进入账户中心…';
+        }
+        if (waitMs) text += '正在进入账户中心…';
+      }
+      if (status) status.textContent = text;
+      if (waitMs) { setTimeout(function () { location.href = '/account/'; }, waitMs); }
+      else { location.href = '/account/'; }
     }).catch(function (err) {
       if (err && err.message && err.message.indexOf('Failed to fetch') !== -1) {
         if (status) status.textContent = '登录接口未接通：后端不可达（未部署或网络不可达），凭据未发送、未保存。';

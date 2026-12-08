@@ -31,11 +31,23 @@ from .config import ROOT, Settings, mail_status
 from .db import connect
 from .errors import ApiError
 from .extended import router as extended_router
+from .extended import PaymentInput, _validate_payment_save
+from .site_info import router as site_info_router
 from .governance.router import router as governance_router
 from .governance.router import user_router as governance_user_router
 from .guardian.router import router as guardian_router
+from .superbrain.router import router as superbrain_router
+from .superbrain.router import version_router as superbrain_version_router
+from .superbrain.models_api import router as superbrain_models_router
+from .superbrain.alerts_api import router as superbrain_alerts_router
+from .superbrain.defense_api import router as superbrain_defense_router, set_engine as set_superbrain_defense_engine
+from .superbrain.defense import DefenseConfig, DefenseEngine
+from .superbrain.evidence_api import create_evidence_router
+from .superbrain.tracing import RequestTracingMiddleware
+from .guardian.audit import AuditLog
 from .license_api import router as license_router
 from .multitenant.db import Database
+from .multitenant.wechat_pay import config_status as wechat_config_status
 from .security import BundleError, MAX_UPLOAD_BYTES, CHUNK_BYTES, scan_bundle, sha256_file, validate_original_filename
 from .site_migrate import assert_site_schema, migrate_site_schema
 from .storage import campaign_dict, export_campaigns, export_license_tiers, tier_dict
@@ -282,11 +294,56 @@ def create_app() -> FastAPI:
         logging.error("邮件配置不可用：%s", _mail["detail"])
     elif not _mail["delivers_mail"]:
         logging.warning("邮件未真实投递：%s", _mail["detail"])
+    # 启动自检（2026-12-08，P0-4）：网关密钥库未配置时，vault 渠道密钥与
+    # GitHub App 凭据在 seal() 里抛 500；必须在启动日志里可见，不能等到
+    # 第一次保存才暴露。口径与 app/gateway/secrets.py 的 vault_ready()
+    # 一致（至少 16 字符）；只记日志、不阻止启动（健康检查仍可报状态）。
+    if len(os.environ.get("GW_SECRET_KEY", "").strip()) < 16:
+        logging.error(
+            "网关密钥库未启用：GW_SECRET_KEY 未配置或短于 16 字符；"
+            "vault 渠道密钥与 GitHub App 凭据无法加密保存，相关保存会失败，"
+            "请在 server/.env 配置 GW_SECRET_KEY 后重启服务"
+        )
     if settings.admin_token:
         logging.warning(
             "ADMIN_TOKEN 已启用：它只作为服务端/CLI 管理 API 的兼容令牌，"
             "不能打开 /admin、/eco-admin 等控制台页面；生产环境建议留空并只用管理员两因子登录。"
         )
+
+    # 超脑 Phase 1（A1/A2/A3/A7）：运行时状态挂在 app.state.superbrain 上；
+    # 各接口读不到它时如实返回“未接通”，不编造状态。
+    # 配置来自环境变量（只读名、不读值；无密钥值）：
+    #   SUPERBRAIN_BASE_URL（默认 http://127.0.0.1:18800）
+    #   SUPERBRAIN_SMTP_HOST / SUPERBRAIN_SMTP_PORT（空 = SMTP 未配置）
+    #   SUPERBRAIN_CERT_PATH（Let's Encrypt 证书 PEM 路径，空 = 未配置）
+    #   SUPERBRAIN_SYSTEMD_UNIT（默认 marguerite）
+    #   SUPERBRAIN_MANIFEST_PATH（构建清单路径，空 = 完整性检查未接线）
+    #   SUPERBRAIN_TEMP_DIRS（逗号分隔的临时目录白名单，覆盖 maintenance.DEFAULT_TEMP_DIRS）
+    from .superbrain.watchdog import HealthTimeline, Watchdog, default_probes
+    from .superbrain.maintenance import backup_policy_summary
+
+    _superbrain_timeline = HealthTimeline()
+    _superbrain_watchdog = Watchdog(
+        default_probes(
+            base_url=os.environ.get("SUPERBRAIN_BASE_URL", "http://127.0.0.1:18800"),
+            smtp_host=os.environ.get("SUPERBRAIN_SMTP_HOST", ""),
+            smtp_port=int(os.environ.get("SUPERBRAIN_SMTP_PORT", "25") or 25),
+            cert_path=os.environ.get("SUPERBRAIN_CERT_PATH", ""),
+            unit=os.environ.get("SUPERBRAIN_SYSTEMD_UNIT", "marguerite"),
+        ),
+        timeline=_superbrain_timeline,
+    )
+    app.state.superbrain = {
+        "timeline": _superbrain_timeline,
+        "watchdog": _superbrain_watchdog,
+        "maintenance": {"backup_policy": backup_policy_summary()},
+        "manifest_path": os.environ.get("SUPERBRAIN_MANIFEST_PATH", ""),
+        "root": ROOT,  # 仓库根（config.py 的 ROOT），供完整性比对与 /api/version 读 VERSION
+    }
+
+    # 超脑 A5 追踪：请求 ID 贯穿（Nginx $request_id 透传，缺失时生成）；
+    # 错误 ≥400 全采样，成功默认 5% 采样；不记请求头/请求体。
+    app.add_middleware(RequestTracingMiddleware, success_rate=0.05)
 
     @app.exception_handler(ApiError)
     async def api_error_handler(request: Request, exc: ApiError):
@@ -345,9 +402,19 @@ def create_app() -> FastAPI:
 
     # ---------------- 支付渠道配置（预留接口填写框） ----------------
     PAYMENT_CHANNELS = {
-        "wechat": ("WECHAT_MCHID", "WECHAT_APPID", "WECHAT_APIV3_KEY", "WECHAT_CERT_SERIAL", "WECHAT_NOTIFY_URL"),
+        "wechat": ("WECHAT_MCHID", "WECHAT_APPID", "WECHAT_APIV3_KEY",
+                   "WECHAT_CERT_PATH", "WECHAT_CERT_SERIAL", "WECHAT_NOTIFY_URL",
+                   "WECHAT_PLATFORM_CERT_PATH"),  # 补齐证书路径（平台证书可选，不计入 ready）
         "alipay": ("ALIPAY_APPID", "ALIPAY_PRIVATE_KEY_PATH", "ALIPAY_NOTIFY_URL"),
         "hyperswitch": ("HYPERSWITCH_BASE_URL", "HYPERSWITCH_KEY"),
+    }
+
+    # /api/admin/payment-config 的 env 键 → extended.py PaymentInput 字段
+    #（POST 保存前复用 extended.py 的校验规则时用）。
+    _PAYMENT_ENV_TO_INPUT = {
+        "WECHAT_MCHID": "mchid", "WECHAT_APPID": "appid", "WECHAT_APIV3_KEY": "api_v3_key",
+        "WECHAT_CERT_PATH": "cert_path", "WECHAT_PLATFORM_CERT_PATH": "platform_cert_path",
+        "WECHAT_CERT_SERIAL": "cert_serial", "WECHAT_NOTIFY_URL": "notify_url",
     }
 
     @app.get("/api/admin/payment-config")
@@ -359,7 +426,15 @@ def create_app() -> FastAPI:
             for key in keys:
                 value = current.get(key, "")
                 entries[key] = {"configured": bool(value), "masked": (value[:4] + "…" + value[-2:]) if len(value) > 8 else ("已填写" if value else "")}
-            channels[channel] = {"ready": all(bool(current.get(key)) for key in keys), "fields": entries}
+            if channel == "wechat":
+                # ready 口径与 extended.py 的 GET /api/admin/payment 一致：
+                # 用 wechat_pay.config_status() 判定（6 项齐全且校验通过才算配好），
+                # 并回显 missing/issues（只含字段名与原因，不含密钥值）。
+                _wechat = wechat_config_status()
+                channels[channel] = {"ready": bool(_wechat["configured"]), "fields": entries,
+                                     "missing": _wechat["missing"], "issues": _wechat["issues"]}
+            else:
+                channels[channel] = {"ready": all(bool(current.get(key)) for key in keys), "fields": entries}
         return {"channels": channels, "note": "密钥只写入本机 .env，绝不回传明文；保存后须重启服务生效。"}
 
     @app.post("/api/admin/payment-config")
@@ -370,6 +445,15 @@ def create_app() -> FastAPI:
     ):
         allowed = {key for keys in PAYMENT_CHANNELS.values() for key in keys}
         updates = {key: value for key, value in payload.updates.items() if key in allowed and value}
+        # 保存前复用 extended.py 的校验规则（AppID wx 格式、商户号纯数字、
+        # APIv3 密钥 32 字节、notify_url https、证书路径文件存在）；
+        # 空字段在上面已被丢弃（不覆盖旧值），只校验本次提交的非空字段。
+        _payment_mapped = {}
+        for _key, _value in updates.items():
+            _field = _PAYMENT_ENV_TO_INPUT.get(_key)
+            if _field:
+                _payment_mapped[_field] = _value
+        _validate_payment_save(PaymentInput(**_payment_mapped))
         if not updates:
             raise ApiError(422, "PAYMENT_CONFIG_EMPTY", "没有可写入的支付配置字段")
         update_env(updates)
@@ -671,6 +755,8 @@ def create_app() -> FastAPI:
         return [dict(row) for row in rows]
 
     app.include_router(extended_router)
+    # 站点信息（ICP 备案号 / 联系方式 / 代码签名安排）：三表单由 Noah 在后台自填。
+    app.include_router(site_info_router)
     app.include_router(license_router)
     app.include_router(billing_admin_router)
     # 管控闭环规则引擎（P5，2026-11-30）：只加挂载，不改旧路由；
@@ -683,6 +769,28 @@ def create_app() -> FastAPI:
     # 只暴露本地已有真实状态（名册定义、注册表快照、审计日志尾部），其余诚实
     # 标“未接通”；无执行能力。路由前缀在 guardian/router.py 里。
     app.include_router(guardian_router)
+    # 超脑 Phase 1 路由：只挂本路（/api/superbrain/* + /api/version），
+    # 不挂其他路的路由（其他路在并行写，各自接线）。
+    app.include_router(superbrain_router)
+    app.include_router(superbrain_version_router)
+    # 超脑 · 自定义模型（多模型保存/切换/预算 + 顾问模式）：/api/superbrain/models。
+    app.include_router(superbrain_models_router)
+    # 超脑 · 告警/扩展 token/kill-switch：/api/superbrain（管理端 owner-only，
+    # 扩展只读端点用短期 token）。
+    app.include_router(superbrain_alerts_router)
+    # 超脑 A6 证据库：/api/superbrain/evidence；审计日志按请求新建 AuditLog
+    #（Guardian AuditLog 的 SQLite 连接是单线程的，不能跨请求共用实例）。
+    # 路径为部署服务器实测路径（证据路挂载说明原样），部署时确认。
+    app.include_router(create_evidence_router(
+        audit_log_factory=lambda: AuditLog("/opt/marguerite-server/audit.db"),
+        export_root="/opt/marguerite-server/evidence-exports",
+    ))
+    # 超脑 A4 防御器：引擎由挂载方创建并注入；allowlist 默认空（Noah 之后自己开开关）。
+    # audit_sink 未接 Guardian 审计链（须 AuditLog.append 签名对齐后接线）；登录接口
+    # 的 record_login_failure 接线亦待后续——此前防御写操作仍记入引擎内存事件。
+    _superbrain_defense_engine = DefenseEngine(DefenseConfig())
+    set_superbrain_defense_engine(_superbrain_defense_engine)
+    app.include_router(superbrain_defense_router)
     from .admin_ops import router as admin_ops_router
     app.include_router(admin_ops_router)
     from .admin_access_api import router as admin_access_router
@@ -852,6 +960,21 @@ def create_app() -> FastAPI:
         if target.suffix.lower() not in site_extensions or not target.is_file():
             raise HTTPException(status_code=404, detail="Not Found")
         return FileResponse(target)
+    # 每分钟一轮探针；单轮抛错只记日志，不拖垮进程、不阻止启动。
+    import threading
+
+    def _superbrain_watchdog_loop() -> None:
+        import time as _time
+        while True:
+            try:
+                _superbrain_watchdog.run_once()
+            except Exception as _exc:  # noqa: BLE001 - 探针循环绝不能死
+                logging.error("超脑探针轮次失败：%s", _exc)
+            _time.sleep(60)
+
+    threading.Thread(target=_superbrain_watchdog_loop, daemon=True,
+                     name="superbrain-watchdog").start()
+
     return app
 
 

@@ -5,6 +5,7 @@ import time
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette import status
 
@@ -350,9 +351,19 @@ def verify_email_link(token: str, request: Request):
 @router.post("/auth/send-verification")
 def send_verification(request: Request, identity: dict = Depends(writable_identity)):
     """登录态自助补发验证邮件；邮箱取自会话用户，不接受客户端指定。"""
-    return auth_service(request).send_verification_for_user(
-        identity["user"]["id"], public_base_url(request, request.app.state.settings),
-    )
+    try:
+        return auth_service(request).send_verification_for_user(
+            identity["user"]["id"], public_base_url(request, request.app.state.settings),
+        )
+    except ApiError as exc:
+        # 429 附带真实发送状态：main.py 的通用处理器只渲染 ok/code/error，
+        # 这里直接返回 JSONResponse 才能把 mode/last_delivery_result 带给前端。
+        if exc.code == "EMAIL_RATE_LIMITED" and exc.extra:
+            return JSONResponse(
+                status_code=exc.status_code,
+                content={"ok": False, "code": exc.code, "error": exc.message, **exc.extra},
+            )
+        raise
 
 
 @router.post("/auth/password/forgot")

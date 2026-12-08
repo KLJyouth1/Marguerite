@@ -103,7 +103,7 @@
     <p>接入状态：<em class="admin-badge">未接通 / 待接入</em></p>
     <p class="admin-note">费率：待接通后按渠道协议显示，接通前不写死数字。结算周期：T+1（待接通后按渠道协议确认）。</p>
     <p><label>商户号配置 <input type="text" autocomplete="off" placeholder="商户号（提交后只存后端配置，不回显）" disabled></label></p>
-    <p><button class="btn btn--sm" type="button" disabled>保存商户号配置</button> <span class="admin-note">未接通：需要 <code>/api/v1/admin/settings（支付渠道配置）</code></span></p>
+    <p><button class="btn btn--sm" type="button" disabled>保存商户号配置</button> <span class="admin-note">配置入口在运营后台“站点与支付”：<code>GET/PUT /api/admin/payment</code>（必填 6 项：商户号、AppID、APIv3 密钥、商户证书路径、证书序列号、回调地址；保存后重启生效）。本静态页不重复做一份保存表单。</span></p>
     <p class="admin-note">商户号、密钥、证书等敏感信息绝不写进前端代码、文档与页面源码；配置接口未接通前输入框与保存按钮均禁用。</p>
   </section>
   <section class="admin-card" aria-label="支付宝">

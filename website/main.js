@@ -1016,7 +1016,6 @@
      导致 8s/16s 兜底与 700ms 收尾兜底整体失效（开屏卡住、页面滑不动）。 */
   var SPLASH_MOBILE_MS = 3600;
   var SPLASH_DESKTOP_MS = 4600;
-  var SPLASH_SKIP_DELAY_MS = 900;
   var SPLASH_REMOVE_FALLBACK_MS = 700;
   var MOBILE_SPLASH_GUARD_MS = 8000;
   var DESKTOP_SPLASH_GUARD_MS = 16000;
@@ -1101,11 +1100,26 @@
   }
 
   // 2026-11-23：开屏改为品牌母版 + 量子粒子现场合成，不再依赖旧版 logo 视频。
-  // 没有 video 时走一条独立时序：跳过按钮 0.9s 出现，桌面 4.6s / 移动 3.6s 自动收尾。
+  // 没有 video 时走一条独立时序：桌面 4.6s / 移动 3.6s 自动收尾。
+  // P1-9：跳过按钮不再等 900ms 才出现——开屏是 role=dialog 的模态层，
+  // 按钮一出现就可聚焦：首个 Tab 应落在“跳过”上，而不是穿过开屏落到
+  // 其后的“跳到正文”链接（点它只跳锚点，开屏仍盖着整屏）。焦点进入
+  // 对话框、Tab 不离开对话框，直到开屏收尾；开场动画本身不动。
+  if (skip) {
+    skip.hidden = false;
+    try { skip.focus({ preventScroll: true }); } catch (e) {}
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    if (!splash.parentNode || splash.classList.contains('is-closing')) return;
+    if (skip && document.activeElement !== skip) {
+      e.preventDefault();
+      try { skip.focus({ preventScroll: true }); } catch (err) {}
+    }
+  });
   if (!video) {
     splash.classList.add('is-static-frame');
     var staticGuard = window.setTimeout(function () { finish(true); }, mobile.matches ? SPLASH_MOBILE_MS : SPLASH_DESKTOP_MS);
-    window.setTimeout(function () { if (skip) skip.hidden = false; }, SPLASH_SKIP_DELAY_MS);
     if (skip) skip.addEventListener('click', function () {
       window.clearTimeout(staticGuard);
       finish();
@@ -1197,7 +1211,7 @@
     finish(true);
   });
 
-  window.setTimeout(function () { if (skip) skip.hidden = false; }, 1000);
+  // P1-9：跳过按钮已在开屏出现时立即亮出（见上），不再等 1000ms。
   if (skip) skip.addEventListener('click', finish);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') finish();

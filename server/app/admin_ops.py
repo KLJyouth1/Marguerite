@@ -19,7 +19,7 @@ from app.errors import ApiError
 from app.ecosystem import service as eco_service
 from app.gateway import store as gateway_store
 from app.gateway.channel import ChannelConfig, ModelSpec, build_channel, channel_class, registered_kinds
-from app.gateway.secrets import seal
+from app.gateway.secrets import seal, vault_ready
 from app.multitenant.audit import write_audit
 from app.multitenant.util import now_ms
 from app.rewards import apply as apply_stars
@@ -195,7 +195,10 @@ def model_flow(request: Request, _: dict = Depends(require_admin)):
             {"kind": kind, "label": kind.replace("_", " ")}
             for kind in sorted(registered_kinds())
         ],
-        "vault_ready": bool(os.environ.get("GW_SECRET_KEY", "").strip()),
+        # 密钥库启用状态必须如实反映 GW_SECRET_KEY 是否可用：只判「变量非空」
+        # 会撒谎（配了但短于 16 字符时 seal() 仍抛 500）。口径集中在
+        # app/gateway/secrets.py 的 vault_ready()（至少 16 字符）。
+        "vault_ready": vault_ready(),
         "summary": {
             "channels": len(channels),
             "enabled_channels": sum(1 for item in channels if item["enabled"]),

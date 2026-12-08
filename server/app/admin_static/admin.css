@@ -855,6 +855,27 @@ html[data-theme="dark"] .theme-moon { display: block; }
   font-size: 12px;
   text-align: center;
 }
+.empty__icon {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin: 0 auto 10px;
+  color: var(--ink-3);
+}
+.empty__icon svg {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+.empty p {
+  margin: 0;
+}
+.empty p + p {
+  margin-top: 6px;
+}
+.empty__next {
+  color: var(--ink-2);
+}
 .schema {
   width: 100%;
   border-collapse: collapse;
