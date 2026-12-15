@@ -57,6 +57,11 @@ impl CodeIntel {
         acquire(workspace)?.symbols_named(query, limit)
     }
 
+    /// 全量符号（按路径/行号排序，供 Code Wiki 只读导出）
+    pub fn all_symbols(workspace: &Path, limit: usize) -> anyhow::Result<Vec<Symbol>> {
+        acquire(workspace)?.all_symbols(limit)
+    }
+
     /// 索引统计（文件 / 符号 / 分块）
     pub fn stats(workspace: &Path) -> anyhow::Result<(usize, usize, usize)> {
         acquire(workspace)?.stats()
