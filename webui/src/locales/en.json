@@ -1727,9 +1727,9 @@
       },
       "pet": {
         "title": "Pet",
-        "desc": "Whale pet: a movable desktop pet with a settings toggle.",
-        "hint": "The pet floats over the page and can be dragged anywhere; its position is remembered.",
-        "toggleLabel": "Enable desktop pet",
+        "desc": "The whale lives on the pet page; the shell status avatar has its own toggle.",
+        "hint": "This toggle only affects the still status avatar at the right of the top bar (it follows the real run state). The sidebar status video and the pet page stage always show.",
+        "toggleLabel": "Top-bar status avatar",
         "overlayLabel": "Desktop overlay (always on top)",
         "overlayHint": "Creates a separate always-on-top pet window at the bottom-right of your desktop. Draggable; double-click to pet.",
         "overlayUnavailable": "Desktop overlay requires the desktop app.",

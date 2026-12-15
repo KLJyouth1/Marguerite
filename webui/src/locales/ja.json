@@ -1727,9 +1727,9 @@
       },
       "pet": {
         "title": "Pet",
-        "desc": "Whale pet: a movable desktop pet with a settings toggle.",
-        "hint": "The pet floats over the page and can be dragged anywhere; its position is remembered.",
-        "toggleLabel": "Enable desktop pet",
+        "desc": "クジラ娘はペットページに住んでいます。シェルのステータスアバターは個別に切り替えられます。",
+        "hint": "このスイッチが影響するのはトップバー右側の静止ステータスアバターのみです（実際の実行状態に追従して色が変わります）。サイドバーのステータス動画とペットページの 3D ステージは常に表示されます。",
+        "toggleLabel": "トップバーのステータスアバター",
         "overlayLabel": "デスクトップオーバーレイ（常に最前面）",
         "overlayHint": "デスクトップ右下に独立した最前面ペットウィンドウを作成します。ドラッグ可、ダブルクリックでなでる。",
         "overlayUnavailable": "デスクトップオーバーレイはデスクトップ版が必要です。",

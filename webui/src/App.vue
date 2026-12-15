@@ -426,8 +426,11 @@
         >{{ connectionStateLabel }}</span>
         <DesktopUpdateIndicator />
         <!-- 瓣光 P0：顶栏常驻状态位（xs，still）。侧栏那一个是唯一视频解码宿主，
-             这里只出静帧 + 状态环，避免同一状态被解码两遍（§8 预算 ≤ 2）。 -->
+             这里只出静帧 + 状态环，避免同一状态被解码两遍（§8 预算 ≤ 2）。
+             可见性由「设置 → 宠物 → 顶栏状态头像」控制（旧 pet.desktopEnabled 键续用）；
+             侧栏主状态视频不受该开关影响。 -->
         <AgentAvatar
+          v-if="topbarAvatarVisible"
           class="topbar-agent-avatar"
           :state="agentAvatarState"
           size="xs"
@@ -636,6 +639,7 @@ import ModeSigil from '@/components/shell/ModeSigil.vue'
 import { modeSigilKeyFor } from '@/components/shell/modeSigil'
 import AgentAvatar from '@/components/agent/AgentAvatar.vue'
 import { useAgentAvatarState } from '@/composables/useAgentAvatarState'
+import { useTopbarAvatarPref } from '@/composables/useTopbarAvatarPref'
 import { useSurfaceSkin } from './themes/useSurfaceSkin'
 import { normalizeAgentId } from './utils/chat/sessionKeys'
 import { installSessionNavigationDiagConsole, recordSessionNavigationDiag } from './utils/chat/sessionNavigationDiag'
@@ -1356,6 +1360,8 @@ const mvIntensity = computed(() => activeUserMode.value?.intensity ?? 'standard'
 // 侧栏底部的状态视频（仪表）：只读，由真实连接/审批信号驱动。
 const { state: agentAvatarState } = useAgentAvatarState()
 const agentAvatarLabel = computed(() => t(`avatar.state.${agentAvatarState.value}`))
+// 顶栏 still 头像的可见性（设置 → 宠物 → 顶栏状态头像）。侧栏主状态视频不经过这个开关。
+const { visible: topbarAvatarVisible } = useTopbarAvatarPref()
 
 /** Group anchors in icon-rail mode: one flyout open at a time. */
 const openIconGroupId = ref<string | null>(null)

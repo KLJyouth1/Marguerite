@@ -1727,9 +1727,9 @@
       },
       "pet": {
         "title": "Pet",
-        "desc": "Whale pet: a movable desktop pet with a settings toggle.",
-        "hint": "The pet floats over the page and can be dragged anywhere; its position is remembered.",
-        "toggleLabel": "Enable desktop pet",
+        "desc": "Der Wal lebt auf der Haustier-Seite; der Status-Avatar der Hülle hat einen eigenen Schalter.",
+        "hint": "Dieser Schalter wirkt nur auf den stehenden Status-Avatar rechts in der oberen Leiste (er folgt dem echten Laufzustand). Das Statusvideo in der Seitenleiste und die 3D-Bühne der Haustier-Seite bleiben immer sichtbar.",
+        "toggleLabel": "Status-Avatar in der oberen Leiste",
         "overlayLabel": "Desktop-Overlay (immer im Vordergrund)",
         "overlayHint": "Erstellt ein eigenes, immer sichtbares Pet-Fenster unten rechts auf dem Desktop. Verschiebbar; Doppelklick zum Streicheln.",
         "overlayUnavailable": "Das Desktop-Overlay erfordert die Desktop-App.",

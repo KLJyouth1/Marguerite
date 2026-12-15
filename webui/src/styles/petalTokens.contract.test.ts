@@ -21,6 +21,7 @@ const appVue = read('../App.vue')
 const chatView = read('../views/ChatView.vue')
 const assistantMessage = read('../components/chat/AssistantMessage.vue')
 const agentRunStore = read('../stores/agentRun.ts')
+const settingsExtensions = read('../components/settings/SettingsExtensionsPanel.vue')
 const colorGuard = read('../../scripts/check-webui-colors.mjs')
 
 describe('petal token layer is additive', () => {
@@ -92,7 +93,8 @@ describe('petal shell wiring', () => {
   })
 
   it('replaces the topbar and message avatar slots with still-mode avatars', () => {
-    // 顶栏常驻位
+    // 顶栏常驻位：受「设置 → 宠物 → 顶栏状态头像」控制（v-if），仍走 still。
+    expect(appVue).toContain('v-if="topbarAvatarVisible"')
     expect(appVue).toContain('class="topbar-agent-avatar"')
     // 消息信息位：已落定回合 + 实时流式气泡
     expect(assistantMessage).toContain('class="msg-ai-avatar"')
@@ -102,6 +104,16 @@ describe('petal shell wiring', () => {
     expect(still).toHaveLength(1)
     expect(assistantMessage).toContain('motion="still"')
     expect(chatView).toContain('motion="still"')
+  })
+
+  it('keeps the pet toggle meaningful without touching the sidebar video', () => {
+    // 开关走共享 composable 的键与判据，设置面板不得另写一份字面量。
+    expect(appVue).toContain('useTopbarAvatarPref()')
+    expect(settingsExtensions).toContain('readTopbarAvatarPref()')
+    expect(settingsExtensions).toContain('TOPBAR_AVATAR_PREF_KEY')
+    expect(settingsExtensions).not.toContain("'pet.desktopEnabled'")
+    // 侧栏主状态视频（核心视觉）不经过这个开关。
+    expect(appVue).toContain('<AgentAvatar :state="agentAvatarState" size="xs" />')
   })
 
   it('lifts the run lifecycle into a shared store without leaking the live-turn fence', () => {

@@ -1727,9 +1727,9 @@
       },
       "pet": {
         "title": "Pet",
-        "desc": "Whale pet: a movable desktop pet with a settings toggle.",
-        "hint": "The pet floats over the page and can be dragged anywhere; its position is remembered.",
-        "toggleLabel": "Enable desktop pet",
+        "desc": "La ballena vive en la página de mascota; el avatar de estado del armazón tiene su propio interruptor.",
+        "hint": "Este interruptor solo afecta al avatar de estado fijo de la derecha de la barra superior (sigue el estado real de ejecución). El vídeo de estado de la barra lateral y el escenario 3D de la página de mascota siempre se muestran.",
+        "toggleLabel": "Avatar de estado en la barra superior",
         "overlayLabel": "Superposición de escritorio (siempre visible)",
         "overlayHint": "Crea una ventana de mascota independiente y siempre visible en la esquina inferior derecha del escritorio. Se puede arrastrar; doble clic para acariciar.",
         "overlayUnavailable": "La superposición de escritorio requiere la aplicación de escritorio.",
