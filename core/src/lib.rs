@@ -14,6 +14,8 @@ pub mod cache;
 pub mod chain;
 pub mod cli;
 pub mod codeintel;
+/// Code Wiki 生成（静态、离线、可审计：仓库结构 / 模块 / 网关 RPC / 依赖 / 业务卡）。
+pub mod codewiki;
 pub mod collab;
 pub mod context;
 /// DSH 凭证缝（credentials/authorization 移植，上游 PR #2509）：CredentialKey
