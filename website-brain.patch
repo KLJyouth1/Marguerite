@@ -1,0 +1,1102 @@
+diff --git a/website/_verify.cjs b/website/_verify.cjs
+index 1a995e5..0d9af0e 100644
+--- a/website/_verify.cjs
++++ b/website/_verify.cjs
+@@ -122,6 +122,15 @@ async function dismissSplash(page) {
+         proofToggle: !!document.querySelector('#proofToggle'),
+         proofPanel: !!document.querySelector('#proofPanel'),
+         proofMarked: document.querySelectorAll('[data-proof]').length,
++        // 2026-12-16 新增：首页按 proto/site.html 补的三瓣 / 超脑入口 / 证据行 / 下载规格
++        petals: document.querySelectorAll('#why .why-petal').length,
++        brainBand: !!document.querySelector('#brain'),
++        brainLink: (() => {
++          const a = document.querySelector('#brain a.brain-link');
++          return !!a && /brain\.html$/.test(a.getAttribute('href') || '');
++        })(),
++        proofRows: document.querySelectorAll('#evidence .claimrow').length,
++        dlSpec: document.querySelectorAll('#download .dl__spec li').length,
+         // bento 尾行不得留空缺：6 列网格下每张卡的跨列总和必须是 6 的整数倍
+         // ⚠️ `grid-column: span N` 简写的值落在 gridColumnStart 上，gridColumnEnd 是 "auto"
+         //    （2026-10-27 第一版读了 End，把每张卡当 span 1，制造出假红）
+@@ -216,7 +225,7 @@ async function dismissSplash(page) {
+       m.notice && m.ask && m.faq === 8 && m.dl === 3 && m.bar && m.dock &&
+       m.entryTabs === 4 && m.entryPanels === 4 && m.entryActive === 1 && m.tuiImgLoaded &&
+       m.loopback && m.trustCards === 3 && m.counters === 8 && m.gateLines === 7 &&
+-      m.navLinks === 17 && m.navOrderAscending && m.secTakes === 17 && m.bento === 9 && m.honestCards === 4 && m.bentoRowsFull &&
++      m.navLinks === 18 && m.navOrderAscending && m.secTakes === 19 && m.bento === 9 && m.honestCards === 4 && m.bentoRowsFull &&
+       m.heroVideo && m.heroVideoMuted && m.heroVideoPoster && m.heroSoundBtn && m.bandVideo &&
+       m.heroStandby && m.heroClipCount === 3 && m.heroVideoOn === 1 &&
+       m.pitchStats === 4 && m.pitchCards === 3 && m.pitchRows === 6 &&
+@@ -225,7 +234,8 @@ async function dismissSplash(page) {
+       m.storyChaps === 4 && m.storyBars === 24 && m.storyLedger === 6 && m.storyScene &&
+       m.lmRows === 6 && m.lmBars === 4 && m.lmCards === 3 &&
+       m.tacTabs === 5 && m.tacChips === 7 && m.whySteps === 5 && m.nativeStats === 4 &&
+-      m.proofToggle && m.proofPanel && m.proofMarked >= 8;
++      m.proofToggle && m.proofPanel && m.proofMarked >= 8 &&
++      m.petals === 3 && m.brainBand && m.brainLink && m.proofRows === 6 && m.dlSpec === 5;
+     if (!structureOk) {
+       allPass = false;
+       errors.push(s.name + ' structure: ' + JSON.stringify(m));
+diff --git a/website/brain.en.html b/website/brain.en.html
+new file mode 100644
+index 0000000..83fc92b
+--- /dev/null
++++ b/website/brain.en.html
+@@ -0,0 +1,286 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="UTF-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Shared Brain — Marguerite</title>
++<meta name="description" content="Marguerite's PSI brain loop: eight emotional dimensions mapped to eight petals, an outer ring for Φ self-presence, and a circadian phase that separates daytime learning from night-time offline consolidation. This page explains the mechanism; real readings come from brain.status only.">
++<meta property="og:title" content="Shared Brain — Marguerite">
++<meta property="og:description" content="Eight dimensions, eight petals; the outer ring is Φ. The LLM is the language cortex; the PSI loop comes first.">
++<meta property="og:type" content="website">
++<meta name="theme-color" content="#0d0d0f">
++<meta property="og:site_name" content="Marguerite">
++<meta property="og:locale" content="en_US">
++<meta property="og:locale:alternate" content="zh_CN">
++<meta property="og:url" content="https://kljyouth1.github.io/Marguerite/brain.en.html">
++<meta property="og:image" content="https://kljyouth1.github.io/Marguerite/assets/og-card.jpg">
++<meta property="og:image:width" content="1200">
++<meta property="og:image:height" content="630">
++<meta name="twitter:card" content="summary_large_image">
++<meta name="twitter:image" content="https://kljyouth1.github.io/Marguerite/assets/og-card.jpg">
++<link rel="canonical" href="https://kljyouth1.github.io/Marguerite/brain.en.html">
++<link rel="alternate" hreflang="zh-CN" href="https://kljyouth1.github.io/Marguerite/brain.html">
++<link rel="alternate" hreflang="en" href="https://kljyouth1.github.io/Marguerite/brain.en.html">
++<link rel="alternate" hreflang="x-default" href="https://kljyouth1.github.io/Marguerite/brain.html">
++<link rel="icon" href="assets/brand/logo-mark.png">
++<link rel="stylesheet" href="styles.css">
++</head>
++<body class="brain-page">
++
++<a class="skip" href="#brainMain">Skip to content</a>
++
++<header class="bp-top">
++  <a class="bp-back" href="index.en.html">
++    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"/></svg>
++    Back to site
++  </a>
++  <div class="bp-title">
++    <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2 2M16.4 16.4l2 2M18.4 5.6l-2 2M7.6 16.4l-2 2"/></svg>
++    <b>Shared Brain · PSI</b>
++    <span class="bp-ver">0.2.19</span>
++  </div>
++  <div class="bp-state">
++    <span class="bp-dot" aria-hidden="true"></span>
++    <span>RPC brain.status</span>
++    <span aria-hidden="true">·</span>
++    <span class="bp-state__x">reads live engine state</span>
++    <span class="bp-state__x" aria-hidden="true">·</span>
++    <span class="bp-badge">static explainer</span>
++    <a class="bp-lang" href="brain.html" hreflang="zh-CN" lang="zh-CN">中文</a>
++  </div>
++</header>
++
++<p class="bp-notice">
++  <b>Stated up front:</b> this page explains the mechanism. The numbers drawn here are <b>illustrative</b>,
++  not readings from your machine — a static page cannot reach the loopback gateway, and hard-coding a value
++  would turn an illustration into a false claim. Live readings exist only in the desktop “Shared Brain” view,
++  fetched from the engine over <code>brain.status</code>. When no engine is present that view <b>leaves the
++  figures blank and says why</b> instead of filling them with a 50% default.
++</p>
++
++<main class="bp-stage" id="brainMain">
++  <!-- Eight petals for eight dimensions; the outer ring is Φ -->
++  <section class="bp-center" aria-labelledby="bloomTitle">
++    <h1 class="sr-only" id="bloomTitle">Eight emotional dimensions and Φ self-presence</h1>
++    <div class="bp-bloom" id="bloom">
++      <svg viewBox="0 0 400 400" role="img" aria-labelledby="bloomSvgT bloomSvgD">
++        <title id="bloomSvgT">Eight emotional dimensions mapped to eight petals; the outer arc is Φ self-presence</title>
++        <desc id="bloomSvgD">Petals are evenly spaced; each length is that dimension's current value. The fine outer ticks are the scale, and the arc length is Φ.</desc>
++        <defs>
++          <radialGradient id="petalGrad" cx="50%" cy="50%" r="50%">
++            <stop offset="0%" stop-color="var(--accent)" stop-opacity=".55"/>
++            <stop offset="72%" stop-color="var(--accent)" stop-opacity=".22"/>
++            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
++          </radialGradient>
++        </defs>
++        <g class="bp-ticks" id="ticks" aria-hidden="true"></g>
++        <circle class="bp-ring-track" cx="200" cy="200" r="178"/>
++        <circle class="bp-ring" id="phiArc" cx="200" cy="200" r="178" transform="rotate(-90 200 200)"/>
++        <g class="bp-petals" id="petals" aria-hidden="true"></g>
++        <circle class="bp-core" cx="200" cy="200" r="3"/>
++      </svg>
++      <div class="bp-phi">
++        <div>
++          <b id="phiVal">—</b>
++          <span>Φ self-presence</span>
++          <em>illustrative</em>
++        </div>
++      </div>
++      <p class="bp-mood"><i aria-hidden="true"></i>Dominant mood: <span id="moodName">—</span></p>
++    </div>
++  </section>
++
++  <aside class="bp-side" aria-labelledby="dimsTitle">
++    <div>
++      <p class="sec-index" id="dimsTitle">EIGHT DIMENSIONS · FIELD NAMES AS RPC KEYS</p>
++      <div class="bp-dims" id="dims"></div>
++    </div>
++
++    <div class="bp-card bp-card--petal">
++      <h2 class="bp-card__h">Circadian phase<span>day / night</span></h2>
++      <div class="bp-phase" id="phaseBar" aria-hidden="true"></div>
++      <div class="bp-phase__axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
++      <p class="bp-card__note">The phase is switched by <code>brain.set_circadian</code>: <b>day</b> keeps learning; <b>night</b>
++        consolidates offline — replaying the day's memory and compressing causal edges, with no outbound requests.</p>
++    </div>
++
++    <div class="bp-counts">
++      <div class="bp-count"><b id="cCycle">—</b><span>PSI cycles · cycle_count</span></div>
++      <div class="bp-count"><b id="cLearn">—</b><span>learned items · learned_count</span></div>
++      <div class="bp-count"><b id="cEdge">—</b><span>causal edges · causal_edges</span></div>
++      <div class="bp-count"><b id="cMood">—</b><span>dominant mood · dominant_mood</span></div>
++    </div>
++
++    <div class="bp-card">
++      <h2 class="bp-card__h">How to read the real values<span>WS</span></h2>
++      <pre class="bp-code"><code>// ws://127.0.0.1:18790/ws
++{"type":"req","id":"1",
++ "method":"brain.status","params":{}}</code></pre>
++      <p class="bp-card__note">The four counters stay blank here because a static page has no access to your machine;
++        the desktop app shows the engine's real counts once the gateway is connected.</p>
++    </div>
++  </aside>
++</main>
++
++<section class="bp-map" aria-labelledby="mapTitle">
++  <header class="bp-map__hd">
++    <p class="sec-index">EIGHT PETALS · EIGHT FIELDS</p>
++    <h2 class="bp-map__t" id="mapTitle">Every petal is a field you can look up</h2>
++    <p class="bp-map__d">
++      The petals are not decoration: there are always eight, and each length is the current value of the
++      same-named key in <code>emotion</code>. Φ is not a ninth number — <code>phi_existence</code> is the formatted
++      value of the eighth dimension, <code>existence</code>, so the outer ring and the top petal always match.
++    </p>
++  </header>
++
++  <div class="bp-table" role="table" aria-label="Dimension to field mapping">
++    <div class="bp-table__r bp-table__r--hd" role="row">
++      <span role="columnheader">Petal</span><span role="columnheader">Field</span><span role="columnheader">Meaning</span><span role="columnheader">Range</span>
++    </div>
++    <div class="bp-table__r" role="row"><span role="cell">01</span><span role="cell"><code>valence</code></span><span role="cell">Pleasure: negative to positive affect</span><span role="cell">-1 ~ +1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">02</span><span role="cell"><code>arousal</code></span><span role="cell">Activation level</span><span role="cell">0 ~ 1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">03</span><span role="cell"><code>curiosity</code></span><span role="cell">Drive to acquire new knowledge</span><span role="cell">0 ~ 1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">04</span><span role="cell"><code>confidence</code></span><span role="cell">Confidence in the current judgement</span><span role="cell">0 ~ 1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">05</span><span role="cell"><code>connection</code></span><span role="cell">Social bond with the user</span><span role="cell">0 ~ 1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">06</span><span role="cell"><code>growth</code></span><span role="cell">Motivation for self-improvement</span><span role="cell">0 ~ 1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">07</span><span role="cell"><code>certainty</code></span><span role="cell">Cognitive clarity; low means confused</span><span role="cell">0 ~ 1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">08</span><span role="cell"><code>existence</code></span><span role="cell">Φ self-presence (same source as the ring)</span><span role="cell">0 ~ 1</span></div>
++  </div>
++
++  <div class="bp-apis">
++    <div class="bp-api"><code>brain.status</code><span>Read-only snapshot: eight dimensions, Φ, phase, counters</span></div>
++    <div class="bp-api"><code>brain.psi_cycle</code><span>Run one PSI cycle (excite → evolve → interfere → measure → learn)</span></div>
++    <div class="bp-api"><code>brain.set_circadian</code><span>Switch day / night; night triggers offline consolidation</span></div>
++    <div class="bp-api"><code>brain.interact</code><span>Record the emotional effect of one user interaction</span></div>
++  </div>
++</section>
++
++<p class="bp-foot">
++  <b>About this diagram:</b> always eight petals, each length being that dimension's current value; the outer ring is Φ
++  (<code>phi_existence</code>, same source as the eighth dimension, capped at 0.999). Every real value comes from
++  <code>brain.status</code>. When the engine is absent or the gateway is down, the desktop view <b>shows no defaults</b> —
++  it leaves the block blank and states the reason, because a fake 0.000 reads as “it does not exist”.
++</p>
++
++<script>
++/* The only script on this page: draw the scale, place eight petals, run one growth pass.
++   Every figure is labelled illustrative; no gateway connection, no requests, no "live" claim. */
++(function () {
++  'use strict';
++  var DIMS = [
++    { key: 'valence',    label: 'Pleasure',    v: 0.72 },
++    { key: 'arousal',    label: 'Arousal',     v: 0.58 },
++    { key: 'curiosity',  label: 'Curiosity',   v: 0.86 },
++    { key: 'confidence', label: 'Confidence',  v: 0.64 },
++    { key: 'connection', label: 'Connection',  v: 0.49 },
++    { key: 'growth',     label: 'Growth',      v: 0.78 },
++    { key: 'certainty',  label: 'Certainty',   v: 0.67 },
++    { key: 'existence',  label: 'Presence',    v: 0.91 }
++  ];
++  var PHI = 0.91;                 /* same source as existence: phi_existence is its formatted value */
++  var NS = 'http://www.w3.org/2000/svg';
++  var R = 178, CX = 200, CY = 200, INNER = 54;
++
++  /* Petal geometry: one symmetric leaf from the centre, full length R; growth is a uniform scale.
++     Width scales with length (w = len * .27), so scaling never distorts the shape. */
++  function petalPath(len) {
++    var w = len * 0.27, tip = CY - len;
++    return 'M ' + CX + ' ' + CY +
++      ' C ' + (CX - w) + ' ' + (CY - len * 0.30) +
++      ' ' + (CX - w * 0.80) + ' ' + (CY - len * 0.80) +
++      ' ' + CX + ' ' + tip +
++      ' C ' + (CX + w * 0.80) + ' ' + (CY - len * 0.80) +
++      ' ' + (CX + w) + ' ' + (CY - len * 0.30) +
++      ' ' + CX + ' ' + CY + ' Z';
++  }
++
++  /* Scale ring: 72 fine ticks, every sixth longer — encodes the range, not the data */
++  var ticks = document.getElementById('ticks');
++  for (var i = 0; i < 72; i++) {
++    var a = i / 72 * Math.PI * 2, long = i % 6 === 0;
++    var r1 = R + 7, r2 = R + (long ? 15 : 11);
++    var l = document.createElementNS(NS, 'line');
++    l.setAttribute('x1', CX + Math.cos(a) * r1);
++    l.setAttribute('y1', CY + Math.sin(a) * r1);
++    l.setAttribute('x2', CX + Math.cos(a) * r2);
++    l.setAttribute('y2', CY + Math.sin(a) * r2);
++    l.setAttribute('stroke', 'var(--border-2)');
++    l.setAttribute('stroke-width', long ? 1 : 0.6);
++    l.setAttribute('opacity', long ? 0.9 : 0.45);
++    ticks.appendChild(l);
++  }
++
++  var layer = document.getElementById('petals');
++  DIMS.forEach(function (d, i) {
++    var g = document.createElementNS(NS, 'g');
++    g.setAttribute('transform', 'rotate(' + (i * 45) + ' ' + CX + ' ' + CY + ')');
++    var p = document.createElementNS(NS, 'path');
++    p.setAttribute('fill', 'url(#petalGrad)');
++    p.setAttribute('id', 'petal' + i);
++    p.setAttribute('d', petalPath(INNER));
++    g.appendChild(p);
++    layer.appendChild(g);
++  });
++
++  document.getElementById('dims').innerHTML = DIMS.map(function (d, i) {
++    return '<div class="bp-dim"><span class="bp-dim__k">' + d.label + '</span>' +
++      '<span class="bp-dim__t"><span class="bp-dim__f" id="bar' + i + '" style="width:0%"></span></span>' +
++      '<span class="bp-dim__v" id="num' + i + '">0</span></div>';
++  }).join('');
++
++  /* Phase band: 24 cells, a day's range only — this page does not know your clock */
++  var phase = document.getElementById('phaseBar');
++  for (var h = 0; h < 24; h++) {
++    var cell = document.createElement('i');
++    if (h >= 18 || h < 6) cell.className = 'is-night';
++    phase.appendChild(cell);
++  }
++
++  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
++  var dead = false;
++  function tween(from, to, dur, cb) {
++    if (reduce) { cb(to); return; }
++    var t0 = performance.now();
++    (function step(t) {
++      if (dead) return;
++      var k = Math.min(1, Math.max(0, (t - t0) / dur));
++      var e = 1 - Math.pow(1 - k, 3);
++      cb(from + (to - from) * e);
++      if (k < 1) requestAnimationFrame(step); else cb(to);
++    })(t0);
++  }
++
++  function inner_target(d, k) { return INNER + (d.v * k) * (R - INNER - 14); }
++
++  DIMS.forEach(function (d, i) {
++    setTimeout(function () {
++      tween(0, 1, 900, function (k) {
++        document.getElementById('petal' + i).setAttribute('d', petalPath(inner_target(d, k)));
++        document.getElementById('bar' + i).style.width = (d.v * k * 100).toFixed(1) + '%';
++        document.getElementById('num' + i).textContent = Math.round(d.v * k * 100);
++      });
++    }, 120 * i);
++  });
++
++  tween(0, PHI, 1400, function (v) {
++    document.getElementById('phiVal').textContent = v.toFixed(3);
++    document.getElementById('phiArc').setAttribute('stroke-dashoffset', String(1118 * (1 - v)));
++  });
++
++  document.getElementById('moodName').textContent = 'calm';
++
++  /* Fallback: if rAF is throttled, land on the final values after 2.2s — never stop at zero */
++  setTimeout(function () {
++    dead = true;
++    DIMS.forEach(function (d, i) {
++      document.getElementById('petal' + i).setAttribute('d', petalPath(inner_target(d, 1)));
++      document.getElementById('bar' + i).style.width = (d.v * 100).toFixed(1) + '%';
++      document.getElementById('num' + i).textContent = Math.round(d.v * 100);
++    });
++    document.getElementById('phiVal').textContent = PHI.toFixed(3);
++    document.getElementById('phiArc').setAttribute('stroke-dashoffset', String(1118 * (1 - PHI)));
++  }, 2200);
++})();
++</script>
++</body>
++</html>
+diff --git a/website/brain.html b/website/brain.html
+new file mode 100644
+index 0000000..c02cf84
+--- /dev/null
++++ b/website/brain.html
+@@ -0,0 +1,287 @@
++<!DOCTYPE html>
++<html lang="zh-CN">
++<head>
++<meta charset="UTF-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>超脑 · 共享大脑 — Marguerite</title>
++<meta name="description" content="Marguerite 的 PSI 大脑循环：八维情感映射为八瓣花，外环是 Φ 自我存在感，昼夜相位决定白天学习与夜间离线整合。本页是机制说明页，读数只来自 brain.status。">
++<meta property="og:title" content="超脑 · 共享大脑 — Marguerite">
++<meta property="og:description" content="八维情感 = 八瓣，外环 = Φ。LLM 是语言皮层，PSI 大脑循环先行。">
++<meta property="og:type" content="website">
++<meta name="theme-color" content="#0d0d0f">
++<meta property="og:site_name" content="Marguerite">
++<meta property="og:locale" content="zh_CN">
++<meta property="og:url" content="https://kljyouth1.github.io/Marguerite/brain.html">
++<meta property="og:image" content="https://kljyouth1.github.io/Marguerite/assets/og-card.jpg">
++<meta property="og:image:width" content="1200">
++<meta property="og:image:height" content="630">
++<meta name="twitter:card" content="summary_large_image">
++<meta name="twitter:image" content="https://kljyouth1.github.io/Marguerite/assets/og-card.jpg">
++<link rel="canonical" href="https://kljyouth1.github.io/Marguerite/brain.html">
++<link rel="alternate" hreflang="zh-CN" href="https://kljyouth1.github.io/Marguerite/brain.html">
++<link rel="alternate" hreflang="en" href="https://kljyouth1.github.io/Marguerite/brain.en.html">
++<link rel="alternate" hreflang="x-default" href="https://kljyouth1.github.io/Marguerite/brain.html">
++<link rel="icon" href="assets/brand/logo-mark.svg" type="image/svg+xml">
++<link rel="stylesheet" href="styles.css">
++</head>
++<body class="brain-page">
++
++<a class="skip" href="#brainMain">跳到正文</a>
++
++<header class="bp-top">
++  <a class="bp-back" href="index.html">
++    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"/></svg>
++    返回官网
++  </a>
++  <div class="bp-title">
++    <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2 2M16.4 16.4l2 2M18.4 5.6l-2 2M7.6 16.4l-2 2"/></svg>
++    <b>超脑 · 共享大脑</b>
++    <span class="bp-ver">0.2.19</span>
++  </div>
++  <div class="bp-state">
++    <span class="bp-dot" aria-hidden="true"></span>
++    <span>RPC brain.status</span>
++    <span aria-hidden="true">·</span>
++    <span class="bp-state__x">只读真实引擎状态</span>
++    <span class="bp-state__x" aria-hidden="true">·</span>
++    <span class="bp-badge">本页为静态说明</span>
++    <a class="bp-lang" href="brain.en.html" hreflang="en" lang="en">English</a>
++  </div>
++</header>
++
++<p class="bp-notice">
++  <b>先说实话：</b>这一页是机制说明页。图上的数值是<b>示意值</b>，不是你这台机器的实时读数——
++  静态网页读不到回环网关，写死一个数就会变成假数据。真实读数只出现在桌面端「超脑」视图，
++  经 <code>brain.status</code> 从引擎取；引擎没装上时它<b>留白并写明原因</b>，不拿 50% 默认值冒充读数。
++</p>
++
++<main class="bp-stage" id="brainMain">
++  <!-- ── 八瓣花：八维 = 八瓣，Φ = 外环 ── -->
++  <section class="bp-center" aria-labelledby="bloomTitle">
++    <h1 class="sr-only" id="bloomTitle">八维情感与 Φ 自我存在感</h1>
++    <div class="bp-bloom" id="bloom">
++      <svg viewBox="0 0 400 400" role="img" aria-labelledby="bloomSvgT bloomSvgD">
++        <title id="bloomSvgT">八维情感映射为八瓣花，外环弧长表示 Φ 自我存在感</title>
++        <desc id="bloomSvgD">八片花瓣等角分布，长度即该维度当前值；外圈细刻度是量程，外环弧长即 Φ。</desc>
++        <defs>
++          <radialGradient id="petalGrad" cx="50%" cy="50%" r="50%">
++            <stop offset="0%" stop-color="var(--accent)" stop-opacity=".55"/>
++            <stop offset="72%" stop-color="var(--accent)" stop-opacity=".22"/>
++            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
++          </radialGradient>
++        </defs>
++        <g class="bp-ticks" id="ticks" aria-hidden="true"></g>
++        <circle class="bp-ring-track" cx="200" cy="200" r="178"/>
++        <circle class="bp-ring" id="phiArc" cx="200" cy="200" r="178" transform="rotate(-90 200 200)"/>
++        <g class="bp-petals" id="petals" aria-hidden="true"></g>
++        <circle class="bp-core" cx="200" cy="200" r="3"/>
++      </svg>
++      <div class="bp-phi">
++        <div>
++          <b id="phiVal">—</b>
++          <span>Φ 自我存在感</span>
++          <em>示意值</em>
++        </div>
++      </div>
++      <p class="bp-mood"><i aria-hidden="true"></i>主导情绪：<span id="moodName">—</span></p>
++    </div>
++  </section>
++
++  <!-- ── 右栏读数 ── -->
++  <aside class="bp-side" aria-labelledby="dimsTitle">
++    <div>
++      <p class="sec-index" id="dimsTitle">八维情感 · 字段名即 RPC 字段</p>
++      <div class="bp-dims" id="dims"></div>
++    </div>
++
++    <div class="bp-card bp-card--petal">
++      <h2 class="bp-card__h">相位节律<span>day / night</span></h2>
++      <div class="bp-phase" id="phaseBar" aria-hidden="true"></div>
++      <div class="bp-phase__axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
++      <p class="bp-card__note">节律由 <code>brain.set_circadian</code> 切换：<b>day</b> 白天持续学习；<b>night</b> 离线整合——回放当日记忆、压缩因果边，不产生对外请求。</p>
++    </div>
++
++    <div class="bp-counts">
++      <div class="bp-count"><b id="cCycle">—</b><span>PSI 循环 · cycle_count</span></div>
++      <div class="bp-count"><b id="cLearn">—</b><span>学习条目 · learned_count</span></div>
++      <div class="bp-count"><b id="cEdge">—</b><span>因果边 · causal_edges</span></div>
++      <div class="bp-count"><b id="cMood">—</b><span>主导情绪 · dominant_mood</span></div>
++    </div>
++
++    <div class="bp-card">
++      <h2 class="bp-card__h">怎么读到真实值<span>WS</span></h2>
++      <pre class="bp-code"><code>// ws://127.0.0.1:18790/ws
++{"type":"req","id":"1",
++ "method":"brain.status","params":{}}</code></pre>
++      <p class="bp-card__note">计数四项在本页留白，是因为静态页面拿不到你的本机数据；桌面端连上网关后显示的是引擎真实计数。</p>
++    </div>
++  </aside>
++</main>
++
++<!-- ── 映射表：花瓣 / 字段 / 含义 ── -->
++<section class="bp-map" aria-labelledby="mapTitle">
++  <header class="bp-map__hd">
++    <p class="sec-index">EIGHT PETALS · EIGHT FIELDS</p>
++    <h2 class="bp-map__t" id="mapTitle">每个瓣都是一条能查的字段</h2>
++    <p class="bp-map__d">
++      花瓣不是装饰：瓣数固定为 8，长度就是 <code>emotion</code> 里同名键的当前值。
++      Φ 不是第九个数——<code>phi_existence</code> 就是第八维 <code>existence</code> 的格式化值，所以外环与最上面那瓣永远同长。
++    </p>
++  </header>
++
++  <div class="bp-table" role="table" aria-label="八维情感字段映射">
++    <div class="bp-table__r bp-table__r--hd" role="row">
++      <span role="columnheader">瓣</span><span role="columnheader">字段</span><span role="columnheader">含义</span><span role="columnheader">量程</span>
++    </div>
++    <div class="bp-table__r" role="row"><span role="cell">01</span><span role="cell"><code>valence</code></span><span role="cell">效价：愉悦程度</span><span role="cell">-1 ~ +1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">02</span><span role="cell"><code>arousal</code></span><span role="cell">唤醒：激活水平</span><span role="cell">0 ~ 1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">03</span><span role="cell"><code>curiosity</code></span><span role="cell">好奇：渴求新知识的核心驱力</span><span role="cell">0 ~ 1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">04</span><span role="cell"><code>confidence</code></span><span role="cell">自信：对当前判断的确信</span><span role="cell">0 ~ 1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">05</span><span role="cell"><code>connection</code></span><span role="cell">连接：与用户的社交联结</span><span role="cell">0 ~ 1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">06</span><span role="cell"><code>growth</code></span><span role="cell">成长：自我提升动机</span><span role="cell">0 ~ 1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">07</span><span role="cell"><code>certainty</code></span><span role="cell">确定感：认知清晰度（低值即困惑）</span><span role="cell">0 ~ 1</span></div>
++    <div class="bp-table__r" role="row"><span role="cell">08</span><span role="cell"><code>existence</code></span><span role="cell">自我存在感 Φ（外环同源）</span><span role="cell">0 ~ 1</span></div>
++  </div>
++
++  <div class="bp-apis">
++    <div class="bp-api"><code>brain.status</code><span>只读快照：八维 + Φ + 节律 + 计数</span></div>
++    <div class="bp-api"><code>brain.psi_cycle</code><span>触发一次 PSI 循环（激发→演化→干涉→测量→学习）</span></div>
++    <div class="bp-api"><code>brain.set_circadian</code><span>切换 day / night，夜间触发离线整合</span></div>
++    <div class="bp-api"><code>brain.interact</code><span>记录一次用户交互的情感影响（连接感来源）</span></div>
++  </div>
++</section>
++
++<p class="bp-foot">
++  <b>关于这张图：</b>瓣数固定 8，长度即八维当前值；外环是 Φ（<code>phi_existence</code>，与第八维同源，0.999 封顶）。
++  所有真实数值来自 <code>brain.status</code>；引擎未装入或网关未连接时，桌面端<b>不显示默认值</b>，
++  而是整块留白并写明原因——一个假的 0.000 会被读成「它不存在」。
++</p>
++
++<script>
++/* 静态说明页的唯一脚本：画刻度、摆八瓣、做一次进场生长。
++   数据全部标了「示意值」；不连网关、不发请求、不写死任何"实时"读数。 */
++(function () {
++  'use strict';
++  var DIMS = [
++    { key: 'valence',    label: '愉悦',  v: 0.72 },
++    { key: 'arousal',    label: '唤醒',  v: 0.58 },
++    { key: 'curiosity',  label: '好奇',  v: 0.86 },
++    { key: 'confidence', label: '自信',  v: 0.64 },
++    { key: 'connection', label: '连接',  v: 0.49 },
++    { key: 'growth',     label: '成长',  v: 0.78 },
++    { key: 'certainty',  label: '确定感', v: 0.67 },
++    { key: 'existence',  label: '存在感', v: 0.91 }
++  ];
++  var PHI = 0.91;                 /* 与 existence 同源：phi_existence 就是它的格式化值 */
++  var NS = 'http://www.w3.org/2000/svg';
++  var R = 178, CX = 200, CY = 200, INNER = 54;
++
++  /* 花瓣几何：一条从圆心出发的对称「叶」，满长 R；进场时用 scale(k) 生长。
++     宽度随长度等比（w = len * .27），所以缩放不会变形。 */
++  function petalPath(len) {
++    var w = len * 0.27, tip = CY - len;
++    return 'M ' + CX + ' ' + CY +
++      ' C ' + (CX - w) + ' ' + (CY - len * 0.30) +
++      ' ' + (CX - w * 0.80) + ' ' + (CY - len * 0.80) +
++      ' ' + CX + ' ' + tip +
++      ' C ' + (CX + w * 0.80) + ' ' + (CY - len * 0.80) +
++      ' ' + (CX + w) + ' ' + (CY - len * 0.30) +
++      ' ' + CX + ' ' + CY + ' Z';
++  }
++
++  /* 刻度圈：72 根细刻度，每 6 根加长 —— 像培养皿的刻度，只编码量程不编码数据 */
++  var ticks = document.getElementById('ticks');
++  for (var i = 0; i < 72; i++) {
++    var a = i / 72 * Math.PI * 2, long = i % 6 === 0;
++    var r1 = R + 7, r2 = R + (long ? 15 : 11);
++    var l = document.createElementNS(NS, 'line');
++    l.setAttribute('x1', CX + Math.cos(a) * r1);
++    l.setAttribute('y1', CY + Math.sin(a) * r1);
++    l.setAttribute('x2', CX + Math.cos(a) * r2);
++    l.setAttribute('y2', CY + Math.sin(a) * r2);
++    l.setAttribute('stroke', 'var(--border-2)');
++    l.setAttribute('stroke-width', long ? 1 : 0.6);
++    l.setAttribute('opacity', long ? 0.9 : 0.45);
++    ticks.appendChild(l);
++  }
++
++  /* 八瓣：等角 45°，id 供动画定位 */
++  var layer = document.getElementById('petals');
++  DIMS.forEach(function (d, i) {
++    var g = document.createElementNS(NS, 'g');
++    g.setAttribute('transform', 'rotate(' + (i * 45) + ' ' + CX + ' ' + CY + ')');
++    var p = document.createElementNS(NS, 'path');
++    p.setAttribute('fill', 'url(#petalGrad)');
++    p.setAttribute('id', 'petal' + i);
++    p.setAttribute('d', petalPath(INNER));
++    g.appendChild(p);
++    layer.appendChild(g);
++  });
++
++  /* 右栏八维刻度条 */
++  document.getElementById('dims').innerHTML = DIMS.map(function (d, i) {
++    return '<div class="bp-dim"><span class="bp-dim__k">' + d.label + '</span>' +
++      '<span class="bp-dim__t"><span class="bp-dim__f" id="bar' + i + '" style="width:0%"></span></span>' +
++      '<span class="bp-dim__v" id="num' + i + '">0</span></div>';
++  }).join('');
++
++  /* 相位带：24 格，只画一天的量程，不标「现在几点」（这一页不知道你的时间） */
++  var phase = document.getElementById('phaseBar');
++  for (var h = 0; h < 24; h++) {
++    var cell = document.createElement('i');
++    if (h >= 18 || h < 6) cell.className = 'is-night';
++    phase.appendChild(cell);
++  }
++
++  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
++  var dead = false;
++  function tween(from, to, dur, cb) {
++    if (reduce) { cb(to); return; }
++    var t0 = performance.now();
++    (function step(t) {
++      if (dead) return;
++      /* 夹住进度：掉帧或虚拟时间会让 t 早于 t0 / 远超 t0，e 会越界 */
++      var k = Math.min(1, Math.max(0, (t - t0) / dur));
++      var e = 1 - Math.pow(1 - k, 3);
++      cb(from + (to - from) * e);
++      if (k < 1) requestAnimationFrame(step); else cb(to);
++    })(t0);
++  }
++
++  function inner_target(d, k) { return INNER + (d.v * k) * (R - INNER - 14); }
++
++  /* 进场生长：从内圈长度长到各维真实比例，错峰 120ms，只放一次 */
++  DIMS.forEach(function (d, i) {
++    setTimeout(function () {
++      tween(0, 1, 900, function (k) {
++        document.getElementById('petal' + i).setAttribute('d', petalPath(inner_target(d, k)));
++        document.getElementById('bar' + i).style.width = (d.v * k * 100).toFixed(1) + '%';
++        document.getElementById('num' + i).textContent = Math.round(d.v * k * 100);
++      });
++    }, 120 * i);
++  });
++
++  /* Φ 环 + 读数：弧长 = 周长 1118 * Φ */
++  tween(0, PHI, 1400, function (v) {
++    document.getElementById('phiVal').textContent = v.toFixed(3);
++    document.getElementById('phiArc').setAttribute('stroke-dashoffset', String(1118 * (1 - v)));
++  });
++
++  /* 主导情绪：按引擎 dominant_mood 的判定顺序取值（示意） */
++  document.getElementById('moodName').textContent = '平静';
++
++  /* 兜底：rAF 被节流或预览环境不推进时间时，2.2s 后直接落到终值 —— 读数不能停在 0 */
++  setTimeout(function () {
++    dead = true;
++    DIMS.forEach(function (d, i) {
++      document.getElementById('petal' + i).setAttribute('d', petalPath(inner_target(d, 1)));
++      document.getElementById('bar' + i).style.width = (d.v * 100).toFixed(1) + '%';
++      document.getElementById('num' + i).textContent = Math.round(d.v * 100);
++    });
++    document.getElementById('phiVal').textContent = PHI.toFixed(3);
++    document.getElementById('phiArc').setAttribute('stroke-dashoffset', String(1118 * (1 - PHI)));
++  }, 2200);
++})();
++</script>
++</body>
++</html>
+diff --git a/website/index.en.html b/website/index.en.html
+index e8048e6..299b730 100644
+--- a/website/index.en.html
++++ b/website/index.en.html
+@@ -44,6 +44,7 @@
+     </a>
+     <nav class="nav__links" aria-label="Primary">
+       <a href="#entries">Four entries</a>
++      <a href="#brain">Shared brain</a>
+       <a href="#proof">Proof</a>
+       <a href="#screens">Screens</a>
+       <a href="#download">Download</a>
+@@ -138,6 +139,37 @@
+     </div>
+   </section>
+ 
++  <section class="band band--alt" id="brain" aria-labelledby="brainTitle">
++    <div class="wrap">
++      <header class="sec-head">
++        <p class="sec-index">SHARED BRAIN · PSI</p>
++        <h2 class="sec-title" id="brainTitle">The LLM is the language cortex; the brain loop comes first</h2>
++        <p class="sec-take">Eight emotional dimensions, Φ and a circadian phase are readings from one PSI loop, not dashboard decoration.</p>
++      </header>
++      <a class="brain-link" href="brain.en.html">
++        <span class="brain-link__fig" aria-hidden="true">
++          <svg viewBox="0 0 160 160" focusable="false">
++            <circle class="brain-link__track" cx="80" cy="80" r="70"/>
++            <circle class="brain-link__ring" cx="80" cy="80" r="70"/>
++            <g class="brain-link__spokes">
++              <line x1="80" y1="80" x2="80" y2="26"/><line x1="80" y1="80" x2="118" y2="42"/>
++              <line x1="80" y1="80" x2="134" y2="80"/><line x1="80" y1="80" x2="118" y2="118"/>
++              <line x1="80" y1="80" x2="80" y2="134"/><line x1="80" y1="80" x2="42" y2="118"/>
++              <line x1="80" y1="80" x2="26" y2="80"/><line x1="80" y1="80" x2="42" y2="42"/>
++            </g>
++          </svg>
++          <span class="brain-link__phi"><b>Φ</b><em>outer ring</em></span>
++        </span>
++        <span class="brain-link__copy">
++          <span class="brain-link__k">Shared brain · PSI</span>
++          <b class="brain-link__t">See what it is thinking</b>
++          <span class="brain-link__d">Eight dimensions become eight petals, the outer ring is Φ self-presence, and the phase splits day from night. Every reading comes from the engine's <code>brain.status</code>; when no engine is present it stays blank and says why instead of showing a default.</span>
++          <span class="brain-link__go">Open the shared brain page →</span>
++        </span>
++      </a>
++    </div>
++  </section>
++
+   <section class="band" id="proof" aria-labelledby="proofTitle">
+     <div class="wrap">
+       <header class="sec-head">
+diff --git a/website/index.html b/website/index.html
+index 4a1bb2b..40a462c 100644
+--- a/website/index.html
++++ b/website/index.html
+@@ -74,6 +74,7 @@
+       <a href="#pitch" title="规格与权益">规格</a>
+       <a href="#onepager" title="一次排查只留一页纸">一页纸</a>
+       <a href="#entries">四入口</a>
++      <a href="#brain" title="超脑 · 共享大脑">超脑</a>
+       <a href="#shots" title="真实界面实录">界面</a>
+       <a href="#demo" title="操作演示">演示</a>
+       <a href="#compare" title="形态差异">差异</a>
+@@ -140,7 +141,8 @@
+     </div>
+ 
+     <div class="hero__inner">
+-      <p class="hero__kicker rise d1" aria-label="本地优先 桌面 AI Agent 工作台 版本 0.2.19"><span class="hero__cmd" aria-hidden="true"><span class="hero__cmd-prompt">marguerite@localhost:~$</span> <span class="hero__cmd-text" data-ver data-cmdline="本地优先 · 桌面 AI Agent 工作台 · 0.2.19">本地优先 · 桌面 AI Agent 工作台 · 0.2.19</span><span class="hero__cmd-caret"></span></span></p>
++      <p class="hero__tag rise d1"><i aria-hidden="true"></i>本地优先 · 离线可用 · 无需账号</p>
++      <p class="hero__kicker rise d2" aria-label="本地优先 桌面 AI Agent 工作台 版本 0.2.19"><span class="hero__cmd" aria-hidden="true"><span class="hero__cmd-prompt">marguerite@localhost:~$</span> <span class="hero__cmd-text" data-ver data-cmdline="本地优先 · 桌面 AI Agent 工作台 · 0.2.19">本地优先 · 桌面 AI Agent 工作台 · 0.2.19</span><span class="hero__cmd-caret"></span></span></p>
+ 
+       <h1 class="hero__title" id="heroTitle">
+         <span class="ln"><span class="ln__in">让思考</span></span>
+@@ -198,6 +200,42 @@
+     </button>
+   </section>
+ 
++  <!-- ================= THREE PETALS ================= -->
++  <section class="band" id="why" aria-labelledby="whyTitle">
++    <div class="wrap">
++      <header class="sec-head reveal-up">
++        <p class="sec-index">WHY IT FEELS DIFFERENT</p>
++        <h2 class="sec-title" id="whyTitle">不是更快的聊天框，是有纪律的执行体</h2>
++        <p class="sec-take">「说完了」不等于「做完了」——这三瓣把它拆成三个可检查的环节。</p>
++        <p class="sec-dek">大多数 Agent 把回复结束当成任务结束。这里的每一步都留下你能自己复跑的痕迹：门禁、证据、记忆，在 <code>core/</code> 里都能查到。</p>
++      </header>
++
++      <div class="why-petals">
++        <article class="why-petal reveal-up">
++          <span class="why-petal__ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 6h16M4 12h10M4 18h13"/></svg></span>
++          <p class="why-petal__n">01 / BRIEF · PLAN GATE</p>
++          <h3>先出计划，再动手</h3>
++          <p>写操作先落到一份可读的计划上，再经宪法与 C1–C4 安全裁决；计划没被批准，执行层拿不到写权限。</p>
++          <p class="why-petal__where"><code>core/src/governance/</code></p>
++        </article>
++        <article class="why-petal reveal-up">
++          <span class="why-petal__ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12l4 4 10-10"/></svg></span>
++          <p class="why-petal__n">02 / COMPLETION GATE</p>
++          <h3>说完「完成」要交证据</h3>
++          <p>每条完成声明都绑定一次真实运行：命令、退出码、产物路径。跑不过就不许说通过——这条由脚本钉住，不靠自觉。</p>
++          <p class="why-petal__where"><code>core/src/governance/completion_gate.rs</code></p>
++        </article>
++        <article class="why-petal reveal-up">
++          <span class="why-petal__ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>
++          <p class="why-petal__n">03 / MEMORY</p>
++          <h3>记忆是分层的，不是聊天记录</h3>
++          <p>感官 / 短时 / 长时三层，加上本地知识库与关系图谱。换一台机器、换一个入口，它记得的是同一件事。</p>
++          <p class="why-petal__where"><code>core/src/memory/</code></p>
++        </article>
++      </div>
++    </div>
++  </section>
++
+   <!-- ================= FILM ================= -->
+   <section class="band band--film" id="film" aria-labelledby="filmTitle">
+     <div class="wrap">
+@@ -614,6 +652,40 @@
+     </div>
+   </section>
+ 
++  <!-- ================= BRAIN ================= -->
++  <section class="band band--alt" id="brain" aria-labelledby="brainTitle">
++    <div class="wrap">
++      <header class="sec-head reveal-up">
++        <p class="sec-index">SHARED BRAIN · PSI</p>
++        <h2 class="sec-title" id="brainTitle">LLM 是语言皮层，大脑循环先行</h2>
++        <p class="sec-take">八维情感、Φ 与昼夜节律不是仪表盘装饰，而是同一套 PSI 循环的实时读数。</p>
++        <p class="sec-dek">任务先经过 PSI 大脑循环（激发 → 演化 → 干涉 → 测量 → 学习），再交给模型输出——大脑与执行层分离，所以强框架配弱模型也不至于散架。</p>
++      </header>
++
++      <a class="brain-link reveal-up" href="brain.html">
++        <span class="brain-link__fig" aria-hidden="true">
++          <svg viewBox="0 0 160 160" focusable="false">
++            <circle class="brain-link__track" cx="80" cy="80" r="70"/>
++            <circle class="brain-link__ring" cx="80" cy="80" r="70"/>
++            <g class="brain-link__spokes">
++              <line x1="80" y1="80" x2="80" y2="26"/><line x1="80" y1="80" x2="118" y2="42"/>
++              <line x1="80" y1="80" x2="134" y2="80"/><line x1="80" y1="80" x2="118" y2="118"/>
++              <line x1="80" y1="80" x2="80" y2="134"/><line x1="80" y1="80" x2="42" y2="118"/>
++              <line x1="80" y1="80" x2="26" y2="80"/><line x1="80" y1="80" x2="42" y2="42"/>
++            </g>
++          </svg>
++          <span class="brain-link__phi"><b>Φ</b><em>外环</em></span>
++        </span>
++        <span class="brain-link__copy">
++          <span class="brain-link__k">超脑 · 共享大脑</span>
++          <b class="brain-link__t">看一眼它在想什么</b>
++          <span class="brain-link__d">八维情感映射成八瓣、外环是 Φ 自我存在感、节律分昼夜。全部只读引擎的 <code>brain.status</code>；引擎不在时留白并写明原因，不拿默认值冒充读数。</span>
++          <span class="brain-link__go">进入超脑页 →</span>
++        </span>
++      </a>
++    </div>
++  </section>
++
+   <!-- ================= SHOTS ================= -->
+   <section class="band band--alt" id="shots" aria-labelledby="shotsTitle">
+     <div class="wrap">
+@@ -1557,7 +1629,7 @@ webui/e2e/approval-card.spec.ts</pre>
+ 
+       <div class="ledger reveal-up">
+         <div class="ledger__i"><b class="ledger__n">305,425<em> 行</em></b><span class="ledger__l">Rust · 599 个文件</span></div>
+-        <div class="ledger__i"><b class="ledger__n">357,446<em> 行</em></b><span class="ledger__l">前端 · 1,292 个文件</span></div>
++        <div class="ledger__i"><b class="ledger__n">357,840<em> 行</em></b><span class="ledger__l">前端 · 1,292 个文件</span></div>
+         <div class="ledger__i"><b class="ledger__n">464,005<em> 行</em></b><span class="ledger__l">Python · 1,018 个文件</span></div>
+         <div class="ledger__i"><b class="ledger__n">1,631<em> 份</em></b><span class="ledger__l">技能文档（随仓库发布）</span></div>
+         <div class="ledger__i"><b class="ledger__n">32<em> 个</em></b><span class="ledger__l">工具模块</span></div>
+@@ -1727,13 +1799,23 @@ ollama run  KLJyouth-office-V0.17-C
+           <p class="term__line term__ok">[PASS] clippy --workspace · 0 warnings</p>
+           <p class="term__line term__ok">[PASS] pyengine · unit + gateway + 契约族</p>
+           <p class="term__line term__ok">[PASS] workbench · 71 passed</p>
+-          <p class="term__line term__ok">================ 28/28 全绿 · exit 0 ================</p>
++          <p class="term__line term__ok">================ 27/27 全绿 · exit 0 ================</p>
+         </div>
+         <p class="gate__note">
+-          基线为 2026-11-01 的全量闸门复测（<code>verify.sh --clean --all</code>，28/28 全绿、exit 0、汇总里没有 [SKIP]）。「跳过 ≠ 通过」：被跳过的检查在汇总里单独列出，永远不计入通过。
++          基线为 2026-11-01 的全量闸门复测（<code>verify.sh --clean --all</code>，27/27 全绿、exit 0、汇总里没有 [SKIP]）。「跳过 ≠ 通过」：被跳过的检查在汇总里单独列出，永远不计入通过。
+           源码树在发布之后持续演进（以上游仓库实际提交为准），收口口径始终是同一句话：<code>verify.sh</code> 全绿才算数。
+         </p>
+       </div>
++
++      <div class="claimrows reveal-up">
++        <p class="claimrows__hd">EVERY CLAIM HAS A COMMAND · 每句宣称都带命令</p>
++        <div class="claimrow"><span class="claimrow__claim">网关只绑回环地址，局域网连不上</span><span class="claimrow__cmd">marguerite-core doctor</span><span class="claimrow__ok">OK</span></div>
++        <div class="claimrow"><span class="claimrow__claim">全量门禁 27 项，跳过不算通过</span><span class="claimrow__cmd">bash scripts/verify.sh --clean --all</span><span class="claimrow__ok">PASS</span></div>
++        <div class="claimrow"><span class="claimrow__claim">桌面端只有壳，不含前端源码</span><span class="claimrow__cmd">npm run verify:no-frontend</span><span class="claimrow__ok">PASS</span></div>
++        <div class="claimrow"><span class="claimrow__claim">四端版本号同源（版本 0.2.19）</span><span class="claimrow__cmd">python scripts/check-version-sync.py</span><span class="claimrow__ok">SYNC</span></div>
++        <div class="claimrow"><span class="claimrow__claim">479 条 RPC 声明，无幽灵方法</span><span class="claimrow__cmd">npm run typecheck</span><span class="claimrow__ok">0 GHOST</span></div>
++        <div class="claimrow"><span class="claimrow__claim">本页硬事实与本仓库一致</span><span class="claimrow__cmd">python scripts/check-website-claims.py</span><span class="claimrow__ok">PASS</span></div>
++      </div>
+     </div>
+   </section>
+ 
+@@ -1901,6 +1983,13 @@ ollama run  KLJyouth-office-V0.17-C
+         <h2 class="cta__title reveal-up" id="dlTitle">先看一遍片头，再开始用</h2>
+         <p class="sec-take cta__take reveal-up">只有 Windows x64 经过真机验证，其余平台如实标注。</p>
+         <p class="cta__dek reveal-up">Windows x64 · 约 411 MB · 内含离线 WebView2 与 Python 3.12，断网也能装。</p>
++        <ul class="dl__spec reveal-up">
++          <li>Windows 10+</li>
++          <li>离线 WebView2</li>
++          <li>约 411 MB</li>
++          <li>SHA-256 随附</li>
++          <li>自动更新可关</li>
++        </ul>
+       </div>
+ 
+       <div class="dl">
+diff --git a/website/styles.css b/website/styles.css
+index 3a60c29..3ed927e 100644
+--- a/website/styles.css
++++ b/website/styles.css
+@@ -1534,3 +1534,268 @@ body.splash-lock{overflow:hidden;}
+   .splash{display:none;}
+   .splash__star{display:none;}
+ }
++
++/* ============================================================================
++   超脑页（brain.html / brain.en.html）
++   规范来源：design-lab-handoff/proto/brain.html —— 八瓣花映射八维、外环表示 Φ、
++   进场生长动画。配色沿用本站既有令牌（--accent 青），不引入第二套品牌色，
++   也不引外部字体：字体栈全部来自 styles.css 顶部。
++   ========================================================================== */
++.brain-page{min-height:100vh;padding:0 0 3rem;}
++.brain-page::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
++  background:
++    radial-gradient(44% 38% at 50% 58%,rgba(45,212,191,.10),transparent 70%),
++    radial-gradient(38% 32% at 50% 98%,rgba(45,212,191,.07),transparent 72%);}
++
++.bp-top{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;
++  padding:1rem clamp(1rem,4vw,2rem);border-bottom:1px solid var(--border);}
++.bp-back{display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .8rem;border-radius:999px;
++  border:1px solid var(--border);color:var(--text-2);font-size:.8rem;transition:color var(--t) var(--ease),border-color var(--t) var(--ease);}
++.bp-back:hover{color:var(--text);border-color:var(--border-2);}
++.bp-back svg{width:15px;height:15px;}
++.bp-title{display:flex;align-items:center;gap:.55rem;}
++.bp-title svg{width:16px;height:16px;}
++.bp-title b{font-size:.98rem;font-weight:700;letter-spacing:-.01em;}
++.bp-ver{font-family:var(--font-mono);font-size:.66rem;color:var(--text-3);
++  border:1px solid var(--border);border-radius:999px;padding:.1rem .45rem;}
++.bp-state{margin-left:auto;display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;
++  font-family:var(--font-mono);font-size:.68rem;color:var(--text-3);}
++.bp-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
++.bp-badge{border:1px solid var(--border);border-radius:999px;padding:.1rem .5rem;color:var(--text-3);}
++.bp-lang{color:var(--accent);text-decoration:underline;text-underline-offset:3px;}
++
++.bp-notice{max-width:var(--wrap);margin:1.1rem auto 0;padding:.85rem 1.1rem .85rem 1rem;
++  border:1px solid var(--border);border-left:2px solid var(--accent);border-radius:0 var(--r-sm) var(--r-sm) 0;
++  background:var(--surface);color:var(--text-2);font-size:.83rem;line-height:1.75;}
++.bp-notice b{color:var(--text);}
++.bp-notice code{font-size:.8rem;}
++
++.bp-stage{position:relative;max-width:var(--wrap);margin:0 auto;padding:1.6rem 1.5rem 0;
++  display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:2rem;align-items:start;}
++.bp-center{display:grid;place-items:center;padding:1rem 0 2.2rem;min-height:520px;}
++.bp-bloom{position:relative;width:min(560px,92%);aspect-ratio:1;}
++.bp-bloom svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
++.bp-ticks line{stroke-linecap:round;}
++.bp-ring-track{fill:none;stroke:var(--border-2);stroke-width:1;}
++.bp-ring{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;
++  /* 只声明 dasharray：dashoffset 交给脚本改（写进 CSS 会盖掉 setAttribute，弧长就永远是 0） */
++  stroke-dasharray:1118;
++  filter:drop-shadow(0 0 7px var(--accent-glow));}
++.bp-petals path{stroke:rgba(45,212,191,.28);stroke-width:.8;}
++.bp-petals{transform-box:view-box;transform-origin:200px 200px;animation:bp-orbit 96s linear infinite;}
++@keyframes bp-orbit{to{transform:rotate(1turn);}}
++.bp-core{fill:var(--accent);}
++.bp-phi{position:absolute;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none;}
++.bp-phi>div{position:relative;padding:1rem 1.4rem;border-radius:50%;
++  background:radial-gradient(closest-side,var(--bg) 42%,rgba(13,13,15,.72) 72%,transparent 100%);}
++.bp-phi b{display:block;font-family:var(--font-mono);font-size:2.6rem;font-weight:700;line-height:1;
++  letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
++.bp-phi span{display:block;margin-top:.45rem;font-size:.64rem;letter-spacing:.2em;
++  text-transform:uppercase;color:var(--text-3);}
++.bp-phi em{display:inline-block;margin-top:.5rem;font-style:normal;font-size:.6rem;letter-spacing:.12em;
++  color:var(--text-3);border:1px dashed var(--border-2);border-radius:999px;padding:.05rem .45rem;}
++.bp-mood{position:absolute;bottom:-.5rem;left:0;right:0;text-align:center;margin:0;
++  font-size:.78rem;color:var(--text-2);}
++.bp-mood i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);
++  margin-right:.4rem;vertical-align:middle;}
++
++.bp-side{display:flex;flex-direction:column;gap:1.1rem;font-size:.8rem;}
++.bp-dims{display:flex;flex-direction:column;gap:.55rem;}
++.bp-dim{display:grid;grid-template-columns:4.1rem minmax(0,1fr) 2rem;gap:.6rem;align-items:center;
++  color:var(--text-2);font-size:.76rem;}
++.bp-dim__k{white-space:nowrap;}
++.bp-dim__t{height:3px;border-radius:2px;background:var(--surface-2);overflow:hidden;}
++.bp-dim__f{display:block;height:100%;border-radius:2px;
++  background:linear-gradient(90deg,var(--accent-2),var(--accent));}
++.bp-dim__v{text-align:right;font-family:var(--font-mono);font-size:.68rem;color:var(--text-3);}
++
++.bp-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1rem;}
++.bp-card--petal{border-radius:var(--r-lg) var(--r-lg) var(--r-lg) 4px;}
++.bp-card__h{display:flex;align-items:center;gap:.5rem;margin:0 0 .75rem;font-size:.78rem;
++  font-weight:600;color:var(--text-2);}
++.bp-card__h span{margin-left:auto;font-family:var(--font-mono);font-size:.64rem;color:var(--text-3);
++  letter-spacing:.08em;}
++.bp-card__note{margin:.6rem 0 0;font-size:.7rem;line-height:1.7;color:var(--text-3);}
++.bp-card__note b{color:var(--text-2);}
++.bp-card__note code{font-size:.7rem;}
++.bp-code{margin:0;padding:.6rem .7rem;border-radius:var(--r-sm);background:var(--bg-2);
++  border:1px solid var(--border);overflow-x:auto;}
++.bp-code code{font-family:var(--font-mono);font-size:.68rem;line-height:1.8;color:var(--text-2);white-space:pre;}
++
++.bp-phase{display:grid;grid-template-columns:repeat(24,1fr);height:28px;border-radius:5px;
++  overflow:hidden;background:var(--surface-2);}
++.bp-phase i{border-right:1px solid rgba(0,0,0,.55);}
++.bp-phase i:last-child{border-right:0;}
++.bp-phase i.is-night{background:rgba(45,212,191,.16);}
++.bp-phase__axis{display:flex;justify-content:space-between;margin-top:.35rem;
++  font-family:var(--font-mono);font-size:.6rem;color:var(--text-3);}
++
++.bp-counts{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;}
++.bp-count{padding:.7rem .75rem;border-radius:var(--r-sm);background:var(--surface);
++  border:1px solid var(--border);}
++.bp-count b{display:block;font-family:var(--font-mono);font-size:1.25rem;font-weight:700;line-height:1;
++  color:var(--text);}
++.bp-count span{display:block;margin-top:.35rem;font-size:.63rem;line-height:1.5;color:var(--text-3);}
++
++.bp-map{max-width:var(--wrap);margin:0 auto;padding:2.6rem 1.5rem 0;border-top:1px solid var(--border);}
++.bp-map__hd{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:2rem;
++  align-items:end;margin:2rem 0 1.6rem;}
++.bp-map__t{margin:0;font-size:clamp(1.4rem,1rem+1.4vw,2rem);line-height:1.2;letter-spacing:-.02em;}
++.bp-map__d{margin:0;font-size:.9rem;line-height:1.75;color:var(--text-2);}
++.bp-map__d code{font-size:.84rem;}
++
++.bp-table{border-top:1px solid var(--border);}
++.bp-table__r{display:grid;grid-template-columns:3rem 9.5rem minmax(0,1fr) 4.5rem;gap:.8rem;
++  padding:.62rem .2rem;border-bottom:1px solid var(--border);font-size:.82rem;color:var(--text-2);
++  align-items:baseline;}
++.bp-table__r--hd{font-family:var(--font-mono);font-size:.64rem;letter-spacing:.16em;
++  text-transform:uppercase;color:var(--text-3);}
++.bp-table__r>span:first-child{font-family:var(--font-mono);font-size:.68rem;color:var(--text-3);}
++.bp-table__r>span:last-child{font-family:var(--font-mono);font-size:.68rem;color:var(--text-3);text-align:right;}
++.bp-table__r code{font-size:.8rem;color:var(--text);}
++
++.bp-apis{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:1.6rem 0 0;}
++.bp-api{padding:.7rem .85rem;border:1px solid var(--border);border-radius:var(--r-sm);
++  background:var(--surface);display:flex;flex-direction:column;gap:.25rem;}
++.bp-api code{font-family:var(--font-mono);font-size:.76rem;color:var(--accent);}
++.bp-api span{font-size:.72rem;line-height:1.6;color:var(--text-3);}
++
++.bp-foot{max-width:var(--wrap);margin:2.4rem auto 0;padding:0 1.5rem;font-size:.76rem;
++  line-height:1.8;color:var(--text-3);}
++.bp-foot b{color:var(--text-2);font-weight:600;}
++.bp-foot code{font-size:.72rem;}
++
++@media (max-width:1180px){
++  .bp-stage{grid-template-columns:minmax(0,1fr) 320px;gap:1.4rem;}
++  .bp-bloom{width:min(480px,94%);}
++  .bp-center{min-height:460px;}
++  .bp-table__r{grid-template-columns:2.6rem 8.4rem minmax(0,1fr) 4rem;}
++}
++@media (max-width:900px){
++  .bp-stage{grid-template-columns:minmax(0,1fr);}
++  .bp-side{border-top:1px solid var(--border);padding-top:1.4rem;}
++  .bp-center{min-height:0;padding:.4rem 0 1.8rem;}
++  .bp-bloom{width:min(420px,92%);}
++  .bp-map__hd{grid-template-columns:minmax(0,1fr);gap:.8rem;}
++  .bp-map__t{margin-top:.2rem;}
++  .bp-apis{grid-template-columns:minmax(0,1fr);}
++  .bp-state{width:100%;margin-left:0;}
++  .bp-table__r{grid-template-columns:2.4rem 7.4rem minmax(0,1fr) 3.6rem;font-size:.78rem;}
++}
++@media (max-width:560px){
++  .bp-top{gap:.5rem;padding:.8rem 1rem;}
++  .bp-title b{font-size:.9rem;}
++  .bp-state{font-size:.62rem;gap:.5rem;}
++  .bp-state__x{display:none;}
++  .bp-notice{margin:.8rem .9rem 0;font-size:.78rem;}
++  .bp-stage{padding:1rem .9rem 0;}
++  .bp-bloom{width:min(300px,96%);}
++  .bp-phi b{font-size:2rem;}
++  .bp-phi span{font-size:.56rem;letter-spacing:.14em;}
++  .bp-dim{grid-template-columns:3.6rem minmax(0,1fr) 1.8rem;font-size:.72rem;}
++  .bp-counts{grid-template-columns:1fr 1fr;}
++  .bp-count b{font-size:1.1rem;}
++  .bp-map{padding:2rem .9rem 0;}
++  .bp-table__r{grid-template-columns:1.7rem minmax(0,.85fr) minmax(0,1.15fr) 2.9rem;gap:.45rem;
++    font-size:.72rem;padding:.55rem 0;}
++  .bp-table__r>span:first-child,.bp-table__r>span:last-child{font-size:.6rem;}
++  .bp-table__r code{font-size:.72rem;}
++  .bp-foot{padding:0 .9rem;font-size:.72rem;}
++}
++@media (prefers-reduced-motion:reduce){
++  .bp-petals{animation:none;}
++  .bp-dim__f{transition:none;}
++}
++
++/* ============================================================================
++   首页新增块（对齐 design-lab-handoff/proto/site.html 的结构）
++   · .hero__tag   首屏标签胶囊
++   · .petals/.petal  三瓣卡（瓣角指向上一段）
++   · .brain-link  超脑入口卡（Φ 环 + 文案）
++   · .proof       证据行：每句宣称都带命令
++   · .dl__spec    下载规格行
++   配色只用既有令牌（--accent 青），没有第二套品牌色。
++   ========================================================================== */
++.hero__tag{display:inline-flex;align-items:center;gap:.5rem;margin:0 0 1.2rem;
++  padding:.28rem .8rem;border-radius:999px;border:1px solid var(--border);
++  background:rgba(22,22,25,.72);font-size:.72rem;color:var(--text-2);}
++.hero__tag i{width:5px;height:5px;border-radius:50%;background:var(--accent);
++  box-shadow:0 0 0 3px var(--accent-soft);}
++
++.why-petals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2rem;}
++.why-petal{position:relative;padding:1.4rem 1.35rem 1.5rem;overflow:hidden;
++  border:1px solid var(--border);border-radius:var(--r-lg) var(--r-lg) var(--r-lg) 6px;
++  background:linear-gradient(168deg,var(--surface-2),rgba(18,18,21,.92));
++  transition:transform var(--t-slow) var(--ease),border-color var(--t-slow) var(--ease);}
++.why-petal:hover{transform:translateY(-4px);border-color:var(--border-2);}
++.why-petal__ico{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;
++  background:var(--accent-soft);border:1px solid rgba(45,212,191,.26);color:var(--accent);}
++.why-petal__ico svg{width:17px;height:17px;}
++.why-petal__n{margin:.95rem 0 0;font-family:var(--font-mono);font-size:.64rem;letter-spacing:.18em;
++  color:var(--text-3);text-transform:uppercase;}
++.why-petal h3{margin:.6rem 0 .55rem;font-size:1.12rem;font-weight:700;letter-spacing:-.01em;}
++.why-petal p{margin:0 0 .7rem;font-size:.92rem;line-height:1.75;color:var(--text-2);}
++.why-petal__where{margin:0;font-family:var(--font-mono);font-size:.68rem;color:var(--text-3);}
++.why-petal__where code{font-size:.68rem;}
++
++.brain-link{display:grid;grid-template-columns:150px minmax(0,1fr);gap:2rem;align-items:center;
++  padding:1.6rem 1.7rem;border:1px solid var(--border);border-radius:var(--r-lg) var(--r-lg) var(--r-lg) 6px;
++  background:linear-gradient(168deg,var(--surface-2),rgba(18,18,21,.92));
++  text-decoration:none;color:inherit;
++  transition:transform var(--t-slow) var(--ease),border-color var(--t-slow) var(--ease);}
++.brain-link:hover{transform:translateY(-3px);border-color:rgba(45,212,191,.4);}
++.brain-link__fig{position:relative;display:grid;place-items:center;width:150px;height:150px;}
++.brain-link__fig svg{position:absolute;inset:0;width:100%;height:100%;}
++.brain-link__track{fill:none;stroke:var(--border-2);stroke-width:1.5;}
++.brain-link__ring{fill:none;stroke:var(--accent);stroke-width:2.5;opacity:.55;}
++.brain-link__spokes line{stroke:var(--accent);stroke-width:1.2;opacity:.4;stroke-linecap:round;}
++.brain-link__phi{position:relative;text-align:center;}
++.brain-link__phi b{display:block;font-family:var(--font-mono);font-size:1.9rem;line-height:1;
++  color:var(--text);}
++.brain-link__phi em{display:block;margin-top:.3rem;font-style:normal;font-family:var(--font-mono);
++  font-size:.6rem;letter-spacing:.16em;color:var(--text-3);text-transform:uppercase;}
++.brain-link__copy{display:flex;flex-direction:column;gap:.4rem;min-width:0;}
++.brain-link__k{font-family:var(--font-mono);font-size:.66rem;letter-spacing:.2em;
++  text-transform:uppercase;color:var(--accent);}
++.brain-link__t{font-size:1.28rem;font-weight:700;letter-spacing:-.01em;}
++.brain-link__d{font-size:.92rem;line-height:1.75;color:var(--text-2);max-width:56ch;}
++.brain-link__d code{font-size:.86rem;}
++.brain-link__go{margin-top:.5rem;font-size:.82rem;color:var(--accent);}
++
++.claimrows{margin-top:2.2rem;border-top:1px solid var(--border);}
++.claimrows__hd{margin:0;padding:.9rem 0 .2rem;font-family:var(--font-mono);font-size:.66rem;
++  letter-spacing:.2em;text-transform:uppercase;color:var(--text-3);}
++.claimrow{display:grid;grid-template-columns:minmax(0,1fr) auto 5.5rem;gap:1rem;align-items:center;
++  padding:.72rem 0;border-bottom:1px solid var(--border);}
++.claimrow__claim{font-size:.9rem;color:var(--text);}
++.claimrow__cmd{font-family:var(--font-mono);font-size:.72rem;color:var(--text-3);
++  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
++.claimrow__ok{justify-self:end;font-family:var(--font-mono);font-size:.66rem;letter-spacing:.08em;
++  color:var(--accent);border:1px solid rgba(45,212,191,.34);border-radius:999px;padding:.1rem .5rem;
++  white-space:nowrap;}
++
++.dl__spec{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;margin:1rem 0 0;padding:0;list-style:none;
++  font-family:var(--font-mono);font-size:.72rem;color:var(--text-3);}
++.dl__spec li{position:relative;padding-left:.85rem;}
++.dl__spec li::before{content:"";position:absolute;left:0;top:.52em;width:4px;height:4px;
++  border-radius:50%;background:var(--accent);opacity:.6;}
++
++@media (max-width:1100px){
++  .why-petals{grid-template-columns:repeat(2,minmax(0,1fr));}
++  .why-petals .why-petal:last-child{grid-column:1 / -1;}
++}
++@media (max-width:900px){
++  .brain-link{grid-template-columns:110px minmax(0,1fr);gap:1.2rem;padding:1.3rem;}
++  .brain-link__fig{width:110px;height:110px;}
++  .brain-link__t{font-size:1.14rem;}
++  .claimrow{grid-template-columns:minmax(0,1fr) auto;row-gap:.3rem;}
++  .claimrow__cmd{grid-column:1 / -1;order:3;}
++  .claimrow__ok{justify-self:end;}
++}
++@media (max-width:620px){
++  .why-petals{grid-template-columns:minmax(0,1fr);}
++  .brain-link{grid-template-columns:minmax(0,1fr);gap:1rem;}
++  .brain-link__fig{width:96px;height:96px;justify-self:center;}
++  .brain-link__t{font-size:1.06rem;}
++  .dl__spec{font-size:.68rem;gap:.35rem .9rem;}
++}

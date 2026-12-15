@@ -1,0 +1,149 @@
+# website-brain.manifest.txt — 官网首页重排 + 超脑页
+
+基线：`128f39a`（桌面端三屏重排）
+产出提交：`e1da356`（本地提交，**未 push**）
+分支：`trae/agent-3870ef1d219d51dd`
+补丁：`website-brain.patch`（仓库根，65,551 B）
+sha256：`49a6898b935c3389841536da5ee710a537141910e51cef22127096ca2e371e21`
+范围：仅 `website/`（未触碰 `core/`、`webui/`、`pyengine/`、`gui/`、`tui/`）
+
+## 1. 改动文件（6 个，+975 / −6）
+
+| 文件 | 增删 | 说明 |
+|---|---|---|
+| `website/brain.html` | +287 | 新增中文超脑页：八瓣花（八维）× Φ 外环 × 昼夜相位 × brain.status 字段表 |
+| `website/brain.en.html` | +286 | 新增英文超脑页，结构与中文页一一对应，互为 hreflang |
+| `website/index.html` | +97 −5 | 导航加「超脑」；新增 `#brain` 入口板块与 `#why` 三瓣卡；证据区补证据行；下载区补规格行；修正两处硬事实口径 |
+| `website/index.en.html` | +32 | 英文首页同步「Shared brain」导航项与入口板块 |
+| `website/styles.css` | +265 | 超脑页全部样式（`.bp-*`）+ 首页新块（`.why-petal*` / `.brain-link*` / `.claimrow*` / `.dl__spec` / `.hero__tag`）与三档响应式 |
+| `website/_verify.cjs` | +14 −2 | 结构守卫同步新计数与新增断言（见 §4） |
+
+## 2. 与设计规范的映射（`design-lab-handoff/proto/site.html`、`proto/brain.html`）
+
+- **首屏**：沿用现有 85 秒影像主视觉（它是这一页最强的叙事，且已承载 4 条硬事实），
+  按 `site.html` 补上 `.hero__tag` 标签胶囊（本地优先 · 离线可用 · 无需账号），
+  并把原来的命令行 kicker / 标题 / 副文 / 双 CTA / 事实行顺延一档入场延迟（d1→d2…）。
+  **取舍理由**：`site.html` 的首屏是「左文案 + 右生命体」双栏，本站首屏是「左文案 + 右侧开窗视频」，
+  两者占位相同；再加一层生命体会让首屏出现两套动效主体。生命体语言改由超脑入口与超脑页承载。
+- **三瓣**：新增 `#why` 板块，`site.html` 的 `.petal` 结构（编号 / 图标 / 标题 / 正文 / 路径），
+  内容换成仓库里真实存在的三件事：Brief→PlanGate（`core/src/governance/`）、
+  CompletionGate（`core/src/governance/completion_gate.rs`）、分层记忆（`core/src/memory/`）。
+  类名改为 `.why-petal*`：`styles.css` 里 `.petal` 已被品牌收尾 SVG 占用（第 595 行），
+  不复用是为了避免「卡片吃到 SVG 的 transform」这类隐性串味。
+- **四入口**：现有 `#entries` 已是「四格 tab + 面板」结构，与 `site.html` 的四入口轨道同构，
+  故不重写，只保留原有实现（`entries__tab` × 4 / `entries__panel` × 4 / `aria-selected` 唯一）。
+- **证据行**：在 `#evidence` 门禁终端之后新增 `.claimrows`：六条「宣称 / 命令 / 结果」，
+  每行都指向仓库里存在的命令（`doctor`、`verify.sh`、`verify:no-frontend`、
+  `check-version-sync.py`、`typecheck`、`check-website-claims.py`）。
+  类名从 `.proof*` 改为 `.claimrow*`：`.proof` / `.proof__hd` / `.proof__row` 已被证据模式弹窗占用。
+- **下载**：在 `#download` 的 CTA 内补 `.dl__spec` 规格行（Windows 10+ / 离线 WebView2 / 约 411 MB /
+  SHA-256 随附 / 自动更新可关），全部是页面既有事实的聚合，没有新增数字。
+- **超脑页**：`proto/brain.html` 的结构 1:1 落地——顶栏（返回 / 标题 / 相位读数位）、
+  中央八瓣花 + 外环 Φ、右栏八维刻度 + 相位带 + 计数 + 「怎么读真实值」、
+  底部诚实声明、`@media (prefers-reduced-motion: reduce)` 关掉花瓣自转与补间。
+  八瓣几何、72 根刻度、错峰生长的实现方式沿用原型脚本（内联、无依赖）。
+- **Φ 的定义按源码写**：`phi_existence` 就是第八维 `existence` 的格式化值
+  （`core/src/aris_brain.rs:461` 的 `snapshot()`），所以页面写明「Φ 不是第九个数，
+  外环与最上面那瓣永远同长」，原型里 Φ=0.912 / 存在感=0.91 的不一致没有照抄。
+- **配色**：沿用本站既有 `--accent`（青 `#2DD4BF`）与墨轴，不引入 `petal.css` 的
+  `--chan-*`/`--mv-*` 第二套令牌，也不引外部字体——官网与桌面端是两条视觉线，
+  在同一页面里混两套品牌色会直接读成两个产品。
+
+## 3. 硬事实处理（未编造）
+
+- 版本 `0.2.19`：超脑页顶栏与首页版本位一致，`check-version-sync.py` 复核 15 处。
+- RPC `479`：证据行写「479 条 RPC 声明，无幽灵方法」，与 `SUPPORTED_METHODS` 实测一致。
+- 门禁 `27`：`verify.sh --all` 调度 27 项；同时把原页面里自相矛盾的 `28/28 全绿`
+  终端行与说明文字改成 `27/27`（这是口径漂移，不是新数字）。
+- 台账 `前端 357,446 行` → **`357,840 行`**：`check-website-claims.py` 在基线 `128f39a`
+  上本来就是红的（上一轮桌面端改动让 webui 多了 394 行），本次一并纠正。
+- 超脑页所有读数**明确标注「示意值 / 示意 / illustrative」**，并在页首与页脚两次说明
+  「静态页面读不到回环网关，写死数字会变成假数据；真实读数只来自 brain.status，
+  引擎不在时留白而不填默认值」。计数四项（cycle_count / learned_count / causal_edges /
+  dominant_mood）在静态页里显示 `—`，不填演示数字。
+- 没有新增任何 benchmark、测试数、用户数或星空数。
+
+## 4. 校验结果（本次新鲜运行）
+
+```
+$ python3 scripts/check-version-sync.py
+[check-version-sync] OK — 15 处版本号与 core/Cargo.toml 一致（0.2.19）…          rc=0
+
+$ python3 scripts/check-website-claims.py
+[PASS] 官网硬事实对账 —— Rust 305,425 行/599 文件 · 前端 357,840 行/1292 文件 ·
+       Python 464,005 行/1018 文件 · 技能文档 1,631 · 工具模块 32 · 视图 50 ·
+       内核模块 66 · RPC 479 · CLI 路由 20 · 守卫 13 道 · 语言 6 · 版本同步 15 处 ·
+       门禁 27 项 · 基线 core 4,566/webui 5,085 · 56 BPM · CJK 棘轮 380 行        rc=0
+
+$ python3 scripts/check-doc-links.py
+[PASS] 102 relative links across 160 first-party docs all resolve                  rc=0
+
+$ python3 scripts/check-readme-claims.py
+[PASS] both READMEs agree on every hard fact; gate total 27/27 matches the 27
+       checks verify.sh --all dispatches                                          rc=0
+```
+
+补丁可复现性（在 `git archive 128f39a` 出来的干净树里复验，非本工作区）：
+
+```
+$ git apply --check --binary website-brain.patch
+APPLY-CHECK OK
+$ git apply --binary website-brain.patch && 四个脚本重跑
+check-version-sync rc=0 / check-website-claims rc=0 / check-doc-links rc=0 / check-readme-claims rc=0
+```
+
+响应式实测（Chrome 157 headless，经本地 `python3 -m http.server` 同源加载，
+每档等进场动画落定后测量；`ov` = 整页横向溢出）：
+
+```
+/brain.html      1440  ov=False  bloom=560  花瓣=8  维度=8  Φ=0.910  外环弧=91%
+/brain.html      1180  ov=False  bloom=480  花瓣=8  维度=8  Φ=0.910  外环弧=91%
+/brain.html       900  ov=False  bloom=420  花瓣=8  维度=8  Φ=0.910  外环弧=91%
+/brain.html       375  ov=False  bloom=300  花瓣=8  维度=8  Φ=0.910  外环弧=91%
+/brain.en.html   1440/1180/900/375  ov=False  花瓣=8  维度=8  Φ=0.910（同表）
+/index.html      1440/1180/900/375  ov=False  超脑入口=1  三瓣=3  证据行=6  下载规格=5
+/index.en.html   1440/1180/900/375  ov=False  超脑入口=1
+```
+
+页面自检：四份 HTML 标签闭合平衡（自写 parser 校验 0 错），内联脚本 `node --check` 通过，
+`styles.css` 花括号 1176/1176 配平；浏览器控制台除 `api.github.com` 被限流返回 403
+（既有外链行为，与本次改动无关）外无报错。
+
+`website/_verify.cjs` 已同步：`navLinks 17→18`、`secTakes 17→19`，并新增
+`petals(#why .why-petal)=3 / brainBand / brainLink(brain.html) / proofRows=6 / dlSpec=5` 断言；
+上述五个值已在同一浏览器里逐档实测一致。
+
+## 5. 未完成 / 未验证（如实标注）
+
+1. **`website/_verify.cjs` 未整脚本运行**：环境里 Playwright 包在，但缺浏览器二进制
+   （`chromium.launch()` 报 `Executable doesn't exist … chrome-headless-shell`），
+   `/usr/local/bin/chromium` 是托管浏览器壳、拒绝 Chrome 启动参数。
+   因此改为连本机 CDP（`:9222`）逐项复测它断言的结构计数——数字全对，但**不等于**
+   整脚本跑通，需要时可 `npx playwright install chromium` 后重跑。
+2. **视觉核对是截图级、不是像素回归**：1440/1180/900/375 四档首页与超脑页（中英）
+   均已截图人工核对，没有留存基线图，也没有做跨浏览器（Firefox/Safari）核对。
+3. **未 commit 任何截图/产物到仓库**：所有截图落在 `/tmp`，仓库只多出补丁与这份 manifest。
+4. **未 push、未建远端分支**（按要求）。
+5. 未跑 Rust/Node 全量闸门（本次只动 `website/` 静态资源，不在 `verify.sh` 的编译面内）；
+   若要发版口径的全绿，仍需 `bash scripts/verify.sh --clean --all`。
+   注意：`check-website-claims.py` **不在** `verify.sh --all` 里（它挂在 CI 的 docs job），
+   所以「verify.sh 全绿」不能代替本页这四条对账。
+
+## 6. 复现命令
+
+```bash
+# 结构/事实四条对账（本工作区）
+python3 scripts/check-version-sync.py
+python3 scripts/check-website-claims.py
+python3 scripts/check-doc-links.py
+python3 scripts/check-readme-claims.py
+
+# 补丁复验
+mkdir -p /tmp/wb-check && git archive 128f39a | tar -x -C /tmp/wb-check
+cd /tmp/wb-check && git init -q && git add -A && git commit -qm base
+git apply --check --binary /path/to/website-brain.patch
+
+# 本地预览（无构建、无外部依赖）
+cd website && python3 -m http.server 8907 --bind 127.0.0.1
+# → http://127.0.0.1:8907/  ·  http://127.0.0.1:8907/brain.html
+```
