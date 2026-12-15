@@ -1,0 +1,108 @@
+Marguerite 桌面端三屏重排 —— 交付清单 (manifest)
+================================================================================
+生成时间(Asia/Shanghai): 2026-12-16
+仓库:            /workspace/Marguerite-sljsgaiv（Marguerite）
+基线提交:        34bcde5（feat(integration): 三补丁合并）
+本任务提交:      128f39ada5e398b2d0f793edde028975dd330e33
+分支:            trae/agent-3870ef1d219d51dd（本地提交，未 push、未建远端分支、未 force-push）
+设计依据:        /trae/shared/agv2_358961ad796f495c34cc975a5409ae889d50ab0d/design-lab-handoff/
+                 · index.html §04（桌面端布局 / 五屏 / 玻璃边界）、§07（落点与实现参数）
+                 · proto/desktop.html（外壳 + 对话 / 计划板 / 执行台 / APP / 超脑速览）
+                 · tokens/petal.css（--mv-* 令牌，仓库内 webui/src/styles/tokens-petal.css 已等价存在）
+
+一、最终补丁
+--------------------------------------------------------------------------------
+文件:      desktop-pages.patch（仓库根）
+绝对路径:  /workspace/Marguerite-sljsgaiv/desktop-pages.patch
+大小:      32316 bytes
+sha256:    2178c0b45c0b4f9a9f3ea69c1e5713e8240b5da9efd1ce8ff63ca02f519d8660
+生成方式:  git diff --binary 34bcde5 128f39a -- <4 个改动文件>
+复验:      在 `git archive 34bcde5` 的干净快照上 `git apply --check --binary` → PASS，真实 apply → OK
+           （0 冲突；无二进制文件，--binary 仅为与仓库其余补丁口径一致）
+应用方式:  git apply --binary desktop-pages.patch
+说明:      基线 34bcde5 之后另有环境自动提交 547ea59（内容＝上一任务的
+           final-integration.patch + manifest.txt）。本补丁**刻意排除**这两个文件
+           （它们不属于本次页面重排），因此按「4 个 webui 文件」生成。
+
+二、改动范围（4 文件，+668 / −168；仅 webui/src，未触 Rust / 路由 / 令牌 SSOT）
+--------------------------------------------------------------------------------
+M  webui/src/views/ChatView.vue       +4  −1
+   · `.chat-empty` 内增加「三点 + 一句真话」的 dots 结构（`role="status"`）
+   · 文案仍取 t('chat.noMessagesYet')；`v-if="!forkTransition && showConfirmedEmptySession"`
+     与 `class="chat-empty"` 逐字保留（ChatView.test.ts 的源断言依赖这两串）
+
+M  webui/src/styles/chat-view.css     +106 −0
+   · 新增「瓣光 P2 · 对话屏重排」段（插在 Mobile 媒体查询之前，移动端覆盖仍优先生效）
+   · .chat → L1 台层：--mv-desk / --mv-hairline / --mv-r-panel / --mv-elev-1
+   · .chat-thread 行间距 4px → 12px（--mv-sp-3，4px 基网格）
+   · .chat-empty：虚线 hairline + --mv-petal 瓣角 + 12px 间距 + 47.5rem 上限，
+     三点 1800ms 心跳（--mv-dur-beat），1200ms 呼吸档不参与（无进度不假造节拍）
+   · .chat--new-landing 间距升到 --mv-sp-5（落地页呼吸档）
+   · prefers-reduced-motion：动画整段关闭
+
+M  webui/src/views/BrainView.vue      +352 −165（含样式整段重写）
+   · 头部：ASCII 眉标 SHARED BRAIN · PSI + display 族标题 + 62ch 正文
+   · 速览：Φ 环（SVG r=88，stroke-dashoffset 表达占比）+ 八维两列刻度条
+     （label 4.75rem / track 3px / 值等宽右对齐），情绪只换环的色调
+   · 相位带：24 格刻度（每 6 格加长）+ 循环 / 学习 / 因果边 / 主导情绪四个读数
+   · 空态：`hasSnapshot=false` 时整块走「三点 + 一句真话」，不渲染 0/50% 假读数；
+     statusNotice 的告警语态保留
+   · 容器查询 `@container (max-width: 40rem)`：抽屉宽度下 Φ 与八维自动落单栏
+   · 数据流零改动（brain.status / pages.list / kb.graph.view / brain.psi_cycle 调用不变）
+
+M  webui/src/views/OverviewView.vue   +206 −2
+   · 新增页面题层 .ov-head（眉标 OVERVIEW · STATUS + h1 = t('sessions.overview.title')）
+   · 状态行从「卡片」降为一条读数：底部 hairline 收口，字号降到 --mv-fs-xl
+   · KPI 卡：L2 层（--mv-lamina）+ --mv-petal 瓣角 + --mv-elev-1，数字改 display 族
+     + tabular-nums；label/hint 改眉标与等宽小号
+   · 环境读数收成脚注（上 hairline，字距 --mv-track-eyebrow）
+   · 门禁发现卡：--mv-petal / L2 层 / hover 只提边框不提位移
+   · 空态：loading 走 accent 心跳，no-findings 走 ok 静态三点（不脉冲，避免误读为「还在跑」）
+   · 文案全部复用既有 i18n key，未新增 key
+
+三、规范落点对照（index.html / proto/desktop.html → 实现）
+--------------------------------------------------------------------------------
+| 规范 | 落点 |
+|---|---|
+| 三层空间（L0 地 / L1 台 / L2 层 / L3 浮） | 对话面板 = L1 desk；KPI / 门禁卡 / 速览 = L2 lamina |
+| 瓣角（收一角到 6px，其余 18px） | .chat-empty / .health-empty / KPI / 发现卡用 --mv-petal |
+| 双心律（1800 心跳 / 4600 呼吸） | 空态三点用 --mv-dur-beat；无进度态不脉冲 |
+| 交互三档（140 / 220 / 320，退出 180） | hover 用 --mv-dur-fast，面板进入用 --mv-dur-enter，按压 scale(.975) |
+| 间距 4px 基网格 | 块间距全部 --mv-sp-1..6；仅环心读数、角标等 2px 级微调保留裸值 |
+| 刻度只编码数量 | 八维 track、24 格相位带、KPI 等宽数字 |
+| 空态「三点 + 一句真话」 | 对话 / 超脑 / 概览三屏同一语态 |
+| 零新增色相 | 只用 --mv-chan-*、--mv-ink-*、--mv-text-*；无新 hex/rgb |
+| 玻璃只在外壳级 | 本次三屏内容区未新增 backdrop-filter |
+| 容器查询优先 | BrainView 的 @container (max-width: 40rem) |
+| 不改路由 / 不改 Rust / 不动 design/tokens.json | 四文件均在 webui/src 内，未触碰其它目录 |
+
+四、校验结果（本机本次实测）
+--------------------------------------------------------------------------------
+[PASS] npm run check:architecture（13 项守卫全绿）
+       Architecture guard passed · Chat security guard passed
+       WebUI color guard passed (12 theme(s) contrast-checked)
+       WebUI motion guard passed · WebUI radius guard passed
+       Theme contract passed (12 theme(s) / 29 roles) · Theme scope passed
+       Cross-surface accent passed
+       check-i18n：5133 literal key 引用 / 0 undefined；
+                  硬编码 CJK 380 行 / 17 文件 = 基线 380（**零增长**）；
+                  zh-Hans/ja/fr/de/es 与 en 全键位对齐、无英文泄漏
+       check-channel-catalog-i18n OK · check-rpc-contract OK（479 条声明、幽灵 0）
+       index injection contract passed · splash media passed（H.264 存在）
+[PASS] npx vue-tsc --noEmit        rc=0（0 类型错误）
+[PASS] npx vitest run              524 个测试文件 / 5135 条用例全部通过，rc=0（141.6s）
+[PASS] npm run build               构建成功；主题/运行时包守卫通过；dist 292 个文件，rc=0
+
+五、未完成 / 未验证项（如实标注）
+--------------------------------------------------------------------------------
+1. **未做像素级截图验收**：规范 §7.3 要求 1440/1180/900/375 四档各出对比截图，
+   但渲染三屏需要运行中的网关（127.0.0.1:18790）与真实会话数据；本沙箱未起网关，
+   故只做到「守卫层 + 单测 + 构建」验证，没有视觉回归证据。
+2. 未跑 Playwright e2e（webui/test:e2e 需要隔离网关与浏览器），
+   路由/滚动/悬浮输入框等交互仍依赖既有 e2e 基线，本次未复跑。
+3. ChatView 只改了主布局的间距、层级、空态与动效：**用户/助手气泡的瓣角形状**位于
+   UserMessage.vue / AssistantMessage.vue（scoped），不在本次「三屏主布局」范围内，
+   未改动——如需气泡也收瓣角，应作为独立小改动评估（会牵动阅读列契约测试）。
+4. OverviewView 的 `.control-stat` 基础样式来自 control-visual-system.css，
+   本次只在 `.ov-kpis > .control-stat` 内做局部覆盖，其它页面不受影响（刻意如此）。
+5. 未 push、未创建远端分支、未 force-push。

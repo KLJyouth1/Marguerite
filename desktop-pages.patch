@@ -1,0 +1,1002 @@
+diff --git a/webui/src/styles/chat-view.css b/webui/src/styles/chat-view.css
+index 4941263..b364fb2 100644
+--- a/webui/src/styles/chat-view.css
++++ b/webui/src/styles/chat-view.css
+@@ -1232,6 +1232,112 @@
+   display: none !important;
+ }
+ 
++/* ══════════════════════════════════════════════════════════════════════════
++   瓣光 P2 · 对话屏重排（桌面端页面重排）
++   ----------------------------------------------------------------------------
++   只改主布局的间距、层级、空态与动效，不动结构、数据流与阅读列契约：
++   `.msg-ai` 的 margin 与 `--chat-gutter` 一个字都不改（守卫：
++   chat-reading-column.contract.test.ts）。颜色 / 圆角 / 时长全部走 --mv-* 令牌，
++   不新增品牌色（守卫：check-webui-colors / check-webui-radius / check-webui-motion）。
++   ══════════════════════════════════════════════════════════════════════════ */
++
++/* L1「台」：对话面板是主内容层，按三层空间抬到 desk 层，圆角随面板档。 */
++.chat {
++  background: var(--mv-desk);
++  border-color: var(--mv-hairline);
++  border-radius: var(--mv-r-panel);
++  box-shadow: var(--mv-elev-1);
++}
++
++.chat-body {
++  background: var(--mv-desk);
++}
++
++/* 呼吸节奏：行间距从 4px 提到 12px（4px 基网格），历史不再挤成一条灰带。 */
++.chat-thread {
++  gap: var(--mv-sp-3);
++}
++
++/* 空态 =「三点 + 一句真话」：可等待的等待态，不铺假骨架条。
++   虚线上缘 + 瓣角，与「卡片」区分开——它是一句提示，不是一块内容。 */
++.chat-empty {
++  align-items: center;
++  animation: chat-empty-rise var(--mv-dur-enter) var(--mv-ease-out) both;
++  background: color-mix(in srgb, var(--mv-lamina) 42%, transparent);
++  border: 1px dashed var(--mv-hairline-strong);
++  border-radius: var(--mv-petal);
++  color: var(--mv-text-low);
++  display: flex;
++  font-size: var(--mv-fs-sm);
++  gap: var(--mv-sp-3);
++  justify-content: center;
++  margin-inline: auto;
++  margin-top: var(--mv-sp-4);
++  max-width: 47.5rem;
++  padding: var(--mv-sp-5) var(--mv-sp-4);
++  text-align: start;
++}
++
++.chat-empty__dots {
++  display: inline-flex;
++  flex: none;
++  gap: var(--mv-sp-1);
++}
++
++.chat-empty__dots i {
++  animation: chat-empty-dot var(--mv-dur-beat) var(--mv-ease-standard) infinite;
++  background: var(--mv-chan-accent);
++  border-radius: var(--mv-r-pill);
++  display: block;
++  height: var(--mv-sp-1);
++  opacity: 0.35;
++  width: var(--mv-sp-1);
++}
++
++.chat-empty__dots i:nth-child(2) {
++  animation-delay: var(--mv-dur-fast);
++}
++
++.chat-empty__dots i:nth-child(3) {
++  animation-delay: var(--mv-dur-base);
++}
++
++/* 心跳（1800ms）只给「正在发生」；两个周期刻意不成整数比。 */
++@keyframes chat-empty-dot {
++  0%,
++  100% {
++    opacity: 0.28;
++  }
++
++  50% {
++    opacity: 1;
++  }
++}
++
++@keyframes chat-empty-rise {
++  from {
++    opacity: 0;
++    transform: translateY(var(--mv-sp-1));
++  }
++
++  to {
++    opacity: 1;
++    transform: translateY(0);
++  }
++}
++
++/* 落地页：标题块与输入胶囊之间用「呼吸」档，不再贴边。 */
++.chat--new-landing {
++  gap: var(--mv-sp-5);
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .chat-empty,
++  .chat-empty__dots i {
++    animation: none;
++  }
++}
++
+ /* Mobile */
+ @media (max-width: 768px) {
+   /* 手机上左侧 minimap 轨道隐藏，`.chat-thread` 自己带 0.75rem 横向 padding，
+diff --git a/webui/src/views/BrainView.vue b/webui/src/views/BrainView.vue
+index 62b16aa..e860ab2 100644
+--- a/webui/src/views/BrainView.vue
++++ b/webui/src/views/BrainView.vue
+@@ -6,59 +6,74 @@
+        · 因果推理引擎规模 + PSI 循环计数 + 学习计数
+     全程只读真实引擎状态（brain.status），绝无模拟。
+     另聚合「共享大脑」的本地资产规模：知识库页数 / 图谱节点边 / 记忆。
++
++     瓣光 P2 重排：Φ 环 + 八维（两列刻度条）+ 相位带，全部走 --mv-* 令牌；
++     无快照时走「三点 + 一句真话」空态，不用 0 值/50% 默认值冒充读数。
+ -->
+ <template>
+   <div class="brain-view">
+     <header class="brain-head">
++      <p class="brain-eyebrow">SHARED BRAIN · PSI</p>
+       <h1 class="brain-title">🧠 Viky · 共享大脑</h1>
+       <p class="brain-sub">
+         数字生命体意识引擎（PSI · 量子认知 · 全局工作空间）——LLM 是语言皮层，PSI 大脑循环先行。
+       </p>
+     </header>
+ 
+-    <!-- Φ 存在感横幅 -->
+-    <section class="brain-hero" :class="`brain-hero--${moodClass}`">
+-      <div class="brain-hero__phi">
+-        <div class="brain-hero__phi-label">自我存在感 Φ</div>
+-        <!-- 无快照时不留 0.000 假读数：那会被读成「Φ 真的是 0」 -->
+-        <div class="brain-hero__phi-val">{{ hasSnapshot ? phi.toFixed(3) : '—' }}</div>
+-        <div class="brain-hero__phi-track">
+-          <div class="brain-hero__phi-fill" :style="{ width: hasSnapshot ? `${Math.min(100, phi * 100)}%` : '0%' }" />
+-        </div>
+-      </div>
+-      <div class="brain-hero__meta">
+-        <div class="brain-hero__mood">
+-          <span class="brain-hero__mood-dot" :class="`mood-dot--${moodClass}`" />
+-          主导情绪：{{ hasSnapshot ? dominantMood : '—' }}
+-        </div>
+-        <div class="brain-hero__stat">相位节律：{{ hasSnapshot ? circadian : '—' }}</div>
+-        <div class="brain-hero__stat">
+-          循环 / 学习：{{ hasSnapshot ? `${cycleCount} 次 · ${learnedCount} 条` : '—' }}
+-        </div>
+-        <div class="brain-hero__stat">因果推理边：{{ hasSnapshot ? causalEdges : '—' }}</div>
+-      </div>
++    <p v-if="statusNotice" class="brain-notice brain-notice--warn">{{ statusNotice }}</p>
++
++    <!-- 空态：等待态用三点 + 一句真话，不铺假进度条，也不留 0.000 假读数 -->
++    <section v-if="!hasSnapshot" class="brain-empty" role="status">
++      <span class="brain-empty__dots" aria-hidden="true"><i></i><i></i><i></i></span>
++      <span class="brain-empty__text">无引擎快照，情感维度不展示（而非按 50% 默认值填充）。</span>
+     </section>
+ 
+-    <p v-if="statusNotice" class="brain-notice brain-notice--warn">{{ statusNotice }}</p>
++    <template v-else>
++      <!-- 速览：Φ 环（左） + 八维刻度（右） -->
++      <section class="brain-mini" aria-label="Φ / 八维">
++        <div class="brain-phi" :class="`brain-phi--${moodClass}`">
++          <svg class="brain-phi__ring" viewBox="0 0 200 200" aria-hidden="true">
++            <circle class="brain-phi__track" cx="100" cy="100" r="88" />
++            <circle class="brain-phi__fill" cx="100" cy="100" r="88" :style="{ strokeDashoffset: phiOffset }" />
++          </svg>
++          <div class="brain-phi__readout">
++            <b class="brain-phi__val">{{ phi.toFixed(3) }}</b>
++            <span class="brain-phi__k">自我存在感 Φ</span>
++          </div>
++        </div>
+ 
+-    <!-- 八维情感 -->
+-    <section class="brain-card">
+-      <h2 class="brain-card__title">八维实时情感</h2>
+-      <p v-if="!hasSnapshot" class="brain-assets-note">无引擎快照，情感维度不展示（而非按 50% 默认值填充）。</p>
+-      <div v-else class="brain-bars">
+-        <div v-for="d in dims" :key="d.key" class="brain-bar">
+-          <span class="brain-bar__label">{{ d.emoji }} {{ d.label }}</span>
+-          <div class="brain-bar__track">
+-            <div class="brain-bar__fill" :style="{ width: `${Math.round(d.value * 100)}%` }" />
++        <div class="brain-dims">
++          <div v-for="d in dims" :key="d.key" class="brain-dim">
++            <span class="brain-dim__label">{{ d.emoji }} {{ d.label }}</span>
++            <div class="brain-dim__track">
++              <i class="brain-dim__fill" :style="{ width: `${Math.round(d.value * 100)}%` }" />
++            </div>
++            <span class="brain-dim__val">{{ Math.round(d.value * 100) }}%</span>
+           </div>
+-          <span class="brain-bar__val">{{ Math.round(d.value * 100) }}%</span>
+         </div>
+-      </div>
+-    </section>
++      </section>
++
++      <!-- 运行读数：相位带 + 计数（刻度只编码数量，不做装饰） -->
++      <section class="brain-card">
++        <div class="brain-card__hd">
++          <h2 class="brain-card__title">相位节律</h2>
++          <span class="brain-card__meta">{{ circadian }}</span>
++        </div>
++        <div class="brain-scale" aria-hidden="true"><i v-for="n in 24" :key="n"></i></div>
++        <div class="brain-readout">
++          <span class="brain-readout__kv"><b>{{ cycleCount }}</b> 循环</span>
++          <span class="brain-readout__kv"><b>{{ learnedCount }}</b> 学习</span>
++          <span class="brain-readout__kv"><b>{{ causalEdges }}</b> 因果边</span>
++          <span class="brain-readout__kv"><b>{{ dominantMood }}</b> 主导情绪</span>
++        </div>
++      </section>
++    </template>
+ 
+     <!-- 共享大脑 · 本地资产 -->
+     <section class="brain-card">
+-      <h2 class="brain-card__title">共享大脑 · 本地知识资产</h2>
++      <div class="brain-card__hd">
++        <h2 class="brain-card__title">共享大脑 · 本地知识资产</h2>
++      </div>
+       <div class="brain-assets">
+         <div class="brain-asset" v-for="a in assets" :key="a.label">
+           <div class="brain-asset__num">{{ a.count }}</div>
+@@ -66,8 +81,7 @@
+         </div>
+       </div>
+       <p class="brain-assets-note">
+-        共享大脑 = 全本地知识库（kb BM25×向量混合检索）+ 记忆（感官/短时/长时三级）+ 关系图谱 + 代码智能索引。
+-        所有任务先经过 PSI 大脑循环，再由 LLM 语言皮层输出——大脑与执行层分离。
++        共享大脑 = 全本地知识库（kb BM25×向量混合检索）+ 记忆（感官/短时/长时三级）+ 关系图谱 + 代码智能索引。所有任务先经过 PSI 大脑循环，再由 LLM 语言皮层输出——大脑与执行层分离。
+       </p>
+     </section>
+ 
+@@ -122,6 +136,13 @@ const cycleCount = computed(() => brain.value?.cycle_count ?? 0)
+ const learnedCount = computed(() => brain.value?.learned_count ?? 0)
+ const causalEdges = computed(() => brain.value?.causal_edges ?? 0)
+ 
++/** Φ 环周长（r=88 → 2πr ≈ 552.9），用 dashoffset 表示占比，不画第二套读数。 */
++const PHI_CIRCUMFERENCE = 552
++const phiOffset = computed(() => {
++  const ratio = Math.max(0, Math.min(1, phi.value))
++  return `${(PHI_CIRCUMFERENCE * (1 - ratio)).toFixed(1)}`
++})
++
+ const dims = computed(() =>
+   DIMS.map((d) => ({
+     ...d,
+@@ -224,201 +245,367 @@ onUnmounted(() => {
+ </script>
+ 
+ <style scoped>
++/* 瓣光 P2 · 超脑速览：Φ 环 + 八维 + 相位带。
++   颜色 / 圆角 / 时长全部走 --mv-* 令牌（零新增色相），阴影方向统一来自左上。 */
+ .brain-view {
+-  padding: 18px 22px;
+-  max-width: 860px;
+-  margin: 0 auto;
+   display: flex;
+   flex-direction: column;
+-  gap: 16px;
++  gap: var(--mv-sp-4);
++  margin: 0 auto;
++  max-width: 56rem;
++  padding: var(--mv-gutter) var(--mv-gutter) var(--mv-sp-6);
+ }
++
+ .brain-head {
+-  margin-bottom: 2px;
++  display: flex;
++  flex-direction: column;
++  gap: var(--mv-sp-1);
++}
++.brain-eyebrow {
++  color: var(--mv-text-ghost);
++  font-family: var(--mv-font-mono);
++  font-size: var(--mv-fs-micro);
++  letter-spacing: var(--mv-track-eyebrow);
++  margin: 0;
++  text-transform: uppercase;
+ }
+ .brain-title {
+-  font-size: 22px;
+-  margin: 0 0 4px;
++  font-family: var(--mv-font-display);
++  font-size: var(--mv-fs-2xl);
++  font-weight: 500;
++  letter-spacing: var(--mv-track-display);
++  line-height: var(--mv-lh-tight);
++  margin: 0;
+ }
+ .brain-sub {
+-  color: var(--text-muted);
+-  font-size: 13px;
++  color: var(--mv-text-low);
++  font-size: var(--mv-fs-sm);
+   margin: 0;
++  max-width: 62ch;
+ }
+ 
+-.brain-hero {
+-  display: flex;
++/* 空态：三点 + 一句真话（与对话屏同一语态，状态不靠动画单独传达）。 */
++.brain-empty {
+   align-items: center;
+-  gap: 22px;
+-  padding: 18px 20px;
+-  border-radius: var(--radius-card);
+-  border: 1px solid var(--border);
+-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, var(--bg-surface)), var(--bg-surface));
++  animation: brain-rise var(--mv-dur-enter) var(--mv-ease-out) both;
++  background: color-mix(in srgb, var(--mv-lamina) 42%, transparent);
++  border: 1px dashed var(--mv-hairline-strong);
++  border-radius: var(--mv-petal);
++  color: var(--mv-text-low);
++  display: flex;
++  font-size: var(--mv-fs-sm);
++  gap: var(--mv-sp-3);
++  padding: var(--mv-sp-5) var(--mv-sp-4);
+ }
+-.brain-hero__phi {
++.brain-empty__dots {
++  display: inline-flex;
+   flex: none;
+-  width: 180px;
++  gap: var(--mv-sp-1);
++}
++.brain-empty__dots i {
++  animation: brain-dot var(--mv-dur-beat) var(--mv-ease-standard) infinite;
++  background: var(--mv-chan-queued);
++  border-radius: var(--mv-r-pill);
++  display: block;
++  height: var(--mv-sp-1);
++  opacity: 0.35;
++  width: var(--mv-sp-1);
++}
++.brain-empty__dots i:nth-child(2) { animation-delay: var(--mv-dur-fast); }
++.brain-empty__dots i:nth-child(3) { animation-delay: var(--mv-dur-base); }
++
++/* Φ 环 + 八维：两栏，容器查询优先（抽屉宽度下自动落成单栏）。 */
++.brain-mini {
++  align-items: center;
++  background: var(--mv-lamina);
++  border: 1px solid var(--mv-hairline);
++  border-radius: var(--mv-petal);
++  box-shadow: var(--mv-elev-1);
++  container-type: inline-size;
++  display: grid;
++  gap: var(--mv-sp-5);
++  grid-template-columns: 12.5rem minmax(0, 1fr);
++  padding: var(--mv-sp-5);
+ }
+-.brain-hero__phi-label {
+-  font-size: 12px;
+-  color: var(--text-muted);
+-  margin-bottom: 4px;
++
++.brain-phi {
++  display: grid;
++  height: 12.5rem;
++  place-items: center;
++  position: relative;
++  width: 12.5rem;
++  --brain-tone: var(--mv-chan-queued);
++}
++.brain-phi__ring {
++  inset: 0;
++  position: absolute;
++  transform: rotate(-90deg);
++}
++.brain-phi__track {
++  fill: none;
++  stroke: var(--mv-ink-300);
++  stroke-width: 1.5;
++}
++.brain-phi__fill {
++  fill: none;
++  stroke: var(--brain-tone);
++  stroke-dasharray: 552;
++  stroke-linecap: round;
++  stroke-width: 2.5;
++  transition: stroke-dashoffset var(--mv-dur-base) var(--mv-ease-out);
++  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--brain-tone) 60%, transparent));
++}
++.brain-phi__readout {
++  display: flex;
++  flex-direction: column;
++  gap: 2px;
++  text-align: center;
+ }
+-.brain-hero__phi-val {
+-  font-size: 34px;
+-  font-weight: 800;
++.brain-phi__val {
++  font-family: var(--mv-font-display);
++  font-size: var(--mv-fs-3xl);
+   font-variant-numeric: tabular-nums;
+-  color: var(--accent);
+-  line-height: 1.1;
++  font-weight: 500;
++  line-height: 1;
++}
++.brain-phi__k {
++  color: var(--mv-text-ghost);
++  font-size: var(--mv-fs-micro);
++  letter-spacing: var(--mv-track-eyebrow);
++}
++/* 情绪只换环的色调（取自光谱通道），不换背景、不新造颜色。 */
++.brain-phi--happy { --brain-tone: var(--mv-chan-ok); }
++.brain-phi--sad { --brain-tone: var(--mv-chan-danger); }
++.brain-phi--anxious { --brain-tone: var(--mv-chan-warn); }
++.brain-phi--curious { --brain-tone: var(--mv-chan-info); }
++.brain-phi--neutral { --brain-tone: var(--mv-chan-queued); }
++
++.brain-dims {
++  display: grid;
++  gap: var(--mv-sp-2) var(--mv-sp-5);
++  grid-template-columns: repeat(2, minmax(0, 1fr));
+ }
+-.brain-hero__phi-track {
+-  margin-top: 6px;
+-  height: 8px;
+-  border-radius: var(--radius-xs);
+-  background: color-mix(in srgb, var(--text) 14%, transparent);
++.brain-dim {
++  align-items: center;
++  color: var(--mv-text-mid);
++  display: grid;
++  font-size: var(--mv-fs-xs);
++  gap: var(--mv-sp-2);
++  grid-template-columns: 4.75rem minmax(0, 1fr) 2.25rem;
++}
++.brain-dim__label {
+   overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
+ }
+-.brain-hero__phi-fill {
+-  height: 100%;
+-  border-radius: var(--radius-xs);
+-  background: linear-gradient(90deg, var(--info), var(--accent));
+-  transition: width var(--dur-base) var(--ease-out);
++.brain-dim__track {
++  background: var(--mv-ink-300);
++  border-radius: var(--mv-r-xs);
++  height: 3px;
++  overflow: hidden;
+ }
+-.brain-hero__meta {
+-  flex: 1;
+-  display: flex;
+-  flex-direction: column;
+-  gap: 5px;
+-  font-size: 13px;
++.brain-dim__fill {
++  background: linear-gradient(90deg, var(--mv-chan-info), var(--brain-tone, var(--mv-chan-queued)));
++  border-radius: var(--mv-r-xs);
++  display: block;
++  height: 100%;
++  transition: width var(--mv-dur-base) var(--mv-ease-out);
+ }
+-.brain-hero__mood {
+-  display: flex;
+-  align-items: center;
+-  gap: 6px;
+-  font-weight: 600;
++.brain-dim__val {
++  color: var(--mv-text-ghost);
++  font-family: var(--mv-font-mono);
++  font-size: var(--mv-fs-micro);
++  font-variant-numeric: tabular-nums;
++  text-align: end;
+ }
+-.brain-hero__mood-dot {
+-  width: 10px;
+-  height: 10px;
+-  border-radius: 50%;
++
++@container (max-width: 40rem) {
++  .brain-mini {
++    grid-template-columns: minmax(0, 1fr);
++    justify-items: center;
++  }
++  .brain-dims {
++    grid-template-columns: minmax(0, 1fr);
++    width: 100%;
++  }
+ }
+-.mood-dot--happy { background: var(--ok); }
+-.mood-dot--sad { background: var(--danger); }
+-.mood-dot--anxious { background: var(--warn); }
+-.mood-dot--curious { background: var(--info); }
+-.mood-dot--neutral { background: var(--text-dim); }
+ 
+ .brain-card {
+-  padding: 16px 18px;
+-  border-radius: var(--radius-card);
+-  border: 1px solid var(--border);
+-  background: var(--bg-surface);
++  background: var(--mv-lamina);
++  border: 1px solid var(--mv-hairline);
++  border-radius: var(--mv-r-card);
++  box-shadow: var(--mv-elev-1);
++  padding: var(--mv-sp-4);
++}
++.brain-card__hd {
++  align-items: baseline;
++  display: flex;
++  gap: var(--mv-sp-2);
++  margin-bottom: var(--mv-sp-3);
+ }
+ .brain-card__title {
+-  font-size: 15px;
+-  font-weight: 700;
+-  margin: 0 0 12px;
++  font-family: var(--mv-font-display);
++  font-size: var(--mv-fs-lg);
++  font-weight: 500;
++  margin: 0;
++}
++.brain-card__meta {
++  color: var(--mv-text-ghost);
++  font-family: var(--mv-font-mono);
++  font-size: var(--mv-fs-micro);
++  margin-left: auto;
+ }
+ 
+-.brain-bars {
+-  display: flex;
+-  flex-direction: column;
+-  gap: 8px;
++/* 相位带：24 格刻度，每 6 格加长——只编码时间，不做装饰。 */
++.brain-scale {
++  align-items: end;
++  border-bottom: 1px solid var(--mv-hairline);
++  display: grid;
++  grid-auto-flow: column;
++  height: var(--mv-sp-5);
++}
++.brain-scale i {
++  background: var(--mv-hairline-strong);
++  display: block;
++  height: var(--mv-sp-1);
++  width: 1px;
++}
++.brain-scale i:nth-child(6n + 1) {
++  height: var(--mv-sp-2);
+ }
+-.brain-bar {
++
++.brain-readout {
++  color: var(--mv-text-low);
+   display: flex;
+-  align-items: center;
+-  gap: 8px;
+-  font-size: 13px;
+-}
+-.brain-bar__label {
+-  width: 88px;
+-  flex: none;
++  flex-wrap: wrap;
++  font-size: var(--mv-fs-xs);
++  gap: var(--mv-sp-2) var(--mv-sp-5);
++  margin-top: var(--mv-sp-3);
+ }
+-.brain-bar__track {
+-  flex: 1;
+-  height: 10px;
+-  border-radius: var(--radius-xs);
+-  background: color-mix(in srgb, var(--text) 14%, transparent);
+-  overflow: hidden;
++.brain-readout__kv {
++  align-items: baseline;
++  display: inline-flex;
++  gap: 6px;
+ }
+-.brain-bar__fill {
+-  height: 100%;
+-  border-radius: var(--radius-xs);
+-  background: linear-gradient(90deg, var(--info), var(--accent));
+-  transition: width var(--dur-base) var(--ease-out);
+-}
+-.brain-bar__val {
+-  width: 42px;
+-  text-align: right;
+-  color: var(--text-dim);
++.brain-readout__kv b {
++  color: var(--mv-text-hi);
++  font-family: var(--mv-font-mono);
++  font-size: var(--mv-fs-sm);
+   font-variant-numeric: tabular-nums;
++  font-weight: 500;
+ }
+ 
+ .brain-assets {
+   display: flex;
+   flex-wrap: wrap;
+-  gap: 12px;
++  gap: var(--mv-sp-3);
+ }
+ .brain-asset {
+-  flex: 1 1 120px;
+-  padding: 14px;
+-  border-radius: var(--radius-sm);
+-  background: color-mix(in srgb, var(--accent) 10%, transparent);
++  background: color-mix(in srgb, var(--mv-chan-queued) 10%, transparent);
++  border-radius: var(--mv-r-sm);
++  flex: 1 1 7.5rem;
++  padding: var(--mv-sp-3);
+   text-align: center;
+ }
+ .brain-asset__num {
+-  font-size: 26px;
+-  font-weight: 800;
+-  color: var(--accent);
++  color: var(--mv-text-hi);
++  font-family: var(--mv-font-display);
++  font-size: var(--mv-fs-xl);
++  font-variant-numeric: tabular-nums;
++  font-weight: 500;
++  line-height: 1.1;
+ }
+ .brain-asset__label {
+-  font-size: 12px;
+-  color: var(--text-muted);
++  color: var(--mv-text-low);
++  font-size: var(--mv-fs-xs);
+   margin-top: 2px;
+ }
+ .brain-assets-note {
+-  margin-top: 12px;
+-  font-size: 12px;
+-  color: var(--text-muted);
+-  line-height: 1.6;
++  color: var(--mv-text-low);
++  font-size: var(--mv-fs-xs);
++  line-height: var(--mv-lh-body);
++  margin: var(--mv-sp-3) 0 0;
+ }
+ 
+ .brain-actions {
+-  display: flex;
+   align-items: center;
+-  gap: 10px;
++  display: flex;
+   flex-wrap: wrap;
++  gap: var(--mv-sp-3);
+ }
+ .brain-btn {
+-  padding: 8px 16px;
+-  border-radius: var(--radius-control);
+-  border: 1px solid var(--border);
+-  background: color-mix(in srgb, var(--accent) 12%, var(--bg-surface));
+-  color: var(--text);
+-  font: inherit;
+-  font-size: 13px;
+-  font-weight: 600;
++  background: color-mix(in srgb, var(--mv-chan-queued) 12%, var(--mv-lamina));
++  border: 1px solid var(--mv-hairline-strong);
++  border-radius: var(--mv-r-control);
++  color: var(--mv-text-hi);
+   cursor: pointer;
+-  transition: background var(--dur-fast) var(--ease-standard);
++  font: inherit;
++  font-size: var(--mv-fs-sm);
++  font-weight: 500;
++  padding: var(--mv-sp-2) var(--mv-sp-4);
++  transition:
++    background var(--mv-dur-fast) var(--mv-ease-standard),
++    border-color var(--mv-dur-fast) var(--mv-ease-standard);
+ }
+ .brain-btn:hover {
+-  background: color-mix(in srgb, var(--accent) 22%, var(--bg-surface));
++  background: color-mix(in srgb, var(--mv-chan-queued) 22%, var(--mv-lamina));
++}
++.brain-btn:active {
++  transform: scale(0.975);
++}
++.brain-btn:focus-visible {
++  box-shadow: var(--mv-focus-ring);
++  outline: none;
+ }
+ .brain-btn:disabled {
+-  opacity: 0.5;
+   cursor: not-allowed;
++  opacity: 0.5;
+ }
++
+ .brain-notice {
+-  font-size: 12.5px;
+-  color: var(--accent);
++  color: var(--mv-chan-info);
++  font-size: var(--mv-fs-xs);
+ }
+-/* 状态/探测失败提示：用警示色，避免和「操作成功」提示（accent）混淆 */
++/* 状态/探测失败提示：用警示色，避免和「操作成功」提示混淆 */
+ .brain-notice--warn {
+-  margin: 10px 0 0;
+-  padding: 8px 12px;
+-  background: color-mix(in srgb, var(--warn, var(--accent)) 12%, transparent);
+-  border: 1px solid color-mix(in srgb, var(--warn, var(--accent)) 32%, transparent);
+-  border-radius: var(--radius-sm);
+-  color: var(--warn, var(--accent));
++  background: color-mix(in srgb, var(--mv-chan-warn) 12%, transparent);
++  border: 1px solid color-mix(in srgb, var(--mv-chan-warn) 32%, transparent);
++  border-radius: var(--mv-r-sm);
++  color: var(--mv-chan-warn);
++  margin: 0;
++  padding: var(--mv-sp-2) var(--mv-sp-3);
++}
++
++@keyframes brain-dot {
++  0%,
++  100% {
++    opacity: 0.28;
++  }
++
++  50% {
++    opacity: 1;
++  }
++}
++
++@keyframes brain-rise {
++  from {
++    opacity: 0;
++    transform: translateY(var(--mv-sp-1));
++  }
++
++  to {
++    opacity: 1;
++    transform: translateY(0);
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .brain-empty,
++  .brain-empty__dots i {
++    animation: none;
++  }
++  .brain-btn:active {
++    transform: none;
++  }
+ }
+ </style>
+diff --git a/webui/src/views/ChatView.vue b/webui/src/views/ChatView.vue
+index e06277e..4aff2cb 100644
+--- a/webui/src/views/ChatView.vue
++++ b/webui/src/views/ChatView.vue
+@@ -165,8 +165,11 @@
+         <div
+           v-if="!forkTransition && showConfirmedEmptySession"
+           class="chat-empty"
++          role="status"
+         >
+-          {{ t('chat.noMessagesYet') }}
++          <!-- 瓣光 P2：等待态用「三点 + 一句真话」，不用假进度条铺满。 -->
++          <span class="chat-empty__dots" aria-hidden="true"><i></i><i></i><i></i></span>
++          <span class="chat-empty__text">{{ t('chat.noMessagesYet') }}</span>
+         </div>
+         <HistoryLoadSentinel
+           v-if="!isNewChatLanding && !forkTransition"
+diff --git a/webui/src/views/OverviewView.vue b/webui/src/views/OverviewView.vue
+index a478128..7da3b00 100644
+--- a/webui/src/views/OverviewView.vue
++++ b/webui/src/views/OverviewView.vue
+@@ -1,5 +1,11 @@
+ <template>
+   <div class="ov-stage control-stage control-stage--spacious">
++    <!-- 瓣光 P2：页面标题层（眉标 + 页面题），与下方状态行形成「标题 → 状态 → 读数」的层级 -->
++    <header class="ov-head">
++      <p class="ov-eyebrow">OVERVIEW · STATUS</p>
++      <h1 class="ov-title">{{ t('sessions.overview.title') }}</h1>
++    </header>
++
+     <!-- Status line: sits directly on the canvas (no card) per the chosen
+          direction. Dot-glyph + word + inline counts left; freshness + actions
+          right. The small ok-tinted glyph chip is the one warm accent. -->
+@@ -105,10 +111,16 @@
+ 
+     <section id="overview-health" class="health-findings" :aria-label="t('sessions.overview.healthFindings')">
+       <template v-if="healthLoading">
+-        <article class="health-empty control-card">{{ t('sessions.overview.loadingHealth') }}</article>
++        <article class="health-empty control-card" role="status">
++          <span class="health-empty__dots" aria-hidden="true"><i></i><i></i><i></i></span>
++          <span>{{ t('sessions.overview.loadingHealth') }}</span>
++        </article>
+       </template>
+       <template v-else-if="groupedFindings.length === 0">
+-        <article class="health-empty control-card">{{ t('sessions.overview.noFindings') }}</article>
++        <article class="health-empty control-card" role="status">
++          <span class="health-empty__dots health-empty__dots--calm" aria-hidden="true"><i></i><i></i><i></i></span>
++          <span>{{ t('sessions.overview.noFindings') }}</span>
++        </article>
+       </template>
+       <template v-else>
+         <section
+@@ -1386,6 +1398,198 @@ function gatewayContextUrl(): string {
+   padding: var(--sp-4);
+ }
+ 
++/* ══════════════════════════════════════════════════════════════════════════
++   瓣光 P2 · 概览屏重排
++   ----------------------------------------------------------------------------
++   层级：页面题（L0 画布）→ 状态行（一条 hairline 收口）→ KPI（L2 层 + 瓣角）
++   → 环境读数（脚注）。间距 4px 基网格，颜色/圆角/时长全部走 --mv-* 令牌，
++   不新增品牌色（守卫：check-webui-colors / check-webui-radius / check-webui-motion）。
++   ══════════════════════════════════════════════════════════════════════════ */
++.ov-head {
++  display: flex;
++  flex-direction: column;
++  gap: var(--mv-sp-1);
++  padding-bottom: var(--mv-sp-2);
++}
++.ov-eyebrow {
++  color: var(--mv-text-ghost);
++  font-family: var(--mv-font-mono);
++  font-size: var(--mv-fs-micro);
++  letter-spacing: var(--mv-track-eyebrow);
++  margin: 0;
++  text-transform: uppercase;
++}
++.ov-title {
++  font-family: var(--mv-font-display);
++  font-size: var(--mv-fs-2xl);
++  font-weight: 500;
++  letter-spacing: var(--mv-track-display);
++  line-height: var(--mv-lh-tight);
++  margin: 0;
++}
++
++/* 状态行从「卡片」降为「一条读数」：hairline 收口，不和 KPI 抢层级。 */
++.ov-statusline {
++  border-bottom: 1px solid var(--mv-hairline);
++  padding-bottom: var(--mv-sp-3);
++}
++.ov-status-glyph {
++  border-radius: var(--mv-r-sm);
++  height: var(--mv-sp-6);
++  width: var(--mv-sp-6);
++}
++.ov-status-word {
++  font-size: var(--mv-fs-xl);
++  font-weight: 500;
++}
++.ov-count {
++  font-size: var(--mv-fs-sm);
++}
++.ov-freshness,
++.ov-rerun {
++  font-size: var(--mv-fs-xs);
++}
++
++/* KPI：L2「层」+ 瓣角，数字用 display 族 + 等宽数字，避免刷新时整行抖动。 */
++.ov-kpis > .control-stat {
++  background: var(--mv-lamina);
++  border: 1px solid var(--mv-hairline);
++  border-radius: var(--mv-petal);
++  box-shadow: var(--mv-elev-1);
++  transition:
++    background var(--mv-dur-fast) var(--mv-ease-standard),
++    border-color var(--mv-dur-fast) var(--mv-ease-standard);
++}
++.ov-kpis > .control-stat:hover {
++  border-color: var(--mv-hairline-strong);
++}
++.ov-kpis .control-stat__label {
++  color: var(--mv-text-low);
++  font-size: var(--mv-fs-xs);
++  letter-spacing: var(--mv-track-eyebrow);
++}
++.ov-kpis .control-stat__value {
++  font-family: var(--mv-font-display);
++  font-variant-numeric: tabular-nums;
++  line-height: var(--mv-lh-tight);
++}
++.ov-kpis .control-stat__hint {
++  color: var(--mv-text-ghost);
++  font-family: var(--mv-font-mono);
++  font-size: var(--mv-fs-micro);
++}
++
++/* 环境读数：脚注语态，等宽 + 小一号，不做成第二排卡片。 */
++.ov-readout {
++  border-top: 1px solid var(--mv-hairline);
++  padding-top: var(--mv-sp-2);
++}
++.ov-readout__kv b {
++  color: var(--mv-text-ghost);
++  font-size: var(--mv-fs-micro);
++  letter-spacing: var(--mv-track-eyebrow);
++}
++.ov-readout__kv code {
++  color: var(--mv-text-low);
++  font-size: var(--mv-fs-micro);
++}
++
++/* 门禁发现：卡片抬到 L2 层并换瓣角；组头和读数用同一套小号眉标。 */
++.health-finding {
++  background: var(--mv-lamina);
++  border-color: var(--mv-hairline);
++  border-radius: var(--mv-petal);
++  box-shadow: var(--mv-elev-1);
++  transition: border-color var(--mv-dur-fast) var(--mv-ease-standard);
++}
++.health-finding:hover {
++  border-color: var(--mv-hairline-strong);
++}
++.health-finding-group__header {
++  border-bottom-color: var(--mv-hairline);
++}
++.health-finding-group__header h2 {
++  font-family: var(--mv-font-display);
++  font-weight: 500;
++}
++.health-finding__title {
++  font-family: var(--mv-font-display);
++  font-weight: 500;
++}
++.health-finding__meta {
++  letter-spacing: var(--mv-track-eyebrow);
++}
++.health-evidence span {
++  font-family: var(--mv-font-mono);
++  font-variant-numeric: tabular-nums;
++}
++
++/* 空态 =「三点 + 一句真话」：加载中走心跳（accent），无发现走成功色（ok）
++   且不脉冲，避免「没有发现」被读成「还在跑」。文案照旧来自 i18n。 */
++.health-empty {
++  align-items: center;
++  animation: ov-rise var(--mv-dur-enter) var(--mv-ease-out) both;
++  background: color-mix(in srgb, var(--mv-lamina) 42%, transparent);
++  border: 1px dashed var(--mv-hairline-strong);
++  border-radius: var(--mv-petal);
++  color: var(--mv-text-low);
++  display: flex;
++  font-size: var(--mv-fs-sm);
++  gap: var(--mv-sp-3);
++  padding: var(--mv-sp-5) var(--mv-sp-4);
++}
++.health-empty__dots {
++  display: inline-flex;
++  flex: none;
++  gap: var(--mv-sp-1);
++}
++.health-empty__dots i {
++  animation: ov-dot var(--mv-dur-beat) var(--mv-ease-standard) infinite;
++  background: var(--mv-chan-accent);
++  border-radius: var(--mv-r-pill);
++  display: block;
++  height: var(--mv-sp-1);
++  opacity: 0.35;
++  width: var(--mv-sp-1);
++}
++.health-empty__dots i:nth-child(2) { animation-delay: var(--mv-dur-fast); }
++.health-empty__dots i:nth-child(3) { animation-delay: var(--mv-dur-base); }
++.health-empty__dots--calm i {
++  animation: none;
++  background: var(--mv-chan-ok);
++  opacity: 0.6;
++}
++
++@keyframes ov-dot {
++  0%,
++  100% {
++    opacity: 0.28;
++  }
++
++  50% {
++    opacity: 1;
++  }
++}
++
++@keyframes ov-rise {
++  from {
++    opacity: 0;
++    transform: translateY(var(--mv-sp-1));
++  }
++
++  to {
++    opacity: 1;
++    transform: translateY(0);
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .health-empty,
++  .health-empty__dots i {
++    animation: none;
++  }
++}
++
+ @media (max-width: 980px) {
+   .ov-kpis {
+     grid-template-columns: 1fr 1fr;
