@@ -74,6 +74,7 @@
       <a href="#pitch" title="规格与权益">规格</a>
       <a href="#onepager" title="一次排查只留一页纸">一页纸</a>
       <a href="#entries">四入口</a>
+      <a href="#brain" title="超脑 · 共享大脑">超脑</a>
       <a href="#shots" title="真实界面实录">界面</a>
       <a href="#demo" title="操作演示">演示</a>
       <a href="#compare" title="形态差异">差异</a>
@@ -140,7 +141,8 @@
     </div>
 
     <div class="hero__inner">
-      <p class="hero__kicker rise d1" aria-label="本地优先 桌面 AI Agent 工作台 版本 0.2.19"><span class="hero__cmd" aria-hidden="true"><span class="hero__cmd-prompt">marguerite@localhost:~$</span> <span class="hero__cmd-text" data-ver data-cmdline="本地优先 · 桌面 AI Agent 工作台 · 0.2.19">本地优先 · 桌面 AI Agent 工作台 · 0.2.19</span><span class="hero__cmd-caret"></span></span></p>
+      <p class="hero__tag rise d1"><i aria-hidden="true"></i>本地优先 · 离线可用 · 无需账号</p>
+      <p class="hero__kicker rise d2" aria-label="本地优先 桌面 AI Agent 工作台 版本 0.2.19"><span class="hero__cmd" aria-hidden="true"><span class="hero__cmd-prompt">marguerite@localhost:~$</span> <span class="hero__cmd-text" data-ver data-cmdline="本地优先 · 桌面 AI Agent 工作台 · 0.2.19">本地优先 · 桌面 AI Agent 工作台 · 0.2.19</span><span class="hero__cmd-caret"></span></span></p>
 
       <h1 class="hero__title" id="heroTitle">
         <span class="ln"><span class="ln__in">让思考</span></span>
@@ -196,6 +198,42 @@
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M17 8.5a5 5 0 0 1 0 7" data-on="1"/></svg>
       <span data-hero-sound-label>背景声关</span>
     </button>
+  </section>
+
+  <!-- ================= THREE PETALS ================= -->
+  <section class="band" id="why" aria-labelledby="whyTitle">
+    <div class="wrap">
+      <header class="sec-head reveal-up">
+        <p class="sec-index">WHY IT FEELS DIFFERENT</p>
+        <h2 class="sec-title" id="whyTitle">不是更快的聊天框，是有纪律的执行体</h2>
+        <p class="sec-take">「说完了」不等于「做完了」——这三瓣把它拆成三个可检查的环节。</p>
+        <p class="sec-dek">大多数 Agent 把回复结束当成任务结束。这里的每一步都留下你能自己复跑的痕迹：门禁、证据、记忆，在 <code>core/</code> 里都能查到。</p>
+      </header>
+
+      <div class="why-petals">
+        <article class="why-petal reveal-up">
+          <span class="why-petal__ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 6h16M4 12h10M4 18h13"/></svg></span>
+          <p class="why-petal__n">01 / BRIEF · PLAN GATE</p>
+          <h3>先出计划，再动手</h3>
+          <p>写操作先落到一份可读的计划上，再经宪法与 C1–C4 安全裁决；计划没被批准，执行层拿不到写权限。</p>
+          <p class="why-petal__where"><code>core/src/governance/</code></p>
+        </article>
+        <article class="why-petal reveal-up">
+          <span class="why-petal__ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12l4 4 10-10"/></svg></span>
+          <p class="why-petal__n">02 / COMPLETION GATE</p>
+          <h3>说完「完成」要交证据</h3>
+          <p>每条完成声明都绑定一次真实运行：命令、退出码、产物路径。跑不过就不许说通过——这条由脚本钉住，不靠自觉。</p>
+          <p class="why-petal__where"><code>core/src/governance/completion_gate.rs</code></p>
+        </article>
+        <article class="why-petal reveal-up">
+          <span class="why-petal__ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>
+          <p class="why-petal__n">03 / MEMORY</p>
+          <h3>记忆是分层的，不是聊天记录</h3>
+          <p>感官 / 短时 / 长时三层，加上本地知识库与关系图谱。换一台机器、换一个入口，它记得的是同一件事。</p>
+          <p class="why-petal__where"><code>core/src/memory/</code></p>
+        </article>
+      </div>
+    </div>
   </section>
 
   <!-- ================= FILM ================= -->
@@ -611,6 +649,40 @@
           </figure>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- ================= BRAIN ================= -->
+  <section class="band band--alt" id="brain" aria-labelledby="brainTitle">
+    <div class="wrap">
+      <header class="sec-head reveal-up">
+        <p class="sec-index">SHARED BRAIN · PSI</p>
+        <h2 class="sec-title" id="brainTitle">LLM 是语言皮层，大脑循环先行</h2>
+        <p class="sec-take">八维情感、Φ 与昼夜节律不是仪表盘装饰，而是同一套 PSI 循环的实时读数。</p>
+        <p class="sec-dek">任务先经过 PSI 大脑循环（激发 → 演化 → 干涉 → 测量 → 学习），再交给模型输出——大脑与执行层分离，所以强框架配弱模型也不至于散架。</p>
+      </header>
+
+      <a class="brain-link reveal-up" href="brain.html">
+        <span class="brain-link__fig" aria-hidden="true">
+          <svg viewBox="0 0 160 160" focusable="false">
+            <circle class="brain-link__track" cx="80" cy="80" r="70"/>
+            <circle class="brain-link__ring" cx="80" cy="80" r="70"/>
+            <g class="brain-link__spokes">
+              <line x1="80" y1="80" x2="80" y2="26"/><line x1="80" y1="80" x2="118" y2="42"/>
+              <line x1="80" y1="80" x2="134" y2="80"/><line x1="80" y1="80" x2="118" y2="118"/>
+              <line x1="80" y1="80" x2="80" y2="134"/><line x1="80" y1="80" x2="42" y2="118"/>
+              <line x1="80" y1="80" x2="26" y2="80"/><line x1="80" y1="80" x2="42" y2="42"/>
+            </g>
+          </svg>
+          <span class="brain-link__phi"><b>Φ</b><em>外环</em></span>
+        </span>
+        <span class="brain-link__copy">
+          <span class="brain-link__k">超脑 · 共享大脑</span>
+          <b class="brain-link__t">看一眼它在想什么</b>
+          <span class="brain-link__d">八维情感映射成八瓣、外环是 Φ 自我存在感、节律分昼夜。全部只读引擎的 <code>brain.status</code>；引擎不在时留白并写明原因，不拿默认值冒充读数。</span>
+          <span class="brain-link__go">进入超脑页 →</span>
+        </span>
+      </a>
     </div>
   </section>
 
@@ -1557,7 +1629,7 @@ webui/e2e/approval-card.spec.ts</pre>
 
       <div class="ledger reveal-up">
         <div class="ledger__i"><b class="ledger__n">305,425<em> 行</em></b><span class="ledger__l">Rust · 599 个文件</span></div>
-        <div class="ledger__i"><b class="ledger__n">357,446<em> 行</em></b><span class="ledger__l">前端 · 1,292 个文件</span></div>
+        <div class="ledger__i"><b class="ledger__n">357,840<em> 行</em></b><span class="ledger__l">前端 · 1,292 个文件</span></div>
         <div class="ledger__i"><b class="ledger__n">464,005<em> 行</em></b><span class="ledger__l">Python · 1,018 个文件</span></div>
         <div class="ledger__i"><b class="ledger__n">1,631<em> 份</em></b><span class="ledger__l">技能文档（随仓库发布）</span></div>
         <div class="ledger__i"><b class="ledger__n">32<em> 个</em></b><span class="ledger__l">工具模块</span></div>
@@ -1727,12 +1799,22 @@ ollama run  KLJyouth-office-V0.17-C
           <p class="term__line term__ok">[PASS] clippy --workspace · 0 warnings</p>
           <p class="term__line term__ok">[PASS] pyengine · unit + gateway + 契约族</p>
           <p class="term__line term__ok">[PASS] workbench · 71 passed</p>
-          <p class="term__line term__ok">================ 28/28 全绿 · exit 0 ================</p>
+          <p class="term__line term__ok">================ 27/27 全绿 · exit 0 ================</p>
         </div>
         <p class="gate__note">
-          基线为 2026-11-01 的全量闸门复测（<code>verify.sh --clean --all</code>，28/28 全绿、exit 0、汇总里没有 [SKIP]）。「跳过 ≠ 通过」：被跳过的检查在汇总里单独列出，永远不计入通过。
+          基线为 2026-11-01 的全量闸门复测（<code>verify.sh --clean --all</code>，27/27 全绿、exit 0、汇总里没有 [SKIP]）。「跳过 ≠ 通过」：被跳过的检查在汇总里单独列出，永远不计入通过。
           源码树在发布之后持续演进（以上游仓库实际提交为准），收口口径始终是同一句话：<code>verify.sh</code> 全绿才算数。
         </p>
+      </div>
+
+      <div class="claimrows reveal-up">
+        <p class="claimrows__hd">EVERY CLAIM HAS A COMMAND · 每句宣称都带命令</p>
+        <div class="claimrow"><span class="claimrow__claim">网关只绑回环地址，局域网连不上</span><span class="claimrow__cmd">marguerite-core doctor</span><span class="claimrow__ok">OK</span></div>
+        <div class="claimrow"><span class="claimrow__claim">全量门禁 27 项，跳过不算通过</span><span class="claimrow__cmd">bash scripts/verify.sh --clean --all</span><span class="claimrow__ok">PASS</span></div>
+        <div class="claimrow"><span class="claimrow__claim">桌面端只有壳，不含前端源码</span><span class="claimrow__cmd">npm run verify:no-frontend</span><span class="claimrow__ok">PASS</span></div>
+        <div class="claimrow"><span class="claimrow__claim">四端版本号同源（版本 0.2.19）</span><span class="claimrow__cmd">python scripts/check-version-sync.py</span><span class="claimrow__ok">SYNC</span></div>
+        <div class="claimrow"><span class="claimrow__claim">479 条 RPC 声明，无幽灵方法</span><span class="claimrow__cmd">npm run typecheck</span><span class="claimrow__ok">0 GHOST</span></div>
+        <div class="claimrow"><span class="claimrow__claim">本页硬事实与本仓库一致</span><span class="claimrow__cmd">python scripts/check-website-claims.py</span><span class="claimrow__ok">PASS</span></div>
       </div>
     </div>
   </section>
@@ -1901,6 +1983,13 @@ ollama run  KLJyouth-office-V0.17-C
         <h2 class="cta__title reveal-up" id="dlTitle">先看一遍片头，再开始用</h2>
         <p class="sec-take cta__take reveal-up">只有 Windows x64 经过真机验证，其余平台如实标注。</p>
         <p class="cta__dek reveal-up">Windows x64 · 约 411 MB · 内含离线 WebView2 与 Python 3.12，断网也能装。</p>
+        <ul class="dl__spec reveal-up">
+          <li>Windows 10+</li>
+          <li>离线 WebView2</li>
+          <li>约 411 MB</li>
+          <li>SHA-256 随附</li>
+          <li>自动更新可关</li>
+        </ul>
       </div>
 
       <div class="dl">

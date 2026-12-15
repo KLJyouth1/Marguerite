@@ -122,6 +122,15 @@ async function dismissSplash(page) {
         proofToggle: !!document.querySelector('#proofToggle'),
         proofPanel: !!document.querySelector('#proofPanel'),
         proofMarked: document.querySelectorAll('[data-proof]').length,
+        // 2026-12-16 新增：首页按 proto/site.html 补的三瓣 / 超脑入口 / 证据行 / 下载规格
+        petals: document.querySelectorAll('#why .why-petal').length,
+        brainBand: !!document.querySelector('#brain'),
+        brainLink: (() => {
+          const a = document.querySelector('#brain a.brain-link');
+          return !!a && /brain\.html$/.test(a.getAttribute('href') || '');
+        })(),
+        proofRows: document.querySelectorAll('#evidence .claimrow').length,
+        dlSpec: document.querySelectorAll('#download .dl__spec li').length,
         // bento 尾行不得留空缺：6 列网格下每张卡的跨列总和必须是 6 的整数倍
         // ⚠️ `grid-column: span N` 简写的值落在 gridColumnStart 上，gridColumnEnd 是 "auto"
         //    （2026-10-27 第一版读了 End，把每张卡当 span 1，制造出假红）
@@ -216,7 +225,7 @@ async function dismissSplash(page) {
       m.notice && m.ask && m.faq === 8 && m.dl === 3 && m.bar && m.dock &&
       m.entryTabs === 4 && m.entryPanels === 4 && m.entryActive === 1 && m.tuiImgLoaded &&
       m.loopback && m.trustCards === 3 && m.counters === 8 && m.gateLines === 7 &&
-      m.navLinks === 17 && m.navOrderAscending && m.secTakes === 17 && m.bento === 9 && m.honestCards === 4 && m.bentoRowsFull &&
+      m.navLinks === 18 && m.navOrderAscending && m.secTakes === 19 && m.bento === 9 && m.honestCards === 4 && m.bentoRowsFull &&
       m.heroVideo && m.heroVideoMuted && m.heroVideoPoster && m.heroSoundBtn && m.bandVideo &&
       m.heroStandby && m.heroClipCount === 3 && m.heroVideoOn === 1 &&
       m.pitchStats === 4 && m.pitchCards === 3 && m.pitchRows === 6 &&
@@ -225,7 +234,8 @@ async function dismissSplash(page) {
       m.storyChaps === 4 && m.storyBars === 24 && m.storyLedger === 6 && m.storyScene &&
       m.lmRows === 6 && m.lmBars === 4 && m.lmCards === 3 &&
       m.tacTabs === 5 && m.tacChips === 7 && m.whySteps === 5 && m.nativeStats === 4 &&
-      m.proofToggle && m.proofPanel && m.proofMarked >= 8;
+      m.proofToggle && m.proofPanel && m.proofMarked >= 8 &&
+      m.petals === 3 && m.brainBand && m.brainLink && m.proofRows === 6 && m.dlSpec === 5;
     if (!structureOk) {
       allPass = false;
       errors.push(s.name + ' structure: ' + JSON.stringify(m));

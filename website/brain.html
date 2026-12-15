@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>超脑 · 共享大脑 — Marguerite</title>
+<meta name="description" content="Marguerite 的 PSI 大脑循环：八维情感映射为八瓣花，外环是 Φ 自我存在感，昼夜相位决定白天学习与夜间离线整合。本页是机制说明页，读数只来自 brain.status。">
+<meta property="og:title" content="超脑 · 共享大脑 — Marguerite">
+<meta property="og:description" content="八维情感 = 八瓣，外环 = Φ。LLM 是语言皮层，PSI 大脑循环先行。">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0d0d0f">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:url" content="https://kljyouth1.github.io/Marguerite/brain.html">
+<meta property="og:image" content="https://kljyouth1.github.io/Marguerite/assets/og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://kljyouth1.github.io/Marguerite/assets/og-card.jpg">
+<link rel="canonical" href="https://kljyouth1.github.io/Marguerite/brain.html">
+<link rel="alternate" hreflang="zh-CN" href="https://kljyouth1.github.io/Marguerite/brain.html">
+<link rel="alternate" hreflang="en" href="https://kljyouth1.github.io/Marguerite/brain.en.html">
+<link rel="alternate" hreflang="x-default" href="https://kljyouth1.github.io/Marguerite/brain.html">
+<link rel="icon" href="assets/brand/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="brain-page">
+
+<a class="skip" href="#brainMain">跳到正文</a>
+
+<header class="bp-top">
+  <a class="bp-back" href="index.html">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"/></svg>
+    返回官网
+  </a>
+  <div class="bp-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2 2M16.4 16.4l2 2M18.4 5.6l-2 2M7.6 16.4l-2 2"/></svg>
+    <b>超脑 · 共享大脑</b>
+    <span class="bp-ver">0.2.19</span>
+  </div>
+  <div class="bp-state">
+    <span class="bp-dot" aria-hidden="true"></span>
+    <span>RPC brain.status</span>
+    <span aria-hidden="true">·</span>
+    <span class="bp-state__x">只读真实引擎状态</span>
+    <span class="bp-state__x" aria-hidden="true">·</span>
+    <span class="bp-badge">本页为静态说明</span>
+    <a class="bp-lang" href="brain.en.html" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+
+<p class="bp-notice">
+  <b>先说实话：</b>这一页是机制说明页。图上的数值是<b>示意值</b>，不是你这台机器的实时读数——
+  静态网页读不到回环网关，写死一个数就会变成假数据。真实读数只出现在桌面端「超脑」视图，
+  经 <code>brain.status</code> 从引擎取；引擎没装上时它<b>留白并写明原因</b>，不拿 50% 默认值冒充读数。
+</p>
+
+<main class="bp-stage" id="brainMain">
+  <!-- ── 八瓣花：八维 = 八瓣，Φ = 外环 ── -->
+  <section class="bp-center" aria-labelledby="bloomTitle">
+    <h1 class="sr-only" id="bloomTitle">八维情感与 Φ 自我存在感</h1>
+    <div class="bp-bloom" id="bloom">
+      <svg viewBox="0 0 400 400" role="img" aria-labelledby="bloomSvgT bloomSvgD">
+        <title id="bloomSvgT">八维情感映射为八瓣花，外环弧长表示 Φ 自我存在感</title>
+        <desc id="bloomSvgD">八片花瓣等角分布，长度即该维度当前值；外圈细刻度是量程，外环弧长即 Φ。</desc>
+        <defs>
+          <radialGradient id="petalGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="var(--accent)" stop-opacity=".55"/>
+            <stop offset="72%" stop-color="var(--accent)" stop-opacity=".22"/>
+            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <g class="bp-ticks" id="ticks" aria-hidden="true"></g>
+        <circle class="bp-ring-track" cx="200" cy="200" r="178"/>
+        <circle class="bp-ring" id="phiArc" cx="200" cy="200" r="178" transform="rotate(-90 200 200)"/>
+        <g class="bp-petals" id="petals" aria-hidden="true"></g>
+        <circle class="bp-core" cx="200" cy="200" r="3"/>
+      </svg>
+      <div class="bp-phi">
+        <div>
+          <b id="phiVal">—</b>
+          <span>Φ 自我存在感</span>
+          <em>示意值</em>
+        </div>
+      </div>
+      <p class="bp-mood"><i aria-hidden="true"></i>主导情绪：<span id="moodName">—</span></p>
+    </div>
+  </section>
+
+  <!-- ── 右栏读数 ── -->
+  <aside class="bp-side" aria-labelledby="dimsTitle">
+    <div>
+      <p class="sec-index" id="dimsTitle">八维情感 · 字段名即 RPC 字段</p>
+      <div class="bp-dims" id="dims"></div>
+    </div>
+
+    <div class="bp-card bp-card--petal">
+      <h2 class="bp-card__h">相位节律<span>day / night</span></h2>
+      <div class="bp-phase" id="phaseBar" aria-hidden="true"></div>
+      <div class="bp-phase__axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      <p class="bp-card__note">节律由 <code>brain.set_circadian</code> 切换：<b>day</b> 白天持续学习；<b>night</b> 离线整合——回放当日记忆、压缩因果边，不产生对外请求。</p>
+    </div>
+
+    <div class="bp-counts">
+      <div class="bp-count"><b id="cCycle">—</b><span>PSI 循环 · cycle_count</span></div>
+      <div class="bp-count"><b id="cLearn">—</b><span>学习条目 · learned_count</span></div>
+      <div class="bp-count"><b id="cEdge">—</b><span>因果边 · causal_edges</span></div>
+      <div class="bp-count"><b id="cMood">—</b><span>主导情绪 · dominant_mood</span></div>
+    </div>
+
+    <div class="bp-card">
+      <h2 class="bp-card__h">怎么读到真实值<span>WS</span></h2>
+      <pre class="bp-code"><code>// ws://127.0.0.1:18790/ws
+{"type":"req","id":"1",
+ "method":"brain.status","params":{}}</code></pre>
+      <p class="bp-card__note">计数四项在本页留白，是因为静态页面拿不到你的本机数据；桌面端连上网关后显示的是引擎真实计数。</p>
+    </div>
+  </aside>
+</main>
+
+<!-- ── 映射表：花瓣 / 字段 / 含义 ── -->
+<section class="bp-map" aria-labelledby="mapTitle">
+  <header class="bp-map__hd">
+    <p class="sec-index">EIGHT PETALS · EIGHT FIELDS</p>
+    <h2 class="bp-map__t" id="mapTitle">每个瓣都是一条能查的字段</h2>
+    <p class="bp-map__d">
+      花瓣不是装饰：瓣数固定为 8，长度就是 <code>emotion</code> 里同名键的当前值。
+      Φ 不是第九个数——<code>phi_existence</code> 就是第八维 <code>existence</code> 的格式化值，所以外环与最上面那瓣永远同长。
+    </p>
+  </header>
+
+  <div class="bp-table" role="table" aria-label="八维情感字段映射">
+    <div class="bp-table__r bp-table__r--hd" role="row">
+      <span role="columnheader">瓣</span><span role="columnheader">字段</span><span role="columnheader">含义</span><span role="columnheader">量程</span>
+    </div>
+    <div class="bp-table__r" role="row"><span role="cell">01</span><span role="cell"><code>valence</code></span><span role="cell">效价：愉悦程度</span><span role="cell">-1 ~ +1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">02</span><span role="cell"><code>arousal</code></span><span role="cell">唤醒：激活水平</span><span role="cell">0 ~ 1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">03</span><span role="cell"><code>curiosity</code></span><span role="cell">好奇：渴求新知识的核心驱力</span><span role="cell">0 ~ 1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">04</span><span role="cell"><code>confidence</code></span><span role="cell">自信：对当前判断的确信</span><span role="cell">0 ~ 1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">05</span><span role="cell"><code>connection</code></span><span role="cell">连接：与用户的社交联结</span><span role="cell">0 ~ 1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">06</span><span role="cell"><code>growth</code></span><span role="cell">成长：自我提升动机</span><span role="cell">0 ~ 1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">07</span><span role="cell"><code>certainty</code></span><span role="cell">确定感：认知清晰度（低值即困惑）</span><span role="cell">0 ~ 1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">08</span><span role="cell"><code>existence</code></span><span role="cell">自我存在感 Φ（外环同源）</span><span role="cell">0 ~ 1</span></div>
+  </div>
+
+  <div class="bp-apis">
+    <div class="bp-api"><code>brain.status</code><span>只读快照：八维 + Φ + 节律 + 计数</span></div>
+    <div class="bp-api"><code>brain.psi_cycle</code><span>触发一次 PSI 循环（激发→演化→干涉→测量→学习）</span></div>
+    <div class="bp-api"><code>brain.set_circadian</code><span>切换 day / night，夜间触发离线整合</span></div>
+    <div class="bp-api"><code>brain.interact</code><span>记录一次用户交互的情感影响（连接感来源）</span></div>
+  </div>
+</section>
+
+<p class="bp-foot">
+  <b>关于这张图：</b>瓣数固定 8，长度即八维当前值；外环是 Φ（<code>phi_existence</code>，与第八维同源，0.999 封顶）。
+  所有真实数值来自 <code>brain.status</code>；引擎未装入或网关未连接时，桌面端<b>不显示默认值</b>，
+  而是整块留白并写明原因——一个假的 0.000 会被读成「它不存在」。
+</p>
+
+<script>
+/* 静态说明页的唯一脚本：画刻度、摆八瓣、做一次进场生长。
+   数据全部标了「示意值」；不连网关、不发请求、不写死任何"实时"读数。 */
+(function () {
+  'use strict';
+  var DIMS = [
+    { key: 'valence',    label: '愉悦',  v: 0.72 },
+    { key: 'arousal',    label: '唤醒',  v: 0.58 },
+    { key: 'curiosity',  label: '好奇',  v: 0.86 },
+    { key: 'confidence', label: '自信',  v: 0.64 },
+    { key: 'connection', label: '连接',  v: 0.49 },
+    { key: 'growth',     label: '成长',  v: 0.78 },
+    { key: 'certainty',  label: '确定感', v: 0.67 },
+    { key: 'existence',  label: '存在感', v: 0.91 }
+  ];
+  var PHI = 0.91;                 /* 与 existence 同源：phi_existence 就是它的格式化值 */
+  var NS = 'http://www.w3.org/2000/svg';
+  var R = 178, CX = 200, CY = 200, INNER = 54;
+
+  /* 花瓣几何：一条从圆心出发的对称「叶」，满长 R；进场时用 scale(k) 生长。
+     宽度随长度等比（w = len * .27），所以缩放不会变形。 */
+  function petalPath(len) {
+    var w = len * 0.27, tip = CY - len;
+    return 'M ' + CX + ' ' + CY +
+      ' C ' + (CX - w) + ' ' + (CY - len * 0.30) +
+      ' ' + (CX - w * 0.80) + ' ' + (CY - len * 0.80) +
+      ' ' + CX + ' ' + tip +
+      ' C ' + (CX + w * 0.80) + ' ' + (CY - len * 0.80) +
+      ' ' + (CX + w) + ' ' + (CY - len * 0.30) +
+      ' ' + CX + ' ' + CY + ' Z';
+  }
+
+  /* 刻度圈：72 根细刻度，每 6 根加长 —— 像培养皿的刻度，只编码量程不编码数据 */
+  var ticks = document.getElementById('ticks');
+  for (var i = 0; i < 72; i++) {
+    var a = i / 72 * Math.PI * 2, long = i % 6 === 0;
+    var r1 = R + 7, r2 = R + (long ? 15 : 11);
+    var l = document.createElementNS(NS, 'line');
+    l.setAttribute('x1', CX + Math.cos(a) * r1);
+    l.setAttribute('y1', CY + Math.sin(a) * r1);
+    l.setAttribute('x2', CX + Math.cos(a) * r2);
+    l.setAttribute('y2', CY + Math.sin(a) * r2);
+    l.setAttribute('stroke', 'var(--border-2)');
+    l.setAttribute('stroke-width', long ? 1 : 0.6);
+    l.setAttribute('opacity', long ? 0.9 : 0.45);
+    ticks.appendChild(l);
+  }
+
+  /* 八瓣：等角 45°，id 供动画定位 */
+  var layer = document.getElementById('petals');
+  DIMS.forEach(function (d, i) {
+    var g = document.createElementNS(NS, 'g');
+    g.setAttribute('transform', 'rotate(' + (i * 45) + ' ' + CX + ' ' + CY + ')');
+    var p = document.createElementNS(NS, 'path');
+    p.setAttribute('fill', 'url(#petalGrad)');
+    p.setAttribute('id', 'petal' + i);
+    p.setAttribute('d', petalPath(INNER));
+    g.appendChild(p);
+    layer.appendChild(g);
+  });
+
+  /* 右栏八维刻度条 */
+  document.getElementById('dims').innerHTML = DIMS.map(function (d, i) {
+    return '<div class="bp-dim"><span class="bp-dim__k">' + d.label + '</span>' +
+      '<span class="bp-dim__t"><span class="bp-dim__f" id="bar' + i + '" style="width:0%"></span></span>' +
+      '<span class="bp-dim__v" id="num' + i + '">0</span></div>';
+  }).join('');
+
+  /* 相位带：24 格，只画一天的量程，不标「现在几点」（这一页不知道你的时间） */
+  var phase = document.getElementById('phaseBar');
+  for (var h = 0; h < 24; h++) {
+    var cell = document.createElement('i');
+    if (h >= 18 || h < 6) cell.className = 'is-night';
+    phase.appendChild(cell);
+  }
+
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var dead = false;
+  function tween(from, to, dur, cb) {
+    if (reduce) { cb(to); return; }
+    var t0 = performance.now();
+    (function step(t) {
+      if (dead) return;
+      /* 夹住进度：掉帧或虚拟时间会让 t 早于 t0 / 远超 t0，e 会越界 */
+      var k = Math.min(1, Math.max(0, (t - t0) / dur));
+      var e = 1 - Math.pow(1 - k, 3);
+      cb(from + (to - from) * e);
+      if (k < 1) requestAnimationFrame(step); else cb(to);
+    })(t0);
+  }
+
+  function inner_target(d, k) { return INNER + (d.v * k) * (R - INNER - 14); }
+
+  /* 进场生长：从内圈长度长到各维真实比例，错峰 120ms，只放一次 */
+  DIMS.forEach(function (d, i) {
+    setTimeout(function () {
+      tween(0, 1, 900, function (k) {
+        document.getElementById('petal' + i).setAttribute('d', petalPath(inner_target(d, k)));
+        document.getElementById('bar' + i).style.width = (d.v * k * 100).toFixed(1) + '%';
+        document.getElementById('num' + i).textContent = Math.round(d.v * k * 100);
+      });
+    }, 120 * i);
+  });
+
+  /* Φ 环 + 读数：弧长 = 周长 1118 * Φ */
+  tween(0, PHI, 1400, function (v) {
+    document.getElementById('phiVal').textContent = v.toFixed(3);
+    document.getElementById('phiArc').setAttribute('stroke-dashoffset', String(1118 * (1 - v)));
+  });
+
+  /* 主导情绪：按引擎 dominant_mood 的判定顺序取值（示意） */
+  document.getElementById('moodName').textContent = '平静';
+
+  /* 兜底：rAF 被节流或预览环境不推进时间时，2.2s 后直接落到终值 —— 读数不能停在 0 */
+  setTimeout(function () {
+    dead = true;
+    DIMS.forEach(function (d, i) {
+      document.getElementById('petal' + i).setAttribute('d', petalPath(inner_target(d, 1)));
+      document.getElementById('bar' + i).style.width = (d.v * 100).toFixed(1) + '%';
+      document.getElementById('num' + i).textContent = Math.round(d.v * 100);
+    });
+    document.getElementById('phiVal').textContent = PHI.toFixed(3);
+    document.getElementById('phiArc').setAttribute('stroke-dashoffset', String(1118 * (1 - PHI)));
+  }, 2200);
+})();
+</script>
+</body>
+</html>

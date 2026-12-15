@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared Brain — Marguerite</title>
+<meta name="description" content="Marguerite's PSI brain loop: eight emotional dimensions mapped to eight petals, an outer ring for Φ self-presence, and a circadian phase that separates daytime learning from night-time offline consolidation. This page explains the mechanism; real readings come from brain.status only.">
+<meta property="og:title" content="Shared Brain — Marguerite">
+<meta property="og:description" content="Eight dimensions, eight petals; the outer ring is Φ. The LLM is the language cortex; the PSI loop comes first.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0d0d0f">
+<meta property="og:site_name" content="Marguerite">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:url" content="https://kljyouth1.github.io/Marguerite/brain.en.html">
+<meta property="og:image" content="https://kljyouth1.github.io/Marguerite/assets/og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://kljyouth1.github.io/Marguerite/assets/og-card.jpg">
+<link rel="canonical" href="https://kljyouth1.github.io/Marguerite/brain.en.html">
+<link rel="alternate" hreflang="zh-CN" href="https://kljyouth1.github.io/Marguerite/brain.html">
+<link rel="alternate" hreflang="en" href="https://kljyouth1.github.io/Marguerite/brain.en.html">
+<link rel="alternate" hreflang="x-default" href="https://kljyouth1.github.io/Marguerite/brain.html">
+<link rel="icon" href="assets/brand/logo-mark.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="brain-page">
+
+<a class="skip" href="#brainMain">Skip to content</a>
+
+<header class="bp-top">
+  <a class="bp-back" href="index.en.html">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"/></svg>
+    Back to site
+  </a>
+  <div class="bp-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2 2M16.4 16.4l2 2M18.4 5.6l-2 2M7.6 16.4l-2 2"/></svg>
+    <b>Shared Brain · PSI</b>
+    <span class="bp-ver">0.2.19</span>
+  </div>
+  <div class="bp-state">
+    <span class="bp-dot" aria-hidden="true"></span>
+    <span>RPC brain.status</span>
+    <span aria-hidden="true">·</span>
+    <span class="bp-state__x">reads live engine state</span>
+    <span class="bp-state__x" aria-hidden="true">·</span>
+    <span class="bp-badge">static explainer</span>
+    <a class="bp-lang" href="brain.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+  </div>
+</header>
+
+<p class="bp-notice">
+  <b>Stated up front:</b> this page explains the mechanism. The numbers drawn here are <b>illustrative</b>,
+  not readings from your machine — a static page cannot reach the loopback gateway, and hard-coding a value
+  would turn an illustration into a false claim. Live readings exist only in the desktop “Shared Brain” view,
+  fetched from the engine over <code>brain.status</code>. When no engine is present that view <b>leaves the
+  figures blank and says why</b> instead of filling them with a 50% default.
+</p>
+
+<main class="bp-stage" id="brainMain">
+  <!-- Eight petals for eight dimensions; the outer ring is Φ -->
+  <section class="bp-center" aria-labelledby="bloomTitle">
+    <h1 class="sr-only" id="bloomTitle">Eight emotional dimensions and Φ self-presence</h1>
+    <div class="bp-bloom" id="bloom">
+      <svg viewBox="0 0 400 400" role="img" aria-labelledby="bloomSvgT bloomSvgD">
+        <title id="bloomSvgT">Eight emotional dimensions mapped to eight petals; the outer arc is Φ self-presence</title>
+        <desc id="bloomSvgD">Petals are evenly spaced; each length is that dimension's current value. The fine outer ticks are the scale, and the arc length is Φ.</desc>
+        <defs>
+          <radialGradient id="petalGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="var(--accent)" stop-opacity=".55"/>
+            <stop offset="72%" stop-color="var(--accent)" stop-opacity=".22"/>
+            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <g class="bp-ticks" id="ticks" aria-hidden="true"></g>
+        <circle class="bp-ring-track" cx="200" cy="200" r="178"/>
+        <circle class="bp-ring" id="phiArc" cx="200" cy="200" r="178" transform="rotate(-90 200 200)"/>
+        <g class="bp-petals" id="petals" aria-hidden="true"></g>
+        <circle class="bp-core" cx="200" cy="200" r="3"/>
+      </svg>
+      <div class="bp-phi">
+        <div>
+          <b id="phiVal">—</b>
+          <span>Φ self-presence</span>
+          <em>illustrative</em>
+        </div>
+      </div>
+      <p class="bp-mood"><i aria-hidden="true"></i>Dominant mood: <span id="moodName">—</span></p>
+    </div>
+  </section>
+
+  <aside class="bp-side" aria-labelledby="dimsTitle">
+    <div>
+      <p class="sec-index" id="dimsTitle">EIGHT DIMENSIONS · FIELD NAMES AS RPC KEYS</p>
+      <div class="bp-dims" id="dims"></div>
+    </div>
+
+    <div class="bp-card bp-card--petal">
+      <h2 class="bp-card__h">Circadian phase<span>day / night</span></h2>
+      <div class="bp-phase" id="phaseBar" aria-hidden="true"></div>
+      <div class="bp-phase__axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      <p class="bp-card__note">The phase is switched by <code>brain.set_circadian</code>: <b>day</b> keeps learning; <b>night</b>
+        consolidates offline — replaying the day's memory and compressing causal edges, with no outbound requests.</p>
+    </div>
+
+    <div class="bp-counts">
+      <div class="bp-count"><b id="cCycle">—</b><span>PSI cycles · cycle_count</span></div>
+      <div class="bp-count"><b id="cLearn">—</b><span>learned items · learned_count</span></div>
+      <div class="bp-count"><b id="cEdge">—</b><span>causal edges · causal_edges</span></div>
+      <div class="bp-count"><b id="cMood">—</b><span>dominant mood · dominant_mood</span></div>
+    </div>
+
+    <div class="bp-card">
+      <h2 class="bp-card__h">How to read the real values<span>WS</span></h2>
+      <pre class="bp-code"><code>// ws://127.0.0.1:18790/ws
+{"type":"req","id":"1",
+ "method":"brain.status","params":{}}</code></pre>
+      <p class="bp-card__note">The four counters stay blank here because a static page has no access to your machine;
+        the desktop app shows the engine's real counts once the gateway is connected.</p>
+    </div>
+  </aside>
+</main>
+
+<section class="bp-map" aria-labelledby="mapTitle">
+  <header class="bp-map__hd">
+    <p class="sec-index">EIGHT PETALS · EIGHT FIELDS</p>
+    <h2 class="bp-map__t" id="mapTitle">Every petal is a field you can look up</h2>
+    <p class="bp-map__d">
+      The petals are not decoration: there are always eight, and each length is the current value of the
+      same-named key in <code>emotion</code>. Φ is not a ninth number — <code>phi_existence</code> is the formatted
+      value of the eighth dimension, <code>existence</code>, so the outer ring and the top petal always match.
+    </p>
+  </header>
+
+  <div class="bp-table" role="table" aria-label="Dimension to field mapping">
+    <div class="bp-table__r bp-table__r--hd" role="row">
+      <span role="columnheader">Petal</span><span role="columnheader">Field</span><span role="columnheader">Meaning</span><span role="columnheader">Range</span>
+    </div>
+    <div class="bp-table__r" role="row"><span role="cell">01</span><span role="cell"><code>valence</code></span><span role="cell">Pleasure: negative to positive affect</span><span role="cell">-1 ~ +1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">02</span><span role="cell"><code>arousal</code></span><span role="cell">Activation level</span><span role="cell">0 ~ 1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">03</span><span role="cell"><code>curiosity</code></span><span role="cell">Drive to acquire new knowledge</span><span role="cell">0 ~ 1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">04</span><span role="cell"><code>confidence</code></span><span role="cell">Confidence in the current judgement</span><span role="cell">0 ~ 1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">05</span><span role="cell"><code>connection</code></span><span role="cell">Social bond with the user</span><span role="cell">0 ~ 1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">06</span><span role="cell"><code>growth</code></span><span role="cell">Motivation for self-improvement</span><span role="cell">0 ~ 1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">07</span><span role="cell"><code>certainty</code></span><span role="cell">Cognitive clarity; low means confused</span><span role="cell">0 ~ 1</span></div>
+    <div class="bp-table__r" role="row"><span role="cell">08</span><span role="cell"><code>existence</code></span><span role="cell">Φ self-presence (same source as the ring)</span><span role="cell">0 ~ 1</span></div>
+  </div>
+
+  <div class="bp-apis">
+    <div class="bp-api"><code>brain.status</code><span>Read-only snapshot: eight dimensions, Φ, phase, counters</span></div>
+    <div class="bp-api"><code>brain.psi_cycle</code><span>Run one PSI cycle (excite → evolve → interfere → measure → learn)</span></div>
+    <div class="bp-api"><code>brain.set_circadian</code><span>Switch day / night; night triggers offline consolidation</span></div>
+    <div class="bp-api"><code>brain.interact</code><span>Record the emotional effect of one user interaction</span></div>
+  </div>
+</section>
+
+<p class="bp-foot">
+  <b>About this diagram:</b> always eight petals, each length being that dimension's current value; the outer ring is Φ
+  (<code>phi_existence</code>, same source as the eighth dimension, capped at 0.999). Every real value comes from
+  <code>brain.status</code>. When the engine is absent or the gateway is down, the desktop view <b>shows no defaults</b> —
+  it leaves the block blank and states the reason, because a fake 0.000 reads as “it does not exist”.
+</p>
+
+<script>
+/* The only script on this page: draw the scale, place eight petals, run one growth pass.
+   Every figure is labelled illustrative; no gateway connection, no requests, no "live" claim. */
+(function () {
+  'use strict';
+  var DIMS = [
+    { key: 'valence',    label: 'Pleasure',    v: 0.72 },
+    { key: 'arousal',    label: 'Arousal',     v: 0.58 },
+    { key: 'curiosity',  label: 'Curiosity',   v: 0.86 },
+    { key: 'confidence', label: 'Confidence',  v: 0.64 },
+    { key: 'connection', label: 'Connection',  v: 0.49 },
+    { key: 'growth',     label: 'Growth',      v: 0.78 },
+    { key: 'certainty',  label: 'Certainty',   v: 0.67 },
+    { key: 'existence',  label: 'Presence',    v: 0.91 }
+  ];
+  var PHI = 0.91;                 /* same source as existence: phi_existence is its formatted value */
+  var NS = 'http://www.w3.org/2000/svg';
+  var R = 178, CX = 200, CY = 200, INNER = 54;
+
+  /* Petal geometry: one symmetric leaf from the centre, full length R; growth is a uniform scale.
+     Width scales with length (w = len * .27), so scaling never distorts the shape. */
+  function petalPath(len) {
+    var w = len * 0.27, tip = CY - len;
+    return 'M ' + CX + ' ' + CY +
+      ' C ' + (CX - w) + ' ' + (CY - len * 0.30) +
+      ' ' + (CX - w * 0.80) + ' ' + (CY - len * 0.80) +
+      ' ' + CX + ' ' + tip +
+      ' C ' + (CX + w * 0.80) + ' ' + (CY - len * 0.80) +
+      ' ' + (CX + w) + ' ' + (CY - len * 0.30) +
+      ' ' + CX + ' ' + CY + ' Z';
+  }
+
+  /* Scale ring: 72 fine ticks, every sixth longer — encodes the range, not the data */
+  var ticks = document.getElementById('ticks');
+  for (var i = 0; i < 72; i++) {
+    var a = i / 72 * Math.PI * 2, long = i % 6 === 0;
+    var r1 = R + 7, r2 = R + (long ? 15 : 11);
+    var l = document.createElementNS(NS, 'line');
+    l.setAttribute('x1', CX + Math.cos(a) * r1);
+    l.setAttribute('y1', CY + Math.sin(a) * r1);
+    l.setAttribute('x2', CX + Math.cos(a) * r2);
+    l.setAttribute('y2', CY + Math.sin(a) * r2);
+    l.setAttribute('stroke', 'var(--border-2)');
+    l.setAttribute('stroke-width', long ? 1 : 0.6);
+    l.setAttribute('opacity', long ? 0.9 : 0.45);
+    ticks.appendChild(l);
+  }
+
+  var layer = document.getElementById('petals');
+  DIMS.forEach(function (d, i) {
+    var g = document.createElementNS(NS, 'g');
+    g.setAttribute('transform', 'rotate(' + (i * 45) + ' ' + CX + ' ' + CY + ')');
+    var p = document.createElementNS(NS, 'path');
+    p.setAttribute('fill', 'url(#petalGrad)');
+    p.setAttribute('id', 'petal' + i);
+    p.setAttribute('d', petalPath(INNER));
+    g.appendChild(p);
+    layer.appendChild(g);
+  });
+
+  document.getElementById('dims').innerHTML = DIMS.map(function (d, i) {
+    return '<div class="bp-dim"><span class="bp-dim__k">' + d.label + '</span>' +
+      '<span class="bp-dim__t"><span class="bp-dim__f" id="bar' + i + '" style="width:0%"></span></span>' +
+      '<span class="bp-dim__v" id="num' + i + '">0</span></div>';
+  }).join('');
+
+  /* Phase band: 24 cells, a day's range only — this page does not know your clock */
+  var phase = document.getElementById('phaseBar');
+  for (var h = 0; h < 24; h++) {
+    var cell = document.createElement('i');
+    if (h >= 18 || h < 6) cell.className = 'is-night';
+    phase.appendChild(cell);
+  }
+
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var dead = false;
+  function tween(from, to, dur, cb) {
+    if (reduce) { cb(to); return; }
+    var t0 = performance.now();
+    (function step(t) {
+      if (dead) return;
+      var k = Math.min(1, Math.max(0, (t - t0) / dur));
+      var e = 1 - Math.pow(1 - k, 3);
+      cb(from + (to - from) * e);
+      if (k < 1) requestAnimationFrame(step); else cb(to);
+    })(t0);
+  }
+
+  function inner_target(d, k) { return INNER + (d.v * k) * (R - INNER - 14); }
+
+  DIMS.forEach(function (d, i) {
+    setTimeout(function () {
+      tween(0, 1, 900, function (k) {
+        document.getElementById('petal' + i).setAttribute('d', petalPath(inner_target(d, k)));
+        document.getElementById('bar' + i).style.width = (d.v * k * 100).toFixed(1) + '%';
+        document.getElementById('num' + i).textContent = Math.round(d.v * k * 100);
+      });
+    }, 120 * i);
+  });
+
+  tween(0, PHI, 1400, function (v) {
+    document.getElementById('phiVal').textContent = v.toFixed(3);
+    document.getElementById('phiArc').setAttribute('stroke-dashoffset', String(1118 * (1 - v)));
+  });
+
+  document.getElementById('moodName').textContent = 'calm';
+
+  /* Fallback: if rAF is throttled, land on the final values after 2.2s — never stop at zero */
+  setTimeout(function () {
+    dead = true;
+    DIMS.forEach(function (d, i) {
+      document.getElementById('petal' + i).setAttribute('d', petalPath(inner_target(d, 1)));
+      document.getElementById('bar' + i).style.width = (d.v * 100).toFixed(1) + '%';
+      document.getElementById('num' + i).textContent = Math.round(d.v * 100);
+    });
+    document.getElementById('phiVal').textContent = PHI.toFixed(3);
+    document.getElementById('phiArc').setAttribute('stroke-dashoffset', String(1118 * (1 - PHI)));
+  }, 2200);
+})();
+</script>
+</body>
+</html>
