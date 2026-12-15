@@ -1,0 +1,266 @@
+# cumulative-2026-12-16 交付清单（75450aa..e327ee6）
+
+- 基线提交：75450aa
+- 目标提交：e327ee6（feat(webui): 外壳 IA 收口到四组 ≤12 项 + 启动就绪即进）
+- 对比范围：`75450aa..e327ee6`（含两端之间的全部提交，共 11 个）
+- 当前分支：trae/agent-3870ef1d219d51dd（未 push）
+- 补丁：/workspace/Marguerite-sljsgaiv/cumulative-2026-12-16.patch
+- 补丁大小：1239715 字节（含二进制）
+- 补丁 SHA-256：7a30fb4d4ce73f1eb6d00d3cda92bb09ed0399c2087f0ec9809820e1d18ea7bf
+
+## 一、提交列表（时间正序）
+
+| # | 提交 | 日期 | 作者 | 标题 |
+|---|---|---|---|---|
+| 1 | 34bcde5 | 2026-12-16 | Marguerite Integration | feat(integration): 合并 Code Wiki 后端、官网版本/RPC 收口、桌面端花瓣设计体系与 pyengine P0 修复 |
+| 2 | 547ea59 | 2026-12-16 | traeagent | feat: update workspace |
+| 3 | 128f39a | 2026-12-16 | Marguerite Integration | style(webui): 桌面端三屏按瓣光规范重排（对话/超脑/概览） |
+| 4 | f29eca9 | 2026-12-16 | traeagent | feat: update workspace |
+| 5 | e1da356 | 2026-12-16 | traeagent | feat(website): 新增超脑页（八瓣花映射八维 / Φ 外环 / 进场生长）并首页按 site.html 重排 |
+| 6 | 41b4266 | 2026-12-16 | traeagent | feat: update workspace |
+| 7 | b397e3d | 2026-12-16 | traeagent | feat(webui): 移动端伴侣 PWA（manifest / SW / 离线壳 / 安装提示 + ≤560px 三视图单栏） |
+| 8 | ed8748f | 2026-12-16 | traeagent | feat: update workspace |
+| 9 | 0d0ade8 | 2026-12-16 | traeagent | fix(gateway): 静态托管为 .webmanifest 下发 application/manifest+json |
+| 10 | bfbf7cf | 2026-12-16 | traeagent | feat: update workspace |
+| 11 | e327ee6 | 2026-12-16 | traeagent | feat(webui): 外壳 IA 收口到四组 ≤12 项 + 启动就绪即进 |
+
+## 二、范围统计
+
+- 变更文件数：102
+- 状态分布：新增 58 / 修改 44 / 删除 0
+- 二进制文件：15 个（--binary 已包含）
+- 行统计：102 files changed, 21759 insertions(+), 671 deletions(-)
+
+## 三、diff 统计（git diff --stat）
+
+```
+ core/src/codeintel/index.rs                        |   43 +
+ core/src/codeintel/mod.rs                          |    5 +
+ core/src/codewiki/facts.rs                         | 1496 ++++
+ core/src/codewiki/mod.rs                           |   36 +
+ core/src/codewiki/model.rs                         |  279 +
+ core/src/codewiki/render.rs                        |  886 ++
+ core/src/codewiki/store.rs                         |  373 +
+ core/src/gateway/codewiki.rs                       |  215 +
+ core/src/gateway/methods.rs                        |   54 +
+ core/src/gateway/mod.rs                            |    2 +
+ core/src/gateway/protocol.rs                       |    5 +
+ core/src/gateway/server.rs                         |   20 +
+ core/src/lib.rs                                    |    2 +
+ desktop-pages.manifest.txt                         |  108 +
+ desktop-pages.patch                                | 1002 +++
+ final-integration.patch                            | 8511 ++++++++++++++++++++
+ manifest.txt                                       |  174 +
+ mobile-pwa.manifest.txt                            |   88 +
+ mobile-pwa.patch                                   | 1540 ++++
+ pwa-mime.manifest.txt                              |   37 +
+ pwa-mime.patch                                     |   38 +
+ pyengine/src/opensquilla/gateway/rpc_sandbox.py    |   37 +-
+ pyengine/tests/conftest.py                         |   32 +
+ pyengine/tests/test_gateway/test_router_boot.py    |   84 +-
+ .../tests/test_sandbox/test_rpc_sandbox_access.py  |   54 +
+ website-brain.manifest.txt                         |  149 +
+ website-brain.patch                                | 1102 +++
+ website/_verify.cjs                                |   14 +-
+ website/brain.en.html                              |  286 +
+ website/brain.html                                 |  287 +
+ website/index.en.html                              |   53 +-
+ website/index.html                                 |  170 +-
+ website/styles.css                                 |  265 +
+ webui/index.html                                   |   20 +-
+ webui/public/icons/icon-192.png                    |  Bin 0 -> 2421 bytes
+ webui/public/icons/icon-512.png                    |  Bin 0 -> 11959 bytes
+ webui/public/icons/icon-maskable-512.png           |  Bin 0 -> 7083 bytes
+ webui/public/manifest.webmanifest                  |   41 +
+ webui/public/media/avatar/done.mp4                 |  Bin 0 -> 12148 bytes
+ webui/public/media/avatar/done.poster.jpg          |  Bin 0 -> 2650 bytes
+ webui/public/media/avatar/error.mp4                |  Bin 0 -> 13727 bytes
+ webui/public/media/avatar/error.poster.jpg         |  Bin 0 -> 2649 bytes
+ webui/public/media/avatar/idle.mp4                 |  Bin 0 -> 12514 bytes
+ webui/public/media/avatar/idle.poster.jpg          |  Bin 0 -> 2662 bytes
+ webui/public/media/avatar/thinking.mp4             |  Bin 0 -> 11802 bytes
+ webui/public/media/avatar/thinking.poster.jpg      |  Bin 0 -> 2667 bytes
+ webui/public/media/avatar/waiting.mp4              |  Bin 0 -> 13041 bytes
+ webui/public/media/avatar/waiting.poster.jpg       |  Bin 0 -> 2839 bytes
+ webui/public/media/avatar/working.mp4              |  Bin 0 -> 11984 bytes
+ webui/public/media/avatar/working.poster.jpg       |  Bin 0 -> 2695 bytes
+ webui/public/offline.html                          |  136 +
+ webui/public/splash.html                           |   16 +-
+ webui/public/sw.js                                 |  209 +
+ webui/scripts/check-webui-colors.mjs               |    4 +
+ webui/src/App.sidebar-contract.test.ts             |   20 +-
+ webui/src/App.vue                                  |  105 +-
+ webui/src/app/useNavigation.ts                     |   19 +-
+ webui/src/assets/boot.css                          |   79 +-
+ webui/src/components/CommandPalette.test.ts        |    4 +-
+ webui/src/components/CommandPalette.vue            |   23 +-
+ webui/src/components/PwaCompanion.vue              |  298 +
+ webui/src/components/agent/AgentAvatar.test.ts     |  246 +
+ webui/src/components/agent/AgentAvatar.vue         |  490 ++
+ .../src/components/agent/agentAvatarStates.test.ts |   53 +
+ webui/src/components/agent/avatarStates.ts         |   90 +
+ webui/src/components/boot/BootOrchestra.vue        |  144 +-
+ webui/src/components/boot/bootSequence.test.ts     |   59 +
+ webui/src/components/boot/bootSequence.ts          |   32 +-
+ .../chat/AssistantMessage.avatar.test.ts           |   92 +
+ webui/src/components/chat/AssistantMessage.vue     |   28 +-
+ .../settings/SettingsExtensionsPanel.vue           |   14 +-
+ webui/src/components/shell/ModeSigil.vue           |   66 +
+ webui/src/components/shell/modeSigil.test.ts       |   43 +
+ webui/src/components/shell/modeSigil.ts            |   58 +
+ webui/src/composables/useAgentAvatarState.test.ts  |   51 +
+ webui/src/composables/useAgentAvatarState.ts       |   58 +
+ webui/src/composables/useTopbarAvatarPref.test.ts  |   93 +
+ webui/src/composables/useTopbarAvatarPref.ts       |   26 +
+ webui/src/locales/de.json                          |   25 +-
+ webui/src/locales/en.json                          |   25 +-
+ webui/src/locales/es.json                          |   25 +-
+ webui/src/locales/fr.json                          |   25 +-
+ webui/src/locales/ja.json                          |   25 +-
+ webui/src/locales/zh-Hans.json                     |   25 +-
+ webui/src/main.ts                                  |   13 +
+ webui/src/pwa/installPrompt.ts                     |   30 +
+ webui/src/pwa/pwa.test.ts                          |   52 +
+ webui/src/pwa/registerServiceWorker.ts             |   44 +
+ webui/src/router/nav.test.ts                       |  122 +-
+ webui/src/router/nav.ts                            |  134 +-
+ webui/src/router/sharedRoutes.ts                   |   36 +-
+ webui/src/stores/agentRun.test.ts                  |  105 +
+ webui/src/stores/agentRun.ts                       |  108 +
+ webui/src/styles/chat-view.css                     |  145 +
+ webui/src/styles/petal-shell.css                   |  141 +
+ webui/src/styles/petalTokens.contract.test.ts      |  128 +
+ webui/src/styles/tokens-petal.css                  |  210 +
+ webui/src/views/BrainView.vue                      |  547 +-
+ webui/src/views/ChatView.vue                       |   35 +-
+ webui/src/views/OverviewView.vue                   |  247 +-
+ webui/src/views/SplashView.test.ts                 |   43 +-
+ webui/src/views/SplashView.vue                     |   76 +-
+ 102 files changed, 21759 insertions(+), 671 deletions(-)
+```
+
+## 四、逐文件 SHA-256（目标提交 e327ee6 中的文件内容）
+
+| 状态 | 文件 | 字节 | SHA-256 |
+|---|---|---|---|
+| M | core/src/codeintel/index.rs | 22124 | 819583ac550e36f1b0708ac3059ef8a1477265cf27c9271b7710864bd9906fb4 |
+| M | core/src/codeintel/mod.rs | 2527 | 12114eec68e23e901a83fc1166fc1e95ee250c18bc616335b43754d75131abf5 |
+| A | core/src/codewiki/facts.rs | 49826 | dcb0740351c589b3aad1d4b26698e3cce8bfa7ec36530a72f9013dadfdb505da |
+| A | core/src/codewiki/mod.rs | 1887 | 933d619b5d1a0db96f9dc5430fd217ccd585ca9994436410d3e0d0cca1448d33 |
+| A | core/src/codewiki/model.rs | 9215 | 1c567ea7e02c41d99028212a0bb2fc9b527edf105f514c0c079cc693e5d5067d |
+| A | core/src/codewiki/render.rs | 30579 | d48969c278db8fdc36529048b47d74ba77dad3196cd27c5ce972b02933c5682b |
+| A | core/src/codewiki/store.rs | 13421 | 4be404ea1fbc4d978a69dd8c565eea9efe4005f89247390a78107e6eac75fb83 |
+| A | core/src/gateway/codewiki.rs | 7478 | d3ee9e4b68b0e9f6c1c44078ea6cd243e6562b49bb5d2fb0c35ca92117d8ac64 |
+| M | core/src/gateway/methods.rs | 173228 | 80f35ed5b95cbb6adc90d97c52793c58a239536ea46d77e0cef2d8560256f48b |
+| M | core/src/gateway/mod.rs | 3070 | 01fb441581dfab4868446e4b72cd092bab1b376250a780fecd55213a64d4ec5b |
+| M | core/src/gateway/protocol.rs | 40675 | 1f82bfe00c8135a26d66724ccee6a4f025e72fb1f8b826e2c131d8379f67b782 |
+| M | core/src/gateway/server.rs | 166252 | 0fce53b81049f64968ebf21c4e6dc05df92d82c590cadb2b900146b2b40e3631 |
+| M | core/src/lib.rs | 6326 | 4cc24276df39f1c22cc9a22b892c82d61024a17acbd81d413827c91935131662 |
+| A | desktop-pages.manifest.txt | 8162 | afaf4a25d1e6e8348b5134c215ee700f06c6beda62b711f03830e81f912f7b96 |
+| A | desktop-pages.patch | 32316 | 2178c0b45c0b4f9a9f3ea69c1e5713e8240b5da9efd1ce8ff63ca02f519d8660 |
+| A | final-integration.patch | 390957 | ed5b4d9716bd80cfe27dd39be771d7a7646304c79e879b9ad1756a308f1b0c08 |
+| A | manifest.txt | 11603 | 64a34674401d438f56b41d9c1fc99e5ad6e2fd5e11f9ad7f41b9c395db2bf3d2 |
+| A | mobile-pwa.manifest.txt | 8825 | 3b0a375cf481269ef7aab99eb27bde678590f7608d861dc11342f4697347f937 |
+| A | mobile-pwa.patch | 66369 | 447d812f1ab64f9888b592b99d368fde567ac622bd89b44ee0f667080c77dcc4 |
+| A | pwa-mime.manifest.txt | 4058 | f92f85fd1f70d9fb599518208c08880cef9acb9c1543bd2d2963572d8bd1e7e6 |
+| A | pwa-mime.patch | 1886 | f5ca0709cbf658aae2bc4b73c1f3680741dbcc85a6bc9a8a17c78ec12bbdfecc |
+| M | pyengine/src/opensquilla/gateway/rpc_sandbox.py | 50779 | 77b06240264be66cdb7bd9c58e2038415e53f11fed02cb07063575a38441e9f2 |
+| M | pyengine/tests/conftest.py | 24920 | 899cb79e281a6e5cc4f2bc386e2c1c3ac9927bc95084a2a4a9bc856d1e0574c3 |
+| M | pyengine/tests/test_gateway/test_router_boot.py | 107396 | 567493504143f1a6d319296461b045d43fa2682cbc9d7a76f867549414f308ca |
+| M | pyengine/tests/test_sandbox/test_rpc_sandbox_access.py | 95971 | 36d804725ec49d0b4571357d782d6621addb2d0650dab5e466318cf21ac6ee37 |
+| A | website-brain.manifest.txt | 10032 | 35ea2ddae463d7979608c12bee1f05d67b1a298deb2dd51133a5b2abe358f17b |
+| A | website-brain.patch | 65551 | 49a6898b935c3389841536da5ee710a537141910e51cef22127096ca2e371e21 |
+| M | website/_verify.cjs | 35297 | 46b7f359db19481995e079cb3dc11f58f64efdfb8893ddb471cc1a7da24f305a |
+| A | website/brain.en.html | 15763 | 48ae3161007257f5564440b834b538dbb917a14ec3cdca96fed455ebc3e96868 |
+| A | website/brain.html | 15765 | 0fb1793aae648313fe1840c5eb8f5cd85aab5c95404114e434b8eee4b8690fe8 |
+| M | website/index.en.html | 19926 | fac40e0dcb6a99630e56261c357177bc3712ab56381fd1c336fe68544d8d0d12 |
+| M | website/index.html | 162621 | e00a8422ff1ae8c5180dfb60a495f266bde6ceb18e7d8c4bee9c9193f473c7b3 |
+| M | website/styles.css | 122056 | 638ec2c95f3c1c12929e9e9cd1fb8cfbc7cdd40dd856d9a544ca8ff1d1a2d2e3 |
+| M | webui/index.html | 6249 | 686b625e15520e7f655992df35099e2a1367d190c62b8fff6e5632c5beda3794 |
+| A | webui/public/icons/icon-192.png | 2421 | 364aa5e6f978cff0cbee5688d7cb386f7cd5fc7de3f980d7309b54f6412db2ed |
+| A | webui/public/icons/icon-512.png | 11959 | 5098f902366839dc7eeea4ac1db6f439d5040f123fc2b5c44600cf1a51e4c9eb |
+| A | webui/public/icons/icon-maskable-512.png | 7083 | 6e19084d4d29121fc80557c6dc0c8e6988eed482f20f3a6a75e703176ea987eb |
+| A | webui/public/manifest.webmanifest | 1008 | 013abc82dc1a2a095598658e06cf71ae3fed32f7872c3870f02a6836083648a6 |
+| A | webui/public/media/avatar/done.mp4 | 12148 | 959107ac83f17ee3384695f27546c6784872da7674a5ff03ac53392d333048b3 |
+| A | webui/public/media/avatar/done.poster.jpg | 2650 | 245fbffa9c696c052f2d07d19df00d7bbb838c321a2b4f2bc9422539e4600b61 |
+| A | webui/public/media/avatar/error.mp4 | 13727 | a25d8b936857d73dc9cda6679b12ba6299c21bba5936b7d390d42d63471297bd |
+| A | webui/public/media/avatar/error.poster.jpg | 2649 | 4b6778b5421bca8920ee2c50cb94abaa1ce359548f52cd9c5c8cdefec5e55b86 |
+| A | webui/public/media/avatar/idle.mp4 | 12514 | 20d9fe707783cedc831770a43d56b791881e60dd17dac1f339d756fe4a281ddb |
+| A | webui/public/media/avatar/idle.poster.jpg | 2662 | d208840c20730eff21558ce0a1ad3c6ac5fe0c55aa150f858d0dd4c338593fed |
+| A | webui/public/media/avatar/thinking.mp4 | 11802 | 8c41933894339d386d49af7b9e39a81de5101160f2c9658bc6c4f15cf4288641 |
+| A | webui/public/media/avatar/thinking.poster.jpg | 2667 | dbc3169586c22342c235b9ccfed71b4a0a1997cc67546870ab851fca4dccac02 |
+| A | webui/public/media/avatar/waiting.mp4 | 13041 | 73f861011a61e26ef2971b96229a685b3b6aa4dc62c3995c242f6b843d7f8fa3 |
+| A | webui/public/media/avatar/waiting.poster.jpg | 2839 | ef97fed2f2e46de4c96516acfe3556ed9ade899e6bb5e656f5ba341aa04b907b |
+| A | webui/public/media/avatar/working.mp4 | 11984 | e6fe6577c756b20889048e78474f5c89b47b59e707e4ad2fbc87537e12fa9569 |
+| A | webui/public/media/avatar/working.poster.jpg | 2695 | c620eb26ba048c9b699018bdf9d361604026c60dd9529114b26fe72122eec2ec |
+| A | webui/public/offline.html | 4129 | ec1ab65a206c898d22860a2157bb13f287db75f98f18f6eb5bf636715daaa4fd |
+| M | webui/public/splash.html | 6628 | 8e8e68dc65235193b42ac5214e056e84ad977b962d7ae98e619e3d7a8790ad88 |
+| A | webui/public/sw.js | 8874 | 6c18af1ff11585d8ef2087786b0206dfb81a507093918f13f696624a6669dbed |
+| M | webui/scripts/check-webui-colors.mjs | 16560 | 1ca4fcc2ac03042d96742be04f04bb2b482fc8e7001462c6c9c31fbbbb69cd56 |
+| M | webui/src/App.sidebar-contract.test.ts | 5252 | 3083f2e6163f812388a9e626764e799fe835602b2da6fd14dcfc9120710414cd |
+| M | webui/src/App.vue | 99647 | ad01eb2b1ccc27af55fb3a76a8f6191f9e7f7d4971d48ef65e90fe7b0482be0b |
+| M | webui/src/app/useNavigation.ts | 2358 | 0e833c4e85294435250826892a3d2ad7965aa4558435922884a9ebf85bd0717f |
+| M | webui/src/assets/boot.css | 8287 | 23d24253a550b5cff77054f2b9619beb19785daf1722b61fb4ac2690ef2b31ac |
+| M | webui/src/components/CommandPalette.test.ts | 3676 | 945a7a23de2de4a00b423539f4f62c2b903afeb0ef12504095a125074c919632 |
+| M | webui/src/components/CommandPalette.vue | 42633 | abc33d0133963b8118491d7c30df133614cd08a691a6fca6cf7e479475459174 |
+| A | webui/src/components/PwaCompanion.vue | 8542 | 2c3edde749c6a93ae163ce1ec8fb26c592cb27d9b36a4ac70cd32140ea323840 |
+| A | webui/src/components/agent/AgentAvatar.test.ts | 8652 | 55ef136e5d4bdd453a907e234f20a62f56077fcf6a3a09b8593224d1b893d041 |
+| A | webui/src/components/agent/AgentAvatar.vue | 15332 | fce93b7d4c23995d51809f1c83782c1860d6bc2d7bbb5e345f9643ab7a8c7034 |
+| A | webui/src/components/agent/agentAvatarStates.test.ts | 2326 | 53bbfcd774e9ca57920b0485ec119f49752ff59a339aa59fbee2a654fba37893 |
+| A | webui/src/components/agent/avatarStates.ts | 4429 | ec956d7955f91e8b13f0fb364488732d111da4529f2d719c0045ab6c4a09569c |
+| M | webui/src/components/boot/BootOrchestra.vue | 10639 | 00e94171553910cef1197b67ae475f67461d4fff4d508241f0068f5a78beff7b |
+| A | webui/src/components/boot/bootSequence.test.ts | 2295 | 2f65d64f8685f7ce0ccfee080b848ecfb535076431df9184bf566bdda026f02b |
+| M | webui/src/components/boot/bootSequence.ts | 2400 | ddfcd6e73144e6e28b5636e9924a19351a7ef744b728d10607d64c15172ca865 |
+| A | webui/src/components/chat/AssistantMessage.avatar.test.ts | 3265 | 037751d37b56aacb4809b22374b4ecd4365af0a5049b77c0dbf096ce2bd1d7ef |
+| M | webui/src/components/chat/AssistantMessage.vue | 52543 | 6cf4102be9050907a2589d9262ff4cf62808908d27cd246b89cd94eb2bd03928 |
+| M | webui/src/components/settings/SettingsExtensionsPanel.vue | 11823 | 5d4d9acbf3d986c024448ed52df213ac30ddb93bb64f6d8b8c4bf26d6cb72912 |
+| A | webui/src/components/shell/ModeSigil.vue | 1901 | 6771b53284e85d1cdb248f8f71724afedfd1a009f4d906e4defd1c6e17d0e70f |
+| A | webui/src/components/shell/modeSigil.test.ts | 1652 | 4a61da23ba7ca39fb7ec8fd8153dcb5a574b9095f8edfe13530137a6a6fcd90a |
+| A | webui/src/components/shell/modeSigil.ts | 2658 | ab64f0474ffcd6cbfd97d9c8d25e0380f0e0dbd91e4c08562e5c6835ae26e9bd |
+| A | webui/src/composables/useAgentAvatarState.test.ts | 2237 | 21c67f3cfd185638efee5af72775f0c3cad111bff66300b86c051f56d2d4aa32 |
+| A | webui/src/composables/useAgentAvatarState.ts | 2446 | fc030896423db856403c3c8e3e21b143471cf875b2fe26136cb1e8aa9160d4a9 |
+| A | webui/src/composables/useTopbarAvatarPref.test.ts | 2984 | 5ff2fc55c82b91db296b6ffe15775f424cba1359ab946e8cdde0b7b0928b086b |
+| A | webui/src/composables/useTopbarAvatarPref.ts | 1278 | 4b2899b82b417776bdb522cbf47f1730a91e0f6bb00f7536101b15a816b551f9 |
+| M | webui/src/locales/de.json | 422605 | c92b980ce64eba3d3e00e1ba3438a8d72bc0dea63ceadb868e22ccc2a8457e5d |
+| M | webui/src/locales/en.json | 380023 | ae69554fc1a225c87f19e368a1e0001e26c9c448c9a5890f30490ccb4f28c3d0 |
+| M | webui/src/locales/es.json | 421671 | 2044a5b869c8c1e5238951337fef1b1ed0ef4b44980b8d2e5ebbda6ab478d6e6 |
+| M | webui/src/locales/fr.json | 432584 | e71c14f29d40f8b17f414ddbe8cf19c961e9150b3f6f614caa47079d70f6226a |
+| M | webui/src/locales/ja.json | 472225 | cee19286c0012fa00d87bd16e30b9d3f29dd615f43a7b28e7bd007247aca6680 |
+| M | webui/src/locales/zh-Hans.json | 372097 | fcfdd2655f82b2ba959ee6b6c94fd61ac66208c74be0fdf073608476e88b7488 |
+| M | webui/src/main.ts | 3988 | f0f2b277b6ae77088991c695a3cdbfa93f3143b08ef39c93dbee56f87e7a133e |
+| A | webui/src/pwa/installPrompt.ts | 1093 | 7986595ebac7cc113065a69b0732843d301a6c2c4d303fef32b2351eeb9a559b |
+| A | webui/src/pwa/pwa.test.ts | 1800 | db045b07516c3f4f064eb4bc95274ed7e9ece55dbe62ec8df31f6e7f12f6b036 |
+| A | webui/src/pwa/registerServiceWorker.ts | 1964 | 130f3e6dd6253f1685e10457637c8102fa1e484762443e960be6c57c14a9e06f |
+| M | webui/src/router/nav.test.ts | 9130 | 191d2595114478a50c9b9104480b8d6f28138f8a01a7824fc2d88acbbad6f26d |
+| M | webui/src/router/nav.ts | 12552 | 1a70c171c306654aff17cba781f66093a476e97779e794dc358899cfdc529601 |
+| M | webui/src/router/sharedRoutes.ts | 21475 | f677c861f7ee3541568b24f9c52f2391063187229be7a3062c47b1754665a9e1 |
+| A | webui/src/stores/agentRun.test.ts | 3533 | 5bbb359b0ef5b74dd8d7ac1894d1ab6bb4a989fca2f9f4dc5db88bad69c278e8 |
+| A | webui/src/stores/agentRun.ts | 4588 | 7d7d27cb2b4c1757b69b1e50be165e98245719cb88a1a586fa46aed3a10068d7 |
+| M | webui/src/styles/chat-view.css | 37679 | 09ca60af7583f7e83e79a61f47650d51dd89c21a82137d4e5946dfe00b01da35 |
+| A | webui/src/styles/petal-shell.css | 4969 | 3b0fe5e66046678a3ebf7f9e8079010ba3b3c8774930c0c74f5e54bbe1c378c9 |
+| A | webui/src/styles/petalTokens.contract.test.ts | 6319 | b33e98f05479bcda2226c78394a7ccb793af6ddce5787aa8d7e4fc63689cfc28 |
+| A | webui/src/styles/tokens-petal.css | 10413 | 0a7b53a292e5bb9bd3797bcb503eb234d256705dd62fe70e1f0c4156bc756146 |
+| M | webui/src/views/BrainView.vue | 19928 | 2378361dcba13b9e43755a545294cc999cafd42ba6ea92c905a213f14a1673bc |
+| M | webui/src/views/ChatView.vue | 216647 | 15055986e3d988c1316d08e848cce3e1aea89f3d681eda20ba91ffb78a787f62 |
+| M | webui/src/views/OverviewView.vue | 56485 | c092b5f34c7a78f7da30d57488892a10d2164955d707f896635fc16ea64380ff |
+| M | webui/src/views/SplashView.test.ts | 7679 | 87b9cef42bd780618e493b445ea9a53305cf74abe4465829739cd65dd3523f2a |
+| M | webui/src/views/SplashView.vue | 24742 | cfcbac1c646eec84cee674b0710141c73d6d35ae005bfceab1fa4a217b309a60 |
+
+## 五、补丁验证
+
+```
+$ rm -rf /tmp/mq-cumulative-check && git clone --no-hardlinks <repo> /tmp/mq-cumulative-check
+$ cd /tmp/mq-cumulative-check && git checkout 75450aa
+$ git apply --check --binary /workspace/Marguerite-sljsgaiv/cumulative-2026-12-16.patch
+APPLY_CHECK_BINARY_OK
+```
+
+- 结果：在基线 75450aa 的干净 clone 上 `git apply --check --binary` 通过（exit 0）。
+- 附加验证：在同一 clone 中实际 `git apply --binary` 后 `git write-tree` = `dcd75d78979ef256a4b5280fb16f8d743342e3a7`，与 `e327ee6^{tree}` 完全一致（TREE_MATCH_OK）。应用过程仅提示 72 行既有内容的 trailing whitespace，不阻断。
+
+## 六、未完成项 / 说明
+
+1. 只做了 `git apply --check --binary` 预检，未在检查 clone 中实际应用或构建（按任务要求“验证可应用”）。
+2. 未 push，未改动任何代码；本清单与补丁是工作区未跟踪交付物。
+3. 补丁范围是已提交历史 75450aa..e327ee6；工作区未跟踪文件（shell-ia.patch、shell-ia.manifest.txt、本补丁与清单自身）不在补丁内。
+4. 逐文件 SHA-256 是目标提交内 blob 的内容哈希；删除文件会标 DELETED（本次删除 0 个）。
