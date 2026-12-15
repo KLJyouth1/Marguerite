@@ -165,8 +165,11 @@
         <div
           v-if="!forkTransition && showConfirmedEmptySession"
           class="chat-empty"
+          role="status"
         >
-          {{ t('chat.noMessagesYet') }}
+          <!-- 瓣光 P2：等待态用「三点 + 一句真话」，不用假进度条铺满。 -->
+          <span class="chat-empty__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="chat-empty__text">{{ t('chat.noMessagesYet') }}</span>
         </div>
         <HistoryLoadSentinel
           v-if="!isNewChatLanding && !forkTransition"

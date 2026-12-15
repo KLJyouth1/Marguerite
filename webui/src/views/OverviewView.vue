@@ -1,5 +1,11 @@
 <template>
   <div class="ov-stage control-stage control-stage--spacious">
+    <!-- 瓣光 P2：页面标题层（眉标 + 页面题），与下方状态行形成「标题 → 状态 → 读数」的层级 -->
+    <header class="ov-head">
+      <p class="ov-eyebrow">OVERVIEW · STATUS</p>
+      <h1 class="ov-title">{{ t('sessions.overview.title') }}</h1>
+    </header>
+
     <!-- Status line: sits directly on the canvas (no card) per the chosen
          direction. Dot-glyph + word + inline counts left; freshness + actions
          right. The small ok-tinted glyph chip is the one warm accent. -->
@@ -105,10 +111,16 @@
 
     <section id="overview-health" class="health-findings" :aria-label="t('sessions.overview.healthFindings')">
       <template v-if="healthLoading">
-        <article class="health-empty control-card">{{ t('sessions.overview.loadingHealth') }}</article>
+        <article class="health-empty control-card" role="status">
+          <span class="health-empty__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>{{ t('sessions.overview.loadingHealth') }}</span>
+        </article>
       </template>
       <template v-else-if="groupedFindings.length === 0">
-        <article class="health-empty control-card">{{ t('sessions.overview.noFindings') }}</article>
+        <article class="health-empty control-card" role="status">
+          <span class="health-empty__dots health-empty__dots--calm" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>{{ t('sessions.overview.noFindings') }}</span>
+        </article>
       </template>
       <template v-else>
         <section
@@ -1384,6 +1396,198 @@ function gatewayContextUrl(): string {
 .health-empty {
   color: var(--text-muted);
   padding: var(--sp-4);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   瓣光 P2 · 概览屏重排
+   ----------------------------------------------------------------------------
+   层级：页面题（L0 画布）→ 状态行（一条 hairline 收口）→ KPI（L2 层 + 瓣角）
+   → 环境读数（脚注）。间距 4px 基网格，颜色/圆角/时长全部走 --mv-* 令牌，
+   不新增品牌色（守卫：check-webui-colors / check-webui-radius / check-webui-motion）。
+   ══════════════════════════════════════════════════════════════════════════ */
+.ov-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mv-sp-1);
+  padding-bottom: var(--mv-sp-2);
+}
+.ov-eyebrow {
+  color: var(--mv-text-ghost);
+  font-family: var(--mv-font-mono);
+  font-size: var(--mv-fs-micro);
+  letter-spacing: var(--mv-track-eyebrow);
+  margin: 0;
+  text-transform: uppercase;
+}
+.ov-title {
+  font-family: var(--mv-font-display);
+  font-size: var(--mv-fs-2xl);
+  font-weight: 500;
+  letter-spacing: var(--mv-track-display);
+  line-height: var(--mv-lh-tight);
+  margin: 0;
+}
+
+/* 状态行从「卡片」降为「一条读数」：hairline 收口，不和 KPI 抢层级。 */
+.ov-statusline {
+  border-bottom: 1px solid var(--mv-hairline);
+  padding-bottom: var(--mv-sp-3);
+}
+.ov-status-glyph {
+  border-radius: var(--mv-r-sm);
+  height: var(--mv-sp-6);
+  width: var(--mv-sp-6);
+}
+.ov-status-word {
+  font-size: var(--mv-fs-xl);
+  font-weight: 500;
+}
+.ov-count {
+  font-size: var(--mv-fs-sm);
+}
+.ov-freshness,
+.ov-rerun {
+  font-size: var(--mv-fs-xs);
+}
+
+/* KPI：L2「层」+ 瓣角，数字用 display 族 + 等宽数字，避免刷新时整行抖动。 */
+.ov-kpis > .control-stat {
+  background: var(--mv-lamina);
+  border: 1px solid var(--mv-hairline);
+  border-radius: var(--mv-petal);
+  box-shadow: var(--mv-elev-1);
+  transition:
+    background var(--mv-dur-fast) var(--mv-ease-standard),
+    border-color var(--mv-dur-fast) var(--mv-ease-standard);
+}
+.ov-kpis > .control-stat:hover {
+  border-color: var(--mv-hairline-strong);
+}
+.ov-kpis .control-stat__label {
+  color: var(--mv-text-low);
+  font-size: var(--mv-fs-xs);
+  letter-spacing: var(--mv-track-eyebrow);
+}
+.ov-kpis .control-stat__value {
+  font-family: var(--mv-font-display);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--mv-lh-tight);
+}
+.ov-kpis .control-stat__hint {
+  color: var(--mv-text-ghost);
+  font-family: var(--mv-font-mono);
+  font-size: var(--mv-fs-micro);
+}
+
+/* 环境读数：脚注语态，等宽 + 小一号，不做成第二排卡片。 */
+.ov-readout {
+  border-top: 1px solid var(--mv-hairline);
+  padding-top: var(--mv-sp-2);
+}
+.ov-readout__kv b {
+  color: var(--mv-text-ghost);
+  font-size: var(--mv-fs-micro);
+  letter-spacing: var(--mv-track-eyebrow);
+}
+.ov-readout__kv code {
+  color: var(--mv-text-low);
+  font-size: var(--mv-fs-micro);
+}
+
+/* 门禁发现：卡片抬到 L2 层并换瓣角；组头和读数用同一套小号眉标。 */
+.health-finding {
+  background: var(--mv-lamina);
+  border-color: var(--mv-hairline);
+  border-radius: var(--mv-petal);
+  box-shadow: var(--mv-elev-1);
+  transition: border-color var(--mv-dur-fast) var(--mv-ease-standard);
+}
+.health-finding:hover {
+  border-color: var(--mv-hairline-strong);
+}
+.health-finding-group__header {
+  border-bottom-color: var(--mv-hairline);
+}
+.health-finding-group__header h2 {
+  font-family: var(--mv-font-display);
+  font-weight: 500;
+}
+.health-finding__title {
+  font-family: var(--mv-font-display);
+  font-weight: 500;
+}
+.health-finding__meta {
+  letter-spacing: var(--mv-track-eyebrow);
+}
+.health-evidence span {
+  font-family: var(--mv-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 空态 =「三点 + 一句真话」：加载中走心跳（accent），无发现走成功色（ok）
+   且不脉冲，避免「没有发现」被读成「还在跑」。文案照旧来自 i18n。 */
+.health-empty {
+  align-items: center;
+  animation: ov-rise var(--mv-dur-enter) var(--mv-ease-out) both;
+  background: color-mix(in srgb, var(--mv-lamina) 42%, transparent);
+  border: 1px dashed var(--mv-hairline-strong);
+  border-radius: var(--mv-petal);
+  color: var(--mv-text-low);
+  display: flex;
+  font-size: var(--mv-fs-sm);
+  gap: var(--mv-sp-3);
+  padding: var(--mv-sp-5) var(--mv-sp-4);
+}
+.health-empty__dots {
+  display: inline-flex;
+  flex: none;
+  gap: var(--mv-sp-1);
+}
+.health-empty__dots i {
+  animation: ov-dot var(--mv-dur-beat) var(--mv-ease-standard) infinite;
+  background: var(--mv-chan-accent);
+  border-radius: var(--mv-r-pill);
+  display: block;
+  height: var(--mv-sp-1);
+  opacity: 0.35;
+  width: var(--mv-sp-1);
+}
+.health-empty__dots i:nth-child(2) { animation-delay: var(--mv-dur-fast); }
+.health-empty__dots i:nth-child(3) { animation-delay: var(--mv-dur-base); }
+.health-empty__dots--calm i {
+  animation: none;
+  background: var(--mv-chan-ok);
+  opacity: 0.6;
+}
+
+@keyframes ov-dot {
+  0%,
+  100% {
+    opacity: 0.28;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes ov-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--mv-sp-1));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .health-empty,
+  .health-empty__dots i {
+    animation: none;
+  }
 }
 
 @media (max-width: 980px) {

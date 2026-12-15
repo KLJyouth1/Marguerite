@@ -1232,6 +1232,112 @@
   display: none !important;
 }
 
+/* ══════════════════════════════════════════════════════════════════════════
+   瓣光 P2 · 对话屏重排（桌面端页面重排）
+   ----------------------------------------------------------------------------
+   只改主布局的间距、层级、空态与动效，不动结构、数据流与阅读列契约：
+   `.msg-ai` 的 margin 与 `--chat-gutter` 一个字都不改（守卫：
+   chat-reading-column.contract.test.ts）。颜色 / 圆角 / 时长全部走 --mv-* 令牌，
+   不新增品牌色（守卫：check-webui-colors / check-webui-radius / check-webui-motion）。
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* L1「台」：对话面板是主内容层，按三层空间抬到 desk 层，圆角随面板档。 */
+.chat {
+  background: var(--mv-desk);
+  border-color: var(--mv-hairline);
+  border-radius: var(--mv-r-panel);
+  box-shadow: var(--mv-elev-1);
+}
+
+.chat-body {
+  background: var(--mv-desk);
+}
+
+/* 呼吸节奏：行间距从 4px 提到 12px（4px 基网格），历史不再挤成一条灰带。 */
+.chat-thread {
+  gap: var(--mv-sp-3);
+}
+
+/* 空态 =「三点 + 一句真话」：可等待的等待态，不铺假骨架条。
+   虚线上缘 + 瓣角，与「卡片」区分开——它是一句提示，不是一块内容。 */
+.chat-empty {
+  align-items: center;
+  animation: chat-empty-rise var(--mv-dur-enter) var(--mv-ease-out) both;
+  background: color-mix(in srgb, var(--mv-lamina) 42%, transparent);
+  border: 1px dashed var(--mv-hairline-strong);
+  border-radius: var(--mv-petal);
+  color: var(--mv-text-low);
+  display: flex;
+  font-size: var(--mv-fs-sm);
+  gap: var(--mv-sp-3);
+  justify-content: center;
+  margin-inline: auto;
+  margin-top: var(--mv-sp-4);
+  max-width: 47.5rem;
+  padding: var(--mv-sp-5) var(--mv-sp-4);
+  text-align: start;
+}
+
+.chat-empty__dots {
+  display: inline-flex;
+  flex: none;
+  gap: var(--mv-sp-1);
+}
+
+.chat-empty__dots i {
+  animation: chat-empty-dot var(--mv-dur-beat) var(--mv-ease-standard) infinite;
+  background: var(--mv-chan-accent);
+  border-radius: var(--mv-r-pill);
+  display: block;
+  height: var(--mv-sp-1);
+  opacity: 0.35;
+  width: var(--mv-sp-1);
+}
+
+.chat-empty__dots i:nth-child(2) {
+  animation-delay: var(--mv-dur-fast);
+}
+
+.chat-empty__dots i:nth-child(3) {
+  animation-delay: var(--mv-dur-base);
+}
+
+/* 心跳（1800ms）只给「正在发生」；两个周期刻意不成整数比。 */
+@keyframes chat-empty-dot {
+  0%,
+  100% {
+    opacity: 0.28;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes chat-empty-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--mv-sp-1));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 落地页：标题块与输入胶囊之间用「呼吸」档，不再贴边。 */
+.chat--new-landing {
+  gap: var(--mv-sp-5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-empty,
+  .chat-empty__dots i {
+    animation: none;
+  }
+}
+
 /* Mobile */
 @media (max-width: 768px) {
   /* 手机上左侧 minimap 轨道隐藏，`.chat-thread` 自己带 0.75rem 横向 padding，
