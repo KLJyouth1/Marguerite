@@ -81,7 +81,7 @@ export const sharedRoutes: RouteRecordRaw[] = [
       return defaultRootRedirect()
     },
   },
-  { path: '/chat',      name: 'chat',      component: ChatView,      meta: { title: 'Chat', group: 'Work', icon: 'chat', nav: 'primary', navOrder: 10, platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'chat' } },
+  { path: '/chat',      name: 'chat',      component: ChatView,      meta: { title: 'Chat', group: 'Work', icon: 'chat', navOrder: 10, platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'chat' } },
   // Draft state: a clean composer with no session key until the first send.
   { path: '/chat/new',  name: 'chat-new',  component: ChatView,      meta: { title: 'Chat', group: 'Work', icon: 'chat', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'chat' } },
   // Task workspace: the delivery-pipeline surface (steps + deliverables +
@@ -97,7 +97,7 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // Status and Usage share the Overview destination. Runtime logs remain a
   // kept-alive diagnostic deep link rather than a peer navigation tab.
   { path: '/overview',  name: 'overview',  component: OverviewHubView, meta: { title: 'Status', titleKey: 'nav.status', icon: 'home', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'overview-hub' } },
-  { path: '/usage',     name: 'usage',     component: OverviewHubView, meta: { title: 'Usage', group: 'Work', icon: 'usage', nav: 'primary', navOrder: 60, navLabelKey: 'nav.viewUsage', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'overview-hub' } },
+  { path: '/usage',     name: 'usage',     component: OverviewHubView, meta: { title: 'Usage', group: 'Observe', icon: 'usage', nav: 'primary', navOrder: 60, navLabelKey: 'nav.viewUsage', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'overview-hub' } },
   { path: '/logs',      name: 'logs',      component: LogsView, meta: { title: 'Logs', group: 'Observe', icon: 'logs', platforms: ['web', 'desktop'], keepAlive: true } },
   // Approvals retired as a front-end destination: the pending queue resolves
   // inline in the chat transcript (ApprovalCard) and via the topbar interrupt
@@ -128,7 +128,7 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // ── 自进化 ──
   // 两级闭环：元智能体（监控→诊断→规划→沙箱裁决→版本，提案须人工批准）+ prompt 自进化历史。
   // 归入 Observe 观测诊断分组（与引擎健康/共享大脑同组：都在回答「这套系统现在怎么样」）。
-  { path: '/evolve', name: 'evolve', component: EvolveView, meta: { title: 'Evolve', group: 'Observe', icon: 'sparkles', nav: 'primary', navOrder: 82, platforms: ['web', 'desktop'], keepAlive: true } },
+  { path: '/evolve', name: 'evolve', component: EvolveView, meta: { title: 'Evolve', group: 'Observe', icon: 'sparkles', navOrder: 82, platforms: ['web', 'desktop'], keepAlive: true } },
   // ── 插件市场 ──
   // 插件现在是独立的管理页（列表/详情/新增/编辑/删除/启停/适配），
   // 因此进入 Settings 折叠组，作为与 MCP / 工具 / 技能并列的一站式扩展入口。
@@ -147,12 +147,12 @@ export const sharedRoutes: RouteRecordRaw[] = [
   { path: '/engine', name: 'engine', component: EngineHealthView, meta: { title: 'Engine Health', group: 'Observe', icon: 'gauge', nav: 'primary', navOrder: 84, platforms: ['web', 'desktop'] } },
   // ── MCP 服务器 / 工具 / 插件进程独立管理页（mcp.servers.* + mcp.tools.list + plugins.mcp.*）──
   // 与 /engine 同组，navOrder 紧随其后（84.5），避免重排既有条目。
-  { path: '/mcp', name: 'mcp', component: McpView, meta: { title: 'MCP', titleKey: 'mcp.page.title', group: 'Observe', icon: 'plugin', nav: 'primary', navOrder: 84.5, navLabelKey: 'nav.mcp', platforms: ['web', 'desktop'] } },
+  { path: '/mcp', name: 'mcp', component: McpView, meta: { title: 'MCP', titleKey: 'mcp.page.title', group: 'Observe', icon: 'plugin', navOrder: 84.5, navLabelKey: 'nav.mcp', platforms: ['web', 'desktop'] } },
   // ── 工具管理（tools.catalog + tools.patch.get/set）──
   // 内置工具与 MCP 工具的统一清单：搜索、来源筛选、逐项启停（下一轮生效）。
-  { path: '/tools', name: 'tools', component: ToolsView, meta: { title: 'Tools', titleKey: 'tools.page.title', group: 'Operate', icon: 'boxes', nav: 'primary', navOrder: 86.5, navLabelKey: 'nav.tools', platforms: ['web', 'desktop'], keepAlive: true } },
+  { path: '/tools', name: 'tools', component: ToolsView, meta: { title: 'Tools', titleKey: 'tools.page.title', group: 'Operate', icon: 'boxes', navOrder: 86.5, navLabelKey: 'nav.tools', platforms: ['web', 'desktop'], keepAlive: true } },
   // ── Ops 运维面板（ops.* 只读 RPC：主机/状态/文件/日志/进程）── 归入 Observe 观测诊断分组。
-  { path: '/ops', name: 'ops', component: OpsView, meta: { title: 'Ops', group: 'Observe', icon: 'terminal', nav: 'primary', navOrder: 87, platforms: ['web', 'desktop'] } },
+  { path: '/ops', name: 'ops', component: OpsView, meta: { title: 'Ops', group: 'Observe', icon: 'terminal', navOrder: 87, platforms: ['web', 'desktop'] } },
   // ── Harness 运行台账（harness.ledger.status/query/replay + skills.coverage）──
   // 只读呈现真实运行证据：KPI / 条目时间线 / replay 摘要 / 技能覆盖。
   // 归入 Observe 观测诊断分组（回答「这些运行为什么这么慢、成功率如何」）。
@@ -161,47 +161,47 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // 回答「蜂群 / 专家团 / 子智能体 / 主智能体该怎么组合」：DAG + 有限资源 + 验证闸门
   // 三条物理规则下的确定性蒙特卡洛，用显式判据裁决，并把台账里的真实运行做反事实回放。
   // 与 /harness（运行证据）、/team-board（谁在做什么）同组互补，排在两者之间。
-  { path: '/tactics', name: 'tactics', component: TacticsView, meta: { title: 'Tactical rehearsal', titleKey: 'tactics.title', group: 'Observe', icon: 'swarm', nav: 'primary', navOrder: 96, navLabelKey: 'tactics.title', platforms: ['web', 'desktop'], keepAlive: true } },
+  { path: '/tactics', name: 'tactics', component: TacticsView, meta: { title: 'Tactical rehearsal', titleKey: 'tactics.title', group: 'Observe', icon: 'swarm', navOrder: 96, navLabelKey: 'tactics.title', platforms: ['web', 'desktop'], keepAlive: true } },
   // ── 团队看板（team.members：成员状态 / 当前步骤 / 工具调用 / token 消耗）──
   // 只读呈现当前会话里每个团队成员的动向（回答「谁在做什么」），
   // 归入 Observe 观测诊断分组，与 /harness（运行台账）同组互补。
   // 不设 keepAlive：轮询只在视图挂载期间运行，离开路由即卸载并清理定时器。
-  { path: '/team-board', name: 'team-board', component: TeamBoardView, meta: { title: 'Team board', titleKey: 'team.board.title', group: 'Observe', icon: 'agents', nav: 'primary', navOrder: 97, navLabelKey: 'team.board.title', platforms: ['web', 'desktop'] } },
+  { path: '/team-board', name: 'team-board', component: TeamBoardView, meta: { title: 'Team board', titleKey: 'team.board.title', group: 'Observe', icon: 'agents', navOrder: 97, navLabelKey: 'team.board.title', platforms: ['web', 'desktop'] } },
   // ── 我的文件（产物中心）── 跨会话聚合 artifacts.list { allSessions: true }。
   // 归入 Work 分组：与任务工作区同为「交付物在哪」的视图。
   { path: '/artifacts', name: 'artifacts', component: ArtifactsView, meta: { title: 'My files', titleKey: 'artifacts.title', group: 'Work', icon: 'folder', nav: 'primary', navOrder: 38, navLabelKey: 'artifacts.navLabel', platforms: ['web', 'desktop'], keepAlive: true } },
   // ── 用户规则编辑器（rules.list/get/save/delete，Rust-first）──
   // 规则是「每轮都注入的硬约束」，与技能（按需加载的流程）不同。
   // 归入 Settings 系统/能力分组。
-  { path: '/rules', name: 'rules', component: RulesView, meta: { title: 'Rules', titleKey: 'rules.title', group: 'Settings', icon: 'listChecks', nav: 'primary', navOrder: 96, navLabelKey: 'rules.navLabel', platforms: ['web', 'desktop'] } },
+  { path: '/rules', name: 'rules', component: RulesView, meta: { title: 'Rules', titleKey: 'rules.title', group: 'Settings', icon: 'listChecks', navOrder: 96, navLabelKey: 'rules.navLabel', platforms: ['web', 'desktop'] } },
   // ── 记忆一等页（设置 → 记忆 的六块面板提升为独立目的地，与 /rules 并列）──
   // 与规则的分工：规则是「每轮注入的硬约束」，记忆是跨项目知识 / 分层记忆 /
   // 画像 / 专家 / 导入流水线。navOrder 95 在 Settings 组内唯一（harness 的 95
   // 属于 Observe 组，组内排序互不影响），排在 control-center(93) 与 rules(96) 之间。
   { path: '/memory', name: 'memory', component: MemoryView, meta: { title: 'Memory', titleKey: 'memoryPage.title', group: 'Settings', icon: 'user', nav: 'primary', navOrder: 95, navLabelKey: 'memoryPage.navLabel', platforms: ['web', 'desktop'], keepAlive: true } },
   // ── 智能体与专家中心（预设智能体/专家库/蜂群规格）── 归入 Settings 系统/能力分组。
-  { path: '/expert-center', name: 'expert-center', component: ExpertCenterView, meta: { title: 'Expert Center', group: 'Settings', icon: 'listChecks', nav: 'primary', navOrder: 85, platforms: ['web', 'desktop'] } },
+  { path: '/expert-center', name: 'expert-center', component: ExpertCenterView, meta: { title: 'Expert Center', group: 'Settings', icon: 'listChecks', navOrder: 85, platforms: ['web', 'desktop'] } },
   // ── 内置工作区编辑器（文件树 + 多标签文本编辑）── 归入 Operate 执行工具分组。
   { path: '/editor', name: 'editor', component: WorkspaceEditorView, meta: { title: 'Editor', group: 'Operate', icon: 'fileCode', nav: 'primary', navOrder: 86, platforms: ['web', 'desktop'] } },
   // ── 浏览器驾驶舱（CDP 操控 / JS 控制台 / 截图点击 / 无障碍树）── 归入 Operate 执行工具分组。
-  { path: '/browser-cockpit', name: 'browser-cockpit', component: BrowserCockpitView, meta: { title: 'Browser Cockpit', group: 'Operate', icon: 'appWindow', nav: 'primary', navOrder: 88, platforms: ['web', 'desktop'] } },
+  { path: '/browser-cockpit', name: 'browser-cockpit', component: BrowserCockpitView, meta: { title: 'Browser Cockpit', group: 'Operate', icon: 'appWindow', navOrder: 88, platforms: ['web', 'desktop'] } },
   // ── 应用自控（本应用 DOM 的语义化操控 + 全路由巡检）── 归入 Operate 执行工具分组。
   // 与 /computer-use（像素级键鼠）、/browser-cockpit（外部 CDP）互补：
   // 这一层直接寻址 data-testid / 无障碍名，稳定、可断言、可批量巡检。
-  { path: '/app-control', name: 'app-control', component: AppControlView, meta: { title: 'App Control', group: 'Operate', icon: 'cursor', nav: 'primary', navOrder: 91, platforms: ['web', 'desktop'] } },
+  { path: '/app-control', name: 'app-control', component: AppControlView, meta: { title: 'App Control', group: 'Operate', icon: 'cursor', navOrder: 91, platforms: ['web', 'desktop'] } },
   // ── 企业协同 / SSH + 能力中心 / 设置总览 ──
   { path: '/terminal', name: 'terminal', component: TerminalView, meta: { title: 'Terminal', group: 'Operate', icon: 'command', nav: 'primary', navOrder: 89, platforms: ['web', 'desktop'] } },
-  { path: '/ssh-collab', name: 'ssh-collab', component: SshCollabView, meta: { title: 'SSH Collab', group: 'Operate', icon: 'collab', nav: 'primary', navOrder: 90, platforms: ['web', 'desktop'] } },
-  { path: '/capabilities-hub', name: 'capabilities-hub', component: CapabilitiesHubView, meta: { title: 'Capabilities Hub', group: 'Settings', icon: 'capabilities', nav: 'primary', navOrder: 92, platforms: ['web', 'desktop'] } },
+  { path: '/ssh-collab', name: 'ssh-collab', component: SshCollabView, meta: { title: 'SSH Collab', group: 'Operate', icon: 'collab', navOrder: 90, platforms: ['web', 'desktop'] } },
+  { path: '/capabilities-hub', name: 'capabilities-hub', component: CapabilitiesHubView, meta: { title: 'Capabilities Hub', group: 'Settings', icon: 'capabilities', navOrder: 92, platforms: ['web', 'desktop'] } },
   // ── 智能中枢（模式切换 / BloomSpec / 三层缓存 / 能力矩阵 统一仪表）──
-  { path: '/control-center', name: 'control-center', component: ControlCenterView, meta: { title: 'Control Center', group: 'Settings', icon: 'mode', nav: 'primary', navOrder: 93, platforms: ['web', 'desktop'], keepAlive: true } },
+  { path: '/control-center', name: 'control-center', component: ControlCenterView, meta: { title: 'Control Center', group: 'Settings', icon: 'mode', navOrder: 93, platforms: ['web', 'desktop'], keepAlive: true } },
   // ── 本地模型中心（聚合下载源 + 系统推荐 + 一键部署/启停 + 本地/云路由标记）──
-  { path: '/local-models', name: 'local-models', component: LocalModelsView, meta: { title: 'Local Models', group: 'Operate', icon: 'mode', nav: 'primary', navOrder: 94, platforms: ['web', 'desktop'], keepAlive: true } },
-  { path: '/knowledge', name: 'knowledge', component: KnowledgePagesView, meta: { title: 'Knowledge', group: 'Settings', icon: 'knowledge', nav: 'primary', navOrder: 88, platforms: ['web', 'desktop'] } },
+  { path: '/local-models', name: 'local-models', component: LocalModelsView, meta: { title: 'Local Models', group: 'Operate', icon: 'mode', navOrder: 94, platforms: ['web', 'desktop'], keepAlive: true } },
+  { path: '/knowledge', name: 'knowledge', component: KnowledgePagesView, meta: { title: 'Knowledge', group: 'Settings', icon: 'knowledge', navOrder: 88, platforms: ['web', 'desktop'] } },
   // ── 岛屿工作空间（智能体运行的 3D 可视化）──
   // 建筑语义：主堡=会话运行态、工坊=工具调用、哨所=子代理、仓库=产物、灯塔=路由策略、栈桥=计划进度。
   // 与 /task 同属 Work 分组（都是「任务怎么在跑」的视图），紧随任务工作区之后。
-  { path: '/island', name: 'island', component: IslandView, meta: { title: 'Island', titleKey: 'island.title', group: 'Work', icon: 'blocks', nav: 'primary', navOrder: 37, navLabelKey: 'island.title', platforms: ['web', 'desktop'], keepAlive: true } },
+  { path: '/island', name: 'island', component: IslandView, meta: { title: 'Island', titleKey: 'island.title', group: 'Work', icon: 'blocks', navOrder: 37, navLabelKey: 'island.title', platforms: ['web', 'desktop'], keepAlive: true } },
   // ── 岛屿开放世界 MVP（空间兼游戏：WASD 漫游 3D 岛 + 真实引擎 RPC 绑定 + 委托/编队/称号/天气）──
   // 娱乐/实验性质，归 Extras 扩展组；与既有 /island（运行事件→建筑可视化）互不干扰。
   { path: '/island-game', name: 'island-game', component: IslandGameView, meta: { title: 'Island Game', titleKey: 'islandGame.title', group: 'Extras', icon: 'play', navLabelKey: 'islandGame.navLabel', platforms: ['web', 'desktop'] } },

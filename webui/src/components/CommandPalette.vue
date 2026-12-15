@@ -93,7 +93,7 @@ import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
 import { useDialogA11y } from '@/composables/useDialogA11y'
 import { useBgm } from '@/composables/useBgm'
-import { getGroupedNavigation, getWorkNavigationSection } from '@/router/nav'
+import { getGroupedNavigation, getPaletteNavigation, getWorkNavigationSection } from '@/router/nav'
 import { useRpcStore } from '@/stores/rpc'
 import { useActiveMode, switchActiveMode } from '@/composables/useActiveMode'
 import { useFreshTaskDraft } from '@/composables/useFreshTaskDraft'
@@ -224,12 +224,11 @@ const allCommands = computed<Command[]>(() => {
   // palette tracks the route taxonomy instead of a hardcoded path list (which
   // silently dropped promoted routes and double-listed demoted ones).
   for (const item of getWorkNavigationSection()) {
-    const searchAliases = item.path === '/usage' ? ' usage 用量' : ''
     out.push({
       id: `nav:${item.path}`,
       title: item.title,
       icon: item.icon,
-      keywords: `${item.title} ${item.path}${searchAliases}`.toLowerCase(),
+      keywords: `${item.title} ${item.path}`.toLowerCase(),
       group: 'Work',
       run: navTo(item.path),
     })
@@ -287,6 +286,24 @@ const allCommands = computed<Command[]>(() => {
         run: navTo(item.path),
       })
     }
+  }
+
+  // 外壳 IA 收口后，侧栏只保留四组 ≤12 个主位。这里用完整路由索引补齐所有
+  // 没有 `meta.group` 的深链（/sessions、/agents、/graph、/overview …），
+  // 保证「收起的入口 = 命令面板可达」而不是变成死链。按 id 去重。
+  for (const item of getPaletteNavigation()) {
+    const id = `nav:${item.path}`
+    if (known.has(id)) continue
+    known.add(id)
+    const searchAliases = item.path === '/usage' ? ' usage 用量' : ''
+    out.push({
+      id,
+      title: item.title,
+      icon: item.icon,
+      keywords: `${item.title} ${item.path}${searchAliases}`.toLowerCase(),
+      group: item.group,
+      run: navTo(item.path),
+    })
   }
 
   // The Channels hub entry opens the workspace; this separate action lands in

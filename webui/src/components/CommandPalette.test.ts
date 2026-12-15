@@ -72,7 +72,9 @@ describe('CommandPalette navigation commands', () => {
     await search(el, '用量')
     expect(Array.from(el.querySelectorAll('.cmdp-option__label')).map(node => node.textContent))
       .toEqual(['View usage'])
-    expect(el.querySelector('.cmdp-group-label')?.textContent).toBe('Work')
+    // 2026-12-16 IA 收口：/usage 归入 Observe（观测）分组，不再挂在 Work 下。
+    expect(el.querySelector('.cmdp-group-label')?.textContent)
+      .toBe(i18n.global.t('nav.groupMonitor'))
   })
 
   // Gap4: the mode command kind must use the canonical hyphen form so the

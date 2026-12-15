@@ -200,67 +200,9 @@ html[data-boot='off'] #mq-boot {
   animation-delay: 220ms;
 }
 
-.mq-boot-bar {
-  width: 168px;
-  height: 3px;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-  animation: mq-boot-enter var(--dur-enter) var(--ease-out) both;
-  animation-delay: 280ms;
-}
-
-.mq-boot-bar > span {
-  display: block;
-  width: 42%;
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--accent) 55%, transparent),
-    var(--accent)
-  );
-  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
-  animation: mq-boot-slide var(--dur-pulse) linear infinite;
-}
-
-.mq-boot-log {
-  position: absolute;
-  left: var(--sp-5);
-  bottom: var(--sp-5);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  color: color-mix(in srgb, var(--text) 42%, transparent);
-  max-width: min(42ch, 46vw);
-}
-
-.mq-boot-log > li {
-  list-style: none;
-  opacity: 0;
-  transform: translateX(-6px);
-  animation: mq-boot-log-in var(--dur-base) var(--ease-out) both;
-}
-
-.mq-boot-log > li:nth-child(1) { animation-delay: 180ms; }
-.mq-boot-log > li:nth-child(2) { animation-delay: 360ms; }
-.mq-boot-log > li:nth-child(3) { animation-delay: 540ms; }
-.mq-boot-log > li:nth-child(4) { animation-delay: 720ms; }
-.mq-boot-log > li:nth-child(5) { animation-delay: 900ms; }
-
-.mq-boot-log__ok {
-  color: var(--ok, var(--accent));
-  margin-right: 6px;
-}
-
-/* minimal → static mark, no constellation / bar / motion. */
+/* minimal → static mark, no constellation / motion. */
 html[data-boot='minimal'] .mq-boot-atmosphere,
 html[data-boot='minimal'] .mq-boot-constellation,
-html[data-boot='minimal'] .mq-boot-bar,
-html[data-boot='minimal'] .mq-boot-log,
 html[data-boot='minimal'] .mq-boot-tagline,
 html[data-boot='minimal'] .mq-boot-wordmark {
   display: none;
@@ -285,11 +227,6 @@ html[data-boot='minimal'] .mq-boot-mark {
   50% { transform: scale(1.07); opacity: 1; }
 }
 
-@keyframes mq-boot-slide {
-  0% { transform: translateX(-110%); }
-  100% { transform: translateX(340%); }
-}
-
 @keyframes mq-boot-scan {
   from { top: -30%; opacity: 0; }
   15% { opacity: 1; }
@@ -305,23 +242,15 @@ html[data-boot='minimal'] .mq-boot-mark {
   to { opacity: 1; transform: scale(1); }
 }
 
-@keyframes mq-boot-log-in {
-  from { opacity: 0; transform: translateX(-6px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   #mq-boot,
   .mq-boot-mark,
-  .mq-boot-bar > span,
   .mq-boot-scan,
   .mq-boot-orbit,
   .mq-boot-node,
   .mq-boot-node__dot,
   .mq-boot-wordmark > span,
-  .mq-boot-tagline,
-  .mq-boot-bar,
-  .mq-boot-log > li {
+  .mq-boot-tagline {
     animation: none !important;
     opacity: 1;
     transform: none;
@@ -334,10 +263,6 @@ html[data-boot='minimal'] .mq-boot-mark {
 }
 
 @media (max-width: 640px) {
-  .mq-boot-log {
-    display: none;
-  }
-
   .mq-boot-node__label {
     display: none;
   }

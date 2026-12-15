@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, onBeforeUnmount } from 'vue'
+import { computed, onMounted, ref, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRequest } from '@/composables/useRequest'
+import { useGatewayReadiness } from '@/composables/useGatewayReadiness'
 import MargheritaCrest from '@/components/splash/MargheritaCrest.vue'
 
 const router = useRouter()
@@ -21,7 +22,6 @@ const bgOpacity = ref(1)
 const bgBlur = ref(0)
 const logoOpacity = ref(0)
 const inputOpacity = ref(0)
-const progress = ref(0)
 const nowTime = ref('')
 // Frosted-glass cue: the boot background fades to light frosted glass the moment
 // the boot music starts playing.
@@ -53,43 +53,26 @@ const BG_VIDEO_SOURCES = [
 // only if it actually loads; otherwise the token-tinted aurora is the background.
 const videoOk = ref(false)
 /**
- * 自动进入的定时器。
+ * 进入时机（2026-12-16 启动体验收口）。
  *
- * 2026-10-22 第二轮：原实现固定 6 秒后进；而背景视频是 30 秒，
- * 等于只看到开头 1/5。既然需求是"把这个视频作为启动动画"，
- * 就该给它能被看见的时长（10 秒），同时保留"随时可跳过"。
+ * 旧实现固定等 10 秒（视频失败时 2 秒），与网关是否真的可用无关 —— 既可能让
+ * 用户在已就绪时干等，也可能在未就绪时把人放进一个还不能用的界面。
  *
- * 反向也重要：**视频没播出来时不该让用户等 10 秒**。
- * 所以在 onVideoError 里把等待缩短到 2 秒 —— 盯着一片极光等 10 秒是纯损失。
+ * 现在唯一正常出口是 `gateway.isReady`：就绪即进入，不再有最短展示窗口。
+ * 跳过按钮 / Esc / 点击仍然随时可用；30s 硬上限只用于网关始终不就绪时兜底，
+ * 避免启动页变成永久挡板（并留下可观测的 console.warn）。
  */
+const gateway = useGatewayReadiness()
+const AUTO_ENTER_MAX_MS = 30_000
 let autoEnterTimer: number | null = null
-/**
- * 是否已经因为"视频全源失败"而缩短过等待。
- *
- * 为什么必须有这个标记（实测到的真缺陷）：`<source>` 的 error 可能在
- * `onMounted` **执行到末尾之前**就触发（浏览器解 source 是异步的，但可能在
- * 同步微任务里就失败）。此时 `onVideoError` 先把定时器缩到 2s，
- * 紧接着 `onMounted` 末尾的 `scheduleAutoEnter(AUTO_ENTER_MS)` 又把它**覆盖回 10s** ——
- * 缩短形同虚设。测试 "视频全源失败时缩短自动进入等待" 正是抓这个。
- */
-let autoEnterShrunk = false
-const AUTO_ENTER_MS = 10_000
-const AUTO_ENTER_NO_VIDEO_MS = 2_000
-
-function scheduleAutoEnter(ms: number) {
-  if (autoEnterTimer !== null) clearTimeout(autoEnterTimer)
-  autoEnterTimer = window.setTimeout(enter, ms)
-}
+let stopReadyWatch: (() => void) | null = null
 
 function onVideoReady() {
   videoOk.value = true
 }
 function onVideoError() {
+  // 视频只是背景：解不开就回退极光，不影响进入时机。
   videoOk.value = false
-  // 所有候选源都解不开时不干等：缩短自动进入时间，并记住"已缩短"，
-  // 避免 onMounted 末尾的默认调度把它覆盖回去。
-  autoEnterShrunk = true
-  scheduleAutoEnter(AUTO_ENTER_NO_VIDEO_MS)
 }
 const audioCtx: { value: AudioContext | null } = { value: null }
 const audioEl: { value: HTMLAudioElement | null } = { value: null }
@@ -223,7 +206,6 @@ onMounted(async () => {
       const p = Math.min(1, (t - start) / dur)
       bgOpacity.value = 1 - 0.3 * p
       bgBlur.value = 2 * p
-      progress.value = p * 100
       if (p < 1) requestAnimationFrame(step)
     }
     requestAnimationFrame(step)
@@ -231,13 +213,29 @@ onMounted(async () => {
 
   setTimeout(() => { inputOpacity.value = 1 }, 3500)
 
-  // 自动进入（可被 onVideoError 缩短，见 scheduleAutoEnter）。
-  // 若视频已经全源失败（autoEnterShrunk），不要覆盖成默认的 10s。
-  if (!autoEnterShrunk) scheduleAutoEnter(AUTO_ENTER_MS)
+  // 就绪即进入：不再等固定的最短时长。
+  stopReadyWatch = watch(
+    () => gateway.isReady.value,
+    (isReady) => {
+      if (isReady) enter()
+    },
+    { immediate: true },
+  )
+
+  // 兜底：网关始终不就绪时不能无限挡住界面（跳过按钮仍在）。
+  autoEnterTimer = window.setTimeout(() => {
+    if (entering.value) return
+    console.warn(
+      `[Splash] gateway not ready after ${AUTO_ENTER_MAX_MS}ms; entering with a diagnostic warning.`,
+    )
+    enter()
+  }, AUTO_ENTER_MAX_MS)
 })
 
 onBeforeUnmount(() => {
   hideSplashChrome()
+  stopReadyWatch?.()
+  stopReadyWatch = null
   if (autoEnterTimer !== null) clearTimeout(autoEnterTimer)
   if (clockTimer) clearInterval(clockTimer)
   if (rafId.value) cancelAnimationFrame(rafId.value)
@@ -298,7 +296,7 @@ onBeforeUnmount(() => {
 
     <!-- 跳过按钮（右上角，透明底）。
          这是启动动画期间**唯一的显式出口**：窗口 decoratons:false、外壳被隐藏，
-         若没有它，用户只能等 6 秒自动进入。键盘可达（真实 <button> 语义），
+         若没有它，用户只能等网关就绪（或 30s 兜底）。键盘可达（真实 <button> 语义），
          并配 Esc（见 onKeydown）。视觉上刻意低调：默认近乎透明，仅在
          hover / focus-visible 时浮现，避免抢走视频的注意力。 -->
     <button
@@ -321,9 +319,6 @@ onBeforeUnmount(() => {
     <div class="hud hud-tr">
       <div class="hud-time">{{ nowTime }}</div>
       <div class="hud-bpm">150 BPM</div>
-      <div class="hud-progress">
-        <div class="hud-progress-bar" :style="{ width: progress + '%' }"></div>
-      </div>
     </div>
 
     <!-- HUD: bottom-left -->
@@ -507,13 +502,6 @@ onBeforeUnmount(() => {
 .hud-sub { font-size: 10px; margin-top: 4px; color: color-mix(in srgb, var(--text) 40%, transparent); }
 .hud-time { font-size: 13px; color: var(--text); }
 .hud-bpm { font-size: 10px; margin-top: 4px; color: color-mix(in srgb, var(--accent) 90%, transparent); }
-.hud-progress {
-  width: 120px; height: 2px; background: color-mix(in srgb, var(--text) 15%, transparent);
-  margin-top: 8px; margin-left: auto;
-}
-.hud-progress-bar {
-  height: 100%; background: var(--accent); transition: width var(--dur-fast) linear;
-}
 .hud-lr { display: flex; align-items: center; gap: 6px; font-size: 10px; }
 .lr-bar { width: 40px; height: 2px; background: color-mix(in srgb, var(--text) 30%, transparent); }
 .hud-sessions { font-size: 10px; margin-top: 6px; color: color-mix(in srgb, var(--text) 40%, transparent); }

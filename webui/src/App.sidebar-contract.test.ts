@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import appSourceRaw from './App.vue?raw'
-import { getWorkNavigationSection, getGroupedNavigation, NAV_CATEGORY, CATEGORY_ORDER } from './router/nav'
+import {
+  getWorkNavigationSection,
+  getGroupedNavigation,
+  getPrimaryNavigationGroups,
+  NAV_CATEGORY,
+  CATEGORY_ORDER,
+  PRIMARY_NAV_LIMIT,
+} from './router/nav'
 import { DEFAULT_COLLAPSED } from './app/useNavigation'
 
 // The workspace stores .vue sources with CRLF line endings; normalize so the
@@ -54,10 +61,17 @@ describe('App sidebar chrome contract', () => {
     )
   })
 
-  it('keeps the primary rail to nine items or fewer', () => {
+  it('keeps the primary navigation to twelve items or fewer, in four groups', () => {
+    // 2026-12-16 IA 收口：audit 前是 29 个 nav:'primary' 路由；现在收紧到
+    // Work / Observe / Operate / Settings 四组、总数 ≤12。
     const workNav = getWorkNavigationSection()
-    expect(workNav.length).toBeLessThanOrEqual(9)
     expect(workNav.length).toBeGreaterThan(0)
+    const groups = getPrimaryNavigationGroups()
+    expect(groups.map((group) => group.id)).toEqual(['Work', 'Observe', 'Operate', 'Settings'])
+    const paths = groups.flatMap((group) => group.items.map((item) => item.path))
+    expect(paths.length).toBeLessThanOrEqual(PRIMARY_NAV_LIMIT)
+    // 侧栏只从这一个来源渲染，避免再出现第二套硬编码 rail。
+    expect(appSource).toContain('v-for="section in primaryNavGroups"')
   })
 
   it('standardizes the sidebar into core / governance / lab three-tier grouping', () => {

@@ -72,28 +72,18 @@
              disabled (Settings → Keyboard), so it never advertises a dead key. -->
         <kbd v-if="newChatHint" class="sidebar-kbd" aria-hidden="true">{{ newChatHint }}</kbd>
       </button>
-      <!-- Overview / Skills & Channels / Cron, single-sourced from route
-           metadata so the rail, mobile drawer, and palette never drift. -->
-      <router-link
-        v-for="item in workNav"
-        :key="item.path"
-        :to="item.path"
-        class="sidebar-fn-item"
-        :class="{ 'is-active': isPrimaryNavActive(item.path) }"
-        :aria-current="isPrimaryNavActive(item.path) ? 'page' : undefined"
-        @click="handleNavClick"
-      >
-        <Icon :name="item.icon" :size="16" />
-        <span class="sidebar-fn-label">{{ item.title }}</span>
-      </router-link>
+      <!-- Overview / Skills & Channels / Cron are no longer duplicated here:
+           the four semantic groups below (Work / Observe / Operate / Settings)
+           are the single primary navigation source, capped at 12 rows. -->
     </div>
 
-    <!-- Collapsible capability groups (Task #6): deep-link destinations that
-         were previously unreachable from the rail are now bucketed into
-         Work / Operate / Observe / Settings sections. Each section collapses
-         independently; the active route stays visible even when collapsed. -->
+    <!-- Primary navigation (IA 收口): Work / Observe / Operate / Settings.
+         Collapsed destinations stay routed and deep-linkable, and remain
+         reachable from the command palette; they just don't take a rail row.
+         Each section collapses independently; the active route stays visible
+         even when collapsed. -->
     <div
-      v-for="section in groupedNav"
+      v-for="section in primaryNavGroups"
       :key="section.id"
       class="sidebar-group"
       :data-group="section.id"
@@ -827,7 +817,7 @@ void whenI18nReady().then(() => { applyRouteDocumentTitle() })
 const { allSessions, sessionListError, isLoading, loadSessions, applySessionRunStatus, forgetSessions } = useSessions(
   optionalSessionRpcCallOptions,
 )
-const { bottomRoutes, workNav, groupedNav, collapsedGroups, toggleGroup } = useNavigation()
+const { bottomRoutes, primaryNavGroups, collapsedGroups, toggleGroup } = useNavigation()
 // Axis-B: the active expressive skin for the routed content area (meta.skin).
 const { skinId, variants } = useSurfaceSkin()
 const { pushToast } = useToasts()

@@ -55,6 +55,14 @@ export interface NavGroup {
 // Stable display order of the collapsible groups.
 const GROUP_ORDER: NavGroupId[] = ['Work', 'Operate', 'Observe', 'Settings', 'Extras']
 
+// 外壳 IA 收口（2026-12-16）：主导航只保留四个语义分组，顺序固定为
+// Work → Observe → Operate → Settings。被收起的深链入口仍在各自 route 的
+// `meta.group` 里（供命令面板索引），但不占用侧栏主位。
+export const PRIMARY_GROUP_ORDER: NavGroupId[] = ['Work', 'Observe', 'Operate', 'Settings']
+
+/** 主导航硬上限：超过它就不再是「一眼扫完」的外壳。 */
+export const PRIMARY_NAV_LIMIT = 12
+
 // Groups whose members are reachable as primary nav items get surfaced as a
 // dedicated section even when empty of secondary links (Work always shows the
 // primary rail items; the rest only render when they contain deep links).
@@ -129,13 +137,13 @@ export function getWorkNavigationSection(): NavigationItem[] {
   )
 }
 
-// Collapsible secondary navigation (Task #6). Buckets every route that declares
-// a `group` into Work / Operate / Observe / Settings sections, ordered by
-// `navOrder` inside each group. The flat primary rail (getWorkNavigationSection)
-// owns the Work-group primary items; this function surfaces the *remaining*
+// Collapsed secondary navigation (Task #6). Buckets every route that declares a
+// `group` into Work / Operate / Observe / Settings sections, ordered by
+// `navOrder` inside each group. Primary destinations (nav:'primary') are owned
+// by getPrimaryNavigationGroups(); this function surfaces only the *collapsed*
 // grouped destinations — deep-link capabilities (engine health, editor,
-// terminal, settings subsystems…) that were previously unreachable from the
-// sidebar. The dedicated Settings footer entry and Chat are excluded.
+// terminal, settings subsystems…) that no longer take a sidebar row. The
+// dedicated Settings footer entry and Chat are excluded.
 export function getGroupedNavigation(): NavGroup[] {
   const platform = getPlatform()
   const buckets: Record<NavGroupId, NavigationItem[]> = {
@@ -176,10 +184,10 @@ export function getGroupedNavigation(): NavGroup[] {
     if (meta.group === undefined) continue
     const group = meta.group as NavGroupId
     if (!(group in buckets)) continue
-    // Work-group primary items are owned by the flat rail; everything else
-    // (including non-Work primary items such as /engine, /editor, /terminal)
-    // lands in its group section.
-    if (group === 'Work' && meta.nav === 'primary') continue
+    // 2026-12-16 IA 收口：`getPrimaryNavigationGroups()` 拥有所有
+    // `meta.nav === 'primary'` 的路由。本函数只负责「被收起但仍分组的深链」，
+    // 因此必须把主位路由排除掉，否则命令面板/分组会出现两份同一目的地。
+    if (meta.nav === 'primary') continue
     if (!routePlatforms(meta.platforms).includes(platform.id)) continue
     buckets[group].push({
       path,
@@ -200,4 +208,110 @@ export function getGroupedNavigation(): NavGroup[] {
     title: navGroupTitle(id),
     items: buckets[id],
   }))
+}
+
+/**
+ * 外壳主导航（四个语义分组，≤ PRIMARY_NAV_LIMIT 项）。
+ *
+ * 与 `getGroupedNavigation()` 的分工：
+ *   · 本函数只读取 `meta.nav === 'primary'` 的路由 —— 这些是用户每天要点的主位；
+ *   · `getGroupedNavigation()` 只覆盖被收起、仍带 `meta.group` 的深链，供命令
+ *     面板索引；主位路由不会再重复出现。被收起的入口因此仍然可达，只是不再
+ *     占据侧栏主位。
+ *
+ * 路由本身（name / path / component）一个都没有删：深链、书签、外部跳转都保持。
+ */
+export function getPrimaryNavigationGroups(): NavGroup[] {
+  const platform = getPlatform()
+  const buckets: Record<'Work' | 'Observe' | 'Operate' | 'Settings', NavigationItem[]> = {
+    Work: [],
+    Observe: [],
+    Operate: [],
+    Settings: [],
+  }
+  const orderOf = new Map<string, number>()
+  for (const route of navRoutes) {
+    const meta = route.meta
+    if (!meta || meta.nav !== 'primary') continue
+    if (!routePlatforms(meta.platforms).includes(platform.id)) continue
+    // Chat is owned by the dedicated New-task action, never a rail row.
+    if (route.path === '/chat') continue
+    const group = meta.group
+    if (group !== 'Work' && group !== 'Observe' && group !== 'Operate' && group !== 'Settings') {
+      continue
+    }
+    if (buckets[group].some((item) => item.path === route.path)) continue
+    buckets[group].push({
+      path: route.path,
+      title: navTitle(route),
+      icon: (meta.icon || 'home') as IconName,
+    })
+    orderOf.set(route.path, Number(meta.navOrder || 0))
+  }
+  for (const id of PRIMARY_GROUP_ORDER) {
+    buckets[id as keyof typeof buckets].sort(
+      (a, b) => (orderOf.get(a.path) ?? 0) - (orderOf.get(b.path) ?? 0),
+    )
+  }
+  return PRIMARY_GROUP_ORDER.filter((id) => buckets[id as keyof typeof buckets].length > 0).map(
+    (id) => ({
+      id,
+      category: NAV_CATEGORY[id],
+      title: navGroupTitle(id),
+      items: buckets[id as keyof typeof buckets],
+    }),
+  )
+}
+
+/** Routes that must never become palette destinations. */
+const PALETTE_SKIP = new Set([
+  '/',
+  '/splash',
+  '/settings',
+  '/settings/:section',
+  '/pet-overlay',
+  '/task-overlay',
+])
+
+// 少数深链没有声明 meta.group（由 hub 页或设置 CTA 承载），但它们仍必须能被
+// 命令面板搜到。这里给它们一个稳定的展示分组，避免落进未知分组。
+const PALETTE_GROUP_FALLBACK: Record<string, NavGroupId> = {
+  '/sessions': 'Work',
+  '/channels': 'Work',
+  '/overview': 'Observe',
+  '/agents': 'Settings',
+  '/graph': 'Settings',
+}
+
+export interface PaletteDestination extends NavigationItem {
+  group: NavGroupId
+}
+
+/**
+ * 命令面板的完整目的地索引。
+ *
+ * 侧栏收起到 4 组 ≤12 项之后，被收起的页面**不能变成不可达**：命令面板仍然
+ * 索引全部可导航路由（含 `/sessions`、`/agents`、`/graph`、`/overview` 等没有
+ * `meta.group` 的深链）。标题/图标与侧栏共用 `navTitle()`，不会出现两套文案。
+ */
+export function getPaletteNavigation(): PaletteDestination[] {
+  const platform = getPlatform()
+  const seen = new Set<string>()
+  const out: PaletteDestination[] = []
+  for (const route of navRoutes) {
+    const meta = route.meta
+    if (!meta) continue
+    if (!('component' in route) || !route.component) continue
+    if (route.path.includes(':') || PALETTE_SKIP.has(route.path)) continue
+    if (seen.has(route.path)) continue
+    if (!routePlatforms(meta.platforms).includes(platform.id)) continue
+    seen.add(route.path)
+    out.push({
+      path: route.path,
+      title: navTitle(route),
+      icon: (meta.icon || 'home') as IconName,
+      group: meta.group ?? PALETTE_GROUP_FALLBACK[route.path] ?? 'Operate',
+    })
+  }
+  return out
 }

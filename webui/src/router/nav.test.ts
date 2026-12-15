@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { getNavigationItems, getWorkNavigationSection, getGroupedNavigation } from './nav'
+import {
+  getNavigationItems,
+  getWorkNavigationSection,
+  getGroupedNavigation,
+  getPrimaryNavigationGroups,
+  getPaletteNavigation,
+  PRIMARY_NAV_LIMIT,
+} from './nav'
 import { sharedRoutes } from './sharedRoutes'
 
 // Guards the flat route taxonomy shared by the sidebar rail, mobile drawer,
@@ -7,20 +14,14 @@ import { sharedRoutes } from './sharedRoutes'
 // but is intentionally outside this primary navigation source.
 
 describe('getWorkNavigationSection', () => {
-  it('returns the flat sidebar order after the dedicated chat action', () => {
-    // v11 导航锐减：主 rail 保留核心工作流；Gap4 起 /task（交付流水线工作台）晋升为
-    // 一等 Work 目的地（navOrder 35，紧邻 /skills），evolve/plugins 归 Work 折叠组，
-    // 扑克/游戏/桌宠/壁纸等娱乐功能全部隔离到 Extras 扩展组。
-    // v3 岛屿工作空间：/island（navOrder 37）作为 /task 的可视化孪生视图进入主 rail ——
-    // 两者回答同一个问题（「任务现在怎么在跑」），只是呈现方式不同（流水线 vs 3D 岛屿）。
+  it('returns the flat Work-group order after the dedicated chat action', () => {
+    // 2026-12-16 IA 收口：Sidebar 只保留四组 ≤12 项主导航。Work 组固定为
+    // 任务工作区 → 我的文件 → 技能与渠道 → 定时任务；/island 等改为命令面板可达。
     expect(getWorkNavigationSection().map((item) => item.path)).toEqual([
       '/task',
-      '/island',
-      // 「我的文件」（产物中心，navOrder 38）：跨会话聚合产物，与 /task 互补。
       '/artifacts',
       '/skills',
       '/cron',
-      '/usage',
     ])
   })
 
@@ -44,7 +45,9 @@ describe('getWorkNavigationSection', () => {
   })
 
   it('uses Usage as the rail entry while preserving the Status deep link', () => {
-    const item = getWorkNavigationSection().find(candidate => candidate.path === '/usage')
+    const item = getPrimaryNavigationGroups()
+      .flatMap((group) => group.items)
+      .find((candidate) => candidate.path === '/usage')
     const route = sharedRoutes.find(candidate => candidate.path === '/overview')
 
     expect(item?.title).toBe('View usage')
@@ -71,20 +74,23 @@ describe('navigation taxonomy invariants', () => {
     expect(agentsRoute?.meta?.nav).toBeUndefined()
   })
 
-  it('surfaces grouped non-Work primary items without duplicating the flat rail', () => {
-    // Task #6: engine/editor/terminal etc. carry nav:'primary' but a non-Work
-    // group, so they belong in the collapsible groups, not the flat rail.
+  it('keeps primary destinations out of the collapsed groups', () => {
+    // 2026-12-16：主位（nav:'primary'）由四组主导航拥有；折叠组只承载被收起的
+    // 深链，二者不重叠。命令面板用 getPaletteNavigation() 补齐无分组深链。
     const primaryPaths = getNavigationItems('primary').map((i) => i.path)
-    const grouped = getGroupedNavigation()
-    const groupedPaths = new Set(grouped.flatMap((g) => g.items.map((i) => i.path)))
-    for (const p of ['/engine', '/editor', '/terminal', '/browser-cockpit']) {
-      expect(groupedPaths.has(p)).toBe(true)
-    }
-    // The flat rail (Work-group primary) must not also appear in the groups.
-    for (const p of ['/skills', '/cron', '/usage']) {
+    const groupedPaths = new Set(
+      getGroupedNavigation().flatMap((g) => g.items.map((i) => i.path)),
+    )
+    for (const p of ['/engine', '/editor', '/terminal', '/plugins']) {
+      expect(primaryPaths).toContain(p)
       expect(groupedPaths.has(p)).toBe(false)
     }
-    expect(primaryPaths).toContain('/chat')
+    // Demoted deep links remain grouped and deep-linkable.
+    for (const p of ['/browser-cockpit', '/team-board', '/island']) {
+      expect(groupedPaths.has(p)).toBe(true)
+      expect(primaryPaths).not.toContain(p)
+    }
+    expect(primaryPaths).not.toContain('/chat')
   })
 
   it('keeps retired and hub-hosted routes out of the flat navigation', () => {
@@ -99,14 +105,13 @@ describe('getGroupedNavigation (Task #6 collapsible groups)', () => {
   it('buckets deep-link capabilities into the four semantic groups', () => {
     const groups = getGroupedNavigation()
     const byId = Object.fromEntries(groups.map((g) => [g.id, g.items.map((i) => i.path)]))
-    // Observe must surface runtime diagnostics that were previously hidden.
-    expect(byId.Observe).toEqual(expect.arrayContaining(['/logs', '/engine', '/team-board']))
-    // Operate surfaces execution tools.
-    expect(byId.Operate).toEqual(expect.arrayContaining(['/terminal', '/editor', '/browser-cockpit', '/computer-use']))
-    // Settings surfaces system/agent subsystems.
-    // 2026-10-26：插件改为独立管理页后重新进入侧栏（与 MCP / 工具 / 技能并列）；
-    // /agents 与 /graph 仍由设置页 CTA 承载，不在侧栏重复。
-    expect(byId.Settings).toEqual(expect.arrayContaining(['/expert-center', '/capabilities-hub', '/plugins']))
+    // Observe must surface runtime diagnostics that are not in the rail.
+    expect(byId.Observe).toEqual(expect.arrayContaining(['/logs', '/team-board', '/mcp']))
+    // Operate surfaces execution tools that were demoted from the rail.
+    expect(byId.Operate).toEqual(expect.arrayContaining(['/browser-cockpit', '/computer-use', '/tools']))
+    // Settings surfaces system/agent subsystems; /plugins now owns a rail row.
+    // 2026-10-26：插件改为独立管理页；2026-12-16 起为 12 个主位之一。
+    expect(byId.Settings).toEqual(expect.arrayContaining(['/expert-center', '/capabilities-hub']))
     for (const settingsHosted of ['/agents', '/graph']) {
       expect(byId.Settings).not.toContain(settingsHosted)
       expect(groups.flatMap((g) => g.items.map((i) => i.path))).not.toContain(settingsHosted)
@@ -130,7 +135,8 @@ describe('getGroupedNavigation (Task #6 collapsible groups)', () => {
     const route = sharedRoutes.find((candidate) => candidate.path === '/team-board')
     expect(route?.name).toBe('team-board')
     expect(route?.meta?.group).toBe('Observe')
-    expect(route?.meta?.nav).toBe('primary')
+    // 2026-12-16 IA 收口：team board 被收起（深链 + 命令面板可达），不再占主位。
+    expect(route?.meta?.nav).toBeUndefined()
     expect(route?.meta?.navLabelKey).toBe('team.board.title')
     // 轮询视图不缓存：离开路由必须卸载以清理 5s 定时器与事件订阅。
     expect(route?.meta?.keepAlive).toBeUndefined()
@@ -142,15 +148,61 @@ describe('getGroupedNavigation (Task #6 collapsible groups)', () => {
     const operate = getGroupedNavigation().find((g) => g.id === 'Operate')
     expect(operate).toBeDefined()
     const idx = (p: string) => operate!.items.findIndex((i) => i.path === p)
-    // /editor (86) precedes /browser-cockpit (88) precedes /terminal (89) precedes /ssh-collab (90)
-    expect(idx('/editor')).toBeLessThan(idx('/browser-cockpit'))
-    expect(idx('/browser-cockpit')).toBeLessThan(idx('/terminal'))
-    expect(idx('/terminal')).toBeLessThan(idx('/ssh-collab'))
+    // /browser-cockpit (88) precedes /ssh-collab (90) precedes /app-control (91)
+    // precedes /local-models (94).
+    expect(idx('/browser-cockpit')).toBeLessThan(idx('/ssh-collab'))
+    expect(idx('/ssh-collab')).toBeLessThan(idx('/app-control'))
+    expect(idx('/app-control')).toBeLessThan(idx('/local-models'))
   })
 
   it('never emits an empty group', () => {
     for (const g of getGroupedNavigation()) {
       expect(g.items.length).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('primary navigation (IA 收口)', () => {
+  it('caps the primary rail at 12 destinations across four groups', () => {
+    const groups = getPrimaryNavigationGroups()
+    expect(groups.map((g) => g.id)).toEqual(['Work', 'Observe', 'Operate', 'Settings'])
+    const paths = groups.flatMap((g) => g.items.map((i) => i.path))
+    expect(paths.length).toBeLessThanOrEqual(PRIMARY_NAV_LIMIT)
+    expect(new Set(paths).size).toBe(paths.length)
+    // Every visible destination still carries nav:'primary' metadata.
+    const declared = getNavigationItems('primary').map((i) => i.path)
+    expect(new Set(declared)).toEqual(new Set(paths))
+  })
+
+  it('keeps every task-flow group non-empty', () => {
+    for (const group of getPrimaryNavigationGroups()) {
+      expect(group.items.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('keeps every collapsed deep link reachable from the command palette', () => {
+    const palette = new Set(getPaletteNavigation().map((item) => item.path))
+    for (const path of [
+      '/sessions',
+      '/overview',
+      '/agents',
+      '/graph',
+      '/channels',
+      '/logs',
+      '/island',
+      '/team-board',
+      '/mcp',
+      '/rules',
+      '/knowledge',
+      '/local-models',
+      '/control-center',
+      '/capabilities-hub',
+    ]) {
+      expect(palette.has(path)).toBe(true)
+    }
+    // Routes that must never become palette destinations.
+    for (const excluded of ['/splash', '/settings', '/pet-overlay', '/task-overlay']) {
+      expect(palette.has(excluded)).toBe(false)
     }
   })
 })

@@ -30,7 +30,23 @@ vi.mock('@/composables/useRequest', () => ({
   useRequest: () => ({ data: { value: null } }),
 }))
 
+// 启动页的进入时机只由网关就绪决定。这里用一个可切换的 ref 模拟唯一
+// readiness 实例（真实环境由 App.vue provide 的实例注入）。
+vi.mock('@/composables/useGatewayReadiness', async () => {
+  const { ref } = await import('vue')
+  const isReady = ref(false)
+  ;(globalThis as Record<string, unknown>).__mqGatewayReady = isReady
+  return { useGatewayReadiness: () => ({ isReady }) }
+})
+
 import SplashView from '@/views/SplashView.vue'
+
+function setGatewayReady(value: boolean) {
+  const ready = (globalThis as Record<string, unknown>).__mqGatewayReady as
+    | { value: boolean }
+    | undefined
+  if (ready) ready.value = value
+}
 
 const mounted: App[] = []
 
@@ -55,6 +71,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   document.body.innerHTML = ''
   delete document.documentElement.dataset.splash
+  setGatewayReady(false)
 })
 
 afterEach(() => {
@@ -102,20 +119,30 @@ describe('SplashView — 背景视频', () => {
     expect((el.querySelector('video') as HTMLVideoElement).style.display).toBe('none')
   })
 
-  it('视频全源失败时缩短自动进入等待（不让人盯着极光干等）', async () => {
+  it('视频加载失败只回退背景，不改变进入时机', async () => {
     const el = mountSplash()
     await fire(el.querySelector('video'), 'error')
-    // 缩短到 2s 触发 enter()，enter 内部还有 600ms 淡出 → 需要 >2600ms
-    vi.advanceTimersByTime(2_800)
+    vi.advanceTimersByTime(5_000)
+    expect(replaceMock).not.toHaveBeenCalled()
+  })
+
+  it('网关未就绪时不自动进入；就绪后立即进入（保留 600ms 淡出）', async () => {
+    mountSplash()
+    vi.advanceTimersByTime(5_000)
+    expect(replaceMock).not.toHaveBeenCalled()
+
+    setGatewayReady(true)
+    await nextTick()
+    vi.advanceTimersByTime(700)
     expect(replaceMock).toHaveBeenCalledWith('/chat')
   })
 
-  it('视频正常时不提前进入（默认 10s）', async () => {
-    const el = mountSplash()
-    await fire(el.querySelector('video'), 'loadeddata')
-    vi.advanceTimersByTime(3_000)
+  it('网关始终未就绪时 30s 硬上限兜底进入（不再有 10s 最短等待）', async () => {
+    mountSplash()
+    vi.advanceTimersByTime(10_000)
     expect(replaceMock).not.toHaveBeenCalled()
-    vi.advanceTimersByTime(8_000) // 累计 11s > 10s
+    vi.advanceTimersByTime(20_000)
+    vi.advanceTimersByTime(700)
     expect(replaceMock).toHaveBeenCalledWith('/chat')
   })
 })

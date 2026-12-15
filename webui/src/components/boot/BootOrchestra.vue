@@ -2,19 +2,20 @@
 /**
  * Post-mount boot orchestra — continues the CSS splash with a live
  * constellation of agents / subagents / tools. Only runs when splash tier is
- * `full`, once per browser profile (localStorage). Under reduced motion it still
- * honours the 10s floor but renders a frozen (animation-free) frame.
- * Choosing Full again in Appearance clears the seen flag so this can replay.
+ * `full`, once per browser profile (localStorage).
+ *
+ * 2026-12-16 启动体验收口：进入时机只由网关就绪决定（不再等满 10s 的
+ * 「入场仪式」）。如果挂载时网关已就绪，直接跳过覆盖层；等待期间仍可
+ * Enter / Esc / 点击跳过，30s 硬上限只作为网关始终不就绪时的兜底。
+ * 减少动效时画面静止，但同样在就绪后立即离开。
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useGatewayReadiness } from '@/composables/useGatewayReadiness'
 import {
-  BOOT_LOG,
   BOOT_NODES,
   BOOT_ORCHESTRA_MAX_MS,
-  BOOT_ORCHESTRA_MIN_MS,
   BOOT_ORCHESTRA_SEEN_KEY,
 } from './bootSequence'
 
@@ -26,13 +27,10 @@ const gateway = useGatewayReadiness()
 const visible = ref(false)
 const exiting = ref(false)
 const staticMode = ref(false)
-const gatewayReady = ref(false)
-const minElapsed = ref(false)
-const visibleLogs = ref(0)
 const litCount = ref(0)
 
-/** 只有「网关就绪 + 最短展示已满」才算真正 ready，避免抢跑或拖尾。 */
-const ready = computed(() => gatewayReady.value && minElapsed.value)
+/** 唯一进入条件：网关就绪。没有最短展示窗口。 */
+const ready = computed(() => gateway.isReady.value)
 
 let timers: number[] = []
 let onKey: ((e: KeyboardEvent) => void) | null = null
@@ -86,17 +84,20 @@ function startSequence(): void {
   if (appStore.bootAnimation !== 'full' || hasSeen()) return
   if (visible.value) return
 
+  // 网关已就绪就没有等待可演：直接进入，不闪一块覆盖层。
+  if (gateway.isReady.value) {
+    markSeen()
+    return
+  }
+
   clearTimers()
   detachKey()
   stopReadyWatch?.()
   stopReadyWatch = null
   visible.value = true
   exiting.value = false
-  // 减少动效时不再整块跳过：仍展示满 10s，但画面静止（CSS `.is-static`）。
+  // 减少动效：保留静止画面（CSS `.is-static`），但不等固定时长。
   staticMode.value = reducedMotion()
-  minElapsed.value = false
-  gatewayReady.value = gateway.isReady.value
-  visibleLogs.value = 0
   litCount.value = 0
 
   BOOT_NODES.forEach((_, i) => {
@@ -104,18 +105,6 @@ function startSequence(): void {
       litCount.value = i + 1
     }, 160 + i * 110))
   })
-
-  BOOT_LOG.forEach((line, i) => {
-    timers.push(window.setTimeout(() => {
-      visibleLogs.value = i + 1
-    }, line.delayMs))
-  })
-
-  // 最短展示窗口：就绪也不能早于它消失。
-  timers.push(window.setTimeout(() => {
-    minElapsed.value = true
-    if (gatewayReady.value) dismiss()
-  }, BOOT_ORCHESTRA_MIN_MS))
 
   // 最长展示窗口：30s 仍未就绪 → 强制进入，并留下可观测原因。
   timers.push(window.setTimeout(() => {
@@ -127,12 +116,11 @@ function startSequence(): void {
     dismiss()
   }, BOOT_ORCHESTRA_MAX_MS))
 
-  // 就绪即进入的前提是「已满最短展示」，否则等到 MIN 定时器再收尾。
+  // 网关就绪即进入 —— 这是唯一的正常退出口。
   stopReadyWatch = watch(
     () => gateway.isReady.value,
     (isReady) => {
-      gatewayReady.value = isReady
-      if (isReady && minElapsed.value) dismiss()
+      if (isReady) dismiss()
     },
     { flush: 'sync' },
   )
@@ -199,9 +187,6 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
       <div class="boot-orch__core">
         <p class="boot-orch__brand">Marguerite</p>
         <p class="boot-orch__tag">{{ t('boot.orchestraTagline') }}</p>
-        <div class="boot-orch__bar" aria-hidden="true">
-          <span :class="{ 'is-done': ready }" />
-        </div>
         <button
           v-if="ready"
           type="button"
@@ -212,12 +197,6 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
         </button>
         <p v-if="ready" class="boot-orch__hint">{{ t('boot.pressEnter') }}</p>
       </div>
-
-      <ul class="boot-orch__log" aria-hidden="true">
-        <li v-for="line in BOOT_LOG.slice(0, visibleLogs)" :key="line.id">
-          <span class="boot-orch__ok">ok</span>{{ line.text }}
-        </li>
-      </ul>
     </div>
   </Teleport>
 </template>
@@ -243,47 +222,30 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
   pointer-events: none;
 }
 
-/* prefers-reduced-motion：仍展示满 10s（由 JS 的 MIN 常量负责），但整块静止。
-   这里只关动效，不隐藏内容、不改变时长、不报错。 */
+/* prefers-reduced-motion：画面静止，但进入时机仍只由网关就绪决定。
+   这里只关动效，不隐藏内容、不延长等待、不报错。 */
 .boot-orch.is-static,
 .boot-orch.is-static.is-exiting {
   animation: none;
 }
 .boot-orch.is-static .boot-orch__ring,
-.boot-orch.is-static .boot-orch__dot,
-.boot-orch.is-static .boot-orch__bar > span,
-.boot-orch.is-static .boot-orch__log > li {
+.boot-orch.is-static .boot-orch__dot {
   animation: none;
 }
 .boot-orch.is-static .boot-orch__node,
-.boot-orch.is-static .boot-orch__enter,
-.boot-orch.is-static .boot-orch__bar > span {
+.boot-orch.is-static .boot-orch__enter {
   transition: none;
-}
-.boot-orch.is-static .boot-orch__bar > span {
-  width: 100%;
-}
-.boot-orch.is-static .boot-orch__log > li {
-  opacity: 1;
-  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .boot-orch,
   .boot-orch .boot-orch__ring,
-  .boot-orch .boot-orch__dot,
-  .boot-orch .boot-orch__bar > span,
-  .boot-orch .boot-orch__log > li {
+  .boot-orch .boot-orch__dot {
     animation: none;
   }
   .boot-orch .boot-orch__node,
-  .boot-orch .boot-orch__enter,
-  .boot-orch .boot-orch__bar > span {
+  .boot-orch .boot-orch__enter {
     transition: none;
-  }
-  .boot-orch .boot-orch__log > li {
-    opacity: 1;
-    transform: none;
   }
 }
 
@@ -386,30 +348,6 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
   color: var(--text-muted);
 }
 
-.boot-orch__bar {
-  width: 180px;
-  height: 3px;
-  margin-top: var(--sp-2);
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-}
-
-.boot-orch__bar > span {
-  display: block;
-  height: 100%;
-  width: 38%;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  animation: boot-orch-slide var(--dur-pulse) linear infinite;
-  transform-origin: left center;
-}
-
-.boot-orch__bar > span.is-done {
-  width: 100%;
-  animation: none;
-}
-
 .boot-orch__enter {
   pointer-events: auto;
   margin-top: var(--sp-3);
@@ -442,31 +380,6 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
   color: var(--text-dim);
 }
 
-.boot-orch__log {
-  position: absolute;
-  left: var(--sp-5);
-  bottom: var(--sp-5);
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: color-mix(in srgb, var(--text) 45%, transparent);
-  pointer-events: none;
-}
-
-.boot-orch__log > li {
-  list-style: none;
-  animation: boot-orch-log var(--dur-base) var(--ease-out) both;
-}
-
-.boot-orch__ok {
-  color: var(--ok, var(--accent));
-  margin-right: 6px;
-}
-
 @keyframes boot-orch-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -486,18 +399,7 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
   50% { opacity: 1; }
 }
 
-@keyframes boot-orch-slide {
-  0% { transform: translateX(-110%); }
-  100% { transform: translateX(320%); }
-}
-
-@keyframes boot-orch-log {
-  from { opacity: 0; transform: translateX(-6px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
 @media (max-width: 720px) {
-  .boot-orch__log,
   .boot-orch__detail {
     display: none;
   }
