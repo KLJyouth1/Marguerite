@@ -1,0 +1,80 @@
+# shell-ia 交付清单（外壳 IA 与启动体验收口）
+
+- 基线：0d0ade8（fix(gateway): 静态托管为 .webmanifest 下发 application/manifest+json）
+- 提交：e327ee6befdf556579b7e37c2a475d7efbaba90b
+- 分支：trae/agent-3870ef1d219d51dd（未 push）
+- 补丁：/workspace/Marguerite-sljsgaiv/shell-ia.patch
+- 补丁大小：74,207 字节 / 1,482 行
+- SHA-256：6d16bc75bba3d52344d8fb28666b54be8a0070f3b0a32040f8ab73318de21b57
+- 范围：仅 webui/（17 个文件，+453 / -396）；未改 Rust、未改 design/tokens.json、未新增品牌色
+
+## 一、主导航（29 → 12，四组）
+
+新的 12 个主位（全部带 nav:'primary'，按 navOrder 排序）：
+
+- Work（4）：/task、/artifacts、/skills、/cron
+- Observe（4）：/usage、/brain、/engine、/harness
+- Operate（2）：/editor、/terminal
+- Settings（2）：/plugins、/memory
+
+被收起但**路由完整保留**（深链/书签不变），改为命令面板可达的 17 项：
+/chat、/island、/evolve、/mcp、/tools、/ops、/tactics、/team-board、/rules、
+/expert-center、/browser-cockpit、/app-control、/ssh-collab、/capabilities-hub、
+/control-center、/local-models、/knowledge。
+
+实现要点：
+- router/nav.ts 新增 PRIMARY_NAV_LIMIT=12、PRIMARY_GROUP_ORDER、getPrimaryNavigationGroups()、
+  getPaletteNavigation()；getGroupedNavigation() 改为只输出被收起的深链（主位不重复）。
+- App.vue 侧栏唯一来源改为 primaryNavGroups（New task 仍置顶）；保留分组折叠、
+  图标轨 flyout、活动态、键盘可达。
+- CommandPalette.vue 在 Work + 折叠组之外，再用 getPaletteNavigation() 补齐
+  /sessions、/overview、/agents、/graph、/channels 等无 group 深链，保证「收起 ≠ 不可达」。
+
+## 二、启动体验
+
+- webui/index.html：删除 mq-boot-bar（假滑行进度）与 5 行「ok 子系统」假日志。
+- assets/boot.css：同步删除进度条/日志样式与 keyframes（-79 行）。
+- BootOrchestra.vue：删除 BOOT NN/06 假日志、进度条与 10s 最短展示；
+  挂载时若网关已就绪直接跳过；就绪即 dismiss；保留 Enter/Esc/点击跳过；
+  30s 硬上限兜底并 console.warn。
+- bootSequence.ts：删除 BOOT_LOG、BOOT_ORCHESTRA_MIN_MS 与写死的 :18790 文案。
+- SplashView.vue：删除假 HUD 进度条与固定 10s/2s 计时，改为 watch(网关就绪) 即进；
+  保留跳过按钮/Esc/点击；30s 硬上限兜底；视频失败只回退背景、不影响进入时机。
+- public/splash.html：删除假不定进度条与其 keyframes；保留真实“已等待 Ns”与手动入口。
+- public/offline.html：去掉用户可见文案里的 127.0.0.1:18790。
+
+## 三、测试（新增/修改）
+
+- 新增 webui/src/components/boot/bootSequence.test.ts（6 条源码契约）：
+  无 :18790、无 BOOT_LOG/MIN、就绪即 dismiss、首屏无 mq-boot-bar/log、
+  桌面壳无假进度条、离线壳无写死端口。
+- router/nav.test.ts：Work 列表、四组顺序、≤12、主位/折叠组不重叠、
+  命令面板覆盖 14 条收起深链。
+- App.sidebar-contract.test.ts：四组 ≤12 + App 唯一渲染来源。
+- SplashView.test.ts：未就绪不自动进入、就绪即进、30s 兜底、视频失败不改时机。
+- CommandPalette.test.ts：/usage 改归 Observe 后的分组标签断言。
+
+## 四、验证结果（本次新鲜执行）
+
+> 以下 13 项守卫、vue-tsc、vitest、build 均在对提交 e327ee6 的工作树上重跑。
+> 首次重跑 vue-tsc 时 Node 默认堆（约 2GB）OOM，用 `NODE_OPTIONS=--max-old-space-size=4096`
+> 重跑 exit 0；这是本机内存压力而非类型错误（同一命令此前也已通过）。
+
+| 检查 | 命令 | 结果 |
+|---|---|---|
+| 13 项守卫 | `npm run check:architecture` | 全 PASS（i18n 硬编码 CJK 380 行 = 基线，无增长；RPC 479 条全有实现） |
+| 类型检查 | `npx vue-tsc --noEmit` | exit 0 |
+| 单元测试 | `npx vitest run` | 526 文件 / 5149 用例全部通过 |
+| 构建 | `npm run build` | exit 0；`Web UI artifact verified: 299 files` |
+| 补丁可应用 | 干净 clone @0d0ade8 + `git apply --check` | APPLY_CHECK_OK |
+| 补丁复验 | `git apply --stat` | 17 files, +453 / -396 |
+
+## 五、未完成项 / 已知边界
+
+1. 未做浏览器截图级视觉复核（无网关的静态预览只能看到启动等待态，
+   需要跳过两次才能到侧栏）；布局与模板正确性由 vue-tsc + build + 契约测试覆盖。
+2. 未跑 Rust 测试：本次按要求未改 Rust（0d0ade8 的 MIME 修复已在前一任务验证）。
+3. public/splash.html 的“手动进入控制台”链接仍保留默认网关地址（这是 Tauri 初始页
+   在网关不可达时的功能兜底，不是展示文案；Rust 侧就绪后会直接 navigate）。
+4. 命令面板补齐后会多出一些深链条目（如 /sessions、/agents），这是刻意的：
+   主位收起后它们必须仍可搜索到；分组归入既有 Work/Observe/Settings 标签。

@@ -1,0 +1,1482 @@
+diff --git a/webui/index.html b/webui/index.html
+index 7f6466c..be3a60b 100644
+--- a/webui/index.html
++++ b/webui/index.html
+@@ -62,6 +62,8 @@
+       <!-- Boot splash (P2 切片 1). Painted from the very first frame; removed
+            automatically on mount (the app clears this container), so the handoff
+            is atomic — no JS removal, no flash. Styles: src/assets/boot.css.
++           2026-12-16 启动体验收口：不再画假的进度条与「ok 子系统」日志——
++           静态首屏只负责品牌与星座装饰，真实就绪由应用内的网关状态决定。
+            ⚠️ Do NOT quote the app mount tag, the gateway-injected data-div id, or
+            the base-href tag VERBATIM anywhere in this file. maybe_inject_index()
+            (core/src/gateway/server.rs) keys on their exact literal text: it injects
+@@ -93,15 +95,7 @@
+             <span>M</span><span>a</span><span>r</span><span>g</span><span>u</span><span>e</span><span>r</span><span>i</span><span>t</span><span>e</span>
+           </div>
+           <p class="mq-boot-tagline">Orchestra of delegated agents</p>
+-          <div class="mq-boot-bar" aria-hidden="true"><span></span></div>
+         </div>
+-        <ul class="mq-boot-log" aria-hidden="true">
+-          <li><span class="mq-boot-log__ok">ok</span> dual-engine core online</li>
+-          <li><span class="mq-boot-log__ok">ok</span> agent fleet linked</li>
+-          <li><span class="mq-boot-log__ok">ok</span> memory + retrieval warm</li>
+-          <li><span class="mq-boot-log__ok">ok</span> tool runtime attached</li>
+-          <li><span class="mq-boot-log__ok">ok</span> knowledge graph ready</li>
+-        </ul>
+       </div>
+     </div>
+     <script type="module" src="/src/main.ts"></script>
+diff --git a/webui/public/offline.html b/webui/public/offline.html
+index da31530..ae701c8 100644
+--- a/webui/public/offline.html
++++ b/webui/public/offline.html
+@@ -118,7 +118,7 @@
+       <p class="mq-offline__eyebrow">OFFLINE · 未连接</p>
+       <h1>当前离线，界面只展示本地缓存</h1>
+       <p>
+-        这台设备暂时连不上本地网关（127.0.0.1:18790），所以页面没有加载出来。
++        这台设备暂时连不上本地网关，所以页面没有加载出来。
+         会话与记忆没有丢失 —— 它们都在你本机的网关里。
+       </p>
+       <p class="mq-offline__en">
+diff --git a/webui/public/splash.html b/webui/public/splash.html
+index 9ea7dd1..29b1b66 100644
+--- a/webui/public/splash.html
++++ b/webui/public/splash.html
+@@ -78,19 +78,6 @@
+     -webkit-background-clip: text; background-clip: text; color: transparent;
+   }
+   .sub { margin: 0; font-size: 12px; letter-spacing: .18em; color: var(--dim); }
+-  .bar {
+-    width: 100%; height: 4px; border-radius: 999px; overflow: hidden;
+-    background: rgba(255, 255, 255, .08);
+-  }
+-  .bar > i {
+-    display: block; height: 100%; width: 34%; border-radius: inherit;
+-    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+-    animation: slide 1.35s cubic-bezier(.5, 0, .5, 1) infinite;
+-  }
+-  @keyframes slide {
+-    0% { transform: translateX(-120%); }
+-    100% { transform: translateX(340%); }
+-  }
+   .status {
+     min-height: 18px; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums;
+   }
+@@ -106,7 +93,7 @@
+   .enter.show { display: inline-block; }
+   @media (prefers-reduced-motion: reduce) {
+     #bg { display: none; }
+-    .logo, .bar > i { animation: none; }
++    .logo { animation: none; }
+   }
+ </style>
+ </head>
+@@ -122,7 +109,6 @@
+       <img class="logo" src="/brand/logo.png" alt="Marguerite" onerror="this.style.display='none'" />
+       <h1>MARGUERITE</h1>
+       <p class="sub" id="sub">正在唤醒本地工作台</p>
+-      <div class="bar"><i></i></div>
+       <div class="status" id="status">已等待 0s</div>
+       <p class="tip" id="tip">首次启动需要初始化本地引擎，通常 3–10 秒；不要重复打开应用。</p>
+       <a class="enter" id="enter" href="http://localhost:18790/control/">手动进入控制台</a>
+diff --git a/webui/src/App.sidebar-contract.test.ts b/webui/src/App.sidebar-contract.test.ts
+index 4c891c8..e3d5ade 100644
+--- a/webui/src/App.sidebar-contract.test.ts
++++ b/webui/src/App.sidebar-contract.test.ts
+@@ -1,7 +1,14 @@
+ import { describe, expect, it } from 'vitest'
+ 
+ import appSourceRaw from './App.vue?raw'
+-import { getWorkNavigationSection, getGroupedNavigation, NAV_CATEGORY, CATEGORY_ORDER } from './router/nav'
++import {
++  getWorkNavigationSection,
++  getGroupedNavigation,
++  getPrimaryNavigationGroups,
++  NAV_CATEGORY,
++  CATEGORY_ORDER,
++  PRIMARY_NAV_LIMIT,
++} from './router/nav'
+ import { DEFAULT_COLLAPSED } from './app/useNavigation'
+ 
+ // The workspace stores .vue sources with CRLF line endings; normalize so the
+@@ -54,10 +61,17 @@ describe('App sidebar chrome contract', () => {
+     )
+   })
+ 
+-  it('keeps the primary rail to nine items or fewer', () => {
++  it('keeps the primary navigation to twelve items or fewer, in four groups', () => {
++    // 2026-12-16 IA 收口：audit 前是 29 个 nav:'primary' 路由；现在收紧到
++    // Work / Observe / Operate / Settings 四组、总数 ≤12。
+     const workNav = getWorkNavigationSection()
+-    expect(workNav.length).toBeLessThanOrEqual(9)
+     expect(workNav.length).toBeGreaterThan(0)
++    const groups = getPrimaryNavigationGroups()
++    expect(groups.map((group) => group.id)).toEqual(['Work', 'Observe', 'Operate', 'Settings'])
++    const paths = groups.flatMap((group) => group.items.map((item) => item.path))
++    expect(paths.length).toBeLessThanOrEqual(PRIMARY_NAV_LIMIT)
++    // 侧栏只从这一个来源渲染，避免再出现第二套硬编码 rail。
++    expect(appSource).toContain('v-for="section in primaryNavGroups"')
+   })
+ 
+   it('standardizes the sidebar into core / governance / lab three-tier grouping', () => {
+diff --git a/webui/src/App.vue b/webui/src/App.vue
+index 634d974..614656d 100644
+--- a/webui/src/App.vue
++++ b/webui/src/App.vue
+@@ -72,28 +72,18 @@
+              disabled (Settings → Keyboard), so it never advertises a dead key. -->
+         <kbd v-if="newChatHint" class="sidebar-kbd" aria-hidden="true">{{ newChatHint }}</kbd>
+       </button>
+-      <!-- Overview / Skills & Channels / Cron, single-sourced from route
+-           metadata so the rail, mobile drawer, and palette never drift. -->
+-      <router-link
+-        v-for="item in workNav"
+-        :key="item.path"
+-        :to="item.path"
+-        class="sidebar-fn-item"
+-        :class="{ 'is-active': isPrimaryNavActive(item.path) }"
+-        :aria-current="isPrimaryNavActive(item.path) ? 'page' : undefined"
+-        @click="handleNavClick"
+-      >
+-        <Icon :name="item.icon" :size="16" />
+-        <span class="sidebar-fn-label">{{ item.title }}</span>
+-      </router-link>
++      <!-- Overview / Skills & Channels / Cron are no longer duplicated here:
++           the four semantic groups below (Work / Observe / Operate / Settings)
++           are the single primary navigation source, capped at 12 rows. -->
+     </div>
+ 
+-    <!-- Collapsible capability groups (Task #6): deep-link destinations that
+-         were previously unreachable from the rail are now bucketed into
+-         Work / Operate / Observe / Settings sections. Each section collapses
+-         independently; the active route stays visible even when collapsed. -->
++    <!-- Primary navigation (IA 收口): Work / Observe / Operate / Settings.
++         Collapsed destinations stay routed and deep-linkable, and remain
++         reachable from the command palette; they just don't take a rail row.
++         Each section collapses independently; the active route stays visible
++         even when collapsed. -->
+     <div
+-      v-for="section in groupedNav"
++      v-for="section in primaryNavGroups"
+       :key="section.id"
+       class="sidebar-group"
+       :data-group="section.id"
+@@ -827,7 +817,7 @@ void whenI18nReady().then(() => { applyRouteDocumentTitle() })
+ const { allSessions, sessionListError, isLoading, loadSessions, applySessionRunStatus, forgetSessions } = useSessions(
+   optionalSessionRpcCallOptions,
+ )
+-const { bottomRoutes, workNav, groupedNav, collapsedGroups, toggleGroup } = useNavigation()
++const { bottomRoutes, primaryNavGroups, collapsedGroups, toggleGroup } = useNavigation()
+ // Axis-B: the active expressive skin for the routed content area (meta.skin).
+ const { skinId, variants } = useSurfaceSkin()
+ const { pushToast } = useToasts()
+diff --git a/webui/src/app/useNavigation.ts b/webui/src/app/useNavigation.ts
+index f67dc1d..6121830 100644
+--- a/webui/src/app/useNavigation.ts
++++ b/webui/src/app/useNavigation.ts
+@@ -1,10 +1,12 @@
+ import { computed, ref } from 'vue'
+-import { getNavigationItems, getWorkNavigationSection, getGroupedNavigation } from '@/router/nav'
++import { getNavigationItems, getWorkNavigationSection, getPrimaryNavigationGroups } from '@/router/nav'
+ 
+-// v3 侧边栏精简：次要分组（Observe/Settings/Extras）默认折叠，只保留 Work/Operate
+-// 展开。用户手动展开/折叠后按组记忆（localStorage），刷新后保持其选择。
++// 外壳 IA 收口：侧栏只渲染 Work / Observe / Operate / Settings 四组主导航
++// （≤12 项）。更深的入口不再占用主位，改为命令面板索引（见 getPaletteNavigation）。
++// 折叠状态按组记忆（localStorage），刷新后保持用户选择。
+ const SIDEBAR_COLLAPSE_KEY = 'marguerite.sidebar.collapsedGroups.v1'
+-// 实验室（Extras）以及 Observe/Settings 治理子组默认折叠；主 rail 只保留核心工作流。
++// 观测/设置默认折叠，主屏先给工作流；Extras 仍保留在默认集里，供命令面板分组
++// 语义复用（侧栏已不渲染 Extras）。
+ // 导出该常量供 App.sidebar-contract.test.ts 固化「实验室默认折叠」契约。
+ export const DEFAULT_COLLAPSED: readonly string[] = ['Observe', 'Settings', 'Extras']
+ 
+@@ -34,10 +36,9 @@ export function useNavigation() {
+   // Flat primary rows, single-sourced from route metadata so the desktop rail,
+   // mobile drawer, and command palette stay in the same order.
+   const workNav = computed(() => getWorkNavigationSection())
+-  // Collapsible secondary sections (Task #6): deep-link capabilities bucketed
+-  // into Work / Operate / Observe / Settings. Collapse state is per-group and
+-  // persists across re-renders within the session.
+-  const groupedNav = computed(() => getGroupedNavigation())
++  // 四个语义分组（Work / Observe / Operate / Settings）是侧栏唯一的主导航来源；
++  // 被收起的深链入口仍带 meta.group，但只在命令面板里出现。
++  const primaryNavGroups = computed(() => getPrimaryNavigationGroups())
+   const collapsedGroups = ref<Set<string>>(loadCollapsedGroups())
+ 
+   function toggleGroup(id: string) {
+@@ -51,7 +52,7 @@ export function useNavigation() {
+   return {
+     bottomRoutes,
+     workNav,
+-    groupedNav,
++    primaryNavGroups,
+     collapsedGroups,
+     toggleGroup,
+   }
+diff --git a/webui/src/assets/boot.css b/webui/src/assets/boot.css
+index 5055449..b5422cf 100644
+--- a/webui/src/assets/boot.css
++++ b/webui/src/assets/boot.css
+@@ -200,67 +200,9 @@ html[data-boot='off'] #mq-boot {
+   animation-delay: 220ms;
+ }
+ 
+-.mq-boot-bar {
+-  width: 168px;
+-  height: 3px;
+-  border-radius: var(--radius-pill);
+-  overflow: hidden;
+-  background: color-mix(in srgb, var(--text) 10%, transparent);
+-  animation: mq-boot-enter var(--dur-enter) var(--ease-out) both;
+-  animation-delay: 280ms;
+-}
+-
+-.mq-boot-bar > span {
+-  display: block;
+-  width: 42%;
+-  height: 100%;
+-  border-radius: var(--radius-pill);
+-  background: linear-gradient(
+-    90deg,
+-    color-mix(in srgb, var(--accent) 55%, transparent),
+-    var(--accent)
+-  );
+-  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
+-  animation: mq-boot-slide var(--dur-pulse) linear infinite;
+-}
+-
+-.mq-boot-log {
+-  position: absolute;
+-  left: var(--sp-5);
+-  bottom: var(--sp-5);
+-  display: flex;
+-  flex-direction: column;
+-  gap: 4px;
+-  font-family: var(--font-mono);
+-  font-size: 10px;
+-  letter-spacing: 0.04em;
+-  color: color-mix(in srgb, var(--text) 42%, transparent);
+-  max-width: min(42ch, 46vw);
+-}
+-
+-.mq-boot-log > li {
+-  list-style: none;
+-  opacity: 0;
+-  transform: translateX(-6px);
+-  animation: mq-boot-log-in var(--dur-base) var(--ease-out) both;
+-}
+-
+-.mq-boot-log > li:nth-child(1) { animation-delay: 180ms; }
+-.mq-boot-log > li:nth-child(2) { animation-delay: 360ms; }
+-.mq-boot-log > li:nth-child(3) { animation-delay: 540ms; }
+-.mq-boot-log > li:nth-child(4) { animation-delay: 720ms; }
+-.mq-boot-log > li:nth-child(5) { animation-delay: 900ms; }
+-
+-.mq-boot-log__ok {
+-  color: var(--ok, var(--accent));
+-  margin-right: 6px;
+-}
+-
+-/* minimal → static mark, no constellation / bar / motion. */
++/* minimal → static mark, no constellation / motion. */
+ html[data-boot='minimal'] .mq-boot-atmosphere,
+ html[data-boot='minimal'] .mq-boot-constellation,
+-html[data-boot='minimal'] .mq-boot-bar,
+-html[data-boot='minimal'] .mq-boot-log,
+ html[data-boot='minimal'] .mq-boot-tagline,
+ html[data-boot='minimal'] .mq-boot-wordmark {
+   display: none;
+@@ -285,11 +227,6 @@ html[data-boot='minimal'] .mq-boot-mark {
+   50% { transform: scale(1.07); opacity: 1; }
+ }
+ 
+-@keyframes mq-boot-slide {
+-  0% { transform: translateX(-110%); }
+-  100% { transform: translateX(340%); }
+-}
+-
+ @keyframes mq-boot-scan {
+   from { top: -30%; opacity: 0; }
+   15% { opacity: 1; }
+@@ -305,23 +242,15 @@ html[data-boot='minimal'] .mq-boot-mark {
+   to { opacity: 1; transform: scale(1); }
+ }
+ 
+-@keyframes mq-boot-log-in {
+-  from { opacity: 0; transform: translateX(-6px); }
+-  to { opacity: 1; transform: translateX(0); }
+-}
+-
+ @media (prefers-reduced-motion: reduce) {
+   #mq-boot,
+   .mq-boot-mark,
+-  .mq-boot-bar > span,
+   .mq-boot-scan,
+   .mq-boot-orbit,
+   .mq-boot-node,
+   .mq-boot-node__dot,
+   .mq-boot-wordmark > span,
+-  .mq-boot-tagline,
+-  .mq-boot-bar,
+-  .mq-boot-log > li {
++  .mq-boot-tagline {
+     animation: none !important;
+     opacity: 1;
+     transform: none;
+@@ -334,10 +263,6 @@ html[data-boot='minimal'] .mq-boot-mark {
+ }
+ 
+ @media (max-width: 640px) {
+-  .mq-boot-log {
+-    display: none;
+-  }
+-
+   .mq-boot-node__label {
+     display: none;
+   }
+diff --git a/webui/src/components/CommandPalette.test.ts b/webui/src/components/CommandPalette.test.ts
+index 713f9de..bffa886 100644
+--- a/webui/src/components/CommandPalette.test.ts
++++ b/webui/src/components/CommandPalette.test.ts
+@@ -72,7 +72,9 @@ describe('CommandPalette navigation commands', () => {
+     await search(el, '用量')
+     expect(Array.from(el.querySelectorAll('.cmdp-option__label')).map(node => node.textContent))
+       .toEqual(['View usage'])
+-    expect(el.querySelector('.cmdp-group-label')?.textContent).toBe('Work')
++    // 2026-12-16 IA 收口：/usage 归入 Observe（观测）分组，不再挂在 Work 下。
++    expect(el.querySelector('.cmdp-group-label')?.textContent)
++      .toBe(i18n.global.t('nav.groupMonitor'))
+   })
+ 
+   // Gap4: the mode command kind must use the canonical hyphen form so the
+diff --git a/webui/src/components/CommandPalette.vue b/webui/src/components/CommandPalette.vue
+index 25362dc..0b419e6 100644
+--- a/webui/src/components/CommandPalette.vue
++++ b/webui/src/components/CommandPalette.vue
+@@ -93,7 +93,7 @@ import { useRouter } from 'vue-router'
+ import Icon from './Icon.vue'
+ import { useDialogA11y } from '@/composables/useDialogA11y'
+ import { useBgm } from '@/composables/useBgm'
+-import { getGroupedNavigation, getWorkNavigationSection } from '@/router/nav'
++import { getGroupedNavigation, getPaletteNavigation, getWorkNavigationSection } from '@/router/nav'
+ import { useRpcStore } from '@/stores/rpc'
+ import { useActiveMode, switchActiveMode } from '@/composables/useActiveMode'
+ import { useFreshTaskDraft } from '@/composables/useFreshTaskDraft'
+@@ -224,12 +224,11 @@ const allCommands = computed<Command[]>(() => {
+   // palette tracks the route taxonomy instead of a hardcoded path list (which
+   // silently dropped promoted routes and double-listed demoted ones).
+   for (const item of getWorkNavigationSection()) {
+-    const searchAliases = item.path === '/usage' ? ' usage 用量' : ''
+     out.push({
+       id: `nav:${item.path}`,
+       title: item.title,
+       icon: item.icon,
+-      keywords: `${item.title} ${item.path}${searchAliases}`.toLowerCase(),
++      keywords: `${item.title} ${item.path}`.toLowerCase(),
+       group: 'Work',
+       run: navTo(item.path),
+     })
+@@ -289,6 +288,24 @@ const allCommands = computed<Command[]>(() => {
+     }
+   }
+ 
++  // 外壳 IA 收口后，侧栏只保留四组 ≤12 个主位。这里用完整路由索引补齐所有
++  // 没有 `meta.group` 的深链（/sessions、/agents、/graph、/overview …），
++  // 保证「收起的入口 = 命令面板可达」而不是变成死链。按 id 去重。
++  for (const item of getPaletteNavigation()) {
++    const id = `nav:${item.path}`
++    if (known.has(id)) continue
++    known.add(id)
++    const searchAliases = item.path === '/usage' ? ' usage 用量' : ''
++    out.push({
++      id,
++      title: item.title,
++      icon: item.icon,
++      keywords: `${item.title} ${item.path}${searchAliases}`.toLowerCase(),
++      group: item.group,
++      run: navTo(item.path),
++    })
++  }
++
+   // The Channels hub entry opens the workspace; this separate action lands in
+   // its add-channel compose takeover.
+   const channelSetupTitle = t('nav.channelSetup')
+diff --git a/webui/src/components/boot/BootOrchestra.vue b/webui/src/components/boot/BootOrchestra.vue
+index 85a618a..51159c2 100644
+--- a/webui/src/components/boot/BootOrchestra.vue
++++ b/webui/src/components/boot/BootOrchestra.vue
+@@ -2,19 +2,20 @@
+ /**
+  * Post-mount boot orchestra — continues the CSS splash with a live
+  * constellation of agents / subagents / tools. Only runs when splash tier is
+- * `full`, once per browser profile (localStorage). Under reduced motion it still
+- * honours the 10s floor but renders a frozen (animation-free) frame.
+- * Choosing Full again in Appearance clears the seen flag so this can replay.
++ * `full`, once per browser profile (localStorage).
++ *
++ * 2026-12-16 启动体验收口：进入时机只由网关就绪决定（不再等满 10s 的
++ * 「入场仪式」）。如果挂载时网关已就绪，直接跳过覆盖层；等待期间仍可
++ * Enter / Esc / 点击跳过，30s 硬上限只作为网关始终不就绪时的兜底。
++ * 减少动效时画面静止，但同样在就绪后立即离开。
+  */
+ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+ import { useI18n } from 'vue-i18n'
+ import { useAppStore } from '@/stores/app'
+ import { useGatewayReadiness } from '@/composables/useGatewayReadiness'
+ import {
+-  BOOT_LOG,
+   BOOT_NODES,
+   BOOT_ORCHESTRA_MAX_MS,
+-  BOOT_ORCHESTRA_MIN_MS,
+   BOOT_ORCHESTRA_SEEN_KEY,
+ } from './bootSequence'
+ 
+@@ -26,13 +27,10 @@ const gateway = useGatewayReadiness()
+ const visible = ref(false)
+ const exiting = ref(false)
+ const staticMode = ref(false)
+-const gatewayReady = ref(false)
+-const minElapsed = ref(false)
+-const visibleLogs = ref(0)
+ const litCount = ref(0)
+ 
+-/** 只有「网关就绪 + 最短展示已满」才算真正 ready，避免抢跑或拖尾。 */
+-const ready = computed(() => gatewayReady.value && minElapsed.value)
++/** 唯一进入条件：网关就绪。没有最短展示窗口。 */
++const ready = computed(() => gateway.isReady.value)
+ 
+ let timers: number[] = []
+ let onKey: ((e: KeyboardEvent) => void) | null = null
+@@ -86,17 +84,20 @@ function startSequence(): void {
+   if (appStore.bootAnimation !== 'full' || hasSeen()) return
+   if (visible.value) return
+ 
++  // 网关已就绪就没有等待可演：直接进入，不闪一块覆盖层。
++  if (gateway.isReady.value) {
++    markSeen()
++    return
++  }
++
+   clearTimers()
+   detachKey()
+   stopReadyWatch?.()
+   stopReadyWatch = null
+   visible.value = true
+   exiting.value = false
+-  // 减少动效时不再整块跳过：仍展示满 10s，但画面静止（CSS `.is-static`）。
++  // 减少动效：保留静止画面（CSS `.is-static`），但不等固定时长。
+   staticMode.value = reducedMotion()
+-  minElapsed.value = false
+-  gatewayReady.value = gateway.isReady.value
+-  visibleLogs.value = 0
+   litCount.value = 0
+ 
+   BOOT_NODES.forEach((_, i) => {
+@@ -105,18 +106,6 @@ function startSequence(): void {
+     }, 160 + i * 110))
+   })
+ 
+-  BOOT_LOG.forEach((line, i) => {
+-    timers.push(window.setTimeout(() => {
+-      visibleLogs.value = i + 1
+-    }, line.delayMs))
+-  })
+-
+-  // 最短展示窗口：就绪也不能早于它消失。
+-  timers.push(window.setTimeout(() => {
+-    minElapsed.value = true
+-    if (gatewayReady.value) dismiss()
+-  }, BOOT_ORCHESTRA_MIN_MS))
+-
+   // 最长展示窗口：30s 仍未就绪 → 强制进入，并留下可观测原因。
+   timers.push(window.setTimeout(() => {
+     if (!visible.value || exiting.value) return
+@@ -127,12 +116,11 @@ function startSequence(): void {
+     dismiss()
+   }, BOOT_ORCHESTRA_MAX_MS))
+ 
+-  // 就绪即进入的前提是「已满最短展示」，否则等到 MIN 定时器再收尾。
++  // 网关就绪即进入 —— 这是唯一的正常退出口。
+   stopReadyWatch = watch(
+     () => gateway.isReady.value,
+     (isReady) => {
+-      gatewayReady.value = isReady
+-      if (isReady && minElapsed.value) dismiss()
++      if (isReady) dismiss()
+     },
+     { flush: 'sync' },
+   )
+@@ -199,9 +187,6 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
+       <div class="boot-orch__core">
+         <p class="boot-orch__brand">Marguerite</p>
+         <p class="boot-orch__tag">{{ t('boot.orchestraTagline') }}</p>
+-        <div class="boot-orch__bar" aria-hidden="true">
+-          <span :class="{ 'is-done': ready }" />
+-        </div>
+         <button
+           v-if="ready"
+           type="button"
+@@ -212,12 +197,6 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
+         </button>
+         <p v-if="ready" class="boot-orch__hint">{{ t('boot.pressEnter') }}</p>
+       </div>
+-
+-      <ul class="boot-orch__log" aria-hidden="true">
+-        <li v-for="line in BOOT_LOG.slice(0, visibleLogs)" :key="line.id">
+-          <span class="boot-orch__ok">ok</span>{{ line.text }}
+-        </li>
+-      </ul>
+     </div>
+   </Teleport>
+ </template>
+@@ -243,48 +222,31 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
+   pointer-events: none;
+ }
+ 
+-/* prefers-reduced-motion：仍展示满 10s（由 JS 的 MIN 常量负责），但整块静止。
+-   这里只关动效，不隐藏内容、不改变时长、不报错。 */
++/* prefers-reduced-motion：画面静止，但进入时机仍只由网关就绪决定。
++   这里只关动效，不隐藏内容、不延长等待、不报错。 */
+ .boot-orch.is-static,
+ .boot-orch.is-static.is-exiting {
+   animation: none;
+ }
+ .boot-orch.is-static .boot-orch__ring,
+-.boot-orch.is-static .boot-orch__dot,
+-.boot-orch.is-static .boot-orch__bar > span,
+-.boot-orch.is-static .boot-orch__log > li {
++.boot-orch.is-static .boot-orch__dot {
+   animation: none;
+ }
+ .boot-orch.is-static .boot-orch__node,
+-.boot-orch.is-static .boot-orch__enter,
+-.boot-orch.is-static .boot-orch__bar > span {
++.boot-orch.is-static .boot-orch__enter {
+   transition: none;
+ }
+-.boot-orch.is-static .boot-orch__bar > span {
+-  width: 100%;
+-}
+-.boot-orch.is-static .boot-orch__log > li {
+-  opacity: 1;
+-  transform: none;
+-}
+ 
+ @media (prefers-reduced-motion: reduce) {
+   .boot-orch,
+   .boot-orch .boot-orch__ring,
+-  .boot-orch .boot-orch__dot,
+-  .boot-orch .boot-orch__bar > span,
+-  .boot-orch .boot-orch__log > li {
++  .boot-orch .boot-orch__dot {
+     animation: none;
+   }
+   .boot-orch .boot-orch__node,
+-  .boot-orch .boot-orch__enter,
+-  .boot-orch .boot-orch__bar > span {
++  .boot-orch .boot-orch__enter {
+     transition: none;
+   }
+-  .boot-orch .boot-orch__log > li {
+-    opacity: 1;
+-    transform: none;
+-  }
+ }
+ 
+ .boot-orch__field {
+@@ -386,30 +348,6 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
+   color: var(--text-muted);
+ }
+ 
+-.boot-orch__bar {
+-  width: 180px;
+-  height: 3px;
+-  margin-top: var(--sp-2);
+-  border-radius: var(--radius-pill);
+-  overflow: hidden;
+-  background: color-mix(in srgb, var(--text) 10%, transparent);
+-}
+-
+-.boot-orch__bar > span {
+-  display: block;
+-  height: 100%;
+-  width: 38%;
+-  border-radius: var(--radius-pill);
+-  background: var(--accent);
+-  animation: boot-orch-slide var(--dur-pulse) linear infinite;
+-  transform-origin: left center;
+-}
+-
+-.boot-orch__bar > span.is-done {
+-  width: 100%;
+-  animation: none;
+-}
+-
+ .boot-orch__enter {
+   pointer-events: auto;
+   margin-top: var(--sp-3);
+@@ -442,31 +380,6 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
+   color: var(--text-dim);
+ }
+ 
+-.boot-orch__log {
+-  position: absolute;
+-  left: var(--sp-5);
+-  bottom: var(--sp-5);
+-  margin: 0;
+-  padding: 0;
+-  display: flex;
+-  flex-direction: column;
+-  gap: 4px;
+-  font-family: var(--font-mono);
+-  font-size: 10px;
+-  color: color-mix(in srgb, var(--text) 45%, transparent);
+-  pointer-events: none;
+-}
+-
+-.boot-orch__log > li {
+-  list-style: none;
+-  animation: boot-orch-log var(--dur-base) var(--ease-out) both;
+-}
+-
+-.boot-orch__ok {
+-  color: var(--ok, var(--accent));
+-  margin-right: 6px;
+-}
+-
+ @keyframes boot-orch-in {
+   from { opacity: 0; }
+   to { opacity: 1; }
+@@ -486,18 +399,7 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
+   50% { opacity: 1; }
+ }
+ 
+-@keyframes boot-orch-slide {
+-  0% { transform: translateX(-110%); }
+-  100% { transform: translateX(320%); }
+-}
+-
+-@keyframes boot-orch-log {
+-  from { opacity: 0; transform: translateX(-6px); }
+-  to { opacity: 1; transform: translateX(0); }
+-}
+-
+ @media (max-width: 720px) {
+-  .boot-orch__log,
+   .boot-orch__detail {
+     display: none;
+   }
+diff --git a/webui/src/components/boot/bootSequence.test.ts b/webui/src/components/boot/bootSequence.test.ts
+new file mode 100644
+index 0000000..fa7b6b5
+--- /dev/null
++++ b/webui/src/components/boot/bootSequence.test.ts
+@@ -0,0 +1,59 @@
++// 启动体验契约（2026-12-16 收口）。
++//
++// 三条用户可见的失败曾同时存在：
++//   1. 启动覆盖层等满 10s（BOOT_ORCHESTRA_MIN_MS），网关早已就绪也进不去；
++//   2. 静态首屏画假的滑行进度条 + 5 行「ok 子系统」日志；
++//   3. 覆盖层日志直接写出 `:18790`，把内部端口当产品文案。
++//
++// 这些都属于「看起来在加载」而不是「真的在加载」，所以用源码契约钉死。
++
++import { readFileSync } from 'node:fs'
++
++import { describe, expect, it } from 'vitest'
++
++import * as boot from './bootSequence'
++
++function read(relative: string): string {
++  return readFileSync(new URL(relative, import.meta.url), 'utf8')
++}
++
++describe('boot presentation contract', () => {
++  it('never shows a hard-coded gateway port or fake staged progress', () => {
++    const source = read('./bootSequence.ts')
++    expect(source).not.toContain(':18790')
++    expect(source).not.toContain('BOOT_LOG')
++    expect(source).not.toContain('BOOT_ORCHESTRA_MIN_MS')
++    expect('BOOT_LOG' in boot).toBe(false)
++    expect('BOOT_ORCHESTRA_MIN_MS' in boot).toBe(false)
++  })
++
++  it('keeps only the readiness hard cap', () => {
++    expect(boot.BOOT_ORCHESTRA_MAX_MS).toBe(30_000)
++  })
++
++  it('dismisses the orchestra on readiness without a minimum hold', () => {
++    const source = read('./BootOrchestra.vue')
++    expect(source).not.toContain('minElapsed')
++    expect(source).not.toContain('BOOT_ORCHESTRA_MIN_MS')
++    // Already-ready mounts skip the overlay entirely instead of flashing it.
++    expect(source).toContain('if (gateway.isReady.value)')
++    expect(source).toContain('if (isReady) dismiss()')
++  })
++
++  it('paints no fake progress bar or ok-log in the static splash', () => {
++    const html = read('../../../index.html')
++    expect(html).not.toContain('mq-boot-bar')
++    expect(html).not.toContain('mq-boot-log')
++  })
++
++  it('keeps the shell splash free of a fake indeterminate bar', () => {
++    const html = read('../../../public/splash.html')
++    expect(html).not.toContain('class="bar"')
++    expect(html).not.toContain('@keyframes slide')
++  })
++
++  it('keeps the offline shell free of the hard-coded gateway port', () => {
++    const html = read('../../../public/offline.html')
++    expect(html).not.toContain('127.0.0.1:18790')
++  })
++})
+diff --git a/webui/src/components/boot/bootSequence.ts b/webui/src/components/boot/bootSequence.ts
+index f4d3032..8778df4 100644
+--- a/webui/src/components/boot/bootSequence.ts
++++ b/webui/src/components/boot/bootSequence.ts
+@@ -1,6 +1,10 @@
+ /**
+  * Hardcoded boot-orchestra script — the visual shell sequence shown after
+  * mount when splash tier is `full`. Pure presentation data; not gateway truth.
++ *
++ * 2026-12-16 启动体验收口：删掉了 `BOOT NN/06` 这种「假进度」日志（它宣称
++ * 子系统已上线，实际只是定时器）与写死的网关端口文案。进入时机只由
++ * 网关就绪决定，不再有最短展示窗口。
+  */
+ 
+ export type BootNodeKind = 'agent' | 'subagent' | 'tool' | 'memory' | 'retrieval' | 'knowledge'
+@@ -15,12 +19,6 @@ export interface BootNode {
+   radius: number
+ }
+ 
+-export interface BootLogLine {
+-  id: string
+-  text: string
+-  delayMs: number
+-}
+-
+ export const BOOT_NODES: BootNode[] = [
+   { id: 'lead', kind: 'agent', label: 'Lead Agent', detail: 'orchestrating', angle: -90, radius: 0.78 },
+   { id: 'arch', kind: 'subagent', label: 'Architect', detail: 'planning', angle: -30, radius: 0.82 },
+@@ -32,30 +30,18 @@ export const BOOT_NODES: BootNode[] = [
+   { id: 'kb', kind: 'knowledge', label: 'Knowledge', detail: 'graph online', angle: 310, radius: 0.82 },
+ ]
+ 
+-// `BOOT NN/06` stage names mirror the case-4 "BUILD 01/15" progress narrative:
+-// each line tells the user the shell is genuinely walking through subsystems,
+-// at the ~120-260ms staggered log cadence. This is presentation timing, NOT
+-// gateway readiness truth — the `ready` gate still only opens on its own hold.
+-export const BOOT_LOG: BootLogLine[] = [
+-  { id: 'l1', text: 'BOOT 01/06 · dual-engine core online', delayMs: 120 },
+-  { id: 'l2', text: 'BOOT 02/06 · gateway :18790 attached', delayMs: 380 },
+-  { id: 'l3', text: 'BOOT 03/06 · agent fleet + subagents linked', delayMs: 640 },
+-  { id: 'l4', text: 'BOOT 04/06 · tool runtime attached · token-efficient path', delayMs: 900 },
+-  { id: 'l5', text: 'BOOT 05/06 · memory · retrieval · knowledge warm', delayMs: 1160 },
+-  { id: 'l6', text: 'BOOT 06/06 · workspace standing by', delayMs: 1420 },
+-]
++// `BOOT NN/06` 假进度日志已移除：它们由定时器驱动、与真实网关状态无关。
++// 现在等待态只显示品牌与星座装饰，就绪后立即进入。
+ 
+ /**
+  * Boot-orchestra display window — the single source of truth for its timing.
+  *
+- * 为什么是 10s–30s（2026-10-25 改造）：
+- *   · 最短 10s —— 启动动画是用户明确要求的「入场仪式」，不能因为网关抢先就绪
+- *     在 2.4s 内闪走（旧值 2400/2800ms，实际观感是一闪而过）；就绪也得等满 10s。
++ * 2026-12-16 改造：
++ *   · 最短展示窗口取消（旧值 10s）——网关就绪即进入，不再让用户干等。
+  *   · 最长 30s —— 网关始终不就绪时不能无限挡住界面：到 30s 强制进入并打一条
+  *     console.warn（可观测原因），把「卡在启动」变成可诊断问题而不是黑屏。
+- *   · 用户显式跳过（Enter / Esc / 点击）不受这两个数字约束，立即进入。
++ *   · 用户显式跳过（Enter / Esc / 点击）不受这个数字约束，立即进入。
+  */
+-export const BOOT_ORCHESTRA_MIN_MS = 10_000
+ export const BOOT_ORCHESTRA_MAX_MS = 30_000
+ 
+ export const BOOT_ORCHESTRA_SEEN_KEY = 'marguerite-boot-orchestra-seen'
+diff --git a/webui/src/router/nav.test.ts b/webui/src/router/nav.test.ts
+index d66ef00..11311cb 100644
+--- a/webui/src/router/nav.test.ts
++++ b/webui/src/router/nav.test.ts
+@@ -1,5 +1,12 @@
+ import { describe, expect, it } from 'vitest'
+-import { getNavigationItems, getWorkNavigationSection, getGroupedNavigation } from './nav'
++import {
++  getNavigationItems,
++  getWorkNavigationSection,
++  getGroupedNavigation,
++  getPrimaryNavigationGroups,
++  getPaletteNavigation,
++  PRIMARY_NAV_LIMIT,
++} from './nav'
+ import { sharedRoutes } from './sharedRoutes'
+ 
+ // Guards the flat route taxonomy shared by the sidebar rail, mobile drawer,
+@@ -7,20 +14,14 @@ import { sharedRoutes } from './sharedRoutes'
+ // but is intentionally outside this primary navigation source.
+ 
+ describe('getWorkNavigationSection', () => {
+-  it('returns the flat sidebar order after the dedicated chat action', () => {
+-    // v11 导航锐减：主 rail 保留核心工作流；Gap4 起 /task（交付流水线工作台）晋升为
+-    // 一等 Work 目的地（navOrder 35，紧邻 /skills），evolve/plugins 归 Work 折叠组，
+-    // 扑克/游戏/桌宠/壁纸等娱乐功能全部隔离到 Extras 扩展组。
+-    // v3 岛屿工作空间：/island（navOrder 37）作为 /task 的可视化孪生视图进入主 rail ——
+-    // 两者回答同一个问题（「任务现在怎么在跑」），只是呈现方式不同（流水线 vs 3D 岛屿）。
++  it('returns the flat Work-group order after the dedicated chat action', () => {
++    // 2026-12-16 IA 收口：Sidebar 只保留四组 ≤12 项主导航。Work 组固定为
++    // 任务工作区 → 我的文件 → 技能与渠道 → 定时任务；/island 等改为命令面板可达。
+     expect(getWorkNavigationSection().map((item) => item.path)).toEqual([
+       '/task',
+-      '/island',
+-      // 「我的文件」（产物中心，navOrder 38）：跨会话聚合产物，与 /task 互补。
+       '/artifacts',
+       '/skills',
+       '/cron',
+-      '/usage',
+     ])
+   })
+ 
+@@ -44,7 +45,9 @@ describe('getWorkNavigationSection', () => {
+   })
+ 
+   it('uses Usage as the rail entry while preserving the Status deep link', () => {
+-    const item = getWorkNavigationSection().find(candidate => candidate.path === '/usage')
++    const item = getPrimaryNavigationGroups()
++      .flatMap((group) => group.items)
++      .find((candidate) => candidate.path === '/usage')
+     const route = sharedRoutes.find(candidate => candidate.path === '/overview')
+ 
+     expect(item?.title).toBe('View usage')
+@@ -71,20 +74,23 @@ describe('navigation taxonomy invariants', () => {
+     expect(agentsRoute?.meta?.nav).toBeUndefined()
+   })
+ 
+-  it('surfaces grouped non-Work primary items without duplicating the flat rail', () => {
+-    // Task #6: engine/editor/terminal etc. carry nav:'primary' but a non-Work
+-    // group, so they belong in the collapsible groups, not the flat rail.
++  it('keeps primary destinations out of the collapsed groups', () => {
++    // 2026-12-16：主位（nav:'primary'）由四组主导航拥有；折叠组只承载被收起的
++    // 深链，二者不重叠。命令面板用 getPaletteNavigation() 补齐无分组深链。
+     const primaryPaths = getNavigationItems('primary').map((i) => i.path)
+-    const grouped = getGroupedNavigation()
+-    const groupedPaths = new Set(grouped.flatMap((g) => g.items.map((i) => i.path)))
+-    for (const p of ['/engine', '/editor', '/terminal', '/browser-cockpit']) {
+-      expect(groupedPaths.has(p)).toBe(true)
+-    }
+-    // The flat rail (Work-group primary) must not also appear in the groups.
+-    for (const p of ['/skills', '/cron', '/usage']) {
++    const groupedPaths = new Set(
++      getGroupedNavigation().flatMap((g) => g.items.map((i) => i.path)),
++    )
++    for (const p of ['/engine', '/editor', '/terminal', '/plugins']) {
++      expect(primaryPaths).toContain(p)
+       expect(groupedPaths.has(p)).toBe(false)
+     }
+-    expect(primaryPaths).toContain('/chat')
++    // Demoted deep links remain grouped and deep-linkable.
++    for (const p of ['/browser-cockpit', '/team-board', '/island']) {
++      expect(groupedPaths.has(p)).toBe(true)
++      expect(primaryPaths).not.toContain(p)
++    }
++    expect(primaryPaths).not.toContain('/chat')
+   })
+ 
+   it('keeps retired and hub-hosted routes out of the flat navigation', () => {
+@@ -99,14 +105,13 @@ describe('getGroupedNavigation (Task #6 collapsible groups)', () => {
+   it('buckets deep-link capabilities into the four semantic groups', () => {
+     const groups = getGroupedNavigation()
+     const byId = Object.fromEntries(groups.map((g) => [g.id, g.items.map((i) => i.path)]))
+-    // Observe must surface runtime diagnostics that were previously hidden.
+-    expect(byId.Observe).toEqual(expect.arrayContaining(['/logs', '/engine', '/team-board']))
+-    // Operate surfaces execution tools.
+-    expect(byId.Operate).toEqual(expect.arrayContaining(['/terminal', '/editor', '/browser-cockpit', '/computer-use']))
+-    // Settings surfaces system/agent subsystems.
+-    // 2026-10-26：插件改为独立管理页后重新进入侧栏（与 MCP / 工具 / 技能并列）；
+-    // /agents 与 /graph 仍由设置页 CTA 承载，不在侧栏重复。
+-    expect(byId.Settings).toEqual(expect.arrayContaining(['/expert-center', '/capabilities-hub', '/plugins']))
++    // Observe must surface runtime diagnostics that are not in the rail.
++    expect(byId.Observe).toEqual(expect.arrayContaining(['/logs', '/team-board', '/mcp']))
++    // Operate surfaces execution tools that were demoted from the rail.
++    expect(byId.Operate).toEqual(expect.arrayContaining(['/browser-cockpit', '/computer-use', '/tools']))
++    // Settings surfaces system/agent subsystems; /plugins now owns a rail row.
++    // 2026-10-26：插件改为独立管理页；2026-12-16 起为 12 个主位之一。
++    expect(byId.Settings).toEqual(expect.arrayContaining(['/expert-center', '/capabilities-hub']))
+     for (const settingsHosted of ['/agents', '/graph']) {
+       expect(byId.Settings).not.toContain(settingsHosted)
+       expect(groups.flatMap((g) => g.items.map((i) => i.path))).not.toContain(settingsHosted)
+@@ -130,7 +135,8 @@ describe('getGroupedNavigation (Task #6 collapsible groups)', () => {
+     const route = sharedRoutes.find((candidate) => candidate.path === '/team-board')
+     expect(route?.name).toBe('team-board')
+     expect(route?.meta?.group).toBe('Observe')
+-    expect(route?.meta?.nav).toBe('primary')
++    // 2026-12-16 IA 收口：team board 被收起（深链 + 命令面板可达），不再占主位。
++    expect(route?.meta?.nav).toBeUndefined()
+     expect(route?.meta?.navLabelKey).toBe('team.board.title')
+     // 轮询视图不缓存：离开路由必须卸载以清理 5s 定时器与事件订阅。
+     expect(route?.meta?.keepAlive).toBeUndefined()
+@@ -142,10 +148,11 @@ describe('getGroupedNavigation (Task #6 collapsible groups)', () => {
+     const operate = getGroupedNavigation().find((g) => g.id === 'Operate')
+     expect(operate).toBeDefined()
+     const idx = (p: string) => operate!.items.findIndex((i) => i.path === p)
+-    // /editor (86) precedes /browser-cockpit (88) precedes /terminal (89) precedes /ssh-collab (90)
+-    expect(idx('/editor')).toBeLessThan(idx('/browser-cockpit'))
+-    expect(idx('/browser-cockpit')).toBeLessThan(idx('/terminal'))
+-    expect(idx('/terminal')).toBeLessThan(idx('/ssh-collab'))
++    // /browser-cockpit (88) precedes /ssh-collab (90) precedes /app-control (91)
++    // precedes /local-models (94).
++    expect(idx('/browser-cockpit')).toBeLessThan(idx('/ssh-collab'))
++    expect(idx('/ssh-collab')).toBeLessThan(idx('/app-control'))
++    expect(idx('/app-control')).toBeLessThan(idx('/local-models'))
+   })
+ 
+   it('never emits an empty group', () => {
+@@ -154,3 +161,48 @@ describe('getGroupedNavigation (Task #6 collapsible groups)', () => {
+     }
+   })
+ })
++
++describe('primary navigation (IA 收口)', () => {
++  it('caps the primary rail at 12 destinations across four groups', () => {
++    const groups = getPrimaryNavigationGroups()
++    expect(groups.map((g) => g.id)).toEqual(['Work', 'Observe', 'Operate', 'Settings'])
++    const paths = groups.flatMap((g) => g.items.map((i) => i.path))
++    expect(paths.length).toBeLessThanOrEqual(PRIMARY_NAV_LIMIT)
++    expect(new Set(paths).size).toBe(paths.length)
++    // Every visible destination still carries nav:'primary' metadata.
++    const declared = getNavigationItems('primary').map((i) => i.path)
++    expect(new Set(declared)).toEqual(new Set(paths))
++  })
++
++  it('keeps every task-flow group non-empty', () => {
++    for (const group of getPrimaryNavigationGroups()) {
++      expect(group.items.length).toBeGreaterThan(0)
++    }
++  })
++
++  it('keeps every collapsed deep link reachable from the command palette', () => {
++    const palette = new Set(getPaletteNavigation().map((item) => item.path))
++    for (const path of [
++      '/sessions',
++      '/overview',
++      '/agents',
++      '/graph',
++      '/channels',
++      '/logs',
++      '/island',
++      '/team-board',
++      '/mcp',
++      '/rules',
++      '/knowledge',
++      '/local-models',
++      '/control-center',
++      '/capabilities-hub',
++    ]) {
++      expect(palette.has(path)).toBe(true)
++    }
++    // Routes that must never become palette destinations.
++    for (const excluded of ['/splash', '/settings', '/pet-overlay', '/task-overlay']) {
++      expect(palette.has(excluded)).toBe(false)
++    }
++  })
++})
+diff --git a/webui/src/router/nav.ts b/webui/src/router/nav.ts
+index de4bc27..a04c448 100644
+--- a/webui/src/router/nav.ts
++++ b/webui/src/router/nav.ts
+@@ -55,6 +55,14 @@ export interface NavGroup {
+ // Stable display order of the collapsible groups.
+ const GROUP_ORDER: NavGroupId[] = ['Work', 'Operate', 'Observe', 'Settings', 'Extras']
+ 
++// 外壳 IA 收口（2026-12-16）：主导航只保留四个语义分组，顺序固定为
++// Work → Observe → Operate → Settings。被收起的深链入口仍在各自 route 的
++// `meta.group` 里（供命令面板索引），但不占用侧栏主位。
++export const PRIMARY_GROUP_ORDER: NavGroupId[] = ['Work', 'Observe', 'Operate', 'Settings']
++
++/** 主导航硬上限：超过它就不再是「一眼扫完」的外壳。 */
++export const PRIMARY_NAV_LIMIT = 12
++
+ // Groups whose members are reachable as primary nav items get surfaced as a
+ // dedicated section even when empty of secondary links (Work always shows the
+ // primary rail items; the rest only render when they contain deep links).
+@@ -129,13 +137,13 @@ export function getWorkNavigationSection(): NavigationItem[] {
+   )
+ }
+ 
+-// Collapsible secondary navigation (Task #6). Buckets every route that declares
+-// a `group` into Work / Operate / Observe / Settings sections, ordered by
+-// `navOrder` inside each group. The flat primary rail (getWorkNavigationSection)
+-// owns the Work-group primary items; this function surfaces the *remaining*
++// Collapsed secondary navigation (Task #6). Buckets every route that declares a
++// `group` into Work / Operate / Observe / Settings sections, ordered by
++// `navOrder` inside each group. Primary destinations (nav:'primary') are owned
++// by getPrimaryNavigationGroups(); this function surfaces only the *collapsed*
+ // grouped destinations — deep-link capabilities (engine health, editor,
+-// terminal, settings subsystems…) that were previously unreachable from the
+-// sidebar. The dedicated Settings footer entry and Chat are excluded.
++// terminal, settings subsystems…) that no longer take a sidebar row. The
++// dedicated Settings footer entry and Chat are excluded.
+ export function getGroupedNavigation(): NavGroup[] {
+   const platform = getPlatform()
+   const buckets: Record<NavGroupId, NavigationItem[]> = {
+@@ -176,10 +184,10 @@ export function getGroupedNavigation(): NavGroup[] {
+     if (meta.group === undefined) continue
+     const group = meta.group as NavGroupId
+     if (!(group in buckets)) continue
+-    // Work-group primary items are owned by the flat rail; everything else
+-    // (including non-Work primary items such as /engine, /editor, /terminal)
+-    // lands in its group section.
+-    if (group === 'Work' && meta.nav === 'primary') continue
++    // 2026-12-16 IA 收口：`getPrimaryNavigationGroups()` 拥有所有
++    // `meta.nav === 'primary'` 的路由。本函数只负责「被收起但仍分组的深链」，
++    // 因此必须把主位路由排除掉，否则命令面板/分组会出现两份同一目的地。
++    if (meta.nav === 'primary') continue
+     if (!routePlatforms(meta.platforms).includes(platform.id)) continue
+     buckets[group].push({
+       path,
+@@ -201,3 +209,109 @@ export function getGroupedNavigation(): NavGroup[] {
+     items: buckets[id],
+   }))
+ }
++
++/**
++ * 外壳主导航（四个语义分组，≤ PRIMARY_NAV_LIMIT 项）。
++ *
++ * 与 `getGroupedNavigation()` 的分工：
++ *   · 本函数只读取 `meta.nav === 'primary'` 的路由 —— 这些是用户每天要点的主位；
++ *   · `getGroupedNavigation()` 只覆盖被收起、仍带 `meta.group` 的深链，供命令
++ *     面板索引；主位路由不会再重复出现。被收起的入口因此仍然可达，只是不再
++ *     占据侧栏主位。
++ *
++ * 路由本身（name / path / component）一个都没有删：深链、书签、外部跳转都保持。
++ */
++export function getPrimaryNavigationGroups(): NavGroup[] {
++  const platform = getPlatform()
++  const buckets: Record<'Work' | 'Observe' | 'Operate' | 'Settings', NavigationItem[]> = {
++    Work: [],
++    Observe: [],
++    Operate: [],
++    Settings: [],
++  }
++  const orderOf = new Map<string, number>()
++  for (const route of navRoutes) {
++    const meta = route.meta
++    if (!meta || meta.nav !== 'primary') continue
++    if (!routePlatforms(meta.platforms).includes(platform.id)) continue
++    // Chat is owned by the dedicated New-task action, never a rail row.
++    if (route.path === '/chat') continue
++    const group = meta.group
++    if (group !== 'Work' && group !== 'Observe' && group !== 'Operate' && group !== 'Settings') {
++      continue
++    }
++    if (buckets[group].some((item) => item.path === route.path)) continue
++    buckets[group].push({
++      path: route.path,
++      title: navTitle(route),
++      icon: (meta.icon || 'home') as IconName,
++    })
++    orderOf.set(route.path, Number(meta.navOrder || 0))
++  }
++  for (const id of PRIMARY_GROUP_ORDER) {
++    buckets[id as keyof typeof buckets].sort(
++      (a, b) => (orderOf.get(a.path) ?? 0) - (orderOf.get(b.path) ?? 0),
++    )
++  }
++  return PRIMARY_GROUP_ORDER.filter((id) => buckets[id as keyof typeof buckets].length > 0).map(
++    (id) => ({
++      id,
++      category: NAV_CATEGORY[id],
++      title: navGroupTitle(id),
++      items: buckets[id as keyof typeof buckets],
++    }),
++  )
++}
++
++/** Routes that must never become palette destinations. */
++const PALETTE_SKIP = new Set([
++  '/',
++  '/splash',
++  '/settings',
++  '/settings/:section',
++  '/pet-overlay',
++  '/task-overlay',
++])
++
++// 少数深链没有声明 meta.group（由 hub 页或设置 CTA 承载），但它们仍必须能被
++// 命令面板搜到。这里给它们一个稳定的展示分组，避免落进未知分组。
++const PALETTE_GROUP_FALLBACK: Record<string, NavGroupId> = {
++  '/sessions': 'Work',
++  '/channels': 'Work',
++  '/overview': 'Observe',
++  '/agents': 'Settings',
++  '/graph': 'Settings',
++}
++
++export interface PaletteDestination extends NavigationItem {
++  group: NavGroupId
++}
++
++/**
++ * 命令面板的完整目的地索引。
++ *
++ * 侧栏收起到 4 组 ≤12 项之后，被收起的页面**不能变成不可达**：命令面板仍然
++ * 索引全部可导航路由（含 `/sessions`、`/agents`、`/graph`、`/overview` 等没有
++ * `meta.group` 的深链）。标题/图标与侧栏共用 `navTitle()`，不会出现两套文案。
++ */
++export function getPaletteNavigation(): PaletteDestination[] {
++  const platform = getPlatform()
++  const seen = new Set<string>()
++  const out: PaletteDestination[] = []
++  for (const route of navRoutes) {
++    const meta = route.meta
++    if (!meta) continue
++    if (!('component' in route) || !route.component) continue
++    if (route.path.includes(':') || PALETTE_SKIP.has(route.path)) continue
++    if (seen.has(route.path)) continue
++    if (!routePlatforms(meta.platforms).includes(platform.id)) continue
++    seen.add(route.path)
++    out.push({
++      path: route.path,
++      title: navTitle(route),
++      icon: (meta.icon || 'home') as IconName,
++      group: meta.group ?? PALETTE_GROUP_FALLBACK[route.path] ?? 'Operate',
++    })
++  }
++  return out
++}
+diff --git a/webui/src/router/sharedRoutes.ts b/webui/src/router/sharedRoutes.ts
+index 73a1a15..9ab6229 100644
+--- a/webui/src/router/sharedRoutes.ts
++++ b/webui/src/router/sharedRoutes.ts
+@@ -81,7 +81,7 @@ export const sharedRoutes: RouteRecordRaw[] = [
+       return defaultRootRedirect()
+     },
+   },
+-  { path: '/chat',      name: 'chat',      component: ChatView,      meta: { title: 'Chat', group: 'Work', icon: 'chat', nav: 'primary', navOrder: 10, platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'chat' } },
++  { path: '/chat',      name: 'chat',      component: ChatView,      meta: { title: 'Chat', group: 'Work', icon: 'chat', navOrder: 10, platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'chat' } },
+   // Draft state: a clean composer with no session key until the first send.
+   { path: '/chat/new',  name: 'chat-new',  component: ChatView,      meta: { title: 'Chat', group: 'Work', icon: 'chat', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'chat' } },
+   // Task workspace: the delivery-pipeline surface (steps + deliverables +
+@@ -97,7 +97,7 @@ export const sharedRoutes: RouteRecordRaw[] = [
+   // Status and Usage share the Overview destination. Runtime logs remain a
+   // kept-alive diagnostic deep link rather than a peer navigation tab.
+   { path: '/overview',  name: 'overview',  component: OverviewHubView, meta: { title: 'Status', titleKey: 'nav.status', icon: 'home', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'overview-hub' } },
+-  { path: '/usage',     name: 'usage',     component: OverviewHubView, meta: { title: 'Usage', group: 'Work', icon: 'usage', nav: 'primary', navOrder: 60, navLabelKey: 'nav.viewUsage', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'overview-hub' } },
++  { path: '/usage',     name: 'usage',     component: OverviewHubView, meta: { title: 'Usage', group: 'Observe', icon: 'usage', nav: 'primary', navOrder: 60, navLabelKey: 'nav.viewUsage', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'overview-hub' } },
+   { path: '/logs',      name: 'logs',      component: LogsView, meta: { title: 'Logs', group: 'Observe', icon: 'logs', platforms: ['web', 'desktop'], keepAlive: true } },
+   // Approvals retired as a front-end destination: the pending queue resolves
+   // inline in the chat transcript (ApprovalCard) and via the topbar interrupt
+@@ -128,7 +128,7 @@ export const sharedRoutes: RouteRecordRaw[] = [
+   // ── 自进化 ──
+   // 两级闭环：元智能体（监控→诊断→规划→沙箱裁决→版本，提案须人工批准）+ prompt 自进化历史。
+   // 归入 Observe 观测诊断分组（与引擎健康/共享大脑同组：都在回答「这套系统现在怎么样」）。
+-  { path: '/evolve', name: 'evolve', component: EvolveView, meta: { title: 'Evolve', group: 'Observe', icon: 'sparkles', nav: 'primary', navOrder: 82, platforms: ['web', 'desktop'], keepAlive: true } },
++  { path: '/evolve', name: 'evolve', component: EvolveView, meta: { title: 'Evolve', group: 'Observe', icon: 'sparkles', navOrder: 82, platforms: ['web', 'desktop'], keepAlive: true } },
+   // ── 插件市场 ──
+   // 插件现在是独立的管理页（列表/详情/新增/编辑/删除/启停/适配），
+   // 因此进入 Settings 折叠组，作为与 MCP / 工具 / 技能并列的一站式扩展入口。
+@@ -147,12 +147,12 @@ export const sharedRoutes: RouteRecordRaw[] = [
+   { path: '/engine', name: 'engine', component: EngineHealthView, meta: { title: 'Engine Health', group: 'Observe', icon: 'gauge', nav: 'primary', navOrder: 84, platforms: ['web', 'desktop'] } },
+   // ── MCP 服务器 / 工具 / 插件进程独立管理页（mcp.servers.* + mcp.tools.list + plugins.mcp.*）──
+   // 与 /engine 同组，navOrder 紧随其后（84.5），避免重排既有条目。
+-  { path: '/mcp', name: 'mcp', component: McpView, meta: { title: 'MCP', titleKey: 'mcp.page.title', group: 'Observe', icon: 'plugin', nav: 'primary', navOrder: 84.5, navLabelKey: 'nav.mcp', platforms: ['web', 'desktop'] } },
++  { path: '/mcp', name: 'mcp', component: McpView, meta: { title: 'MCP', titleKey: 'mcp.page.title', group: 'Observe', icon: 'plugin', navOrder: 84.5, navLabelKey: 'nav.mcp', platforms: ['web', 'desktop'] } },
+   // ── 工具管理（tools.catalog + tools.patch.get/set）──
+   // 内置工具与 MCP 工具的统一清单：搜索、来源筛选、逐项启停（下一轮生效）。
+-  { path: '/tools', name: 'tools', component: ToolsView, meta: { title: 'Tools', titleKey: 'tools.page.title', group: 'Operate', icon: 'boxes', nav: 'primary', navOrder: 86.5, navLabelKey: 'nav.tools', platforms: ['web', 'desktop'], keepAlive: true } },
++  { path: '/tools', name: 'tools', component: ToolsView, meta: { title: 'Tools', titleKey: 'tools.page.title', group: 'Operate', icon: 'boxes', navOrder: 86.5, navLabelKey: 'nav.tools', platforms: ['web', 'desktop'], keepAlive: true } },
+   // ── Ops 运维面板（ops.* 只读 RPC：主机/状态/文件/日志/进程）── 归入 Observe 观测诊断分组。
+-  { path: '/ops', name: 'ops', component: OpsView, meta: { title: 'Ops', group: 'Observe', icon: 'terminal', nav: 'primary', navOrder: 87, platforms: ['web', 'desktop'] } },
++  { path: '/ops', name: 'ops', component: OpsView, meta: { title: 'Ops', group: 'Observe', icon: 'terminal', navOrder: 87, platforms: ['web', 'desktop'] } },
+   // ── Harness 运行台账（harness.ledger.status/query/replay + skills.coverage）──
+   // 只读呈现真实运行证据：KPI / 条目时间线 / replay 摘要 / 技能覆盖。
+   // 归入 Observe 观测诊断分组（回答「这些运行为什么这么慢、成功率如何」）。
+@@ -161,47 +161,47 @@ export const sharedRoutes: RouteRecordRaw[] = [
+   // 回答「蜂群 / 专家团 / 子智能体 / 主智能体该怎么组合」：DAG + 有限资源 + 验证闸门
+   // 三条物理规则下的确定性蒙特卡洛，用显式判据裁决，并把台账里的真实运行做反事实回放。
+   // 与 /harness（运行证据）、/team-board（谁在做什么）同组互补，排在两者之间。
+-  { path: '/tactics', name: 'tactics', component: TacticsView, meta: { title: 'Tactical rehearsal', titleKey: 'tactics.title', group: 'Observe', icon: 'swarm', nav: 'primary', navOrder: 96, navLabelKey: 'tactics.title', platforms: ['web', 'desktop'], keepAlive: true } },
++  { path: '/tactics', name: 'tactics', component: TacticsView, meta: { title: 'Tactical rehearsal', titleKey: 'tactics.title', group: 'Observe', icon: 'swarm', navOrder: 96, navLabelKey: 'tactics.title', platforms: ['web', 'desktop'], keepAlive: true } },
+   // ── 团队看板（team.members：成员状态 / 当前步骤 / 工具调用 / token 消耗）──
+   // 只读呈现当前会话里每个团队成员的动向（回答「谁在做什么」），
+   // 归入 Observe 观测诊断分组，与 /harness（运行台账）同组互补。
+   // 不设 keepAlive：轮询只在视图挂载期间运行，离开路由即卸载并清理定时器。
+-  { path: '/team-board', name: 'team-board', component: TeamBoardView, meta: { title: 'Team board', titleKey: 'team.board.title', group: 'Observe', icon: 'agents', nav: 'primary', navOrder: 97, navLabelKey: 'team.board.title', platforms: ['web', 'desktop'] } },
++  { path: '/team-board', name: 'team-board', component: TeamBoardView, meta: { title: 'Team board', titleKey: 'team.board.title', group: 'Observe', icon: 'agents', navOrder: 97, navLabelKey: 'team.board.title', platforms: ['web', 'desktop'] } },
+   // ── 我的文件（产物中心）── 跨会话聚合 artifacts.list { allSessions: true }。
+   // 归入 Work 分组：与任务工作区同为「交付物在哪」的视图。
+   { path: '/artifacts', name: 'artifacts', component: ArtifactsView, meta: { title: 'My files', titleKey: 'artifacts.title', group: 'Work', icon: 'folder', nav: 'primary', navOrder: 38, navLabelKey: 'artifacts.navLabel', platforms: ['web', 'desktop'], keepAlive: true } },
+   // ── 用户规则编辑器（rules.list/get/save/delete，Rust-first）──
+   // 规则是「每轮都注入的硬约束」，与技能（按需加载的流程）不同。
+   // 归入 Settings 系统/能力分组。
+-  { path: '/rules', name: 'rules', component: RulesView, meta: { title: 'Rules', titleKey: 'rules.title', group: 'Settings', icon: 'listChecks', nav: 'primary', navOrder: 96, navLabelKey: 'rules.navLabel', platforms: ['web', 'desktop'] } },
++  { path: '/rules', name: 'rules', component: RulesView, meta: { title: 'Rules', titleKey: 'rules.title', group: 'Settings', icon: 'listChecks', navOrder: 96, navLabelKey: 'rules.navLabel', platforms: ['web', 'desktop'] } },
+   // ── 记忆一等页（设置 → 记忆 的六块面板提升为独立目的地，与 /rules 并列）──
+   // 与规则的分工：规则是「每轮注入的硬约束」，记忆是跨项目知识 / 分层记忆 /
+   // 画像 / 专家 / 导入流水线。navOrder 95 在 Settings 组内唯一（harness 的 95
+   // 属于 Observe 组，组内排序互不影响），排在 control-center(93) 与 rules(96) 之间。
+   { path: '/memory', name: 'memory', component: MemoryView, meta: { title: 'Memory', titleKey: 'memoryPage.title', group: 'Settings', icon: 'user', nav: 'primary', navOrder: 95, navLabelKey: 'memoryPage.navLabel', platforms: ['web', 'desktop'], keepAlive: true } },
+   // ── 智能体与专家中心（预设智能体/专家库/蜂群规格）── 归入 Settings 系统/能力分组。
+-  { path: '/expert-center', name: 'expert-center', component: ExpertCenterView, meta: { title: 'Expert Center', group: 'Settings', icon: 'listChecks', nav: 'primary', navOrder: 85, platforms: ['web', 'desktop'] } },
++  { path: '/expert-center', name: 'expert-center', component: ExpertCenterView, meta: { title: 'Expert Center', group: 'Settings', icon: 'listChecks', navOrder: 85, platforms: ['web', 'desktop'] } },
+   // ── 内置工作区编辑器（文件树 + 多标签文本编辑）── 归入 Operate 执行工具分组。
+   { path: '/editor', name: 'editor', component: WorkspaceEditorView, meta: { title: 'Editor', group: 'Operate', icon: 'fileCode', nav: 'primary', navOrder: 86, platforms: ['web', 'desktop'] } },
+   // ── 浏览器驾驶舱（CDP 操控 / JS 控制台 / 截图点击 / 无障碍树）── 归入 Operate 执行工具分组。
+-  { path: '/browser-cockpit', name: 'browser-cockpit', component: BrowserCockpitView, meta: { title: 'Browser Cockpit', group: 'Operate', icon: 'appWindow', nav: 'primary', navOrder: 88, platforms: ['web', 'desktop'] } },
++  { path: '/browser-cockpit', name: 'browser-cockpit', component: BrowserCockpitView, meta: { title: 'Browser Cockpit', group: 'Operate', icon: 'appWindow', navOrder: 88, platforms: ['web', 'desktop'] } },
+   // ── 应用自控（本应用 DOM 的语义化操控 + 全路由巡检）── 归入 Operate 执行工具分组。
+   // 与 /computer-use（像素级键鼠）、/browser-cockpit（外部 CDP）互补：
+   // 这一层直接寻址 data-testid / 无障碍名，稳定、可断言、可批量巡检。
+-  { path: '/app-control', name: 'app-control', component: AppControlView, meta: { title: 'App Control', group: 'Operate', icon: 'cursor', nav: 'primary', navOrder: 91, platforms: ['web', 'desktop'] } },
++  { path: '/app-control', name: 'app-control', component: AppControlView, meta: { title: 'App Control', group: 'Operate', icon: 'cursor', navOrder: 91, platforms: ['web', 'desktop'] } },
+   // ── 企业协同 / SSH + 能力中心 / 设置总览 ──
+   { path: '/terminal', name: 'terminal', component: TerminalView, meta: { title: 'Terminal', group: 'Operate', icon: 'command', nav: 'primary', navOrder: 89, platforms: ['web', 'desktop'] } },
+-  { path: '/ssh-collab', name: 'ssh-collab', component: SshCollabView, meta: { title: 'SSH Collab', group: 'Operate', icon: 'collab', nav: 'primary', navOrder: 90, platforms: ['web', 'desktop'] } },
+-  { path: '/capabilities-hub', name: 'capabilities-hub', component: CapabilitiesHubView, meta: { title: 'Capabilities Hub', group: 'Settings', icon: 'capabilities', nav: 'primary', navOrder: 92, platforms: ['web', 'desktop'] } },
++  { path: '/ssh-collab', name: 'ssh-collab', component: SshCollabView, meta: { title: 'SSH Collab', group: 'Operate', icon: 'collab', navOrder: 90, platforms: ['web', 'desktop'] } },
++  { path: '/capabilities-hub', name: 'capabilities-hub', component: CapabilitiesHubView, meta: { title: 'Capabilities Hub', group: 'Settings', icon: 'capabilities', navOrder: 92, platforms: ['web', 'desktop'] } },
+   // ── 智能中枢（模式切换 / BloomSpec / 三层缓存 / 能力矩阵 统一仪表）──
+-  { path: '/control-center', name: 'control-center', component: ControlCenterView, meta: { title: 'Control Center', group: 'Settings', icon: 'mode', nav: 'primary', navOrder: 93, platforms: ['web', 'desktop'], keepAlive: true } },
++  { path: '/control-center', name: 'control-center', component: ControlCenterView, meta: { title: 'Control Center', group: 'Settings', icon: 'mode', navOrder: 93, platforms: ['web', 'desktop'], keepAlive: true } },
+   // ── 本地模型中心（聚合下载源 + 系统推荐 + 一键部署/启停 + 本地/云路由标记）──
+-  { path: '/local-models', name: 'local-models', component: LocalModelsView, meta: { title: 'Local Models', group: 'Operate', icon: 'mode', nav: 'primary', navOrder: 94, platforms: ['web', 'desktop'], keepAlive: true } },
+-  { path: '/knowledge', name: 'knowledge', component: KnowledgePagesView, meta: { title: 'Knowledge', group: 'Settings', icon: 'knowledge', nav: 'primary', navOrder: 88, platforms: ['web', 'desktop'] } },
++  { path: '/local-models', name: 'local-models', component: LocalModelsView, meta: { title: 'Local Models', group: 'Operate', icon: 'mode', navOrder: 94, platforms: ['web', 'desktop'], keepAlive: true } },
++  { path: '/knowledge', name: 'knowledge', component: KnowledgePagesView, meta: { title: 'Knowledge', group: 'Settings', icon: 'knowledge', navOrder: 88, platforms: ['web', 'desktop'] } },
+   // ── 岛屿工作空间（智能体运行的 3D 可视化）──
+   // 建筑语义：主堡=会话运行态、工坊=工具调用、哨所=子代理、仓库=产物、灯塔=路由策略、栈桥=计划进度。
+   // 与 /task 同属 Work 分组（都是「任务怎么在跑」的视图），紧随任务工作区之后。
+-  { path: '/island', name: 'island', component: IslandView, meta: { title: 'Island', titleKey: 'island.title', group: 'Work', icon: 'blocks', nav: 'primary', navOrder: 37, navLabelKey: 'island.title', platforms: ['web', 'desktop'], keepAlive: true } },
++  { path: '/island', name: 'island', component: IslandView, meta: { title: 'Island', titleKey: 'island.title', group: 'Work', icon: 'blocks', navOrder: 37, navLabelKey: 'island.title', platforms: ['web', 'desktop'], keepAlive: true } },
+   // ── 岛屿开放世界 MVP（空间兼游戏：WASD 漫游 3D 岛 + 真实引擎 RPC 绑定 + 委托/编队/称号/天气）──
+   // 娱乐/实验性质，归 Extras 扩展组；与既有 /island（运行事件→建筑可视化）互不干扰。
+   { path: '/island-game', name: 'island-game', component: IslandGameView, meta: { title: 'Island Game', titleKey: 'islandGame.title', group: 'Extras', icon: 'play', navLabelKey: 'islandGame.navLabel', platforms: ['web', 'desktop'] } },
+diff --git a/webui/src/views/SplashView.test.ts b/webui/src/views/SplashView.test.ts
+index d47814b..d3236a8 100644
+--- a/webui/src/views/SplashView.test.ts
++++ b/webui/src/views/SplashView.test.ts
+@@ -30,8 +30,24 @@ vi.mock('@/composables/useRequest', () => ({
+   useRequest: () => ({ data: { value: null } }),
+ }))
+ 
++// 启动页的进入时机只由网关就绪决定。这里用一个可切换的 ref 模拟唯一
++// readiness 实例（真实环境由 App.vue provide 的实例注入）。
++vi.mock('@/composables/useGatewayReadiness', async () => {
++  const { ref } = await import('vue')
++  const isReady = ref(false)
++  ;(globalThis as Record<string, unknown>).__mqGatewayReady = isReady
++  return { useGatewayReadiness: () => ({ isReady }) }
++})
++
+ import SplashView from '@/views/SplashView.vue'
+ 
++function setGatewayReady(value: boolean) {
++  const ready = (globalThis as Record<string, unknown>).__mqGatewayReady as
++    | { value: boolean }
++    | undefined
++  if (ready) ready.value = value
++}
++
+ const mounted: App[] = []
+ 
+ function mountSplash(): HTMLElement {
+@@ -55,6 +71,7 @@ beforeEach(() => {
+   vi.useFakeTimers()
+   document.body.innerHTML = ''
+   delete document.documentElement.dataset.splash
++  setGatewayReady(false)
+ })
+ 
+ afterEach(() => {
+@@ -102,20 +119,30 @@ describe('SplashView — 背景视频', () => {
+     expect((el.querySelector('video') as HTMLVideoElement).style.display).toBe('none')
+   })
+ 
+-  it('视频全源失败时缩短自动进入等待（不让人盯着极光干等）', async () => {
++  it('视频加载失败只回退背景，不改变进入时机', async () => {
+     const el = mountSplash()
+     await fire(el.querySelector('video'), 'error')
+-    // 缩短到 2s 触发 enter()，enter 内部还有 600ms 淡出 → 需要 >2600ms
+-    vi.advanceTimersByTime(2_800)
++    vi.advanceTimersByTime(5_000)
++    expect(replaceMock).not.toHaveBeenCalled()
++  })
++
++  it('网关未就绪时不自动进入；就绪后立即进入（保留 600ms 淡出）', async () => {
++    mountSplash()
++    vi.advanceTimersByTime(5_000)
++    expect(replaceMock).not.toHaveBeenCalled()
++
++    setGatewayReady(true)
++    await nextTick()
++    vi.advanceTimersByTime(700)
+     expect(replaceMock).toHaveBeenCalledWith('/chat')
+   })
+ 
+-  it('视频正常时不提前进入（默认 10s）', async () => {
+-    const el = mountSplash()
+-    await fire(el.querySelector('video'), 'loadeddata')
+-    vi.advanceTimersByTime(3_000)
++  it('网关始终未就绪时 30s 硬上限兜底进入（不再有 10s 最短等待）', async () => {
++    mountSplash()
++    vi.advanceTimersByTime(10_000)
+     expect(replaceMock).not.toHaveBeenCalled()
+-    vi.advanceTimersByTime(8_000) // 累计 11s > 10s
++    vi.advanceTimersByTime(20_000)
++    vi.advanceTimersByTime(700)
+     expect(replaceMock).toHaveBeenCalledWith('/chat')
+   })
+ })
+diff --git a/webui/src/views/SplashView.vue b/webui/src/views/SplashView.vue
+index 3de1ac3..e8d7c5f 100644
+--- a/webui/src/views/SplashView.vue
++++ b/webui/src/views/SplashView.vue
+@@ -1,7 +1,8 @@
+ <script setup lang="ts">
+-import { computed, onMounted, ref, onBeforeUnmount } from 'vue'
++import { computed, onMounted, ref, onBeforeUnmount, watch } from 'vue'
+ import { useRouter } from 'vue-router'
+ import { useRequest } from '@/composables/useRequest'
++import { useGatewayReadiness } from '@/composables/useGatewayReadiness'
+ import MargheritaCrest from '@/components/splash/MargheritaCrest.vue'
+ 
+ const router = useRouter()
+@@ -21,7 +22,6 @@ const bgOpacity = ref(1)
+ const bgBlur = ref(0)
+ const logoOpacity = ref(0)
+ const inputOpacity = ref(0)
+-const progress = ref(0)
+ const nowTime = ref('')
+ // Frosted-glass cue: the boot background fades to light frosted glass the moment
+ // the boot music starts playing.
+@@ -53,43 +53,26 @@ const BG_VIDEO_SOURCES = [
+ // only if it actually loads; otherwise the token-tinted aurora is the background.
+ const videoOk = ref(false)
+ /**
+- * 自动进入的定时器。
++ * 进入时机（2026-12-16 启动体验收口）。
+  *
+- * 2026-10-22 第二轮：原实现固定 6 秒后进；而背景视频是 30 秒，
+- * 等于只看到开头 1/5。既然需求是"把这个视频作为启动动画"，
+- * 就该给它能被看见的时长（10 秒），同时保留"随时可跳过"。
++ * 旧实现固定等 10 秒（视频失败时 2 秒），与网关是否真的可用无关 —— 既可能让
++ * 用户在已就绪时干等，也可能在未就绪时把人放进一个还不能用的界面。
+  *
+- * 反向也重要：**视频没播出来时不该让用户等 10 秒**。
+- * 所以在 onVideoError 里把等待缩短到 2 秒 —— 盯着一片极光等 10 秒是纯损失。
++ * 现在唯一正常出口是 `gateway.isReady`：就绪即进入，不再有最短展示窗口。
++ * 跳过按钮 / Esc / 点击仍然随时可用；30s 硬上限只用于网关始终不就绪时兜底，
++ * 避免启动页变成永久挡板（并留下可观测的 console.warn）。
+  */
++const gateway = useGatewayReadiness()
++const AUTO_ENTER_MAX_MS = 30_000
+ let autoEnterTimer: number | null = null
+-/**
+- * 是否已经因为"视频全源失败"而缩短过等待。
+- *
+- * 为什么必须有这个标记（实测到的真缺陷）：`<source>` 的 error 可能在
+- * `onMounted` **执行到末尾之前**就触发（浏览器解 source 是异步的，但可能在
+- * 同步微任务里就失败）。此时 `onVideoError` 先把定时器缩到 2s，
+- * 紧接着 `onMounted` 末尾的 `scheduleAutoEnter(AUTO_ENTER_MS)` 又把它**覆盖回 10s** ——
+- * 缩短形同虚设。测试 "视频全源失败时缩短自动进入等待" 正是抓这个。
+- */
+-let autoEnterShrunk = false
+-const AUTO_ENTER_MS = 10_000
+-const AUTO_ENTER_NO_VIDEO_MS = 2_000
+-
+-function scheduleAutoEnter(ms: number) {
+-  if (autoEnterTimer !== null) clearTimeout(autoEnterTimer)
+-  autoEnterTimer = window.setTimeout(enter, ms)
+-}
++let stopReadyWatch: (() => void) | null = null
+ 
+ function onVideoReady() {
+   videoOk.value = true
+ }
+ function onVideoError() {
++  // 视频只是背景：解不开就回退极光，不影响进入时机。
+   videoOk.value = false
+-  // 所有候选源都解不开时不干等：缩短自动进入时间，并记住"已缩短"，
+-  // 避免 onMounted 末尾的默认调度把它覆盖回去。
+-  autoEnterShrunk = true
+-  scheduleAutoEnter(AUTO_ENTER_NO_VIDEO_MS)
+ }
+ const audioCtx: { value: AudioContext | null } = { value: null }
+ const audioEl: { value: HTMLAudioElement | null } = { value: null }
+@@ -223,7 +206,6 @@ onMounted(async () => {
+       const p = Math.min(1, (t - start) / dur)
+       bgOpacity.value = 1 - 0.3 * p
+       bgBlur.value = 2 * p
+-      progress.value = p * 100
+       if (p < 1) requestAnimationFrame(step)
+     }
+     requestAnimationFrame(step)
+@@ -231,13 +213,29 @@ onMounted(async () => {
+ 
+   setTimeout(() => { inputOpacity.value = 1 }, 3500)
+ 
+-  // 自动进入（可被 onVideoError 缩短，见 scheduleAutoEnter）。
+-  // 若视频已经全源失败（autoEnterShrunk），不要覆盖成默认的 10s。
+-  if (!autoEnterShrunk) scheduleAutoEnter(AUTO_ENTER_MS)
++  // 就绪即进入：不再等固定的最短时长。
++  stopReadyWatch = watch(
++    () => gateway.isReady.value,
++    (isReady) => {
++      if (isReady) enter()
++    },
++    { immediate: true },
++  )
++
++  // 兜底：网关始终不就绪时不能无限挡住界面（跳过按钮仍在）。
++  autoEnterTimer = window.setTimeout(() => {
++    if (entering.value) return
++    console.warn(
++      `[Splash] gateway not ready after ${AUTO_ENTER_MAX_MS}ms; entering with a diagnostic warning.`,
++    )
++    enter()
++  }, AUTO_ENTER_MAX_MS)
+ })
+ 
+ onBeforeUnmount(() => {
+   hideSplashChrome()
++  stopReadyWatch?.()
++  stopReadyWatch = null
+   if (autoEnterTimer !== null) clearTimeout(autoEnterTimer)
+   if (clockTimer) clearInterval(clockTimer)
+   if (rafId.value) cancelAnimationFrame(rafId.value)
+@@ -298,7 +296,7 @@ onBeforeUnmount(() => {
+ 
+     <!-- 跳过按钮（右上角，透明底）。
+          这是启动动画期间**唯一的显式出口**：窗口 decoratons:false、外壳被隐藏，
+-         若没有它，用户只能等 6 秒自动进入。键盘可达（真实 <button> 语义），
++         若没有它，用户只能等网关就绪（或 30s 兜底）。键盘可达（真实 <button> 语义），
+          并配 Esc（见 onKeydown）。视觉上刻意低调：默认近乎透明，仅在
+          hover / focus-visible 时浮现，避免抢走视频的注意力。 -->
+     <button
+@@ -321,9 +319,6 @@ onBeforeUnmount(() => {
+     <div class="hud hud-tr">
+       <div class="hud-time">{{ nowTime }}</div>
+       <div class="hud-bpm">150 BPM</div>
+-      <div class="hud-progress">
+-        <div class="hud-progress-bar" :style="{ width: progress + '%' }"></div>
+-      </div>
+     </div>
+ 
+     <!-- HUD: bottom-left -->
+@@ -507,13 +502,6 @@ onBeforeUnmount(() => {
+ .hud-sub { font-size: 10px; margin-top: 4px; color: color-mix(in srgb, var(--text) 40%, transparent); }
+ .hud-time { font-size: 13px; color: var(--text); }
+ .hud-bpm { font-size: 10px; margin-top: 4px; color: color-mix(in srgb, var(--accent) 90%, transparent); }
+-.hud-progress {
+-  width: 120px; height: 2px; background: color-mix(in srgb, var(--text) 15%, transparent);
+-  margin-top: 8px; margin-left: auto;
+-}
+-.hud-progress-bar {
+-  height: 100%; background: var(--accent); transition: width var(--dur-fast) linear;
+-}
+ .hud-lr { display: flex; align-items: center; gap: 6px; font-size: 10px; }
+ .lr-bar { width: 40px; height: 2px; background: color-mix(in srgb, var(--text) 30%, transparent); }
+ .hud-sessions { font-size: 10px; margin-top: 6px; color: color-mix(in srgb, var(--text) 40%, transparent); }
