@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import builtins
 import json
+import threading
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
@@ -2393,12 +2394,83 @@ async def test_build_services_degrades_loudly_on_a_pointer_bundle(
         seed_agent_workspaces=False,
     )
 
-    assert services is not None, "boot must not die on unusable router weights"
-    # structlog's PrintLogger writes to stdout, not through `logging` — hence
-    # capsys rather than caplog.
-    captured = capsys.readouterr().out
-    assert "build_services.squilla_router_bundle_degraded" in captured, captured
-    assert "router_weights_not_fetched" in captured, captured
+    try:
+        assert services is not None, "boot must not die on unusable router weights"
+        # structlog's PrintLogger writes to stdout, not through `logging` — hence
+        # capsys rather than caplog.
+        captured = capsys.readouterr().out
+        assert "build_services.squilla_router_bundle_degraded" in captured, captured
+        assert "router_weights_not_fetched" in captured, captured
+    finally:
+        # Booting opens the session store, the memory tiers and the scheduler
+        # store, each on its own non-daemon aiosqlite worker thread. Without
+        # this teardown those threads outlive pytest and block interpreter exit
+        # in ``threading._shutdown`` — the suite printed its summary and then
+        # hung forever (regression covered by
+        # ``test_build_services_close_releases_aiosqlite_workers``).
+        await services.close()
+
+
+@pytest.mark.asyncio
+async def test_build_services_close_releases_aiosqlite_workers(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Booted state must be released or the process never exits.
+
+    ``aiosqlite.Connection`` *is* a non-daemon ``threading.Thread``, so every
+    connection opened and never closed keeps the interpreter alive inside
+    ``threading._shutdown``: pytest printed ``2952 passed`` and then hung
+    forever. This pins the teardown contract for the boot-time stores (session,
+    memory tiers, scheduler) that ``ServiceContainer.close()`` owns.
+    """
+    import aiosqlite
+
+    from opensquilla.gateway import boot
+
+    monkeypatch.setattr(
+        "opensquilla.sandbox.integration.configure_runtime",
+        lambda settings, **kwargs: SimpleNamespace(
+            effective=SimpleNamespace(
+                sandbox_enabled=True, as_dict=lambda: {"sandbox_enabled": True}
+            )
+        ),
+    )
+
+    def _workers() -> set[aiosqlite.Connection]:
+        return {
+            thread
+            for thread in threading.enumerate()
+            if isinstance(thread, aiosqlite.Connection)
+        }
+
+    baseline = _workers()
+    config = GatewayConfig(
+        state_dir=str(tmp_path / "state"),
+        workspace_dir=str(tmp_path / "workspace"),
+        control_ui={"enabled": False},
+        channels={"channels": []},
+        mcp={"enabled": False},
+        memory={"flush_enabled": False},
+        sandbox={"auto_setup": False},
+    )
+
+    services = await boot.build_services(
+        config=config,
+        session_db_path=str(tmp_path / "sessions.sqlite"),
+        seed_agent_workspaces=False,
+    )
+    try:
+        opened = _workers() - baseline
+        assert opened, "boot opened no aiosqlite connection; this guard would be vacuous"
+    finally:
+        await services.close()
+
+    # aiosqlite stops its worker asynchronously, so join rather than only
+    # checking ``is_alive()`` on the spot.
+    for worker in opened:
+        worker.join(timeout=5)
+    assert not {worker for worker in opened if worker.is_alive()}
 
 
 def test_router_boot_validation_is_quiet_for_a_complete_bundle(
